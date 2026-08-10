@@ -312,13 +312,35 @@ class LLMClient:
         """
         Defensively pull message content out of a completion. Local servers under
         memory pressure return malformed objects; this consolidates the defence.
+
+        REASONING MODELS: bonsai-27b and kin emit their thinking in a separate
+        `reasoning_content` field and the answer in `content`. When the token
+        budget runs out mid-thought the server returns finish_reason="length"
+        with content EMPTY -- measured live 2026-08-10: 1199 of 1200 tokens
+        spent reasoning, 5713 characters of thinking, nothing said. That is a
+        budget failure, not a dead server, and callers were reading it as
+        "neural link severed". Log the real cause so the next person to see
+        this in a log is not sent hunting for a network fault.
         """
         if not response or getattr(response, "choices", None) is None:
             return None
         if len(response.choices) == 0 or response.choices[0] is None:
             return None
-        message = getattr(response.choices[0], "message", None)
+        choice = response.choices[0]
+        message = getattr(choice, "message", None)
         content = getattr(message, "content", None) if message else None
         if content is None or str(content).strip() in ("", "None"):
+            _reasoning = getattr(message, "reasoning_content", None) if message else None
+            _finish = str(getattr(choice, "finish_reason", "") or "")
+            if _reasoning and _finish == "length":
+                log.warning(
+                    "[LLM] TRUNCATED MID-THOUGHT: the model spent its whole "
+                    "output budget reasoning (%d chars of thinking, no answer). "
+                    "The server is UP -- raise max_tokens (ASTRA_MAX_TOKENS), or "
+                    "give the model a larger context so thinking and answering "
+                    "both fit.", len(str(_reasoning)))
+            elif _finish == "length":
+                log.warning("[LLM] TRUNCATED: output budget exhausted with no "
+                            "content. The server is UP; raise max_tokens.")
             return None
         return content

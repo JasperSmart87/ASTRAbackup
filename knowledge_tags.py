@@ -19,6 +19,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List
@@ -67,13 +68,36 @@ def tag_text(text: str, limit: int = 4) -> List[str]:
     return [t for t, _n in ranked[: max(1, int(limit))]]
 
 
+_IO_LOCK = threading.RLock()
+
+
+def _replace_with_retry(tmp: str, path: Path) -> None:
+    """os.replace is refused (WinError 5/32) while any other handle is open
+    on the destination -- the dashboard polls these files on Flask threads.
+    Same lock+retry interoception.py adopted 2026-08-06; live failure here
+    2026-08-10 15:30:31 cost an answered question its persistence."""
+    tries = int(_cfg("project", "body_write_retries", 6))
+    backoff = float(_cfg("project", "body_write_backoff_s", 0.02))
+    last = None
+    for attempt in range(max(1, tries)):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError as _e:
+            last = _e
+            time.sleep(backoff * (attempt + 1))
+    if last is not None:
+        raise last
+
+
 def _atomic_write(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=1, ensure_ascii=False)
-        os.replace(tmp, path)
+        with _IO_LOCK:
+            _replace_with_retry(tmp, path)
     except Exception:
         try:
             os.unlink(tmp)

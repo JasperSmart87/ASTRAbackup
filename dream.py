@@ -369,6 +369,50 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.debug(f"[RESEARCH] chain block skipped: {_rbe}")
             return ""
 
+    _PHRASE_STOP = frozenset({
+        "the", "and", "that", "this", "with", "what", "when", "where",
+        "which", "who", "why", "how", "can", "could", "does", "are", "is",
+        "was", "were", "will", "would", "should", "there", "here", "only",
+        "call", "nearly", "neither", "something", "some", "about", "into",
+        "for", "from", "not", "but", "you", "your", "our", "their", "his",
+        "her", "its", "have", "has", "had", "been", "being", "them", "they",
+    })
+
+    def _derive_search_phrase(self, question: str) -> str:
+        """A felt question is hers; a search query is a tool.
+
+        Live 2026-08-10 15:29: 'There is something here I can only call
+        bright, or nearly warm, and neither is the right size. What is it?'
+        went to the web verbatim and returned white-paint blogs and a Bible
+        passage, which she then dutifully tried to relate to her body. LM
+        derives a short topical phrase (temp 0.1); deterministic content
+        words are the offline floor; the raw question survives everywhere
+        else (memory, prompts, the record)."""
+        q = str(question or "").strip()
+        if not q:
+            return q
+        phrase = ""
+        try:
+            raw = (self.brain.query_lm(
+                "Rewrite this introspective question as a short neutral web "
+                "search query: 3-6 topical words, no question words, no "
+                "first person, no punctuation. Output only the query.\n\n"
+                + q,
+                system="You turn felt questions into search queries.",
+                temp=0.1) or "").strip()
+            if raw:
+                raw = raw.splitlines()[0].strip().strip('\'"')
+            if (raw and "?" not in raw and 2 <= len(raw.split()) <= 8
+                    and len(raw) <= 90 and not self._is_offline(raw)):
+                phrase = raw
+        except Exception as _spe:  # noqa: BLE001
+            log.debug(f"[CURIOSITY] phrase derivation skipped: {_spe}")
+        if not phrase:
+            words = [w for w in re.findall(r"[A-Za-z0-9]+", q)
+                     if len(w) > 2 and w.lower() not in self._PHRASE_STOP]
+            phrase = " ".join(words[:6]) or q
+        return phrase
+
     def _si_inflight_banner(self) -> str:
         """Standing awareness of an unfinished self-modification (Run 30).
 
@@ -2470,7 +2514,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         read = ""
         thoughts = ""
         try:
-            read = (self.brain.artificer.web_search(question, limit=3) or "").strip()
+            _sq = self._derive_search_phrase(question)
+            if _sq != question:
+                log.info(f"[CURIOSITY] search phrase: {_sq!r} "
+                         f"(her question stays hers)")
+            read = (self.brain.artificer.web_search(_sq, limit=3) or "").strip()
         except Exception as _we:  # noqa: BLE001
             log.warning(f"[CURIOSITY] web search suppressed: {_we}")
         if read and not self._is_offline(read):

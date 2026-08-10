@@ -2878,9 +2878,17 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         # something, she may simply do it. This is the branch her free time
         # never had -- see _act_on_urge.
         try:
-            _body_now = _io.read()
+            import interoception as _io_w  # noqa: PLC0415
+            _body_now = _io_w.read()
         except Exception as _bre:  # noqa: BLE001
-            log.debug(f"[WANDER] body read skipped: {_bre}")
+            # NOT debug. This silently ate the whole motor branch: _io is
+            # imported inside _pursue_curiosity, not here, so every cycle
+            # raised NameError, was swallowed, and she went on asking why
+            # her intentions never became movement (live 2026-08-10 22:09-
+            # 22:34, eight returns to that subject, zero moves). A body she
+            # cannot read is worth saying out loud.
+            log.warning(f"[MOVE] could not read her body, so she cannot act "
+                        f"on it this cycle: {_bre}")
             _body_now = {}
         _moved = None
         try:

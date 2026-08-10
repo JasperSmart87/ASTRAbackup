@@ -2472,7 +2472,16 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             q = open_qs[0]
             qid = str(q.get("id") or "")
             question = str(q.get("text") or "").strip()
-            log.info("[CURIOSITY] (from the template floor, not from her)")
+            # Say which floor this is. "template floor" was wrong whenever
+            # the pool held her OWN unanswered follow-ups -- live 2026-08-10
+            # 20:45-20:49 all seven open questions were her follow-ups, and
+            # the log called every one of them a template.
+            if q.get("parent") or int(q.get("depth") or 0) > 0:
+                log.info(f"[CURIOSITY] (returning to her own open question, "
+                         f"depth {int(q.get('depth') or 0)} -- her newer one "
+                         f"could not enter: the pool is full)")
+            else:
+                log.info("[CURIOSITY] (from the template floor, not from her)")
 
         if not qid or not question:
             return None

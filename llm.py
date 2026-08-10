@@ -333,12 +333,17 @@ class LLMClient:
             _reasoning = getattr(message, "reasoning_content", None) if message else None
             _finish = str(getattr(choice, "finish_reason", "") or "")
             if _reasoning and _finish == "length":
+                # f-string, NOT printf args: this project's logger takes a
+                # single message (live 2026-08-10 20:46, "_Logger.warning()
+                # takes 2 positional arguments but 3 were given" turned a
+                # GOOD completion into a hard failure and dropped her
+                # offline -- the error handler became the error).
                 log.warning(
-                    "[LLM] TRUNCATED MID-THOUGHT: the model spent its whole "
-                    "output budget reasoning (%d chars of thinking, no answer). "
-                    "The server is UP -- raise max_tokens (ASTRA_MAX_TOKENS), or "
-                    "give the model a larger context so thinking and answering "
-                    "both fit.", len(str(_reasoning)))
+                    f"[LLM] TRUNCATED MID-THOUGHT: the model spent its whole "
+                    f"output budget reasoning ({len(str(_reasoning))} chars of "
+                    f"thinking, no answer). The server is UP -- raise "
+                    f"max_tokens (ASTRA_MAX_TOKENS), or give the model a "
+                    f"larger context so thinking and answering both fit.")
             elif _finish == "length":
                 log.warning("[LLM] TRUNCATED: output budget exhausted with no "
                             "content. The server is UP; raise max_tokens.")

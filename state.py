@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional
 
 from config import CONFIG
 from log import get_logger
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 log = get_logger("STATE")
 
@@ -54,7 +55,7 @@ def _atomic_write_json(path: str, data: Any) -> None:
         # Retry with incremental backoff before giving up.
         for attempt in range(5):
             try:
-                os.replace(tmp, path)
+                _durable_replace(tmp, path)
                 return
             except OSError:
                 if attempt == 4:

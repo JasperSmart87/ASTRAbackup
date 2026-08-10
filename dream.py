@@ -55,6 +55,7 @@ from goal_stack import GoalStack
 from outcome import classify_outcome, classify_outcome_with_context, format_outcome_for_prompt, detect_code_bug_pattern
 from thought_frame import parse_thought_frame
 from continuity import ContinuityLedger
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 try:
     from omega import Omega
@@ -160,7 +161,7 @@ def _write_directive_ledger(data: dict) -> None:
         tmp = _DIRECTIVE_LEDGER + ".tmp"
         with open(tmp, "w", encoding="utf-8") as _f:
             json.dump(data, _f, indent=2)
-        os.replace(tmp, _DIRECTIVE_LEDGER)
+        _durable_replace(tmp, _DIRECTIVE_LEDGER)
     except OSError as _e:
         log.warning(f"[TETHER] directive ledger write failed: {_e}")
 

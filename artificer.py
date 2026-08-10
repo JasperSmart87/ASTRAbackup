@@ -75,7 +75,7 @@ def _atomic_write_text(path: str, text: str) -> None:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, path)  # atomic on POSIX and Windows
+        _durable_replace(tmp, path)  # atomic on POSIX and Windows
     except Exception:
         if os.path.exists(tmp):
             try:
@@ -100,6 +100,7 @@ _SAFE_PACKAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$")
 
 
 from tool_hygiene import tool_hygiene_errors as _tool_hygiene_errors
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 
 class Artificer:

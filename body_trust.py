@@ -56,6 +56,7 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 _ROOT = Path(__file__).parent
 STATE_PATH = _ROOT / "body_trust.json"
@@ -92,7 +93,7 @@ def _atomic_write(path: Path, payload: Any) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=2, ensure_ascii=False)
-        os.replace(tmp, path)
+        _durable_replace(tmp, path)
     except Exception:
         try:
             os.unlink(tmp)

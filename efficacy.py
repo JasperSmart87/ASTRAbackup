@@ -48,6 +48,7 @@ import threading
 import time
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 
 try:
@@ -179,7 +180,7 @@ class EfficacyPolicy:
             tmp = self.cfg.state_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self.arms, f, indent=2)
-            os.replace(tmp, self.cfg.state_path)
+            _durable_replace(tmp, self.cfg.state_path)
         except Exception as e:  # noqa: BLE001
             log.warn(f"Could not persist policy: {e}")
 

@@ -56,6 +56,7 @@ from config import CONFIG
 # Sentinel string mirrored from llm.py — avoids importing openai at module level
 _OFFLINE_REPLY = "Cognitive error: neural link severed."
 from log import get_logger
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 log = get_logger("CURATOR")
 
@@ -92,7 +93,7 @@ def _atomic_write_lessons(path: str, lessons: List[str]) -> None:
                 f.write("\n".join(lessons) + "\n")
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, path)
+        _durable_replace(tmp, path)
     except Exception:
         try:
             os.unlink(tmp)

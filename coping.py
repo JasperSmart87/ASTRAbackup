@@ -45,6 +45,7 @@ from typing import Any, Dict, List, Optional
 
 from config import CONFIG
 from log import get_logger
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 log = get_logger("COPING")
 
@@ -337,7 +338,7 @@ class CopingStrategies:
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump({"strategies": [asdict(s) for s in self._strategies.values()]},
                           f, indent=2)
-            os.replace(tmp, self.path)
+            _durable_replace(tmp, self.path)
         except Exception as e:  # noqa: BLE001
             log.warn(f"coping save failed: {e}")
 

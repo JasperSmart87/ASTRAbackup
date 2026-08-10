@@ -19,6 +19,7 @@ import json
 import os
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 _STATE_PATH = os.path.join(_ROOT, "tools", "novel_queue.json")
@@ -183,7 +184,7 @@ def save_state(st: Dict[str, Any]) -> None:
     tmp = _STATE_PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(st, f, indent=2)
-    os.replace(tmp, _STATE_PATH)
+    _durable_replace(tmp, _STATE_PATH)
 
 
 def _name_of_cmd(cmd: str) -> str:

@@ -20,6 +20,7 @@ import os
 import tempfile
 import time
 from typing import Any, Dict, Iterator, List, Optional
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 DEFAULT_LEDGER = "adapter_ledger.json"
 DEFAULT_REQUEST = "adapter_train_request.json"
@@ -32,7 +33,7 @@ def _atomic_write_text(path: str, text: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
-        os.replace(tmp, path)
+        _durable_replace(tmp, path)
     finally:
         if os.path.exists(tmp):
             try:

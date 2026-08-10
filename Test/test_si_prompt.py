@@ -98,7 +98,7 @@ class SiBranchWiring(unittest.TestCase):
         # chain + constraint) -- the chain block joined 2026-08-10
         self.assertEqual(self.src.count(
             "self._si_inflight_banner() + self._research_chain_block() "
-            "+ _legal_moves_constraint"), 2)
+            "+ self._preoccupation_block() + _legal_moves_constraint"), 2)
 
     def test_system_string_matches_the_room(self):
         self.assertIn("engineer repairing your own mind", self.src)

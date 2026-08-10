@@ -74,7 +74,14 @@ class LLMConfig:
     # every cycle into the OFFLINE cached path. A dream command + monologue fits
     # in 4096; long-form callers (DRAFT, coder) pass an explicit max_tokens.
     # (audit 2026-07-08)
-    max_tokens: int = 4096
+    # 1200, not 4096 (Jasper 2026-08-10): bonsai-27b is a REASONING model at
+    # ~10 tok/s on this box, so the ceiling IS the latency -- 4096 bought
+    # seven-minute calls and a twenty-minute curiosity cycle (live 17:11-
+    # 17:37). Her architect monologue is ~600 tokens; 1200 covers that plus
+    # the ~200 tokens bonsai spends thinking first. Long-form callers
+    # (DRAFT, coder) pass an explicit max_tokens and are unaffected.
+    # Raise via ASTRA_MAX_TOKENS if a faster model is loaded.
+    max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "1200"))
     # Wall-clock ceiling for a single completion. Raised 240 -> 900 for CPU-only
     # inference of a large (14B) model: a smart-enough model is slow on CPU and was
     # being cut off mid-monologue at 240s, forcing the OFFLINE cached path every
@@ -424,7 +431,15 @@ class FlagsConfig:
         ("ASTRA_OBSERVE_PROB", "0.10"),  # per-cycle chance she observes her surroundings (SEE); set 1.0 to force-test vision
         ("ASTRA_ARCHITECT_MODEL_PATH",
          os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "qwen2.5-coder-7b")),
-        ("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "4096"),  # P5.5: cap architect prompt (tail-kept) so attention prefill fits 8GB
+        # 2600, not 4096 (Jasper 2026-08-10): bonsai-27b is served with a
+        # 4096-token CONTEXT, and context = prompt + output. A 4096 prompt
+        # cap left zero room to answer -- measured live: prompt ~3000 with
+        # max_tokens 1200 returns {"error":"Context size has been
+        # exceeded."}. 2600 + 1200 = 3800 fits with headroom. Raise both
+        # this and ASTRA_MAX_TOKENS if bonsai is reloaded in LM Studio with
+        # a larger context (a load-time setting, costs VRAM).
+        ("ASTRA_ARCHITECT_MAX_INPUT_TOKENS",
+         os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "2600")),
         # Local flags default by ASTRA_LLM_MODE (Jasper 2026-08-10: api mode is
         # the standing config -- in-process CUDA never released the GPU).
         ("ASTRA_ARCHITECT_LOCAL",

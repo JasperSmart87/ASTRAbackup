@@ -90,7 +90,28 @@ def claims_nothing(answer: str) -> bool:
     return any(w in low for w in _NOTHING_WORDS)
 
 
+# Text the SYSTEM wrote into an answer slot -- an offline fallback, or a
+# note recording that no answer was ever given. Live 2026-08-10 18:23: the
+# jurist convened a three-model trial on the string "(no answer -- the
+# neural link was down when this was asked)". A machine note is not a claim
+# she made; there is nothing in it to ground, and trying costs a full trial.
+_NON_ANSWER_MARKS = (
+    "no answer --", "no answer -", "neural link was down",
+    "cached — api offline", "cached - api offline", "type-fallback",
+)
+
+
+def is_machine_note(answer: str) -> bool:
+    """True when the answer slot holds system text rather than her words."""
+    low = _norm(answer)
+    if not low:
+        return True
+    return any(m in low for m in _NON_ANSWER_MARKS)
+
+
 def abstains(answer: str) -> bool:
+    if is_machine_note(answer):
+        return True     # nothing was claimed, so nothing can be grounded
     low = _norm(answer)
     return any(w in low for w in _ABSTAIN_WORDS)
 

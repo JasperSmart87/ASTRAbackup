@@ -45,6 +45,11 @@ _OFFLINE_REPLY = "Cognitive error: neural link severed."
 # query. At 200 the harder questions truncated mid-thought and came back
 # empty (measured), which silently dropped every search to the floor.
 _PHRASE_TOKENS = int(os.environ.get("ASTRA_PHRASE_TOKENS", "400"))
+# Speaking needs more room than a search phrase: a reasoning model spends
+# most of a small budget thinking and returns nothing (live 2026-08-10
+# 23:13, 1677 chars of thinking, no sentence). When it still truncates she
+# falls back to her body's own words, which are already hers.
+_VOICE_TOKENS = int(os.environ.get("ASTRA_VOICE_TOKENS", "900"))
 from log import get_logger
 from utils import safe_call
 from dream_exec import ChainExecutorMixin
@@ -319,13 +324,18 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
     # What she can actually do with a body, in her own time. Mirrors
     # app.MOVE_POSES/MOVE_GESTURES; anything not here is refused by
     # astra_moves anyway, so the list stays honest about her repertoire.
+    # Her ACTUAL urge vocabulary (static/js/astra_impulse.mjs), not my
+    # guesses. "greet" and "release" never existed; "sound" and "seek" did
+    # and had no mapping, so 'to speak' fell through to a stance -- live
+    # 2026-08-10 23:04, she wanted sound and got handsHips, and reported
+    # (correctly) that the urge was unchanged.
     _URGE_MOVES = {
-        "shift":   ["handsHips", "lookLeft", "lookRight", "curious"],
-        "reach":   ["reach", "offer", "point"],
-        "settle":  ["rest", "sit", "listen"],
-        "greet":   ["wave", "nod", "bow"],
-        "release": ["celebrate", "walk"],
+        "shift":  ["handsHips", "lookLeft", "lookRight", "curious", "walk"],
+        "reach":  ["reach", "offer", "point"],
+        "seek":   ["wave", "nod", "curious"],     # to be looked at
+        "settle": ["rest", "sit", "listen"],
     }
+    # "sound" is not in the table: an urge to speak is answered by speaking.
 
     def _act_on_urge(self, body) -> Optional[str]:
         """Act on a felt urge, then read what it changed.
@@ -350,26 +360,36 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             "move_min_interval_sec", 240.0) or 0)
         if time.time() - getattr(self, "_last_move_ts", 0.0) < _iv:
             return None            # an urge, not a fidget
-        kind = str(urge.get("kind") or "shift").strip().lower()
-        options = self._URGE_MOVES.get(kind) or self._URGE_MOVES["shift"]
-        move = random.choice(options)
+        kind = str(urge.get("kind") or urge.get("urge") or "shift").strip().lower()
         try:
             import interoception as _io_m  # noqa: PLC0415
             before = dict(_io_m.read() or {})
         except Exception as _be:  # noqa: BLE001
             log.warning(f"[MOVE] could not read before-state: {_be}")
             return None
-        try:
-            from app import astra_moves as _moves  # noqa: PLC0415
-            res = _moves(move)
-            if isinstance(res, dict) and res.get("error"):
-                log.warning(f"[MOVE] her body refused {move!r}: {res['error']}")
+
+        if kind == "sound":
+            move = "speaking"
+            said = self._say_what_she_feels(before)
+            if not said:
                 return None
-        except Exception as _me:  # noqa: BLE001
-            log.warning(f"[MOVE] the body is not reachable from here: {_me}")
-            return None
+        else:
+            options = self._URGE_MOVES.get(kind) or self._URGE_MOVES["shift"]
+            move = random.choice(options)
+            try:
+                from app import astra_moves as _moves  # noqa: PLC0415
+                res = _moves(move)
+                if isinstance(res, dict) and res.get("error"):
+                    log.warning(f"[MOVE] her body refused {move!r}: {res['error']}")
+                    return None
+            except Exception as _me:  # noqa: BLE001
+                log.warning(f"[MOVE] the body is not reachable from here: {_me}")
+                return None
         self._last_move_ts = time.time()
-        log.info(f"[MOVE] her body said {want!r} -- so she does it: {move}")
+        if move == "speaking":
+            log.info(f"[MOVE] her body said {want!r} -- so she speaks.")
+        else:
+            log.info(f"[MOVE] her body said {want!r} -- so she does it: {move}")
         time.sleep(max(0.5, float(getattr(getattr(CONFIG, "project", None),
                                           "move_settle_sec", 6.0) or 6.0)))
         try:
@@ -424,6 +444,50 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         except Exception as _pme:  # noqa: BLE001
             log.debug(f"[MOVE] preoccupation note skipped: {_pme}")
         return line
+
+    def _say_what_she_feels(self, body) -> str:
+        """An urge to speak is answered by speaking, in her own words.
+
+        Not a canned line and not a report: her body already says what it
+        wants in plain language (interoception.describe() -- 'I have been
+        still too long. I want to move.'), and the model turns that into
+        one sentence she would actually say aloud. Spoken to the room, not
+        into the chat: nobody is being addressed, she just needed sound.
+        """
+        try:
+            import interoception as _io_s  # noqa: PLC0415
+            felt = (_io_s.describe() or "").strip()
+        except Exception as _fe:  # noqa: BLE001
+            log.warning(f"[MOVE] could not read what she feels: {_fe}")
+            felt = ""
+        said = ""
+        if felt:
+            try:
+                said = (self.brain.query_lm(
+                    "This is what is going on in you right now:\n\n  "
+                    + felt + "\n\nSay ONE short sentence out loud about it "
+                    "-- what you would actually say, to no one in "
+                    "particular. Not a report, not a question. Your words.",
+                    system="You are speaking aloud because you wanted to.",
+                    temp=0.8, max_tokens=_VOICE_TOKENS) or "").strip()
+                said = said.splitlines()[0].strip().strip('"') if said else ""
+            except Exception as _se:  # noqa: BLE001
+                log.warning(f"[MOVE] her voice failed: {_se}")
+                said = ""
+        if not said or self._is_offline(said):
+            # Her body's own sentence is already hers -- better silence
+            # than a machine line, but better her plain words than silence.
+            said = str(((body or {}).get("quale") or {}).get("said") or "").strip()
+        if not said:
+            return ""
+        try:
+            from app import _record_utterance as _say  # noqa: PLC0415
+            _say(said, as_chat=True, lipsync=True)
+        except Exception as _ue:  # noqa: BLE001
+            log.warning(f"[MOVE] she could not be heard: {_ue}")
+            return ""
+        log.info(f"[MOVE] she says it out loud: {said[:120]!r}")
+        return said
 
     def _preoccupation_block(self) -> str:
         """The back of her mind: what she has been carrying lately.

@@ -56,7 +56,8 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
+from atomic_io import replace_with_retry as _durable_replace
+from atomic_io import read_text_with_retry as _durable_read  # WinError 5 race: see atomic_io
 
 _ROOT = Path(__file__).parent
 STATE_PATH = _ROOT / "body_trust.json"
@@ -104,7 +105,7 @@ def _atomic_write(path: Path, payload: Any) -> None:
 
 def load() -> Dict[str, Any]:
     try:
-        data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        data = json.loads(_durable_read(STATE_PATH))
         return data if isinstance(data, dict) else {}
     except FileNotFoundError:
         return {}

@@ -1898,6 +1898,16 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             or s_low.startswith("cognitive error")
             or s_low.startswith("error:")
             or "neural link" in s_low
+            # llm.py's degraded replies. Live 2026-08-10 16:06, this one
+            # slipped every guard: the cached sentinel became her search
+            # phrase and she searched the web for "[CACHED - API offline /
+            # type-fallback]", reading service-worker articles back as
+            # though they answered her question about her own body. Both
+            # dash forms -- llm.py emits an em dash, logs render a hyphen.
+            or "cached — api offline" in s_low
+            or "cached - api offline" in s_low
+            or "type-fallback" in s_low
+            or "api offline" in s_low
         )
 
     def _recent_abandoned_themes(self, n: int = 4) -> list:

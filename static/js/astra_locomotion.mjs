@@ -1,0 +1,455 @@
+/**
+ * astra_locomotion.mjs — locomotion state machine for the Astra vessel.
+ *
+ * Replaces the inline "walkBlend eases toward (moving ? 1 : 0)" logic that
+ * used to live in astra_vessel_glb.mjs. That version had three visible tells:
+ *
+ *   - it turned and walked at the same time, so a target behind her produced
+ *     a curved skate rather than a pivot;
+ *   - speed was applied the instant `moving` flipped, so she reached full
+ *     stride from a standstill in one frame;
+ *   - it stopped wherever the timer landed, routinely freezing mid-swing with
+ *     one foot in the air.
+ *
+ * The fix is an explicit state machine with a stance-aware exit condition.
+ *
+ *     IDLE ──(far target)──> TURN_L|TURN_R ──(aligned)──> START ─> WALK
+ *      ^                            │                                 │
+ *      └──────────── STOP <─────────┴──────────(arrived)──────────────┘
+ *
+ * TURN_L / TURN_R are first-class body animations (plant + step-around), not
+ * pure root yaw. Skipped when the target is already roughly ahead.
+ * Chain is mandatory: turn → start → walk → stop → idle (no jump cuts).
+ *
+ * The class owns position, yaw, gait phase and blend; the vessel just reads
+ * them. Character space convention matches astra_rig.mjs: +Z forward.
+ */
+
+import * as THREE from "three";
+import { pickWaypoint, placeAt, WAYPOINT_RADIUS } from "/static/js/astra_vessel_actions.mjs";
+
+const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
+const approach = (cur, dst, rate, dt) => cur + (dst - cur) * (1 - Math.exp(-rate * dt));
+const TAU = Math.PI * 2;
+
+/** Shortest signed angle from a to b. */
+function angleDelta(a, b) {
+  let d = b - a;
+  while (d > Math.PI) d -= TAU;
+  while (d < -Math.PI) d += TAU;
+  return d;
+}
+
+// turnLeft / turnRight are first-class so body animation + capture can branch.
+// Legacy "turn" is treated as either depending on turnSign.
+export const STATES = ["idle", "turn", "turnLeft", "turnRight", "start", "walk", "stop"];
+
+export const LOCO = {
+  /** Beyond this heading error she pivots before walking, rather than arcing. */
+  // Heading error above which she pivots instead of steering while walking.
+  // At 48 deg any moderate course correction triggered a full stop-and-pivot,
+  // which is why she read as robotic: measured speed during a turn was exactly
+  // 0. People walk through turns of this size with a step turn and only pivot
+  // in place for near-reversals.
+  turnThreshold: 72 * (Math.PI / 180),
+  /** Below this she is considered aligned enough to set off. */
+  alignedThreshold: 12 * (Math.PI / 180),
+  /** Radians/sec of in-place pivot at neutral arousal. */
+  turnRate: 2.6,
+  /** Radians/sec of course correction while already walking. */
+  steerRate: 3.2,
+  /** How hard she accelerates / brakes, in units of 1/sec. */
+  // Reach cruise quickly so she does not look stuck at a shuffle; springs still
+  // get a short blend-in window via blendIn below.
+  accelRate: 3.2,
+  brakeRate: 4.0,
+  /** Distance at which she begins braking, and at which she is "there". */
+  slowRadius: 0.7,
+  arriveRadius: 0.14,
+  /** Blend rates in and out of the walk pose. */
+  blendIn: 4.2,
+  blendOut: 5.0,
+  /**
+   * Gait amplitude during a pivot. Higher than 0.28 so poseWalk can show a
+   * real step-turn (plant + step around), not a frozen T-pose spin.
+   */
+  turnGait: 0.55,
+  // A turn is a STEP turn, not a spin: the feet keep travelling through it.
+  // Zero speed here made every direction change a dead stop.
+  turnSpeedFrac: 0.38,
+  /** Min time in start before allowing full walk (first-stride ramp). */
+  startMin: 0.28,
+  /** Stop holds until footfall or this timeout. */
+  stopTimeout: 1.2,
+};
+
+function isTurnState(s) {
+  return s === "turn" || s === "turnLeft" || s === "turnRight";
+}
+
+// Share of wanders that ignore the waypoints entirely, and how far she may
+// land from an anchor. Both keep her places from turning into a fixed circuit.
+const WANDER_FREE_SHARE = 0.2;
+const WANDER_JITTER = 0.35;
+
+export class Locomotion {
+  constructor(opts = {}) {
+    this.bounds = opts.bounds != null ? opts.bounds : 4.45;
+
+    this.pos = new THREE.Vector3(0, 0, 0);
+    this.prevPos = new THREE.Vector3(0, 0, 0);
+    this.target = new THREE.Vector3(0, 0, 0);
+    this.vel = new THREE.Vector3(0, 0, 0);
+
+    this.yaw = 0;
+    this.prevYaw = 0;
+    this.yawRate = 0;
+    this.turnSign = 0;
+
+    this.speed = 0;          // current ground speed, m/s
+    this.gaitPhase = 0;
+    this.walkBlend = 0;
+    this.state = "idle";
+    this.stateFor = 0;
+
+    /** Idle fidget: lateral weight shift in [-1,1], plus a slow settle. */
+    this.idle = { shift: 0, shiftTarget: 0, next: 2.0, settle: 0 };
+
+    this.wanderIn = 3 + Math.random() * 3;
+    /** Name of the place she last set out for. "" on an unstructured wander. */
+    this.lastPlace = "";
+    this.autoWander = opts.autoWander !== false;
+  }
+
+  /* ---------------------------------------------------------------- */
+
+  goTo(x, z) {
+    const b = this.bounds;
+    this.target.set(clamp(x, -b, b), 0, clamp(z, -b, b));
+  }
+
+  /* Go somewhere, rather than to some coordinate.
+   *
+   * This was uniform noise in a 6.7 m square -- she paced a box, never returned
+   * to anywhere twice, and no part of the room meant anything. ROOM_WAYPOINTS
+   * and pickWaypoint were written for exactly this and lived in a module
+   * imported by nothing.
+   *
+   * The authored layout tops out at WAYPOINT_RADIUS, so it is scaled to the
+   * room she actually has; without that she would be pinned to the middle
+   * third. Jitter keeps her places from being exact points.
+   *
+   * One in five stays unstructured, because a room crossed only on nine fixed
+   * lines is a circuit and not a home. */
+  wander(spread = 0.75) {
+    const b = this.bounds * spread;
+    if (Math.random() < WANDER_FREE_SHARE) {
+      this.lastPlace = "";
+      this.goTo((Math.random() * 2 - 1) * b, (Math.random() * 2 - 1) * b);
+      return;
+    }
+    const scale = b / WAYPOINT_RADIUS;
+    const w = pickWaypoint([this.pos.x, this.pos.z], scale,
+                           WANDER_JITTER * scale);
+    this.lastPlace = w.name;
+    this.goTo(w.x, w.z);
+  }
+
+  /** Where she is, in words. "" when the vessel has no room to speak of. */
+  get place() {
+    try {
+      const scale = (this.bounds * 0.75) / WAYPOINT_RADIUS;
+      const p = placeAt(this.pos.x, this.pos.z, scale);
+      // Far from every anchor is an honest "nowhere in particular".
+      return p.distance <= 1.1 * scale ? p.name : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  /** True when she is far enough from the target to bother moving. */
+  get hasTarget() {
+    return this._planarDist() > LOCO.arriveRadius;
+  }
+
+  _planarDist() {
+    return Math.hypot(this.target.x - this.pos.x, this.target.z - this.pos.z);
+  }
+
+  _headingToTarget() {
+    return Math.atan2(this.target.x - this.pos.x, this.target.z - this.pos.z);
+  }
+
+  _setState(s) {
+    if (this.state === s) return;
+    this.state = s;
+    this.stateFor = 0;
+    // Commit turn direction: +turnSign = yaw right, −turnSign = yaw left.
+    if (s === "turnLeft") this.turnSign = -1;
+    else if (s === "turnRight") this.turnSign = 1;
+    else if (s === "turn" && this.turnSign === 0) {
+      // resolved on first yaw update from heading error
+    } else if (!isTurnState(s)) {
+      // keep turnSign until start/walk so poseWalk can finish the last step-turn
+      if (s === "idle" || s === "stop") this.turnSign = 0;
+    }
+  }
+
+  /**
+   * Enter left or right turn from signed heading error.
+   * Convention (Y-up, +Z forward, pos += sin(yaw), cos(yaw)):
+   *   positive err / turnSign → yaw increases → turn toward +X → **turnRight**
+   *   negative err / turnSign → yaw decreases → turn toward −X → **turnLeft**
+   */
+  _enterTurn(err) {
+    const sign = Math.sign(err) || 1;
+    this.turnSign = sign;
+    this._setState(sign > 0 ? "turnRight" : "turnLeft");
+  }
+
+  /**
+   * True when the gait is at (or just past) a footfall — the moments where
+   * both feet are down and stopping looks deliberate. Footfalls sit at
+   * phase 0 and π, so we test proximity to a multiple of π.
+   */
+  _atFootfall(dt) {
+    const step = TAU * this.speed * dt / 0.7 + 0.14;
+    const m = this.gaitPhase % Math.PI;
+    return m < step || m > Math.PI - step;
+  }
+
+  /* ---------------------------------------------------------------- *
+   * Main update
+   * ---------------------------------------------------------------- *
+   * @param dt      seconds
+   * @param profile mood action profile (moveSpeed, stride, wanderInterval…)
+   * @param ctx     { arousal, curiosity, cognitive, strideLength }
+   */
+  update(dt, profile, ctx = {}) {
+    const prof = profile || {};
+    const arousal = Math.max(0, ctx.arousal || 0);
+    const curiosity = Math.max(0, ctx.curiosity || 0);
+    const cog = ctx.cognitive || "idle";
+
+    // Desired cruise speed (m/s). Old formula topped out near 0.7 m/s at normal
+    // mood — a real easy walk is ~1.2–1.4 m/s. Keep mood shaping but raise the
+    // base so she does not crawl the room.
+    let cruise = 1.55 * (0.82 + arousal * 0.32) * (prof.moveSpeed || 1.0);
+    if (cog === "dreaming") cruise *= 0.55;
+    else if (cog === "thinking") cruise *= 0.55;
+    else if (cog === "speaking") cruise *= 0.7;
+    cruise = Math.max(0.7, Math.min(1.85, cruise));
+
+    const dist = this._planarDist();
+    const heading = this._headingToTarget();
+    const err = angleDelta(this.yaw, heading);
+    this.stateFor += dt;
+
+    // --- state transitions ------------------------------------------
+    // Chain: idle → turnLeft|turnRight → start → walk → stop → idle
+    switch (this.state) {
+      case "idle":
+        if (dist > LOCO.arriveRadius * 2) {
+          if (Math.abs(err) > LOCO.turnThreshold) this._enterTurn(err);
+          else this._setState("start");
+        }
+        break;
+      case "turn":
+      case "turnLeft":
+      case "turnRight":
+        // Align then always START (first-stride ramp) before full walk.
+        if (Math.abs(err) < LOCO.alignedThreshold) this._setState("start");
+        else if (dist <= LOCO.arriveRadius) this._setState("idle");
+        break;
+      case "start":
+        // First stride ramp — must chain into walk.
+        if (this.stateFor > LOCO.startMin || this.walkBlend > 0.6) this._setState("walk");
+        break;
+      case "walk":
+        // Arrive → stop (finish last step). Sharp heading flip → re-turn.
+        if (dist <= LOCO.arriveRadius) this._setState("stop");
+        else if (Math.abs(err) > LOCO.turnThreshold * 1.6 && this.speed < cruise * 0.5) {
+          this._enterTurn(err);
+        }
+        break;
+      case "stop":
+        // Hold until footfall plant, then idle. Re-target mid-stop restarts chain.
+        if ((this.speed < 0.06 && this._atFootfall(dt)) || this.stateFor > LOCO.stopTimeout) {
+          this._setState("idle");
+        } else if (dist > LOCO.slowRadius) {
+          if (Math.abs(err) > LOCO.turnThreshold) this._enterTurn(err);
+          else this._setState("start");
+        }
+        break;
+      default:
+        this._setState("idle");
+    }
+
+    // --- yaw ---------------------------------------------------------
+    if (isTurnState(this.state)) {
+      // Pivot with committed direction (left = +, right = −).
+      if (this.turnSign === 0) this.turnSign = Math.sign(err) || 1;
+      // Keep state name in sync if we entered generic "turn"
+      if (this.state === "turn") {
+        this.state = this.turnSign > 0 ? "turnRight" : "turnLeft";
+      }
+      const rate = LOCO.turnRate * (0.7 + arousal * 0.5);
+      const stepAmt = Math.min(Math.abs(err), rate * dt);
+      this.yaw += this.turnSign * stepAmt;
+    } else if (this.state === "walk" || this.state === "start") {
+      // Gentle steer while walking; do not zero turnSign mid-start so
+      // residual turn body can blend out over the first stride.
+      if (this.state === "walk") this.turnSign = 0;
+      this.yaw += err * Math.min(1, dt * LOCO.steerRate);
+    } else if (this.state === "stop") {
+      // Hold heading while finishing the last step
+    } else {
+      this.turnSign = 0;
+    }
+    this.yaw = ((this.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI;
+
+    // --- speed -------------------------------------------------------
+    let wantSpeed = 0;
+    if (this.state === "walk" || this.state === "start") {
+      // Ease off on approach so she arrives instead of slamming to a halt.
+      const approachK = clamp(dist / LOCO.slowRadius, 0, 1);
+      // Do not accelerate into a turn she has not finished.
+      const alignK = clamp(1 - Math.abs(err) / (LOCO.turnThreshold * 1.4), 0.15, 1);
+      wantSpeed = cruise * approachK * alignK;
+      if (this.state === "start") wantSpeed *= clamp(this.stateFor / LOCO.startMin, 0.25, 1);
+    } else if (isTurnState(this.state)) {
+      // Keep travelling through the turn, easing off as the error grows so a
+      // near-180 reversal still resolves close to on the spot.
+      const sharp = clamp(1 - Math.abs(err) / Math.PI, 0, 1);
+      wantSpeed = cruise * LOCO.turnSpeedFrac * sharp * clamp(dist / LOCO.slowRadius, 0, 1);
+    } else if (this.state === "stop") {
+      // Brake hard — finish the last step, do not cruise past target.
+      wantSpeed = 0;
+    }
+    const rate = wantSpeed > this.speed ? LOCO.accelRate : LOCO.brakeRate;
+    this.speed = approach(this.speed, wantSpeed, rate, dt);
+    if (this.speed < 0.02 && wantSpeed === 0) this.speed = 0;
+
+    // --- integrate position ------------------------------------------
+    this.prevPos.copy(this.pos);
+    if (this.speed > 0) {
+      const advance = Math.min(this.speed * dt, Math.max(0, dist));
+      this.pos.x += Math.sin(this.yaw) * advance;
+      this.pos.z += Math.cos(this.yaw) * advance;
+      const b = this.bounds;
+      this.pos.x = clamp(this.pos.x, -b, b);
+      this.pos.z = clamp(this.pos.z, -b, b);
+    }
+    this.vel.set(
+      (this.pos.x - this.prevPos.x) / Math.max(dt, 1e-3), 0,
+      (this.pos.z - this.prevPos.z) / Math.max(dt, 1e-3)
+    );
+
+    // --- gait phase and blend ----------------------------------------
+    // Blend follows how fast she is ACTUALLY moving, not a boolean, so
+    // acceleration and braking read in the stride amplitude for free.
+    const strideK = clamp(this.speed / Math.max(0.25, cruise), 0, 1);
+    let blendTarget = strideK;
+    if (isTurnState(this.state)) blendTarget = LOCO.turnGait;
+    else if (this.state === "stop") {
+      // Keep enough blend to finish the plant, then drop toward idle.
+      blendTarget = this.stateFor < 0.35 ? Math.max(strideK, 0.35) : Math.max(strideK, 0.12);
+    } else if (this.state === "start") {
+      blendTarget = Math.max(strideK, clamp(this.stateFor / LOCO.startMin, 0.2, 0.85));
+    } else if (this.state === "idle") {
+      blendTarget = 0;
+    }
+    const bRate = blendTarget > this.walkBlend ? LOCO.blendIn : LOCO.blendOut;
+    this.walkBlend = approach(this.walkBlend, blendTarget, bRate, dt);
+    if (this.walkBlend < 0.004) this.walkBlend = 0;
+
+    // Advance the phase by ground travelled, so one stride covers exactly one
+    // stride length — this is what keeps the feet from skating. During a pivot
+    // there is no ground travel, so drive the shuffle off the turn rate.
+    const stride = Math.max(0.25, ctx.strideLength || 0.9);
+    if (isTurnState(this.state)) {
+      // Step-turn cadence: plant + step-around, not a frozen spin.
+      this.gaitPhase += TAU * (Math.abs(this.yawRate) * 0.22 + 0.55) * dt;
+    } else if (this.state === "stop") {
+      // Ground travel is nearly zero here, so phase driven by distance would
+      // crawl and the footfall exit would never fire — she would always hit
+      // the timeout and freeze mid-swing, which is the bug this state exists
+      // to prevent. Run the cycle out at a fixed rate instead: that IS what
+      // finishing your last step looks like.
+      this.gaitPhase += TAU * 0.85 * dt;
+    } else if (this.walkBlend > 0.001) {
+      this.gaitPhase += (TAU * Math.max(this.speed, 0.08) * this.walkBlend * dt) / stride;
+    }
+    if (this.gaitPhase > TAU) this.gaitPhase -= TAU;
+
+    // --- idle fidget --------------------------------------------------
+    // Standing still is not a pose, it is a slow cycle of weight shifts.
+    // Without this she reads as paused rather than waiting.
+    if (this.walkBlend < 0.25) {
+      this.idle.next -= dt;
+      if (this.idle.next <= 0) {
+        this.idle.next = 3.2 + Math.random() * 5.5 - curiosity * 1.2;
+        // Shift onto the other leg, occasionally settling near centre.
+        this.idle.shiftTarget = Math.random() < 0.25
+          ? (Math.random() - 0.5) * 0.3
+          : (this.idle.shiftTarget >= 0 ? -1 : 1) * (0.55 + Math.random() * 0.45);
+      }
+      this.idle.shift = approach(this.idle.shift, this.idle.shiftTarget, 1.4, dt);
+    } else {
+      this.idle.shift = approach(this.idle.shift, 0, 5, dt);
+    }
+    this.idle.settle = this.idle.shift;
+
+    // --- yaw rate (drives hair/skirt inertia) --------------------------
+    this.yawRate = angleDelta(this.prevYaw, this.yaw) / Math.max(dt, 1e-3);
+    this.prevYaw = this.yaw;
+
+    // --- idle wander ----------------------------------------------------
+    if (this.autoWander && this.state === "idle") {
+      this.wanderIn -= dt;
+      if (this.wanderIn <= 0) {
+        const iv = prof.wanderInterval || [4.5, 8];
+        const lo = iv[0], hi = iv[1];
+        this.wanderIn = lo + Math.random() * Math.max(0.5, hi - lo);
+        if (cog !== "thinking") this.wander();
+      }
+    }
+
+    return this;
+  }
+
+  /** Everything poseWalk and the vessel need for this frame. */
+  frame() {
+    return {
+      phase: this.gaitPhase,
+      blend: this.walkBlend,
+      state: this.state,
+      stateFor: this.stateFor,
+      turnSign: this.turnSign,
+      speed: this.speed,
+      yaw: this.yaw,
+      yawRate: this.yawRate,
+      idleShift: this.idle.shift,
+      accel: { x: this.vel.x, y: 0, z: this.vel.z },
+    };
+  }
+
+  debug() {
+    return {
+      state: this.state,
+      stateFor: +this.stateFor.toFixed(2),
+      turnSign: this.turnSign,
+      speed: +this.speed.toFixed(3),
+      blend: +this.walkBlend.toFixed(3),
+      phase: +this.gaitPhase.toFixed(2),
+      yaw: +(this.yaw * 180 / Math.PI).toFixed(1),
+      yawRate: +this.yawRate.toFixed(2),
+      dist: +this._planarDist().toFixed(2),
+      idleShift: +this.idle.shift.toFixed(2),
+      pos: [+this.pos.x.toFixed(2), +this.pos.z.toFixed(2)],
+      target: [+this.target.x.toFixed(2), +this.target.z.toFixed(2)],
+    };
+  }
+}
+
+export default Locomotion;

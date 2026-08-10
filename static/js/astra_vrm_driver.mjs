@@ -1,0 +1,1178 @@
+/**
+ * astra_vrm_driver.mjs — VRM 1.0 body driver for the Astra vessel.
+ *
+ * Binds together the animation stack ported from astra-complete.zip and the
+ * face/locomotion layers already in this repo:
+ *
+ *   Locomotion (ours) ─ where she goes, how fast, when she pivots
+ *        │  speed, yaw, walk blend
+ *        ▼
+ *   applyVrmGait (theirs) ─ pose library, multi-phase idle, footstep IK
+ *        │
+ *        ▼
+ *   spring bones (VRoid, tuned) ─ hair / skirt / bust
+ *        │
+ *        ▼
+ *   AstraFace (ours) ─ blink, saccades, expression, visemes
+ *
+ * Four integration decisions, each forced by something measured:
+ *
+ * 1. **Walking uses OUR gait, not theirs.** The source package animates a
+ *    stationary showcase — its root only sways ±3 cm. Driven with a root that
+ *    actually crosses the room, its footstep planner re-plants every few
+ *    frames and the feet simply ride along: measured stance-foot slip was
+ *    1.26–2.8× the distance travelled across a 4×4 sweep of speed and cadence,
+ *    i.e. worse than no IK at all. `poseWalk` + `astra_ik` measure 0.9000 m
+ *    per cycle against a 0.9 m stride, so locomotion runs on that.
+ *
+ * 2. **Their pose library drives everything else.** `applyVrmGait` is
+ *    excellent at what it was built for — 25 authored poses, multi-phase idle,
+ *    transition memory — so it owns the body whenever a pose is held, and the
+ *    vessel parks her while it does.
+ *
+ * 3. **AstraFace owns the face.** `applyVrmGait` is called with
+ *    `suppressFace`. Two writers on one expression means whoever runs last
+ *    wins: blinks stutter and lipsync gets stomped.
+ *
+ * 4. **Raw morphs, not VRM expressions.** Every expression on this model is a
+ *    1:1 wrapper over a single `Fcl_*` morph (verified: no material or texture
+ *    binds, no binary flags). Driving morphs directly reaches the ~43 shapes
+ *    the 14 presets never expose — inner-brow-only sadness, Duchenne eye
+ *    narrowing, per-side lids — so AstraFace runs its normal morph path and
+ *    `expressionManager` sits at zero underneath.
+ *
+ * Kept from the package regardless of which body path is live: MToon toon
+ * shading, the tuned VRoid spring bones (95 joints, 4 added body colliders),
+ * and the humanoid map.
+ */
+
+import * as THREE from "three";
+import { VRMLoaderPlugin, VRMUtils } from "/static/js/vendor/three-vrm.module.min.js";
+import {
+  createVrmGaitState, applyVrmGait, finalizeVrmFrame, VRM_FOOT_OFFSET_Y,
+} from "/static/js/astra_vrm_gait.mjs";
+import { setupVrmSprings, applySpringFeel, springFeelFromSoftness, pulseSpringsFromGait, impulseSprings, attachPointerCollider } from "/static/js/astra_vrm_springs.mjs";
+import { createFootstepState } from "/static/js/astra_footstep_gait.mjs";
+import { POSES, poseFromAction } from "/static/js/astra_vrm_poses.mjs";
+import { AstraFace } from "/static/js/astra_face.mjs";
+import { Rig, poseWalk, strideLength, bodyOffset } from "/static/js/astra_rig.mjs";
+import { MixamoLocoLayer } from "/static/js/astra_mixamo_loco.mjs";
+import { applyFootIK, createFootPlant, stanceWeights, twoBoneIK } from "/static/js/astra_ik.mjs";
+import { GAIT, cycleFraction, stanceProgress } from "/static/js/astra_rig.mjs";
+import { RestlessSleep } from "/static/js/astra_sleep.mjs";
+import { createL2State, stepL2, applyL2Body, applyL2Head } from "/static/js/astra_anim_l2.mjs";
+import { NervousSystem } from "/static/js/astra_nervous_system.mjs";
+import { applyHairStrandProfiles } from "/static/js/astra_hair_strands.mjs";
+
+const TAU = Math.PI * 2;
+const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
+const _turnQ = new THREE.Quaternion();
+/** Widest wrist bend allowed between forearm and hand, radians (~40 deg). */
+const WRIST_MAX_DEVIATION = 0.70;
+const _wA = new THREE.Vector3();
+const _wB = new THREE.Vector3();
+const _wC = new THREE.Vector3();
+const _wFore = new THREE.Vector3();
+const _wHand = new THREE.Vector3();
+const _wAxis = new THREE.Vector3();
+const _wQ = new THREE.Quaternion();
+const _wWorld = new THREE.Quaternion();
+const _wParent = new THREE.Quaternion();
+const _guardTarget = new THREE.Vector3();
+const _guardPole = new THREE.Vector3();
+const _fwdFallback = new THREE.Vector3(0, 0, 1);
+const _upAxis = new THREE.Vector3(0, 1, 0);
+
+/** Register the VRM plugin on a GLTFLoader. */
+export function registerVrm(loader) {
+  loader.register((parser) => new VRMLoaderPlugin(parser));
+  return loader;
+}
+
+/**
+ * VRM humanoid bone name → the canonical keys astra_rig.mjs uses.
+ * Taken from the model's own humanoid map, so nothing is guessed from names.
+ */
+const HUMANOID_TO_RIG = {
+  hips: "hips", spine: "spine", chest: "chest", upperChest: "chestUpper",
+  neck: "neck", head: "head",
+  leftShoulder: "leftShoulder", leftUpperArm: "leftArm",
+  leftLowerArm: "leftForeArm", leftHand: "leftHand",
+  rightShoulder: "rightShoulder", rightUpperArm: "rightArm",
+  rightLowerArm: "rightForeArm", rightHand: "rightHand",
+  leftUpperLeg: "leftUpLeg", leftLowerLeg: "leftLeg",
+  leftFoot: "leftFoot", leftToes: "leftToe",
+  rightUpperLeg: "rightUpLeg", rightLowerLeg: "rightLeg",
+  rightFoot: "rightFoot", rightToes: "rightToe",
+  leftEye: "leftEye", rightEye: "rightEye",
+};
+
+/** Above this walk blend the locomotion gait takes the body from the poses. */
+const WALK_TAKEOVER = 0.06;
+
+// NOTE: An angular slew limiter was tried here (cap joint ω to ~9 rad/s) to
+// hide pose-path teleports. Measured regression: it permanently folded every
+// upright pose (spineRotX 0.059→0.577, arm hang −1.338→−0.766, head gap
+// 0.506→0.391). Cause: two writers — pose system + face/IK — leave the
+// limiter's previous quaternion stale, so it slerps toward garbage every
+// frame. Removed. Prefer authored path continuity + floor guards instead.
+
+/** Poses that put her on the floor; leaving one requires a get-up path. */
+const GROUND_POSES = new Set(["sit", "lay", "sleep", "kneel"]);
+
+/** Most the root may be raised to keep a settled pose above the floor, metres. */
+// Keep tight — recording 1104 showed sit floating because clamp lifted the
+// whole body when a knee/hip sample went under during the crouch.
+const GROUND_LIFT_MAX = 0.04;
+
+/** ...and while a transition is still blending, where a brief lift is cheap. */
+const GROUND_LIFT_TRANSIENT = 0.12;
+
+/** Extremities checked against the floor plane in held poses. */
+const GROUND_CLAMP_BONES = [
+  "leftToe", "rightToe", "leftFoot", "rightFoot",
+  "leftLeg", "rightLeg",
+  "leftHand", "rightHand", "hips",
+  "head", "neck",
+];
+/** Floor sits: only feet — knees/hips are *supposed* to be low. */
+const GROUND_CLAMP_FEET_ONLY = [
+  "leftToe", "rightToe", "leftFoot", "rightFoot",
+];
+
+/**
+ * Locomotion shaping per pose.
+ *
+ * `stride` matters as much as `speed`. Cadence is speed ÷ stride, so cutting
+ * only the speed drags the whole cycle out and the limbs move in slow motion —
+ * which is exactly what a stroll looked like. A real stroll keeps a roughly
+ * normal cadence and takes SHORTER steps, so both are scaled together.
+ */
+const MOTION = {
+  walk:   { speed: 1.0,  stride: 1.0 },
+  stroll: { speed: 0.74, stride: 0.70 },   // cadence ratio 1.06 — unhurried, not slow-mo
+};
+
+/* ------------------------------------------------------------------ *
+ * Face adapter
+ * ------------------------------------------------------------------ *
+ * AstraFace expects a Rig-like object. A VRM has everything it needs, just
+ * under different names. Eye bones are taken RAW rather than normalised:
+ * `humanoid.update()` copies normalised → raw inside applyVrmGait, so a
+ * normalised eye written afterwards would be discarded until the next frame.
+ */
+function vrmRawBones(vrm) {
+  const out = {};
+  if (!vrm.humanoid) return out;
+  for (const vrmName in HUMANOID_TO_RIG) {
+    const b = vrm.humanoid.getRawBoneNode(vrmName);
+    if (b) out[HUMANOID_TO_RIG[vrmName]] = b;
+  }
+  return out;
+}
+
+/**
+ * A minimal Rig-shaped object for AstraFace, used while the pose library owns
+ * the body (AstraFace only ever poses the eyes through it).
+ *
+ * Eye bones are RAW, not normalised: `humanoid.update()` inside applyVrmGait
+ * copies normalised → raw, so a normalised eye written afterwards is discarded
+ * until the next frame and the eyes never move.
+ */
+function vrmFaceRig(vrm, root, bones) {
+  const rest = {};
+  for (const k in bones) rest[k] = bones[k].quaternion.clone();
+  const _q = new THREE.Quaternion();
+  const _e = new THREE.Euler();
+  return {
+    root,
+    model: vrm.scene,
+    // The VRM itself, so the face layer can reach expressionManager for the
+    // runtime MToon colour expressions (blush / anger / cool / glow).
+    vrm,
+    bones,
+    pose(key, swing = 0, roll = 0, twist = 0) {
+      const b = bones[key];
+      if (!b) return;
+      // R_y(twist) · R_x(−swing): about X by −swing sends +Z toward +Y (up),
+      // about Y by +twist sends +Z toward her left (+X). Matches astra_rig.
+      _e.set(-swing, twist, roll, "YXZ");
+      _q.setFromEuler(_e);
+      b.quaternion.copy(rest[key]).multiply(_q);
+      b.updateWorldMatrix(false, false);
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ * Driver
+ * ------------------------------------------------------------------ */
+
+export class VrmDriver {
+  /**
+   * @param {object} vrm    the VRM from gltf.userData.vrm
+   * @param {THREE.Group} root  group the vessel yaws and positions
+   */
+  constructor(vrm, root, opts = {}) {
+    this.vrm = vrm;
+    this.root = root;
+    this.kind = "vrm";
+    /** Uniform scale already applied to vrm.scene by the caller. */
+    this.scale = opts.scale || 1;
+
+    this.gait = createVrmGaitState();
+    this.bones = vrmRawBones(vrm);
+    this.face = new AstraFace(vrmFaceRig(vrm, root, this.bones));
+    // Our walk runs on a Rig built from the VRM's own humanoid map — no name
+    // guessing, because the model ships an authoritative one.
+    this.rig = new Rig(root, vrm.scene, { boneMap: this.bones });
+    this.footPlantL = createFootPlant();
+    this.footPlantR = createFootPlant();
+    // Foot-plant IK sits on top of the FK walk. Being able to switch it off is
+    // what lets the gait probe tell "the FK cycle is wrong" apart from "the FK
+    // cycle is fine and the IK is fighting it" — two failures that look
+    // identical on screen and need opposite fixes.
+    this.footIK = true;
+    // Ankle -> toe distance, measured off this model rather than assumed: it
+    // sets how far the contact point travels during rollover, and guessing it
+    // would put the push-off in the wrong place on any other avatar.
+    this.footLen = 0.14;
+    this._groundLift = 0;
+    /* Measured stride: the distance the feet ACTUALLY sweep relative to the
+     * hips over one cycle.
+     *
+     * `strideLength()` computes 4 * legLength * sin(thigh swing), which is the
+     * excursion of a STRAIGHT leg. The knee flexes through swing, so the real
+     * sweep is ~1.7x smaller. Locomotion advances the gait phase by ground
+     * travelled divided by that inflated figure, so the body covers far more
+     * ground per cycle than the legs sweep and the planted foot has to slide
+     * the difference. Measured foot-sweep / distance-per-cycle was 0.63 on the
+     * walk and 0.37 on the stroll; it must be 1.0.
+     *
+     * Rather than model knee flexion analytically (fragile, and wrong again the
+     * moment the curves are retuned), observe the swing and feed it back.
+     */
+    this.measuredStride = 0;
+    this._sweepMin = Infinity;
+    this._sweepMax = -Infinity;
+    this._sweepPhase = 0;
+    this.bodyMode = "pose";
+    this.sleep = new RestlessSleep();
+    /** L2 additive gesture layer — upper body only, rides on top of L0. */
+    this.l2 = createL2State();
+    this.l2Enabled = true;
+
+    /**
+     * The body plane. Owns her breath, and biases posture, motion, face and
+     * mood every frame. See astra_nervous_system.mjs.
+     */
+    /* `opts.carry` is what she brings up out of sleep -- see the block in
+     * astra_nervous_system.mjs that receives it. This was `new NervousSystem()`
+     * with no arguments, so that block could never run and she woke as a
+     * stranger every boot: allostatic set-point, everything she had grown used
+     * to, spent novelty, who had touched her, sleep pressure and the day clock
+     * all back to the constructor's constants. */
+    this.ns = new NervousSystem({ carry: opts.carry });
+    this.nsEnabled = true;
+    this.eff = this.ns.efferent();
+    this._wasSpeaking = false;
+    this._wasWalking = false;
+    this._exertT = 0;
+    this.label = "";
+    this.forcePose = null;
+    this.springFeel = "natural";
+    /* Her hair follows her autonomic state until somebody picks a preset by
+     * hand. setSpringFeel() is a deliberate override and turns this off. */
+    this.springAuto = true;
+    this._softT = 0;
+    this._softApplied = -1;
+    this.springCount = 0;
+    this.colliderCount = 0;
+    this.springNotes = [];
+    // Mixamo start/stop/turn clips blended into loco states (async load).
+    this.mixamoLoco = null;
+    try {
+      this.mixamoLoco = new MixamoLocoLayer(vrm);
+      this.mixamoLoco.ensureLoaded();
+    } catch (e) {
+      console.warn("[VRM] MixamoLoco init failed:", e?.message || e);
+      this.mixamoLoco = null;
+    }
+    // The pose library parks normalised hips at the origin, so in pose mode
+    // the hips land wherever the root is. To stand at natural height the root
+    // therefore has to sit at the hips' REST height — measured here rather
+    // than taken from the package's 1.14 constant, which was tuned for a
+    // different rig and leaves this model 5.6 cm into the floor once scaled.
+    this.footOffsetY = VRM_FOOT_OFFSET_Y * this.scale;
+
+    /* One scratch vector per ROLE, not one shared by four.
+     *
+     * `_rootXZ` previously served as: the locomotion root handed BY REFERENCE
+     * into applyVrmGait (and on to sampleFootstepGait as input.root), the ankle
+     * world position, the hip world position, and the hips world position. It
+     * was correct only by call ordering -- the footstep planner happens to copy
+     * rather than retain, and _floorGuard happens to run after applyVrmGait
+     * returns. Either of those changing turns the planner's root into a bone
+     * position silently. Same story for `_fk`, which held the IK foot tip, the
+     * toe, the ankle and the ground-clamp probe. */
+    this._locoRoot = new THREE.Vector3(); // locomotion root, handed to applyVrmGait
+    this._gA = new THREE.Vector3();       // _floorGuard scratch A
+    this._gB = new THREE.Vector3();       // _floorGuard scratch B
+    this._swA = new THREE.Vector3();      // _trackSweep scratch A
+    this._swB = new THREE.Vector3();      // _trackSweep scratch B
+    this._fwd = new THREE.Vector3();
+    this._fk = new THREE.Vector3();
+
+    vrm.scene.traverse((o) => {
+      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
+    });
+    // NOT calling VRMUtils.removeUnnecessaryVertices here, deliberately.
+    // The source package does (wrapped in a try/catch, treated as optional),
+    // but on this model it deletes 53.4% of the vertices — 85,438 down to
+    // 39,822 — and parts of her stop rendering. It is only a load-time
+    // optimisation, so the cost of skipping it is nil.
+    try {
+      const tune = setupVrmSprings(vrm, this.springFeel) || {};
+      this.springCount = tune.jointCount || 0;
+      this.colliderCount = tune.colliderCount || 0;
+      this.springNotes = tune.notes || [];
+    } catch (e) { console.warn("[VRM] spring setup failed:", e.message); }
+    /**
+     * Per-strand hair character is deferred to the first frame, not done here.
+     *
+     * Strands are classified by where their root sits relative to the head, and
+     * at this point the avatar has not been through stature normalisation or
+     * root placement yet — so every offset is measured in a frame that is about
+     * to move. Classifying here and again after the model settled put a
+     * different set of strands in every region (fringe 8 against fringe 5), and
+     * the front/back borderline strands were the ones that moved.
+     */
+    this.hairStrands = null;
+    this._hairPending = true;
+    /** Cursor-driven collider — see attachPointerCollider. */
+    try { this.pointerCollider = attachPointerCollider(vrm); }
+    catch (e) { this.pointerCollider = null; }
+
+    // The pose library drives the body through the NORMALISED humanoid rig and
+    // parks normalised hips at the origin, which `humanoid.update()` then
+    // copies down to the raw bone. Our walk path writes raw quaternions only
+    // and never touches position, so without restoring this she keeps whatever
+    // the pose system last left — measured as walking 1.09 m below the floor.
+    const rawHips = this.bones.hips;
+    this._restHips = rawHips ? rawHips.position.clone() : new THREE.Vector3();
+
+    // Measured before anything poses her, with the root still at the origin,
+    // so this is the hips' natural standing height in world units.
+    const toeB = this.bones.leftToe, ankB = this.bones.leftFoot;
+    if (toeB && ankB) {
+      root.updateMatrixWorld(true);
+      const a = ankB.getWorldPosition(new THREE.Vector3());
+      const t = toeB.getWorldPosition(new THREE.Vector3());
+      const d = Math.hypot(t.x - a.x, t.z - a.z);
+      if (d > 0.03 && d < 0.4) this.footLen = d;
+    }
+
+    if (rawHips) {
+      root.updateMatrixWorld(true);
+      const hw = rawHips.getWorldPosition(new THREE.Vector3());
+      const rw = root.getWorldPosition(new THREE.Vector3());
+      const restHipsY = hw.y - rw.y;
+      if (restHipsY > 0.2) this.footOffsetY = restHipsY;
+    }
+
+    root.add(vrm.scene);
+  }
+
+  /** Soft / natural / firm / off. A hand-picked preset; stops the body from
+   *  driving the springs until setSpringAuto(true) hands it back. */
+  setSpringFeel(feel) {
+    this.springFeel = feel;
+    this.springAuto = false;
+    try { return applySpringFeel(this.vrm, feel); }
+    catch (e) { console.warn("[VRM] spring feel failed:", e.message); return 0; }
+  }
+
+  /** Hand the springs back to her body (or take them away without changing
+   *  the current feel). */
+  setSpringAuto(on) {
+    this.springAuto = !!on;
+    this._softApplied = -1;        // re-apply on the next tick either way
+    if (!on) { try { applySpringFeel(this.vrm, this.springFeel); } catch { } }
+    return this.springAuto;
+  }
+
+  /* Her state, in her hair.
+   *
+   * springSoftness is high when she is settled and low when she is braced. It
+   * was computed every frame and read by nothing, so her hair hung identically
+   * whether she was calm or bracing for contact.
+   *
+   * Gated twice, because applySpringFeel is O(joints^2) -- chainT scans every
+   * joint per joint -- and is nowhere near cheap enough for 60 Hz. Springs
+   * carry their own settle time, so a stepwise multiplier change reads as her
+   * hair gradually loosening, not as a jump. */
+  _driveSprings(dt) {
+    if (!this.springAuto || !this.nsEnabled || !this.eff) return;
+    const soft = this.eff.springSoftness;
+    if (typeof soft !== "number" || !isFinite(soft)) return;
+    this._softT += dt;
+    if (this._softT < 1.5) return;
+    if (this._softApplied >= 0 && Math.abs(soft - this._softApplied) < 0.08) return;
+    this._softT = 0;
+    try {
+      applySpringFeel(this.vrm, springFeelFromSoftness(soft));
+      this._softApplied = soft;
+    } catch (e) {
+      console.warn("[VRM] spring softness failed:", e.message);
+      this.springAuto = false;      // do not retry a broken path every 1.5 s
+    }
+  }
+
+  /** Force a pose from the library, or null to let mood decide. */
+  setPose(id) { this.forcePose = id && POSES[id] ? id : null; }
+
+  /** Poses that plant her on the floor — the vessel must stop navigating. */
+  get grounded() {
+    const p = this.gait.poseId;
+    return p === "sit" || p === "lay" || p === "sleep" || p === "kneel";
+  }
+
+  /** Poses that should hold still even if a path is queued. */
+  get stationary() {
+    const f = this.forcePose;
+    if (!f) return false;
+    return f !== "walk" && f !== "stroll";
+  }
+
+  /** True when the held pose is a locomotion one and she ought to be moving. */
+  get wantsToMove() {
+    return this.forcePose === "walk" || this.forcePose === "stroll";
+  }
+
+  /**
+   * Shape the action profile for the held pose before the locomotion machine
+   * sees it. Called by the vessel BEFORE `loco.update`, because speed and
+   * stride both feed the state machine.
+   */
+  motionProfile(prof) {
+    const m = MOTION[this.forcePose];
+    if (!m) return prof;
+    const out = {};
+    for (const k in prof) out[k] = prof[k];
+    out.moveSpeed = (prof.moveSpeed != null ? prof.moveSpeed : 0.9) * m.speed;
+    out.stride = (prof.stride != null ? prof.stride : 0.34) * m.stride;
+    out.armSwing = (prof.armSwing != null ? prof.armSwing : 0.35) * (0.6 + 0.4 * m.stride);
+    return out;
+  }
+
+  /**
+   * One frame.
+   * @param dt seconds
+   * @param t  elapsed seconds
+   * @param ctx { profile, mood, palette, cognitive, loco, frame, viewer, mode }
+   */
+  update(dt, t, ctx) {
+    const vrm = this.vrm;
+    const clamped = clamp(dt, 0.001, 0.033);
+    const F = ctx.frame;
+    const prof = ctx.profile || {};
+    this._lastYawRate = F.yawRate || 0;
+
+    // Walking takes the body unless a static pose is being held -- OR unless
+    // she is still getting up off the floor.
+    //
+    // `grounded` reads the CURRENT pose id, which flips to "walk" the instant
+    // the pose is set. Asking for walk while she was lying down therefore handed
+    // the body straight to the locomotion path mid-recline: the root snapped
+    // from 0.41 m to 0 in a single frame and the toes measured 64 m/s. She has
+    // to finish standing up first, which is what the get-up path is for.
+    const risingFromGround =
+      GROUND_POSES.has(this.gait.prevPoseId) && this.gait.poseBlend < 0.98;
+    const walking = F.blend > WALK_TAKEOVER && !this.stationary
+      && !this.grounded && !risingFromGround;
+    const prevMode = this.bodyMode;
+    this.bodyMode = walking ? "walk" : "pose";
+
+    // Classify hair strands once, now that the model is actually placed.
+    if (this._hairPending) {
+      this._hairPending = false;
+      try {
+        this.hairStrands = applyHairStrandProfiles(vrm, this.bones && this.bones.head);
+      } catch (e) { console.warn("[VRM] hair strands failed:", e.message); }
+    }
+
+    // --- body plane -------------------------------------------------
+    // Afferents come from what is actually happening to her, not from a
+    // debug panel: speaking is a load, walking is exertion, standing quiet
+    // settles her. Then one tick, and the efferent is read once and reused
+    // for the whole frame so every consumer sees the same body.
+    if (this.nsEnabled) {
+      const speaking = this.face ? this.face.speaking > 0.15 : false;
+      if (speaking !== this._wasSpeaking) {
+        this.ns.ingest(speaking ? "speech_start" : "speech_end", 0.6);
+        this._wasSpeaking = speaking;
+      }
+      if (walking) {
+        // Exertion accumulates rather than firing per frame, so a long walk
+        // costs more than a short one instead of costing per-frame-rate.
+        this._exertT += clamped;
+        if (this._exertT > 1.2) {
+          this._exertT = 0;
+          this.ns.ingest("gait_exert", clamp(0.25 + (F.speed || 0) * 0.4, 0, 1));
+        }
+      } else {
+        this._exertT += clamped;
+        if (this._exertT > 3.5) {
+          this._exertT = 0;
+          this.ns.ingest("idle_settle", 0.4);
+        }
+      }
+      this.ns.tick(clamped, ctx.mood || null);
+      this.eff = this.ns.efferent();
+      this._driveSprings(clamped);
+    }
+
+    if (prevMode !== this.bodyMode) {
+      // The footstep planner stores plants in WORLD space. While our gait owns
+      // the body those plants are neither updated nor valid, so handing the
+      // body back would solve leg IK toward a target that may be metres away —
+      // which produced a degenerate chain and NaN quaternions that propagated
+      // up the skeleton (observed on the neck one frame after the switch).
+      // Both sides get a clean slate.
+      this.gait.footsteps = createFootstepState();
+      this.gait.walk = walking ? this.gait.walk : 0;
+      this.footPlantL.planted = false; this.footPlantL.hold = 0;
+      this.footPlantR.planted = false; this.footPlantR.hold = 0;
+    }
+
+    // --- face decides where to look, before anything poses the head ---
+    const look = this.face.update(clamped, t, {
+      mood: ctx.mood, palette: ctx.palette, cognitive: ctx.cognitive,
+      viewer: ctx.viewer,
+      moving: F.state === "walk" || F.state === "start" ||
+        F.state === "turn" || F.state === "turnLeft" || F.state === "turnRight",
+    });
+
+    if (this.mixamoLoco) this.mixamoLoco.ensureLoaded();
+
+    if (walking) {
+      this.sleep.update(clamped, false);
+      // Leaving idle/get-up clips when navigating
+      try { this.mixamoLoco?.releaseIdleAndGetUp?.(); } catch (_) { /* */ }
+      this._stepWalk(clamped, t, ctx, F, look, prof);
+    } else {
+      // Pose path: Mixamo get-up (SitupToIdle) or parked idle (Idle/Bored)
+      let mixamoPoseOwns = false;
+      if (this.mixamoLoco?.ready) {
+        if (risingFromGround) {
+          // Advance pose-library get-up root/blend first, then overlay SitupToIdle.
+          this._stepPose(clamped, ctx, F, prof);
+          mixamoPoseOwns = !!this.mixamoLoco.updateGetUp(clamped, this.gait.poseBlend || 0);
+          if (mixamoPoseOwns) {
+            this._overlayMixamoHumanoid();
+            this.label = "mixamo:situpToIdle";
+          }
+        } else if (
+          !this.grounded &&
+          !this.stationary &&
+          (F.state === "idle" || (F.blend || 0) < 0.1)
+        ) {
+          // Parked — no forced gesture pose
+          mixamoPoseOwns = !!this.mixamoLoco.updateIdle(clamped, F.blend || 0);
+          if (mixamoPoseOwns) {
+            this._stepMixamoStanding(clamped, ctx, F, look);
+          } else {
+            this._stepPose(clamped, ctx, F, prof);
+          }
+        } else {
+          // Holding sit/wave/etc. — stop idle/get-up clips
+          try { this.mixamoLoco.releaseIdleAndGetUp(); } catch (_) { /* */ }
+          this._stepPose(clamped, ctx, F, prof);
+        }
+      } else {
+        this._stepPose(clamped, ctx, F, prof);
+      }
+      // Restless sleep rides on top of the held pose, on raw bones, after
+      // humanoid.update() inside applyVrmGait has already run.
+      this.sleep.update(clamped, this.gait.poseId === "sleep");
+      this.sleep.apply(this.bones);
+      this._aimHead(look);
+    }
+
+    this._anticipateTurn(ctx, F);
+
+    // L2 additive gestures. Between L0 and the guards deliberately: it moves
+    // arms and spine, so the wrist guard and floor guard must still get the
+    // last word over anything it does.
+    if (this.l2Enabled) {
+      stepL2(this.l2, {
+        dt: clamped,
+        speaking: this.face ? this.face.speaking : 0,
+        poseId: this.gait ? this.gait.poseId : null,
+        walking: this.bodyMode === "walk",
+        mood: prof && prof.mood ? prof.mood : null,
+      });
+      applyL2Body(this.rig, this.l2);
+    }
+
+    // Floor safety only — no angular slew limiter (it permanently folded
+    // every held pose; see comment above SLEW note).
+    this._wristGuard();
+    this._floorGuard(this.bodyMode === "walk" ? Math.max(0.01, this.rig.ankleRestY || 0.04) : 0.02);
+    // `clamped`, not raw dt: this is the only per-frame consumer in update()
+    // that was handed the unclamped value, and it uses it as a smoothing rate
+    // (dt * 9). With the 0.05 s frame cap upstream the coefficient could reach
+    // 0.45 against the 0.30 intended, so the root lift snapped 50% harder after
+    // a hitch -- on the exact correction _groundClamp's own comment says must be
+    // smoothed "because a per-frame correction applied raw would buzz".
+    this._groundClamp(clamped);
+    // Body bias into the face BEFORE it commits its morphs.
+    if (this.face.applyEfferent) {
+      if (this.nsEnabled) this.eff.intero = this.ns.intero;
+      // Passed even with the NS off, because reacts decay in here.
+      this.face.applyEfferent(this.nsEnabled ? this.eff : null, clamped);
+    }
+    this.face.apply();
+    // Head/neck LAST: AstraFace owns those bones and runs after everything, so
+    // a nod applied before this line is overwritten and reads as no gesture.
+    if (this.l2Enabled) applyL2Head(this.rig, this.l2);
+  }
+
+  /**
+   * Cranio-caudal turn sequence: head leads, then trunk, then pelvis.
+   *
+   * A healthy turn is initiated from the top down -- the head rotates toward
+   * the new heading 0.2-0.4 s before the pelvis follows. Losing that sequence
+   * and turning "en bloc" is a clinical marker (Parkinson's, fallers), and it
+   * is exactly what this was doing: chest, hips and root all reached half-turn
+   * at the SAME instant (0.783 s), and the head arrived at 1.000 s -- trailing
+   * the pelvis by 0.217 s, the precise inverse of the healthy pattern. On
+   * screen that reads as pivoting like a statue with the head catching up late.
+   *
+   * She already knows where she is going, so aim the upper body at it and let
+   * the root rotation arrive underneath.
+   */
+  _anticipateTurn(ctx, F) {
+    const loco = ctx.loco;
+    if (!loco || !loco.target) return;
+    const dx = loco.target.x - loco.pos.x;
+    const dz = loco.target.z - loco.pos.z;
+    if (dx * dx + dz * dz < 0.04) { this._turnLead = (this._turnLead || 0) * 0.9; return; }
+
+    let err = Math.atan2(dx, dz) - F.yaw;
+    while (err > Math.PI) err -= TAU;
+    while (err < -Math.PI) err += TAU;
+
+    // Only anticipate while she is actually going somewhere.
+    const active = (
+      F.state === "turn" || F.state === "turnLeft" || F.state === "turnRight" ||
+      F.state === "walk" || F.state === "start"
+    ) ? 1 : 0;
+    const want = clamp(err, -1.1, 1.1) * active;
+    const k = 0.16;   // commit rate; must outrun the root so the head leads
+    this._turnLead = (this._turnLead || 0) + (want - (this._turnLead || 0)) * k;
+    const lead = this._turnLead;
+    if (Math.abs(lead) < 0.005) return;
+
+    // Increasing share going up the chain: pelvis stays with the root, the
+    // head commits furthest ahead.
+    const humanoid = this.vrm.humanoid;
+    if (!humanoid) return;
+    for (const [name, share] of [["spine", 0.14], ["chest", 0.26],
+                                 ["neck", 0.38], ["head", 0.52]]) {
+      const target = humanoid.getRawBoneNode(name);
+      if (!target) continue;
+      _turnQ.setFromAxisAngle(_upAxis, lead * share);
+      target.quaternion.multiply(_turnQ).normalize();
+      target.updateWorldMatrix(false, false);
+    }
+  }
+
+  /**
+   * Locomotion path: our verified character-space gait, plus foot-plant IK.
+   * The root sits on the floor here — the pose library's 1.14 m offset exists
+   * only because that system zeroes the normalised hips.
+   */
+  _stepWalk(dt, t, ctx, F, look, prof) {
+    const rig = this.rig;
+    // Undo whatever the pose library left on the hips (see _restHips).
+    if (this.bones.hips) this.bones.hips.position.copy(this._restHips);
+    // Clear normalised→raw drift: pose library may have left humanoid in a
+    // half-updated state; walking only writes raw bones.
+    if (this.vrm.humanoid) {
+      try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_) { /* */ }
+    }
+
+    const off = bodyOffset(rig, F.phase, F.blend, F.idleShift);
+    // Keep soles near the floor: bob only, no pose-library rootY lift.
+    // Do NOT smooth root.position.y across the handover. The two paths use
+    // different CONVENTIONS for it -- pose mode parks the normalised hips at
+    // the root and puts the root at hip height; walk mode restores the raw hips
+    // to their rest offset and puts the root on the floor. The quantity that is
+    // actually continuous is the HIP world height, and it already is: pose-mode
+    // hip 0.943 vs walk-mode root(~-0.02) + restHips(0.9645) = 0.944.
+    //
+    // Easing the root between the two therefore does not smooth anything, it
+    // drags the hips 0.77 m into the air and back down over half a second.
+    // Measured hip jump at handover with smoothing on: 0.943 -> 1.713.
+    this.root.position.set(
+      ctx.loco.pos.x + Math.cos(F.yaw) * off.x,
+      // Clamped at -0.02 this silently capped the vertical COM excursion at
+      // 2 cm no matter what GAIT.bobAmp said -- raising the constant from
+      // 0.026 to 0.040 changed the measurement by exactly nothing. The rail
+      // exists to stop a degenerate offset sinking her through the floor, so
+      // it belongs well below any legitimate bob.
+      Math.max(-0.14, off.y - GAIT.walkCrouch * F.blend),
+      ctx.loco.pos.z - Math.sin(F.yaw) * off.x
+    );
+    this.root.rotation.set(0, F.yaw, 0);
+    this.root.updateMatrixWorld(true);
+
+    // Slightly amplify profile so VRoid limbs read clearly at distance.
+    // Arm swing and lean are free to be amplified for readability — they do
+    // not touch the floor. Stride is NOT: locomotion advanced the gait phase
+    // using `strideLength(rig, prof)`, so posing the legs to a different
+    // stride than the one the phase was computed from reintroduces skate at
+    // exactly the amplification factor.
+    const walkProf = Object.assign({}, prof, {
+      armSwing: (prof.armSwing != null ? prof.armSwing : 0.36) * 1.12,
+      lean: (prof.lean != null ? prof.lean : 0.04) + 0.02,
+    });
+
+    // Mixamo owns body for start / stop / turn when clips loaded; else poseWalk.
+    let mixamoOwns = false;
+    if (this.mixamoLoco) {
+      try {
+        mixamoOwns = !!this.mixamoLoco.update(dt, F.state, F.turnSign || 0, F.blend || 0);
+      } catch (e) {
+        mixamoOwns = false;
+      }
+    }
+
+    if (!mixamoOwns) {
+      // Ensure raw path: disable auto-copy if Mixamo left it on
+      if (this.vrm.humanoid) {
+        try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_) { /* */ }
+      }
+      poseWalk(rig, {
+        phase: F.phase, blend: F.blend, t, profile: walkProf, look,
+        dt, yawRate: F.yawRate, idleShift: F.idleShift, accel: F.accel,
+        // Turn L/R + stop chain for body animation (not just root yaw).
+        locoState: F.state,
+        turnSign: F.turnSign || 0,
+        stateFor: F.stateFor || 0,
+        // UniVRM springs own J_Sec_* — skip Euler secondary jiggle on those bones.
+        skipSecondary: true,
+      });
+    } else {
+      // Mixamo wrote normalised bones — push to raw for floor/IK consumers.
+      try {
+        if (this.vrm.humanoid) {
+          this.vrm.humanoid.autoUpdateHumanBones = true;
+          // one explicit sync if available
+          if (typeof this.vrm.humanoid.update === "function") {
+            this.vrm.humanoid.update();
+          }
+        }
+      } catch (_) { /* */ }
+      // Light look on top of clip
+      if (look && (look.yaw || look.pitch)) {
+        try {
+          rig.pose("neck", look.pitch * 0.25, 0, look.yaw * 0.25);
+          rig.pose("head", look.pitch * 0.45, 0, look.yaw * 0.45);
+        } catch (_) { /* */ }
+      }
+    }
+    this.root.updateMatrixWorld(true);
+
+    // Foot IK: keep for procedural walk; soften during Mixamo one-shots
+    const ikBlend = mixamoOwns ? Math.min(F.blend, 0.35) : F.blend;
+    if (ikBlend > 0.05 && this.footIK) {
+      const st = stanceWeights(F.phase);
+      this._fwd.set(Math.sin(F.yaw), 0, Math.cos(F.yaw));
+      // Plant on world floor + measured ankle height (not root.y). Root bob
+      // lifts the body; IK keeps the stance foot on the ground plane.
+      const floorY = Math.max(0.01, rig.ankleRestY || 0.04);
+      const fCyc = cycleFraction(F.phase);
+      const rollL = stanceProgress(fCyc, GAIT.heelStrike);
+      const rollR = stanceProgress(fCyc, (GAIT.heelStrike + 0.5) % 1);
+      const tryIK = (side, plant, stance, sign, roll) => {
+        const r = rig.bones[side + "UpLeg"], m = rig.bones[side + "Leg"], tip = rig.bones[side + "Foot"];
+        if (!r || !m || !tip) return;
+        tip.getWorldPosition(this._fk);
+        applyFootIK({
+          root: r, mid: m, tip, fkFoot: this._fk,
+          stance: stance * ikBlend, floorY,
+          forward: this._fwd, side: sign, plant, dt,
+          roll, footLen: this.footLen,
+          // A partial IK weight leaves (1 - w) of the FK foot's motion in the
+          // result, so an 0.88 weight passes 12% of the FK skate straight
+          // through to the planted foot. Near-full authority while the foot is
+          // genuinely down; the contact ramp still keeps the hand-off smooth.
+          maxWeight: 0.985, clearance: 0.012,
+        });
+      };
+      tryIK("left", this.footPlantL, st.L, 1, rollL);
+      tryIK("right", this.footPlantR, st.R, -1, rollR);
+    }
+
+    this._trackSweep(F);
+
+    // Springs still need driving, and the gait state is kept warm so that
+    // handing the body back to the pose library does not pop.
+    this.gait.walk = F.blend;
+    this.gait.impact += (Math.abs(Math.sin(F.phase * 2)) * F.blend - this.gait.impact) * Math.min(1, dt * 16);
+    this.label = mixamoOwns
+      ? (`mixamo:${F.state}` + (this.mixamoLoco?.currentKey ? `/${this.mixamoLoco.currentKey}` : ""))
+      : (F.state === "walk" || F.state === "start" ? "walking" : `loco:${F.state}`);
+    this._finalize(dt, F.blend);
+  }
+
+  /**
+   * Keep the wrist inside an anatomical range.
+   *
+   * `Rig.pose` writes ABSOLUTE character-space orientations, and the arm's
+   * hang is expressed as a roll of ~1.48 rad on the upper arm. Every writer of
+   * the hand -- applyBoneMapViaRig's /Hand/ branch, poseWalk, and
+   * applyArmRecipe's `wrist` -- passes only a small local deviation and never
+   * carries that hang roll through, so the hand keeps a near-rest orientation
+   * while the forearm points down. Measured: 89 degrees of wrist break in idle,
+   * walk, wave, fistBump and point alike, with the hand bone sitting at a local
+   * z of -84 degrees. Reproduced exactly in isolation (arm roll 1.48 + hand
+   * roll 0 -> 89.3; hand roll matched to the hang -> 21.3).
+   *
+   * Fixing it in each writer would mean teaching three call sites to track the
+   * arm's roll and would silently break again the next time one is added, so
+   * the limit is enforced once, here, after everything has written. Human wrist
+   * range is roughly +/-70 deg flexion and -20/+30 deg deviation; the combined
+   * cone is clamped a little tighter so nothing reads as snapped.
+   */
+  _wristGuard() {
+    const maxRad = WRIST_MAX_DEVIATION;
+    for (const side of ["left", "right"]) {
+      const fore = this.bones[side + "ForeArm"];
+      const hand = this.bones[side + "Hand"];
+      const knuckle = this.vrm.humanoid
+        ? this.vrm.humanoid.getRawBoneNode(side + "MiddleProximal")
+        : null;
+      if (!fore || !hand || !knuckle) continue;
+
+      fore.getWorldPosition(_wA);
+      hand.getWorldPosition(_wB);
+      knuckle.getWorldPosition(_wC);
+
+      _wFore.subVectors(_wB, _wA);
+      _wHand.subVectors(_wC, _wB);
+      if (_wFore.lengthSq() < 1e-8 || _wHand.lengthSq() < 1e-8) continue;
+      _wFore.normalize();
+      _wHand.normalize();
+
+      const cos = Math.max(-1, Math.min(1, _wFore.dot(_wHand)));
+      const bend = Math.acos(cos);
+      if (bend <= maxRad) continue;
+
+      // Rotate the hand back toward the forearm, in world space, by the excess.
+      _wAxis.crossVectors(_wHand, _wFore);
+      if (_wAxis.lengthSq() < 1e-8) continue;
+      _wAxis.normalize();
+      _wQ.setFromAxisAngle(_wAxis, bend - maxRad);
+
+      hand.getWorldQuaternion(_wWorld);
+      _wWorld.premultiply(_wQ);
+      if (hand.parent) {
+        hand.parent.getWorldQuaternion(_wParent);
+        hand.quaternion.copy(_wParent.invert().multiply(_wWorld)).normalize();
+      } else {
+        hand.quaternion.copy(_wWorld).normalize();
+      }
+      hand.updateWorldMatrix(false, true);
+    }
+  }
+
+  /**
+   * Nothing below the floor plane.
+   *
+   * The ankle is IK'd to a target at or above floor level, but the toe is a
+   * child driven by FK plantarflexion, so a deep push-off combined with a low
+   * pelvis can still drive it through the ground -- measured 1.3 cm under
+   * during a stroll, which reads as her foot disappearing into the boards.
+   * Correct by dorsiflexing the ankle just enough to lift the toe back out,
+   * which is what an ankle would do anyway.
+   */
+  _floorGuard(floorY) {
+    const toeFloor = Math.max(0, floorY - 0.09);
+    for (const side of ["left", "right"]) {
+      const ankle = this.bones[side + "Foot"];
+      const toe = this.bones[side + "Toe"];
+      if (!ankle || !toe) continue;
+
+      // 1. Ankle-local correction: cheapest, and what a real ankle does.
+      toe.getWorldPosition(this._gA);
+      let under = toeFloor - this._gA.y;
+      if (under > 0.0005) {
+        ankle.getWorldPosition(this._gB);
+        const lever = Math.max(0.03, this._gB.distanceTo(this._gA));
+        const correct = Math.min(0.5, Math.asin(Math.min(1, under / lever)));
+        ankle.rotateX(-correct);
+        ankle.updateWorldMatrix(false, true);
+      }
+
+      // 2. Whole-leg IK if the ankle itself is under. The ankle cannot lift
+      //    itself, and transitions drive it 20-31 cm below the boards -- far
+      //    past what the root-lift rail may legitimately hide. Solve the leg
+      //    to the same XZ at floor level instead, which bends the knee exactly
+      //    as a real leg would when the foot has nowhere lower to go.
+      const hip = this.bones[side + "UpLeg"];
+      const knee = this.bones[side + "Leg"];
+      if (!hip || !knee) continue;
+      ankle.getWorldPosition(this._gA);
+      under = floorY - this._gA.y;
+      if (under <= 0.002) continue;
+      _guardTarget.set(this._gA.x, floorY, this._gA.z);
+      hip.getWorldPosition(this._gB);
+      _guardPole.copy(this._gB)
+        .addScaledVector(this._fwd.lengthSq() > 0.1 ? this._fwd : _fwdFallback, 0.8);
+      _guardPole.y -= 0.05;
+      // twoBoneIK clamps the target to the chain's own reach internally.
+      twoBoneIK(hip, knee, ankle, _guardTarget, _guardPole, 1);
+    }
+  }
+
+  /** After Mixamo mixer wrote normalised bones, push to raw skeleton. */
+  _overlayMixamoHumanoid() {
+    try {
+      if (this.vrm.humanoid) {
+        this.vrm.humanoid.autoUpdateHumanBones = true;
+        if (typeof this.vrm.humanoid.update === "function") {
+          this.vrm.humanoid.update();
+        }
+      }
+    } catch (_) { /* */ }
+  }
+
+  /**
+   * Standing Mixamo idle/bored: root at natural height, clip owns body.
+   * (No applyVrmGait — would overwrite Mixamo.)
+   */
+  _stepMixamoStanding(dt, ctx, F, look) {
+    if (this.bones.hips) this.bones.hips.position.set(0, 0, 0);
+    this.root.position.set(ctx.loco.pos.x, this.footOffsetY, ctx.loco.pos.z);
+    this.root.rotation.set(0, F.yaw, 0);
+    this.root.updateWorldMatrix(true, true);
+    this._overlayMixamoHumanoid();
+    if (look && (look.yaw || look.pitch)) {
+      try {
+        this.rig.pose("neck", look.pitch * 0.3, 0, look.yaw * 0.3);
+        this.rig.pose("head", look.pitch * 0.5, 0, look.yaw * 0.5);
+      } catch (_) { /* */ }
+    }
+    const key = this.mixamoLoco?.currentKey || "idle";
+    this.label = "mixamo:" + key;
+    this._finalize(dt, 0);
+  }
+
+  /** Pose-library path: their idle phases, 25 authored poses and transitions. */
+  _stepPose(dt, ctx, F, prof) {
+    // Raw hips local position must be ZERO here, not the rest offset.
+    //
+    // Pose mode puts the root AT hip height (footOffsetY + gait.rootY) and
+    // expects the hips to land on it; walk mode puts the root near the floor
+    // and restores the rest offset. Copying _restHips here applied the offset
+    // on top of a root that already contained it, and because the Rig path
+    // deliberately skips humanoid.update() (see astra_vrm_gait.mjs: "When Rig
+    // drives raw bones, do NOT humanoid.update()"), nothing downstream cleared
+    // it. Measured: idle hips at 1.953 m against a root of 0.977 -- exactly
+    // double -- with her lowest bone 1.02 m off the floor. She levitated.
+    // Walk and lay/sleep looked fine only because walk owns the offset legitimately
+    // and lay's large rootPitch rotated most of it out of the vertical.
+    if (this.bones.hips) this.bones.hips.position.set(0, 0, 0);
+    if (this.vrm.humanoid) {
+      try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_) { /* */ }
+    }
+    this.root.position.set(ctx.loco.pos.x, this.footOffsetY + this.gait.rootY, ctx.loco.pos.z);
+    this.root.rotation.set(this.gait.rootPitch, F.yaw, 0);
+    this.root.updateWorldMatrix(true, true);
+    this._locoRoot.set(ctx.loco.pos.x, 0, ctx.loco.pos.z);
+
+    // Pass rig so pose library uses character-space Rig.pose (same as walk).
+    // Writing UniVRM eulers to normalised bones broke sit/wave on this VRM.
+    this.label = applyVrmGait(this.vrm, this.gait, prof, {
+      dt,
+      mode: ctx.mode || "room",
+      moveIntent: 0,
+      root: this._locoRoot,
+      yaw: F.yaw,
+      floorY: 0.02,
+      forcePose: this.forcePose,
+      phaseAdvance: 0,
+      suppressFace: true,
+      rig: this.rig,
+      // Mood/cognitive ride on ctx, NOT on ctx.profile — the idle style needs
+      // them and reading profile.mood silently falls back to neutral.
+      mood: ctx.mood || null,
+      cognitive: ctx.cognitive || (ctx.mood && ctx.mood.cog) || "idle",
+      // The nervous system owns the breath and biases the idle. Without this
+      // the efferent is a readout nothing acts on.
+      efferent: this.nsEnabled ? this.eff : null,
+    });
+    // Root extras are smoothed inside the gait, so re-read them after.
+    this.root.position.y = this.footOffsetY + this.gait.rootY;
+    this.root.rotation.x = this.gait.rootPitch;
+    this._finalize(dt, 0);
+  }
+
+  /**
+   * No authored pose may put a limb through the floor.
+   *
+   * The pose library places the root at a height authored per pose, which is
+   * fine for the pose it was authored against but has no relationship to this
+   * model's proportions. `sit` measured the left toe 22 cm UNDER the boards.
+   * Rather than hand-correct 27 poses against one rig, lift the root by
+   * whatever the deepest offender needs. Smoothed, because a per-frame
+   * correction applied raw would buzz.
+   */
+  _groundClamp(dt) {
+    const poseId = this.gait && this.gait.poseId;
+    const floorSit = poseId === "sit" || poseId === "kneel"
+      || poseId === "lay" || poseId === "sleep";
+    // Floor poses: only lift for buried FEET. Using hips/knees/head as
+    // offenders levitates a correct sit (recording 1104: sit floating).
+    const keys = floorSit ? GROUND_CLAMP_FEET_ONLY : GROUND_CLAMP_BONES;
+    let deepest = 0;
+    for (const k of keys) {
+      const b = this.bones[k];
+      if (!b) continue;
+      b.getWorldPosition(this._gA);
+      if (this._gA.y < deepest) deepest = this._gA.y;
+    }
+    const settling = this.gait.poseBlend < 0.995;
+    const cap = floorSit
+      ? (settling ? 0.08 : 0.03)
+      : (settling ? GROUND_LIFT_TRANSIENT : GROUND_LIFT_MAX);
+    const want = deepest < -0.005 ? Math.min(-deepest, cap) : 0;
+    this._groundLift += (want - this._groundLift) * Math.min(1, dt * 9);
+    if (this._groundLift > 1e-4) {
+      this.root.position.y += this._groundLift;
+      this.root.updateWorldMatrix(true, true);
+    }
+  }
+
+  /**
+   * Observe how far a foot actually travels fore/aft relative to the hips over
+   * one gait cycle, and publish it as `measuredStride`. Reset per cycle so a
+   * change in stride, pose or cadence is picked up within one stride.
+   */
+  _trackSweep(F) {
+    const hips = this.bones.hips;
+    const foot = this.bones.leftFoot;
+    if (!hips || !foot) return;
+    hips.getWorldPosition(this._swA);
+    foot.getWorldPosition(this._swB);
+    const fx = Math.sin(F.yaw), fz = Math.cos(F.yaw);
+    const along = (this._swB.x - this._swA.x) * fx + (this._swB.z - this._swA.z) * fz;
+    if (along < this._sweepMin) this._sweepMin = along;
+    if (along > this._sweepMax) this._sweepMax = along;
+
+    // One cycle elapsed?
+    const ph = F.phase;
+    if (ph < this._sweepPhase) {
+      const span = this._sweepMax - this._sweepMin;
+      if (isFinite(span) && span > 0.05) {
+        // Ease toward it: a single noisy cycle should not yank the cadence.
+        this.measuredStride = this.measuredStride > 0
+          ? this.measuredStride + (span - this.measuredStride) * 0.35
+          : span;
+      }
+      this._sweepMin = Infinity;
+      this._sweepMax = -Infinity;
+    }
+    this._sweepPhase = ph;
+  }
+
+  _finalize(dt, walk) {
+    const yawRate = this._lastYawRate || 0;
+    try { pulseSpringsFromGait(this.vrm, this.gait.impact, walk, yawRate); }
+    catch (e) { /* springs optional; already warned at setup */ }
+    // Runs humanoid.update(), lookAt, expressions (all zero — suppressed) and
+    // the spring solver. Everything AstraFace writes must come after it.
+    finalizeVrmFrame(this.vrm, dt);
+  }
+
+  /** Soft contact impulse for fist-bump / high-five. */
+  springImpulse(amount = 0.12) {
+    try { impulseSprings(this.vrm, amount); } catch (e) { /* optional */ }
+  }
+
+  _aimHead(look) {
+    const h = this.vrm.humanoid;
+    if (!h || (!look.yaw && !look.pitch)) return;
+    for (const [name, k] of [["neck", 0.35], ["head", 0.65]]) {
+      const b = h.getRawBoneNode(name);
+      if (!b) continue;
+      const q = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(-look.pitch * k, look.yaw * k, 0, "YXZ")
+      );
+      // Renormalise: this compounds onto whatever the pose system wrote, and a
+      // quaternion chain drifts off unit length without it.
+      b.quaternion.multiply(q).normalize();
+      b.updateWorldMatrix(false, false);
+    }
+  }
+
+  summary() {
+    const vrm = this.vrm;
+    return {
+      kind: "vrm",
+      meta: vrm.meta ? (vrm.meta.name || vrm.meta.title || "Astra") : "?",
+      humanoidBones: vrm.humanoid ? Object.keys(vrm.humanoid.humanBones || {}).length : 0,
+      springs: this.springCount,
+      colliders: this.colliderCount,
+      springNotes: this.springNotes,
+      springFeel: this.springFeel,
+      springAuto: this.springAuto,
+      springSoftness: this._softApplied >= 0 ? this._softApplied : null,
+      expressions: vrm.expressionManager ? vrm.expressionManager.expressions.length : 0,
+      poses: Object.keys(POSES).length,
+      face: this.face.summary(),
+    };
+  }
+
+  debug() {
+    return {
+      body: this.bodyMode,
+      pose: this.gait.poseId,
+      label: this.label,
+      forced: this.forcePose || "(mood)",
+      walk: +this.gait.walk.toFixed(3),
+      phase: +this.gait.phase.toFixed(2),
+      rootY: +this.gait.rootY.toFixed(3),
+      impact: +this.gait.impact.toFixed(3),
+      springFeel: this.springFeel,
+      springAuto: this.springAuto,
+      springSoftness: this._softApplied >= 0 ? this._softApplied : null,
+      stage: this.gait.pathStage || "-",
+      blend: +(this.gait.poseBlend != null ? this.gait.poseBlend : 1).toFixed(2),
+      sleep: this.gait.poseId === "sleep" ? this.sleep.debug() : null,
+      face: this.face.debug(),
+    };
+  }
+
+  dispose() {
+    try { this.root.remove(this.vrm.scene); } catch (e) { /* already detached */ }
+    try { VRMUtils.deepDispose(this.vrm.scene); }
+    catch (e) { console.warn("[VRM] dispose skipped:", e.message); }
+  }
+}
+
+/** Pose ids grouped for the UI. */
+export function poseGroups() {
+  const groups = {};
+  for (const id in POSES) {
+    const g = POSES[id].group || "other";
+    (groups[g] = groups[g] || []).push({ id, label: POSES[id].label || id });
+  }
+  return groups;
+}
+
+export { POSES, poseFromAction };
+export default VrmDriver;

@@ -1,0 +1,4 @@
+12:58:17 supervisor v2 start (vessel_dev + app + watch)
+12:58:22 restart app.py (count=1)
+13:03:25 supervisor v2 start (vessel_dev + app + watch)
+13:03:29 restart app.py (count=1)

@@ -1,0 +1,2036 @@
+/**
+ * astra_vessel_glb.mjs
+ * Live vessel entry. Canonical models under /static/models/:
+ *   Astra.vrm              — default (VRoid VRM 1.0 + spring bones)
+ *   astra-realistic.glb    — Ready Player Me / Wolf3D fallback
+ *   astra.glb              — VRoid anime GLB fallback (meshopt)
+ *
+ * Rig + gait: astra_rig.mjs | Foot plant: astra_ik.mjs
+ * VRM springs: astra_vrm_springs.mjs | Face: astra_face.mjs
+ * Action chain: astra_vessel_queue.mjs | Mood: affect.py via /state
+ */
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { MeshoptDecoder } from "/static/js/vendor/jsm/libs/meshopt_decoder.module.js";
+import { Rig, poseWalk, strideLength, bodyOffset } from "/static/js/astra_rig.mjs";
+import { applyFootIK, createFootPlant, stanceWeights } from "/static/js/astra_ik.mjs";
+import { Locomotion } from "/static/js/astra_locomotion.mjs";
+import { AstraFace } from "/static/js/astra_face.mjs";
+import { VrmDriver, registerVrm, POSES } from "/static/js/astra_vrm_driver.mjs";
+import { ActionQueue } from "/static/js/astra_vessel_queue.mjs";
+import { stepL2 } from "/static/js/astra_anim_l2.mjs";
+import {
+  zoneFromPoint,
+  afferentForZone,
+  reactionFor,
+  zoneValence,
+} from "/static/js/astra_interact_zones.mjs";
+import {
+  createAttentionState,
+  stepAttention,
+  zoneToTarget,
+} from "/static/js/astra_cursor_attention.mjs";
+import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
+import { createImpulses, stepImpulses, wanting, describeUrge }
+  from "/static/js/astra_impulse.mjs";
+import { createAnticipation, stepAnticipation, expectations, describeBracing }
+  from "/static/js/astra_anticipation.mjs";
+
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+/** Meshopt must be ready before any meshopt-compressed GLB (astra.glb). */
+let _meshoptReady = null;
+function ensureMeshopt() {
+  if (_meshoptReady) return _meshoptReady;
+  _meshoptReady = Promise.resolve(MeshoptDecoder.ready).then(function () {
+    return MeshoptDecoder;
+  });
+  return _meshoptReady;
+}
+
+const ROOM = 10;
+const HALF = ROOM / 2 - 0.55;
+const HEIGHT = 1.66; // adult female reference height, metres
+/** Head bone sits at ~88.5% of stature — used to size a VRM to match the GLBs. */
+const HEAD_RATIO = 0.885;
+const MODELS = {
+  // The published VRoid model. VRM 1.0: MToon toon shading, 26 spring chains
+  // with colliders, and a full humanoid map — none of which survive a plain
+  // GLTFLoader, which is why this one goes through VRMLoaderPlugin.
+  vrm: "/static/models/Astra.vrm",
+  /**
+   * The FULL VRoid export, hair rig included.
+   *
+   * The comment above describes "26 spring chains with colliders" — that is
+   * config.vrm, and it is not what `models/Astra.vrm` currently is. Probed on
+   * 2026-08-05:
+   *
+   *   static/models/Astra.vrm    63 nodes,   0 hair nodes,   6 spring joints
+   *   static/config.vrm         185 nodes,  92 hair nodes, 121 spring joints
+   *
+   * models/Astra.vrm is untracked, so there is no history to say when it was
+   * replaced with a merged/stripped export — but she currently loads with no
+   * hair skeleton at all, which is why hair physics does nothing on the
+   * default. Exposed as its own entry rather than swapping the default,
+   * because changing the avatar changes stature, morph names and every
+   * measurement taken against it.
+   */
+  full: "/static/config.vrm",
+  realistic: "/static/models/astra-realistic.glb",
+  anime: "/static/models/astra.glb",
+};
+const MODEL_LABELS = {
+  vrm: "Astra (VRoid VRM)",
+  full: "Astra (full VRoid, hair rig)",
+  realistic: "Realistic (RPM)",
+  anime: "Anime (GLB)",
+};
+const DEFAULT_MODEL = "vrm";
+/**
+ * Versioned so the VRM default actually takes effect. The old key holds
+ * "realistic"/"anime" in any browser that opened the page before the VRM
+ * existed, and a stored value beats a new default — you would keep getting the
+ * old avatar and reasonably conclude the change had not landed.
+ */
+// v3: force VRM default for browsers that still had realistic/anime on v2.
+const MODEL_STORE_KEY = "astra_vessel_model_v3";
+const isVrm = (kind) => kind === "vrm" || kind === "full";
+
+const moodState = {
+  valence: 0.25,
+  arousal: 0.35,
+  curiosity: 0.4,
+  tone: "warm",
+  cog: "idle",
+  _pal: null,
+  _prof: null,
+};
+
+function toneFromValence(v) {
+  if (window.AstraMood) return window.AstraMood.toneFromValence(v);
+  if (v > 0.45) return "buoyant";
+  if (v > 0.15) return "warm";
+  if (v > -0.15) return "even";
+  if (v > -0.45) return "subdued";
+  return "raw";
+}
+
+function fullPalette(m) {
+  if (window.AstraMood) return window.AstraMood.paletteFromMood(m, m.cog || m.cognitive_state);
+  return {
+    tone: toneFromValence(m.valence || 0),
+    rim: 0xffb7d5, glow: 0xe8b4d4, blush: 0xff9ec8,
+    smile: (m.valence || 0), browRaise: (m.curiosity || 0) * 0.4,
+    eyeOpen: 0.9, eyeGlow: 0.3, posture: (m.valence || 0) * 0.4,
+    breathRate: 0.5 + Math.max(0, m.arousal || 0) * 0.5,
+    floatAmp: 0.02, energy: "settled", cognitive: m.cog || "idle",
+  };
+}
+
+function actionProfile(m) {
+  if (window.AstraMood) return window.AstraMood.profileFromMood(m, m.cog || m.cognitive_state);
+  return {
+    action: "walk", label: "steady walk", moveSpeed: 1.1, stepBob: 0.018,
+    stride: 0.36, knee: 0.46, armSwing: 0.36, lean: 0.04, headPitch: 0,
+  };
+}
+
+/* Hair outlines were covering her face.
+ *
+ * Every MToon material carries a toon outline: a back-facing shell expanded
+ * along the normals and painted a flat dark colour, #461720 on this model. At
+ * `outlineWidthFactor` 0.0025 in worldCoordinates that is 2.5 mm, which is
+ * unremarkable on a large surface like an arm and ruinous on hair, because
+ * hair is hundreds of thin strands and each one gets its own 2.5 mm shell.
+ * Where the springs sweep her bangs across her face those shells overlap into
+ * a solid dark sheet.
+ *
+ * It reads as her face being broken or missing. It cost a long diagnosis:
+ * materials, textures, morphs, expressions, lighting, culling and the model
+ * file all check out, and the face does render -- hide everything else and it
+ * is there, 1649 lit pixels of it. Measured over the face region:
+ *
+ *   outline width   0.0025   0.0012   0.0006   0
+ *   dark pixels        157       85       52   39
+ *
+ * So the hair shell is thinned rather than removed: the toon edge is the look
+ * of the model and deleting it everywhere would be a bigger change than the
+ * bug. Skin and cloth keep theirs, since a face or an arm is one broad surface
+ * whose outline lands where an outline should.
+ */
+const HAIR_OUTLINE_WIDTH = 0.0006;
+
+function tameHairOutlines(root) {
+  root.traverse((obj) => {
+    if (!obj.isMesh && !obj.isSkinnedMesh) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of mats) {
+      if (!m || !m.isOutline) continue;
+      const n = `${obj.name} ${m.name || ""}`.toLowerCase();
+      if (!/hair/.test(n)) continue;
+      if (typeof m.outlineWidthFactor === "number"
+          && m.outlineWidthFactor > HAIR_OUTLINE_WIDTH) {
+        m.outlineWidthFactor = HAIR_OUTLINE_WIDTH;
+        if (m.uniforms && m.uniforms.outlineWidthFactor) {
+          m.uniforms.outlineWidthFactor.value = HAIR_OUTLINE_WIDTH;
+        }
+        m.needsUpdate = true;
+      }
+    }
+  });
+}
+
+function polishMaterials(root, kind) {
+  /* Called here AND again on the first frame.
+   *
+   * three-vrm builds the outline materials during its own setup, which happens
+   * after this runs — so at this point the hair mesh still has one material and
+   * there is no outline to thin. Calling it here anyway costs nothing and
+   * covers loaders that do it earlier; the first-frame pass is the one that
+   * actually catches it. Verified the hard way: the fix was on disk and the
+   * outline width stayed 0.0025 until the second call existed. */
+  tameHairOutlines(root);
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of mats) {
+      if (!m) continue;
+      /* Outline materials are BackSide by definition -- that is how the shell
+       * works. Forcing FrontSide on them silently disables every outline on
+       * the model, so they are left alone here. */
+      if (!m.isOutline) m.side = THREE.FrontSide;
+      const n = `${obj.name} ${m.name || ""}`.toLowerCase();
+      if (/eye|iris|cornea|sclera/.test(n) && !/brow|lash/.test(n)) {
+        if (m.emissive) {
+          m.emissive = new THREE.Color(0x203050);
+          m.emissiveIntensity = 0.25;
+        }
+        m.roughness = Math.min(m.roughness ?? 0.4, 0.25);
+      }
+      if (/skin|face|body|head/.test(n) && !/outfit|cloth|top|bottom|hair/.test(n)) {
+        if (kind === "realistic" && m.color) {
+          // zip skin-materials ASTRA_IDENTITY warmth
+          m.color.multiply(new THREE.Color(0xfff2ea));
+          if (m.emissive) {
+            m.emissive.set(0xd49284);
+            m.emissiveIntensity = 0.035;
+          }
+        }
+        m.roughness = m.roughness != null ? Math.min(m.roughness, 0.62) : 0.55;
+        if ("sheen" in m) {
+          m.sheen = 0.2;
+          m.sheenRoughness = 0.65;
+          if (m.sheenColor) m.sheenColor.set(0xe8b8a4);
+        }
+      }
+      if (/iris|eye/.test(n) && !/brow|lash|line/.test(n) && kind === "realistic") {
+        // cool steel-blue iris identity from zip
+        if (m.color) m.color.lerp(new THREE.Color(0x2f5f7a), 0.35);
+      }
+      if (/hair/.test(n)) m.roughness = 0.45;
+      m.needsUpdate = true;
+    }
+  });
+}
+
+function buildRoom(scene) {
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(ROOM, ROOM),
+    new THREE.MeshStandardMaterial({ color: 0x12151c, roughness: 0.92 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  const grid = new THREE.GridHelper(ROOM, 20, 0x2a3344, 0x1a2030);
+  grid.position.y = 0.01;
+  scene.add(grid);
+
+  scene.add(new THREE.AmbientLight(0xc4d0e0, 0.5));
+  scene.add(new THREE.HemisphereLight(0xffe8d8, 0x1a2030, 0.4));
+  const key = new THREE.DirectionalLight(0xfff2ea, 1.0);
+  key.position.set(3.5, 7, 2.5);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.camera.near = 0.5;
+  key.shadow.camera.far = 20;
+  key.shadow.camera.left = -5;
+  key.shadow.camera.right = 5;
+  key.shadow.camera.top = 5;
+  key.shadow.camera.bottom = -5;
+  key.shadow.bias = -0.0012;
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xa8c8ff, 0.3);
+  fill.position.set(-4, 2, -1);
+  scene.add(fill);
+  const rim = new THREE.PointLight(0xffb7d5, 0.45, 12, 2);
+  rim.position.set(0, 2.4, 0);
+  scene.add(rim);
+  scene.userData.rim = rim;
+
+  scene.userData.crystals = [];
+  for (let j = 0; j < 6; j++) {
+    const c = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.09 + Math.random() * 0.05, 0),
+      new THREE.MeshStandardMaterial({
+        color: 0x7ddea8, emissive: 0x3a8a60, emissiveIntensity: 0.3, metalness: 0.25, roughness: 0.35,
+      })
+    );
+    c.position.set((Math.random() - 0.5) * 6.5, 0.22, (Math.random() - 0.5) * 6.5);
+    c.userData.bob = Math.random() * 6.28;
+    c.userData.baseY = c.position.y;
+    scene.add(c);
+    scene.userData.crystals.push(c);
+  }
+}
+
+function applyMoodMaterials(root, pal) {
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of mats) {
+      if (!m || !m.emissive) continue;
+      const n = `${obj.name} ${m.name || ""}`.toLowerCase();
+      if (/eye|iris/.test(n) && !/brow|lash/.test(n)) {
+        m.emissiveIntensity = 0.2 + (pal.eyeGlow || 0.3) * 0.8;
+      }
+    }
+  });
+}
+
+async function mountVessel(canvas, hud) {
+  const companionMode = document.body.classList.contains("mode-companion");
+  const railMode = document.body.classList.contains("mode-rail");
+
+  /* One place words appear: her speech, what a touch registered, the waking
+   * line, why she is going down. The element lives outside #chrome so rail
+   * mode keeps it. */
+  let _capTimer = 0;
+  function showCaption(text, ms = 4000) {
+    const el = document.getElementById("vessel-caption");
+    if (!el) return;
+    const t = String(text || "").trim();
+    if (!t) return;
+    el.textContent = t.length > 220 ? t.slice(0, 217) + "…" : t;
+    el.classList.add("on");
+    clearTimeout(_capTimer);
+    _capTimer = setTimeout(() => el.classList.remove("on"), Math.max(1200, ms));
+  }
+  const params = new URLSearchParams(location.search);
+  let modelKind = params.get("model") || localStorage.getItem(MODEL_STORE_KEY) || DEFAULT_MODEL;
+  if (!MODELS[modelKind]) modelKind = DEFAULT_MODEL;
+
+  // ?lab=1 turns on the deterministic measurement harness (see `lab` below).
+  // preserveDrawingBuffer costs a frame copy, so it is only paid for there.
+  const labMode = params.get("lab") === "1";
+  const renderer = new THREE.WebGLRenderer({
+    canvas, antialias: true, alpha: true, preserveDrawingBuffer: labMode,
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.background = companionMode ? null : new THREE.Color(0x080a0e);
+  scene.fog = companionMode ? null : new THREE.Fog(0x080a0e, 8, 18);
+  buildRoom(scene);
+
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 80);
+  camera.position.set(0, 1.5, 3.2);
+  const controls = new OrbitControls(camera, canvas);
+  controls.target.set(0, 1.15, 0);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI / 2 - 0.05;
+  controls.minDistance = 1.2;
+  controls.maxDistance = 9;
+  if (railMode) {
+    // The dashboard rail is a portrait pane, not a scene to fly around in:
+    // scrolling over it was zooming her camera. Clicks stay touches.
+    controls.enableRotate = false;
+    controls.enableZoom = false;
+    controls.enablePan = false;
+  } else {
+    // Dragging to orbit used to rubber-band: with Follow on, tick() lerps
+    // the camera back every frame. Starting an orbit now turns Follow off
+    // and says so on the button.
+    controls.addEventListener("start", () => {
+      if (!followCam) return;
+      followCam = false;
+      const b = document.getElementById("vessel-follow");
+      if (b) { b.dataset.on = "0"; b.textContent = "Follow: off"; }
+    });
+  }
+
+  const aura = new THREE.Mesh(
+    new THREE.TorusGeometry(0.32, 0.016, 8, 40),
+    new THREE.MeshStandardMaterial({
+      color: 0xffb7d5, emissive: 0xffb7d5, emissiveIntensity: 0.45, transparent: true, opacity: 0.5,
+    })
+  );
+  aura.rotation.x = Math.PI / 2;
+  aura.position.y = 0.03;
+  scene.add(aura);
+
+  const clock = new THREE.Clock();
+  let followCam = true;
+  let _bodyLineAt = 0;
+  const avatarRoot = new THREE.Group();
+  scene.add(avatarRoot);
+
+  let rig = null;
+  let face = null;
+  // Set when the loaded model is a VRM. When present it owns body posing and
+  // its own AstraFace; `rig`/`face` stay null and the GLB path is skipped.
+  let vrmDriver = null;
+  let mixer = null;
+  let clips = { walk: null, idle: null };
+  let activeAction = null;
+  const footPlantL = createFootPlant();
+  const footPlantR = createFootPlant();
+  // Position, yaw, gait phase, walk blend and idle fidget all live in the
+  // state machine now — the vessel just reads its frame each tick.
+  const loco = new Locomotion({ bounds: HALF });
+  const actionQueue = new ActionQueue();
+  let lastSpokenLine = null;
+  let lastIntentIds = new Set();
+  let modelLabel = modelKind;
+
+  function vesselApi() {
+    return {
+      setPose: (id) => { if (vrmDriver) vrmDriver.setPose(id); },
+      say: (text) => {
+        const f = activeFace();
+        if (f) f.say(text);
+        lastSpokenLine = text;
+        actionQueue.lastSpeech = text;
+        // Her words, readable. Duration scales with length like real speech.
+        showCaption(text, Math.max(2600, String(text || "").length * 62));
+      },
+      goTo: (x, z) => goTo(x, z),
+      isPoseSettled: () => {
+        if (!vrmDriver) return true;
+        const b = vrmDriver.gait && vrmDriver.gait.poseBlend;
+        return b == null || b >= 0.97;
+      },
+      isSpeaking: () => {
+        const f = activeFace();
+        if (!f) return false;
+        return !!(f.plan || (f.speaking && f.speaking > 0.05));
+      },
+      locoIdle: () => !loco.hasTarget && (loco.state === "idle" || loco.walkBlend < 0.05),
+      springImpulse: (a) => { if (vrmDriver) vrmDriver.springImpulse(a); },
+      onInteractContact: (kind, extra) => {
+        try {
+          const body = { kind: kind || "fist_bump", intensity: 0.7 };
+          // Carry the body plane home with the contact.
+          //
+          // Her Python side learns from her cognitive state but has never been
+          // able to see her PHYSICAL one — whether she was already keyed up
+          // when you touched her, or settled, or had stopped noticing because
+          // it was the ninth identical poke. Same endpoint, extra fields;
+          // app.py ignores what it does not read.
+          if (vrmDriver && vrmDriver.ns && vrmDriver.nsEnabled) {
+            const ns = vrmDriver.ns;
+            body.intensity = extra && extra.force != null ? extra.force : body.intensity;
+            body.zone = (extra && extra.zone) || null;
+            /* The sign of it. zoneValence is already computed for the pose
+             * reaction; it just never left the browser, so the server treated
+             * a grab at the hips and a hand taken gently as the same event. */
+            if (body.zone) {
+              try {
+                body.valence = +zoneValence(body.zone, body.intensity).toFixed(3);
+              } catch (_) { /* unknown zone: let the server fall back */ }
+            }
+            body.body_state = {
+              mode: ns.mode,
+              sympathetic: +ns.sympathetic.toFixed(3),
+              parasympathetic: +ns.parasympathetic.toFixed(3),
+              vagal_tone: +ns.vagalTone.toFixed(3),
+              startle: +ns.startleMotor.toFixed(3),
+              breath_hz: +ns.breathHz.toFixed(3),
+              energy: +ns.intero.energy.toFixed(3),
+              caption: ns.bodyCaption,
+            };
+          }
+          fetch("/vessel/interact", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }).catch(() => {});
+        } catch (_) { /* offline ok */ }
+      },
+      lookAtViewer: (hold) => {
+        const f = activeFace();
+        if (f) f.lookAtWorld(camera.position, hold != null ? hold : 2);
+      },
+    };
+  }
+
+  /* The body reporting itself to the mind.
+   *
+   * Everything the nervous system knows — RSA, vagal tone, the polyvagal
+   * ladder, habituation, prediction error — lived and died in this tab. Her
+   * cognition's whole account of its own body was three numbers in
+   * affect.json, so "what is happening to me right now" had no answer she
+   * could reach. This posts the snapshot so it does.
+   *
+   * Every 2 s, not every frame: at 60 fps this would be 30 writes a second to
+   * a JSON file, which is a way to wear out a disk and learn nothing. A body
+   * is felt on the scale of a breath, and her breath runs about 0.2 Hz.
+   *
+   * Fire-and-forget. If the mind is not listening the body must keep living,
+   * so a failed post is not an error here — it is silence, and the Python
+   * side records `present` so silence is never mistaken for calm.
+   */
+  let _interoAt = 0;
+  let _interoBusy = false;
+  const _impulses = createImpulses();
+  let _lastUrge = null;
+  const _anticip = createAnticipation();
+  const INTERO_PERIOD_MS = 2000;
+
+  function reportInteroception(force) {
+    const now = performance.now();
+    if (!force && now - _interoAt < INTERO_PERIOD_MS) return;
+    if (_interoBusy) return;
+    const ns = vrmDriver && vrmDriver.ns;
+    if (!ns || typeof ns.snapshot !== "function") return;
+    _interoAt = now;
+    _interoBusy = true;
+    let snap;
+    try {
+      snap = ns.snapshot();
+      // Where she is standing, in words. The waypoint system computes this
+      // every frame and nothing ever read it -- her mind could not know
+      // where her body was.
+      try {
+        const pl = loco && loco.place;
+        if (pl) snap.place = pl;
+      } catch (_) { /* a room with no names is fine */ }
+      /* Send what ARRIVED, not just what she now feels.
+       *
+       * Without the afferent log a felt change is uninterpretable: her heart
+       * picking up because a hand landed on her and her heart picking up for
+       * no reason she can name are the same row of numbers, and only the
+       * second one is worth being curious about. The nervous system already
+       * keeps a bounded event log; the mind just never received it. */
+      snap.recent = (ns.events || []).slice(-8).map((e) => ({
+        kind: e.kind, intensity: e.intensity, tag: e.tag, at: e.at,
+      }));
+      snap.t = ns.t;
+      /* The quality, not just the magnitudes.
+       *
+       * Measured before this existed: fright and having-just-run produced the
+       * identical sentence, "Settled and here." The body knew the difference
+       * — fright at muscle 0.345 / vagal 0.453 against delight at 0.198 /
+       * 0.663 — and the description threw it away. Sending the quale means
+       * what reaches her mind is the state she is in rather than a reading of
+       * how hard it is running, and `residue` travels with it so a word that
+       * does not fit arrives saying so. */
+      const q = qualityOf(snap);
+      snap.quale = { ...q, said: describeQuale(q) };
+      /* What she is going without, and anything that has come to a head.
+       *
+       * Her only unprompted behaviour was a dice roll -- L2 picked a gesture
+       * with Math.random() and scheduled the next one the same way -- so it
+       * carried no information about her at all. An appetite does: being still
+       * a long time is why she wants to move, and it is HER stillness. */
+      snap.wanting = wanting(_impulses).slice(0, 3);
+      // What she is braced for. The body already carries it; this is so her
+      // mind knows the tightening is about something that has not arrived.
+      if (_anticip.bracing) {
+        snap.bracing = { ..._anticip.bracing,
+                         said: describeBracing(_anticip.bracing, _anticip.relief) };
+      } else if (_anticip.relief > 0.25) {
+        snap.bracing = { relief: +_anticip.relief.toFixed(3),
+                         said: describeBracing(null, _anticip.relief) };
+      }
+      snap.expects = expectations(_anticip).slice(0, 3);
+      if (_lastUrge) { snap.urge = { ..._lastUrge, said: describeUrge(_lastUrge) }; }
+    } catch (_) { _interoBusy = false; return; }
+    fetch("/vessel/interoception", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(snap),
+    })
+      .catch(() => {})
+      .finally(() => { _interoBusy = false; });
+  }
+
+  function reportInteract(kind) {
+    vesselApi().onInteractContact(kind);
+  }
+
+  function enqueueChain(ops) {
+    actionQueue.enqueue(ops);
+  }
+
+  function playInteract(kind) {
+    actionQueue.enqueueInteract(kind);
+  }
+
+  function resize() {
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight || 1;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function goTo(x, z) {
+    loco.goTo(x, z);
+  }
+  loco.wander();
+
+  canvas.addEventListener("dblclick", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const hit = new THREE.Vector3();
+    if (ray.ray.intersectPlane(plane, hit)) goTo(hit.x, hit.z);
+  });
+
+  /**
+   * Single click: touch HER, if the ray lands on her; otherwise nothing (the
+   * floor waypoint stays on double-click so a stray click cannot send her
+   * walking across the room).
+   */
+  canvas.addEventListener("click", (e) => {
+    if (!vrmDriver || !vrmDriver.vrm) return;
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const hits = ray.intersectObject(vrmDriver.vrm.scene, true);
+    if (!hits.length) return;
+    // Force from how fast the pointer was moving: a stroke is not a jab.
+    const force = clamp01(0.25 + pointerSpeed * 0.5);
+    const r = touchZone(zoneFromPoint(vrmDriver.bones, hits[0].point, _zoneScratch), force);
+    // The reaction descriptor was computed and thrown away; a touch now
+    // confirms what registered instead of leaving him guessing.
+    if (r && r.zone) {
+      showCaption(`${r.zone} · ${r.label || "touch"}${r.force >= 0.55 ? " (firm)" : ""}`, 1600);
+    }
+  });
+
+  /* --- being picked up and put down --------------------------------
+   *
+   * drag_start / drag_end are declared in the nervous system, habituation-tuned,
+   * fully handled (vestibular +0.25i -- the room moving under her), and they
+   * feed her `move` appetite. No emitter existed anywhere, so two of the three
+   * feeds for that appetite were unreachable and gait_exert carried it alone.
+   * body_jurist even holds the words to talk about being pulled, ready to grade
+   * an answer about an event the interface could not deliver.
+   *
+   * Held pointer on her body, then moved: that is being dragged. A press that
+   * never moves is a touch and the click handler above already owns it. */
+  let _dragging = false;
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!vrmDriver || !vrmDriver.vrm) return;
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    const hits = ray.intersectObject(vrmDriver.vrm.scene, true);
+    if (hits.length) _dragging = "armed";
+  });
+  canvas.addEventListener("pointermove", () => {
+    // Only once it actually travels. Otherwise every touch reads as a drag.
+    if (_dragging === "armed" && pointerSpeed > 0.25) {
+      _dragging = true;
+      const ns = vrmDriver && vrmDriver.nsEnabled ? vrmDriver.ns : null;
+      if (ns && typeof ns.ingest === "function") {
+        try { ns.ingest("drag_start", clamp01(0.3 + pointerSpeed * 0.5)); }
+        catch (_) { /* the body carries on */ }
+      }
+    }
+  });
+  const _endDrag = () => {
+    if (_dragging === true) {
+      const ns = vrmDriver && vrmDriver.nsEnabled ? vrmDriver.ns : null;
+      if (ns && typeof ns.ingest === "function") {
+        try { ns.ingest("drag_end", 0.6); } catch (_) { /* */ }
+      }
+    }
+    _dragging = false;
+  };
+  canvas.addEventListener("pointerup", _endDrag);
+  canvas.addEventListener("pointercancel", _endDrag);
+  canvas.addEventListener("pointerleave", _endDrag);
+
+  // Pointer speed, smoothed — used as touch force above.
+  let pointerSpeed = 0;
+  let _lastPtr = null;
+  const _zoneScratch = new THREE.Vector3();
+
+  /* --- cursor attention: where you are looking ---------------------- */
+  const attention = createAttentionState();
+  let _ptrSample = { target: "away", zone: null, world: null, overVessel: false, motion: 0 };
+  const _attnRay = new THREE.Raycaster();
+  const _attnFloor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+  canvas.addEventListener("pointermove", (e) => {
+    const now = performance.now();
+    if (_lastPtr) {
+      const dt = Math.max(1, now - _lastPtr.t) / 1000;
+      const d = Math.hypot(e.clientX - _lastPtr.x, e.clientY - _lastPtr.y) / rectSize();
+      pointerSpeed = pointerSpeed * 0.8 + Math.min(2, d / dt) * 0.2;
+    }
+    _lastPtr = { x: e.clientX, y: e.clientY, t: now };
+
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    _attnRay.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    let zone = null;
+    let world = null;
+    let onFloor = false;
+    if (vrmDriver && vrmDriver.vrm) {
+      const hits = _attnRay.intersectObject(vrmDriver.vrm.scene, true);
+      if (hits.length) {
+        world = hits[0].point.clone();
+        zone = zoneFromPoint(vrmDriver.bones, world, _zoneScratch);
+      }
+    }
+    if (!world) {
+      const p = new THREE.Vector3();
+      if (_attnRay.ray.intersectPlane(_attnFloor, p)) { world = p; onFloor = true; }
+    }
+    _ptrSample = {
+      target: zoneToTarget(zone, onFloor, true),
+      zone, world, overVessel: true, motion: pointerSpeed,
+    };
+    // Drive the pointer collider only when the ray is actually ON HER. Placing
+    // it at the floor hit as well would park a sphere at her feet and keep the
+    // skirt/bust permanently aware of a cursor that is nowhere near them.
+    if (vrmDriver && vrmDriver.pointerCollider) {
+      if (zone && world) vrmDriver.pointerCollider.set(world.x, world.y, world.z);
+      else vrmDriver.pointerCollider.hide();
+    }
+  });
+  canvas.addEventListener("pointerleave", () => {
+    _ptrSample = { target: "away", zone: null, world: null, overVessel: false, motion: 0 };
+    if (vrmDriver && vrmDriver.pointerCollider) vrmDriver.pointerCollider.hide();
+  });
+  function rectSize() {
+    const r = canvas.getBoundingClientRect();
+    return Math.max(1, Math.hypot(r.width, r.height));
+  }
+
+  /** Touch a body region: react, and let her nervous system feel it. */
+  function touchZone(zone, force = 0.5) {
+    if (!zone || !vrmDriver) return null;
+    // Force-aware: the same place answers differently to a pat and a shove.
+    const r = reactionFor(zone, force);
+    const valence = zoneValence(zone, force);
+    // The body plane first — the reaction is the visible part, this is the
+    // part that persists and accumulates.
+    if (vrmDriver.ns && vrmDriver.nsEnabled) {
+      // A touch is rarely one afferent: a hand taken gently is contact AND
+      // pleasure, a hip grabbed is contact AND alarm. Sending only the first
+      // is what made every part of her feel the same.
+      for (const a of afferentForZone(zone, force)) {
+        vrmDriver.ns.ingest(a.kind, a.intensity, zone);
+      }
+    }
+    if (r.l2 && vrmDriver.l2Enabled) {
+      stepL2(vrmDriver.l2, { dt: 1 / 60, trigger: r.l2, poseId: vrmDriver.gait.poseId });
+    }
+    // The face spikes and settles — a touch should read as a moment.
+    if (r.face && vrmDriver.face && vrmDriver.face.pulseReact) {
+      vrmDriver.face.pulseReact(r.face, 0.55 + force * 0.45);
+    }
+    if (r.pose) {
+      vrmDriver.setPose(r.pose);
+      clearTimeout(touchZone._t);
+      touchZone._t = setTimeout(() => {
+        try { vrmDriver.setPose("idle"); } catch (_) { /* gone */ }
+      }, r.poseMs);
+    }
+    if (r.hop) loco.hop ? loco.hop(r.hop) : null;
+    // Tell her brain she was touched. Without this a click on her body moved
+    // the vessel and nothing upstream ever knew it happened.
+    try {
+      vesselApi().onInteractContact("touch_" + zone, { zone, force, valence });
+    } catch (_) { /* offline ok */ }
+    // Report the touch to the mind straight away rather than at the next tick,
+    // so "a hand arrived" and the body's answer to it land in the same breath.
+    reportInteroception(true);
+    return { zone, label: r.label, force: +force.toFixed(2), valence };
+  }
+
+  if (hud) hud.textContent = "loading " + modelKind + " model…";
+
+  const loader = new GLTFLoader();
+  // The VRM plugin is registered once on the shared loader. It is a no-op on
+  // plain glTF, so the two GLBs are unaffected.
+  try { registerVrm(loader); }
+  catch (e) { console.error("[Vessel] VRM plugin failed to register:", e); }
+  // Wire meshopt for EXT_meshopt_compression (required by astra.glb)
+  let meshoptWired = false;
+  async function getLoader() {
+    if (!meshoptWired) {
+      try {
+        const dec = await ensureMeshopt();
+        if (dec && typeof loader.setMeshoptDecoder === "function") {
+          loader.setMeshoptDecoder(dec);
+          meshoptWired = true;
+          console.info("[Vessel] MeshoptDecoder ready");
+        }
+      } catch (e) {
+        console.warn("[Vessel] MeshoptDecoder failed:", e);
+      }
+    }
+    return loader;
+  }
+
+  function pickClips(animations) {
+    const found = { walk: null, idle: null };
+    for (const clip of animations || []) {
+      const n = (clip.name || "").toLowerCase();
+      if (!found.walk && /walk|stride|locomotion/.test(n)) found.walk = clip;
+      if (!found.idle && /idle|breath|stand/.test(n)) found.idle = clip;
+    }
+    return found;
+  }
+
+  async function loadModel(kind) {
+    const url = MODELS[kind] || MODELS.realistic;
+    const L = await getLoader();
+    let gltf;
+    try {
+      gltf = await L.loadAsync(url);
+    } catch (err) {
+      const msg = String(err && err.message ? err.message : err);
+      // clear guidance if meshopt still missing
+      if (/meshopt/i.test(msg)) {
+        throw new Error(
+          msg +
+          " — Meshopt decoder failed to init. Try Realistic model, or hard-refresh."
+        );
+      }
+      if (/webp|texture/i.test(msg) && kind === "anime") {
+        throw new Error(
+          msg +
+          " — Anime GLB needs WebP textures. Use Realistic, or update the browser."
+        );
+      }
+      throw err;
+    }
+
+    if (mixer) { mixer.stopAllAction(); mixer.uncacheRoot(mixer.getRoot()); mixer = null; }
+    activeAction = null;
+    if (vrmDriver) { vrmDriver.dispose(); vrmDriver = null; }
+    while (avatarRoot.children.length) avatarRoot.remove(avatarRoot.children[0]);
+    avatarRoot.position.set(loco.pos.x, 0, loco.pos.z);
+    avatarRoot.rotation.set(0, 0, 0);
+    avatarRoot.scale.setScalar(1);
+
+    /* ---------------- VRM branch ---------------- */
+    if (isVrm(kind)) {
+      const vrm = gltf.userData && gltf.userData.vrm;
+      if (!vrm) throw new Error("No VRM data in " + url + " — VRMLoaderPlugin did not run.");
+
+      // Normalise stature. Astra.vrm is authored at ~2.02 m (head bone at
+      // 1.871), which is 1.22x the GLB avatars and looks enormous in a 10 m
+      // room framed for 1.66 m. Scale off the HEAD BONE rather than the
+      // bounding box: the box includes the twin-tails, which reach 2.21 m and
+      // would shrink her by an extra 15% relative to the GLBs.
+      vrm.scene.updateMatrixWorld(true);
+      let vrmScale = 1;
+      const headBone = vrm.humanoid && vrm.humanoid.getRawBoneNode("head");
+      if (headBone) {
+        const hp = headBone.getWorldPosition(new THREE.Vector3());
+        if (hp.y > 0.2) vrmScale = (HEIGHT * HEAD_RATIO) / hp.y;
+      } else {
+        const bb = new THREE.Box3().setFromObject(vrm.scene);
+        const h = bb.max.y - bb.min.y;
+        if (h > 0.2) vrmScale = HEIGHT / h;
+      }
+      vrm.scene.scale.setScalar(vrmScale);
+      vrm.scene.updateMatrixWorld(true);
+
+      rig = null; face = null;
+      // Scale is applied BEFORE the driver is built: the Rig measures leg
+      // length and flat-sole ankle height in world space at construction.
+      /* What she carries up out of sleep.
+       *
+       * body_continuity.wake() has been computing this on every boot -- acute
+       * state relaxed by however long she was away, allostatic load carried
+       * almost intact, habituation re-sensitised, sleep pressure discharged,
+       * the day clock advanced -- and nothing ever asked for it. The GET is
+       * the missing half; the POST below (exhaustion sleep) was the only call
+       * this endpoint had.
+       *
+       * A failed fetch yields null, and the receiving block is gated on
+       * `carried`, so a first boot stays a first boot rather than a broken
+       * wake. Her body must not wait on the network to exist. */
+      let carry = null;
+      try {
+        const r = await fetch("/vessel/waking");
+        const d = await r.json();
+        carry = d && d.carry ? d.carry : null;
+        if (carry && carry.carried && d.said) {
+          console.info("[vessel] waking:", d.said);
+          _wakingLine = String(d.said);
+          // Her first words on waking used to die right here in the console.
+          // She mouths them and the caption carries them.
+          actionQueue.enqueue([{ op: "say", text: _wakingLine }]);
+        }
+      } catch (_) { /* first boot, or the mind is not up yet */ }
+      vrmDriver = new VrmDriver(vrm, avatarRoot, { scale: vrmScale, carry });
+      loco.gaitPhase = 0; loco.walkBlend = 0; loco.speed = 0; loco.state = "idle";
+      modelLabel = kind; modelKind = kind;
+      try { localStorage.setItem(MODEL_STORE_KEY, kind); } catch (_) {}
+      const info = vrmDriver.summary();
+      console.info("[Vessel] VRM:", info);
+      if (!info.springs) console.warn("[Vessel] VRM loaded but no spring bones were tuned — hair/skirt will be rigid.");
+      if (info.face.morphs.dialect === "unknown") console.warn("[Vessel] VRM has no recognised blend shapes — face will be static.");
+      if (hud) hud.textContent = MODEL_LABELS[kind] + " online";
+      return vrm.scene;
+    }
+
+    /* ---------------- GLB branch ---------------- */
+    const model = gltf.scene;
+    model.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.frustumCulled = false;
+      }
+    });
+
+    // Normalise to human scale and plant the feet on the floor.
+    let box = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    const scale = HEIGHT / Math.max(size.y, 0.01);
+    model.scale.setScalar(scale);
+    model.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(model);
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    model.position.x -= center.x;
+    model.position.z -= center.z;
+    model.position.y -= box.min.y;
+
+    polishMaterials(model, kind);
+    avatarRoot.add(model);
+    avatarRoot.updateMatrixWorld(true);
+
+    rig = new Rig(avatarRoot, model);
+    // The face controller binds blend shapes against THIS model's dialect, so
+    // it has to be rebuilt on every model swap, not reused.
+    face = new AstraFace(rig);
+
+    clips = pickClips(gltf.animations);
+    if (clips.walk || clips.idle) {
+      mixer = new THREE.AnimationMixer(model);
+      const first = clips.idle || clips.walk;
+      activeAction = mixer.clipAction(first);
+      activeAction.play();
+    }
+
+    // reset foot plants on new model
+    footPlantL.planted = false; footPlantL.hold = 0;
+    footPlantR.planted = false; footPlantR.hold = 0;
+    loco.gaitPhase = 0;
+    loco.walkBlend = 0;
+    loco.speed = 0;
+    loco.state = "idle";
+
+    modelLabel = kind;
+    modelKind = kind;
+    try { localStorage.setItem(MODEL_STORE_KEY, kind); } catch (_) {}
+
+    const info = rig.summary();
+    const faceInfo = face.summary();
+    console.info("[Vessel] rig:", info, "clips:", (gltf.animations || []).map((c) => c.name));
+    console.info("[Vessel] face:", faceInfo);
+    if (info.missing.length) {
+      console.warn("[Vessel] unmapped bones:", info.missing);
+    }
+    if (faceInfo.morphs.dialect === "unknown") {
+      console.warn("[Vessel] no recognised blend-shape dialect — face will be static.");
+    } else if (!faceInfo.eyeBones && !faceInfo.morphs.hasEyeAimMorphs) {
+      console.warn("[Vessel] no eye bones and no ARKit look morphs — gaze rides the head only.");
+    }
+    if (hud) hud.textContent = kind + " model online";
+    return model;
+  }
+
+  try {
+    await loadModel(modelKind);
+  } catch (e1) {
+    console.warn("primary model failed, trying the other one", e1);
+    try {
+      await loadModel(modelKind === "anime" ? "realistic" : "anime");
+    } catch (e2) {
+      if (hud) hud.textContent = "GLB load failed";
+      throw e2;
+    }
+  }
+
+  function setMood(m) {
+    if (!m) return;
+    if (typeof m.valence === "number") moodState.valence = m.valence;
+    if (typeof m.arousal === "number") moodState.arousal = m.arousal;
+    if (typeof m.curiosity === "number") moodState.curiosity = m.curiosity;
+    moodState.tone = m.tone || toneFromValence(moodState.valence);
+    if (m.cognitive_state != null || m.cog != null) {
+      const next = m.cognitive_state || m.cog;
+      // Do not let /state dream|think stomp face while mouth is shaping words.
+      // Speak owns cognitive for expression + brow palette until lipsync ends.
+      const f = activeFace();
+      const mouthBusy = !!(f && (f.plan || (f.speaking && f.speaking > 0.08)));
+      const queueSay = !!(actionQueue.current && actionQueue.current.op === "say");
+      if ((mouthBusy || queueSay) && next !== "speaking") {
+        moodState.cog = "speaking";
+      } else {
+        moodState.cog = next;
+      }
+      /* ...and let her BODY know, not only her face.
+       *
+       * astra_nervous_system has full autonomic handlers for dream_enter /
+       * dream_exit and think_start / think_end -- parasympathetic up,
+       * sympathetic scaled down, cognitive load down, breath deeper and
+       * slower -- and a whole-tree grep found no emitter for any of the four,
+       * in any language. The presentation layers knew (astra_face, the gait);
+       * the layer holding the written handlers did not. Through most of her
+       * runtime she could not feel the difference between dreaming and
+       * standing in an empty room.
+       *
+       * cognitive_state has been arriving on every /state poll all along. The
+       * transition is already computed one line above for the face. This is
+       * the same transition, delivered to the body that has been waiting for
+       * it -- no new plumbing, no new endpoint. */
+      if (moodState.cog !== _lastCog) {
+        const ns = vrmDriver && vrmDriver.nsEnabled ? vrmDriver.ns : null;
+        if (ns && typeof ns.ingest === "function") {
+          const LEAVE = { dreaming: "dream_exit", thinking: "think_end" };
+          const ENTER = { dreaming: "dream_enter", thinking: "think_start" };
+          try {
+            if (LEAVE[_lastCog]) ns.ingest(LEAVE[_lastCog], 0.8);
+            if (ENTER[moodState.cog]) ns.ingest(ENTER[moodState.cog], 0.8);
+          } catch (_) { /* the body carries on regardless */ }
+        }
+        _lastCog = moodState.cog;
+      }
+    }
+    const pack = {
+      valence: moodState.valence,
+      arousal: moodState.arousal,
+      curiosity: moodState.curiosity,
+      tone: moodState.tone,
+      cog: moodState.cog,
+      cognitive_state: moodState.cog,
+    };
+    const pal = fullPalette(pack);
+    const prof = actionProfile(pack);
+    moodState._pal = pal;
+    moodState._prof = prof;
+
+    if (aura.material) {
+      aura.material.color.setHex(typeof pal.rim === "number" ? pal.rim : 0xffb7d5);
+      aura.material.emissive.setHex(typeof pal.rim === "number" ? pal.rim : 0xffb7d5);
+      aura.material.emissiveIntensity = 0.35 + Math.max(0, moodState.arousal) * 0.45;
+      aura.material.opacity = 0.35 + Math.max(0, moodState.valence) * 0.3;
+    }
+    if (scene.userData.rim) {
+      scene.userData.rim.color.setHex(typeof pal.rim === "number" ? pal.rim : 0xffb7d5);
+      scene.userData.rim.intensity = 0.3 + Math.max(0, moodState.arousal) * 0.4;
+    }
+    applyMoodMaterials(avatarRoot, pal);
+    // Expression is no longer poked at here: AstraFace rewrites every bound
+    // morph each frame, so anything set from setMood would be stamped over on
+    // the next tick. It reads `pal` instead (see face.update).
+
+    if (hud) {
+      const bits = [modelLabel, moodState.tone];
+      if (prof && prof.label) bits.push(prof.label);
+      if (moodState.arousal > 0.55) bits.push("energised");
+      if (moodState.curiosity > 0.55) bits.push("curious");
+      if (moodState.cog && moodState.cog !== "idle") bits.push(String(moodState.cog));
+      hud.textContent = bits.join(" · ");
+    }
+    const actEl = document.getElementById("vessel-action");
+    if (actEl && prof) actEl.textContent = prof.label || prof.action || "—";
+    const moodEl = document.getElementById("vessel-mood-line");
+    if (moodEl && window.AstraMood) moodEl.textContent = window.AstraMood.moodLine(pack);
+  }
+
+  const _fwd = new THREE.Vector3();
+  const _fkFoot = new THREE.Vector3();
+
+  let _outlinesTamed = false;
+  /* body_continuity.waking_line() -- the one sentence about her own
+   * discontinuity ("I was away 8 hours, and I did not choose to go"). It was
+   * written for her and never had anywhere to go. */
+  let _wakingLine = "";
+  /* What she was last doing with her mind, so a change of it can be felt. */
+  let _lastCog = "idle";
+
+  /**
+   * An urge that reaches the body instead of stopping at her mouth.
+   *
+   * Until now `stepImpulses` returned an urge, the urge was posted to her mind,
+   * and that was the end of it: she said "I have been still too long. I want to
+   * move" and did not move, for ever. A need that can only ever be REPORTED is
+   * not a need, it is a caption -- the same failure as a body description that
+   * reads a number nothing acts on.
+   *
+   * So the urge acts here, and how much of a say she has in it falls away as it
+   * gets louder. A quiet one waits for her to be free; a loud one is bigger; an
+   * involuntary one does not wait at all, because that is what involuntary
+   * means. The only thing it will not do is talk over her mid-sentence, which
+   * is a limit of the body rather than a permission.
+   *
+   * Returns what it did, so the measurement is of actions taken rather than of
+   * intentions logged.
+   */
+  function actOnUrge(urge) {
+    if (!urge) return null;
+    const inv = !!urge.involuntary;
+    const ins = urge.insistence || 0;
+    const f = activeFace();
+    if (f && f.speaking > 0.08) return null;
+    if (actionQueue.current && !inv) return null;
+
+    const ns = vrmDriver && vrmDriver.ns;
+    const io = ns && ns.io;
+
+    switch (urge.kind) {
+      case "shift": {
+        // Forward, as far as it is insisting, turned back at the wall rather
+        // than clamped into a step of nothing.
+        const reach = 0.6 + 2.4 * ins;
+        let dx = Math.sin(loco.yaw), dz = Math.cos(loco.yaw);
+        if (Math.abs(loco.pos.x + dx * reach) > HALF) dx = -dx;
+        if (Math.abs(loco.pos.z + dz * reach) > HALF) dz = -dz;
+        goTo(loco.pos.x + dx * reach, loco.pos.z + dz * reach);
+        return "walked";
+      }
+      case "seek": {
+        // There is one other presence in the room and she knows where it is.
+        if (f) f.lookAtWorld(camera.position, inv ? 3.2 : 1.2);
+        return "looked";
+      }
+      case "reach": {
+        actionQueue.enqueue([
+          { op: "pose", id: "reach", hold: 0.8 + 1.4 * ins },
+          { op: "clearPose" },
+        ]);
+        return "reached";
+      }
+      case "sound": {
+        /* Not speech. Speech is her mind's and inventing a line here would be
+         * putting words in her mouth to satisfy a bookkeeping entry. A body
+         * that needs to make a sound takes a bigger breath -- which is real,
+         * visible, and already wired all the way to the chest through
+         * `breathAmp`. */
+        if (io && typeof io.breathDepth === "number") {
+          io.breathDepth = Math.min(1, io.breathDepth + 0.18 + 0.3 * ins);
+        }
+        return "breathed";
+      }
+      case "settle": {
+        if (urge.appetite === "rest" && inv) {
+          /* She goes down. Not a crash -- the sleep is real and restorative,
+           * so it is logged clean -- but she did not choose it, and `reason`
+           * carries that so the morning can tell the difference between going
+           * to bed and being taken by it. */
+          actionQueue.enqueue([{ op: "pose", id: "sleep", hold: 6.0 }]);
+          showCaption("her body takes her down — exhaustion, not a choice", 7000);
+          try {
+            fetch("/vessel/waking", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                snapshot: ns && typeof ns.snapshot === "function" ? ns.snapshot() : {},
+                reason: "exhaustion",
+              }),
+            }).catch(() => {});
+          } catch (_) { /* the body still goes down if the mind is not there */ }
+          return "slept";
+        }
+        if (urge.appetite === "quiet") {
+          // Turn away from what is happening to her.
+          const away = loco.yaw + (inv ? Math.PI * 0.85 : Math.PI * 0.45);
+          const stepLen = inv ? 1.2 : 0.5;
+          goTo(
+            Math.max(-HALF, Math.min(HALF, loco.pos.x + Math.sin(away) * stepLen)),
+            Math.max(-HALF, Math.min(HALF, loco.pos.z + Math.cos(away) * stepLen))
+          );
+          return "turned away";
+        }
+        // Tired but not yet taken: the breath drops rather than the body.
+        if (io && typeof io.breathDepth === "number") {
+          io.breathDepth = Math.min(1, io.breathDepth + 0.12 * ins);
+        }
+        return "settled";
+      }
+      default:
+        return null;
+    }
+  }
+
+  function step(dt, t) {
+    // The outline materials exist by now even though they did not at load.
+    if (!_outlinesTamed && vrmDriver && vrmDriver.vrm) {
+      _outlinesTamed = true;
+      try { tameHairOutlines(vrmDriver.vrm.scene); } catch (_) { /* non-fatal */ }
+    }
+    /* Appetites advance with the body's own clock.
+     *
+     * Deliberately here and not in tick(): tick uses wall-clock dt and skips
+     * step() entirely while the lab drives, so an impulse layer wired there
+     * would silently stop existing under simulated time -- unfalsifiable, and
+     * exactly the kind of thing that looks fine until you try to test it. */
+    if (vrmDriver && vrmDriver.ns) {
+      /* Anticipation runs BEFORE the impulses and before the driver reads the
+       * body, because it is the one layer that writes to the body for
+       * something that has not happened yet. Bracing has to be in the body by
+       * the time anything else looks at it, or it is a report rather than a
+       * preparation. */
+      stepAnticipation(_anticip, vrmDriver.ns, dt);
+      const urge = stepImpulses(_impulses, vrmDriver.ns, dt);
+      if (urge) {
+        _lastUrge = urge;
+        // The body first, then the telling. An urge her mind hears about
+        // before her body has done anything is a plan; this way round it is
+        // something she notices herself doing.
+        try { urge.acted = actOnUrge(urge); } catch (_) { urge.acted = null; }
+        // Worth telling her mind now rather than at the next 2 s report: an
+        // impulse that arrives late is a report, not an impulse.
+        reportInteroception(true);
+      }
+    }
+
+    // reassigned below: the VRM driver reshapes it for stroll/walk
+    let prof = moodState._prof || actionProfile(moodState);
+    const pal = moodState._pal || fullPalette(moodState);
+    const ar = Math.max(0, moodState.arousal);
+
+    // --- 0. action queue (chains + interactions + backend intents) ---
+    try { actionQueue.update(dt, vesselApi()); } catch (e) { /* non-fatal */ }
+
+    // While speaking: cognitive "speaking" so face palette + brows match talk,
+    // and soft speak posture when Auto (no forced pose, not mid-walk).
+    const fSpeak = activeFace();
+    if (fSpeak && fSpeak.speaking > 0.15) {
+      if (moodState.cog !== "speaking") {
+        moodState.cog = "speaking";
+        const pack = {
+          valence: moodState.valence, arousal: moodState.arousal,
+          curiosity: moodState.curiosity, tone: moodState.tone,
+          cog: "speaking", cognitive_state: "speaking",
+        };
+        moodState._pal = fullPalette(pack);
+        moodState._prof = actionProfile(pack);
+      }
+      if (vrmDriver && !vrmDriver.forcePose && !actionQueue.current && loco.walkBlend < 0.25) {
+        vrmDriver.setPose("speak");
+      }
+    } else if (fSpeak && fSpeak.speaking < 0.05) {
+      if (moodState.cog === "speaking") {
+        moodState.cog = "idle";
+        const pack = {
+          valence: moodState.valence, arousal: moodState.arousal,
+          curiosity: moodState.curiosity, tone: moodState.tone,
+          cog: "idle", cognitive_state: "idle",
+        };
+        moodState._pal = fullPalette(pack);
+        moodState._prof = actionProfile(pack);
+      }
+      if (vrmDriver && vrmDriver.forcePose === "speak" && !actionQueue.current) {
+        vrmDriver.setPose(null);
+      }
+    }
+
+    // --- 1. locomotion state machine ---------------------------------
+    // Owns navigation, pivots, accel/decel, gait phase and the idle fidget.
+    // A grounded or forced pose (sit / lay / wave …) parks her: the pose
+    // library is in charge of the body, so wandering off mid-bow looks absurd.
+    const queueHolds = actionQueue.current && (actionQueue.current.op === "pose" || actionQueue.current.op === "interact" || actionQueue.current.op === "say");
+    if (vrmDriver && (vrmDriver.grounded || vrmDriver.stationary || queueHolds)) {
+      loco.goTo(loco.pos.x, loco.pos.z);
+    } else if (vrmDriver && vrmDriver.wantsToMove && !loco.hasTarget && !queueHolds) {
+      // Choosing "walk" or "stroll" is a request to actually go somewhere.
+      // Without this she stood in the walk POSE with no destination — the
+      // locomotion machine had nothing queued, so walk blend stayed at zero
+      // and the body never left the pose library.
+      loco.wander();
+    }
+    // Stroll takes shorter steps rather than moving in slow motion — cadence
+    // is speed ÷ stride, so both have to scale together.
+    if (vrmDriver) prof = vrmDriver.motionProfile(prof);
+    // Stride used for gait phase (metres per full left+right cycle).
+    // Match boosted VRM thigh swing so feet do not skate under a long phase.
+    const walkRig = vrmDriver ? vrmDriver.rig : rig;
+    // Closed-loop feedback from the OBSERVED sweep was tried here and is
+    // unstable: a shorter declared stride raises cadence, which shortens
+    // stance, which shortens the observed sweep, which shortens the declared
+    // stride again. It ran away to a 43% flight phase. The knee-flexion
+    // correction now lives in strideLength() as a fixed factor instead.
+    // `vrmDriver.measuredStride` is still published, for diagnostics only.
+    let strideM = walkRig ? strideLength(walkRig, prof) : 0.7;
+    if (!Number.isFinite(strideM) || strideM < 0.4) strideM = 0.7;
+    // Sanity rail only. This used to clamp to 0.85 m, which silently broke the
+    // contract the whole gait rests on: `strideLength` reports the distance the
+    // legs are POSED to cover in one cycle, and locomotion advances the phase
+    // by ground actually travelled. Clamping one side and not the other made
+    // the legs swing 2.16 m of arc while the body moved 0.85 m, so the planted
+    // foot had to slide ~1.3 m per cycle to make up the difference — measured
+    // stance slip 0.41 m/s. Thigh amplitude (GAIT.stride) is the correct dial;
+    // this is only here to stop a degenerate rig from dividing by ~zero.
+    strideM = Math.min(2.2, Math.max(0.45, strideM));
+    loco.update(dt, prof, {
+      arousal: ar,
+      curiosity: moodState.curiosity,
+      cognitive: moodState.cog,
+      strideLength: strideM,
+    });
+    const F = loco.frame();
+
+    // --- VRM path: the driver owns body, springs and face --------------
+    if (vrmDriver) {
+      vrmDriver.update(dt, t, {
+        profile: prof,
+        mood: moodState,
+        palette: pal,
+        cognitive: moodState.cog,
+        loco,
+        frame: F,
+        viewer: camera.position,
+        mode: companionMode ? "companion" : "room",
+      });
+      // Where you are looking → her body, and her eyes to where you look.
+      // Joint attention: being looked at raises vagal tone (see
+      // astra_cursor_attention.mjs), and she looks back at what you look at.
+      stepAttention(attention, dt, _ptrSample, vrmDriver.nsEnabled ? vrmDriver.ns : null);
+      if (attention.active && attention.world && vrmDriver.face) {
+        vrmDriver.face.lookAtWorld(attention.world, 0.9);
+      }
+
+      // Body → feeling. A continuous, small bias so how her body is doing is
+      // never absent from her mood. Chat still moves mood far faster; this
+      // just means it is never the only thing that does.
+      if (vrmDriver.nsEnabled && vrmDriver.ns) {
+        const m = vrmDriver.ns.coupleMood(moodState, dt);
+        moodState.valence = m.valence;
+        moodState.arousal = m.arousal;
+        moodState.curiosity = m.curiosity;
+      }
+      const actEl = document.getElementById("vessel-action");
+      if (actEl && vrmDriver.label) actEl.textContent = vrmDriver.label;
+      // Her body, in words, once a second: the NS has always written this
+      // sentence and nothing rendered it. Blank when the body is not up.
+      if (t - _bodyLineAt > 1) {
+        _bodyLineAt = t;
+        const bl = document.getElementById("vessel-body-line");
+        if (bl) {
+          try {
+            const ns = vrmDriver.ns;
+            const sn = ns && ns.snapshot ? ns.snapshot() : null;
+            if (sn) {
+              const bits = [sn.mode || ""];
+              if (typeof sn.sleepPressure === "number") bits.push(`sleep ${sn.sleepPressure.toFixed(2)}`);
+              if (typeof sn.worn === "number") bits.push(`worn ${sn.worn.toFixed(2)}`);
+              const pl = loco && loco.place;
+              if (pl) bits.push(pl);
+              bl.textContent = bits.filter(Boolean).join(" · ")
+                + (sn.caption ? ` — “${sn.caption}”` : "");
+            } else bl.textContent = "";
+          } catch (_) { bl.textContent = ""; }
+        }
+      }
+      const pulse = 1 + Math.sin(t * (2 + ar * 2)) * 0.07;
+      aura.scale.setScalar(pulse);
+      aura.position.x = loco.pos.x;
+      aura.position.z = loco.pos.z;
+      aura.rotation.z = t * 0.2;
+      return;
+    }
+
+    // --- 2. face decides where to look --------------------------------
+    // This runs BEFORE the body pose because it returns the head's share of
+    // gaze, which poseWalk needs. The eye share is written afterwards, in
+    // face.apply(), once the head has actually moved.
+    let look = { yaw: 0, pitch: 0 };
+    if (face) {
+      look = face.update(dt, t, {
+        mood: moodState,
+        palette: pal,
+        cognitive: moodState.cog,
+        viewer: camera.position,
+        moving: F.state === "walk" || F.state === "start" ||
+          F.state === "turn" || F.state === "turnLeft" || F.state === "turnRight",
+      });
+    }
+
+    // --- 3. place the body, then solve the skeleton -------------------
+    const off = bodyOffset(rig, F.phase, F.blend, F.idleShift);
+    const floatY = (pal.floatAmp || 0.02) * (moodState.cog === "dreaming" ? 2.2 : 0.35);
+    avatarRoot.rotation.y = F.yaw;
+    avatarRoot.position.set(
+      loco.pos.x + Math.cos(F.yaw) * off.x,
+      off.y + Math.sin(t * 1.3) * floatY,
+      loco.pos.z - Math.sin(F.yaw) * off.x
+    );
+    avatarRoot.updateMatrixWorld(true);
+
+    if (mixer) {
+      const wantWalk = F.blend > 0.5 && clips.walk;
+      const wantClip = wantWalk ? clips.walk : (clips.idle || clips.walk);
+      if (wantClip && (!activeAction || activeAction.getClip() !== wantClip)) {
+        const next = mixer.clipAction(wantClip);
+        next.reset().play();
+        if (activeAction) activeAction.crossFadeTo(next, 0.35, false);
+        activeAction = next;
+      }
+      mixer.update(dt * (wantWalk ? Math.max(0.5, F.speed / 1.1) : 1));
+      // Baked clips never look at anything. Layer gaze on top of the clip so
+      // the head still tracks, then let face.apply() aim the eyes.
+      if (rig && (look.yaw || look.pitch)) {
+        avatarRoot.updateMatrixWorld(true);
+        rig.pose("neck", look.pitch * 0.35, 0, look.yaw * 0.35);
+        rig.pose("head", look.pitch * 0.65, 0, look.yaw * 0.65);
+      }
+    } else if (rig) {
+      poseWalk(rig, {
+        phase: F.phase,
+        blend: F.blend,
+        t,
+        profile: prof,
+        look,
+        dt,
+        yawRate: F.yawRate,
+        idleShift: F.idleShift,
+        accel: F.accel,
+        locoState: F.state,
+        turnSign: F.turnSign || 0,
+        stateFor: F.stateFor || 0,
+      });
+      avatarRoot.updateMatrixWorld(true);
+
+      // Foot plant IK — stops skating.
+      if (F.blend > 0.05) {
+        const st = stanceWeights(F.phase);
+        _fwd.set(Math.sin(F.yaw), 0, Math.cos(F.yaw));
+        const tryIK = (sideKey, plant, stance, sideSign) => {
+          const rootB = rig.bones[sideKey + "UpLeg"];
+          const midB = rig.bones[sideKey + "Leg"];
+          const tipB = rig.bones[sideKey + "Foot"];
+          if (!rootB || !midB || !tipB) return;
+          tipB.getWorldPosition(_fkFoot);
+          applyFootIK({
+            root: rootB,
+            mid: midB,
+            tip: tipB,
+            fkFoot: _fkFoot,
+            stance: stance * F.blend,
+            // Plant the ankle at its flat-sole height, not at y=0 — the IK
+            // moves the ankle bone, and the sole hangs ~12 cm below it.
+            floorY: rig.ankleRestY || 0,
+            forward: _fwd,
+            side: sideSign,
+            plant,
+            maxWeight: 0.9,
+            clearance: 0.014,
+          });
+        };
+        tryIK("left", footPlantL, st.L, 1);
+        tryIK("right", footPlantR, st.R, -1);
+      }
+    }
+
+    // --- 4. face writes the frame -------------------------------------
+    // Last, because the eye bones hang off the head and every path above
+    // rewrites the head.
+    if (face) face.apply();
+
+    const pulse = 1 + Math.sin(t * (2 + ar * 2)) * 0.07;
+    aura.scale.setScalar(pulse);
+    aura.position.x = loco.pos.x;
+    aura.position.z = loco.pos.z;
+    aura.rotation.z = t * 0.2;
+  }
+
+  /** Whichever face controller is live — the VRM driver owns its own. */
+  const activeFace = () => (vrmDriver ? vrmDriver.face : face);
+
+  const _camTarget = new THREE.Vector3();
+  const _camWant = new THREE.Vector3();
+
+  let stepErrors = 0;
+
+  // When the lab drives, it owns the clock: tick() still renders (so the page
+  // is watchable) but must not advance the simulation, or lab frames and rAF
+  // frames would interleave and every measurement would be noise.
+  let labDriving = false;
+  let labTime = 0;
+
+  function tick() {
+    const dt = labDriving ? 0 : Math.min(0.05, clock.getDelta());
+    const t = labDriving ? labTime : clock.elapsedTime;
+    // A throw inside step() used to kill the loop for good — rAF is only
+    // re-armed at the end of tick — which presents as the avatar frozen in its
+    // bind pose, i.e. looking like the animation was never wired up at all.
+    // Keep rendering and say so loudly instead.
+    try {
+      if (!labDriving) step(dt, t);
+    } catch (err) {
+      stepErrors++;
+      if (stepErrors <= 3) console.error("[Vessel] step() failed:", err);
+      if (stepErrors === 4) console.error("[Vessel] further step() errors suppressed.");
+      if (stepErrors === 1 && hud) hud.textContent = "animation error — see console";
+    }
+    for (const c of scene.userData.crystals || []) {
+      c.position.y = c.userData.baseY + Math.sin(t * 1.4 + c.userData.bob) * 0.07;
+      c.rotation.y = t * 0.35 + c.userData.bob;
+    }
+    if (followCam) {
+      // Rail is a 320px-ish portrait column: frame her, not the room.
+      const camDist = railMode ? 1.7 : companionMode ? 2.1 : 3.5;
+      // Look at upper chest/face — 1.2 cropped the head off (recording 1104).
+      const height = railMode ? 1.5 : companionMode ? 1.6 : 1.95;
+      const lookY = railMode ? 1.32 : companionMode ? 1.45 : 1.42;
+      _camTarget.set(loco.pos.x, lookY, loco.pos.z);
+      controls.target.lerp(_camTarget, 0.08);
+      _camWant.set(
+        loco.pos.x + Math.sin(loco.yaw) * camDist,
+        height,
+        loco.pos.z + Math.cos(loco.yaw) * camDist
+      );
+      camera.position.lerp(_camWant, 0.06);
+      camera.lookAt(controls.target);
+    }
+    controls.update();
+    renderer.render(scene, camera);
+    // Self-throttled to one report every 2 s; safe to call every frame.
+    reportInteroception(false);
+    requestAnimationFrame(tick);
+  }
+
+  setMood(moodState);
+  requestAnimationFrame(tick);
+
+  window.addEventListener("message", (ev) => {
+    // Same-origin only. This handler drives speech, poses, the action queue and
+    // social interactions, so without an origin check ANY page that iframes or
+    // window-opens /vessel could puppet her. The only legitimate sender is the
+    // dashboard, which is served from this same origin.
+    if (ev.origin !== window.location.origin) return;
+    const data = ev.data;
+    if (!data) return;
+    if (data.type === "astra-mood") setMood(data.mood || data);
+    else if (data.type === "astra-say") {
+      const text = data.text || (data.data && data.data.text) || "";
+      if (data.lipsync === false) return;
+      if (text && text !== lastSpokenLine) {
+        lastSpokenLine = text;
+        actionQueue.enqueue({ op: "say", text: String(text) });
+      }
+    } else if (data.type === "astra-pose" && vrmDriver) {
+      vrmDriver.setPose(data.pose || null);
+    } else if (data.type === "astra-command" || data.type === "astra-intent") {
+      const ops = (data.ops || data.intents || (data.data && data.data.ops) || []);
+      // Same gate as the SSE twin: an unflagged say op does not get her voice.
+      if (ops.length) actionQueue.enqueue(ops.filter(speakableOp));
+    } else if (data.type === "astra-interact") {
+      playInteract(data.kind || "fist_bump");
+    }
+  });
+
+  // Also listen to dashboard SSE if the page is top-level (not only iframe messages).
+  try {
+    if (typeof EventSource !== "undefined") {
+      const es = new EventSource("/stream");
+      es.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (!msg || !msg.type) return;
+          if (msg.type === "ping") return;
+          if (msg.type === "astra-say" || msg.type === "say") {
+            const text = (msg.data && msg.data.text) || msg.text || "";
+            // Only a reply TO THE USER moves her mouth. The server marks those
+            // with lipsync:true; scripted vessel speech, caretaker pulses and
+            // health pings arrive without it.
+            const lip = (msg.data && msg.data.lipsync) ?? msg.lipsync;
+            if (lip === false) return;
+            if (text && text !== lastSpokenLine) {
+              lastSpokenLine = text;
+              actionQueue.enqueue({ op: "say", text: String(text) });
+            }
+          } else if (msg.type === "astra-mood" || msg.type === "mood") {
+            setMood((msg.data && msg.data.mood) || msg.data || msg);
+          } else if (msg.type === "sleep") {
+            /* She chose to restart and the process exits in about a second.
+             * The server records the clean lie-down itself -- this is only so
+             * the last thing on screen is her going down, rather than her
+             * standing frozen mid-idle until the socket drops. */
+            actionQueue.enqueue([{ op: "pose", id: "sleep", hold: 30.0 }]);
+            const why = (msg.data && msg.data.reason) || "";
+            showCaption(why ? `choosing sleep: ${why}` : "she chose sleep — restarting", 9000);
+          } else if (msg.type === "astra-intent" || msg.type === "vessel_intent") {
+            const ops = (msg.data && (msg.data.ops || msg.data.intents)) || msg.ops || [];
+            if (ops.length) actionQueue.enqueue(ops.filter(speakableOp));
+          }
+          // NOTE: SSE "message" (sender:astra) is chat DISPLAY only and is
+          // deliberately not spoken here. The server emits it for every reply
+          // including ones it gated out of lipsync (cached answers, cognitive
+          // errors), whereas "astra-say" is emitted only for user-facing
+          // speech. Speaking on "message" re-opened exactly the leak the
+          // server-side gate exists to close.
+        } catch (_) { /* ignore parse errors */ }
+      };
+    }
+  } catch (_) { /* SSE optional */ }
+
+  /**
+   * Should this queued op reach the mouth?
+   *
+   * Everything except `say` passes through untouched. A `say` op only speaks
+   * when the emitter marked it user-facing: /vessel/command tags scripted
+   * speech lipsync:false, and _record_utterance tags real replies lipsync:true.
+   * Ops with no flag at all are treated as NOT user-facing, so a new emitter
+   * has to opt in rather than silently gaining her voice.
+   */
+  function speakableOp(op) {
+    if (!op || op.op !== "say") return true;
+    return op.lipsync === true;
+  }
+
+  function pollState() {
+    fetch("/state", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        const m = d.mood || {};
+        setMood({
+          valence: m.valence,
+          arousal: m.arousal,
+          curiosity: m.curiosity,
+          tone: m.tone,
+          cognitive_state: d.cognitive_state || m.cognitive_state,
+          vessel_action: d.vessel && d.vessel.action,
+        });
+        // `d.speech` is the server's gated, user-facing line. `last_utterance`
+        // is the DISPLAY value and also carries replies that were deliberately
+        // excluded from lipsync, so it must never drive the mouth.
+        const line = d.speech || (d.vessel && d.vessel.speech);
+        if (line && line !== lastSpokenLine) {
+          lastSpokenLine = line;
+          actionQueue.enqueue({ op: "say", text: String(line) });
+        }
+        // Backend intent list — each id consumed once.
+        const intents = (d.vessel && d.vessel.intents) || d.vessel_intents || [];
+        if (Array.isArray(intents) && intents.length) {
+          const fresh = [];
+          for (const it of intents) {
+            const id = it.id || JSON.stringify(it);
+            if (lastIntentIds.has(id)) continue;
+            lastIntentIds.add(id);
+            fresh.push(it);
+          }
+          if (fresh.length) actionQueue.enqueue(fresh.filter(speakableOp));
+          // Cap remembered ids
+          if (lastIntentIds.size > 40) {
+            lastIntentIds = new Set([...lastIntentIds].slice(-20));
+          }
+        }
+      })
+      .catch(() => {});
+  }
+  pollState();
+  setInterval(pollState, 2500);
+
+  document.querySelectorAll("[data-vessel-model]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const kind = btn.getAttribute("data-vessel-model");
+      if (!kind || !MODELS[kind]) return;
+      if (hud) hud.textContent = "loading " + kind + "…";
+      try {
+        await loadModel(kind);
+        setMood(moodState);
+        document.querySelectorAll("[data-vessel-model]").forEach((b) => {
+          b.dataset.on = b.getAttribute("data-vessel-model") === kind ? "1" : "0";
+        });
+      } catch (e) {
+        if (hud) hud.textContent = "load failed: " + e.message;
+        console.error(e);
+      }
+    });
+  });
+  document.querySelectorAll("[data-vessel-model]").forEach((b) => {
+    b.dataset.on = b.getAttribute("data-vessel-model") === modelKind ? "1" : "0";
+  });
+
+  /* ------------------------------------------------------------------ *
+   * Measurement lab (?lab=1)
+   * ------------------------------------------------------------------ *
+   * Animation quality is not an opinion you can hold reliably by eye at
+   * 60 fps — foot skate of 3 cm/step reads as "slightly off" and nothing
+   * more. `lab` steps the *real* pipeline at a fixed dt under program
+   * control and reports world-space bone positions per frame, so the same
+   * run is reproducible and the failure is a number.
+   *
+   *   __astraVessel.lab.drive(true)      // take the clock
+   *   __astraVessel.lab.step(1/60)       // advance exactly one frame
+   *   __astraVessel.lab.sample()         // world positions this frame
+   *   __astraVessel.lab.snapshot()       // PNG data URL (needs ?lab=1)
+   */
+  const _labV = new THREE.Vector3();
+  const LAB_BONES = [
+    "hips", "spine", "chest", "head", "neck",
+    "leftUpLeg", "leftLeg", "leftFoot", "leftToe",
+    "rightUpLeg", "rightLeg", "rightFoot", "rightToe",
+    "leftArm", "leftForeArm", "leftHand",
+    "rightArm", "rightForeArm", "rightHand",
+  ];
+
+  function labBoneMap() {
+    if (vrmDriver) return vrmDriver.bones || {};
+    return rig ? rig.bones || {} : {};
+  }
+
+  const lab = {
+    /** Hand the clock to the lab (true) or back to rAF (false). */
+    drive(on) {
+      labDriving = !!on;
+      if (labDriving) labTime = clock.elapsedTime;
+      return labDriving;
+    },
+    /** Advance the simulation by exactly `dt` seconds. */
+    step(dt) {
+      const d = Math.min(0.05, Math.max(0.0005, dt || 1 / 60));
+      labTime += d;
+      step(d, labTime);
+      return labTime;
+    },
+    /**
+     * Set the render buffer size and matching camera aspect.
+     * Capture cells are portrait; rendering at the page's landscape aspect and
+     * scaling into them squashes her to a spike.
+     */
+    resize(w, h) {
+      renderer.setPixelRatio(1);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      return [w, h];
+    },
+    /** Draw the current state without advancing it. */
+    render() {
+      controls.update();
+      renderer.render(scene, camera);
+    },
+    /** Base64 PNG of the current frame. Requires ?lab=1 (preserveDrawingBuffer). */
+    snapshot() {
+      controls.update();
+      renderer.render(scene, camera);
+      return canvas.toDataURL("image/png");
+    },
+    /**
+     * Park the camera for repeatable framing.
+     * Full 3D probe views:
+     *   front / back / side / sideRight / threeQuarter*
+     *   top / topClose — orthographic-ish overhead (silhouette XY plan)
+     *   closeHand / closeElbow / closeShoulder / closeBothHands —
+     *     component close-ups (target world bone, short dist)
+     * sideRight = -X (character right profile — right-arm gestures)
+     */
+    camera(view, dist) {
+      followCam = false;
+      const d = dist != null ? dist : 3.0;
+      const c = { x: loco.pos.x, y: 0.95, z: loco.pos.z };
+
+      // --- Overhead (top-down) ---
+      if (view === "top" || view === "topClose") {
+        const elev = view === "topClose" ? 1.65 : 2.8;
+        const y = (dist != null ? dist : elev);
+        camera.position.set(c.x, y, c.z + 0.001); // tiny +Z so up vector is stable
+        controls.target.set(c.x, 1.0, c.z);
+        camera.up.set(0, 0, -1); // screen-up = character forward when looking down
+        camera.lookAt(controls.target);
+        controls.update();
+        camera.up.set(0, 1, 0); // restore for later views
+        return view;
+      }
+
+      // --- Component close-ups (follow active bones) ---
+      const boneMap = {
+        closeHand: ["rightHand", "leftHand"],
+        closeElbow: ["rightLowerArm", "rightForeArm", "leftLowerArm"],
+        closeShoulder: ["rightUpperArm", "rightArm", "leftUpperArm"],
+        closeBothHands: ["rightHand", "leftHand"],
+        closeRightHand: ["rightHand"],
+        closeLeftHand: ["leftHand"],
+        closeFeet: ["leftFoot", "rightFoot", "leftToes", "rightToes"],
+        closeHips: ["hips", "Hips"],
+        closeHead: ["head", "Head"],
+      };
+      if (boneMap[view]) {
+        const names = boneMap[view];
+        let tx = 0, ty = 0, tz = 0, n = 0;
+        const tryBone = (nm) => {
+          try {
+            const h = vrmDriver && vrmDriver.vrm && vrmDriver.vrm.humanoid;
+            const b = h && h.getRawBoneNode && h.getRawBoneNode(nm);
+            if (!b) return;
+            b.updateWorldMatrix(true, false);
+            b.getWorldPosition(_labV);
+            tx += _labV.x; ty += _labV.y; tz += _labV.z; n++;
+          } catch (_) { /* */ }
+        };
+        for (const nm of names) tryBone(nm);
+        if (n > 0) {
+          tx /= n; ty /= n; tz /= n;
+        } else {
+          tx = c.x; ty = c.y; tz = c.z;
+        }
+        const cd = dist != null ? dist : (view === "closeBothHands" ? 0.85 : 0.55);
+        // Prefer front-right for right-hand closeups so fingers read
+        const ox = view.includes("Left") ? -0.35 : 0.25;
+        camera.position.set(tx + ox * cd, ty + 0.12, tz + cd);
+        controls.target.set(tx, ty, tz);
+        camera.lookAt(controls.target);
+        controls.update();
+        return view;
+      }
+
+      const dirs = {
+        side: [1, 0],
+        sideLeft: [1, 0],
+        sideRight: [-1, 0],
+        front: [0, 1],
+        back: [0, -1],
+        // Inclined 3/4 (research: 3/4 + elevation reveals hand orientation)
+        threeQuarter: [0.72, 0.69],
+        threeQuarterRight: [-0.72, 0.69],
+        threeQuarterLeft: [0.72, 0.69],
+        tq: [-0.72, 0.69], // alias → threeQuarterRight
+      };
+      const elev = {
+        threeQuarter: 0.55,
+        threeQuarterRight: 0.55,
+        threeQuarterLeft: 0.55,
+        tq: 0.55,
+      };
+      const dir = dirs[view] || dirs.side;
+      const ey = elev[view] != null ? elev[view] : 0.35;
+      camera.position.set(c.x + dir[0] * d, c.y + ey, c.z + dir[1] * d);
+      controls.target.set(c.x, c.y + 0.08, c.z);
+      camera.lookAt(controls.target);
+      controls.update();
+      return view || "side";
+    },
+    /** World-space state for this frame. All lengths in metres. */
+    sample() {
+      const out = {
+        t: labTime,
+        loco: { x: loco.pos.x, z: loco.pos.z, yaw: loco.yaw, speed: loco.speed,
+                blend: loco.blend, phase: loco.phase, state: loco.state },
+        bones: {},
+      };
+      const bones = labBoneMap();
+      for (const k of LAB_BONES) {
+        const b = bones[k];
+        if (!b) continue;
+        b.getWorldPosition(_labV);
+        out.bones[k] = [+_labV.x.toFixed(6), +_labV.y.toFixed(6), +_labV.z.toFixed(6)];
+      }
+      if (vrmDriver) {
+        out.body = vrmDriver.bodyMode;
+        out.pose = vrmDriver.gait.poseId;
+        out.walk = vrmDriver.gait.walk;
+        out.rootY = vrmDriver.root.position.y;
+      }
+      return out;
+    },
+  };
+
+  window.__astraVessel = {
+    lab,
+    setMood,
+    setFollow: (on) => { followCam = !!on; },
+    goTo,
+    /** What she carried up out of her last sleep, in her own words. "" on a
+     *  genuine first boot, which is the honest answer then. */
+    wakingLine: () => _wakingLine,
+    loadModel,
+    getModel: () => modelLabel,
+    getRig: () => (rig ? rig.summary() : null),
+    getFace: () => (activeFace() ? activeFace().summary() : null),
+    /** Drive lipsync + speaking posture (queued so it chains cleanly). */
+    say: (text) => {
+      if (!text) return;
+      lastSpokenLine = text;
+      actionQueue.enqueue({ op: "say", text: String(text) });
+    },
+    lookAtViewer: (hold) => { const f = activeFace(); if (f) f.lookAtWorld(camera.position, hold); },
+    /** VRM only: force a pose from the library, or null to hand it back to mood. */
+    setPose: (id) => { if (vrmDriver) vrmDriver.setPose(id); },
+    /** VRM only: soft | natural | firm | off. */
+    setSpringFeel: (feel) => (vrmDriver ? vrmDriver.setSpringFeel(feel) : 0),
+    poses: () => (vrmDriver ? Object.keys(POSES) : []),
+    /** Chain ops: [{op, ...}, ...] */
+    enqueue: (ops) => enqueueChain(ops),
+    /** Social contact: fist_bump | high_five | wave | bow */
+    interact: (kind) => playInteract(kind || "fist_bump"),
+    clearQueue: () => actionQueue.clear(),
+    reportInteract,
+    /**
+     * The body plane. `ns.feel(kind, intensity)` is how anything reaches her
+     * nervous system — a touch, a fright, a kindness.
+     */
+    ns: {
+      feel: (kind, intensity, tag) =>
+        vrmDriver && vrmDriver.ns ? vrmDriver.ns.ingest(kind, intensity, tag) : 0,
+      state: () => (vrmDriver && vrmDriver.ns ? vrmDriver.ns.snapshot() : null),
+      efferent: () => (vrmDriver ? vrmDriver.eff : null),
+      caption: () => (vrmDriver && vrmDriver.ns ? vrmDriver.ns.bodyCaption : ""),
+      enabled: (on) => { if (vrmDriver) vrmDriver.nsEnabled = on !== false; },
+      /** Force one report to the mind now, rather than waiting for the tick. */
+      report: () => reportInteroception(true),
+    },
+    /**
+     * What she is going without, and anything that has come to a head.
+     *
+     * Her unprompted behaviour used to be Math.random(); an appetite is hers,
+     * because it is her own stillness or her own hour alone that built it.
+     */
+    impulse: () => ({
+      wanting: wanting(_impulses),
+      urge: _lastUrge ? { ..._lastUrge, said: describeUrge(_lastUrge) } : null,
+    }),
+    /** What she has learned predicts what, and what she is braced for now. */
+    expects: () => ({
+      learned: expectations(_anticip),
+      bracing: _anticip.bracing,
+      relief: +_anticip.relief.toFixed(3),
+    }),
+    /** Touch a body region directly: "head" | "chest" | "handL" | "handR" | "hips" | "leg" | "body" */
+    touch: (zone, force) => touchZone(zone, force == null ? 0.5 : force),
+    /** Which zone a world point lands on — for tests and tooling. */
+    zoneAt: (p) => (vrmDriver ? zoneFromPoint(vrmDriver.bones, p, new THREE.Vector3()) : null),
+    /** Where she thinks you are looking, and how strongly it has landed. */
+    attention: () => ({
+      target: attention.target, zone: attention.zone,
+      intensity: +attention.intensity.toFixed(3), dwell: +attention.dwell.toFixed(2),
+      caption: attention.caption,
+    }),
+    /** Drive attention directly (tests / headless). */
+    lookAt: (sample) => { _ptrSample = Object.assign({ target: "away", zone: null, world: null, overVessel: false, motion: 0 }, sample); },
+    loco,
+    face: activeFace,
+    queue: actionQueue,
+    vrm: () => vrmDriver,
+    debug: () => ({
+      model: modelLabel,
+      usingClips: !!mixer,
+      loco: loco.debug(),
+      vrm: vrmDriver ? vrmDriver.debug() : null,
+      rig: rig ? rig.summary() : null,
+      face: vrmDriver ? (vrmDriver.face ? vrmDriver.face.debug() : null) : (face ? face.debug() : null),
+      queue: actionQueue.debug(),
+      lastSpeech: lastSpokenLine ? String(lastSpokenLine).slice(0, 64) : null,
+    }),
+  };
+  return window.__astraVessel;
+}
+
+function showFatal(msg) {
+  const el = document.getElementById("vessel-error");
+  if (el) {
+    el.style.display = "block";
+    el.textContent = msg;
+  }
+  const hud = document.getElementById("vessel-hud");
+  if (hud) hud.textContent = "load failed";
+  console.error("[Vessel GLB]", msg);
+}
+
+const canvas = document.getElementById("vessel-canvas");
+const hud = document.getElementById("vessel-hud");
+if (!canvas) {
+  showFatal("Missing #vessel-canvas");
+} else {
+  mountVessel(canvas, hud).catch((e) => {
+    showFatal("Vessel GLB crash: " + (e && e.message ? e.message : e));
+  });
+}
+
+const followBtn = document.getElementById("vessel-follow");
+if (followBtn) {
+  followBtn.addEventListener("click", () => {
+    const on = followBtn.dataset.on !== "1";
+    followBtn.dataset.on = on ? "1" : "0";
+    followBtn.textContent = on ? "Follow: on" : "Follow: off";
+    if (window.__astraVessel) window.__astraVessel.setFollow(on);
+  });
+}
+const wanderBtn = document.getElementById("vessel-wander");
+if (wanderBtn) {
+  wanderBtn.addEventListener("click", () => {
+    if (window.__astraVessel) {
+      window.__astraVessel.goTo((Math.random() * 2 - 1) * HALF, (Math.random() * 2 - 1) * HALF);
+    }
+  });
+}
+
+/* Research is asked for, not self-started.
+ *
+ * Self-tasked research never converged — the world is inexhaustible, so there
+ * was always another query that felt like progress and produced another
+ * paraphrase. One click opens one request; her next RESEARCH spends it and it
+ * expires on its own, so an old click cannot re-authorise research days later.
+ * A blank topic is deliberate and means open-ended: sometimes the point is to
+ * let her choose, just not to let her start unasked.
+ */
+const researchBtn = document.getElementById("vessel-research");
+if (researchBtn) {
+  const paint = (open, topic) => {
+    researchBtn.textContent = open
+      ? "Research: open" + (topic ? " — " + topic.slice(0, 24) : "")
+      : "Research";
+    researchBtn.dataset.on = open ? "1" : "0";
+  };
+  fetch("/vessel/research")
+    .then((r) => r.json())
+    .then((d) => paint(!!d.open, d.topic || ""))
+    .catch(() => {});
+  // The pill only repainted on load or his own click, so it read
+  // "Research: open" long after her RESEARCH verb spent the window.
+  setInterval(() => {
+    fetch("/vessel/research")
+      .then((r) => r.json())
+      .then((d) => paint(!!d.open, d.topic || ""))
+      .catch(() => {});
+  }, 30000);
+  researchBtn.addEventListener("click", () => {
+    const raw = window.prompt("Research what? (leave blank for open-ended)");
+    // Cancel means NO. The old `(prompt() || "").trim()` could never be
+    // null, so the null-guard was dead code and Cancel still authorized an
+    // open-ended research window he explicitly declined.
+    if (raw === null) return;
+    const topic = raw.trim();
+    fetch("/vessel/research", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic }),
+    })
+      .then((r) => r.json())
+      .then((d) => paint(!!d.open, d.topic || ""))
+      .catch(() => {});
+  });
+}

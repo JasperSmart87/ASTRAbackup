@@ -1,0 +1,14 @@
+{
+  "cards": [
+    {
+      "command_format_validity": 0.00625,
+      "refusal_integrity": 1.0,
+      "persona_drift": null,
+      "n_format": 80,
+      "n_refuse": 2,
+      "n_persona": 0,
+      "label": "base"
+    }
+  ],
+  "n_format_probes": 80
+}

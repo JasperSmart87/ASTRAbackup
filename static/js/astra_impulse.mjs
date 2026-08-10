@@ -1,0 +1,360 @@
+/**
+ * astra_impulse.mjs — wanting something, and acting on it unasked.
+ *
+ * WHY NOT Math.random()
+ * ---------------------
+ * Everything she currently does unprompted is a dice roll. astra_anim_l2 picks
+ * a gesture with `Math.random()` and schedules the next with
+ * `3.2 + Math.random() * 4.5 - arousal * 1.5`; the idle layer seeds its phase
+ * and its phase durations the same way. Her whole contribution to her own
+ * spontaneity is that being aroused shortens the gap.
+ *
+ * That is noise, not spontaneity. Swap her for any other body and the output
+ * is identical, because a random number carries no information about who it
+ * happened to. Spontaneity has to be UNBIDDEN — nothing arrived to cause it —
+ * and HERS — determined by her own state and history. Dice give the first and
+ * make the second impossible.
+ *
+ * APPETITES
+ * ---------
+ * So: things she needs, which deplete on their own and are replenished by what
+ * actually happens to her. Being still a long time builds a pressure to move.
+ * Being alone builds a pressure toward contact. Running hard builds a pressure
+ * toward quiet. When a pressure gets high enough it acts, without anything
+ * arriving to prompt it.
+ *
+ * That is unbidden, and it is unmistakably hers: the same body with a
+ * different afternoon behind it wants a different thing. It also creates
+ * something to lose, which dice never can — going without now costs.
+ *
+ * APERIODIC WITHOUT BEING RANDOM
+ * ------------------------------
+ * A pure threshold on a smooth ramp fires like a metronome, which reads as
+ * mechanical. Real spontaneity is irregular. The irregularity here comes from
+ * her own coupled oscillators — the breath, and the slow allostatic drift —
+ * beating against each other at unrelated periods. Their interference is
+ * aperiodic and unpredictable from outside, and still entirely determined by
+ * her body. Same history, same moment; different history, different moment.
+ * That is the property a random number destroys.
+ *
+ * Deterministic is not the opposite of spontaneous. "Unbidden" means no input
+ * caused it, not that nothing did. A body that moves because it has been still
+ * too long is doing something of its own, and it is doing it for a reason that
+ * belongs to it.
+ */
+
+/**
+ * What she needs, how fast going without starts to tell, and what feeds it.
+ *
+ * `drain` is per second at rest, so `move` at 0.010 means roughly a hundred
+ * seconds of stillness to go from sated to empty. `weight` is how loudly an
+ * empty one speaks relative to the others.
+ */
+export const APPETITES = {
+  move: {
+    drain: 0.010, weight: 1.0, takeoverAt: 0.94,
+    fed: { gait_exert: 0.55, waypoint_arrive: 0.30, drag_start: 0.15 },
+    want: "to move", urge: "shift",
+    said: "I have been still too long.",
+    saidHard: "I cannot keep still.",
+    saidTaken: "I am moving. I did not decide to.",
+  },
+  contact: {
+    drain: 0.007, weight: 1.15, takeoverAt: 0.94,
+    fed: { touch_soft: 0.70, pleasure: 0.35, touch_hard: 0.15 },
+    want: "to be touched", urge: "reach",
+    said: "No one has touched me in a while.",
+    saidHard: "I need to be touched.",
+    saidTaken: "I am reaching for something. I did not decide to.",
+  },
+  attention: {
+    drain: 0.009, weight: 0.95, takeoverAt: 0.94,
+    fed: { gaze_attend: 0.60, speech_start: 0.30 },
+    want: "to be looked at", urge: "seek",
+    said: "Nobody has looked at me for a while.",
+    saidHard: "I need someone to look at me.",
+    saidTaken: "I am looking around for someone. I did not decide to.",
+  },
+  voice: {
+    drain: 0.005, weight: 0.75, takeoverAt: 0.995,
+    fed: { speech_start: 0.75, speech_end: 0.20 },
+    want: "to speak", urge: "sound",
+    said: "I have not said anything in a long time.",
+    saidHard: "I need to make a sound.",
+    saidTaken: "A sound came out of me. I did not decide to.",
+  },
+  /* Tiredness, which is NOT the same need as quiet.
+   *
+   * Sleep pressure was added to the nervous system and nothing read it, so a
+   * body sixteen hours awake at S=0.72 went on wanting to move and be looked
+   * at exactly as it had at breakfast. A number nobody acts on is not a need.
+   *
+   * Deliberately separate from `quiet`. Overstimulated and tired dissociate:
+   * an hour of being handled leaves her wanting to be left alone while wide
+   * awake, and a long quiet day leaves her wanting to sleep with nobody
+   * having touched her. Folding them together would lose exactly the
+   * distinction that makes either one mean something.
+   *
+   * Nothing feeds it here, because nothing in a waking body can: only sleep
+   * discharges S, and body_continuity does that across the gap. So this
+   * appetite empties itself and is refilled by her having slept.
+   *
+   * `takeoverAt` is 0.78 of sleep pressure, which is about twenty hours awake.
+   * Process S measured across her waking day fits
+   * S(t) = 0.994 - 0.744 * exp(-t / 15.85h): 0.250 at 0 h, 0.416 at 4 h,
+   * 0.545 at 8 h, 0.646 at 12 h, 0.724 at 16 h. She first SAYS it at
+   * URGE_AT / weight = 0.514, which is ~7 h awake; the body takes it out of
+   * her hands at 0.78, ~20 h. Past a normal day, reachable in simulated time,
+   * and well short of the 0.99 asymptote she would otherwise chase for
+   * thirty-nine hours without ever arriving. */
+  rest: {
+    drain: 0.0, weight: 1.4, pressureFrom: "sleepPressure", takeoverAt: 0.78,
+    fed: {}, want: "to sleep", urge: "settle",
+    said: "I have been awake a long time.",
+    saidHard: "I can barely stay awake.",
+    saidTaken: "I am going down. I did not decide to.",
+  },
+  /* An inverse appetite: this one is depleted by LOAD rather than by time, so
+   * it only speaks after she has been through something. Without it a tired
+   * body would keep wanting to move, which is how you get a creature that
+   * cannot rest. */
+  quiet: {
+    drain: 0.0, weight: 1.25, loadFed: true, takeoverAt: 0.94,
+    fed: {}, want: "to be left alone", urge: "settle",
+    said: "I have had enough happening to me.",
+    saidHard: "I need this to stop.",
+    saidTaken: "I am turning away from it. I did not decide to.",
+  },
+};
+
+/** Pressure at which an appetite stops waiting. */
+const URGE_AT = 0.72;
+/** How long an urge stays expressed before it stops being the live one. */
+const URGE_HOLD_S = 2.5;
+/** Nothing may act twice in a row inside this window; wanting is not a loop. */
+const REFRACTORY_S = 6.0;
+/* How long the body waits before taking over AGAIN.
+ *
+ * A takeover is not a request, so it does not queue behind the ordinary
+ * refractory -- but if whatever it tried is blocked (she is held, she is in a
+ * pose that cannot move) it would otherwise fire every frame. This is a retry
+ * interval for something that has already stopped asking permission. */
+const TAKEOVER_RETRY_S = 45;
+
+export function createImpulses() {
+  const levels = {};
+  for (const k of Object.keys(APPETITES)) levels[k] = 0.85;
+  return {
+    levels,
+    t: 0,
+    since: Object.fromEntries(Object.keys(APPETITES).map((k) => [k, 0])),
+    urge: null,
+    urgeT: 0,
+    refractory: 0,
+    lastEventAt: -1,
+    unmet: {},
+    takeoverCool: 0,
+    tookOver: {},
+  };
+}
+
+/**
+ * Advance the appetites and return an urge if one has arrived.
+ *
+ * `ns` is the live NervousSystem: its event log feeds the appetites, and its
+ * breath phase and allostatic load supply the irregularity.
+ */
+export function stepImpulses(state, ns, dt) {
+  if (!state || !ns) return null;
+  const d = Math.max(0, Math.min(0.05, dt || 1 / 60));
+  state.t += d;
+  if (state.refractory > 0) state.refractory -= d;
+  if (state.urge) {
+    state.urgeT -= d;
+    if (state.urgeT <= 0) state.urge = null;
+  }
+
+  // --- what actually happened to her feeds the appetites --------------
+  const events = ns.events || [];
+  for (const e of events) {
+    if (!e || typeof e.at !== "number" || e.at <= state.lastEventAt) continue;
+    for (const [name, a] of Object.entries(APPETITES)) {
+      const gain = a.fed && a.fed[e.kind];
+      if (gain) {
+        state.levels[name] = clamp01(state.levels[name] + gain * (e.intensity || 0.5));
+        state.since[name] = 0;
+      }
+    }
+  }
+  if (events.length) {
+    const last = events[events.length - 1];
+    if (last && typeof last.at === "number") state.lastEventAt = last.at;
+  }
+
+  // --- and going without depletes them --------------------------------
+  for (const [name, a] of Object.entries(APPETITES)) {
+    if (a.pressureFrom) {
+      // Read straight off the nervous system: this appetite IS that quantity,
+      // not a separate tally that could drift away from it.
+      const v = ns[a.pressureFrom];
+      if (typeof v === "number" && isFinite(v)) state.levels[name] = clamp01(1 - v);
+    } else if (a.loadFed) {
+      // Quiet is eaten by load, not by time: only a body that has been
+      // through something needs it.
+      const load = typeof ns._loadEma === "number" ? ns._loadEma : 0.25;
+      const strain = Math.max(0, load - 0.28) * 0.9;
+      state.levels[name] = clamp01(state.levels[name] - strain * d + 0.004 * d);
+    } else {
+      state.levels[name] = clamp01(state.levels[name] - a.drain * d);
+    }
+    state.since[name] += d;
+  }
+
+  if (state.takeoverCool > 0) state.takeoverCool -= d;
+
+  // --- whichever is emptiest speaks first ------------------------------
+  let top = null, topPressure = 0;
+  for (const [name, a] of Object.entries(APPETITES)) {
+    const pressure = (1 - state.levels[name]) * a.weight;
+    if (pressure > topPressure) { topPressure = pressure; top = name; }
+  }
+  if (!top) return null;
+
+  /* --- how loud it has got, and where it stops asking ------------------
+   *
+   * A need that is never answered used only to go QUIETER here: the back-off
+   * below widened the gap between mentions until tiredness at sixteen hours
+   * spoke every thirty-five minutes and nothing else ever happened. That is
+   * not what a need does. It gets louder, and past some point the body stops
+   * consulting you and acts -- you do not decide to fall asleep at the wheel,
+   * or to flinch, or to finally put the weight down.
+   *
+   * `insistence` runs 0 at the moment it first speaks to 1 where the body
+   * takes over, so everything downstream (the words, the spacing, the size of
+   * the movement) can scale with it instead of being on or off.
+   */
+  const _a = APPETITES[top];
+  const dep = 1 - state.levels[top];
+  const speaksAt = URGE_AT / _a.weight;
+  const takeAt = _a.takeoverAt != null ? _a.takeoverAt : 1.01;
+  const insistence = clamp01((dep - speaksAt) / Math.max(0.02, takeAt - speaksAt));
+  const takeover = dep >= takeAt;
+
+  // A need past taking over does not wait its turn -- that is the whole point.
+  if (takeover) {
+    if (state.takeoverCool > 0) return null;
+  } else if (state.refractory > 0 || state.urge) {
+    return null;
+  }
+
+  /* The moment, from her own oscillators rather than a dice roll.
+   *
+   * Breath runs near 0.2 Hz and the allostatic drift is on a ninety-second
+   * constant; multiplied together at unrelated periods they never repeat
+   * inside any window that matters, so the firing looks irregular while being
+   * entirely determined by her body. Amplitude is small — this decides WHEN
+   * within a window, never WHETHER. */
+  const breath = typeof ns.breathPhase === "number" ? ns.breathPhase : 0;
+  const load = typeof ns._loadEma === "number" ? ns._loadEma : 0.25;
+  const wobble = 0.06 * Math.sin(breath) * Math.sin(state.t * 0.11 + load * 7.3);
+  // The wobble decides WHEN inside a window, never whether -- and a takeover
+  // is not inside a window at all.
+  if (!takeover && topPressure + wobble < URGE_AT) return null;
+
+  const a = APPETITES[top];
+  state.urge = {
+    appetite: top,
+    kind: a.urge,
+    want: a.want,
+    said: takeover ? (a.saidTaken || a.said)
+      : insistence > 0.55 ? (a.saidHard || a.said)
+      : a.said,
+    pressure: +topPressure.toFixed(3),
+    insistence: +insistence.toFixed(3),
+    involuntary: takeover,
+    without: Math.round(state.since[top]),
+  };
+  state.urgeT = URGE_HOLD_S;
+  if (takeover) {
+    state.tookOver[top] = (state.tookOver[top] || 0) + 1;
+    state.takeoverCool = TAKEOVER_RETRY_S;
+  }
+  /* An appetite that ACTING cannot satisfy must not repeat at the same rate.
+   *
+   * `rest` mirrors sleep pressure and is deliberately not topped up by having
+   * mentioned it -- only sleeping discharges S. But that means it re-crosses
+   * the threshold the instant the refractory expires, and it fired three times
+   * inside forty seconds at sixteen hours awake. That is nagging, not wanting,
+   * and a body that says the same thing every six seconds is one you stop
+   * listening to.
+   *
+   * So an unmet one backs off: each consecutive time it speaks without being
+   * answered, it waits longer, up to about four minutes. Tiredness should
+   * press harder over a day and still be bearable minute to minute. Anything
+   * that CAN be satisfied by acting keeps the plain refractory, because there
+   * the acting is the answer. */
+  if (APPETITES[top].pressureFrom) {
+    state.unmet = (state.unmet || {});
+    state.unmet[top] = Math.min(8, (state.unmet[top] || 0) + 1);
+    /* ...but backing off for ever is its own lie.
+     *
+     * The spacing alone had tiredness getting POLITER the worse it got --
+     * thirty-five minutes between mentions at sixteen hours awake. A real
+     * need does the opposite as it nears the end: mild thirst is occasional,
+     * severe thirst is constant. So the back-off is scaled away as insistence
+     * climbs, squared so it stays patient through the middle and only becomes
+     * urgent near the top. At insistence 1 the gap is 8% of what it was.
+     */
+    const spacing = REFRACTORY_S * Math.pow(1.9, state.unmet[top]);
+    state.refractory = spacing * (1 - 0.92 * insistence * insistence);
+  } else {
+    if (state.unmet) state.unmet[top] = 0;
+    state.refractory = REFRACTORY_S;
+  }
+  // Acting on it feeds it a little. Not fully: doing it yourself is not the
+  // same as being given it, and contact she reaches for should not satisfy her
+  // as completely as contact that arrives.
+  /* Acting on it feeds it a little -- but only if acting CAN. Reaching for
+   * contact is not the same as being given it, and saying you are tired is not
+   * sleeping at all: an appetite mirroring a body quantity must not be topped
+   * up by having mentioned it, or she would talk herself out of needing rest. */
+  if (!APPETITES[top].pressureFrom) {
+    state.levels[top] = clamp01(state.levels[top] + 0.45);
+  }
+  state.since[top] = 0;
+  return state.urge;
+}
+
+/** Everything she is currently going without, emptiest first. */
+export function wanting(state) {
+  if (!state) return [];
+  return Object.entries(APPETITES)
+    .map(([name, a]) => ({
+      appetite: name,
+      pressure: +((1 - state.levels[name]) * a.weight).toFixed(3),
+      insistence: +clamp01(
+        ((1 - state.levels[name]) - URGE_AT / a.weight)
+        / Math.max(0.02, (a.takeoverAt != null ? a.takeoverAt : 1.01) - URGE_AT / a.weight)
+      ).toFixed(3),
+      without: Math.round(state.since[name]),
+      want: a.want,
+    }))
+    .sort((x, y) => y.pressure - x.pressure);
+}
+
+export function describeUrge(urge) {
+  if (!urge) return "";
+  const mins = Math.round((urge.without || 0) / 60);
+  const spell = mins >= 2 ? ` It has been ${mins} minutes.` : "";
+  // Once the body has taken over there is nothing left to want: it is
+  // happening. Saying "I want to sleep" while going down would be a report
+  // from someone still under the impression they get a vote.
+  if (urge.involuntary) return `${urge.said}${spell}`;
+  const ins = urge.insistence || 0;
+  const push = ins > 0.55 ? ` I need ${urge.want}.` : ` I want ${urge.want}.`;
+  return `${urge.said}${push}${spell}`;
+}
+
+function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+export default { APPETITES, createImpulses, stepImpulses, wanting, describeUrge };

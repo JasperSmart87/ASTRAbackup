@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Astra arm axis sweep</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #080a0e; color: #e8eaee; font: 12px monospace; overflow: hidden; }
+    #vessel-canvas { width: 720px; height: 900px; display: block; }
+    #log { position: fixed; right: 8px; top: 8px; width: 400px; max-height: 90vh; overflow: auto;
+           background: rgba(0,0,0,.85); padding: 10px; white-space: pre-wrap; z-index: 9; }
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "/static/js/vendor/three.module.min.js",
+      "three/addons/": "/static/js/vendor/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <canvas id="vessel-canvas"></canvas>
+  <div id="vessel-hud" style="display:none">booting</div>
+  <div id="log">arm axis sweep…</div>
+  <script type="module" src="/static/js/astra_vessel_glb.mjs"></script>
+  <script type="module">
+import * as THREE from "three";
+import { applyGestureArms, GESTURE_ARM_RECIPES } from "/static/js/astra_arm_kinematics.mjs?v=sweep3";
+import { applyHandShape } from "/static/js/astra_hand_kinematics.mjs?v=sweep3";
+
+const logEl = document.getElementById("log");
+const log = (m) => { logEl.textContent += "\n" + m; console.log(m); };
+const params = new URLSearchParams(location.search);
+if (params.get("lab") !== "1") {
+  params.set("lab", "1");
+  params.set("auto", "1");
+  location.replace(location.pathname + "?" + params.toString());
+}
+
+const _wp = new THREE.Vector3();
+
+async function savePng(name, dataUrl) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, dataUrl }),
+  });
+  if (!r.ok) throw new Error("save " + name + " " + r.status);
+}
+async function saveText(name, text) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, text }),
+  });
+  if (!r.ok) throw new Error("save text " + name + " " + r.status);
+}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function waitVessel(ms = 90000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const v = window.__astraVessel;
+    if (v && v.lab && v.vrm && v.vrm()) return v;
+    await sleep(200);
+  }
+  return null;
+}
+
+function boneE(h, name) {
+  const b = h.getRawBoneNode?.(name);
+  if (!b) return null;
+  return {
+    x: +b.rotation.x.toFixed(3),
+    y: +b.rotation.y.toFixed(3),
+    z: +b.rotation.z.toFixed(3),
+  };
+}
+
+function handWorld(h) {
+  const hand = h.getRawBoneNode("rightHand");
+  if (!hand) return { x: null, y: null, z: null };
+  hand.updateWorldMatrix(true, false);
+  hand.getWorldPosition(_wp);
+  return {
+    x: +_wp.x.toFixed(3),
+    y: +_wp.y.toFixed(3),
+    z: +_wp.z.toFixed(3),
+  };
+}
+
+async function main() {
+  const vessel = await waitVessel();
+  if (!vessel) {
+    document.title = "ARM_SWEEP_FAIL";
+    log("FAIL no vessel");
+    return;
+  }
+  const lab = vessel.lab;
+  lab.drive(true);
+  lab.resize(720, 900);
+  vessel.setFollow(false);
+  const driver = vessel.vrm();
+  const rig = driver.rig;
+  const vrm = driver.vrm;
+  const h = vrm.humanoid;
+  log("rig lateral " + JSON.stringify(rig.lateral));
+  log("bones arm L/R " + !!rig.bones.leftArm + "/" + !!rig.bones.rightArm);
+  log("recipes " + Object.keys(GESTURE_ARM_RECIPES).join(","));
+
+  const probes = [];
+  // --- A: pure swing sweep on right arm (rest body) ---
+  vessel.setPose("rest");
+  for (let i = 0; i < 40; i++) lab.step(1 / 60);
+  lab.camera("front", 3.0);
+
+  const swings = [0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0];
+  for (const sw of swings) {
+    vessel.setPose("rest");
+    for (let i = 0; i < 20; i++) lab.step(1 / 60);
+    // Direct force after gait: absolute recipe-like raise
+    if (rig.bones.rightShoulder) rig.pose("rightShoulder", 0.3, 0.2, 0);
+    rig.pose("rightArm", sw, 0.12, -0.1);
+    rig.pose("rightForeArm", 0.12, 0, 0);
+    rig.pose("rightHand", -0.2, 0, 0);
+    vrm.scene.updateWorldMatrix(true, true);
+    lab.render();
+    const tag = "sw" + String(Math.round(sw * 10)).padStart(2, "0");
+    await savePng("sweep_" + tag + "_front.png", lab.snapshot());
+    const hw = handWorld(h);
+    const row = {
+      kind: "swing",
+      swing: sw,
+      handX: hw.x,
+      handY: hw.y,
+      handZ: hw.z,
+      upper: boneE(h, "rightUpperArm"),
+      lower: boneE(h, "rightLowerArm"),
+      idx: boneE(h, "rightIndexProximal"),
+    };
+    probes.push(row);
+    log(`swing ${sw} handY=${row.handY} handZ=${row.handZ} handX=${row.handX}`);
+  }
+
+  // --- B: pure roll sweep at swing=1.5 ---
+  for (const roll of [-1.5, -0.5, 0, 0.5, 1.5]) {
+    vessel.setPose("rest");
+    for (let i = 0; i < 20; i++) lab.step(1 / 60);
+    rig.pose("rightShoulder", 0.2, roll * 0.3, 0);
+    rig.pose("rightArm", 1.5, roll, -0.1);
+    rig.pose("rightForeArm", 0.2, 0, 0);
+    vrm.scene.updateWorldMatrix(true, true);
+    lab.render();
+    const tag = "rl" + (roll < 0 ? "n" : "p") + String(Math.round(Math.abs(roll) * 10)).padStart(2, "0");
+    await savePng("sweep_" + tag + "_front.png", lab.snapshot());
+    const hw = handWorld(h);
+    const row = {
+      kind: "roll",
+      roll,
+      handX: hw.x,
+      handY: hw.y,
+      handZ: hw.z,
+      upper: boneE(h, "rightUpperArm"),
+    };
+    probes.push(row);
+    log(`roll ${roll} handY=${row.handY} handX=${row.handX}`);
+  }
+
+  // --- C: force full highFive recipe after settle ---
+  vessel.setPose("highFive");
+  for (let i = 0; i < 90; i++) lab.step(1 / 60);
+  applyGestureArms(rig, "highFive", 1);
+  applyHandShape(vrm, "highFive", 1);
+  vrm.scene.updateWorldMatrix(true, true);
+  lab.camera("front", 3.0);
+  lab.render();
+  await savePng("force_highFive_front.png", lab.snapshot());
+  lab.camera("sideRight", 3.0);
+  lab.render();
+  await savePng("force_highFive_side.png", lab.snapshot());
+  probes.push({
+    kind: "force_highFive",
+    hand: handWorld(h),
+    upper: boneE(h, "rightUpperArm"),
+    lower: boneE(h, "rightLowerArm"),
+    idx: boneE(h, "rightIndexProximal"),
+  });
+  log("force highFive handY=" + probes[probes.length - 1].hand.y);
+
+  // --- D: force fistBump ---
+  vessel.setPose("fistBump");
+  for (let i = 0; i < 90; i++) lab.step(1 / 60);
+  applyGestureArms(rig, "fistBump", 1);
+  applyHandShape(vrm, "fistBump", 1);
+  vrm.scene.updateWorldMatrix(true, true);
+  lab.camera("front", 3.0);
+  lab.render();
+  await savePng("force_fistBump_front.png", lab.snapshot());
+  lab.camera("sideRight", 3.0);
+  lab.render();
+  await savePng("force_fistBump_side.png", lab.snapshot());
+  probes.push({
+    kind: "force_fist",
+    hand: handWorld(h),
+    idx: boneE(h, "rightIndexProximal"),
+    mid: boneE(h, "rightMiddleProximal"),
+    upper: boneE(h, "rightUpperArm"),
+    lower: boneE(h, "rightLowerArm"),
+  });
+  log("force fist idx=" + JSON.stringify(probes[probes.length - 1].idx));
+
+  try {
+    await saveText("arm_sweep_probe.json", JSON.stringify(probes, null, 2));
+  } catch (e) {
+    log("probe save failed (restart vessel_dev?): " + e);
+  }
+
+  // done marker as png
+  lab.camera("front", 3.0);
+  lab.render();
+  await savePng("_done.png", lab.snapshot());
+  log("DONE sweep");
+  document.title = "ARM_SWEEP_DONE";
+  setTimeout(() => { try { window.close(); } catch (_) {} }, 400);
+}
+
+main().catch((e) => {
+  log("ERR " + (e && e.stack ? e.stack : e));
+  document.title = "ARM_SWEEP_FAIL";
+});
+  </script>
+</body>
+</html>

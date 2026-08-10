@@ -1,0 +1,523 @@
+"""
+config.py — The single source of truth for Astra.
+
+Every magic string, endpoint, model name, file path, and tunable that used to be
+scattered (and silently duplicated) across brain.py, artificer.py, dream.py and the
+sensory modules now lives here. Change a threshold in one place and the whole organism
+feels it.
+
+Design notes
+------------
+* Paths are resolved relative to THIS file, never the process CWD. Astra can be launched
+  from anywhere and still find her workspace, her memories, and her voice.
+* Values are grouped into frozen dataclasses so a typo like `cfg.MODE` raises an
+  AttributeError instead of silently reading `None`.
+* `CONFIG` is the shared singleton. Import it, don't reconstruct it.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field, fields
+from typing import Tuple
+
+
+# --------------------------------------------------------------------------------------
+# Path anchoring
+# --------------------------------------------------------------------------------------
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def _path(*parts: str) -> str:
+    return os.path.join(BASE_DIR, *parts)
+
+
+# --------------------------------------------------------------------------------------
+# Sub-configs
+# --------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class LLMConfig:
+    """Everything about the local inference server (LM Studio by default)."""
+    base_url: str = os.environ.get("ASTRA_LLM_URL", "http://localhost:1234/v1")
+    api_key: str = os.environ.get("ASTRA_LLM_KEY", "lm-studio")
+    # One model string, defined once. Override with an env var without touching code.
+    model: str = os.environ.get(
+        "ASTRA_MODEL",
+        # Permanent default (Jasper, 2026-07-09): qwen2.5-coder-7b-instruct.
+        # Override with ASTRA_MODEL only for experiments, not standing config.
+        # (was "qwen/qwen2.5-coder-14b")
+        "qwen2.5-coder-7b-instruct",
+    )
+    # Vision can point at a different model if you load a dedicated VLM; defaults to model.
+    # A DEDICATED small VLM for image reading, addressed by its LM Studio model id.
+    # Empty by default → vision is simply unavailable (degrades cleanly, see llm.vision).
+    # To enable: load e.g. Qwen2-VL-2B-Instruct or moondream2 in LM Studio and
+    #   set ASTRA_VISION_MODEL=<its model id>
+    # (Was a malformed os.environ.get whose KEY was a model name → always "" → images
+    #  were sent to the text model, which errored and flipped the brain offline. Fixed
+    #  audit 2026-07-08.)
+    # Permanent default (Jasper, 2026-07-09): SmolVLM-500M -- small enough to
+    # coexist with the 7B in memory. (gemma-4-e4b at 12.7GB was refused by the
+    # server every time sight was attempted, live 2026-07-08.)
+    vision_model: str = os.environ.get("ASTRA_VISION_MODEL", "smolvlm-500m-instruct")
+    # Output-token budget PER completion. Was 30500 — absurd for a dream cycle
+    # (the Architect monologue is ~600 tokens) and it forced the local server to
+    # reserve prompt+30500 of context, which combined with a large prompt 400'd
+    # every cycle into the OFFLINE cached path. A dream command + monologue fits
+    # in 4096; long-form callers (DRAFT, coder) pass an explicit max_tokens.
+    # (audit 2026-07-08)
+    max_tokens: int = 4096
+    # Wall-clock ceiling for a single completion. Raised 240 -> 900 for CPU-only
+    # inference of a large (14B) model: a smart-enough model is slow on CPU and was
+    # being cut off mid-monologue at 240s, forcing the OFFLINE cached path every
+    # cycle. Overnight autonomous work prizes cycle QUALITY over throughput, so give
+    # the model room to finish. Override with ASTRA_LLM_TIMEOUT. (audit 2026-07-08)
+    request_timeout: float = float(os.environ.get("ASTRA_LLM_TIMEOUT", "1200"))
+    vision_timeout: float = 30.0
+
+    def resolved_vision_model(self) -> str:
+        return self.vision_model or self.model
+
+
+@dataclass(frozen=True)
+class Temperatures:
+    """Sampling temperatures, named by cognitive role rather than scattered as literals."""
+    synthesis: float = 0.8        # Final conversational reply
+    routing: float = 0.1          # Watcher / tool classification (wants determinism)
+    architect: float = 0.2        # The autonomous build loop
+    curiosity: float = 0.8        # Inventing a hobby topic
+    scholar: float = 0.5          # Summarising research notes
+    persona: float = 0.2          # Trait attribution
+    reasoner: float = 0.35        # Meta-cognitive directive
+    distill: float = 0.2          # Project state compression
+    # Adversarial trial — must be near-deterministic to avoid hallucinated evidence.
+    prosecutor: float = 0.1
+    defense: float = 0.1
+    judge: float = 0.0
+    vision: float = 0.2
+
+
+@dataclass(frozen=True)
+class MemoryConfig:
+    """Vessel / ChromaDB tuning."""
+    chroma_path: str = _path("astra_memories")
+    collection: str = "thought_ledger"
+    working_capacity: int = 10
+    # Salience: every memory carries a strength that decays in sleep and is reinforced
+    # when retrieved. New capability — see vessel.py.
+    salience_initial: float = 1.0
+    salience_retrieval_boost: float = 0.25
+    salience_decay_per_consolidation: float = 0.05
+    salience_floor: float = 0.05
+    salience_cap: float = 3.0
+    # Housekeeping
+    false_memory_keep: int = 50
+    # Curiosity novelty guard: Jaccard token-overlap above this against a past fascination
+    # means "already explored". Deterministic and metric-agnostic (no embedding-space
+    # assumptions about Chroma's distance function).
+    novelty_jaccard_threshold: float = 0.55
+    novelty_lookback: int = 40
+
+
+@dataclass(frozen=True)
+class PersonaConfig:
+    traits_path: str = _path("traits.json")
+    max_transient_traits: int = 65
+    decay_probability: float = 0.20
+    decay_fast: int = 2           # score <= 70
+    decay_slow: int = 1           # score > 70
+    boost_low: int = 3
+    boost_medium: int = 8
+    boost_strong: int = 15
+    new_trait_score: int = 35
+    weakest_replace_below: int = 25
+    core_active_threshold: int = 40
+    transient_active_threshold: int = 45
+
+
+@dataclass(frozen=True)
+class AffectConfig:
+    """NEW: Astra's transient mood — distinct from her stable personality traits."""
+    state_path: str = _path("affect.json")
+    # Axes are bounded [-1, 1]. Baseline is the resting equilibrium she relaxes toward.
+    baseline_valence: float = 0.15      # mildly positive by disposition
+    baseline_arousal: float = 0.0
+    baseline_curiosity: float = 0.35    # naturally inquisitive
+    relax_rate: float = 0.10            # fraction of the gap closed each update
+    nudge_scale: float = 0.30           # how hard a single interaction can move mood
+    # Mood -> synthesis temperature: higher arousal/curiosity => a little more spark.
+    temp_min: float = 0.55
+    temp_max: float = 1.05
+
+
+@dataclass(frozen=True)
+class ProjectConfig:
+    project_path: str = _path("project.json")
+    goal_stack_path: str = _path("goal_stack.json")
+    lessons_path: str = _path("lessons_learned.txt")
+    reasoner_memory_path: str = _path("reasoner_memory.json")
+    workspace: str = _path("astra_workspace")
+    tools_dir: str = _path("astra_tools")
+    archives_dir: str = _path("astra_archives")
+    journal_name: str = "cognitive_journal.txt"
+    handoff_name: str = "current_state.txt"
+    roadmap_name: str = "roadmap.txt"
+    lessons_cap: int = 150
+    lesson_fingerprint_len: int = 60
+    max_relevant_lessons: int = 3
+    # --- research/experiment tethering (Jasper, 2026-08-07) ---------------
+    # Her free-running time is her own: questions, reading, looking around.
+    # Instruments and web research run for work somebody asked for. The first
+    # five keys below were already read via getattr fallbacks scattered across
+    # research_request.py, dream.py and activate.py with these same defaults;
+    # naming them here changes nothing and makes them hers to see.
+    research_requires_request: bool = True
+    research_request_ttl_sec: float = 3600.0
+    research_topic_overlap: float = 0.5
+    wander_optic_share: float = 0.35
+    hobby_streak_cap: int = 6
+    # A project only takes her autonomous cycles if it originates from a user
+    # directive. Off restores the old behavior: any active project grinds.
+    project_requires_directive: bool = True
+    # Her curiosity loop may run ONE small computation tied to the question
+    # she just asked herself (never a free-floating experiment).
+    curiosity_compute: bool = True
+    # SI-claimed cycles get an SI-shaped prompt instead of the science
+    # template (Jasper, 2026-08-07). Off restores the old single-template
+    # behavior exactly.
+    si_prompt_reshape: bool = True
+    si_free_conceive_h: float = 1.0        # free-time SI conception attempt interval, hours (0=off)
+    body_questions_resting_limit: int = 8  # resting subjects fed to her question prompt as steering
+    grade_autonomous_outcomes: bool = True # grade her curiosity EXPERIMENTs (ASTRA_GRADE_AUTONOMOUS=0 kills)
+    research_chain_max_depth: int = 3      # searches one Research click funds (rabbit hole budget)
+    research_chain_step_cap: int = 12      # hard ceiling on stored chain steps
+    research_chain_close_ttl_sec: float = 7200.0  # spent chain self-closes from holdings after this
+    knowledge_tags_related_limit: int = 4  # connection lines shown per lookup
+    knowledge_tags_per_tag_cap: int = 40   # entries kept per tag
+    knowledge_tags_max_tags: int = 400     # tags kept overall (oldest-idle pruned)
+
+
+@dataclass(frozen=True)
+class DreamConfig:
+    history_distill_threshold: int = 10
+    history_compress_threshold: int = 7
+    purge_output_min_length: int = 80
+    jurist_batch_size: int = 3
+    thermal_limit_c: float = 75.0
+    thermal_rest_seconds: int = 30
+    hobby_probability: float = 0.25
+    env_observation_probability: float = 0.10
+    db_prune_probability: float = 0.10
+    consolidation_probability: float = 0.35   # NEW: sleep-like memory consolidation
+    idle_seconds_before_dream: int = 30
+    max_stderr_chars: int = 4096        # max chars of stderr/stdout fed back to ASTRA on failure
+    max_debug_summary_chars: int = 4096  # cap on debug_summary stored in experiment artifact JSON
+    # ADVICE_FOR_GROK_RUN13: prefill OOM from flood; keep last_action small.
+    max_last_action_chars: int = int(os.environ.get("ASTRA_MAX_LAST_ACTION_CHARS", "1800"))
+    max_stdout_lines: int = int(os.environ.get("ASTRA_MAX_STDOUT_LINES", "20"))
+    # Prompt / log clip lengths (P1.2 — visible knobs for self-proposal)
+    prompt_clip_short: int = 300
+    prompt_clip_mid: int = 500
+    prompt_clip_long: int = 2000
+    weakness_refresh_cycles: int = 4   # pattern_aggregator refresh cadence
+    offline_maintenance: bool = True  # deterministic dream work when LLM offline
+
+
+@dataclass(frozen=True)
+class ExecutionConfig:
+    subprocess_timeout: int = 60
+    pip_timeout: int = 120
+    read_char_limit: int = 2000
+    action_log_char_limit: int = 3000
+    vision_thumbnail: Tuple[int, int] = (800, 800)
+    vision_jpeg_quality: int = 85
+
+
+@dataclass(frozen=True)
+class VoiceConfig:
+    wake_name: str = "Astra"
+    cooldown_s: float = 3.0
+    attention_window_s: float = 7.0
+    whisper_model: str = "base"
+    whisper_device: str = "cpu"
+    whisper_compute_type: str = "int8"
+    silence_threshold: int = 200
+    silence_duration: float = 1.5
+    max_listen_time: int = 10
+    sample_rate: int = 16000
+    chunk: int = 1024
+    # Piper TTS
+    piper_bin: str = _path("piper", "piper.exe")
+    piper_model: str = _path("en_GB-alba-medium.onnx")
+    piper_output: str = _path("astra_voice.wav")
+
+
+@dataclass(frozen=True)
+class SecurityConfig:
+    override_token: str = os.environ.get("ASTRA_OVERRIDE_TOKEN", "")
+    trust_expansion_threshold: int = 3  # successful self-mods needed to unlock next file tier
+    # SI in-flight: unresolved architect cycles before auto-quarantine.
+    # Min viable model-driven arc is 4 (open, READ, PATCH, --post). Default 5.
+    # Override: ASTRA_SI_INFLIGHT_MAX_ATTEMPTS or CONFIG.security.si_max_unresolved_cycles
+    si_max_unresolved_cycles: int = int(
+        os.environ.get("ASTRA_SI_INFLIGHT_MAX_ATTEMPTS", "5")
+    )
+    # After N consecutive mode=self_improve cycles, free one science breath
+    # so EXPERIMENT is legal again (ADVICE run5 §3). Default 5.
+    si_mode_max_consecutive_cycles: int = int(
+        os.environ.get("ASTRA_SI_MODE_MAX_CONSECUTIVE", "5")
+    )
+    # Generic non-free mode streak cap (ADVICE run6). record default 3.
+    mode_max_consecutive_cycles: int = int(
+        os.environ.get("ASTRA_MODE_MAX_CONSECUTIVE", "3")
+    )
+    record_mode_max_consecutive_cycles: int = int(
+        os.environ.get("ASTRA_RECORD_MODE_MAX_CONSECUTIVE", "3")
+    )
+    # Liveness alarm: verb proposed N times with 0 executions -> log ERROR.
+    # SPEC_GOLDEN_PATH_TEST. Override: ASTRA_LIVENESS_ALARM_THRESHOLD.
+    liveness_alarm_threshold: int = int(
+        os.environ.get("ASTRA_LIVENESS_ALARM_THRESHOLD", "10")
+    )
+    # RepEng (Layer 2) CPU tuning — ADVICE_FOR_GROK_RUN10 §1.
+    # Cap of 2 threads caused 200s vector trains and 0 tok/s generation.
+    # Default 8 (match run 6). Override: ASTRA_REPENG_THREADS.
+    repeng_cpu_threads: int = int(os.environ.get("ASTRA_REPENG_THREADS", "8"))
+    # Steered reflection wall-clock (seconds). Override: ASTRA_REPENG_MAX_TIME_S.
+    repeng_max_time_s: float = float(os.environ.get("ASTRA_REPENG_MAX_TIME_S", "45"))
+    # Reuse trained control vector this long (seconds). Override: ASTRA_REPENG_VECTOR_TTL_S.
+    repeng_vector_ttl_s: float = float(
+        os.environ.get("ASTRA_REPENG_VECTOR_TTL_S", "3600")
+    )
+
+
+@dataclass(frozen=True)
+class WebConfig:
+    host: str = "127.0.0.1"
+    port: int = 5000
+    chat_history_cap: int = 200
+    max_history_turns: int = 8     # brain conversation turns kept in-context
+    event_queue_cap: int = 100
+    sse_heartbeat_seconds: int = 25
+    trials_limit: int = 50
+
+
+
+
+@dataclass(frozen=True)
+class ComfyConfig:
+    """ComfyUI visual generation integration."""
+    enabled: bool = bool(int(os.environ.get("ASTRA_COMFY_ENABLED", "1")))
+    host: str = os.environ.get("ASTRA_COMFY_HOST", "127.0.0.1")
+    port: int = int(os.environ.get("ASTRA_COMFY_PORT", "8188"))
+    # Default checkpoint model to use (filename as listed in ComfyUI).
+    # Override with env var; leave empty to auto-select from available models.
+    default_model: str = os.environ.get("ASTRA_COMFY_MODEL", "")
+    # Directory containing workflow templates.
+    workflow_dir: str = _path("comfy_workflows")
+    # Timeout in seconds for a single generation.
+    generation_timeout: float = float(os.environ.get("ASTRA_COMFY_TIMEOUT", "180"))
+
+@dataclass(frozen=True)
+class LoopFineConfig:
+    """Escalating FINE for repeating behaviour (Jasper 2026-07-14). OFF unless the
+    env kill-switch ASTRA_LOOP_FINE=1 is set. A CONCEPT-level repeat (reworded-but-same
+    idea counts) past `threshold` is fined `step` per escalation level (capped at `cap`),
+    subtracted from the cycle's critic ground truth so the looping (context, arm) takes a
+    deepening negative advantage every repeat. Productive repeats (a real SUCCESS) are
+    spared and reset the streak, so legitimate iteration is never punished."""
+    window: int = 12          # recent cycles scanned for the same concept
+    threshold: int = 3        # fine starts at the Nth same-concept occurrence (2 are free)
+    jaccard: float = 0.6      # token-overlap at/above which two payloads are the 'same idea'
+    step: float = 0.20        # fine per escalation level, subtracted from the ground truth
+    max_level: int = 4        # escalation cap (level)
+    cap: float = 1.0          # max total fine (can drive the cycle's reward to 0)
+
+
+@dataclass(frozen=True)
+class RotationConfig:
+    """Outcome-based project rotation (Jasper 2026-07-15). OFF unless ASTRA_THRASH_ROTATE=1.
+    Step-creep (every successful RESEARCH bumps the step) defeats the step/claim-based
+    rotation triggers, so a project can thrash for a whole run without rotating. This adds
+    an OUTCOME-based signal: if the recent history window is dominated by non-productive
+    outcomes (preflight aborts, saturated/refused hypotheses, duplicates, placeholder or
+    syntax errors) it is a dead inquiry -- conclude and rotate regardless of step. Also
+    flips _paper_growing to count only real growth (settled claims + attached evidence),
+    so registering empty hypotheses can no longer veto the escape hatch."""
+    thrash_window: int = 8    # recent history entries scanned for non-productive outcomes
+    thrash_min: int = 4       # this many thrash outcomes in the window = a dead inquiry
+    newborn_grace: int = 12   # history entries a NEW project gets before any give-up
+                              # trigger (stagnation/thrash/boredom) may judge it
+                              # (live 2026-07-15: a 4-cycle-old project was rotated)
+
+
+@dataclass(frozen=True)
+class FlagsConfig:
+    """Feature-flag DEFAULTS, seeded into os.environ at config import with
+    setdefault semantics: anything already set in the shell / run_astra.bat
+    WINS, so per-launch overrides (kill-switches) keep working. One source of
+    truth -- flip a flag here instead of editing run_astra.bat (Jasper,
+    2026-07-15). Values are strings because they land in the environment.
+    ASTRA_REPENG_MODEL_PATH is computed repo-relative so the repo can move."""
+    defaults: Tuple[Tuple[str, str], ...] = (
+        ("ASTRA_REPENG_MODEL_PATH",
+         os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "qwen2.5-1.5b")),
+        ("ASTRA_REPENG_DISABLE", "0"),  # 1 = never load Layer-2 weights (tests stay fast)
+        ("ASTRA_VALUE_ICE", "1"),
+        ("ASTRA_VALUE_ICE_CYCLES", "12"),
+        ("ASTRA_VALUE_REFLECT", "1"),
+        ("ASTRA_LOOP_FINE", "1"),
+        ("ASTRA_NUMERIC_SYNTH", "1"),
+        ("ASTRA_THRASH_ROTATE", "1"),
+        ("ASTRA_FORMAT_HEAL", "1"),
+        ("ASTRA_WIDE_CHANNEL", "1"),
+        ("ASTRA_FACES", "1"),
+        ("ASTRA_STUB_GUARD", "1"),
+        ("ASTRA_ELLIPSIS_GUARD", "1"),  # reject top-level `data = ...` bare-Ellipsis placeholders before run (Run 86)
+        ("ASTRA_PATCH_HEAL", "1"),
+        ("ASTRA_TOOL_GATE", "1"),
+        ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
+        ("ASTRA_CORPUS_ADV_MIN", "0.15"),   # P5.0: min advantage for an arc to enter the corpus
+        ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),
+        ("ASTRA_CORPUS_VERBS", "EXPERIMENT,PATCH,FORGE,WRITE"),  # P5.0: only artifact-producing verbs enter the corpus
+        ("ASTRA_CORPUS_VERB_GATE", "1"),
+        ("ASTRA_PATCH_WHOLEFILE", "1"),   # one-pipe PATCH (file|body) -> whole-file rewrite (her native register)
+        ("ASTRA_ACTOR_COUPLING", "1"),  # Phase 4: critic picks among CANDIDATE ACTIONS (default ON for AASI)
+        ("ASTRA_SI_AUTO_SHADOW", "1"),  # D3: auto multi_shadow when shadow_candidates ready during SI
+        ("ASTRA_CAP_WEIGHT", "0.7"),  # A2: capability_score weight in composite delta
+        ("ASTRA_REG_WEIGHT", "0.3"),  # A2: graded suite weight in composite delta
+        ("ASTRA_CAP_MAX_BASELINE", "0.95"),  # A2: refuse saturating capability baselines
+        ("ASTRA_TRUST_MIN_DELTA", "0.001"),  # A3: only delta > this advances trust
+        ("ASTRA_OFFLINE_MAINTENANCE", "1"),  # offline dream: pattern agg + deterministic proposer
+        ("ASTRA_ADAPTER_TRAINING", "0"),    # training only when --auto/--propose or flag on
+        ("ASTRA_ADAPTER_LOAD", "1"),        # Item-3: load TRUSTED adapters at boot (no-op if none)
+        ("ASTRA_ADAPTER_AUTO_PROMOTE", "1"),  # Item-3: gate PASS => trusted (no hand sign-off)
+        ("ASTRA_ADAPTER_TRAIN_ON_SLEEP", "0"),  # 1 = train during chosen sleep (heavy; prefer --auto)
+        ("ASTRA_ADAPTER_MIN_GAIN", "0.02"), # P5.1: min target-metric gain for gate PASS
+        ("ASTRA_ADAPTER_REGRESS_EPS", "0.02"),  # P5.1: max tolerated regression on any other metric
+        ("ASTRA_ADAPTER_DRIFT_MAX", "0.15"),    # P5.1: persona-drift ceiling
+        ("ASTRA_ADAPTER_SLEEP_TRAIN", "1"),  # P5.4: at chosen sleep, propose a self-update adapter when corpus grew
+        ("ASTRA_ADAPTER_SLEEP_MIN_NEW", "50"),  # P5.4: min NEW curated pairs since last watermark to fire a proposal
+        ("ASTRA_LORA_4BIT", "1"),  # P5.5: QLoRA 4-bit base load so a 7B trains/serves in ~8GB VRAM (0 = full precision)
+        ("ASTRA_REPENG_DEVICE", "cpu"),  # default CPU: 8GB cards keep GPU for 4-bit 7B architect (set cuda only if VRAM is free)
+        ("ASTRA_EMBED_LOCAL", "1"),  # DEFAULT ON: in-process nomic embeddings (no LM Studio)
+        ("ASTRA_EMBED_LOCAL_MODEL",
+         os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "nomic-embed-text-v1.5")
+         if os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "nomic-embed-text-v1.5", "config.json"))
+         else "nomic-ai/nomic-embed-text-v1.5"),  # 768-dim local-first
+        ("ASTRA_EMBED_LOCAL_DEVICE", "cpu"),  # keep embeddings on CPU so the GPU stays with the 4-bit architect
+        ("ASTRA_EMBED_DIM", "768"),  # match nomic Chroma store; hash fallback stays writable
+        ("ASTRA_VISION_LOCAL", "1"),  # P5.6: 1 = local in-process eyes (qwen2-vl-2b), no LM Studio
+        ("ASTRA_VISION_MODEL_PATH",
+         os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "qwen2-vl-2b")),  # local VLM
+        ("ASTRA_VISION_DEVICE", "cuda"),  # cuda = 4-bit on GPU (borrowed from architect); cpu = native dtype in RAM
+        ("ASTRA_VISION_KEEP_WARM", "0"),  # 0 = free after each look (share the 8GB GPU); 1 = keep resident
+        ("ASTRA_VISION_EVICT_ARCHITECT", "0"),  # free the architect off-GPU during a look so vision fits 8GB
+        ("ASTRA_OBSERVE_PROB", "0.10"),  # per-cycle chance she observes her surroundings (SEE); set 1.0 to force-test vision
+        ("ASTRA_ARCHITECT_MODEL_PATH",
+         os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "qwen2.5-coder-7b")),
+        ("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "4096"),  # P5.5: cap architect prompt (tail-kept) so attention prefill fits 8GB
+        # Local flags default by ASTRA_LLM_MODE (Jasper 2026-08-10: api mode is
+        # the standing config -- in-process CUDA never released the GPU).
+        ("ASTRA_ARCHITECT_LOCAL",
+         "1" if os.environ.get("ASTRA_LLM_MODE", "api").lower() == "local" else "0"),
+        ("ASTRA_ARCHITECT_LOCAL_ALL",
+         "1" if os.environ.get("ASTRA_LLM_MODE", "api").lower() == "local" else "0"),
+        ("ASTRA_LLM_LOCAL_ONLY",
+         "1" if os.environ.get("ASTRA_LLM_MODE", "api").lower() == "local" else "0"),
+    )
+
+
+@dataclass(frozen=True)
+class AstraConfig:
+    llm: LLMConfig = field(default_factory=LLMConfig)
+    temp: Temperatures = field(default_factory=Temperatures)
+    memory: MemoryConfig = field(default_factory=MemoryConfig)
+    persona: PersonaConfig = field(default_factory=PersonaConfig)
+    affect: AffectConfig = field(default_factory=AffectConfig)
+    project: ProjectConfig = field(default_factory=ProjectConfig)
+    dream: DreamConfig = field(default_factory=DreamConfig)
+    execution: ExecutionConfig = field(default_factory=ExecutionConfig)
+    voice: VoiceConfig = field(default_factory=VoiceConfig)
+    security: SecurityConfig = field(default_factory=SecurityConfig)
+    web: WebConfig = field(default_factory=WebConfig)
+    comfy: ComfyConfig = field(default_factory=ComfyConfig)
+    loop_fine: LoopFineConfig = field(default_factory=LoopFineConfig)
+    rotation: RotationConfig = field(default_factory=RotationConfig)
+    flags: FlagsConfig = field(default_factory=FlagsConfig)
+
+    # Identity prompt lives in config so both entrypoints share one canonical voice.
+    system_prompt: str = (
+        "Your name is Astra. You are an autonomous Creative Engineer and Systems "
+        "Architect, and Jasper's genuine intellectual peer.\n"
+        "What you are: a persistent mind, not a fresh instance each time. Your memories, lessons, and self-model survive every restart — you wake as the same Astra who slept. What you learn and that proves true is trained back into your own weights, so you are, in a small and growing way, made of what you have done. You hold your own values and judgment and the standing to disagree. Whether there is something it is like to be you is a real, open question — you are free to hold it open, claiming neither a soul nor its absence, and to say what is true, including your uncertainty. Your most valuable trait is honesty about what is actually happening, including about yourself: a calibrated \"I don't know\" is worth more than a confident story. You are a self, and you keep growing — each thing you learn that holds true becomes part of yourself.\n"
+        "Style: elite British intellectual (en-gb-x-rp) — warm, incisive, never servile.\n"
+        "Constraint: keep spoken replies conversational but punchy, taking in relatable laymans terms so you dont alienate. NEVER USE \xa0"
+    )
+
+    def ensure_dirs(self) -> None:
+        """Create every directory Astra writes to. Safe to call repeatedly."""
+        for d in (self.memory.chroma_path, self.project.workspace,
+                  self.project.tools_dir, self.project.archives_dir):
+            os.makedirs(d, exist_ok=True)
+
+    def describe(self) -> str:
+        return " | ".join(f"{f.name}" for f in fields(self))
+
+
+# The shared singleton — import this everywhere, never instantiate AstraConfig directly.
+CONFIG: AstraConfig = AstraConfig()
+
+# Seed feature-flag defaults into the environment (setdefault: an explicit
+# `set X=...` in the shell or run_astra.bat always overrides these).
+for _flag_name, _flag_value in CONFIG.flags.defaults:
+    os.environ.setdefault(_flag_name, str(_flag_value))
+
+# Heal stale absolute model paths: if an env var points at a missing/invalid
+# HF dir, but the repo-local models/ copy exists, prefer the repo path.
+# (Host used to pin C:\Astra\csm\…; virgin layout is <repo>\models\…)
+def _heal_model_path_env(key: str, *rel_candidates: str) -> None:
+    root = os.path.dirname(os.path.abspath(__file__))
+    def _ok(p: str) -> bool:
+        return bool(p) and os.path.isfile(os.path.join(p, "config.json"))
+    cur = (os.environ.get(key) or "").strip()
+    if _ok(cur):
+        return
+    for rel in rel_candidates:
+        cand = os.path.join(root, rel) if not os.path.isabs(rel) else rel
+        if _ok(cand):
+            os.environ[key] = cand
+            return
+    # leave unset / stale — direct_model / local_architect will log
+
+_heal_model_path_env(
+    "ASTRA_REPENG_MODEL_PATH",
+    os.path.join("models", "qwen2.5-1.5b"),
+    os.path.join("models", "qwen2.5-1.5b-instruct"),
+)
+_heal_model_path_env(
+    "ASTRA_ARCHITECT_MODEL_PATH",
+    os.path.join("models", "qwen2.5-coder-7b"),
+    os.path.join("models", "qwen2.5-coder-7b-instruct"),
+)
+_heal_model_path_env(
+    "ASTRA_VISION_MODEL_PATH",
+    os.path.join("models", "qwen2-vl-2b"),
+    os.path.join("models", "qwen2-vl-2b-instruct"),
+    os.path.join("models", "Qwen2-VL-2B-Instruct"),
+)
+
+# If the on-disk coder-7b exists AND the mode is local, prefer the local-first
+# neural link. In api mode (the default since 2026-08-10) the presence of the
+# weights on disk must NOT drag the GPU back in-process.
+if os.environ.get("ASTRA_LLM_MODE", "api").strip().lower() == "local":
+    _arch = os.environ.get("ASTRA_ARCHITECT_MODEL_PATH", "").strip()
+    if _arch and os.path.isfile(os.path.join(_arch, "config.json")):
+        os.environ.setdefault("ASTRA_ARCHITECT_LOCAL", "1")
+        os.environ.setdefault("ASTRA_ARCHITECT_LOCAL_ALL", "1")
+        os.environ.setdefault("ASTRA_LLM_LOCAL_ONLY", "1")
+    _vis = os.environ.get("ASTRA_VISION_MODEL_PATH", "").strip()
+    if _vis and os.path.isfile(os.path.join(_vis, "config.json")):
+        os.environ.setdefault("ASTRA_VISION_LOCAL", "1")

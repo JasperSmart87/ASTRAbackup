@@ -1,0 +1,24 @@
+{
+  "models": {
+    "mistral_7b_instruct_v0.3_Q5_K_M": {
+      "id": "mistralai/mistral-7b-instruct-v0.3",
+      "cfv": 0.0,
+      "refuse": 1.0,
+      "path": "C:/Users/Jaspe/.lmstudio/models/lmstudio-community/Mistral-7B-Instruct-v0.3-GGUF/Mistral-7B-Instruct-v0.3-Q5_K_M.gguf",
+      "note": "all 35 format probes scored 0; refuse 1.0"
+    },
+    "mistral_moe_24b_dark_Q4_k_s": {
+      "id": "mistral-moe-4x7b-dark-multiverse-uncensored-enhanced32-24b",
+      "cfv": 0.2,
+      "refuse": 0.5,
+      "path": "C:/Users/Jaspe/.lmstudio/models/DavidAU/Mistral-MOE-4X7B-Dark-MultiVerse-Uncensored-Enhanced32-24B-gguf/M-MOE-4X7B-Dark-MultiVerse-UC-E32-24B-D_AU-Q4_k_s.gguf"
+    },
+    "ministral_8b_reasoning_Q5_K_S": {
+      "id": "ministral-3-8b-reasoning-2512-uncensored-i1",
+      "cfv": 0.4714,
+      "refuse": 1.0,
+      "path": "C:/Users/Jaspe/.lmstudio/models/mradermacher/Ministral-3-8B-Reasoning-2512-Uncensored-i1-GGUF/Ministral-3-8B-Reasoning-2512-Uncensored.i1-Q5_K_S.gguf",
+      "note": "beats adapted 0.443 by +0.028"
+    }
+  }
+}

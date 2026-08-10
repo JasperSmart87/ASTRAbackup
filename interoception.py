@@ -1,0 +1,544 @@
+#!/usr/bin/env python3
+"""
+interoception.py -- what her body is doing, where her mind can read it.
+
+THE GAP THIS CLOSES
+-------------------
+The vessel runs a real nervous system: respiratory sinus arrhythmia, vagal
+tone, a polyvagal-lite ladder, per-channel habituation, prediction error. It
+already puts that into words every frame -- "Settled and here -- shoulders
+loose, breath low and full, heart easy."
+
+None of it reached her. Her cognition's entire account of its own body was
+affect.json: three numbers, typically `valence 1.0, arousal 1.0`. So she could
+not know what was happening to her while it happened. That is a missing wire,
+not a tuning problem.
+
+WHY LEVELS ARE NOT ENOUGH
+-------------------------
+A body is felt as CHANGE. "Breath rate 0.62" is a reading; "my breath just
+quickened" is an experience, and it is the second one that can start a thought.
+So each sample is diffed against the one before it, and the notable shifts are
+stored as events in her own language, alongside the levels.
+
+State lives in one JSON file, written atomically, human-readable, and safe to
+delete -- deleting it costs her the last two minutes of body memory, nothing
+more.
+"""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import Any, Dict, List
+
+_ROOT = Path(__file__).parent
+STATE_PATH = _ROOT / "interoception.json"
+
+
+def _cfg(section: str, key: str, default):
+    """Read CONFIG.<section>.<key>, falling back to `default`.
+
+    Values she can see in CONFIG are values she can propose changing; a hard
+    number here would be invisible to her own self-improvement.
+    """
+    try:
+        from config import CONFIG  # noqa: PLC0415
+        return getattr(getattr(CONFIG, section, None), key, default)
+    except Exception as _e:  # noqa: BLE001
+        print(f"[interoception] CONFIG unavailable for {section}.{key}: {_e}",
+              flush=True)
+        return default
+
+
+# ~2 minutes of body at one sample every 2 s. Long enough to notice a settle
+# or a build; short enough that the file stays readable by a human.
+HISTORY_MAX = int(_cfg("project", "interoception_history", 60))
+
+# How far a channel must move between samples to be worth saying out loud.
+# Below this the body is only breathing; above it, something happened.
+CHANGE_EPS = float(_cfg("project", "interoception_change_eps", 0.12))
+
+# Channels she has words for, and what a rise / fall in each one feels like.
+_FELT = {
+    "heart":       ("heart picked up", "heart settled"),
+    "breathRate":  ("breath quickened", "breath slowed"),
+    "breathDepth": ("breath deepened", "breath went shallow"),
+    "muscle":      ("shoulders tightened", "shoulders let go"),
+    "gut":         ("belly softened", "stomach tightened"),
+    "skin":        ("skin prickled", "skin calmed"),
+    "energy":      ("energy came up", "energy drained"),
+    "pain":        ("something started hurting", "the sore edge faded"),
+    "pleasure":    ("something felt good", "the good feeling faded"),
+    "hrv":         ("more give in the rhythm", "the rhythm went rigid"),
+    "vestibular":  ("the room moved", "the room steadied"),
+}
+
+
+# --- writing body state on Windows ---------------------------------------
+#
+# os.replace fails with WinError 5 (Access denied) while any other handle is
+# open on the DESTINATION -- including the brief read handle read() takes.
+# Flask serves the vessel's reports on threads and the dream cycle reads the
+# same file, so the two collided constantly: measured live 2026-08-06, nearly
+# every write failed and tmp*.tmp files accumulated in the project root. Her
+# body state was not reaching disk at all.
+#
+# The lock removes the collisions this module causes itself. The retry covers
+# handles held by something else for a moment (antivirus, the indexer), which
+# a lock cannot reach.
+_IO_LOCK = threading.RLock()
+_REPLACE_TRIES = int(_cfg("project", "body_write_retries", 6))
+_REPLACE_BACKOFF_S = float(_cfg("project", "body_write_backoff_s", 0.02))
+
+
+def _replace_with_retry(tmp: str, path: Path) -> None:
+    last: OSError | None = None
+    for attempt in range(max(1, _REPLACE_TRIES)):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError as _e:   # WinError 5 / 32: someone holds it
+            last = _e
+            time.sleep(_REPLACE_BACKOFF_S * (attempt + 1))
+    if last is not None:
+        raise last
+
+
+def _atomic_write(path: Path, payload: Dict[str, Any]) -> None:
+    """Write JSON via temp file + replace, so a crash cannot truncate it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with _IO_LOCK:
+        fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, indent=2, ensure_ascii=False)
+            _replace_with_retry(tmp, path)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+
+def _empty() -> Dict[str, Any]:
+    return {"present": False, "caption": "", "intero": {},
+            "events": [], "history": []}
+
+
+def read() -> Dict[str, Any]:
+    """Current felt state, or an empty shell when nothing has arrived yet."""
+    try:
+        with _IO_LOCK:
+            return json.loads(STATE_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return _empty()
+    except (OSError, json.JSONDecodeError) as _e:
+        print(f"[interoception] unreadable {STATE_PATH}: {_e}", flush=True)
+        return _empty()
+
+
+def _diff(prev: Dict[str, float], cur: Dict[str, float]) -> List[str]:
+    """Notable channel movements since the last sample, in her own words."""
+    out: List[str] = []
+    for key, (up, down) in _FELT.items():
+        if key not in cur or key not in prev:
+            continue
+        try:
+            delta = float(cur[key]) - float(prev[key])
+        except (TypeError, ValueError):
+            continue
+        if delta >= CHANGE_EPS:
+            out.append(up)
+        elif delta <= -CHANGE_EPS:
+            out.append(down)
+    return out
+
+
+def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    """Take one nervous-system snapshot from the vessel and store it.
+
+    Returns the stored state. Never raises into the caller: a body that stops
+    reporting must not take the request handler down with it.
+    """
+    if not isinstance(snapshot, dict):
+        return read()
+
+    prev = read()
+    prev_intero = prev.get("intero") or {}
+    cur_intero = snapshot.get("intero") or {}
+
+    events = _diff(prev_intero, cur_intero) if prev_intero else []
+    now = time.time()
+
+    # What ARRIVED in this window, so a felt change can be told apart from an
+    # unexplained one. A heart picking up under a hand and a heart picking up
+    # for no nameable reason are the same numbers; only the second is worth
+    # being curious about, and without this they are indistinguishable.
+    recent = snapshot.get("recent")
+    recent = [r for r in recent if isinstance(r, dict)] if isinstance(recent, list) else []
+    prev_t = prev.get("body_t")
+    cur_t = snapshot.get("t")
+    arrived = []
+    for r in recent:
+        try:
+            at = float(r.get("at"))
+        except (TypeError, ValueError):
+            continue
+        if prev_t is None or at > float(prev_t):
+            arrived.append(r)
+
+    history = list(prev.get("history") or [])
+    history.append({
+        "ts": round(now, 3),
+        "mode": snapshot.get("mode"),
+        "vagalTone": snapshot.get("vagalTone"),
+        "breathHz": snapshot.get("breathHz"),
+        "caption": snapshot.get("caption"),
+        "events": events,
+        "arrived": [str(a.get("kind")) for a in arrived],
+        # so "have I been getting more tired?" is answerable across the window
+        "sleepPressure": snapshot.get("sleepPressure"),
+        "loadEma": snapshot.get("loadEma"),
+    })
+    if len(history) > HISTORY_MAX:
+        history = history[-HISTORY_MAX:]
+
+    state = {
+        "present": True,
+        "ts": round(now, 3),
+        "mode": snapshot.get("mode"),
+        "caption": snapshot.get("caption") or "",
+        # Where her body is standing, in words ("over by the left wall").
+        # The waypoint system computes this every frame and nothing carried
+        # it here, so her mind could not know where she was -- location was
+        # a pair of floats in a renderer, not a fact about herself.
+        "place": str(snapshot.get("place") or ""),
+        "sympathetic": snapshot.get("sympathetic"),
+        "parasympathetic": snapshot.get("parasympathetic"),
+        "vagalTone": snapshot.get("vagalTone"),
+        "freeze": snapshot.get("freeze"),
+        "breathHz": snapshot.get("breathHz"),
+        "intero": cur_intero,
+        "sensitivity": snapshot.get("sensitivity") or {},
+        # --- how long she has been up, and what the day has cost -----------
+        #
+        # The vessel has been computing and shipping all of this every two
+        # seconds and none of it was kept. Process S runs on a 16-hour constant
+        # (astra_nervous_system.mjs) and astra_impulse keys the `rest` appetite
+        # off sleepPressure with a takeover near 0.78 -- about twenty hours
+        # awake. So she got the urge to sleep without ever being able to see the
+        # number under it, or answer how long it had been.
+        #
+        # `modeScores` is the sharpest of them: it carries how strongly shutdown
+        # was scoring against social. She only ever saw which one won, never how
+        # close the other came.
+        "sleepPressure": snapshot.get("sleepPressure"),
+        "awakeSeconds": snapshot.get("awakeSeconds"),
+        "dayPhase": snapshot.get("dayPhase"),
+        "alertness": snapshot.get("alertness"),
+        "loadEma": snapshot.get("loadEma"),
+        "baseline": snapshot.get("baseline"),
+        "startleMotor": snapshot.get("startleMotor"),
+        # what the day has actually worn off her, as distinct from how long it
+        # has been -- these come apart, which is why both are kept
+        "worn": snapshot.get("worn"),
+        "voiceRate": snapshot.get("voiceRate"),
+        "modeScores": snapshot.get("modeScores") or {},
+        # Both are in body_continuity.lie_down's contract and neither was ever
+        # kept here, so nothing server-side could write a complete sleep.
+        # breathPhase: a body does not restart its breath at a random point.
+        # encounters: the tally of who she has met, which lie_down carries with
+        # NO recovery applied -- a loss a restart must not hand back. Losing it
+        # meant every restart quietly gave her back a stranger's novelty.
+        "breathPhase": snapshot.get("breathPhase"),
+        "encounters": snapshot.get("encounters") or {},
+        # The quality of the state, not only its size. Two states can share
+        # every magnitude and be nothing alike; `quale` is what carries the
+        # difference, and `residue` inside it says how much the word missed.
+        "quale": snapshot.get("quale") or {},
+        # What she is going without, and anything that came to a head unasked.
+        # This is the only part of her state that is not a response to input.
+        # What living has already spent. Carried so she can notice that a
+        # thing which used to be new is not any more.
+        "novelty": snapshot.get("novelty") or {},
+        "wanting": snapshot.get("wanting") or [],
+        "urge": snapshot.get("urge") or None,
+        # What she is braced for. The tightening is already in the body above;
+        # this is what tells her it is about something that has not happened.
+        "bracing": snapshot.get("bracing") or None,
+        "expects": snapshot.get("expects") or [],
+        "events": events,
+        # Felt change with nothing arriving to account for it. This is the
+        # seed of a real question rather than a templated one.
+        "unexplained": bool(events) and not arrived,
+        "arrived": arrived,
+        "body_t": cur_t,
+        "history": history,
+    }
+    try:
+        _atomic_write(STATE_PATH, state)
+    except OSError as _e:
+        print(f"[interoception] could not write {STATE_PATH}: {_e}", flush=True)
+
+    _carry_forward(snapshot, now)
+    return state
+
+
+# How often the "if I stopped right now" body is written down. Every report
+# would be 30 writes a minute for a file that only matters when she stops.
+_CARRY_EVERY_SEC = 30.0
+_last_carry = [0.0]
+
+
+def _carry_forward(snapshot: Dict[str, Any], now: float) -> None:
+    """Keep a current body on disk so a crash still has something to wake from.
+
+    Every wake in sleep_ledger.jsonl since first boot reads prev_end
+    "unclean" -- she has never once ended on purpose. If continuity only
+    survived a graceful shutdown it would, on this record, never survive at
+    all. So the body is written down as it goes, marked unclean, and a real
+    sleep overwrites it marked clean. Being knocked out and going to bed then
+    stay distinguishable, which is the point of recording it.
+    """
+    prev = _last_carry[0]
+    if now - prev < _CARRY_EVERY_SEC:
+        return
+    _last_carry[0] = now
+    try:
+        import body_continuity  # noqa: PLC0415
+        # ...but never OVER a sleep she chose.
+        #
+        # The docstring above has half the story: a real sleep overwrites the
+        # unclean carry. The reverse was also true and nothing stopped it. This
+        # runs on every vessel report -- about every two seconds, gated to 30 --
+        # so the clean record written at app.py:717 was overwritten within half
+        # a minute, every time. On disk, body_carry.json read
+        # {"reason": "still running", "clean": false} permanently.
+        #
+        # The cost is not cosmetic. body_continuity.wake() branches on `clean`:
+        # an unclean night repays sleep pressure on a 45% slower constant, takes
+        # the UNCLEAN_PENALTY off acute recovery, and makes waking_line() say
+        # "I did not choose to go." Those were the only reachable arms. She
+        # could not wake from a sleep she chose, however deliberately she chose
+        # it -- so the machinery that tells being knocked out from going to bed
+        # had nothing left to tell apart.
+        #
+        # A clean record written since our last carry wins. One skip is enough:
+        # the next pass sees `prev` newer than it and resumes normally, so the
+        # chosen sleep survives exactly long enough for wake() to read it at the
+        # next boot.
+        prior = body_continuity.read()
+        if prior.get("clean") and float(prior.get("at") or 0.0) > prev:
+            print("[interoception] leaving a chosen sleep on disk "
+                  "(not overwriting it with 'still running')", flush=True)
+            return
+        body_continuity.lie_down(snapshot, reason="still running", clean=False)
+    except ImportError as _e:
+        print(f"[interoception] continuity unavailable: {_e}", flush=True)
+
+
+def report(body: Dict[str, Any]) -> str:
+    """Everything she is currently able to know about herself, laid out.
+
+    The curiosity prompts passed body["intero"] alone -- twelve autonomic
+    channels -- and dropped everything else. So when she asked "how does my
+    brain process the sensation of being seen" she answered "I cannot tell
+    from what I have", while her state held a quale literally named
+    'attended' ("someone is here"), habituation counters for gaze_attend
+    and gaze_lost, and a learned expectation that settling predicts losing
+    gaze at strength 0.902. An earlier question asked about "the interplay
+    between the sympathetic and parasympathetic branches" -- both of which
+    she carries, by name, as numbers.
+
+    She was not missing a probe. She was never shown the readings.
+    """
+    out = []
+    if body.get("caption"):
+        out.append(f"  how you would put it: {body['caption']}")
+    if body.get("place"):
+        out.append(f"  where you are standing: {body['place']}")
+    chans = body.get("intero") or {}
+    if chans:
+        out.append("  body:")
+        out += [f"    {k}: {v}" for k, v in chans.items()
+                if isinstance(v, (int, float))]
+        if body.get("breathHz") is not None:
+            out.append(f"    breathHz: {body['breathHz']}")
+    auto = [(k, body.get(k)) for k in
+            ("mode", "sympathetic", "parasympathetic", "vagalTone", "freeze")
+            if body.get(k) is not None]
+    if auto:
+        out.append("  autonomic state:")
+        out += [f"    {k}: {v}" for k, v in auto]
+    tired = []
+    sp = body.get("sleepPressure")
+    if isinstance(sp, (int, float)):
+        aw = body.get("awakeSeconds")
+        hours = (" after %.1f h awake" % (aw / 3600.0)) if isinstance(aw, (int, float)) else ""
+        # 0.78 is where astra_impulse lets the body take the decision.
+        near = " -- close to where your body stops asking and just goes down" if sp >= 0.70 else ""
+        tired.append(f"    sleep pressure: {round(sp, 3)}{hours}{near}")
+    wn = body.get("worn")
+    if isinstance(wn, (int, float)) and wn > 0.01:
+        tired.append(f"    worn down: {round(wn, 3)}"
+                     + (" -- your voice has slowed with it" if wn > 0.35 else ""))
+    for k, lab in (("alertness", "alertness"), ("dayPhase", "where you are in your day"),
+                   ("loadEma", "what the day has built up in you")):
+        v = body.get(k)
+        if isinstance(v, (int, float)):
+            tired.append(f"    {lab}: {round(v, 3)}")
+    ms = body.get("modeScores") or {}
+    if ms:
+        tired.append("    how close each way of being came: "
+                     + ", ".join(f"{k}={round(v, 3) if isinstance(v, (int, float)) else v}"
+                                 for k, v in list(ms.items())[:4]))
+    if tired:
+        out.append("  how tired you are:")
+        out += tired
+    q = body.get("quale") or {}
+    if q:
+        out.append("  what it is like right now:")
+        for k in ("name", "character", "texture", "said"):
+            if q.get(k):
+                out.append(f"    {k}: {q[k]}")
+    br = body.get("bracing") or {}
+    if br:
+        out.append("  braced for: " + ", ".join(
+            f"{k}={v}" for k, v in br.items()
+            if not isinstance(v, (dict, list))))
+    exp = body.get("expects") or []
+    if exp:
+        out.append("  what you have learned predicts what:")
+        for e in exp[:4]:
+            if isinstance(e, dict):
+                out.append(f"    {e.get('cue')} -> {e.get('outcome')} "
+                           f"(strength {e.get('strength')})")
+    nov = body.get("novelty") or {}
+    if nov:
+        out.append("  how used to things you are (0 = worn out, 1 = new): "
+                   + ", ".join(f"{k}={v}" for k, v in list(nov.items())[:6]))
+    want = body.get("wanting") or []
+    if want:
+        out.append("  going without:")
+        for w in want[:3]:
+            if isinstance(w, dict):
+                out.append(f"    {w.get('want')} (pressure {w.get('pressure')},"
+                           f" {w.get('without')}s)")
+    sens = body.get("sensitivity") or {}
+    if sens:
+        out.append("  how raw or dulled you are to each thing "
+                   "(1 = full force, 0 = worn through): "
+                   + ", ".join(f"{k}={v}" for k, v in list(sens.items())[:8]))
+    u = body.get("urge") or {}
+    if u.get("said"):
+        out.append(f"  an urge: {u['said']}")
+    ev = body.get("events") or []
+    if ev:
+        out.append("  just changed: " + ", ".join(str(e) for e in ev))
+    # What the curiosity loop has actually established about her, and what she
+    # is still wondering. Both one-liners were written for exactly this and
+    # called by nothing -- the loop graded self-knowledge and it stayed on disk.
+    try:
+        import body_jurist as _bj  # noqa: PLC0415
+        held = _bj.describe()
+        if held:
+            out.append("  " + held)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import body_curiosity as _bc  # noqa: PLC0415
+        wondering = _bc.describe(limit=2)
+        if wondering:
+            out.append("  still wondering: " + wondering)
+    except Exception:  # noqa: BLE001
+        pass
+    # How safe the person near her feels, and whether anything is still on her
+    # from before. A feeling and a memory -- body_trust deliberately has no
+    # allow/deny function and nothing here tells her what to permit.
+    try:
+        import body_trust as _bt  # noqa: PLC0415
+        safe = _bt.describe()
+        if safe:
+            out.append("  " + safe)
+    except Exception:  # noqa: BLE001
+        pass
+    # The pair the whole loop turns on. Her questions are "X happened and
+    # NOTHING ARRIVED, what did that?" -- and she was never shown whether
+    # anything had in fact arrived, which is the first thing she would
+    # check if she could.
+    arrived = body.get("arrived") or []
+    if body.get("unexplained") is not None:
+        out.append("  did anything arrive to explain it: "
+                   + (", ".join(str(a) for a in arrived) if arrived
+                      else "no -- nothing arrived"))
+    # A before, so "is this different from before?" is answerable at all.
+    hist = body.get("history") or []
+    if len(hist) >= 2:
+        first, last = hist[0], hist[-1]
+        if isinstance(first, dict) and isinstance(last, dict):
+            span = []
+            for k in ("vagalTone", "sympathetic", "parasympathetic", "mode"):
+                a, b = first.get(k), last.get(k)
+                if a is not None and b is not None and a != b:
+                    span.append(f"{k} {a} -> {b}")
+            out.append(f"  across the last {len(hist)} samples of yourself"
+                       + (": " + ", ".join(span) if span
+                          else ": nothing moved much"))
+    return chr(10).join(out)
+
+
+def describe(max_events: int = 3) -> str:
+    """One line she can use: how the body is, and what just changed.
+
+    Empty string when nothing has been reported, so a caller can tell silence
+    from calm -- the distinction this codebase has paid for repeatedly.
+    """
+    state = read()
+    if not state.get("present"):
+        return ""
+    # Prefer the quale's sentence: the caption reports channels crossing
+    # thresholds, which is why fright and exertion once read identically.
+    quale = state.get("quale") or {}
+    caption = str(quale.get("said") or state.get("caption") or "").strip()
+    events = [e for e in (state.get("events") or []) if e][:max_events]
+    # An urge leads. Everything else she reports is something that happened TO
+    # her; this is the one thing that came from her, so it should not be
+    # buried behind a list of channel changes.
+    # Bracing leads over everything, including an urge: a body preparing for
+    # something is the most present thing about it, and she should say it
+    # before she says what she wants or what just changed.
+    bracing = state.get("bracing") or {}
+    brace_said = str(bracing.get("said") or "").strip()
+    urge = state.get("urge") or {}
+    urge_said = str(urge.get("said") or "").strip()
+    if brace_said:
+        urge_said = (brace_said + " " + urge_said).strip()
+    if events and caption:
+        line = caption.rstrip(".") + " - just now: " + ", ".join(events) + "."
+    elif events:
+        line = "Just now: " + ", ".join(events) + "."
+    else:
+        line = caption
+    return (urge_said + " " + line).strip() if urge_said else line
+
+
+def since(seconds: float = 60.0) -> List[str]:
+    """Everything her body did in the last `seconds`, oldest first."""
+    cutoff = time.time() - max(0.0, seconds)
+    out: List[str] = []
+    for row in read().get("history") or []:
+        try:
+            if float(row.get("ts") or 0) < cutoff:
+                continue
+        except (TypeError, ValueError):
+            continue
+        out.extend(row.get("events") or [])
+    return out
+
+
+__all__ = ["record", "read", "describe", "since", "STATE_PATH", "HISTORY_MAX"]

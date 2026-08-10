@@ -1,0 +1,221 @@
+/**
+ * astra_vessel_queue.mjs — thin action sequencer for the vessel.
+ *
+ * Ops (any of):
+ *   { op: "pose", id: "wave", hold?: seconds }
+ *   { op: "say", text: "..." }
+ *   { op: "goTo", x, z }
+ *   { op: "wait", sec: 0.4 }
+ *   { op: "interact", kind: "fist_bump"|"high_five"|"wave"|"bow", hold?: number }
+ *   { op: "clearPose" }  — hand body back to mood
+ *
+ * The queue owns *when* things start; the VRM driver / face / loco own *how*.
+ * Pose transitions use astra_vrm_pose_paths (multi-stage). Speech uses AstraFace.say.
+ */
+
+const INTERACT_POSES = {
+  fist_bump: "fistBump",
+  fistBump: "fistBump",
+  high_five: "highFive",
+  highFive: "highFive",
+  wave: "wave",
+  bow: "bow",
+  nod: "nod",
+  offer: "offer",
+  celebrate: "celebrate",
+};
+
+let _idSeq = 1;
+function nextId() {
+  return "vq" + (_idSeq++);
+}
+
+export class ActionQueue {
+  constructor() {
+    /** @type {object[]} */
+    this.q = [];
+    /** @type {object|null} */
+    this.current = null;
+    this.lastSpeech = null;
+    this.lastInteract = null;
+    this._holdLeft = 0;
+    this._waitLeft = 0;
+    this._contactFired = false;
+    this._startedAt = 0;
+  }
+
+  get length() {
+    return this.q.length + (this.current ? 1 : 0);
+  }
+
+  peek() {
+    return this.current || this.q[0] || null;
+  }
+
+  clear() {
+    this.q.length = 0;
+    this.current = null;
+    this._holdLeft = 0;
+    this._waitLeft = 0;
+    this._contactFired = false;
+  }
+
+  /**
+   * Enqueue one op or an array. Caps soft intents so spam cannot pile up.
+   * @param {object|object[]} ops
+   * @param {{ max?: number }} opts
+   */
+  enqueue(ops, opts = {}) {
+    const max = opts.max != null ? opts.max : 8;
+    const list = Array.isArray(ops) ? ops : [ops];
+    for (const raw of list) {
+      if (!raw || !raw.op) continue;
+      const item = { id: raw.id || nextId(), ...raw };
+      this.q.push(item);
+    }
+    while (this.q.length > max) this.q.shift();
+  }
+
+  /**
+   * Convenience: build a social contact chain.
+   * @param {"fist_bump"|"high_five"|"wave"|"bow"} kind
+   */
+  enqueueInteract(kind) {
+    const pose = INTERACT_POSES[kind] || INTERACT_POSES.fist_bump;
+    this.enqueue([
+      { op: "interact", kind, pose, hold: kind === "fist_bump" || kind === "high_five" ? 0.85 : 1.1 },
+      { op: "wait", sec: 0.15 },
+      { op: "clearPose" },
+    ]);
+  }
+
+  /**
+   * Advance the queue one frame.
+   * @param {number} dt
+   * @param {object} api
+   *   setPose(id|null), say(text), goTo(x,z),
+   *   isPoseSettled():boolean, isSpeaking():boolean, locoIdle():boolean,
+   *   springImpulse(amount), onInteractContact(kind), lookAtViewer()
+   */
+  update(dt, api) {
+    if (!this.current) {
+      if (!this.q.length) return;
+      this._start(this.q.shift(), api);
+    }
+    if (!this.current) return;
+
+    const cur = this.current;
+    const op = cur.op;
+
+    if (op === "wait") {
+      this._waitLeft -= dt;
+      if (this._waitLeft <= 0) this._finish();
+      return;
+    }
+
+    if (op === "say") {
+      // Grace: plan may not mark isSpeaking until the first face tick.
+      const minHold = 0.12;
+      const age = (performance.now() - this._startedAt) / 1000;
+      if (age < minHold) return;
+      if (!api.isSpeaking || !api.isSpeaking()) this._finish();
+      return;
+    }
+
+    if (op === "goTo") {
+      if (api.locoIdle && api.locoIdle()) this._finish();
+      // Safety: abandon after 12 s
+      if (performance.now() - this._startedAt > 12000) this._finish();
+      return;
+    }
+
+    if (op === "pose" || op === "interact" || op === "clearPose") {
+      if (op === "clearPose") {
+        this._finish();
+        return;
+      }
+      const settled = !api.isPoseSettled || api.isPoseSettled();
+      if (settled && !this._contactFired && op === "interact") {
+        this._contactFired = true;
+        if (api.springImpulse) api.springImpulse(0.14);
+        if (api.onInteractContact) api.onInteractContact(cur.kind || cur.pose || "interact");
+        this.lastInteract = { kind: cur.kind || cur.pose, at: performance.now() };
+      }
+      if (settled) {
+        this._holdLeft -= dt;
+        if (this._holdLeft <= 0) this._finish();
+      }
+      // Safety timeout
+      if (performance.now() - this._startedAt > 8000) this._finish();
+      return;
+    }
+
+    // Unknown op — drop
+    this._finish();
+  }
+
+  _start(item, api) {
+    this.current = item;
+    this._startedAt = performance.now();
+    this._contactFired = false;
+    this._holdLeft = item.hold != null ? item.hold : 0.6;
+    this._waitLeft = item.sec != null ? item.sec : 0.3;
+
+    const op = item.op;
+    if (op === "pose") {
+      if (api.setPose) api.setPose(item.id || item.pose || null);
+      if (api.lookAtViewer) api.lookAtViewer(1.4);
+      return;
+    }
+    if (op === "interact") {
+      const pose = item.pose || INTERACT_POSES[item.kind] || "fistBump";
+      if (api.setPose) api.setPose(pose);
+      if (api.lookAtViewer) api.lookAtViewer(2.0);
+      return;
+    }
+    if (op === "say") {
+      const text = item.text || "";
+      // Mouth only when lipsync is true or omitted (true). Explicit false = no mouth.
+      const doMouth = item.lipsync !== false;
+      this.lastSpeech = text;
+      if (doMouth && api.say) api.say(text);
+      if (doMouth && api.setPose) api.setPose("speak");
+      if (api.lookAtViewer) api.lookAtViewer(doMouth ? 2.5 : 1.2);
+      // Non-mouth say finishes immediately (no isSpeaking wait).
+      if (!doMouth) {
+        this.current = null;
+      }
+      return;
+    }
+    if (op === "goTo") {
+      if (api.goTo) api.goTo(item.x || 0, item.z || 0);
+      return;
+    }
+    if (op === "wait") {
+      return;
+    }
+    if (op === "clearPose") {
+      if (api.setPose) api.setPose(null);
+      return;
+    }
+  }
+
+  _finish() {
+    this.current = null;
+    this._holdLeft = 0;
+    this._waitLeft = 0;
+    this._contactFired = false;
+  }
+
+  debug() {
+    return {
+      len: this.length,
+      current: this.current ? { op: this.current.op, id: this.current.id, kind: this.current.kind || this.current.pose || this.current.id } : null,
+      queued: this.q.slice(0, 5).map((o) => o.op + (o.id || o.kind || o.pose ? ":" + (o.id || o.kind || o.pose) : "")),
+      lastSpeech: this.lastSpeech ? String(this.lastSpeech).slice(0, 48) : null,
+      lastInteract: this.lastInteract,
+    };
+  }
+}
+
+export { INTERACT_POSES };

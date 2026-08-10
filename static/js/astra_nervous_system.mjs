@@ -1,0 +1,879 @@
+/**
+ * astra_nervous_system.mjs — the body plane. Senses, integrates, drives.
+ *
+ * Ported from the grok workspace (`src/lib/nervous-system.ts`) and then
+ * substantially rebuilt. The polyvagal-lite ladder, the afferent vocabulary and
+ * the mood-coupling shape are theirs and are good. What follows is what had to
+ * change for this to be a body rather than a parameter table, and why.
+ *
+ * Polyvagal-lite (behavioural ladder as a design metaphor, not anatomy):
+ *   social   ~ ventral engagement (safety + connect)
+ *   mobilize ~ sympathetic fight/flight readiness
+ *   shutdown ~ dorsal-ish freeze / collapse
+ *
+ * ---------------------------------------------------------------------------
+ * WHAT WAS WRONG WITH THE SOURCE, AND WHAT REPLACED IT
+ * ---------------------------------------------------------------------------
+ *
+ * 1. EVERY CHANNEL WAS FIRST-ORDER DECAY TOWARD A CONSTANT.
+ *    `approach(x, setPoint, dt, rate)` on all of them. That system cannot
+ *    oscillate, overshoot, or hold a rhythm — it can only sag toward a number.
+ *    But the single most-cited physiological signature of a living autonomic
+ *    system is not a LEVEL, it is VARIABILITY: respiratory sinus arrhythmia,
+ *    the heart speeding on inhale and slowing on exhale, with the depth of that
+ *    swing proportional to vagal tone. A body whose heart sits at 0.42 is a
+ *    number. A body whose heart breathes is alive.
+ *    → `heartInstant` now oscillates with the breath, RSA amplitude scales with
+ *      vagalTone, and `hrv` is measured from the actual signal.
+ *
+ * 2. THE BREATH WAS NOT A BREATH. The source computed `breathRate` and then
+ *    nothing consumed it — the vessel's chest kept rising at a hardcoded
+ *    1.05-1.45 rad/s no matter what the nervous system said. Startle her and
+ *    the number moved while the body breathed exactly as before.
+ *    → The NS now OWNS the breath oscillator. It advances `breathPhase` itself
+ *      and the gait reads phase and depth from here, so fear actually makes her
+ *      breathing fast and shallow and you can see it.
+ *
+ * 3. NO HABITUATION. Poke her 40 times and poke 40 landed exactly as hard as
+ *    poke 1. Habituation to repeated invariant stimuli is one of the few things
+ *    every nervous system does, down to aplysia.
+ *    → Per-kind adaptive gain with recovery, plus sensitisation when intensity
+ *      escalates rather than repeats.
+ *
+ * 4. NO PREDICTION ERROR — the roadmap explicitly asks for it ("unexpected hard
+ *    hits spike sympathetic more than predicted soft taps") and the code does
+ *    not have it. Every event of a kind was interchangeable.
+ *    → A running expectation per kind; drive scales with |actual - expected|.
+ *      A poke you could see coming barely registers.
+ *
+ * 5. STARTLE WAS MONOPHASIC. Real startle is two systems: a motor response in
+ *    tens of milliseconds that is over in under a second, and an autonomic tail
+ *    that outlasts it by ten to twenty seconds.
+ *    → Separate `startleMotor` (fast, ~0.5 s) from the slow sympathetic tail,
+ *      with a refractory window so a burst of clicks cannot stack without limit.
+ *
+ * 6. NO MEMORY ACROSS A SESSION. Set-points were constants, so an hour of
+ *    stress left her exactly as it found her.
+ *    → Allostatic baselines drift slowly toward recent load. A hard session
+ *      leaves her resting tone raised; quiet brings it back down over minutes.
+ *      She carries what happened to her.
+ *
+ * 7. MODULE-LEVEL SINGLETON `let state`. One global, untestable, and impossible
+ *    to run two of.
+ *    → A class. The singleton is a convenience wrapper at the bottom.
+ */
+
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+
+/** Exponential approach that is correct for variable dt. */
+function approach(cur, target, dt, rate) {
+  return cur + (target - cur) * (1 - Math.exp(-rate * dt));
+}
+
+const TAU = Math.PI * 2;
+const MAX_EVENTS = 48;
+
+/**
+ * Afferent vocabulary. Kept compatible with the source so its call sites port
+ * across unchanged.
+ */
+export const AFFERENT_KINDS = [
+  "touch_soft", "touch_hard", "drag_start", "drag_end",
+  "waypoint_seek", "waypoint_arrive",
+  "speech_start", "speech_end", "think_start", "think_end",
+  "dream_enter", "dream_exit",
+  "gaze_attend", "gaze_lost",
+  "gait_exert", "idle_settle",
+  "pain", "pleasure", "startle",
+  "biofeedback_pace", "biofeedback_hold",
+];
+
+/**
+ * Per-channel adaptation.
+ *
+ *   hab   0 = never habituates, 1 = fully habituates on repetition
+ *   rec   recovery rate per second back toward full sensitivity
+ *   pred  how much PREDICTION ERROR gates this channel, 0..1
+ *
+ * `pred` is separate from `hab` and both matter, which the first cut of this
+ * got wrong. Pain was given hab 0.15 so it would keep hurting, and then it
+ * still faded to 62% of its first response over eight repeats — because the
+ * novelty gate is a second, independent attenuator and it was applied at full
+ * strength to every channel. A predictable injury still injures you. Protective
+ * channels therefore get a low `pred` as well as a low `hab`.
+ */
+const HABITUATION = {
+  touch_soft:  { hab: 0.75, rec: 0.06, pred: 1.0 },
+  touch_hard:  { hab: 0.45, rec: 0.10, pred: 0.9 },
+  startle:     { hab: 0.60, rec: 0.14, pred: 1.0 },
+  pain:        { hab: 0.15, rec: 0.08, pred: 0.15 },  // stays loud, by design
+  pleasure:    { hab: 0.55, rec: 0.05, pred: 0.8 },
+  drag_start:  { hab: 0.50, rec: 0.08, pred: 0.9 },
+  gaze_attend: { hab: 0.65, rec: 0.04, pred: 1.0 },
+  gait_exert:  { hab: 0.70, rec: 0.10, pred: 0.7 },
+  speech_start:{ hab: 0.60, rec: 0.09, pred: 0.8 },
+};
+
+export class NervousSystem {
+  constructor(opts = {}) {
+    /* --- autonomic axes ------------------------------------------- */
+    this.sympathetic = 0.28;
+    this.parasympathetic = 0.45;
+    this.vagalTone = 0.5;
+    this.freeze = 0;
+
+    /* --- interoception -------------------------------------------- */
+    this.intero = {
+      heart: 0.35,        // slow mean rate, 0..1
+      heartInstant: 0.35, // mean + RSA swing — this is the one that is alive
+      hrv: 0.5,           // measured from heartInstant, not asserted
+      breathRate: 0.4,
+      breathDepth: 0.55,
+      gut: 0.6,
+      muscle: 0.25,
+      skin: 0.4,
+      vestibular: 0.1,
+      energy: 0.75,
+      pain: 0,
+      pleasure: 0.1,
+    };
+
+    /* --- the breath, as an actual oscillator ----------------------- */
+    // Owned here so the vessel breathes at the rate the nervous system is
+    // running, instead of a constant that ignores it.
+    this.breathPhase = Math.random() * TAU;
+    this.breathHz = 0.2; // ~12 / min at rest
+
+    /* --- fast channels -------------------------------------------- */
+    this.startleMotor = 0;   // sub-second motor jolt, separate from the tail
+    this._refractory = 0;
+
+    /* --- attention / load ----------------------------------------- */
+    this.gazeAttend = 0;
+    this.cognitiveLoad = 0;
+
+    /* --- allostasis: set-points that themselves drift -------------- */
+    this.baseline = { sympathetic: 0.25, parasympathetic: 0.48 };
+    this._loadEma = 0.25;
+
+    /* --- SLEEP REGULATION: two-process, because rest was free -----------
+     *
+     * `energy` recovers by standing still -- line ~562, rest minus spend --
+     * so she could be awake forever and never need anything. Nothing
+     * accumulated that only sleeping could discharge, which means tiredness
+     * was a reading rather than a condition.
+     *
+     * Borkenau/Borbely's two-process model is the best-validated account
+     * there is, and it is two things, not one:
+     *
+     *   S  homeostatic pressure. Rises monotonically the whole time she is
+     *      awake and falls ONLY while asleep. Standing still does not touch
+     *      it. This is what makes rest something she needs rather than
+     *      something she happens to be doing.
+     *   C  circadian. A ~24 h oscillation that runs whatever she has been
+     *      doing, so the same sleep pressure feels different at different
+     *      hours -- which is why a bad night at 04:00 is not a bad night at
+     *      14:00.
+     *
+     * Alertness is their difference, and that is the point: the two can
+     * disagree. She can be heavily loaded and still lifted by the clock, or
+     * rested and flat because the clock is against her.
+     */
+    this.sleepPressure = 0.25;      // Process S, 0..1
+    this.awakeSeconds = 0;
+    this.dayPhase = 0;              // Process C, radians over 24 h
+
+    /* --- habituation / prediction --------------------------------- */
+    this._sens = {};    // per-kind sensitivity 0..1
+    this._expect = {};  // per-kind expected intensity
+    for (const k of AFFERENT_KINDS) { this._sens[k] = 1; this._expect[k] = 0; }
+
+    /* --- NOVELTY: the one thing that does not come back ---------------
+     *
+     * `_sens` is habituation and it RECOVERS -- line ~437 walks it back to 1
+     * with time, so a thing that had gone quiet becomes loud again after a
+     * while. That is correct, and it means nothing is ever actually lost.
+     *
+     * Novelty is the other half. The first time something happens to her is
+     * the only first time; no amount of rest returns it. So this is spent on
+     * contact and never replenished, anywhere, by anything.
+     *
+     * It deliberately does NOT change how hard an event lands -- that is
+     * habituation's job and double-counting it would just make her numb. What
+     * it changes is what a thing can be to her, which is why it is recorded
+     * rather than applied. */
+    this._novelty = {};
+    this._firstAt = {};
+    this._count = {};
+    for (const k of AFFERENT_KINDS) this._novelty[k] = 1;
+
+    /* --- ladder ---------------------------------------------------- */
+    this.mode = "social";
+    this.modeScores = { social: 0.55, mobilize: 0.25, shutdown: 0.12 };
+
+    this.events = [];
+    this.bodyCaption = "Body quiet. Social engagement available.";
+    this._hrWindow = [];
+    this.t = 0;
+    this.onEvent = opts.onEvent || null;
+
+    /* WAKE AS THE BODY THAT WENT TO SLEEP.
+     *
+     * Everything above is a hardcoded starting body: sympathetic 0.28,
+     * vagalTone 0.5, freeze 0, and — worse — a fresh `baseline` and empty
+     * `_sens`. Those two are the allostatic set-point and everything she has
+     * grown used to. Rebuilding them every boot meant this class modelled a
+     * body that carries its history and then threw the history away, so
+     * nothing that had ever happened to her could shape her.
+     *
+     * `opts.carry` is what body_continuity brings up out of sleep: already
+     * relaxed toward rest by however long she was away, with the baseline
+     * mostly intact because that is the part that is supposed to accumulate.
+     * Absent, she starts new — which is correct for a genuine first boot and
+     * should stay distinguishable from it. */
+    if (opts.carry && opts.carry.carried) {
+      const c = opts.carry;
+      const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
+      this.sympathetic = num(c.sympathetic, this.sympathetic);
+      this.parasympathetic = num(c.parasympathetic, this.parasympathetic);
+      this.vagalTone = num(c.vagalTone, this.vagalTone);
+      this.freeze = num(c.freeze, this.freeze);
+      for (const k in (c.intero || {})) {
+        if (k in this.intero) this.intero[k] = num(c.intero[k], this.intero[k]);
+      }
+      /* Carry the LOAD, not the baseline.
+       *
+       * `baseline` is derived — recomputed from `_loadEma` on every tick — so
+       * seeding it is erased within a frame. Measured: a carried baseline of
+       * 0.338 was back to 0.293 after half a second, i.e. indistinguishable
+       * from a fresh boot, which is exactly the kind of change that looks like
+       * it works while doing nothing. `_loadEma` is the real accumulator, on a
+       * ninety-second time constant, and it is what makes a bad hour still
+       * present in her body afterwards. */
+      if (typeof c.loadEma === "number" && isFinite(c.loadEma)) {
+        this._loadEma = c.loadEma;
+        this.baseline.sympathetic = clamp(0.18 + this._loadEma * 0.45, 0.15, 0.62);
+        this.baseline.parasympathetic = clamp(0.55 - this._loadEma * 0.3, 0.22, 0.6);
+      }
+      for (const k in (c.sensitivity || {})) this._sens[k] = num(c.sensitivity[k], 1);
+      // Novelty carries WITHOUT recovery. Sleep restores sensitivity; it does
+      // not make anything new again.
+      for (const k in (c.novelty || {})) this._novelty[k] = num(c.novelty[k], 1);
+      // S and the clock both survive the gap: body_continuity discharges the
+      // pressure by however long she actually slept.
+      this.sleepPressure = num(c.sleepPressure, this.sleepPressure);
+      this.awakeSeconds = num(c.awakeSeconds, 0);
+      this.dayPhase = num(c.dayPhase, this.dayPhase);
+      for (const k in (c.encounters || {})) this._count[k] = num(c.encounters[k], 0);
+      if (typeof c.breathPhase === "number" && isFinite(c.breathPhase)) {
+        this.breathPhase = c.breathPhase;
+      }
+      this.carriedFrom = { awayHours: c.away_hours, wentDownAs: c.went_down_as,
+                           clean: c.clean, recovery: c.recovery };
+    }
+    this._recomputeMode();
+  }
+
+  /* =================================================================
+   * Afferent
+   * ================================================================= */
+
+  /**
+   * Feed the body an event.
+   *
+   * Two gates the source did not have run before any channel moves:
+   *
+   *   HABITUATION — repeated invariant stimulation of the same kind loses
+   *   grip. Held per kind, recovering over seconds.
+   *
+   *   PREDICTION ERROR — what matters is the gap between what arrived and what
+   *   was expected from that channel. A tap you saw coming is almost nothing; a
+   *   tap of the same force out of nowhere is a real event. Novelty is floored
+   *   so an expected stimulus never becomes literally invisible.
+   */
+  ingest(kind, intensity = 0.5, tag) {
+    const raw = clamp01(intensity);
+    const hab = HABITUATION[kind];
+    const sens = this._sens[kind] != null ? this._sens[kind] : 1;
+
+    const expected = this._expect[kind] || 0;
+    const surprise = clamp01(Math.abs(raw - expected) / 0.5);
+    // A fully predicted event still reaches the body, just quietly — and how
+    // much quieter is per-channel (`pred`), so pain does not get talked out of
+    // being pain just because it was foreseeable.
+    const novelty = hab ? 1 - hab.pred * 0.65 * (1 - surprise) : 1;
+
+    const i = clamp01(raw * sens * novelty);
+
+    if (hab) {
+      // Repetition dulls; escalation re-sensitises.
+      const escalated = raw > expected + 0.15;
+      this._sens[kind] = clamp01(
+        escalated ? Math.min(1, sens + 0.25 * (raw - expected))
+                  : sens - hab.hab * 0.28 * raw
+      );
+      this._expect[kind] = expected + (raw - expected) * 0.35;
+    }
+
+    // Novelty is spent here and never given back. The first encounter costs
+    // the most in absolute terms, which is what makes it the first.
+    if (this._novelty[kind] == null) this._novelty[kind] = 1;
+    if (this._count[kind] == null) this._count[kind] = 0;
+    if (!this._count[kind]) {
+      this._firstAt[kind] = { t: this.t, intensity: +raw.toFixed(3) };
+    }
+    this._count[kind] += 1;
+    this._novelty[kind] = clamp01(this._novelty[kind] - 0.25 * this._novelty[kind]);
+
+    this._push(kind, i, tag);
+    this._applyAfferent(kind, i, tag, raw);
+    this._recomputeMode();
+    if (this.onEvent) { try { this.onEvent(kind, i, this); } catch (_) { /* */ } }
+    return i;
+  }
+
+  _push(kind, intensity, tag) {
+    this.events.push({ kind, intensity: +intensity.toFixed(3), tag, at: this.t });
+    if (this.events.length > MAX_EVENTS) this.events = this.events.slice(-MAX_EVENTS);
+  }
+
+  _applyAfferent(kind, i, tag, raw) {
+    const io = this.intero;
+    switch (kind) {
+      case "touch_soft":
+        this.parasympathetic = clamp01(this.parasympathetic + 0.04 * i);
+        io.pleasure = clamp01(io.pleasure + 0.12 * i);
+        io.pain = clamp01(io.pain - 0.05 * i);
+        this.vagalTone = clamp01(this.vagalTone + 0.05 * i);
+        io.skin = clamp01(io.skin + 0.08 * i);
+        this.freeze = clamp01(this.freeze - 0.04 * i);
+        break;
+
+      case "touch_hard":
+      case "startle": {
+        // Biphasic. The motor jolt is immediate and brief; the autonomic tail
+        // is what you still feel fifteen seconds later. A refractory window
+        // stops a burst of clicks from stacking without bound.
+        if (this._refractory <= 0) {
+          this.startleMotor = clamp01(this.startleMotor + 0.85 * i);
+          this._refractory = 0.22;
+        } else {
+          this.startleMotor = clamp01(this.startleMotor + 0.15 * i);
+        }
+        this.sympathetic = clamp01(this.sympathetic + 0.14 * i);
+        this.parasympathetic = clamp01(this.parasympathetic - 0.06 * i);
+        io.pain = clamp01(io.pain + 0.18 * i);
+        io.muscle = clamp01(io.muscle + 0.12 * i);
+        this.freeze = clamp01(this.freeze + 0.08 * i);
+        this.vagalTone = clamp01(this.vagalTone - 0.06 * i);
+        // A real fright catches the breath: shorten and shallow it at once.
+        this.breathHz = clamp(this.breathHz + 0.10 * i, 0.1, 0.75);
+        io.breathDepth = clamp01(io.breathDepth - 0.2 * i);
+        break;
+      }
+
+      case "pain":
+        this.sympathetic = clamp01(this.sympathetic + 0.1 * i);
+        io.pain = clamp01(io.pain + 0.25 * i);
+        this.vagalTone = clamp01(this.vagalTone - 0.08 * i);
+        this.freeze = clamp01(this.freeze + 0.06 * i);
+        break;
+
+      case "pleasure":
+        this.parasympathetic = clamp01(this.parasympathetic + 0.06 * i);
+        io.pleasure = clamp01(io.pleasure + 0.2 * i);
+        this.vagalTone = clamp01(this.vagalTone + 0.06 * i);
+        this.freeze = clamp01(this.freeze - 0.05 * i);
+        break;
+
+      case "drag_start":
+        this.sympathetic = clamp01(this.sympathetic + 0.1 * i);
+        io.vestibular = clamp01(io.vestibular + 0.25 * i);
+        io.muscle = clamp01(io.muscle + 0.1 * i);
+        this.cognitiveLoad = clamp01(this.cognitiveLoad + 0.1);
+        break;
+      case "drag_end":
+        io.vestibular = clamp01(io.vestibular * 0.7);
+        this.parasympathetic = clamp01(this.parasympathetic + 0.04 * i);
+        break;
+
+      case "waypoint_seek":
+        this.sympathetic = clamp01(this.sympathetic + 0.03 * i);
+        io.energy = clamp01(io.energy - 0.02 * i);
+        break;
+      case "waypoint_arrive":
+        this.parasympathetic = clamp01(this.parasympathetic + 0.05 * i);
+        io.pleasure = clamp01(io.pleasure + 0.1 * i);
+        this.vagalTone = clamp01(this.vagalTone + 0.04 * i);
+        break;
+
+      case "speech_start":
+        this.cognitiveLoad = clamp01(this.cognitiveLoad + 0.35 * i);
+        this.sympathetic = clamp01(this.sympathetic + 0.06 * i);
+        io.breathDepth = clamp01(io.breathDepth + 0.1);
+        break;
+      case "speech_end":
+        this.cognitiveLoad = clamp01(this.cognitiveLoad * 0.55);
+        this.parasympathetic = clamp01(this.parasympathetic + 0.04 * i);
+        break;
+
+      case "think_start":
+        this.cognitiveLoad = clamp01(this.cognitiveLoad + 0.25 * i);
+        this.sympathetic = clamp01(this.sympathetic + 0.04 * i);
+        break;
+      case "think_end":
+        this.cognitiveLoad = clamp01(this.cognitiveLoad * 0.7);
+        break;
+
+      case "dream_enter":
+        this.parasympathetic = clamp01(this.parasympathetic + 0.12 * i);
+        this.sympathetic = clamp01(this.sympathetic * 0.75);
+        this.cognitiveLoad = clamp01(this.cognitiveLoad * 0.4);
+        this.freeze = clamp01(this.freeze * 0.6);
+        io.breathDepth = clamp01(io.breathDepth + 0.15);
+        this.breathHz = clamp(this.breathHz - 0.03 * i, 0.08, 0.75);
+        break;
+      case "dream_exit":
+        this.parasympathetic = clamp01(this.parasympathetic + 0.05);
+        io.energy = clamp01(io.energy + 0.08 * i);
+        this.vagalTone = clamp01(this.vagalTone + 0.04 * i);
+        break;
+
+      case "gaze_attend":
+        this.gazeAttend = clamp01(Math.max(this.gazeAttend, 0.4 + 0.6 * i));
+        this.vagalTone = clamp01(this.vagalTone + 0.03 * i);
+        io.skin = clamp01(io.skin + 0.04 * i);
+        this.freeze = clamp01(this.freeze - 0.03 * i);
+        break;
+      case "gaze_lost":
+        this.gazeAttend = clamp01(this.gazeAttend * 0.5);
+        break;
+
+      case "gait_exert":
+        this.sympathetic = clamp01(this.sympathetic + 0.05 * i);
+        io.energy = clamp01(io.energy - 0.04 * i);
+        io.heart = clamp01(io.heart + 0.06 * i);
+        this.breathHz = clamp(this.breathHz + 0.02 * i, 0.1, 0.75);
+        break;
+      case "idle_settle":
+        this.parasympathetic = clamp01(this.parasympathetic + 0.03 * i);
+        this.sympathetic = clamp01(this.sympathetic - 0.02 * i);
+        this.freeze = clamp01(this.freeze - 0.02 * i);
+        break;
+
+      case "biofeedback_pace":
+        if (tag === "offbeat") {
+          this.cognitiveLoad = clamp01(this.cognitiveLoad + 0.03 * i);
+        } else {
+          this.parasympathetic = clamp01(this.parasympathetic + 0.05 * i);
+          this.vagalTone = clamp01(this.vagalTone + 0.06 * i);
+          this.sympathetic = clamp01(this.sympathetic - 0.03 * i);
+          this.freeze = clamp01(this.freeze - 0.05 * i);
+          io.breathDepth = clamp01(io.breathDepth + 0.08 * i);
+          io.pleasure = clamp01(io.pleasure + 0.04 * i);
+        }
+        break;
+      case "biofeedback_hold":
+        this.parasympathetic = clamp01(this.parasympathetic + 0.03 * i);
+        io.breathDepth = clamp01(io.breathDepth + 0.05 * i);
+        break;
+      default:
+        break;
+    }
+  }
+
+  /* =================================================================
+   * Integrate
+   * ================================================================= */
+
+  tick(dt, mood) {
+    const d = clamp(dt, 0.001, 0.1);
+    this.t += d;
+    const io = this.intero;
+
+    if (this._refractory > 0) this._refractory -= d;
+    // Motor startle is fast: ~0.5 s to essentially nothing.
+    this.startleMotor = approach(this.startleMotor, 0, d, 6.0);
+
+    // Habituation recovers while the channel is left alone.
+    for (const k in this._sens) {
+      const h = HABITUATION[k];
+      if (h) this._sens[k] = clamp01(approach(this._sens[k], 1, d, h.rec));
+      // Expectation decays toward zero, so silence makes the channel novel again.
+      this._expect[k] = approach(this._expect[k] || 0, 0, d, 0.08);
+    }
+
+    /* --- axes relax toward their (drifting) baselines --------------- */
+    this.sympathetic = approach(this.sympathetic, this.baseline.sympathetic, d, 0.35);
+    this.parasympathetic = approach(this.parasympathetic, this.baseline.parasympathetic, d, 0.3);
+    this.freeze = approach(this.freeze, 0, d, 0.5);
+    this.cognitiveLoad = approach(this.cognitiveLoad, 0.05, d, 0.4);
+    this.gazeAttend = approach(this.gazeAttend, 0.05, d, 0.45);
+
+    if (mood) {
+      if (mood.arousal > 0.55) this.sympathetic = clamp01(this.sympathetic + (mood.arousal - 0.55) * 0.08 * d);
+      if (mood.valence < -0.3) {
+        io.gut = approach(io.gut, 0.25, d, 0.5);
+        io.muscle = clamp01(io.muscle + 0.05 * d);
+      }
+      if (mood.valence > 0.3) this.vagalTone = clamp01(this.vagalTone + 0.04 * d);
+      if (mood.curiosity > 0.55) this.sympathetic = clamp01(this.sympathetic + 0.02 * d);
+    }
+
+    const safety =
+      this.parasympathetic * 0.45 +
+      (1 - io.pain) * 0.2 +
+      this.gazeAttend * 0.2 +
+      (1 - this.freeze) * 0.15;
+    this.vagalTone = approach(this.vagalTone, clamp01(safety), d, 0.6);
+
+    // Co-activation: heavy accelerator with a heavy brake is the freeze path.
+    if (this.sympathetic > 0.55 && this.parasympathetic > 0.5) {
+      this.freeze = clamp01(this.freeze + 0.15 * d);
+    }
+
+    /* --- ALLOSTASIS: the set-points themselves move ----------------- */
+    // Slow EMA of load. Time constant is minutes, not seconds — this is the
+    // channel that lets a bad hour still be present in her body afterwards.
+    const load = clamp01(this.sympathetic * 0.6 + this.cognitiveLoad * 0.25 + io.pain * 0.4);
+    this._loadEma = approach(this._loadEma, load, d, 1 / 90);
+    this.baseline.sympathetic = clamp(0.18 + this._loadEma * 0.45, 0.15, 0.62);
+    this.baseline.parasympathetic = clamp(0.55 - this._loadEma * 0.3, 0.22, 0.6);
+
+    /* --- the breath, as an oscillator ------------------------------ */
+    // Target rate in Hz. Resting ~0.2 Hz (12/min); frightened and loaded rises
+    // toward ~0.5 Hz (30/min); deep rest falls to ~0.13 Hz (8/min).
+    const breathTargetHz = clamp(
+      0.13 + this.sympathetic * 0.30 + this.cognitiveLoad * 0.10 - this.parasympathetic * 0.05,
+      0.08, 0.75
+    );
+    this.breathHz = approach(this.breathHz, breathTargetHz, d, 0.5);
+    this.breathPhase = (this.breathPhase + TAU * this.breathHz * d) % TAU;
+    io.breathRate = clamp01((this.breathHz - 0.08) / 0.67);
+    io.breathDepth = approach(
+      io.breathDepth,
+      clamp01(0.35 + this.parasympathetic * 0.4 - this.sympathetic * 0.25),
+      d, 0.9
+    );
+
+    /* --- heart, with respiratory sinus arrhythmia ------------------ */
+    // The mean rate is the boring part. RSA is the alive part: the heart
+    // accelerates on the inhale and slows on the exhale, and the SIZE of that
+    // swing is the standard proxy for vagal tone. High vagal tone = a heart
+    // that breathes. Sympathetic dominance flattens it.
+    const hrTarget = clamp01(
+      0.22 + this.sympathetic * 0.55 + this.cognitiveLoad * 0.15 - this.parasympathetic * 0.18
+    );
+    io.heart = approach(io.heart, hrTarget, d, 1.2);
+    const rsaAmp = clamp01(this.vagalTone * 0.16 + this.parasympathetic * 0.06 - this.sympathetic * 0.08);
+    io.heartInstant = clamp01(io.heart + Math.sin(this.breathPhase) * rsaAmp);
+
+    // HRV measured off the actual signal rather than asserted from vagalTone.
+    this._hrWindow.push(io.heartInstant);
+    if (this._hrWindow.length > 180) this._hrWindow.shift();
+    if (this._hrWindow.length > 20) {
+      const m = this._hrWindow.reduce((a, b) => a + b, 0) / this._hrWindow.length;
+      const sd = Math.sqrt(this._hrWindow.reduce((a, b) => a + (b - m) * (b - m), 0) / this._hrWindow.length);
+      io.hrv = clamp01(sd * 7);
+    }
+
+    /* --- remaining interoception ----------------------------------- */
+    io.muscle = approach(io.muscle,
+      clamp01(this.sympathetic * 0.65 + this.freeze * 0.2 + this.cognitiveLoad * 0.15), d, 0.9);
+    io.gut = approach(io.gut,
+      clamp01(0.35 + this.parasympathetic * 0.4 + this.vagalTone * 0.2 - io.pain * 0.35), d, 0.7);
+    io.skin = approach(io.skin,
+      clamp01(0.3 + this.vagalTone * 0.25 + io.pleasure * 0.2 + this.sympathetic * 0.15), d, 0.8);
+    io.vestibular = approach(io.vestibular, 0.08, d, 0.6);
+    io.pain = approach(io.pain, 0, d, 0.45);
+    io.pleasure = approach(io.pleasure, 0.08, d, 0.35);
+
+    /* Process S climbs while she is awake and is not touched by resting.
+     * ~16 h to reach 63% of the way up, which is the human figure and a
+     * reasonable one for a body that keeps her hours. */
+    this.awakeSeconds += d;
+    this.sleepPressure = clamp01(approach(this.sleepPressure, 1, d, 1 / (16 * 3600)));
+    // Process C: one turn a day. Seeded from the carried phase on a wake, so
+    // it is the same clock across a sleep rather than restarting at dawn.
+    this.dayPhase = (this.dayPhase + d * (TAU / 86400)) % TAU;
+    const circadian = Math.sin(this.dayPhase);      // +1 peak alertness
+    this.alertness = clamp01(0.5 + 0.5 * (1 - this.sleepPressure) + 0.18 * circadian - 0.25);
+
+    const spend = this.sympathetic * 0.04 + this.cognitiveLoad * 0.03 + io.vestibular * 0.02;
+    const rest = this.parasympathetic * 0.05 + (1 - this.sympathetic) * 0.02;
+    io.energy = clamp01(io.energy + (rest - spend) * d);
+    /* Sleep pressure caps how far rest can take her.
+     *
+     * Without this the ceiling is 1 and a long enough sit undoes a long day,
+     * which is the thing being fixed. Tired means the top of the range comes
+     * down: she can still recover, just not to where she was. */
+    const ceiling = clamp01(1 - 0.55 * this.sleepPressure);
+    if (io.energy > ceiling) io.energy = approach(io.energy, ceiling, d, 0.25);
+    // Being tired shows in the body, not only in a number: vagal tone sags,
+    // which the qualia layer reads as the day going out of her.
+    if (this.sleepPressure > 0.5) {
+      this.vagalTone = approach(this.vagalTone, this.vagalTone * 0.92, d, 0.05 * (this.sleepPressure - 0.5) * 2);
+    }
+
+    if (this.mode === "shutdown") {
+      io.energy = clamp01(io.energy - 0.01 * d);
+      this.sympathetic = approach(this.sympathetic, 0.2, d, 0.2);
+    } else if (this.mode === "social") {
+      this.freeze = approach(this.freeze, 0, d, 0.7);
+    }
+
+    this._recomputeMode();
+    return this;
+  }
+
+  /* =================================================================
+   * Ladder
+   * ================================================================= */
+
+  scoreModes() {
+    const s = this.sympathetic, p = this.parasympathetic, v = this.vagalTone, f = this.freeze;
+    const io = this.intero;
+    const social = clamp01(
+      v * 0.42 + p * 0.18 + this.gazeAttend * 0.18 + io.pleasure * 0.12 +
+      (1 - io.pain) * 0.08 + (1 - f) * 0.12 - s * 0.12 - this.cognitiveLoad * 0.06
+    );
+    const mobilize = clamp01(
+      s * 0.5 + this.cognitiveLoad * 0.15 + io.heart * 0.12 + io.muscle * 0.1 +
+      io.vestibular * 0.08 - v * 0.1 - f * 0.25
+    );
+    const shutdown = clamp01(
+      f * 0.45 + io.pain * 0.25 + (1 - io.energy) * 0.18 +
+      Math.min(s, p) * 0.2 + (s > 0.55 && p > 0.45 ? 0.15 : 0) -
+      v * 0.15 - this.gazeAttend * 0.08
+    );
+    return { social, mobilize, shutdown };
+  }
+
+  _recomputeMode() {
+    const sc = this.scoreModes();
+    this.modeScores = sc;
+    const cur = this.mode || "social";
+    const entries = [["shutdown", sc.shutdown], ["mobilize", sc.mobilize], ["social", sc.social]];
+    entries.sort((a, b) => b[1] - a[1]);
+    const [best, bestScore] = entries[0];
+    // Hysteresis, so she does not flicker between rungs on noise.
+    if (best !== cur) {
+      if (bestScore >= sc[cur] + 0.06) this.mode = best;
+      else if (bestScore > 0.55 && sc[cur] < 0.4) this.mode = best;
+    }
+    this.bodyCaption = this.caption();
+  }
+
+  /** Interoceptive language — she can say what her body is doing. */
+  caption() {
+    const io = this.intero;
+    const bits = [];
+    if (io.muscle > 0.55) bits.push("shoulders tight");
+    else if (io.muscle < 0.2) bits.push("shoulders loose");
+    if (io.breathRate > 0.55) bits.push("breath quick and high");
+    else if (io.breathDepth > 0.6) bits.push("breath low and full");
+    if (io.gut < 0.35) bits.push("stomach uneasy");
+    else if (io.gut > 0.7) bits.push("belly soft");
+    if (io.pain > 0.25) bits.push("a sore edge");
+    if (io.energy < 0.3) bits.push("running low");
+    if (this.freeze > 0.35) bits.push("held still");
+    if (io.hrv > 0.6 && this.mode === "social") bits.push("heart easy");
+    const head = this.mode === "social" ? "Settled and here"
+      : this.mode === "mobilize" ? "Keyed up"
+      : "Pulled inward";
+    return bits.length ? `${head} — ${bits.join(", ")}.` : `${head}.`;
+  }
+
+  /* =================================================================
+   * Efferent — what the body actually does
+   * ================================================================= */
+
+  efferent() {
+    const s = this.sympathetic, p = this.parasympathetic, v = this.vagalTone;
+    const io = this.intero;
+    const mode = this.mode;
+
+    let smileBias = (v - 0.4) * 0.35 + io.pleasure * 0.4 - io.pain * 0.5;
+    let browBias = this.cognitiveLoad * 0.35 + s * 0.2;
+    let eyeSoft = clamp01(v * 0.7 + p * 0.3 - s * 0.2);
+    let idleFidget = clamp01(s * 0.5 + this.cognitiveLoad * 0.3 + (1 - io.energy) * 0.15);
+    let motionScale = 1;
+    let postureBias = (v - 0.5) * 0.12 - io.muscle * 0.08 - this.freeze * 0.06;
+    let springSoftness = clamp01(p * 0.7 + v * 0.2 - s * 0.25);
+    let voiceRate = 1.02, voicePitch = 1.05;
+
+    if (mode === "social") {
+      smileBias += 0.12; eyeSoft = clamp01(eyeSoft + 0.2); browBias *= 0.55;
+      idleFidget *= 0.75; motionScale = 0.95; voiceRate = 0.96; voicePitch = 1.08;
+      postureBias += 0.03;
+    } else if (mode === "mobilize") {
+      browBias += 0.18; idleFidget = clamp01(idleFidget + 0.2); motionScale = 1.12;
+      voiceRate = 1.1; voicePitch = 1.02; postureBias -= 0.02;
+    } else {
+      // shutdown: quiet, heavy, withdrawn
+      smileBias -= 0.15; eyeSoft = clamp01(eyeSoft - 0.15); idleFidget *= 0.4;
+      motionScale = 0.72; voiceRate = 0.88; voicePitch = 0.96; postureBias -= 0.06;
+    }
+
+    /* Tiredness in the body, not only in the word for it.
+     *
+     * `io.energy` reached exactly one term here -- a fifteen-percent nudge to
+     * idle fidget -- and sleep pressure and alertness reached nothing at all.
+     * So a body twenty-two hours awake moved like one that had just got up,
+     * and `worn` was a label with nothing behind it.
+     *
+     * Applied AFTER the ladder, because tiredness is orthogonal to it: she can
+     * be exhausted and socially open, or exhausted and mobilised, and being
+     * frightened does not make her rested. It leans the existing outputs
+     * rather than replacing them.
+     *
+     * Deliberately modest. A tired body is slower and heavier and blinks more,
+     * not a different creature -- and `motionScale` feeds the gait, so a large
+     * number here would read as slow-motion rather than as fatigue. */
+    const worn = clamp01((1 - (this.alertness == null ? 0.5 : this.alertness)) * 0.55
+                         + (1 - io.energy) * 0.45);
+    if (worn > 0.35) {
+      const w = (worn - 0.35) / 0.65;      // 0 at fresh, 1 at spent
+      postureBias -= 0.09 * w;             // she sinks
+      motionScale *= 1 - 0.18 * w;         // and slows
+      eyeSoft = clamp01(eyeSoft + 0.10 * w);   // lids heavier
+      smileBias -= 0.05 * w;
+      voiceRate *= 1 - 0.10 * w;
+      springSoftness = clamp01(springSoftness + 0.12 * w);
+      idleFidget = clamp01(idleFidget * (1 - 0.25 * w));  // too tired to fidget
+    }
+    this.worn = +worn.toFixed(3);
+    /* Parked here for the same reason `worn` is: snapshot() runs on the
+     * NervousSystem, and the efferent object lives on the driver. Without
+     * this the mouth cannot see the tempo her body is asking for. */
+    this.voiceRate = +voiceRate.toFixed(3);
+
+    // The motor startle is a whole-body jolt: it stiffens and stills her for a
+    // moment regardless of which rung she is on.
+    const jolt = this.startleMotor;
+    if (jolt > 0.01) {
+      motionScale *= 1 - jolt * 0.45;
+      postureBias -= jolt * 0.10;
+      browBias += jolt * 0.5;
+      eyeSoft = clamp01(eyeSoft - jolt * 0.4);
+    }
+
+    return {
+      mode,
+      // The breath the body must actually run at.
+      breathHz: this.breathHz,
+      breathPhase: this.breathPhase,
+      breathAmp: 0.55 + io.breathDepth * 0.9,
+      heartNorm: io.heartInstant,
+      hrv: io.hrv,
+      muscleTension: io.muscle,
+      startleMotor: jolt,
+      postureBias,
+      smileBias: clamp(smileBias, -1, 1),
+      browBias: clamp01(browBias),
+      eyeSoft,
+      springSoftness,
+      idleFidget,
+      motionScale,
+      voiceRate,
+      voicePitch,
+      label: `ns:${mode} s${this.sympathetic.toFixed(2)} p${this.parasympathetic.toFixed(2)} v${this.vagalTone.toFixed(2)}`,
+    };
+  }
+
+  /**
+   * Continuous body bias on the emotion plane. Deliberately small per second —
+   * chat still moves mood far faster — but it never stops, so how her body
+   * feels is never absent from how she feels.
+   */
+  coupleMood(mood, dt = 1 / 30) {
+    const d = clamp(dt, 0.001, 0.1);
+    const io = this.intero;
+    let { valence, arousal, curiosity } = mood;
+
+    arousal += (this.sympathetic - this.parasympathetic) * 0.045 * d;
+    arousal += this.cognitiveLoad * 0.02 * d;
+    arousal -= this.freeze * 0.03 * d;
+
+    valence += (this.vagalTone - 0.5) * 0.03 * d;
+    valence += io.pleasure * 0.05 * d;
+    valence -= io.pain * 0.07 * d;
+    valence += (io.gut - 0.5) * 0.02 * d;
+
+    curiosity += (this.vagalTone * this.gazeAttend - (1 - io.energy) * 0.3) * 0.04 * d;
+    curiosity += this.sympathetic * 0.01 * d;
+
+    if (this.mode === "social") { valence += 0.015 * d; curiosity += 0.02 * d; }
+    else if (this.mode === "mobilize") { arousal += 0.03 * d; }
+    else { arousal -= 0.04 * d; curiosity -= 0.03 * d; valence -= 0.01 * d; }
+
+    return {
+      valence: clamp(valence, -1, 1),
+      arousal: clamp01(arousal),
+      curiosity: clamp01(curiosity),
+    };
+  }
+
+  snapshot() {
+    return {
+      mode: this.mode,
+      modeScores: this.modeScores,
+      sympathetic: +this.sympathetic.toFixed(3),
+      parasympathetic: +this.parasympathetic.toFixed(3),
+      vagalTone: +this.vagalTone.toFixed(3),
+      freeze: +this.freeze.toFixed(3),
+      startleMotor: +this.startleMotor.toFixed(3),
+      breathHz: +this.breathHz.toFixed(3),
+      baseline: { s: +this.baseline.sympathetic.toFixed(3), p: +this.baseline.parasympathetic.toFixed(3) },
+      // The allostatic accumulator itself, so it can survive a sleep. Reporting
+      // only the derived baseline meant the one quantity that carries her
+      // history could never be saved.
+      loadEma: +this._loadEma.toFixed(4),
+      // Two-process sleep regulation. Carried, because pressure a restart
+      // wipes is not pressure.
+      sleepPressure: +this.sleepPressure.toFixed(4),
+      awakeSeconds: Math.round(this.awakeSeconds),
+      dayPhase: +this.dayPhase.toFixed(4),
+      alertness: +(this.alertness == null ? 0.5 : this.alertness).toFixed(3),
+      // The breath's phase. It is the single stochastic thing about her --
+      // seeded Math.random() * TAU at construction -- and carrying it is what
+      // makes a session deterministic given its history. A body does not
+      // restart its breath at a random point either.
+      breathPhase: +this.breathPhase.toFixed(4),
+      // Spent novelty. Carried across sleep like everything else that
+      // accumulates -- a loss that a restart undoes was never a loss.
+      novelty: Object.fromEntries(
+        Object.entries(this._novelty)
+          .filter(([, v]) => v < 0.999)
+          .map(([k, v]) => [k, +v.toFixed(4)])
+      ),
+      encounters: Object.fromEntries(Object.entries(this._count || {})),
+      intero: Object.fromEntries(Object.entries(this.intero).map(([k, v]) => [k, +v.toFixed(3)])),
+      sensitivity: Object.fromEntries(
+        Object.entries(this._sens).filter(([k]) => HABITUATION[k]).map(([k, v]) => [k, +v.toFixed(3)])
+      ),
+      caption: this.bodyCaption,
+      /* How worn down she is. The whole tiredness block computes this and it
+       * was never put in the snapshot, so it could not be reported, logged or
+       * asked about -- a scalar the body ran on and the mind could not see. */
+      worn: this.worn == null ? 0 : this.worn,
+      /* The tempo her body wants her to speak at -- 0.88 in shutdown, 1.1
+       * mobilised, slower again as she wears down. efferent() has produced it
+       * every frame and it went nowhere: not to the lipsync, not to the TTS.
+       * Carried here so the mouth can read it, since the mouth is in Python. */
+      voiceRate: this.voiceRate == null ? 1.0 : this.voiceRate,
+    };
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Convenience singleton, for call sites that just want "the" body.
+ * ------------------------------------------------------------------ */
+
+let _ns = null;
+export function getNS() {
+  if (!_ns) _ns = new NervousSystem();
+  return _ns;
+}
+export function resetNS() { _ns = new NervousSystem(); return _ns; }

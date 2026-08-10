@@ -1,0 +1,12 @@
+{
+  "exp_sierpinski_n1000": "EXPERIMENT: sierp_n1000 | from astra_tools.fractals import sierpinski, box_count_dimension; d=box_count_dimension(sierpinski(1000)); print(f\"box_dim={d:.4f}\")",
+  "exp_sierpinski_n2000": "EXPERIMENT: sierp_n2000 | from astra_tools.fractals import sierpinski, box_count_dimension; d=box_count_dimension(sierpinski(2000)); print(f\"box_dim={d:.4f}\")",
+  "exp_sierpinski_n5000": "EXPERIMENT: sierp_n5000 | from astra_tools.fractals import sierpinski, box_count_dimension; d=box_count_dimension(sierpinski(5000)); print(f\"box_dim={d:.4f}\")",
+  "exp_sierpinski_n8000": "EXPERIMENT: sierp_n8000 | from astra_tools.fractals import sierpinski, box_count_dimension; d=box_count_dimension(sierpinski(8000)); print(f\"box_dim={d:.4f}\")",
+  "exp_sierpinski_n12000": "EXPERIMENT: sierp_n12000 | from astra_tools.fractals import sierpinski, box_count_dimension; d=box_count_dimension(sierpinski(12000)); print(f\"box_dim={d:.4f}\")",
+  "exp_sierpinski_n16000": "EXPERIMENT: sierp_n16000 | from astra_tools.fractals import sierpinski, box_count_dimension; d=box_count_dimension(sierpinski(16000)); print(f\"box_dim={d:.4f}\")",
+  "exp_sierpinski_n25000": "EXPERIMENT: sierp_n25000 | from astra_tools.fractals import sierpinski, box_count_dimension; d=box_count_dimension(sierpinski(25000)); print(f\"box_dim={d:.4f}\")",
+  "exp_sierpinski_n32000": "EXPERIMENT: sierp_n32000 | from astra_tools.fractals import sierpinski, box_count_dimension; d=box_count_dimension(sierpinski(32000)); print(f\"box_dim={d:.4f}\")",
+  "exp_sierpinski_n50000": "EXPERIMENT: sierp_n50000 | from astra_tools.fractals import sierpinski, box_count_dimension; d=box_count_dimension(sierpinski(50000)); print(f\"box_dim={d:.4f}\")",
+  "exp_sierpinski_n64000": "EXPERIMENT: sierp_n64000 | from astra_tools.fractals import sierpinski, box_count_dimension; d=box_count_dimension(sierpinski(64000)); print(f\"box_dim={d:.4f}\")"
+}

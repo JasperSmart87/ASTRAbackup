@@ -1,0 +1,62 @@
+# ===========================================================================
+#  ASTRA — Python dependencies
+#  Pins reflect the versions installed in .venv on 2026-06-01. Regenerate the
+#  pins after upgrading with:  pip freeze
+#  Install everything:  pip install -r requirements.txt
+#
+#  Core/voice/vision packages below are imported by the app source; stdlib-only
+#  modules (json, threading, subprocess, dataclasses, ...) need nothing. The
+#  "research toolkit" tier is NOT imported by the app — only by the Python the
+#  Architect writes and runs as experiments — but it's required for those to run.
+#  The "import name → package name" differs for several of these (noted inline).
+# ===========================================================================
+
+# ---- Core: LLM client + vector memory (required to boot) ------------------
+# openai is the client SDK ONLY — it talks to a LOCAL server (LM Studio) via
+# base_url; no cloud key or network egress is implied. See llm.py / embedder.py.
+openai==2.36.0
+chromadb==1.5.9                # vector memory store (vessel.py)
+
+# ---- Web research for the curiosity / Architect loop ----------------------
+ddgs==9.14.2                   # DuckDuckGo search (artificer.py)
+
+# ---- Dashboard (app.py + glassmind.py) ------------------------------------
+Flask==3.1.3                   # import name: flask
+
+# ---- Voice & vision organs (optional) -------------------------------------
+# Each is guarded by a try/except ImportError, so ASTRA still boots without
+# them — audio/vision features just disable themselves. Install as needed.
+faster-whisper==1.2.1          # import name: faster_whisper  (ears.py — STT)
+PyAudio==0.2.14                # import name: pyaudio         (ears.py — mic capture)
+opencv-python==4.13.0.92       # import name: cv2             (eyes.py — webcam)
+pillow==12.1.1                 # import name: PIL             (artificer.py — image handling)
+
+# ---- Platform-specific (optional) -----------------------------------------
+# Hardware thermal sensors via Windows WMI; guarded by try/except in dream.py.
+# Windows only — pip will refuse it on Linux/macOS, which is expected.
+WMI==1.5.1 ; sys_platform == "win32"   # import name: wmi
+
+# ---- Research toolkit (the Architect's EXPERIMENT scripts import these) ----
+# NOT imported by the app itself — only by the Python she writes and runs as a
+# research scientist. Without them her experiments die on ImportError. install.py
+# installs this tier by default (skip with --minimal).
+numpy==2.2.6
+scipy==1.15.3
+scikit-learn==1.7.2            # import name: sklearn
+matplotlib==3.10.9             # headless only — plt.savefig(), never plt.show()
+sympy==1.14.0
+ripser                         # persistent homology (Vietoris-Rips) — her TDA staple
+
+# ---- Heavy ML / local embeddings (OPTIONAL; large, often GPU) -------------
+# Her experiments occasionally reach for these. The CORE app does NOT need them:
+# embeddings come from the LM Studio endpoint (embedder.py), not a local model.
+# torch is a multi-GB, platform/CUDA-specific build — install the matching wheel
+# from pytorch.org rather than pinning the dev box's CUDA build. Uncomment to add:
+# sentence-transformers==5.5.1
+# transformers==5.8.1
+# torch                         # dev .venv has 2.12.0+cu121
+
+# ---- Test tooling (dev only; not required to run ASTRA) -------------------
+# Not currently installed in .venv. Needed for test_core_modules.py and the
+# coder TEST: verb. Unpinned — install the current release.
+pytest

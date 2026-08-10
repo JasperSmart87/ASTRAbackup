@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Astra arm euler probe</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #080a0e; color: #e8eaee; font: 12px monospace; overflow: hidden; }
+    #vessel-canvas { width: 720px; height: 900px; display: block; }
+    #log { position: fixed; right: 8px; top: 8px; width: 400px; max-height: 90vh; overflow: auto;
+           background: rgba(0,0,0,.85); padding: 10px; white-space: pre-wrap; z-index: 9; }
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "/static/js/vendor/three.module.min.js",
+      "three/addons/": "/static/js/vendor/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <canvas id="vessel-canvas"></canvas>
+  <div id="vessel-hud" style="display:none">booting</div>
+  <div id="log">euler probe…</div>
+  <script type="module" src="/static/js/astra_vessel_glb.mjs"></script>
+  <script type="module">
+import * as THREE from "three";
+
+const logEl = document.getElementById("log");
+const log = (m) => { logEl.textContent += "\n" + m; console.log(m); };
+const params = new URLSearchParams(location.search);
+if (params.get("lab") !== "1") {
+  params.set("lab", "1");
+  params.set("auto", "1");
+  location.replace(location.pathname + "?" + params.toString());
+}
+const _wp = new THREE.Vector3();
+
+async function savePng(name, dataUrl) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, dataUrl }),
+  });
+  if (!r.ok) throw new Error("save " + name);
+}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function waitVessel(ms = 90000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const v = window.__astraVessel;
+    if (v && v.lab && v.vrm && v.vrm()) return v;
+    await sleep(200);
+  }
+  return null;
+}
+
+function setEuler(h, name, x, y, z) {
+  const b = h.getRawBoneNode?.(name);
+  if (!b) return false;
+  b.rotation.set(x, y, z, "XYZ");
+  b.updateMatrix();
+  return true;
+}
+
+function openFingers(h) {
+  for (const f of ["Index", "Middle", "Ring", "Little"]) {
+    setEuler(h, "right" + f + "Proximal", 0, 0, 0.05);
+    setEuler(h, "right" + f + "Intermediate", 0, 0, 0.04);
+    setEuler(h, "right" + f + "Distal", 0, 0, 0.03);
+  }
+  setEuler(h, "rightThumbMetacarpal", 0.2, 0.2, 0.1);
+  setEuler(h, "rightThumbProximal", 0.15, 0, 0.1);
+  setEuler(h, "rightThumbDistal", 0.1, 0, 0.05);
+}
+
+async function main() {
+  const vessel = await waitVessel();
+  if (!vessel) {
+    document.title = "ARM_EULER_FAIL";
+    log("FAIL no vessel");
+    return;
+  }
+  const lab = vessel.lab;
+  lab.drive(true);
+  lab.resize(720, 900);
+  vessel.setFollow(false);
+  const driver = vessel.vrm();
+  const h = driver.vrm.humanoid;
+  const vrm = driver.vrm;
+
+  // Absolute local eulers on raw bones (bypass Rig.pose)
+  const tests = [
+    { id: "libA", sh: [0, 0, 0.28], ua: [-2.0, -0.15, 0.0], la: [0.05, 0, 0] },
+    { id: "libB", sh: [0, 0, 0.35], ua: [-2.4, -0.1, 0.0], la: [0.05, 0, 0] },
+    { id: "libC", sh: [0, 0, 0.25], ua: [-1.9, -0.2, 0.02], la: [0.65, 0, 0] },
+    { id: "upY", sh: [0, 0, 0.2], ua: [-Math.PI / 2, 0, -Math.PI / 2], la: [0.1, 0, 0] },
+    { id: "upZ", sh: [0, 0, 0.3], ua: [0, 0, -2.2], la: [0.1, 0, 0] },
+    { id: "negX", sh: [0.2, 0, 0.3], ua: [-2.8, 0, 0.2], la: [0.05, 0, 0] },
+    { id: "posX", sh: [0, 0, 0.3], ua: [2.0, 0, 0.2], la: [0.05, 0, 0] },
+    { id: "zHang", sh: [0, 0, 0], ua: [0, 0, 1.48], la: [0.2, 0, 0] },
+  ];
+
+  for (const t of tests) {
+    vessel.setPose("rest");
+    for (let i = 0; i < 20; i++) lab.step(1 / 60);
+    // Disable auto-update so our eulers stick on raw
+    try { h.autoUpdateHumanBones = false; } catch (_) {}
+    setEuler(h, "rightShoulder", t.sh[0], t.sh[1], t.sh[2]);
+    setEuler(h, "rightUpperArm", t.ua[0], t.ua[1], t.ua[2]);
+    setEuler(h, "rightLowerArm", t.la[0], t.la[1], t.la[2]);
+    setEuler(h, "rightHand", -0.25, 0, 0);
+    openFingers(h);
+    vrm.scene.updateWorldMatrix(true, true);
+    lab.camera("front", 3.0);
+    lab.render();
+    await savePng("euler_" + t.id + "_front.png", lab.snapshot());
+    lab.camera("sideRight", 3.0);
+    lab.render();
+    await savePng("euler_" + t.id + "_side.png", lab.snapshot());
+    const hand = h.getRawBoneNode("rightHand");
+    hand.updateWorldMatrix(true, false);
+    hand.getWorldPosition(_wp);
+    log(`${t.id} handY=${_wp.y.toFixed(3)} Z=${_wp.z.toFixed(3)} X=${_wp.x.toFixed(3)}`);
+  }
+
+  lab.camera("front", 3);
+  lab.render();
+  await savePng("_done.png", lab.snapshot());
+  log("DONE");
+  document.title = "ARM_EULER_DONE";
+  setTimeout(() => { try { window.close(); } catch (_) {} }, 400);
+}
+
+main().catch((e) => {
+  log("ERR " + (e && e.stack ? e.stack : e));
+  document.title = "ARM_EULER_FAIL";
+});
+  </script>
+</body>
+</html>

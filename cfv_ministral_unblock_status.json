@@ -1,0 +1,29 @@
+{
+  "hf_download": {
+    "repo": "mistralai/Ministral-3-8B-Reasoning-2512",
+    "local_dir": "C:\\Astra\\ASTRA_virgin_start_FINAL\\astra_virgin\\models\\ministral-3-8b-reasoning",
+    "shards": 4,
+    "consolidated": false,
+    "approx_gb": 17.84
+  },
+  "transformers_4bit": {
+    "class": "Mistral3ForConditionalGeneration",
+    "note": "AutoModelForCausalLM does not work; multimodal mistral3",
+    "vram_after_load": "used full 8.59 GB free=0.00 (tight for KV)",
+    "tokenizer": "chat_template=True, fix_mistral_regex recommended"
+  },
+  "cfv": {
+    "n35_remote_gguf": 0.4714285714285714,
+    "n100_remote_gguf": 0.32,
+    "adapted_7b_n35": 0.443,
+    "gate_step3": "hold ~0.47 at n=100",
+    "step3_result": "FAIL \u2014 n100=0.32 (n35 still 0.471); extra probes pulled score down",
+    "train_justified_by_advice": false
+  },
+  "adapter_train": {
+    "chat_template_path": "patched format_training_text + _build_model_generate",
+    "resolve_architect_base_dir": "includes ministral-3-8b-reasoning",
+    "adapter_config_base_path": "written absolute on save",
+    "peft_note": "LoRA on Mistral3 multimodal needs language_model.* target modules; not smoke-tested yet"
+  }
+}

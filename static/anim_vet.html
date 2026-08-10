@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Astra — animation vet</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; background: #0b0c10; color: #e6e8ee;
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  header {
+    position: sticky; top: 0; z-index: 5; background: #0b0c10ee;
+    border-bottom: 1px solid #232733; padding: 10px 14px;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  }
+  h1 { font-size: 14px; margin: 0 10px 0 0; font-weight: 600; letter-spacing: .04em; }
+  button {
+    background: #1b2030; color: #e6e8ee; border: 1px solid #2c3346;
+    border-radius: 6px; padding: 5px 12px; cursor: pointer; font: inherit;
+  }
+  button:hover { background: #232a3d; }
+  button[disabled] { opacity: .5; cursor: default; }
+  #stamp { margin-left: auto; color: #8b949e; }
+  #verdict { margin-left: 14px; font-weight: 600; letter-spacing: .06em; }
+  .pass { color: #56d364; } .fail { color: #ff7b72; } .skip { color: #8b949e; }
+  main { padding: 14px; }
+  .take {
+    border: 1px solid #232733; border-radius: 8px;
+    margin-bottom: 12px; overflow: hidden;
+  }
+  .take > h2 {
+    font-size: 13px; margin: 0; padding: 8px 12px; background: #12141c;
+    border-bottom: 1px solid #232733; display: flex; gap: 10px; align-items: baseline;
+  }
+  .take > h2 small { color: #8b949e; font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 5px 12px; text-align: left; border-bottom: 1px solid #171a22; }
+  th { color: #8b949e; font-weight: 500; font-size: 12px; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.bad td { background: #2a1417; }
+  tr.info td { color: #6e7681; background: #0e1016; }
+  #log { white-space: pre-wrap; color: #8b949e; padding: 0 14px 20px; }
+  canvas { position: fixed; right: 8px; bottom: 8px; width: 180px; height: 300px;
+           border: 1px solid #232733; border-radius: 6px; opacity: .85; }
+  .note { color: #8b949e; padding: 0 14px 12px; max-width: 70ch; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ANIMATION VET</h1>
+  <button id="run">Run</button>
+  <button id="runWalk">Walk only</button>
+  <button id="repeat">Run x3 (flake check)</button>
+  <button id="copy">Copy JSON</button>
+  <span id="stamp" class="skip">build ?</span>
+  <span id="verdict" class="skip">idle</span>
+</header>
+<p class="note">
+  Invariants are true of any correct body and need no reference — feet, hips,
+  and the upper body: wrists, elbows, shoulders and spine. The referenced rows
+  (<em>cadence</em>, <em>foot clearance</em>, <em>hip rise</em>, <em>arm
+  swing</em>, <em>trunk counter-rotation</em>, <em>elbow extension</em>,
+  <em>spine motion</em>) are judged against the same Mixamo clip retargeted onto
+  this same skeleton and measured with the same code, so an error in the metric
+  cancels on both sides. Their band is &ldquo;within a factor of two of the
+  mocap&rdquo;, loose enough to survive retarget error and tight enough to catch
+  a limb that is barely moving.
+</p>
+<main id="out"></main>
+<pre id="log"></pre>
+
+<script type="importmap">
+{ "imports": {
+  "three": "/static/js/vendor/three.module.min.js",
+  "three/addons/": "/static/js/vendor/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { loadMixamoAnimation, MIXAMO_CLIPS } from "/static/js/astra_load_mixamo_animation.mjs";
+
+/* The vet itself is imported CACHE-BUSTED, and the modules it measures are
+ * stamped in the header.
+ *
+ * A static import is cached hard by the browser, so editing the vet and hitting
+ * Run silently re-ran the previous build — caught live: a new metric was simply
+ * absent from the output while every old number looked plausible. Measuring a
+ * build that is not the one on disk is the most expensive mistake available
+ * here, because nothing about the result looks wrong. The vet is re-fetched
+ * every load, and `stamps` shows the mtime of each module in the chain so a
+ * stale vessel is visible rather than inferred. */
+const { vet, vetRepeat } = await import("/static/js/astra_anim_vet.mjs?v=" + Date.now());
+
+const WATCHED = [
+  "astra_anim_vet.mjs", "astra_rig.mjs", "astra_ik.mjs", "astra_vrm_driver.mjs",
+  "astra_arm_kinematics.mjs", "astra_vrm_gait.mjs", "astra_vrm_poses.mjs",
+];
+async function stamps() {
+  const loadedAt = Date.now();
+  const rows = await Promise.all(WATCHED.map(async (f) => {
+    try {
+      const r = await fetch("/static/js/" + f, { method: "HEAD", cache: "no-store" });
+      const lm = r.headers.get("last-modified");
+      return { f, at: lm ? Date.parse(lm) : null };
+    } catch (_) { return { f, at: null }; }
+  }));
+  const stale = rows.filter((r) => r.at != null && r.at > loadedAt - 1000);
+  const el = document.getElementById("stamp");
+  const newest = rows.reduce((a, b) => (b.at && (!a || b.at > a.at) ? b : a), null);
+  el.textContent = newest
+    ? "build " + new Date(newest.at).toISOString().slice(5, 19).replace("T", " ")
+    : "build ?";
+  if (stale.length) { el.textContent += "  ⚠ RELOAD"; el.className = "fail"; }
+}
+
+const logEl = document.getElementById("log");
+const outEl = document.getElementById("out");
+const verdictEl = document.getElementById("verdict");
+const log = (s) => { logEl.textContent += s + "\n"; };
+
+async function waitForVessel() {
+  const t0 = Date.now();
+  while (!(window.__astraVessel && window.__astraVessel.vrm && window.__astraVessel.vrm())) {
+    if (Date.now() - t0 > 60000) throw new Error("vessel did not load");
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return window.__astraVessel;
+}
+
+function fmt(v, unit) {
+  if (v == null) return "—";
+  if (typeof v !== "number") return String(v);
+  return v.toFixed(Math.abs(v) < 1 ? 4 : 2) + (unit || "");
+}
+
+function render(report) {
+  outEl.innerHTML = "";
+  for (const take of report.takes) {
+    const box = document.createElement("section");
+    box.className = "take";
+    const ref = take.referenceClip ? `ref: mixamo/${take.referenceClip}` : "invariants only";
+    box.innerHTML =
+      `<h2>${take.label} <small>${ref} · ${take.passed} pass · ` +
+      `${take.failed} fail · ${take.skipped} skipped</small></h2>`;
+    const t = document.createElement("table");
+    t.innerHTML =
+      "<tr><th>check</th><th>measured</th><th>expected</th><th></th></tr>";
+    for (const c of take.checks) {
+      const measured = c.value != null ? c.value : c.got;
+      const expected = c.limit != null
+        ? `${c.cmp} ${c.limit}${c.unit || ""}`
+        : (c.ref != null ? `${fmt(c.ref, c.unit)} ± ${fmt(c.band, "")}` : "—");
+      const row = document.createElement("tr");
+      if (c.ok === false) row.className = "bad";
+      else if (c.info) row.className = "info";
+      row.innerHTML =
+        `<td>${c.label}</td>` +
+        `<td class="num">${fmt(measured, c.unit)}</td>` +
+        `<td class="num">${expected}</td>` +
+        `<td class="${c.ok === true ? "pass" : c.ok === false ? "fail" : "skip"}">` +
+        `${c.ok === true ? "PASS" : c.ok === false ? "FAIL" : (c.note || "—")}</td>`;
+      t.appendChild(row);
+    }
+    box.appendChild(t);
+    outEl.appendChild(box);
+  }
+  verdictEl.className = report.ok ? "pass" : "fail";
+  verdictEl.textContent = report.ok
+    ? `PASS  ${report.totals.passed} checks`
+    : `FAIL  ${report.totals.failed} of ${report.totals.passed + report.totals.failed}`;
+}
+
+let last = null;
+async function run(only) {
+  document.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  verdictEl.className = "skip"; verdictEl.textContent = "running…";
+  logEl.textContent = "";
+  try {
+    const vessel = await waitForVessel();
+    log("vessel ready — " + (vessel.getModel ? vessel.getModel() : "?"));
+    const report = await vet(vessel, { THREE, loadMixamoAnimation, MIXAMO_CLIPS }, { only });
+    last = report;
+    render(report);
+    for (const f of report.failures) log("FAIL  " + f);
+    if (report.ok) log("all checks passed");
+    window.__animVetReport = report;
+  } catch (e) {
+    verdictEl.className = "fail";
+    verdictEl.textContent = "ERROR";
+    log("ERROR " + (e && e.message ? e.message : e));
+    if (e && e.stack) log(e.stack);
+  } finally {
+    document.querySelectorAll("button").forEach((b) => (b.disabled = false));
+  }
+  return last;
+}
+
+document.getElementById("run").onclick = () => run(null);
+document.getElementById("runWalk").onclick = () => run(["walk"]);
+document.getElementById("repeat").onclick = async () => {
+  document.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  verdictEl.className = "skip"; verdictEl.textContent = "running x3…";
+  logEl.textContent = "";
+  try {
+    const vessel = await waitForVessel();
+    const rep = await vetRepeat(vessel, { THREE, loadMixamoAnimation, MIXAMO_CLIPS }, { times: 3 });
+    last = rep.lastReport;
+    render(rep.lastReport);
+    log(`${rep.runs} runs — ${rep.totals.pass} stable pass, ` +
+        `${rep.totals.fail} stable fail, ${rep.totals.flaky} FLAKY`);
+    for (const f of rep.failing) log("FAIL   " + f);
+    for (const f of rep.flaky) log("FLAKY  " + f);
+    verdictEl.className = rep.ok ? "pass" : "fail";
+    verdictEl.textContent = rep.ok
+      ? `PASS  ${rep.totals.pass} stable`
+      : `${rep.totals.fail} fail · ${rep.totals.flaky} flaky`;
+    window.__animVetRepeat = rep;
+  } catch (e) {
+    verdictEl.className = "fail"; verdictEl.textContent = "ERROR";
+    log("ERROR " + (e && e.message ? e.message : e));
+  } finally {
+    document.querySelectorAll("button").forEach((b) => (b.disabled = false));
+  }
+};
+
+document.getElementById("copy").onclick = () => {
+  if (last) navigator.clipboard.writeText(JSON.stringify(last, null, 2));
+};
+
+// Re-checked after every run, so an edit made while the page sat open shows up
+// as a RELOAD warning instead of quietly producing numbers for the old build.
+stamps();
+document.querySelectorAll("button").forEach((b) =>
+  b.addEventListener("click", () => setTimeout(stamps, 0)));
+
+// Headless entry point: `await window.__animVet.run()`
+window.__animVet = { run, vetRepeat, stamps, get report() { return last; } };
+</script>
+<!-- The vessel itself. The canvas must exist before the module mounts, and
+     the real pipeline is what gets measured rather than a reimplementation. -->
+<canvas id="vessel-canvas"></canvas>
+<script type="module">
+  /* The vessel is loaded CACHE-BUSTED, like the vet itself.
+   *
+   * The vet module was already re-fetched every load; the vessel — the thing
+   * actually being measured — was not, so a plain <script src> let the tab
+   * keep an old copy. Caught live: a fix to the hair outline width was on disk
+   * and the page went on reporting the previous value, which is the same class
+   * of error the build stamp exists to catch, one level further in. */
+  import("/static/js/astra_vessel_glb.mjs?v=" + Date.now());
+</script>
+</body>
+</html>

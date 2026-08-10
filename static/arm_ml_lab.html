@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Astra arm ML calibrator</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #080a0e; color: #e8eaee; font: 12px/1.4 monospace; overflow: hidden; }
+    #vessel-canvas { width: 720px; height: 900px; display: block; background: #080a0e; }
+    #vessel-hud { display: none; }
+    #log { position: fixed; right: 8px; top: 8px; width: 420px; max-height: 92vh; overflow: auto;
+           background: rgba(0,0,0,.88); padding: 10px; white-space: pre-wrap; z-index: 9; }
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "/static/js/vendor/three.module.min.js",
+      "three/addons/": "/static/js/vendor/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <canvas id="vessel-canvas"></canvas>
+  <div id="vessel-hud">booting…</div>
+  <div id="log">arm ML calibrator…</div>
+  <script type="module" src="/static/js/astra_vessel_glb.mjs"></script>
+  <script type="module">
+/**
+ * Evolutionary calibration of arm recipes against lab bone metrics.
+ * Parameter vector (right arm; left mirrored by sign on roll/twist/aim.x):
+ *   [swing, rollAbs, twistAbs, elbow, aimXAbs, aimY, aimZ, fAimXAbs, fAimY, fAimZ]
+ * Fitness 0 = perfect. Lower is better.
+ */
+import * as THREE from "three";
+import { applyArmRecipe } from "/static/js/astra_arm_kinematics.mjs?v=ml2";
+import { applyHandShape } from "/static/js/astra_hand_kinematics.mjs?v=ml2";
+
+const logEl = document.getElementById("log");
+const log = (m) => { logEl.textContent += "\n" + m; console.log(m); };
+const params = new URLSearchParams(location.search);
+const _vA = new THREE.Vector3();
+const _vB = new THREE.Vector3();
+const _vC = new THREE.Vector3();
+const _vPalm = new THREE.Vector3();
+const _vFinger = new THREE.Vector3();
+if (params.get("lab") !== "1") {
+  params.set("lab", "1");
+  params.set("auto", "1");
+  location.replace(location.pathname + "?" + params.toString());
+}
+
+const POSE = params.get("pose") || "handsHips";
+const POP = Math.max(6, Math.min(24, parseInt(params.get("pop") || "12", 10)));
+const GENS = Math.max(3, Math.min(40, parseInt(params.get("gens") || "15", 10)));
+const SETTLE = 45;
+const _wp = new THREE.Vector3();
+const _idle = {};
+
+// Bounds: [lo, hi] for each gene
+const BOUNDS = {
+  handsHips: [
+    [-0.4, 0.3],   // swing
+    [0.25, 1.15],  // roll abs
+    [0.2, 1.2],    // twist abs
+    [0.6, 2.2],    // elbow
+    [0.25, 0.95],  // aim x abs
+    [-0.95, -0.25],// aim y
+    [-0.45, 0.2],  // aim z
+    [0.15, 0.85],  // forearm aim x abs
+    [-0.98, -0.4], // forearm aim y
+    [-0.35, 0.15], // forearm aim z
+  ],
+  fistBump: [
+    [0.8, 1.6],    // swing
+    [0.05, 0.4],   // roll
+    [-0.6, -0.1],  // twist (signed, right)
+    [1.0, 1.8],    // elbow
+    // wrist genes (was unused aim) — critical for palm-up vs palm-down
+    [-0.4, 0.5],   // wrist swing
+    [-0.2, 1.2],   // wrist roll (positive → palm up on right)
+    [-0.8, 0.8],   // wrist twist
+    [0.0, 0.6],    // forearmTwist
+    [0, 0.01], [0, 0.01],
+  ],
+  wave: [
+    [1.2, 2.4],
+    [0.2, 0.7],
+    [-0.6, -0.1],
+    [1.0, 1.9],
+    [0, 0.01], [0, 0.01], [0, 0.01],
+    [0, 0.01], [0, 0.01], [0, 0.01],
+  ],
+  point: [
+    [1.0, 1.7],
+    [0.05, 0.35],
+    [-0.7, -0.15],
+    [0.15, 0.7],
+    [0, 0.01], [0, 0.01], [0, 0.01],
+    [0, 0.01], [0, 0.01], [0, 0.01],
+  ],
+};
+
+/**
+ * Multi-objective targets. fitness() returns { total, handPos, elbowAngle, silhouette, fingers }.
+ * Selection uses total = weighted sum; history stores all objectives for Pareto review.
+ *
+ * elbowAngleDeg: angle at elbow between upper-arm and forearm bone directions
+ *   (~180° straight, ~90° right-angle flex).
+ */
+const TARGETS = {
+  // Finer bands from ANIMATION_GESTURE_REFERENCES.md + top/close-up probes
+  handsHips: {
+    // Match arm_gate + real Pexels akimbo: elbows out, hands lateral on waist
+    handY: [0.90, 1.16],        // gate band (was too tight → y~1.15 punished)
+    handXAbs: [0.20, 0.30],     // lateral; gate floor is 0.16
+    handZ: [-0.18, 0.10],       // slightly back on hips
+    armMaxMin: 0.15,
+    elbowXAbsMin: 0.18,         // outboard elbows (was 0.26 unachievable with hands)
+    elbowWiderThanHand: false,  // real akimbo often hands ≥ elbows outboard
+    elbowAngleDeg: [75, 110],   // ~90° hinge
+    handBelowElbow: true,
+    elbowBehindHandZ: true,     // side: elbow z < hand z (posterior elbow)
+    handXAbsGateMin: 0.18,      // hard reject below gate margin
+  },
+  fistBump: {
+    handY: [1.08, 1.26],
+    handXAbs: [0.08, 0.25],
+    handZ: [0.28, 0.50],
+    armMaxMin: 0.25,
+    fistZ: 1.0,
+    elbowAngleDeg: [75, 105],
+    palmYMin: 0.25,     // palm up (not down)
+    fingerZMin: 0.15,    // fist faces forward
+  },
+  wave: {
+    handY: [1.22, 1.40],
+    handXAbs: [0.12, 0.38],
+    handZ: [0.05, 0.32],
+    armMaxMin: 0.28,
+    elbowAngleDeg: [70, 120],
+    handAboveChest: 1.18,
+    palmYMin: -0.25,
+  },
+  point: {
+    handY: [1.05, 1.20],
+    handXAbs: [0.10, 0.28],
+    handZ: [0.25, 0.48],
+    armMaxMin: 0.22,
+    indexZMax: 0.15,
+    midZMin: 1.0,
+    elbowAngleDeg: [15, 50],
+    fingerZMin: 0.25,
+  },
+};
+
+async function saveText(name, text) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, text }),
+  });
+  if (!r.ok) throw new Error("save " + name + " " + r.status);
+  return r.json();
+}
+async function savePng(name, dataUrl) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, dataUrl }),
+  });
+  if (!r.ok) throw new Error("save png " + name);
+}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function waitVessel(ms = 90000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const v = window.__astraVessel;
+    if (v && v.lab && v.vrm && v.vrm()) return v;
+    await sleep(200);
+  }
+  return null;
+}
+
+function rand(lo, hi) { return lo + Math.random() * (hi - lo); }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function randomGenome(bounds) {
+  return bounds.map(([lo, hi]) => rand(lo, hi));
+}
+
+function mutate(g, bounds, sigma = 0.18) {
+  return g.map((v, i) => {
+    const [lo, hi] = bounds[i];
+    const span = hi - lo || 1;
+    return clamp(v + (Math.random() * 2 - 1) * sigma * span, lo, hi);
+  });
+}
+
+function crossover(a, b) {
+  return a.map((v, i) => (Math.random() < 0.5 ? v : b[i]));
+}
+
+function genomeToRecipe(pose, g) {
+  const [swing, rollAbs, twistAbs, elbow, ax, ay, az, fax, fay, faz] = g;
+  const useAim = pose === "handsHips" && Math.abs(ax) > 0.05;
+  const right = {
+    upper: { swing, roll: -rollAbs, twist: twistAbs < 0 ? twistAbs : -Math.abs(twistAbs), rollSigned: true },
+    elbow,
+    wrist: { swing: 0.15, roll: -0.1, twist: -0.1 },
+  };
+  // Fix twist sign for right: negative internal
+  right.upper.twist = -Math.abs(twistAbs);
+  if (useAim) {
+    right.aim = { x: -Math.abs(ax), y: ay, z: az };
+    right.aimForearm = { x: -Math.abs(fax), y: fay, z: faz };
+  }
+  const left = {
+    upper: {
+      swing,
+      roll: Math.abs(rollAbs),
+      twist: Math.abs(twistAbs),
+      rollSigned: true,
+    },
+    elbow,
+    wrist: { swing: 0.15, roll: 0.1, twist: 0.1 },
+  };
+  if (useAim) {
+    left.aim = { x: Math.abs(ax), y: ay, z: az };
+    left.aimForearm = { x: Math.abs(fax), y: fay, z: faz };
+  }
+  // one-handed social: left hang-ish for wave/point/fistBump
+  if (pose !== "handsHips") {
+    // fistBump: genes 4–7 drive wrist + forearmTwist for palm-up
+    const isFist = pose === "fistBump";
+    const isPoint = pose === "point";
+    return {
+      left: {
+        upper: { swing: 0.02, roll: 0.05, twist: 0.03, rollSigned: true },
+        elbow: 0.25,
+        wrist: { swing: 0.06 },
+      },
+      right: {
+        shoulder: { swing: 0.1, roll: 0.15, twist: 0, rollSigned: true },
+        upper: { swing, roll: rollAbs * 0.35, twist: -Math.abs(twistAbs), rollSigned: true },
+        elbow,
+        forearmTwist: isFist ? (fax != null ? fax : 0.35)
+          : isPoint ? -0.35 : 0.3,
+        wrist: isFist
+          ? { swing: ax, roll: ay, twist: az }
+          : {
+              swing: isPoint ? -0.45 : -0.25,
+              roll: isPoint ? -0.15 : 0,
+              twist: isPoint ? -0.2 : 0.1,
+            },
+      },
+    };
+  }
+  return { left, right };
+}
+
+function handWorld(h, side) {
+  const hand = h.getRawBoneNode?.(side + "Hand");
+  if (!hand) return null;
+  hand.updateWorldMatrix(true, false);
+  hand.getWorldPosition(_wp);
+  return { x: _wp.x, y: _wp.y, z: _wp.z };
+}
+
+function boneWorld(h, name) {
+  const b = h.getRawBoneNode?.(name);
+  if (!b) return null;
+  b.updateWorldMatrix(true, false);
+  b.getWorldPosition(_wp);
+  return { x: _wp.x, y: _wp.y, z: _wp.z };
+}
+
+function probe(vessel) {
+  const h = vessel.vrm().vrm.humanoid;
+  const rh = handWorld(h, "right");
+  const lh = handWorld(h, "left");
+  // VRM: UpperArm / LowerArm / Hand. Elbow ≈ LowerArm origin.
+  const rs = boneWorld(h, "rightUpperArm") || boneWorld(h, "rightArm");
+  const re = boneWorld(h, "rightLowerArm") || boneWorld(h, "rightForeArm");
+  const le = boneWorld(h, "leftLowerArm") || boneWorld(h, "leftForeArm");
+  const ls = boneWorld(h, "leftUpperArm") || boneWorld(h, "leftArm");
+  const idx = h.getRawBoneNode?.("rightIndexProximal");
+  const mid = h.getRawBoneNode?.("rightMiddleProximal");
+  let armMax = 0;
+  for (const side of ["left", "right"]) {
+    for (const part of ["Hand", "ForeArm", "Arm", "LowerArm", "UpperArm"]) {
+      const b = h.getRawBoneNode?.(side + part) || h.getRawBoneNode?.(side + part.replace("ForeArm", "LowerArm").replace("Arm", "UpperArm"));
+      // also try standard VRM names
+      const node =
+        h.getRawBoneNode?.(side + "Hand") && part === "Hand" ? h.getRawBoneNode(side + "Hand") :
+        h.getRawBoneNode?.(side + "LowerArm") && part === "ForeArm" ? h.getRawBoneNode(side + "LowerArm") :
+        h.getRawBoneNode?.(side + "UpperArm") && part === "Arm" ? h.getRawBoneNode(side + "UpperArm") :
+        h.getRawBoneNode?.(side + part);
+      if (!node) continue;
+      const key = side + (part === "ForeArm" ? "ForeArm" : part === "Arm" ? "Arm" : part);
+      if (!_idle[key] && !_idle[side + "Hand"]) continue;
+      node.updateWorldMatrix(true, false);
+      node.getWorldPosition(_wp);
+      const idle = _idle[side + (part === "Hand" ? "Hand" : part === "ForeArm" || part === "LowerArm" ? "ForeArm" : "Arm")];
+      if (!idle) continue;
+      const d = Math.hypot(_wp.x - idle.x, _wp.y - idle.y, _wp.z - idle.z);
+      if (d > armMax) armMax = d;
+    }
+  }
+  // Elbow flex angle (deg): angle between upper-arm dir and forearm dir.
+  // ~180 straight, ~90 right-angle flex.
+  let elbowAngleDeg = null;
+  if (rs && re && rh) {
+    const ux = re.x - rs.x, uy = re.y - rs.y, uz = re.z - rs.z;
+    const fx = rh.x - re.x, fy = rh.y - re.y, fz = rh.z - re.z;
+    const ul = Math.hypot(ux, uy, uz) || 1e-9;
+    const fl = Math.hypot(fx, fy, fz) || 1e-9;
+    const c = Math.max(-1, Math.min(1, (ux * fx + uy * fy + uz * fz) / (ul * fl)));
+    elbowAngleDeg = (Math.acos(c) * 180) / Math.PI;
+  }
+  // Palm / finger orientation (world)
+  let palmY = null, palmZ = null, fingerZ = null, fingerY = null;
+  const hand = h.getRawBoneNode?.("rightHand");
+  if (hand) {
+    hand.updateWorldMatrix(true, false);
+    hand.getWorldPosition(_vA);
+    if (idx) {
+      idx.updateWorldMatrix(true, false);
+      idx.getWorldPosition(_vB);
+      _vFinger.copy(_vB).sub(_vA);
+      if (_vFinger.lengthSq() > 1e-8) _vFinger.normalize();
+      else _vFinger.set(0, 0, 1);
+    } else {
+      _vFinger.setFromMatrixColumn(hand.matrixWorld, 0).normalize();
+    }
+    const lit = h.getRawBoneNode?.("rightLittleProximal") || h.getRawBoneNode?.("rightRingProximal");
+    if (lit) {
+      lit.updateWorldMatrix(true, false);
+      lit.getWorldPosition(_vC);
+      _vPalm.copy(_vC).sub(_vA).cross(_vFinger);
+      if (_vPalm.lengthSq() > 1e-8) _vPalm.normalize();
+      else _vPalm.setFromMatrixColumn(hand.matrixWorld, 1).normalize();
+    } else {
+      _vPalm.setFromMatrixColumn(hand.matrixWorld, 1).normalize();
+    }
+    palmY = _vPalm.y;
+    palmZ = _vPalm.z;
+    fingerZ = _vFinger.z;
+    fingerY = _vFinger.y;
+  }
+  return {
+    rightHand: rh,
+    leftHand: lh,
+    rightShoulder: rs,
+    rightElbow: re,
+    leftElbow: le,
+    leftShoulder: ls,
+    elbowAngleDeg,
+    armMax,
+    idxZ: idx ? idx.rotation.z : 0,
+    midZ: mid ? mid.rotation.z : 0,
+    palmY,
+    palmZ,
+    fingerZ,
+    fingerY,
+  };
+}
+
+function bandLoss(v, lo, hi) {
+  if (v == null || Number.isNaN(v)) return 10;
+  if (v < lo) return (lo - v) * (lo - v);
+  if (v > hi) return (v - hi) * (v - hi);
+  return 0;
+}
+
+/**
+ * Multi-objective fitness. Returns object; .total used for ES selection.
+ * Objectives (all lower=better, 0=in-band):
+ *   handPos    — hand Y/X/Z bands + armMax
+ *   elbowAngle — elbow flex angle band
+ *   silhouette — elbow outboard, hand below elbow, symmetry, not-forward
+ *   fingers    — fist/point curl
+ *   orient     — palm normal + finger aim (fistBump palm-up etc.)
+ */
+function fitness(pose, m) {
+  const t = TARGETS[pose] || TARGETS.handsHips;
+  const rh = m.rightHand || {};
+  const re = m.rightElbow;
+  const o = { handPos: 0, elbowAngle: 0, silhouette: 0, fingers: 0, orient: 0 };
+
+  if (t.handY) o.handPos += bandLoss(rh.y, t.handY[0], t.handY[1]) * 8;
+  if (t.handXAbs) o.handPos += bandLoss(Math.abs(rh.x || 0), t.handXAbs[0], t.handXAbs[1]) * 14;
+  if (t.handZ) o.handPos += bandLoss(rh.z, t.handZ[0], t.handZ[1]) * 4;
+  if (t.armMaxMin && m.armMax < t.armMaxMin) o.handPos += (t.armMaxMin - m.armMax) ** 2 * 4;
+  if (t.handAboveChest != null && (rh.y || 0) < t.handAboveChest) {
+    o.handPos += (t.handAboveChest - rh.y) ** 2 * 5;
+  }
+  // Hard gate floor for akimbo: never accept cupping-center / belly hands
+  if (t.handXAbsGateMin != null) {
+    const xa = Math.abs(rh.x || 0);
+    if (xa < t.handXAbsGateMin) {
+      o.handPos += (t.handXAbsGateMin - xa) ** 2 * 100 + 8;
+    }
+  }
+
+  if (t.elbowAngleDeg && m.elbowAngleDeg != null) {
+    o.elbowAngle += bandLoss(m.elbowAngleDeg, t.elbowAngleDeg[0], t.elbowAngleDeg[1]) * 0.04;
+  } else if (t.elbowAngleDeg && m.elbowAngleDeg == null) {
+    o.elbowAngle += 2; // probe failed — soft penalty
+  }
+
+  if (re && rh) {
+    if (t.elbowXAbsMin) o.silhouette += bandLoss(Math.abs(re.x), t.elbowXAbsMin, 0.55) * 4;
+    if (t.elbowWiderThanHand && Math.abs(re.x) + 0.02 < Math.abs(rh.x)) {
+      o.silhouette += (Math.abs(rh.x) - Math.abs(re.x)) ** 2 * 3;
+    }
+    if (t.handBelowElbow && rh.y > re.y - 0.02) {
+      o.silhouette += (rh.y - re.y + 0.02) ** 2 * 12;
+    }
+    // Side/top detail: elbow slightly behind hand (akimbo posterior)
+    if (t.elbowBehindHandZ && re.z > rh.z + 0.02) {
+      o.silhouette += (re.z - rh.z) ** 2 * 6;
+    }
+    if (rh.z > 0.14) o.silhouette += (rh.z - 0.14) ** 2 * 5;
+  }
+  if (pose === "handsHips" && m.leftHand && m.rightHand) {
+    o.silhouette += (m.leftHand.y - m.rightHand.y) ** 2 * 3;
+    o.silhouette += (Math.abs(m.leftHand.x) - Math.abs(m.rightHand.x)) ** 2 * 2;
+  }
+  // wave: penalize straight-reach silhouette (hand far forward, elbow open)
+  if (pose === "wave" && re && rh) {
+    if (rh.z > 0.35) o.silhouette += (rh.z - 0.35) ** 2 * 4;
+    if (m.elbowAngleDeg != null && m.elbowAngleDeg > 150) {
+      o.silhouette += ((m.elbowAngleDeg - 150) / 30) ** 2 * 3;
+    }
+  }
+  // point: penalize collapsed elbow (too bent)
+  if (pose === "point" && m.elbowAngleDeg != null && m.elbowAngleDeg < 20) {
+    o.silhouette += ((20 - m.elbowAngleDeg) / 20) ** 2 * 2;
+  }
+
+  if (t.fistZ != null && Math.abs(m.idxZ) < t.fistZ) {
+    o.fingers += (t.fistZ - Math.abs(m.idxZ)) ** 2 * 5;
+  }
+  if (t.indexZMax != null && Math.abs(m.idxZ) > t.indexZMax) {
+    o.fingers += (Math.abs(m.idxZ) - t.indexZMax) ** 2 * 5;
+  }
+  if (t.midZMin != null && Math.abs(m.midZ) < t.midZMin) {
+    o.fingers += (t.midZMin - Math.abs(m.midZ)) ** 2 * 4;
+  }
+
+  // Orientation: palm-up fistBump was the classic silent fail (metrics PASS, picture wrong)
+  if (t.palmYMin != null && m.palmY != null) {
+    if (m.palmY < t.palmYMin) {
+      o.orient += (t.palmYMin - m.palmY) ** 2 * 40 + 6;
+    }
+  }
+  if (t.palmYMax != null && m.palmY != null) {
+    if (m.palmY > t.palmYMax) {
+      o.orient += (m.palmY - t.palmYMax) ** 2 * 20;
+    }
+  }
+  if (t.fingerZMin != null && m.fingerZ != null) {
+    if (m.fingerZ < t.fingerZMin) {
+      o.orient += (t.fingerZMin - m.fingerZ) ** 2 * 25 + 3;
+    }
+  }
+
+  // weights: orientation is hard — position alone cannot catch palm-down
+  o.total =
+    o.handPos * 1.0 +
+    o.elbowAngle * 1.2 +
+    o.silhouette * 1.4 +
+    o.fingers * 1.0 +
+    o.orient * 2.0;
+  return o;
+}
+
+function forceRecipe(vessel, pose, recipe) {
+  const driver = vessel.vrm();
+  if (!driver?.rig || !driver.vrm) return;
+  // body pose first if available
+  try { vessel.setPose(pose); } catch (_) {}
+  applyArmRecipe(driver.rig, "left", recipe.left, 1);
+  applyArmRecipe(driver.rig, "right", recipe.right, 1);
+  try { applyHandShape(driver.vrm, pose, 1); } catch (_) {}
+  driver.vrm.scene.updateWorldMatrix(true, true);
+}
+
+function snapshotIdle(vessel) {
+  const h = vessel.vrm().vrm.humanoid;
+  for (const side of ["left", "right"]) {
+    const pairs = [
+      ["Hand", side + "Hand"],
+      ["ForeArm", side + "LowerArm"],
+      ["Arm", side + "UpperArm"],
+    ];
+    for (const [key, vrmName] of pairs) {
+      const b = h.getRawBoneNode?.(vrmName) || h.getRawBoneNode?.(side + key);
+      if (!b) continue;
+      b.updateWorldMatrix(true, false);
+      b.getWorldPosition(_wp);
+      _idle[side + key] = { x: _wp.x, y: _wp.y, z: _wp.z };
+    }
+  }
+}
+
+async function evaluate(vessel, pose, genome, bounds) {
+  const recipe = genomeToRecipe(pose, genome);
+  const lab = vessel.lab;
+  lab.camera("front", 3.0);
+  for (let i = 0; i < SETTLE; i++) {
+    lab.step(1 / 60);
+    forceRecipe(vessel, pose, recipe);
+  }
+  lab.render();
+  const m = probe(vessel);
+  const fit = fitness(pose, m); // multi-objective object
+  return {
+    genome,
+    recipe,
+    metrics: m,
+    fitness: fit.total,
+    objectives: {
+      handPos: +fit.handPos.toFixed(5),
+      elbowAngle: +fit.elbowAngle.toFixed(5),
+      silhouette: +fit.silhouette.toFixed(5),
+      fingers: +fit.fingers.toFixed(5),
+      orient: +fit.orient.toFixed(5),
+      total: +fit.total.toFixed(5),
+    },
+  };
+}
+
+async function main() {
+  if (params.get("auto") !== "1") {
+    log("Add ?auto=1&pose=handsHips&gens=15&pop=12");
+    return;
+  }
+  log(`pose=${POSE} pop=${POP} gens=${GENS}`);
+  const vessel = await waitVessel();
+  if (!vessel) {
+    document.title = "ML_FAIL";
+    log("FAIL no vessel");
+    return;
+  }
+  const lab = vessel.lab;
+  lab.drive(true);
+  lab.resize(720, 900);
+  vessel.setFollow(false);
+
+  vessel.setPose("idle");
+  for (let i = 0; i < 50; i++) lab.step(1 / 60);
+  snapshotIdle(vessel);
+  log("idleHandY=" + (_idle.rightHand && _idle.rightHand.y));
+
+  const bounds = BOUNDS[POSE] || BOUNDS.handsHips;
+  let pop = Array.from({ length: POP }, () => randomGenome(bounds));
+  // seed: center + akimbo-biased (wide roll/aim) so ES finds lateral hands
+  pop[0] = bounds.map(([lo, hi]) => (lo + hi) / 2);
+  if (POSE === "handsHips" && bounds.length >= 10) {
+    // swing, rollAbs, twistAbs, elbow, ax, ay, az, fax, fay, faz
+    pop[1] = [-0.05, 1.05, 0.95, 1.35, 0.55, -0.55, -0.15, 0.55, -0.75, -0.10];
+    pop[2] = [-0.15, 1.15, 1.10, 1.10, 0.70, -0.65, -0.20, 0.45, -0.85, -0.05];
+    pop[3] = [0.05, 0.95, 0.85, 1.50, 0.45, -0.50, -0.10, 0.60, -0.70, 0.00];
+    for (let si = 1; si <= 3 && si < pop.length; si++) {
+      pop[si] = pop[si].map((v, i) => clamp(v, bounds[i][0], bounds[i][1]));
+    }
+  }
+
+  const history = [];
+  let best = null;
+
+  for (let gen = 0; gen < GENS; gen++) {
+    const scored = [];
+    for (let i = 0; i < pop.length; i++) {
+      const r = await evaluate(vessel, POSE, pop[i], bounds);
+      scored.push(r);
+      history.push({
+        gen,
+        i,
+        fitness: r.fitness,
+        objectives: r.objectives,
+        genome: r.genome,
+        rightHand: r.metrics.rightHand,
+        rightElbow: r.metrics.rightElbow,
+        elbowAngleDeg: r.metrics.elbowAngleDeg,
+        armMax: r.metrics.armMax,
+        idxZ: r.metrics.idxZ,
+        midZ: r.metrics.midZ,
+      });
+    }
+    scored.sort((a, b) => a.fitness - b.fitness);
+    if (!best || scored[0].fitness < best.fitness) best = scored[0];
+    const b0 = scored[0];
+    log(
+      `gen ${gen + 1}/${GENS} L=${b0.fitness.toFixed(4)} ` +
+      `hand=${b0.objectives.handPos.toFixed(3)} elbow=${b0.objectives.elbowAngle.toFixed(3)} ` +
+      `sil=${b0.objectives.silhouette.toFixed(3)} fing=${b0.objectives.fingers.toFixed(3)} ` +
+      `ori=${(b0.objectives.orient || 0).toFixed(3)} ` +
+      `y=${b0.metrics.rightHand?.y?.toFixed(3)} |x|=${Math.abs(b0.metrics.rightHand?.x || 0).toFixed(3)} ` +
+      `palmY=${b0.metrics.palmY != null ? b0.metrics.palmY.toFixed(2) : "?"} ` +
+      `∠=${b0.metrics.elbowAngleDeg != null ? b0.metrics.elbowAngleDeg.toFixed(1) : "?"}°`
+    );
+
+    // elitism + crossover + mutation (evolutionary strategy)
+    const elites = scored.slice(0, Math.max(2, Math.floor(POP / 3))).map((s) => s.genome);
+    const next = [...elites];
+    while (next.length < POP) {
+      const a = elites[Math.floor(Math.random() * elites.length)];
+      const b = elites[Math.floor(Math.random() * elites.length)];
+      next.push(mutate(crossover(a, b), bounds, 0.22 * (1 - gen / GENS) + 0.06));
+    }
+    pop = next;
+  }
+
+  // final multi-view snapshot of best (front/side/top + close-ups)
+  const final = await evaluate(vessel, POSE, best.genome, bounds);
+  best = final;
+  const shots = [
+    ["front", 3.0],
+    ["threeQuarterRight", 3.0], // catches palm orientation
+    ["sideRight", 3.0],
+    ["top", 2.6],
+    ["closeRightHand", 0.5],
+    ["closeElbow", 0.55],
+    ["closeShoulder", 0.7],
+  ];
+  for (const [view, dist] of shots) {
+    lab.camera(view, dist);
+    for (let i = 0; i < 20; i++) {
+      lab.step(1 / 60);
+      forceRecipe(vessel, POSE, best.recipe);
+    }
+    lab.render();
+    await savePng(`ml_${POSE}_best_${view}.png`, lab.snapshot());
+    log("shot " + view);
+  }
+
+  const out = {
+    pose: POSE,
+    pop: POP,
+    gens: GENS,
+    multiObjective: true,
+    bestFitness: best.fitness,
+    bestObjectives: best.objectives,
+    bestGenome: best.genome,
+    bestRecipe: best.recipe,
+    bestMetrics: best.metrics,
+    bounds,
+    targets: TARGETS[POSE],
+    history,
+    nTrials: history.length,
+  };
+  await saveText("ml_calibrate_result.json", JSON.stringify(out, null, 2));
+  await saveText("_ml_done.json", JSON.stringify({ ok: true, pose: POSE, fitness: best.fitness }));
+  log(`DONE best fitness=${best.fitness.toFixed(4)} trials=${history.length}`);
+  log(JSON.stringify(best.metrics.rightHand));
+  document.title = "ML_DONE";
+  setTimeout(() => { try { window.close(); } catch (_) {} }, 500);
+}
+
+main().catch((e) => {
+  log("ERR " + (e && e.stack ? e.stack : e));
+  document.title = "ML_FAIL";
+});
+  </script>
+</body>
+</html>

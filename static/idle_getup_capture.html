@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Idle + get-up Mixamo capture</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #080a0e; color: #e8eaee; font: 11px monospace; overflow: hidden; }
+    #vessel-canvas { width: 720px; height: 900px; display: block; }
+    #vessel-hud { display: none; }
+    #log { position: fixed; right: 6px; top: 6px; width: 420px; max-height: 94vh; overflow: auto;
+           background: rgba(0,0,0,.92); padding: 8px; white-space: pre-wrap; z-index: 9; }
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "/static/js/vendor/three.module.min.js",
+      "three/addons/": "/static/js/vendor/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <canvas id="vessel-canvas"></canvas>
+  <div id="vessel-hud">booting…</div>
+  <div id="log">idle/get-up capture…</div>
+  <script type="module" src="/static/js/astra_vessel_glb.mjs"></script>
+  <script type="module">
+/**
+ * Capture Mixamo Idle/Bored parked idle + SitupToIdle get-up.
+ * Query: ?lab=1&auto=1&fps=12&seconds=3&views=front,threeQuarterRight,sideRight
+ */
+const logEl = document.getElementById("log");
+const log = (m) => { logEl.textContent += "\n" + m; console.log(m); };
+const params = new URLSearchParams(location.search);
+if (params.get("lab") !== "1") {
+  params.set("lab", "1");
+  params.set("auto", params.get("auto") || "1");
+  location.replace(location.pathname + "?" + params.toString());
+}
+
+const views = (params.get("views") || "front,threeQuarterRight,sideRight").split(",").filter(Boolean);
+const fps = Math.max(8, Math.min(20, parseInt(params.get("fps") || "12", 10)));
+const seconds = Math.max(2, Math.min(5, parseFloat(params.get("seconds") || "3")));
+const auto = params.get("auto") === "1";
+const dt = 1 / fps;
+const nFrames = Math.round(seconds * fps);
+
+async function savePng(name, dataUrl) {
+  await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, dataUrl }),
+  });
+}
+async function saveText(name, text) {
+  await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, text }),
+  });
+}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function waitVessel(ms = 120000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const v = window.__astraVessel;
+    if (v?.lab && v.vrm?.()) return v;
+    await sleep(200);
+  }
+  return null;
+}
+
+/**
+ * @param setup  prepare scene
+ * @param opts.warm  steps before capture (default 90)
+ * @param opts.begin optional fn called once right before frame 1 (e.g. setPose rest for get-up)
+ */
+async function capture(vessel, id, setup, view, opts = {}) {
+  const lab = vessel.lab;
+  setup(vessel);
+  const warm = opts.warm != null ? opts.warm : 90;
+  for (let i = 0; i < warm; i++) lab.step(1 / 60);
+  lab.camera(view, 2.7);
+  lab.resize(720, 900);
+  const labels = [];
+  for (let f = 1; f <= nFrames; f++) {
+    if (f === 1 && typeof opts.begin === "function") opts.begin(vessel);
+    lab.step(dt);
+    lab.camera(view, 2.7);
+    lab.render?.();
+    const d = vessel.vrm?.();
+    const label = d?.label || "";
+    const gait = d?.gait;
+    if (f === 1 || f === Math.floor(nFrames / 2) || f === nFrames) {
+      labels.push({
+        f, label,
+        pose: gait?.poseId,
+        prev: gait?.prevPoseId,
+        blend: gait?.poseBlend,
+      });
+    }
+    await savePng(`idlegetup_${id}_${view}_${String(f).padStart(3, "0")}.png`, lab.snapshot());
+  }
+  log(`  ${id}/${view} labels=${JSON.stringify(labels)}`);
+  return labels;
+}
+
+async function main() {
+  const vessel = await waitVessel();
+  if (!vessel) {
+    await savePng("_done.png", "data:image/png;base64,iVBORw0KGgo=");
+    return;
+  }
+  vessel.lab.drive(true);
+  vessel.setFollow(false);
+  try { vessel.loco.autoWander = false; } catch (_) {}
+
+  const report = { fps, seconds, nFrames, views, sequences: {} };
+
+  // 1) Parked idle — forcePose null, loco idle
+  for (const view of views) {
+    report.sequences.idle = report.sequences.idle || { views: {} };
+    report.sequences.idle.views[view] = await capture(vessel, "idle", (v) => {
+      v.setPose(null);
+      v.loco.pos.set(0, 0, 0);
+      v.loco.yaw = 0;
+      v.loco.speed = 0;
+      v.loco.walkBlend = 0;
+      v.loco.state = "idle";
+      v.loco.goTo(0, 0);
+      // Prefetch Mixamo
+      try { v.vrm()?.mixamoLoco?.ensureLoaded?.(); } catch (_) {}
+      try {
+        const d = v.vrm?.();
+        d?.mixamoLoco?.ensureLoaded?.();
+      } catch (_) {}
+    }, view);
+  }
+
+  // 2) Get-up: sit hold, then on frame 1 → rest (capture the rise, not after)
+  for (const view of views) {
+    report.sequences.getUpSit = report.sequences.getUpSit || { views: {} };
+    report.sequences.getUpSit.views[view] = await capture(
+      vessel,
+      "getUpSit",
+      (v) => {
+        v.setPose("sit");
+        v.loco.state = "idle";
+        v.loco.walkBlend = 0;
+        v.loco.speed = 0;
+      },
+      view,
+      {
+        warm: 55,
+        begin: (v) => {
+          v.setPose("rest");
+          v.loco.state = "idle";
+          v.loco.walkBlend = 0;
+        },
+      }
+    );
+  }
+
+  // 3) Get-up from lay
+  for (const view of views) {
+    report.sequences.getUpLay = report.sequences.getUpLay || { views: {} };
+    report.sequences.getUpLay.views[view] = await capture(
+      vessel,
+      "getUpLay",
+      (v) => {
+        v.setPose("lay");
+        v.loco.state = "idle";
+        v.loco.walkBlend = 0;
+        v.loco.speed = 0;
+      },
+      view,
+      {
+        warm: 65,
+        begin: (v) => {
+          v.setPose("rest");
+          v.loco.state = "idle";
+          v.loco.walkBlend = 0;
+        },
+      }
+    );
+  }
+
+  await saveText("idle_getup_metrics.json", JSON.stringify(report, null, 2));
+  await savePng("_done.png", vessel.lab.snapshot());
+  log("DONE");
+  document.title = "IDLE_GETUP_DONE";
+}
+
+if (auto) {
+  main().catch(async (e) => {
+    log("ERR " + (e?.stack || e));
+    try {
+      await saveText("idle_getup_metrics.json", JSON.stringify({ ok: false, error: String(e) }));
+      await savePng("_done.png", "data:image/png;base64,iVBORw0KGgo=");
+    } catch (_) {}
+  });
+}
+  </script>
+</body>
+</html>

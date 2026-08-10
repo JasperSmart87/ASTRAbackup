@@ -1,0 +1,22 @@
+{
+  "score": 0.9473,
+  "graded_score": 0.9473,
+  "passed": 719,
+  "total": 759,
+  "groups": {
+    "fast": {
+      "passed": 719,
+      "failed": 40,
+      "rc": 1,
+      "duration": 79.66
+    }
+  },
+  "fast": true,
+  "timestamp": "2026-08-07T08:53:17",
+  "astra_score": 1.0,
+  "astra_passed": 32,
+  "astra_total": 32,
+  "capability_score": 0.9153,
+  "delta_score": 0.9249,
+  "composite_score": 0.9249
+}

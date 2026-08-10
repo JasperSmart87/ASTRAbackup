@@ -97,7 +97,7 @@ def _pin_local_model_env(root: str) -> None:
             "ASTRA_EMBED_LOCAL_MODEL", "nomic-ai/nomic-embed-text-v1.5"
         )
     _os.environ.setdefault("ASTRA_EMBED_LOCAL_DEVICE", "cpu")
-    _os.environ.setdefault("ASTRA_MODEL", "qwen2.5-coder-7b-instruct")
+    _os.environ.setdefault("ASTRA_MODEL", "prism-ml/bonsai-27b")
     _os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 _pin_local_model_env(_ROOT)

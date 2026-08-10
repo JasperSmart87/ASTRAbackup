@@ -219,6 +219,14 @@ class ProjectConfig:
     knowledge_tags_related_limit: int = 4  # connection lines shown per lookup
     knowledge_tags_per_tag_cap: int = 40   # entries kept per tag
     knowledge_tags_max_tags: int = 400     # tags kept overall (oldest-idle pruned)
+    # What she keeps returning to -- the partner of themes.py (what bores
+    # her). A subject becomes 'held' after this many separate returns, and
+    # retires if it stops moving for stale_h. See preoccupations.py.
+    preoccupation_min_touches: int = 3
+    preoccupation_stale_h: float = 36.0
+    preoccupation_max_active: int = 3
+    preoccupation_overlap: float = 0.4
+    body_questions_max_depth: int = 2      # depth 2+ has never grounded (886-question record)
 
 
 @dataclass(frozen=True)

@@ -316,6 +316,20 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         except Exception as _sce:  # noqa: BLE001
             log.warning(f"[SI-CONCEIVE] free-time conception skipped: {_sce}")
 
+    def _preoccupation_block(self) -> str:
+        """The back of her mind: what she has been carrying lately.
+
+        Standing context, never a task. themes.py already remembered what
+        bores her; until now nothing remembered what she cares about, which
+        for a continuous self is backwards (Jasper, 2026-08-10)."""
+        try:
+            import preoccupations as _pre  # noqa: PLC0415
+            b = _pre.block()
+            return ("\n" + b) if b else ""
+        except Exception as _pbe:  # noqa: BLE001
+            log.debug(f"[PREOCCUPATION] block skipped: {_pbe}")
+            return ""
+
     def _research_chain_block(self) -> str:
         """The inquiry chain as a visible affordance in the architect prompt.
 
@@ -2543,6 +2557,22 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.warning(f"[CURIOSITY] jurist suppressed: {_je}")
         log.info(f"[CURIOSITY] Jurist: {verdict}")
 
+        # What she keeps returning to. The chain itself is ungroundable past
+        # depth 1 (0 of 204 graded answers), but the RECURRENCE is a fact
+        # about her that her own record can check -- so the subject, not the
+        # question, is what persists. See preoccupations.py.
+        try:
+            import preoccupations as _pre  # noqa: PLC0415
+            import knowledge_tags as _kt_p  # noqa: PLC0415
+            _held = _pre.touch(question, tags=_kt_p.tag_text(question, limit=3),
+                               verdict=verdict)
+            if _held:
+                log.info(f"[PREOCCUPATION] she keeps coming back to this "
+                         f"({int(_held.get('touches') or 0)}x): "
+                         f"{str(_held.get('subject') or '')[:70]}")
+        except Exception as _pe:  # noqa: BLE001
+            log.debug(f"[PREOCCUPATION] touch skipped: {_pe}")
+
         # 4. NOW go and look. The order matters: she answers from her own
         #    record first, ungoogled and graded, and only then reads what the
         #    world says -- so "what I felt" and "what I read" stay separable,
@@ -2554,6 +2584,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         read = ""
         thoughts = ""
         try:
+            try:
+                import preoccupations as _pre_r  # noqa: PLC0415
+                _pre_r.sweep()      # retire what stopped moving
+            except Exception as _se:  # noqa: BLE001
+                log.debug(f"[PREOCCUPATION] sweep skipped: {_se}")
             _sq = self._derive_search_phrase(question)
             if _sq != question:
                 log.info(f"[CURIOSITY] search phrase: {_sq!r} "
@@ -4224,7 +4259,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 relevant_lessons=relevant_lessons,
                 history_block=history_block,
                 legal_moves_constraint=self._trust_ledger_line()
-                + self._si_inflight_banner() + self._research_chain_block() + _legal_moves_constraint,
+                + self._si_inflight_banner() + self._research_chain_block() + self._preoccupation_block() + _legal_moves_constraint,
             )
         else:
             step_prompt = build_architect_prompt(
@@ -4252,7 +4287,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 test_score_block=_test_score_block,
                 prediction_accuracy_block=_prediction_accuracy_block,
                 legal_moves_constraint=self._trust_ledger_line()
-                + self._si_inflight_banner() + self._research_chain_block() + _legal_moves_constraint,
+                + self._si_inflight_banner() + self._research_chain_block() + self._preoccupation_block() + _legal_moves_constraint,
                 open_claims_ledger=locals().get(
                     "open_claims_ledger", format_open_claims_ledger([])),
                 claim_frontier_hint=locals().get(

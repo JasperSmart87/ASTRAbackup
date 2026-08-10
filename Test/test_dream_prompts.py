@@ -230,7 +230,7 @@ def test_inflight_banner_welded_into_every_prompt():
     # 2026-08-10: the research-chain block joined the composite; the banner
     # is still welded into every prompt, with the chain riding beside it.
     assert ("self._si_inflight_banner() + self._research_chain_block() "
-            "+ _legal_moves_constraint") in src
+            "+ self._preoccupation_block() + _legal_moves_constraint") in src
     assert "SELF-IMPROVE IN FLIGHT" in src
 
 

@@ -152,9 +152,10 @@ class SourcePins(unittest.TestCase):
     def test_both_rooms_carry_the_chain(self):
         s = _src("dream.py")
         self.assertIn("def _research_chain_block", s)
+        # the preoccupation block joined the composite 2026-08-10
         self.assertEqual(s.count(
             "self._si_inflight_banner() + self._research_chain_block() "
-            "+ _legal_moves_constraint"), 2)
+            "+ self._preoccupation_block() + _legal_moves_constraint"), 2)
 
     def test_button_accepts_depth(self):
         self.assertIn("max_steps=_depth", _src("app.py"))

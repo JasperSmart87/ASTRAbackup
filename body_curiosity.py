@@ -443,8 +443,26 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, 
     # a state she has no word for is always worth asking about again.
     if not (body or {}).get("unexplained") and _recently_covered(text, questions):
         return None
-    if len([q for q in questions if q.get("status") == "open"]) >= MAX_OPEN:
-        return None
+    _open = [q for q in questions if q.get("status") == "open"]
+    if len(_open) >= MAX_OPEN:
+        # The pool is full -- but a question born from her live body
+        # outranks a stale abstraction. Measured over 886 questions: roots
+        # ground 1.0%, depth-2+ ground 0.0% (204 attempts, zero). The old
+        # rule refused the embodied question and kept the ungroundable one,
+        # so live 2026-08-10 20:45-20:49 she asked three fresh questions,
+        # had all three refused, and was handed her own abstract backlog
+        # instead. Displace the oldest DEEP follow-up; never displace
+        # another root, and never displace anything if only roots are open.
+        _deep = [q for q in _open if int(q.get("depth") or 0) > 0]
+        if not _deep:
+            return None
+        _oldest = min(_deep, key=lambda q: float(q.get("born") or 0))
+        _oldest["status"] = "shelved"
+        _oldest["shelved_at"] = round(time.time(), 3)
+        _oldest["shelved_for"] = "a fresher question from her body"
+        print(f"[body_curiosity] pool full: shelved a depth-"
+              f"{int(_oldest.get('depth') or 0)} follow-up so a question "
+              f"from her body could enter", flush=True)
     body = body or {}
     quale = body.get("quale") or {}
     q = {

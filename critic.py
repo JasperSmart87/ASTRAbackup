@@ -29,6 +29,7 @@ import os
 import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 try:
     from log import get_logger  # type: ignore
@@ -101,7 +102,7 @@ class TableCritic:
             with open(tmp, "w", encoding="utf-8") as fh:
                 json.dump({"cells": self.cells, "calibration": self.calib},
                           fh, indent=2)
-            os.replace(tmp, self.state_path)
+            _durable_replace(tmp, self.state_path)
         except Exception as e:  # noqa: BLE001
             log.warning(f"[CRITIC] persist FAILED ({e}) -- predictions continue "
                         "in memory; state will be stale on restart.")

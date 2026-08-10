@@ -69,6 +69,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Tuple
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 
 # ── config / logging: prefer the v3 singletons, fall back so we run standalone ────────
@@ -198,7 +199,7 @@ def _atomic_write_text(path: str, text: str) -> None:
                 os.fsync(f.fileno())
             except OSError:
                 pass  # best-effort on platforms where fsync isn't meaningful
-        os.replace(tmp, path)
+        _durable_replace(tmp, path)
     except Exception:
         try:
             os.unlink(tmp)

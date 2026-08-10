@@ -41,6 +41,7 @@ from typing import List, Optional
 
 from config import CONFIG
 from log import get_logger
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 log = get_logger("COMPASS")
 
@@ -140,7 +141,7 @@ class Compass:
                                     "to extend X."),
                            "updated": time.time()},
                           f, indent=2)
-            os.replace(tmp, self.path)
+            _durable_replace(tmp, self.path)
         except Exception as e:  # noqa: BLE001
             log.warn(f"Could not save compass_wants.json: {e}")
 

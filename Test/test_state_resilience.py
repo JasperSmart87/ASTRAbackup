@@ -50,9 +50,12 @@ class WriterFsyncs(unittest.TestCase):
     def test_atomic_write_json_fsyncs_before_replace(self):
         src = open(os.path.join(HERE, "state.py"), encoding="utf-8").read()
         body_start = src.index("def _atomic_write_json")
-        body = src[body_start:src.index("os.replace(tmp", body_start)]
+        # 2026-08-10: the raw os.replace became _durable_replace (atomic_io's
+        # WinError-5 retry). The invariant is unchanged and still pinned:
+        # fsync must complete before the temp is promoted.
+        body = src[body_start:src.index("_durable_replace(tmp", body_start)]
         self.assertIn("os.fsync(", body,
-                      "fsync must happen before os.replace promotes the temp")
+                      "fsync must happen before the temp is promoted")
 
     def test_atomic_write_roundtrip(self):
         td = tempfile.mkdtemp()

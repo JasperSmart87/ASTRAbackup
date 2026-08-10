@@ -25,6 +25,7 @@ import os
 import re
 import time
 from typing import List
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 _FILENAME = "abandoned_themes.json"
 _MAX_KEPT = 6            # ring length; older themes fall off the back
@@ -73,7 +74,7 @@ def record_abandoned(workspace: str, title: str, reason: str = "") -> None:
         tmp = _path(workspace) + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(ring, f, indent=2)
-        os.replace(tmp, _path(workspace))
+        _durable_replace(tmp, _path(workspace))
     except Exception:
         return
 

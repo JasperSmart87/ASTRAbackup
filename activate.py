@@ -41,6 +41,7 @@ try:
 except Exception:
     pass
 from log import get_logger
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 log = get_logger("V4")
 
@@ -2455,7 +2456,7 @@ def _auto_import_rescue(core: V4Core, name: str, result_str: str) -> str:
             f.write(import_line + "\n" + src_text)
             f.flush()
             _os.fsync(f.fileno())
-        _os.replace(tmp, path)
+        __durable_replace(tmp, path)
         log.info(f"[V4] auto-import: prepended '{import_line}' to {_os.path.basename(path)}")
         return (result_str
                 + f"\n[AUTO-IMPORT] The missing `{import_line}` was prepended to "

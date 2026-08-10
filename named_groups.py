@@ -40,6 +40,7 @@ import tempfile
 import threading
 import time
 from typing import Any, Dict, List, Optional
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 try:
     from log import get_logger          # type: ignore
@@ -61,7 +62,7 @@ def _atomic_write(path: str, data: Any) -> None:
             json.dump(data, f, indent=2)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, path)
+        _durable_replace(tmp, path)
     except Exception:
         if os.path.exists(tmp):
             try:

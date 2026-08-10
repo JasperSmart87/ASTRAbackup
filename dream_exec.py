@@ -28,6 +28,7 @@ from pathlib import Path as _Path
 from typing import List
 
 from log import get_logger
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 log = get_logger("DREAM")
 
@@ -1452,7 +1453,7 @@ class ChainExecutorMixin:
                 json.dump(payload, f, indent=2, ensure_ascii=True)
                 f.flush()
                 os.fsync(f.fileno())
-            os.replace(tmp, path)
+            _durable_replace(tmp, path)
         except Exception as e:  # noqa: BLE001
             return f"(artifact write failed: {e})"
         return ref
@@ -1565,7 +1566,7 @@ class ChainExecutorMixin:
                 f.write(text)
                 f.flush()
                 os.fsync(f.fileno())
-            os.replace(tmp, path)
+            _durable_replace(tmp, path)
         except Exception as _e:
             log.warning(f"[dream_exec] atomic file write failed: {_e}")
             try:

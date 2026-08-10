@@ -27,6 +27,7 @@ import tempfile
 import time
 import uuid
 from typing import Any, Dict, Optional
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 log = logging.getLogger("corpus")
 
@@ -197,7 +198,7 @@ def _atomic_append(path: str, line: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(data)
-        os.replace(tmp, path)
+        _durable_replace(tmp, path)
     finally:
         if os.path.exists(tmp):
             try:

@@ -46,6 +46,7 @@ import threading
 import time
 from dataclasses import dataclass
 from typing import Dict, Optional
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 
 try:  # prefer v3 logger, fall back so the file runs standalone
@@ -197,7 +198,7 @@ class SourceLedger:
             tmp = self.state_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self._ab, f, indent=2)
-            os.replace(tmp, self.state_path)
+            _durable_replace(tmp, self.state_path)
         except Exception as e:  # noqa: BLE001
             log.warn(f"Could not persist source trust: {e}")
 
@@ -273,7 +274,7 @@ class BeliefBook:
             tmp = self.cfg.state_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump({k: v.to_dict() for k, v in self._beliefs.items()}, f, indent=2)
-            os.replace(tmp, self.cfg.state_path)
+            _durable_replace(tmp, self.cfg.state_path)
         except Exception as e:  # noqa: BLE001
             log.warn(f"Could not persist beliefs: {e}")
 

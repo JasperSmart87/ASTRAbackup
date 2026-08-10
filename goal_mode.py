@@ -16,6 +16,7 @@ import time
 from typing import Any, Dict, Optional
 
 from state import _atomic_write_json
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 
 DRIVER_NAME = "goal_mode/research_driver.py"
@@ -158,7 +159,7 @@ def _driver_source() -> str:
             tmp = path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
-            os.replace(tmp, path)
+            _durable_replace(tmp, path)
 
 
         def claim_summary(claims):

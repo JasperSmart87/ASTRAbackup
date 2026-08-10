@@ -26,6 +26,7 @@ import os
 import re
 import time
 from typing import Optional, Any, Dict, List, Optional
+from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
 
 # LaTeX/quoting punctuation we drop entirely (no replacement) for fuzzy claim-
@@ -86,7 +87,7 @@ def _atomic_write_text(path: str, text: str) -> None:
         f.flush()
         os.fsync(f.fileno())
 
-    os.replace(tmp, path)
+    _durable_replace(tmp, path)
 
 
 class Paper:

@@ -48,6 +48,11 @@ _STOP = frozenset({
 
 
 def _stem(w: str) -> str:
+    # Only strip a plural "s" when it IS one. Blind stripping mangled every
+    # word merely ENDING in s (conscious->consciou, cross->cros, bias->bia,
+    # measured live 2026-08-10), so a word stopped matching itself.
+    if w.endswith("ss") or w.endswith("us") or w.endswith("is"):
+        return w
     for suf in ("ing", "ed", "es", "s"):
         if w.endswith(suf) and len(w) - len(suf) >= 3:
             return w[: -len(suf)]

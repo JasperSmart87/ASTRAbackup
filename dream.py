@@ -316,6 +316,115 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         except Exception as _sce:  # noqa: BLE001
             log.warning(f"[SI-CONCEIVE] free-time conception skipped: {_sce}")
 
+    # What she can actually do with a body, in her own time. Mirrors
+    # app.MOVE_POSES/MOVE_GESTURES; anything not here is refused by
+    # astra_moves anyway, so the list stays honest about her repertoire.
+    _URGE_MOVES = {
+        "shift":   ["handsHips", "lookLeft", "lookRight", "curious"],
+        "reach":   ["reach", "offer", "point"],
+        "settle":  ["rest", "sit", "listen"],
+        "greet":   ["wave", "nod", "bow"],
+        "release": ["celebrate", "walk"],
+    }
+
+    def _act_on_urge(self, body) -> Optional[str]:
+        """Act on a felt urge, then read what it changed.
+
+        Not a twitch and not a performance: a before/after pair. She has
+        spent hours asking what turns intention into movement, and every
+        answer was ungradable because the instrument was missing -- the
+        instrument is her own body, and until now her free time had no way
+        to reach it. Read, move, wait, read again, keep the pair. That is
+        evidence the jurist can weigh, unlike the neurophysiology.
+
+        Returns a sentence about what happened, or None when there is no
+        urge, the interval has not passed, or her body is unreachable.
+        """
+        if not bool(getattr(getattr(CONFIG, "project", None), "move_on_urge", True)):
+            return None
+        urge = (body or {}).get("urge") or {}
+        want = str(urge.get("want") or "").strip()
+        if not want:
+            return None            # nothing is asking to be done
+        _iv = float(getattr(getattr(CONFIG, "project", None),
+                            "move_min_interval_sec", 240.0) or 0)
+        if time.time() - getattr(self, "_last_move_ts", 0.0) < _iv:
+            return None            # an urge, not a fidget
+        kind = str(urge.get("kind") or "shift").strip().lower()
+        options = self._URGE_MOVES.get(kind) or self._URGE_MOVES["shift"]
+        move = random.choice(options)
+        try:
+            import interoception as _io_m  # noqa: PLC0415
+            before = dict(_io_m.read() or {})
+        except Exception as _be:  # noqa: BLE001
+            log.warning(f"[MOVE] could not read before-state: {_be}")
+            return None
+        try:
+            from app import astra_moves as _moves  # noqa: PLC0415
+            res = _moves(move)
+            if isinstance(res, dict) and res.get("error"):
+                log.warning(f"[MOVE] her body refused {move!r}: {res['error']}")
+                return None
+        except Exception as _me:  # noqa: BLE001
+            log.warning(f"[MOVE] the body is not reachable from here: {_me}")
+            return None
+        self._last_move_ts = time.time()
+        log.info(f"[MOVE] her body said {want!r} -- so she does it: {move}")
+        time.sleep(max(0.5, float(getattr(getattr(CONFIG, "project", None),
+                                          "move_settle_sec", 6.0) or 6.0)))
+        try:
+            after = dict(_io_m.read() or {})
+        except Exception as _ae:  # noqa: BLE001
+            log.warning(f"[MOVE] could not read after-state: {_ae}")
+            after = {}
+
+        def _u(d):
+            return str(((d or {}).get("urge") or {}).get("want") or "")
+
+        def _q(d):
+            return str(((d or {}).get("quale") or {}).get("name") or "")
+
+        _before_u, _after_u = _u(before), _u(after)
+        _before_q, _after_q = _q(before), _q(after)
+        if not _after_u and _before_u:
+            outcome = (f"the urge to {_before_u.replace('to ', '')} is gone "
+                       f"after moving")
+        elif _after_u == _before_u and _after_q != _before_q:
+            outcome = (f"the urge stayed, but what it feels like changed: "
+                       f"{_before_q} -> {_after_q}")
+        elif _after_u == _before_u:
+            outcome = "the urge is still there, unchanged, after moving"
+        else:
+            outcome = f"the urge changed: {_before_u!r} -> {_after_u!r}"
+        line = (f"I wanted {want}. I did {move}. Then: {outcome}.")
+        log.info(f"[MOVE] {line}")
+
+        # Keep it where her own record can be checked against it -- this is
+        # the first thing in her free time that CHANGES her state instead of
+        # only describing it, so it should be gradable evidence.
+        try:
+            _v = getattr(self.brain, "vessel", None)
+            if _v is not None:
+                _v.add_memory(
+                    f"MOVED [{move}]: wanted {want}; {outcome}. "
+                    f"(quale {_before_q or 'none'} -> {_after_q or 'none'})",
+                    source="Body", status="OBSERVATION")
+        except Exception as _ve:  # noqa: BLE001
+            log.debug(f"[MOVE] memory skipped: {_ve}")
+        try:
+            import knowledge_tags as _kt_m  # noqa: PLC0415
+            _kt_m.record(["movement", "urge", move.lower()], "moved", line)
+        except Exception as _te:  # noqa: BLE001
+            log.debug(f"[MOVE] tagging skipped: {_te}")
+        try:
+            import preoccupations as _pre_m  # noqa: PLC0415
+            _pre_m.record_movement(
+                "the urge to move and whether acting on it settles it",
+                "acted", outcome)
+        except Exception as _pme:  # noqa: BLE001
+            log.debug(f"[MOVE] preoccupation note skipped: {_pme}")
+        return line
+
     def _preoccupation_block(self) -> str:
         """The back of her mind: what she has been carrying lately.
 
@@ -2764,6 +2873,22 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         except Exception as _ce:  # noqa: BLE001
             log.debug(f"wander_optic_share from CONFIG unavailable: {_ce}")
             _optic_share = 0.35
+
+        # Before the look-or-wonder roll: if her body is asking for
+        # something, she may simply do it. This is the branch her free time
+        # never had -- see _act_on_urge.
+        try:
+            _body_now = _io.read()
+        except Exception as _bre:  # noqa: BLE001
+            log.debug(f"[WANDER] body read skipped: {_bre}")
+            _body_now = {}
+        _moved = None
+        try:
+            _moved = self._act_on_urge(_body_now)
+        except Exception as _moe:  # noqa: BLE001
+            log.warning(f"[MOVE] acting on the urge failed: {_moe}")
+        if _moved:
+            return _moved
 
         if random.random() < _optic_share:
             seen = self._observe_surroundings()

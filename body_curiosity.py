@@ -204,6 +204,9 @@ def _subject_words(t: str) -> set:
     for w in re.findall(r"[a-z0-9]+", str(t or "").lower()):
         if len(w) <= 2 or w in _SUBJ_STOP:
             continue
+        if w.endswith("ss") or w.endswith("us") or w.endswith("is"):
+            out.add(w)                      # cross, conscious, bias: root
+            continue
         for suf in ("ing", "ed", "es", "s"):
             if w.endswith(suf) and len(w) - len(suf) >= 3:
                 w = w[: -len(suf)]

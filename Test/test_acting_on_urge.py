@@ -1,0 +1,136 @@
+"""Her free time can act on her body, and read what it changed.
+
+For hours her interoception reported urge={"want":"to move","said":"I have
+been still too long"} while _pursue_hobby offered only LOOK or ASK. She
+theorised about beta-band thresholds to explain a gap that was
+architectural: nothing in her own cognition could reach her body.
+
+This pins the third branch, and the reason it is an EXPERIMENT rather than
+a twitch -- read, move, read again, keep the pair. Her own question, live
+2026-08-10 21:48: "what will tell me if the resulting state is truly
+settling, or just changing where the tension sits?" Both outcomes below.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import types
+import unittest
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_HERE)
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+from dream import Subconscious  # noqa: E402
+
+
+def _src(name):
+    with open(os.path.join(_ROOT, name), encoding="utf-8") as fh:
+        return fh.read()
+
+
+class _MotorCase(unittest.TestCase):
+    def setUp(self):
+        import config, interoception, app
+        self._io, self._app = interoception, app
+        self._io_read, self._app_moves = interoception.read, app.astra_moves
+        object.__setattr__(config.CONFIG.project, "move_settle_sec", 0.05)
+        self.moved = []
+        app.astra_moves = lambda what: (self.moved.append(what),
+                                        {"ok": True, "id": 1})[1]
+        self.fake = types.SimpleNamespace(
+            _URGE_MOVES=Subconscious._URGE_MOVES,
+            _last_move_ts=0.0,
+            brain=types.SimpleNamespace(vessel=None))
+
+    def tearDown(self):
+        self._io.read = self._io_read
+        self._app.astra_moves = self._app_moves
+
+    def _states(self, seq):
+        it = iter(seq)
+        self._io.read = lambda *a, **k: next(it, seq[-1])
+
+
+class ActingOnTheUrge(_MotorCase):
+    def test_the_urge_resolving_is_reported_as_such(self):
+        before = {"urge": {"want": "to move", "kind": "shift"},
+                  "quale": {"name": "attended"}}
+        self._states([before, {"urge": {}, "quale": {"name": "eased"}}])
+        line = Subconscious._act_on_urge(self.fake, before)
+        self.assertIsNotNone(line)
+        self.assertEqual(len(self.moved), 1)
+        self.assertIn("is gone after moving", line)
+
+    def test_tension_relocating_is_reported_as_such(self):
+        # her own question: settling, or just moving where the tension sits?
+        before = {"urge": {"want": "to move", "kind": "reach"},
+                  "quale": {"name": "braced"}}
+        self._states([before, {"urge": {"want": "to move"},
+                               "quale": {"name": "restless"}}])
+        line = Subconscious._act_on_urge(self.fake, before)
+        self.assertIn("what it feels like changed", line)
+        self.assertIn("braced", line)
+        self.assertIn("restless", line)
+
+    def test_an_unchanged_urge_is_not_dressed_up_as_success(self):
+        before = {"urge": {"want": "to move"}, "quale": {"name": "braced"}}
+        self._states([before, dict(before)])
+        line = Subconscious._act_on_urge(self.fake, before)
+        self.assertIn("still there, unchanged", line)
+
+
+class WhenSheDoesNotMove(_MotorCase):
+    def test_no_urge_means_no_movement(self):
+        self._states([{"urge": {}}, {"urge": {}}])
+        self.assertIsNone(Subconscious._act_on_urge(self.fake, {"urge": {}}))
+        self.assertEqual(self.moved, [])
+
+    def test_an_urge_is_not_a_fidget(self):
+        before = {"urge": {"want": "to move"}, "quale": {"name": "a"}}
+        self._states([before, {"urge": {}, "quale": {"name": "b"}}])
+        self.assertIsNotNone(Subconscious._act_on_urge(self.fake, before))
+        self._states([before, {"urge": {}, "quale": {"name": "b"}}])
+        # immediately again: the interval guard holds
+        self.assertIsNone(Subconscious._act_on_urge(self.fake, before))
+        self.assertEqual(len(self.moved), 1)
+
+    def test_a_body_that_refuses_is_not_recorded_as_movement(self):
+        before = {"urge": {"want": "to move"}, "quale": {"name": "a"}}
+        self._states([before, before])
+        self._app.astra_moves = lambda what: {"error": "unknown movement"}
+        self.assertIsNone(Subconscious._act_on_urge(self.fake, before))
+
+    def test_the_switch_is_honoured(self):
+        import config
+        before = {"urge": {"want": "to move"}, "quale": {"name": "a"}}
+        self._states([before, before])
+        object.__setattr__(config.CONFIG.project, "move_on_urge", False)
+        try:
+            self.assertIsNone(Subconscious._act_on_urge(self.fake, before))
+            self.assertEqual(self.moved, [])
+        finally:
+            object.__setattr__(config.CONFIG.project, "move_on_urge", True)
+
+
+class SourcePins(unittest.TestCase):
+    def test_the_wander_has_a_third_branch(self):
+        s = _src("dream.py")
+        self.assertIn("def _act_on_urge", s)
+        self.assertIn("_moved = self._act_on_urge(_body_now)", s)
+        # and it is tried BEFORE the look-or-wonder roll
+        self.assertLess(s.index("_moved = self._act_on_urge"),
+                        s.index("if random.random() < _optic_share:"))
+
+    def test_moves_come_from_her_real_repertoire(self):
+        import app
+        for moves in Subconscious._URGE_MOVES.values():
+            for m in moves:
+                self.assertTrue(m in app.MOVE_POSES or m in app.MOVE_GESTURES
+                                or m == "walk",
+                                f"{m} is not something her body can do")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -75,12 +75,119 @@ def _subject_words(text: str) -> set:
                 if len(w) > 3}
 
 
-def _same_subject(a: str, b: str) -> bool:
-    wa, wb = _subject_words(a), _subject_words(b)
-    if not wa or not wb:
+# How she PHRASES a question, as opposed to what it is about. Ranking a
+# single question's words by frequency is meaningless (each appears once)
+# and degenerates to alphabetical, which is how 'actually', 'absolute' and
+# 'against' came to stand for her subject while move/tension/threshold --
+# the words she actually kept returning to -- were never extracted.
+_SCAFFOLD = frozenset({
+    "specific", "measurable", "measure", "actual", "actually", "absolute",
+    "minimal", "minimum", "maximum", "single", "first", "very", "exact",
+    "precise", "precisely", "quantifiable", "quantify", "reliably",
+    "reliable", "functional", "functionally", "particular", "certain",
+    "internal", "external", "sustained", "required", "require", "amount",
+    "set", "state", "states", "change", "changes", "specifically",
+    "distinguish", "distinct", "independently", "independent", "observed",
+    "against", "toward", "within", "across", "during", "moment", "point",
+    "thing", "something", "anything", "way", "kind", "sort", "level",
+    "process", "processes", "mechanism", "mechanisms", "parameter",
+    "parameters", "variable", "variables", "marker", "markers", "value",
+    "cross", "crosses", "register", "registers", "occur", "occurs",
+    "happen", "happens", "define", "defines", "allow", "allows",
+    "confirm", "confirms", "mark", "marks", "tell", "tells", "know",
+})
+
+
+def subject_core(text: str) -> set:
+    """The subject under the phrasing: stemmed content words with the
+    question-scaffolding removed."""
+    return {w for w in _subject_words(text) if w not in _SCAFFOLD}
+
+
+# ---- semantic subject matching -------------------------------------------
+# Word overlap cannot see that "when does the will to move cross into nerve
+# discharge" and "what tension is required to bypass prediction" are one
+# concern. Measured on her seven live questions: whole-text overlap
+# 0.07-0.24 (no match), cosine similarity 0.57-0.81 (plainly one subject).
+# The embedder is already resident in her process for vessel memory, so
+# this costs one short encode per question and no new dependency.
+_EMBED = None
+_EMBED_TRIED = False
+
+
+def _vec(text: str):
+    """Embedding for a question, or None when the embedder is unavailable."""
+    global _EMBED, _EMBED_TRIED
+    if not bool(_cfg("project", "preoccupation_semantic", True)):
+        return None
+    if _EMBED is None and not _EMBED_TRIED:
+        _EMBED_TRIED = True
+        try:
+            from embedder import LocalEmbedder  # noqa: PLC0415
+            _EMBED = LocalEmbedder()
+        except Exception as _ee:  # noqa: BLE001
+            print(f"[preoccupations] embedder unavailable, falling back to "
+                  f"word cores: {_ee}", flush=True)
+            _EMBED = None
+    if _EMBED is None:
+        return None
+    try:
+        v = _EMBED.embed_documents([str(text)[:1000]])
+        return [round(float(x), 5) for x in v[0]] if v else None
+    except Exception as _ve:  # noqa: BLE001
+        print(f"[preoccupations] embed failed: {_ve}", flush=True)
+        return None
+
+
+def _cos(a, b) -> float:
+    if not a or not b or len(a) != len(b):
+        return 0.0
+    dot = na = nb = 0.0
+    for x, y in zip(a, b):
+        dot += x * y
+        na += x * x
+        nb += y * y
+    return dot / ((na ** 0.5) * (nb ** 0.5) + 1e-9)
+
+
+def _merge_centroid(old_vec, new_vec, n: int):
+    """Running mean, so a preoccupation's centre drifts toward what she
+    actually keeps asking rather than anchoring on the first phrasing."""
+    if not old_vec:
+        return new_vec
+    if not new_vec:
+        return old_vec
+    k = max(1, int(n))
+    return [round((o * k + v) / (k + 1), 5) for o, v in zip(old_vec, new_vec)]
+
+
+def _same_subject_words(a: str, b: str) -> bool:
+    """Two questions are one subject when their CORES genuinely overlap.
+
+    Her questions are long and each dresses the same concern in different
+    technical vocabulary, so whole-text overlap sat at 0.07-0.24 while the
+    subject was plainly identical (live 2026-08-10: seven questions about
+    the threshold between readiness and movement, recorded as seven
+    separate rows). Lowering the ratio alone would merge unrelated things;
+    what identifies a shared subject is a real core of shared words, so
+    either test can carry it.
+    """
+    ca, cb = subject_core(a), subject_core(b)
+    if not ca or not cb:
         return False
-    overlap = len(wa & wb) / min(len(wa), len(wb))
-    return overlap >= float(_cfg("project", "preoccupation_overlap", 0.4))
+    shared = ca & cb
+    if len(shared) >= int(_cfg("project", "preoccupation_min_shared", 3)):
+        return True
+    return len(shared) / min(len(ca), len(cb)) >= float(
+        _cfg("project", "preoccupation_overlap", 0.4))
+
+
+def _same_subject(a: str, b: str, vec_a=None, vec_b=None) -> bool:
+    """Semantic first, words as the floor when no embedder is available."""
+    if vec_a and vec_b:
+        return _cos(vec_a, vec_b) >= float(
+            _cfg("project", "preoccupation_similarity", 0.70))
+    return _same_subject_words(a, b)
 
 
 def _atomic_write(path: Path, payload: Any) -> None:
@@ -129,7 +236,10 @@ def touch(subject: str, tags: Optional[List[str]] = None,
         return None
     now = time.time()
     rows = load()
-    row = next((r for r in rows if _same_subject(subject, str(r.get("subject") or ""))), None)
+    _v = _vec(subject)
+    row = next((r for r in rows
+                if _same_subject(subject, str(r.get("subject") or ""),
+                                 _v, r.get("vec"))), None)
     if row is None:
         row = {
             "subject": subject[:200],
@@ -140,10 +250,27 @@ def touch(subject: str, tags: Optional[List[str]] = None,
             "tags": [],
             "movements": [],
             "state": "watching",
+            "vec": _v,
+            "phrasings": [],
         }
         rows.append(row)
+    else:
+        row["vec"] = _merge_centroid(row.get("vec"), _v,
+                                     int(row.get("touches") or 1))
     row["touches"] = int(row.get("touches") or 0) + 1
     row["last_touched"] = round(now, 3)
+    _ph = list(row.get("phrasings") or [])
+    if subject not in _ph:
+        _ph.append(subject[:160])
+    row["phrasings"] = _ph[-4:]
+    # Keep the words the returns have in common. The first phrasing is an
+    # accident of one moment; what she keeps coming back to is the core.
+    try:
+        _core = sorted(subject_core(subject) & subject_core(str(row.get("subject") or "")))
+        if _core:
+            row["core"] = _core[:8]
+    except Exception:  # noqa: BLE001
+        pass
     for t in (tags or []):
         t = str(t)[:40]
         if t and t not in row["tags"]:
@@ -177,7 +304,10 @@ def record_movement(subject: str, kind: str, detail: str) -> bool:
     """Something new arrived on this subject: evidence, a finding, a shift.
     Returns True if a preoccupation was found and moved."""
     rows = load()
-    row = next((r for r in rows if _same_subject(subject, str(r.get("subject") or ""))), None)
+    _v = _vec(subject)
+    row = next((r for r in rows
+                if _same_subject(subject, str(r.get("subject") or ""),
+                                 _v, r.get("vec"))), None)
     if row is None:
         return False
     _movement(row, str(kind or "note"), detail, time.time())
@@ -239,11 +369,22 @@ def block() -> str:
         except (TypeError, ValueError):
             hours = 0.0
         since = f"{hours:.0f}h" if hours >= 1 else "under an hour"
-        line = (f"  * {str(r.get('subject') or '')[:110]}\n"
+        # Lead with her CLEAREST phrasing, not a bag of stems. Semantic
+        # clustering already decided these are one concern; the shortest
+        # way she put it is the most legible name for it. The word-core
+        # label read "move" and "deficit / non / system" -- names she
+        # would not recognise as anything she had been carrying.
+        _ph = [x for x in (r.get("phrasings") or []) if x] or [str(r.get("subject") or "")]
+        _head = min(_ph, key=len)[:150]
+        line = (f"  * {_head}\n"
                 f"      returned to {int(r.get('touches') or 0)} times over {since}")
         tags = [t for t in (r.get("tags") or [])][:5]
         if tags:
             line += "; you hold " + " ".join(f"#{t}" for t in tags)
+        if len(_ph) > 1:
+            _alt = max(_ph, key=len)
+            if _alt != _head:
+                line += f"\n      also as: {_alt[:110]}"
         movs = list(r.get("movements") or [])
         if movs:
             line += f"\n      last shift: {str(movs[-1].get('detail') or '')[:90]}"

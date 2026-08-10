@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from atomic_io import replace_with_retry as _durable_replace
+from atomic_io import read_text_with_retry as _durable_read
 
 _ROOT = Path(__file__).parent
 STATE_PATH = _ROOT / "preoccupations.json"
@@ -207,7 +208,7 @@ def _atomic_write(path: Path, payload: Any) -> None:
 
 def load() -> List[Dict[str, Any]]:
     try:
-        data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        data = json.loads(_durable_read(STATE_PATH))
         return data if isinstance(data, list) else []
     except FileNotFoundError:
         return []

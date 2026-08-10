@@ -21,6 +21,8 @@ import re
 import tempfile
 import threading
 import time
+
+from atomic_io import read_text_with_retry as _durable_read
 from pathlib import Path
 from typing import Any, Dict, Iterable, List
 
@@ -113,7 +115,7 @@ def _atomic_write(path: Path, payload: Any) -> None:
 
 def _load() -> Dict[str, List[Dict[str, Any]]]:
     try:
-        data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        data = json.loads(_durable_read(STATE_PATH))
         return data if isinstance(data, dict) else {}
     except FileNotFoundError:
         return {}

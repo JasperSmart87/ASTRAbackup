@@ -57,4 +57,28 @@ def replace_with_retry(tmp, path) -> None:
         raise last
 
 
-__all__ = ["replace_with_retry"]
+def read_text_with_retry(path, encoding: str = "utf-8") -> str:
+    """Read a state file, retrying while Windows has it briefly locked.
+
+    The mirror of replace_with_retry, and it matters for the same reason:
+    a reader that loses the race does not crash, it returns a DEFAULT --
+    live 2026-08-10 23:06, "[body_trust] unreadable ... Permission denied"
+    meant her trust in people read as empty while the file on disk was
+    perfectly good. A silent wrong answer is worse than a loud failure.
+
+    Raises the last error if every attempt is refused; callers keep their
+    existing handling for a genuinely missing or corrupt file.
+    """
+    tries = max(1, int(_cfg("project", "body_write_retries", 6)))
+    backoff = float(_cfg("project", "body_write_backoff_s", 0.02))
+    last = None
+    for attempt in range(tries):
+        try:
+            return Path(path).read_text(encoding=encoding)
+        except PermissionError as _e:      # WinError 5 / 32
+            last = _e
+            time.sleep(backoff * (attempt + 1))
+    raise last if last is not None else OSError(f"unreadable: {path}")
+
+
+__all__ = ["replace_with_retry", "read_text_with_retry"]

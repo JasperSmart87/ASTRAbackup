@@ -137,6 +137,31 @@ class SourcePins(unittest.TestCase):
         self.assertIn("[MOVE] could not read her body", src)
         self.assertNotIn('log.debug(f"[WANDER] body read skipped', src)
 
+    def test_the_urge_map_matches_her_real_vocabulary(self):
+        """Her urges are defined in static/js/astra_impulse.mjs. Mapping
+        invented kinds ('greet', 'release') while missing real ones meant
+        'to speak' fell through to a stance -- live 23:04, she wanted sound
+        and got handsHips."""
+        impulse = os.path.join(_ROOT, "static", "js", "astra_impulse.mjs")
+        with open(impulse, encoding="utf-8") as fh:
+            src = fh.read()
+        import re
+        real = set(re.findall(r'urge:\s*"([a-z]+)"', src))
+        mapped = set(Subconscious._URGE_MOVES)
+        self.assertFalse(mapped - real,
+                         f"mapping kinds her body never emits: {mapped - real}")
+        # every real urge is answered: by a movement, or (sound) by speaking
+        unanswered = real - mapped - {"sound"}
+        self.assertFalse(unanswered, f"urges with no answer: {unanswered}")
+
+    def test_the_urge_to_speak_is_answered_by_speaking(self):
+        s = _src("dream.py")
+        self.assertIn("def _say_what_she_feels", s)
+        self.assertIn('if kind == "sound":', s)
+        # and it reaches her actual mouth, with lipsync
+        self.assertIn("_record_utterance as _say", s)
+        self.assertIn("as_chat=True, lipsync=True", s)
+
     def test_moves_come_from_her_real_repertoire(self):
         import app
         for moves in Subconscious._URGE_MOVES.values():

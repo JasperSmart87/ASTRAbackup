@@ -41,7 +41,10 @@ _OFFLINE_REPLY = "Cognitive error: neural link severed."
 # Budget for the search-phrase call: a query is a handful of words. A
 # reasoning model that burns this thinking returns empty and we use the
 # deterministic phrase, which costs seconds instead of minutes.
-_PHRASE_TOKENS = int(os.environ.get("ASTRA_PHRASE_TOKENS", "80"))
+# 400: enough for a light reasoning model to think briefly AND emit the
+# query. At 200 the harder questions truncated mid-thought and came back
+# empty (measured), which silently dropped every search to the floor.
+_PHRASE_TOKENS = int(os.environ.get("ASTRA_PHRASE_TOKENS", "400"))
 from log import get_logger
 from utils import safe_call
 from dream_exec import ChainExecutorMixin
@@ -396,22 +399,23 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         q = str(question or "").strip()
         if not q:
             return q
-        # The deterministic phrase FIRST, and it is usually enough.
+        # Ask the model, but never wait forever for it.
         #
-        # This step used to ask the LM every time. On bonsai-27b that is a
-        # full reasoning call -- measured live 2026-08-10 19:37-19:38, 103
-        # SECONDS to turn her question into four words, and again at 19:49
-        # where Jasper watched the cycle sit for minutes and asked why she
-        # was not searching. She was: she was waiting to write the query.
-        # A search query is a reflex, not a deliberation. Content words
-        # first; the model only gets asked when they come out too thin, and
-        # then on a small budget so a reasoning model that spends it all
-        # thinking simply falls back here instead of stalling the cycle.
+        # History of this line, both halves learned the hard way. Under
+        # bonsai-27b the LM call took 103 SECONDS to produce four words and
+        # the cycle looked frozen, so it was made deterministic. But bare
+        # content words make poor queries: live 2026-08-10 20:19-20:24,
+        # "body currently holding strong state readiness" returned the
+        # DEFCON article and "impulse connect readiness move fully present"
+        # returned a TV series -- she then reasoned earnestly about both.
+        # Under gemma-4-e4b the same call costs 2-17s and yields
+        # "Somatic signals body readiness movement override". So: ask, with
+        # a bounded budget (ASTRA_PHRASE_TOKENS), and keep the content-word
+        # phrase as the floor for when the model is slow, truncated or
+        # unreachable. Speed comes from the budget, not from not asking.
         words = [w for w in re.findall(r"[A-Za-z0-9]+", q)
                  if len(w) > 2 and w.lower() not in self._PHRASE_STOP]
         floor = " ".join(words[:6])
-        if len(words) >= 3:
-            return floor
         phrase = ""
         try:
             raw = (self.brain.query_lm(

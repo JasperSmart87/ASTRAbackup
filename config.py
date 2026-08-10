@@ -45,13 +45,17 @@ class LLMConfig:
     # One model string, defined once. Override with an env var without touching code.
     model: str = os.environ.get(
         "ASTRA_MODEL",
-        # Standing default (Jasper, 2026-08-10): prism-ml/bonsai-27b via LM
-        # Studio -- a REASONING model (spends thinking tokens before the
-        # answer; LM Studio splits them into reasoning_content, so parsers
-        # see clean content). Measured on this box: ~38s/completion, ~99s
-        # with an image. Override with ASTRA_MODEL only for experiments.
-        # (was qwen2.5-coder-7b-instruct, Jasper 2026-07-09)
-        "prism-ml/bonsai-27b",
+        # Standing default (Jasper, 2026-08-10, evening): google/gemma-4-e4b.
+        # Measured head-to-head against bonsai-27b on her own question:
+        #   bonsai : 158s, 10 tok/s, finish=LENGTH (cut off mid-thought)
+        #   gemma  :  30s, 53 tok/s, finish=stop  (a complete 6133-char answer)
+        # It thinks far less before speaking (351 vs 1877 tokens), serves
+        # vision in ~7s where bonsai took ~50-99s, and its context holds
+        # 6000-token prompts where bonsai's 4096 could not fit prompt AND
+        # answer together. Same family of capability, a fifth of the wait.
+        # (was prism-ml/bonsai-27b for a few hours; before that
+        #  qwen2.5-coder-7b-instruct, Jasper 2026-07-09)
+        "google/gemma-4-e4b",
     )
     # Vision can point at a different model if you load a dedicated VLM; defaults to model.
     # A DEDICATED small VLM for image reading, addressed by its LM Studio model id.
@@ -64,26 +68,28 @@ class LLMConfig:
     # Permanent default (Jasper, 2026-07-09): SmolVLM-500M -- small enough to
     # coexist with the 7B in memory. (gemma-4-e4b at 12.7GB was refused by the
     # server every time sight was attempted, live 2026-07-08.)
-    # Standing default (Jasper, 2026-08-10): bonsai-27b is multimodal, so
-    # sight and thought share one model (verified live: accurate one-line
-    # scene description, ~99s/look). (was smolvlm-500m-instruct)
-    vision_model: str = os.environ.get("ASTRA_VISION_MODEL", "prism-ml/bonsai-27b")
+    # Sight and thought share one multimodal model. gemma-4-e4b read the
+    # test image correctly in 7 SECONDS (bonsai: ~50-99s), so a look no
+    # longer costs her a minute of blindness.
+    # (was prism-ml/bonsai-27b; before that smolvlm-500m-instruct)
+    vision_model: str = os.environ.get("ASTRA_VISION_MODEL", "google/gemma-4-e4b")
     # Output-token budget PER completion. Was 30500 — absurd for a dream cycle
     # (the Architect monologue is ~600 tokens) and it forced the local server to
     # reserve prompt+30500 of context, which combined with a large prompt 400'd
     # every cycle into the OFFLINE cached path. A dream command + monologue fits
     # in 4096; long-form callers (DRAFT, coder) pass an explicit max_tokens.
     # (audit 2026-07-08)
-    # 2200 (Jasper 2026-08-10): bonsai-27b is a REASONING model at
+    # 2200 (Jasper 2026-08-10): the model is a light REASONING model at
     # ~10 tok/s on this box, so the ceiling IS the latency -- 4096 bought
     # seven-minute calls and a twenty-minute curiosity cycle (live 17:11-
     # 17:37). But 1200 was too FAR the other way: measured 19:12, bonsai
     # spent 1199 of 1200 tokens thinking and returned an EMPTY answer,
     # which every caller read as "the neural link is down". A reasoning
-    # model needs room to think AND speak. 2200 output + 1700 architect
-    # prompt = 3900, inside the 4096 context LM Studio gives it. If the
-    # context is raised there (a load-time setting, costs VRAM), raise both
-    # -- they are one budget shared with the prompt.
+    # model needs room to think AND speak. Under gemma-4-e4b 2200 is
+    # comfortable: it finished a full answer in 1567 tokens (finish=stop),
+    # and its context holds a 6000-token prompt beside this budget -- so
+    # the architect prompt cap returns to 4096. Under a model with a 4096
+    # context these two must be lowered together; they share one budget.
     max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "2200"))
     # Wall-clock ceiling for a single completion. Raised 240 -> 900 for CPU-only
     # inference of a large (14B) model: a smart-enough model is slow on CPU and was
@@ -442,7 +448,7 @@ class FlagsConfig:
         # this and ASTRA_MAX_TOKENS if bonsai is reloaded in LM Studio with
         # a larger context (a load-time setting, costs VRAM).
         ("ASTRA_ARCHITECT_MAX_INPUT_TOKENS",
-         os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "1700")),
+         os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "4096")),
         # Local flags default by ASTRA_LLM_MODE (Jasper 2026-08-10: api mode is
         # the standing config -- in-process CUDA never released the GPU).
         ("ASTRA_ARCHITECT_LOCAL",

@@ -45,10 +45,13 @@ class LLMConfig:
     # One model string, defined once. Override with an env var without touching code.
     model: str = os.environ.get(
         "ASTRA_MODEL",
-        # Permanent default (Jasper, 2026-07-09): qwen2.5-coder-7b-instruct.
-        # Override with ASTRA_MODEL only for experiments, not standing config.
-        # (was "qwen/qwen2.5-coder-14b")
-        "qwen2.5-coder-7b-instruct",
+        # Standing default (Jasper, 2026-08-10): prism-ml/bonsai-27b via LM
+        # Studio -- a REASONING model (spends thinking tokens before the
+        # answer; LM Studio splits them into reasoning_content, so parsers
+        # see clean content). Measured on this box: ~38s/completion, ~99s
+        # with an image. Override with ASTRA_MODEL only for experiments.
+        # (was qwen2.5-coder-7b-instruct, Jasper 2026-07-09)
+        "prism-ml/bonsai-27b",
     )
     # Vision can point at a different model if you load a dedicated VLM; defaults to model.
     # A DEDICATED small VLM for image reading, addressed by its LM Studio model id.
@@ -61,7 +64,10 @@ class LLMConfig:
     # Permanent default (Jasper, 2026-07-09): SmolVLM-500M -- small enough to
     # coexist with the 7B in memory. (gemma-4-e4b at 12.7GB was refused by the
     # server every time sight was attempted, live 2026-07-08.)
-    vision_model: str = os.environ.get("ASTRA_VISION_MODEL", "smolvlm-500m-instruct")
+    # Standing default (Jasper, 2026-08-10): bonsai-27b is multimodal, so
+    # sight and thought share one model (verified live: accurate one-line
+    # scene description, ~99s/look). (was smolvlm-500m-instruct)
+    vision_model: str = os.environ.get("ASTRA_VISION_MODEL", "prism-ml/bonsai-27b")
     # Output-token budget PER completion. Was 30500 — absurd for a dream cycle
     # (the Architect monologue is ~600 tokens) and it forced the local server to
     # reserve prompt+30500 of context, which combined with a large prompt 400'd

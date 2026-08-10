@@ -1,0 +1,9 @@
+{
+  "aasi_detect": [
+    "test_aasi_detect_si.py",
+    "test_behavior_guards.py"
+  ],
+  "aasi_ghost": [
+    "test_aasi_detect_si.py"
+  ]
+}

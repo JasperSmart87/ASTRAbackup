@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Astra full animation probe</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #080a0e; color: #e8eaee; font: 11px/1.35 monospace; overflow: hidden; }
+    #vessel-canvas { width: 720px; height: 900px; display: block; background: #080a0e; }
+    #vessel-hud { display: none; }
+    #log { position: fixed; right: 6px; top: 6px; width: 400px; max-height: 94vh; overflow: auto;
+           background: rgba(0,0,0,.88); padding: 8px; white-space: pre-wrap; z-index: 9; }
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "/static/js/vendor/three.module.min.js",
+      "three/addons/": "/static/js/vendor/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <canvas id="vessel-canvas"></canvas>
+  <div id="vessel-hud">booting…</div>
+  <div id="log">full animation probe…</div>
+  <script type="module" src="/static/js/astra_vessel_glb.mjs"></script>
+  <script type="module">
+/**
+ * Full animation / gait probe pack.
+ * Captures every pose + walk/stroll samples with multi-view + component close-ups.
+ * Compare against runs/ANIMATION_GESTURE_REFERENCES.md.
+ */
+import * as THREE from "three";
+import { applyGestureArms, GESTURE_POSE_IDS, straightenElbow } from "/static/js/astra_arm_kinematics.mjs?v=animprobe1";
+import { applyHandShape } from "/static/js/astra_hand_kinematics.mjs?v=animprobe1";
+
+const logEl = document.getElementById("log");
+const log = (m) => { logEl.textContent += "\n" + m; console.log(m); };
+const params = new URLSearchParams(location.search);
+if (params.get("lab") !== "1") {
+  params.set("lab", "1");
+  if (params.get("auto") !== "0") params.set("auto", "1");
+  location.replace(location.pathname + "?" + params.toString());
+}
+
+const ALL_POSES = [
+  "rest", "idle", "walk", "stroll", "sit", "lay", "sleep",
+  "think", "speak", "wave", "bow", "listen", "celebrate", "slump",
+  "kneel", "handsHips", "lookLeft", "lookRight", "reach", "point",
+  "shy", "curious", "nod", "guard", "offer", "fistBump", "highFive",
+];
+const BODY_VIEWS = ["front", "threeQuarterRight", "sideRight", "back", "top"];
+const DETAIL_VIEWS = ["closeRightHand", "closeElbow", "closeShoulder", "closeFeet", "closeHips"];
+const FRAMES_BODY = 8;
+const FRAMES_DETAIL = 2;
+const SETTLE = 70;
+
+const only = (params.get("only") || "").split(",").filter(Boolean);
+const auto = params.get("auto") === "1";
+const mode = params.get("mode") || "all"; // all | poses | gait | social
+const detail = params.get("detail") !== "0";
+const _wp = new THREE.Vector3();
+
+async function savePng(name, dataUrl) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, dataUrl }),
+  });
+  if (!r.ok) throw new Error("save " + name + " " + r.status);
+}
+async function saveText(name, text) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, text }),
+  });
+  if (!r.ok) throw new Error("save text " + name);
+}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function waitVessel(ms = 120000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const v = window.__astraVessel;
+    if (v && v.lab && v.vrm && v.vrm()) return v;
+    await sleep(200);
+  }
+  return null;
+}
+
+function forceArms(vessel, poseId) {
+  const driver = vessel.vrm && vessel.vrm();
+  if (!driver?.rig || !driver.vrm) return;
+  try {
+    if (GESTURE_POSE_IDS.has(poseId)) applyGestureArms(driver.rig, poseId, 1);
+    else if (poseId === "highFive") straightenElbow(driver.rig, "right", 1);
+    applyHandShape(driver.vrm, poseId, 1);
+    driver.vrm.scene.updateWorldMatrix(true, true);
+  } catch (_) { /* */ }
+}
+
+function boneW(h, name) {
+  const b = h.getRawBoneNode?.(name);
+  if (!b) return null;
+  b.updateWorldMatrix(true, false);
+  b.getWorldPosition(_wp);
+  return { x: +_wp.x.toFixed(4), y: +_wp.y.toFixed(4), z: +_wp.z.toFixed(4) };
+}
+
+function probeDetail(vessel, poseId) {
+  const h = vessel.vrm().vrm.humanoid;
+  const rh = boneW(h, "rightHand");
+  const lh = boneW(h, "leftHand");
+  const re = boneW(h, "rightLowerArm");
+  const rs = boneW(h, "rightUpperArm");
+  const rf = boneW(h, "rightFoot");
+  const lf = boneW(h, "leftFoot");
+  const hips = boneW(h, "hips") || boneW(h, "Hips");
+  const idx = h.getRawBoneNode?.("rightIndexProximal");
+  const mid = h.getRawBoneNode?.("rightMiddleProximal");
+  let elbowAngleDeg = null;
+  if (rs && re && rh) {
+    const ux = re.x - rs.x, uy = re.y - rs.y, uz = re.z - rs.z;
+    const fx = rh.x - re.x, fy = rh.y - re.y, fz = rh.z - re.z;
+    const ul = Math.hypot(ux, uy, uz) || 1e-9;
+    const fl = Math.hypot(fx, fy, fz) || 1e-9;
+    const c = Math.max(-1, Math.min(1, (ux * fx + uy * fy + uz * fz) / (ul * fl)));
+    elbowAngleDeg = +((Math.acos(c) * 180) / Math.PI).toFixed(2);
+  }
+  return {
+    pose: poseId,
+    rightHand: rh,
+    leftHand: lh,
+    rightElbow: re,
+    rightShoulder: rs,
+    rightFoot: rf,
+    leftFoot: lf,
+    hips,
+    elbowAngleDeg,
+    idxZ: idx ? +idx.rotation.z.toFixed(3) : null,
+    midZ: mid ? +mid.rotation.z.toFixed(3) : null,
+    minFootY: Math.min(rf?.y ?? 9, lf?.y ?? 9),
+  };
+}
+
+function viewsFor(poseId) {
+  const body = BODY_VIEWS.slice();
+  if (!detail) return body;
+  // Always include hand/elbow detail for gestures; feet/hips for loco/ground
+  const social = ["wave", "point", "fistBump", "highFive", "handsHips", "offer", "think", "speak", "guard", "shy", "celebrate", "reach"];
+  const ground = ["sit", "lay", "sleep", "kneel", "walk", "stroll"];
+  const v = body.slice();
+  if (social.includes(poseId) || mode === "all") {
+    v.push("closeRightHand", "closeElbow", "closeShoulder");
+  }
+  if (ground.includes(poseId) || mode === "gait" || mode === "all") {
+    v.push("closeFeet", "closeHips");
+  }
+  return v;
+}
+
+async function capturePose(vessel, poseId, metrics) {
+  const lab = vessel.lab;
+  log("pose " + poseId);
+  vessel.setPose(poseId);
+  // walk/stroll: give locomotion a moment
+  if (poseId === "walk" || poseId === "stroll") {
+    try {
+      vessel.goTo?.(vessel.loco.pos.x, vessel.loco.pos.z - 3);
+    } catch (_) { /* */ }
+  }
+  const views = viewsFor(poseId);
+  for (const view of views) {
+    const isDetail = view.startsWith("close") || view.startsWith("top");
+    const dist =
+      view === "top" ? 2.7 :
+      view === "closeFeet" ? 0.9 :
+      view === "closeHips" ? 1.1 :
+      isDetail ? 0.55 : 3.0;
+    lab.camera(view, dist);
+    for (let s = 0; s < SETTLE; s++) {
+      lab.step(1 / 60);
+      forceArms(vessel, poseId);
+    }
+    lab.render();
+    if (view === "front") {
+      try {
+        metrics.poses.push(probeDetail(vessel, poseId));
+      } catch (e) {
+        log("  probe err " + e);
+      }
+    }
+    const nF = isDetail ? FRAMES_DETAIL : FRAMES_BODY;
+    for (let f = 1; f <= nF; f++) {
+      lab.step(1 / 30);
+      forceArms(vessel, poseId);
+      lab.render();
+      await savePng(`${poseId}_${view}_${String(f).padStart(2, "0")}.png`, lab.snapshot());
+    }
+    log("  " + view);
+  }
+}
+
+async function captureGaitStrip(vessel, poseId, metrics) {
+  // Sample walk cycle phases with multi-view stills (fine detail for skate/clearance)
+  const lab = vessel.lab;
+  log("gait strip " + poseId);
+  vessel.setPose(poseId);
+  vessel.setFollow(false);
+  try {
+    vessel.loco.pos.x = 0;
+    vessel.loco.pos.z = 2;
+    vessel.loco.yaw = Math.PI; // face -Z
+    vessel.goTo(0, -3);
+  } catch (_) { /* */ }
+  for (let i = 0; i < 90; i++) lab.step(1 / 60);
+  const phases = [
+    { name: "mid", steps: 20 },
+    { name: "hs", steps: 35 },
+    { name: "to", steps: 50 },
+  ];
+  const gaitViews = ["sideRight", "front", "top", "closeFeet"];
+  for (const ph of phases) {
+    for (let i = 0; i < ph.steps; i++) lab.step(1 / 60);
+    forceArms(vessel, poseId);
+    const sample = lab.sample();
+    metrics.gaitSamples.push({
+      pose: poseId,
+      phase: ph.name,
+      sample: {
+        state: sample.loco?.state,
+        speed: sample.loco?.speed,
+        bones: sample.bones,
+      },
+    });
+    for (const view of gaitViews) {
+      lab.camera(view, view === "top" ? 2.8 : view === "closeFeet" ? 0.85 : 3.0);
+      for (let s = 0; s < 8; s++) lab.step(1 / 60);
+      lab.render();
+      await savePng(`gait_${poseId}_${ph.name}_${view}_01.png`, lab.snapshot());
+    }
+    log("  phase " + ph.name);
+  }
+}
+
+async function main() {
+  if (!auto) {
+    log("?auto=1&mode=all|poses|gait|social&detail=1");
+    return;
+  }
+  const vessel = await waitVessel();
+  if (!vessel) {
+    document.title = "ANIM_PROBE_FAIL";
+    log("FAIL no vessel");
+    return;
+  }
+  const lab = vessel.lab;
+  lab.drive(true);
+  lab.resize(720, 900);
+  vessel.setFollow(false);
+
+  let poses = only.length ? only : ALL_POSES;
+  if (mode === "social") {
+    poses = ["wave", "point", "fistBump", "highFive", "handsHips", "offer", "think", "speak", "guard", "shy"];
+  } else if (mode === "gait") {
+    poses = ["walk", "stroll", "idle", "rest"];
+  } else if (mode === "poses") {
+    poses = ALL_POSES.filter((p) => p !== "walk" && p !== "stroll");
+  }
+
+  const metrics = {
+    mode,
+    detail,
+    poses: [],
+    gaitSamples: [],
+    started: new Date().toISOString(),
+  };
+
+  for (const p of poses) {
+    await capturePose(vessel, p, metrics);
+  }
+  if (mode === "all" || mode === "gait") {
+    await captureGaitStrip(vessel, "walk", metrics);
+    await captureGaitStrip(vessel, "stroll", metrics);
+  }
+
+  metrics.finished = new Date().toISOString();
+  await saveText("anim_probe_metrics.json", JSON.stringify(metrics, null, 2));
+  await savePng("_done.png", lab.snapshot());
+  log("DONE poses=" + poses.length);
+  document.title = "ANIM_PROBE_DONE";
+  setTimeout(() => { try { window.close(); } catch (_) {} }, 400);
+}
+
+main().catch((e) => {
+  log("ERR " + (e && e.stack ? e.stack : e));
+  document.title = "ANIM_PROBE_FAIL";
+});
+  </script>
+</body>
+</html>

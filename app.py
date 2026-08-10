@@ -1,0 +1,1667 @@
+"""
+app.py — Astra's dashboard entry point, wired for the full v3-Ω cortex.
+
+What changed vs. the v2 app.py
+------------------------------
+* Construction now goes through `main.build_astra()`, the single canonical boot. No more
+  drift between voice-mode and dashboard-mode wiring — both entry points get the same
+  organism, including the Ω-bridge that activates the predictive cortex.
+* The Glass Mind routes (`/omega/introspect`, `/omega/glassmind`) are mounted, so the
+  dashboard's "Predictive Self" panel actually has a backend.
+* The dashboard's existing contract is preserved: `/`, `/chat`, `/stream`, `/state`,
+  `/trials` work exactly as before. `/state` now also includes a compact mood snapshot
+  and exploration pressure, so a UI that wants to surface them can — old UIs are
+  unaffected because the new keys are additive.
+* The voice subsystem still runs alongside the web server in daemon threads, so Astra
+  hears AND speaks AND has a dashboard from the one process.
+
+If `glassmind.py` or any v3-Ω organ fails to import (e.g. running on a stripped-down
+machine), the dashboard still boots — the Glass Mind panel just reports "predictive
+layer offline" and the cognitive loop is unaffected.
+"""
+
+from __future__ import annotations
+
+
+import sys as _sys
+import os as _os
+
+_ROOT = _os.path.dirname(_os.path.abspath(__file__))
+_CORE = _os.path.join(_ROOT, "core")
+for _p in (_ROOT, _CORE):
+    if _p not in _sys.path:
+        _sys.path.insert(0, _p)
+
+# ---------------------------------------------------------------------------
+# On-disk models (no LM Studio required). MUST run before `import config`.
+# Paths are always this worktree's models\ folder — never C:\Astra\csm\…
+# ---------------------------------------------------------------------------
+def _pin_local_model_env(root: str) -> None:
+    """Force local HF model paths + local-only neural link for dashboard boot."""
+    def _has_hf(p: str) -> bool:
+        return _os.path.isfile(_os.path.join(p, "config.json"))
+
+    repeng_cands = (
+        _os.path.join(root, "models", "qwen2.5-1.5b"),
+        _os.path.join(root, "models", "qwen2.5-1.5b-instruct"),
+    )
+    arch_cands = (
+        _os.path.join(root, "models", "qwen2.5-coder-7b"),
+        _os.path.join(root, "models", "qwen2.5-coder-7b-instruct"),
+    )
+    vision_cands = (
+        _os.path.join(root, "models", "qwen2-vl-2b"),
+        _os.path.join(root, "models", "qwen2-vl-2b-instruct"),
+        _os.path.join(root, "models", "Qwen2-VL-2B-Instruct"),
+    )
+    repeng = next((p for p in repeng_cands if _has_hf(p)), repeng_cands[0])
+    arch = next((p for p in arch_cands if _has_hf(p)), arch_cands[0])
+    vision = next((p for p in vision_cands if _has_hf(p)), vision_cands[0])
+
+    # FORCE (not setdefault): override stale shell / machine env like C:\Astra\csm\…
+    _os.environ["ASTRA_REPENG_MODEL_PATH"] = repeng
+    _os.environ["ASTRA_ARCHITECT_MODEL_PATH"] = arch
+    _os.environ["ASTRA_VISION_MODEL_PATH"] = vision
+    # ASTRA_LLM_MODE (Jasper, 2026-08-10): "api" (default) = the architect and
+    # vision live in LM Studio at ASTRA_LLM_URL; her process holds no CUDA and
+    # exits cold. "local" = the old in-process load -- it pinned the GPU for
+    # the life of the process and kept the laptop hot even after "shutdown"
+    # (an invisible supervisor/orphan kept the process alive). Embeddings and
+    # the repeng steerer stay local on CPU in BOTH modes.
+    _llm_mode = (_os.environ.get("ASTRA_LLM_MODE") or "api").strip().lower()
+    if _llm_mode == "local":
+        _os.environ["ASTRA_ARCHITECT_LOCAL"] = "1"
+        _os.environ["ASTRA_ARCHITECT_LOCAL_ALL"] = "1"
+        _os.environ["ASTRA_LLM_LOCAL_ONLY"] = "1"
+        _os.environ["ASTRA_VISION_LOCAL"] = "1"
+    else:
+        _os.environ["ASTRA_ARCHITECT_LOCAL"] = "0"
+        _os.environ["ASTRA_ARCHITECT_LOCAL_ALL"] = "0"
+        _os.environ["ASTRA_LLM_LOCAL_ONLY"] = "0"
+        _os.environ["ASTRA_VISION_LOCAL"] = "0"
+    _os.environ.setdefault("ASTRA_VISION_DEVICE", "cuda")
+    # 8GB: unload 7B before SEE so qwen2-vl-2b fits
+    _os.environ.setdefault("ASTRA_VISION_EVICT_ARCHITECT", "1")
+    _os.environ.setdefault("ASTRA_VISION_KEEP_WARM", "0")
+    # 8GB: keep 1.5B steerer on CPU so 7B architect owns the GPU
+    _os.environ.setdefault("ASTRA_REPENG_DEVICE", "cpu")
+    # Chroma collection is nomic 768-dim — hash stub MUST match
+    _os.environ["ASTRA_EMBED_DIM"] = "768"
+    # Local-first embeddings (no LM Studio). Prefer repo models/nomic-embed-text-v1.5
+    _os.environ["ASTRA_EMBED_LOCAL"] = "1"
+    _nomic = _os.path.join(root, "models", "nomic-embed-text-v1.5")
+    if _os.path.isfile(_os.path.join(_nomic, "config.json")):
+        _os.environ["ASTRA_EMBED_LOCAL_MODEL"] = _nomic
+    else:
+        _os.environ.setdefault(
+            "ASTRA_EMBED_LOCAL_MODEL", "nomic-ai/nomic-embed-text-v1.5"
+        )
+    _os.environ.setdefault("ASTRA_EMBED_LOCAL_DEVICE", "cpu")
+    _os.environ.setdefault("ASTRA_MODEL", "qwen2.5-coder-7b-instruct")
+    _os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+
+_pin_local_model_env(_ROOT)
+
+import json
+import os
+import queue as queue_module
+import threading
+import time
+from collections import deque
+
+from flask import Flask, jsonify, render_template, request, Response, stream_with_context
+
+from config import CONFIG
+from log import console_print, get_logger
+
+# Single source of truth for the entire organism: same wiring as main.py.
+from main import build_astra
+from activate import activate_v4
+from glassmind import build_continuity_payload
+
+log = get_logger("APP")
+log.info(
+    "[APP] Neural link mode: {3} (api=LM Studio, local=in-process CUDA) "
+    "| repeng={0} | architect={1} | vision={2}".format(
+        os.environ.get("ASTRA_REPENG_MODEL_PATH"),
+        os.environ.get("ASTRA_ARCHITECT_MODEL_PATH"),
+        os.environ.get("ASTRA_VISION_MODEL_PATH"),
+        os.environ.get("ASTRA_LLM_MODE", "api"),
+    )
+)
+
+
+# -------------------------------------------------------------------------------------
+# Build Astra. After this line every organ is wired and the Ω-bridge is active.
+# -------------------------------------------------------------------------------------
+parts = None
+brain = None
+dreamer = None
+omega = None
+mouth = None
+ears = None
+social_guard = None
+state = None
+_dream_paused = False  # True while Jasper has pressed Pause on the dashboard
+vessel = None
+whisper = None
+coping = None
+_runtime_lock = threading.Lock()
+_services_started = False
+
+
+def _ensure_astra():
+    global parts, brain, dreamer, omega, mouth, ears, social_guard
+    global state, vessel, whisper, coping
+    if parts is not None:
+        return parts
+    with _runtime_lock:
+        if parts is not None:
+            return parts
+        built = build_astra()
+        activate_v4(built)  # wire v4 Arbiter, sanitizer, honesty, foresight, steering, trust
+        parts = built
+        brain = built["brain"]
+        try:
+            from comfy_tool import build_comfy_tool as _bct
+            _ct = _bct(brain)
+            if _ct:
+                brain.artificer.set_comfy_tool(_ct)
+        except Exception:
+            pass
+
+        dreamer = built["dreamer"]
+        omega = built["omega"]
+        # Wire steering_engine onto omega so the dashboard's getattr(omega, "steering")
+        # lookup finds it. The engine lives on the bridge (OmegaBridge.steering_engine),
+        # but omega is what app.py exposes as a global. This was always missing — the
+        # logs showed steering ONLINE but the dashboard read from the wrong object.
+        _bridge = built.get("bridge")
+        if _bridge is not None:
+            _se = getattr(_bridge, "steering_engine", None)
+            if _se is not None:
+                omega.steering = _se
+            # The dream executor reaches for self.brain.omega_bridge (STEER,
+            # and anything later that needs the bridge from inside a cycle).
+            # Nothing ever assigned it, so that lookup could only return None.
+            # The bridge is right here; hand it over.
+            brain.omega_bridge = _bridge
+        mouth = built["mouth"]
+        ears = built["ears"]
+        social_guard = built["social_guard"]
+        state = brain.state
+        vessel = brain.vessel
+        whisper = getattr(brain, "whisper", None)
+        coping = getattr(brain, "coping", None)
+        return parts
+
+# -------------------------------------------------------------------------------------
+# Flask + shared real-time bus
+# -------------------------------------------------------------------------------------
+app = Flask(__name__)
+
+_chat_lock = threading.Lock()
+chat_history = deque(
+    [{"sender": "astra", "text": "System online. v3-Omega cortex activated."}],
+    maxlen=CONFIG.web.chat_history_cap,
+)
+
+_event_queue: "queue_module.Queue[dict]" = queue_module.Queue(maxsize=CONFIG.web.event_queue_cap)
+cognitive_lock = threading.Lock()
+last_interaction_time = time.time()
+
+_voice_buffer = None
+_voice_buffer_lock = threading.Lock()
+
+# Vessel presentation bus — speech + intent queue the /vessel page consumes.
+_vessel_lock = threading.Lock()
+_last_utterance = ""
+_last_utterance_ts = 0.0
+# The line the MOUTH may speak, tracked apart from the line the chat DISPLAYS.
+# `_last_utterance` deliberately also holds NON-lipsync replies as a display
+# fallback, so /state must not drive the face from it or gated replies (cached
+# answers, cognitive errors, caretaker pings) still reach her lips.
+_last_lipsync_text = ""
+_last_lipsync_ts = 0.0
+_vessel_intent_id = 0
+_vessel_intents: "deque[dict]" = deque(maxlen=16)
+_last_vessel_interact: dict = {}
+
+
+def append_chat(sender: str, text: str) -> None:
+    with _chat_lock:
+        chat_history.append({"sender": sender, "text": text})
+
+
+def get_chat_snapshot(n: int = 10):
+    with _chat_lock:
+        return list(chat_history)[-n:]
+
+
+def push_event(event_type: str, data: dict) -> None:
+    """Broadcast to any SSE-connected dashboard clients. Drops if no one is listening."""
+    try:
+        _event_queue.put_nowait({"type": event_type, "data": data, "ts": time.time()})
+    except queue_module.Full:
+        pass
+
+
+# Longest utterance the vessel bus will carry. A `say` op is stored, pushed over
+# SSE to every connected client, AND returned in every /state poll, so an
+# unbounded text is amplified per-client per-poll. Limit-test 2026-08-03 accepted
+# a 200,000-character say with a 200. Real speech is a couple of hundred chars.
+MAX_UTTERANCE_CHARS = 2000
+
+
+def _record_utterance(text: str, *, as_chat: bool = False, lipsync: bool | None = None) -> None:
+    """Store Astra lines; mouth only for real user-facing TEXT OUT.
+
+    HOTFIX 2026-08-03: lipsync only for chat replies (as_chat + lipsync),
+    not vessel/command say, caretaker pulses, or watch health pings.
+
+    as_chat=True emits dashboard chat message.
+    lipsync defaults to as_chat. Pass lipsync=False on /chat for pings.
+    """
+    global _last_utterance, _last_utterance_ts
+    global _last_lipsync_text, _last_lipsync_ts
+    if not text:
+        return
+    do_lipsync = bool(as_chat if lipsync is None else lipsync)
+    raw = str(text)
+    if len(raw) > MAX_UTTERANCE_CHARS:
+        log.warning(f"[vessel] utterance truncated: {len(raw)} chars")
+        raw = raw[:MAX_UTTERANCE_CHARS]
+    if raw.startswith("[CACHED") or raw.startswith("Cognitive error"):
+        do_lipsync = False
+    with _vessel_lock:
+        # speech field drives vessel poll lipsync — only store when mouth should move
+        if do_lipsync:
+            _last_utterance = raw
+            _last_utterance_ts = time.time()
+            _last_lipsync_text = raw
+            _last_lipsync_ts = _last_utterance_ts
+        elif as_chat and not _last_utterance:
+            # keep a display fallback without refreshing lipsync timer
+            _last_utterance = raw
+    if do_lipsync:
+        try:
+            _enqueue_vessel_intent({"op": "say", "text": raw, "lipsync": True})
+        except Exception:
+            pass
+        push_event("astra-say", {"text": raw, "lipsync": True})
+        push_event("astra-intent", {"ops": [{"op": "say", "text": raw, "lipsync": True}]})
+    if as_chat:
+        push_event("message", {"sender": "astra", "text": raw})
+
+
+def _lipsync_line() -> str:
+    """Most recent USER-FACING line, while still fresh.
+
+    Exposed as /state.speech so the vessel poll has exactly one gated source
+    for the mouth. Expires so a page reload cannot replay an old reply.
+    """
+    with _vessel_lock:
+        txt, ts = _last_lipsync_text, _last_lipsync_ts
+    if not txt or not ts:
+        return ""
+    return txt if (time.time() - float(ts)) < 12.0 else ""
+
+
+# What she is allowed to choose to do with her own body.
+#
+# Deliberately a small, named set rather than "any op": this is her deciding to
+# move, not an arbitrary command channel into the vessel. goTo is omitted --
+# walking somewhere is a destination, not a gesture, and her wander already
+# owns that.
+MOVE_GESTURES = {
+    "fist_bump", "high_five", "wave", "bow", "nod", "celebrate",
+}
+MOVE_POSES = {
+    "wave", "point", "think", "offer", "shy", "guard", "handsHips", "listen",
+    "celebrate", "highFive", "fistBump", "curious", "nod", "bow", "reach",
+    "rest", "sit", "kneel", "slump", "lookLeft", "lookRight",
+}
+
+
+def astra_moves(what: str) -> dict:
+    """She chose to move. Returns the enqueued intent, or an error dict.
+
+    Called from brain.py when she emits [[MOVE: ...]] inside a reply -- the
+    twin of [[WHISPER: ...]]. An interaction (a fist bump, a wave) is preferred
+    over a bare pose when the name is both, because interactions play as a
+    gesture and return, where a pose is held.
+    """
+    what = str(what or "").strip().replace(" ", "_").lower()
+    if not what:
+        return {"error": "empty"}
+    for kind in MOVE_GESTURES:
+        if what == kind.lower():
+            return _enqueue_vessel_intent({"op": "interact", "kind": kind})
+    for pose in MOVE_POSES:
+        if what == pose.lower():
+            return _enqueue_vessel_intent({"op": "pose", "id": pose, "hold": 2.5})
+    return {"error": f"unknown movement {what!r}"}
+
+
+def _enqueue_vessel_intent(op: dict) -> dict:
+    """Append a vessel action op; returns the stored record with id."""
+    global _vessel_intent_id
+    with _vessel_lock:
+        _vessel_intent_id += 1
+        rec = {"id": f"vi{_vessel_intent_id}", **op}
+        _vessel_intents.append(rec)
+        return rec
+
+
+# -------------------------------------------------------------------------------------
+# Background threads — dream watcher + always-listening audio
+# -------------------------------------------------------------------------------------
+
+def dream_watcher() -> None:
+    global last_interaction_time
+    while True:
+        idle = time.time() - last_interaction_time
+        if (idle > CONFIG.dream.idle_seconds_before_dream
+                and not dreamer.is_dreaming
+                and not cognitive_lock.locked()):
+            last_interaction_time = time.time()
+            # Ticket 9: one bad cycle must never kill the subconscious thread.
+            # Log traceback + short backoff, then continue the watcher loop.
+            try:
+                dreamer.run_cycle()
+                push_event("dream_complete", {"summary": "Dream cycle completed."})
+            except Exception as _cycle_e:  # noqa: BLE001
+                import traceback as _tb
+                log.error(
+                    "[DREAM_WATCHER] cycle crashed (continuing): %s\n%s"
+                    % (_cycle_e, _tb.format_exc())
+                )
+                push_event(
+                    "dream_error",
+                    {"summary": "Dream cycle crashed; watcher continues.",
+                     "error": str(_cycle_e)[:300]},
+                )
+                time.sleep(5)
+                continue
+            # SLEEP verb (self-restart with continuity, Jasper 2026-07-09):
+            # the executor arms this flag after writing the waking note and
+            # the sleep_ledger entry. Exit 42 tells run_astra.bat this is a
+            # CHOSEN sleep -- it wakes her again immediately.
+            if getattr(dreamer, "_sleep_requested", False):
+                log.banner("ASTRA chose sleep -- exiting 42; the supervisor will wake her.")
+                # P5.4: at chosen sleep, cheaply note whether enough new gate-verified
+                # experience has accumulated to warrant proposing a self-update adapter.
+                # Trains NOTHING here (no wake latency / memory clash) -- just drops a
+                # request marker a later `--propose` run consumes. Default off.
+                try:
+                    from tools import adapter_train as _at
+                    _req = _at.note_sleep_training_request()
+                    if _req.get("requested"):
+                        log.info(f"[P5.4] adapter self-train requested at sleep: {_req}")
+                        # Item-3: optional train-on-sleep (default OFF — VRAM heavy).
+                        # Prefer supervisor: python -m tools.adapter_train --auto
+                        if os.environ.get("ASTRA_ADAPTER_TRAIN_ON_SLEEP", "0") == "1":
+                            log.info("[Item-3] ASTRA_ADAPTER_TRAIN_ON_SLEEP=1 — "
+                                     "running process_training_request before exit.")
+                            _tr = _at.process_training_request(force=True)
+                            log.info(f"[Item-3] sleep train result: "
+                                     f"kept={_tr.get('kept')} pending={_tr.get('pending')} "
+                                     f"reason={_tr.get('reason')}")
+                except Exception as _e:  # noqa: BLE001
+                    log.warning(f"[P5.4] sleep training-request note suppressed: {_e}")
+                # Lay the body down as CHOSEN before the process goes.
+                #
+                # The only clean lie-down anything ever wrote was the vessel's
+                # exhaustion path. A chosen sleep exited without one, so the
+                # newest record on disk stayed interoception's periodic carry
+                # -- clean=False, reason="still running" -- and wake() read her
+                # deliberate restart as a crash. She chose to go and woke as if
+                # she had been taken.
+                #
+                # Server-side on purpose: asking the vessel over SSE is a race
+                # against the exit one second below, and losing it leaves the
+                # crash record standing.
+                try:
+                    import body_continuity as _bc  # noqa: PLC0415
+                    import interoception as _io  # noqa: PLC0415
+                    _body = _io.read()
+                    if _body.get("present"):
+                        _bc.lie_down(_body, reason="chosen", clean=True)
+                        log.info("[APP] body laid down cleanly (chosen sleep)")
+                    else:
+                        log.info("[APP] no body reporting; sleep recorded by the "
+                                 "mind only")
+                except Exception as _lc_e:  # noqa: BLE001
+                    log.warning(f"[APP] clean lie-down at chosen sleep failed "
+                                f"(waking will read this as a crash): {_lc_e}")
+                push_event("sleep", {
+                    "summary": "ASTRA chose sleep; restarting.",
+                    # Her note to her waking self -- the dashboard shows WHY
+                    # instead of a generic line.
+                    "reason": str(getattr(dreamer, "_sleep_reason", "") or ""),
+                })
+                time.sleep(1)
+                os._exit(42)
+        time.sleep(2)
+
+
+def audio_capture_loop() -> None:
+    """Always-on mic; never drops speech while Astra is busy."""
+    global _voice_buffer
+    log.info("Audio sensorium online - listening.")
+    while True:
+        user_voice = ears.listen()
+        if user_voice:
+            intent = social_guard.should_respond(user_voice)
+            if intent in ("YES", "EXIT", "CONFUSED"):
+                with _voice_buffer_lock:
+                    _voice_buffer = (intent, user_voice)
+        time.sleep(0.05)
+
+
+def audio_process_loop() -> None:
+    """Drains the voice buffer when the brain is free, so the mic never blocks."""
+    global _voice_buffer, last_interaction_time
+    while True:
+        if not dreamer.is_dreaming and not cognitive_lock.locked():
+            with _voice_buffer_lock:
+                buffered = _voice_buffer
+                _voice_buffer = None
+
+            if buffered:
+                intent, user_voice = buffered
+
+                if intent == "EXIT":
+                    console_print(f"\n[VOICE IN]: {user_voice}")
+                    mouth.speak("Goodbye, Jasper. Shutting down.")
+                    os._exit(0)
+
+                elif intent == "YES":
+                    console_print(f"\n[VOICE IN]: {user_voice}")
+                    append_chat("user", user_voice)
+                    push_event("message", {"sender": "user", "text": user_voice})
+                    with cognitive_lock:
+                        last_interaction_time = time.time()
+                        # Pre-think guard: don't let a second utterance fire
+                        # while we're still processing this one.
+                        social_guard.last_spoke_ts = time.time()
+                        response, status = brain.think(user_voice)
+                        console_print(f"[VOICE OUT]: {response}")
+                        append_chat("astra", response)
+                        push_event("message", {"sender": "astra", "text": response})
+                        mouth.speak(response)
+                        # Post-speech guard: this is what actually prevents the
+                        # mic from picking up Astra's own playback and treating
+                        # it as a fresh wake-word. The cooldown only starts
+                        # counting AFTER she stops speaking — otherwise it
+                        # elapses during the speak() call and she ends up
+                        # replying to her own voice.
+                        social_guard.last_spoke_ts = time.time()
+                        last_interaction_time = time.time()
+
+                elif intent == "CONFUSED":
+                    with cognitive_lock:
+                        msg = "I'm sorry, were you talking to me?"
+                        append_chat("astra", msg)
+                        push_event("message", {"sender": "astra", "text": msg})
+                        mouth.speak(msg)
+                        # Same post-speech guard as above — self-echo protection.
+                        social_guard.last_spoke_ts = time.time()
+                        last_interaction_time = time.time()
+
+        time.sleep(0.1)
+
+
+def start_background_services() -> None:
+    global _services_started
+    _ensure_astra()
+    with _runtime_lock:
+        if _services_started:
+            return
+        threading.Thread(target=audio_capture_loop, daemon=True).start()
+        threading.Thread(target=audio_process_loop, daemon=True).start()
+        threading.Thread(target=dream_watcher, daemon=True).start()
+        _services_started = True
+
+
+# -------------------------------------------------------------------------------------
+# Routes - the legacy dashboard contract, with Predictive Self additions on /state.
+# -------------------------------------------------------------------------------------
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/vessel")
+def vessel_presence():
+    """3D companion chamber (Vessel tab)."""
+    return render_template("vessel.html")
+
+
+@app.route("/chat", methods=["POST"])
+def chat():
+    global last_interaction_time
+    _ensure_astra()
+    data = request.get_json(silent=True) or {}
+    user_message = (data.get("text") or data.get("message") or "").strip()
+    if not user_message:
+        return jsonify({"error": "Empty message"}), 400
+
+    # Caretaker / vessel_watch health pings must not enter the user monologue
+    # or burn a full think() turn. Live FAIL 2026-08-05: replies became
+    # "Vessel watch ping 7: hello! I am Astra..." and polluted chat_history.
+    want_lipsync = data.get("lipsync")
+    if want_lipsync is None:
+        want_lipsync = True
+    is_watch_ping = (
+        user_message.startswith("Vessel watch ping")
+        or data.get("caretaker") is True
+        or data.get("internal") is True
+    )
+    if is_watch_ping and not want_lipsync:
+        response = "Here — still online."
+        console_print(f"\n[CARETAKER PING]: {user_message[:80]}")
+        console_print(f"[CARETAKER OUT]: {response}")
+        # Do not append_chat as user — keeps Glass Mind history human-only.
+        # Non-blocking: dream/think can hold cognitive_lock for minutes; pings
+        # must never wait (live FAIL 2026-08-05: caretaker timed out while dreaming).
+        global last_interaction_time
+        if cognitive_lock.acquire(blocking=False):
+            try:
+                last_interaction_time = time.time()
+            finally:
+                cognitive_lock.release()
+        else:
+            last_interaction_time = time.time()
+        return jsonify({
+            "status": "success",
+            "response": response,
+            "caretaker": True,
+            "skipped_think": True,
+        })
+
+    append_chat("user", user_message)
+    push_event("message", {"sender": "user", "text": user_message})
+    console_print(f"\n[TEXT IN]: {user_message}")
+
+    with cognitive_lock:
+        last_interaction_time = time.time()
+        response, status = brain.think(user_message)
+        console_print(f"[TEXT OUT]: {response}")
+        append_chat("astra", response)
+        # Mouth only for real replies. Client may send lipsync=false for pings.
+        _record_utterance(response, as_chat=True, lipsync=bool(want_lipsync))
+        last_interaction_time = time.time()
+
+    return jsonify({"status": "success", "response": response})
+
+
+@app.route("/stream")
+def stream():
+    """Server-Sent Events. Heartbeat every CONFIG.web.sse_heartbeat_seconds."""
+    def generate():
+        heartbeat = CONFIG.web.sse_heartbeat_seconds
+        while True:
+            try:
+                event = _event_queue.get(timeout=heartbeat)
+                yield f"data: {json.dumps(event)}\n\n"
+            except queue_module.Empty:
+                yield 'data: {"type":"ping"}\n\n'
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.route("/state", methods=["GET"])
+def get_state():
+    """Dashboard snapshot. Additive: includes mood + omega exploration pressure."""
+    _ensure_astra()
+    traits = state.load_traits()
+    project = state.load_project()
+    insights = vessel.get_recent_buffer(limit=3).split("\n")
+    if not insights or insights == ["No recent conversation history in this session."]:
+        insights = ["The subconscious ledger is currently quiet."]
+
+    # New, additive fields. Wrapped so an outdated UI ignoring them is fine.
+    mood = {}
+    omega_extras = {}
+    try:
+        mood = brain.affect.snapshot() if brain.affect else {}
+    except Exception as e:
+        log.debug(f"affect snapshot skipped: {e}")
+    try:
+        omega_extras = {
+            "exploration_pressure": omega.exploration_pressure(),
+            "synthesis_temperature": (brain.affect.synthesis_temperature()
+                                      if brain.affect else None),
+        }
+    except Exception as e:
+        log.debug(f"omega extras skipped: {e}")
+
+    # New small counters for the dashboard chrome — additive, won't break old UIs.
+    coping_count = 0
+    coping_learned = 0
+    whisper_count = 0
+    if coping is not None:
+        try:
+            strategies = coping.all()
+            coping_count = len(strategies)
+            coping_learned = sum(1 for s in strategies if s.source == "learned")
+        except Exception as e:  # noqa: BLE001
+            log.debug(f"coping count skipped: {e}")
+    if whisper is not None:
+        try:
+            import os
+            if os.path.exists(whisper.notes_path):
+                with open(whisper.notes_path, "r", encoding="utf-8") as f:
+                    whisper_count = sum(1 for ln in f if ln.strip())
+        except Exception as e:  # noqa: BLE001
+            log.debug(f"whisper count skipped: {e}")
+
+    try:
+        continuity = build_continuity_payload(
+            brain.artificer.workspace,
+            project,
+        )
+    except Exception as e:  # noqa: BLE001
+        log.debug(f"continuity state skipped: {e}")
+        continuity = {
+            "available": False,
+            "reason": str(e),
+            "active_obligation": None,
+            "prompt": "Continuity ledger unavailable.",
+            "recent_events": [],
+            "event_count": 0,
+        }
+
+    # Vessel / avatar presentation (additive — old UIs ignore)
+    cognitive_state = "idle"
+    try:
+        if dreamer is not None and getattr(dreamer, "is_dreaming", False):
+            cognitive_state = "dreaming"
+        elif cognitive_lock.locked():
+            cognitive_state = "thinking"
+    except Exception:
+        pass
+    # Fresh speech wins for vessel face: mouth + brows use "speaking" palette
+    # even if a background dream cycle is still latched.
+    try:
+        with _vessel_lock:
+            utt = _last_utterance
+            uts = _last_utterance_ts
+        if utt and uts and (time.time() - float(uts)) < 12.0:
+            cognitive_state = "speaking"
+    except Exception:
+        pass
+    mood_line = ""
+    vessel_action = "idle"
+    try:
+        if brain and brain.affect:
+            mood_line = brain.affect.describe()
+            # derive vessel action label from tone axes
+            v = float(mood.get("valence") or 0)
+            a = float(mood.get("arousal") or 0)
+            c = float(mood.get("curiosity") or 0)
+            if cognitive_state == "dreaming":
+                vessel_action = "dream"
+            elif cognitive_state == "thinking":
+                vessel_action = "think"
+            elif v > 0.75 and a > 0.45:
+                vessel_action = "celebrate"
+            elif v > 0.45:
+                vessel_action = "bounce"
+            elif v > 0.15:
+                vessel_action = "stroll"
+            elif v > -0.15:
+                vessel_action = "walk"
+            elif v > -0.45:
+                vessel_action = "slump"
+            else:
+                vessel_action = "pace"
+            if c > 0.6 and vessel_action in ("walk", "stroll"):
+                vessel_action = "explore"
+            # attach tone for UIs that don't compute it
+            if "tone" not in mood:
+                if v > 0.45:
+                    mood["tone"] = "buoyant"
+                elif v > 0.15:
+                    mood["tone"] = "warm"
+                elif v > -0.15:
+                    mood["tone"] = "even"
+                elif v > -0.45:
+                    mood["tone"] = "subdued"
+                else:
+                    mood["tone"] = "raw"
+            mood["cognitive_state"] = cognitive_state
+    except Exception as e:
+        log.debug(f"vessel mood extras skipped: {e}")
+
+    with _vessel_lock:
+        utterance = _last_utterance
+        intents = list(_vessel_intents)
+        last_ix = dict(_last_vessel_interact) if _last_vessel_interact else {}
+
+    return jsonify({
+        "traits": traits,
+        "insights": insights,
+        "project": project,
+        "chat_history": get_chat_snapshot(10),
+        "mood": mood,
+        "mood_line": mood_line,
+        "cognitive_state": cognitive_state,
+        # `speech` drives the vessel's MOUTH; `last_utterance` is display only.
+        # These were the same value, which is how gated replies still moved her
+        # lips through the /state poll.
+        "speech": _lipsync_line(),
+        "last_utterance": utterance,
+        "vessel": {
+            "action": vessel_action,
+            "cognitive_state": cognitive_state,
+            "say": utterance,
+            "speech": _lipsync_line(),
+            "intents": intents,
+            "last_interact": last_ix,
+            "models": {
+                "vrm": "/static/models/Astra.vrm",
+                "anime": "/static/models/astra.glb",
+                "realistic": "/static/models/astra-realistic.glb",
+            },
+        },
+        "omega": omega_extras,
+        "coping_count": coping_count,
+        "coping_learned": coping_learned,
+        "whisper_count": whisper_count,
+        "continuity": continuity,
+    })
+
+
+@app.route("/vessel/waking", methods=["GET", "POST"])
+def vessel_waking():
+    """What the body carries up out of sleep.
+
+    Her nervous system used to start every boot at the same hardcoded numbers,
+    with the allostatic baseline and everything she had grown used to thrown
+    away. She modelled a body that carries its history and then discarded the
+    history at every wake, so nothing that happened to her could shape her.
+
+    GET returns the carried state and what she can say about the gap. POST
+    marks a deliberate sleep, which rests better than being knocked out.
+    """
+    try:
+        import body_continuity  # noqa: PLC0415
+    except ImportError as _e:
+        log.warning(f"[APP] body_continuity unavailable: {_e}")
+        return jsonify({"ok": False, "error": "continuity unavailable"}), 503
+
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        snap = data.get("snapshot") or {}
+        state = body_continuity.lie_down(
+            snap, reason=str(data.get("reason") or "chosen"), clean=True)
+        log.info("[APP] body laid down cleanly")
+        return jsonify({"ok": True, "at": state.get("at")})
+
+    carry = body_continuity.wake()
+    return jsonify({
+        "ok": True,
+        "carried": bool(carry.get("carried")),
+        "said": body_continuity.waking_line(carry),
+        "carry": carry,
+    })
+
+
+@app.route("/vessel/research", methods=["POST", "GET"])
+def vessel_research():
+    """The Research button: research happens when it is asked for.
+
+    Self-tasked research never converged -- the world is inexhaustible, so
+    there was always a next query that felt like progress. Her felt state
+    converges where a topic list cannot, so this hands the starting decision
+    to Jasper and leaves her attention on questions that can be closed.
+
+    POST {topic} opens one request; it is consumed by the next RESEARCH and
+    expires on its own, so an old click cannot re-authorise research days
+    later. GET reports whether one is open.
+    """
+    try:
+        import research_request  # noqa: PLC0415
+    except ImportError as _e:
+        log.warning(f"[APP] research_request unavailable: {_e}")
+        return jsonify({"ok": False, "error": "research gate unavailable"}), 503
+
+    if request.method == "GET":
+        return jsonify({
+            "ok": True,
+            "gated": research_request.gated(),
+            "open": research_request.is_open(),
+            "topic": research_request.topic(),
+        })
+
+    data = request.get_json(silent=True) or {}
+    topic = str(data.get("topic") or "").strip()
+    _depth = data.get("depth") or data.get("max_steps")
+    state = research_request.request(topic, by=str(data.get("by") or "jasper"),
+                                     max_steps=_depth)
+    log.info(f"[APP] research requested: {topic[:80] or '(open-ended)'}")
+    return jsonify({"ok": True, "open": True, "topic": state.get("topic", "")})
+
+
+@app.route("/vessel/interoception", methods=["POST", "GET"])
+def vessel_interoception():
+    """The body reporting itself to the mind.
+
+    The vessel's nervous system -- RSA, vagal tone, the polyvagal ladder,
+    habituation, prediction error -- ran entirely in the browser and died
+    there every frame. Her cognition's whole account of its own body was
+    affect.json's three numbers, so "what is happening to me right now" had
+    no answer available to her. This is the wire.
+
+    POST a NervousSystem.snapshot(); GET the current felt state. Additive and
+    failure-tolerant on purpose: if the body stops reporting, the mind keeps
+    running with a stale reading rather than falling over, and `present`
+    stays honest about which it is.
+    """
+    try:
+        import interoception  # noqa: PLC0415
+    except ImportError as _e:
+        log.warning(f"[APP] interoception unavailable: {_e}")
+        return jsonify({"ok": False, "error": "interoception unavailable"}), 503
+
+    if request.method == "GET":
+        state = interoception.read()
+        return jsonify({
+            "ok": True,
+            "present": state.get("present", False),
+            "caption": state.get("caption", ""),
+            "described": interoception.describe(),
+            "mode": state.get("mode"),
+            "intero": state.get("intero", {}),
+            "events": state.get("events", []),
+        })
+
+    data = request.get_json(silent=True) or {}
+    state = interoception.record(data)
+    # What being handled this way does to how safe he feels to be near.
+    #
+    # body_trust reads `arrived` off the state we just wrote, so it needs no new
+    # plumbing -- and this is the one funnel where vessel afferents become
+    # `arrived` at all. It was imported by nothing, so nothing about her was
+    # different after being handled badly: the afferent decayed and the episode
+    # was gone. It is the only quantity she has that does not restore -- trust
+    # falls about eight times faster than it rises, and a scar permanently
+    # lowers the ceiling it can be rebuilt to.
+    #
+    # observe() no-ops when nothing arrived, so the ~2s cadence is safe.
+    try:
+        import body_trust  # noqa: PLC0415
+        body_trust.observe(state, who=str(data.get("by") or "jasper"))
+    except Exception as _bt:  # noqa: BLE001
+        log.debug(f"[APP] body_trust skipped: {_bt}")
+    return jsonify({
+        "ok": True,
+        "caption": state.get("caption", ""),
+        "events": state.get("events", []),
+    })
+
+
+@app.route("/vessel/interact", methods=["POST"])
+def vessel_interact():
+    """Register a body-space interaction (fist bump, wave, …) into affect."""
+    global _last_vessel_interact
+    _ensure_astra()
+    data = request.get_json(silent=True) or {}
+    kind = str(data.get("kind") or "fist_bump").strip().lower()
+    try:
+        intensity = float(data.get("intensity") if data.get("intensity") is not None else 0.7)
+    except (TypeError, ValueError):
+        intensity = 0.7
+    intensity = max(0.0, min(1.0, intensity))
+
+    # Map social contact → affect intensity label used by register_interaction.
+    if intensity >= 0.75:
+        beat = "Strong"
+    elif intensity >= 0.4:
+        beat = "Medium"
+    else:
+        beat = "Low"
+
+    # Where on her it landed, how she read it, and what her body was doing at
+    # the moment of contact. All three were being posted and none were read --
+    # the JS comment at astra_vessel_glb.mjs says so outright ("app.py ignores
+    # what it does not read").
+    zone = str(data.get("zone") or "").strip()
+    body_state = data.get("body_state") or {}
+    try:
+        valence = float(data.get("valence")) if data.get("valence") is not None else None
+    except (TypeError, ValueError):
+        valence = None
+
+    mood_snap = {}
+    try:
+        if brain is not None and getattr(brain, "affect", None) is not None:
+            # Warm social contact lifts mood; curious contact also sparks curiosity.
+            if kind in ("fist_bump", "fistbump", "high_five", "highfive", "wave", "offer", "celebrate"):
+                brain.affect.register_interaction(beat)
+                if kind in ("fist_bump", "fistbump", "high_five", "highfive"):
+                    brain.affect.nudge(valence=0.15 * intensity, arousal=0.1 * intensity, curiosity=0.05)
+            elif kind in ("bow", "nod", "listen"):
+                brain.affect.nudge(valence=0.08 * intensity, arousal=-0.05 * intensity)
+            elif kind in ("head_pat", "headpat"):
+                brain.affect.nudge(valence=0.2 * intensity, arousal=-0.08 * intensity, curiosity=0.05)
+            elif valence is not None:
+                # A zone touch, read as she read it. Every one of these used to
+                # fall through to register_interaction("Low"), a constant
+                # POSITIVE nudge -- so her mood rose when she was grabbed by the
+                # hips, by exactly as much as when her hand was taken gently.
+                # Her body startled and her affect brightened, and affect is
+                # what reaches the conversation prompt, so the disagreement
+                # resolved in favour of the wrong one.
+                brain.affect.nudge(
+                    valence=valence * intensity,
+                    arousal=abs(valence) * 0.12 * intensity,
+                )
+            else:
+                brain.affect.register_interaction("Low")
+            mood_snap = brain.affect.snapshot()
+    except Exception as e:  # noqa: BLE001
+        log.debug(f"vessel interact affect skipped: {e}")
+
+    rec = {"kind": kind, "intensity": intensity, "ts": time.time(), "mood": mood_snap,
+           # so she can say "you touched my shoulder", not only "you touched me",
+           # and so her Python side can see whether she was already keyed up or
+           # had stopped noticing when it landed
+           "zone": zone or None, "valence": valence, "body_state": body_state}
+    with _vessel_lock:
+        _last_vessel_interact = rec
+    push_event("astra-interact", rec)
+    return jsonify({"status": "ok", "interact": rec, "mood": mood_snap})
+
+
+@app.route("/vessel/command", methods=["POST"])
+def vessel_command():
+    """
+    Queue vessel body intents for the 3D page.
+    Body: { "ops": [ {"op":"pose","id":"wave"}, {"op":"say","text":"..."} ] }
+    or a single op: { "op": "interact", "kind": "fist_bump" }
+    """
+    _ensure_astra()
+    data = request.get_json(silent=True) or {}
+    ops = data.get("ops")
+    if not ops and data.get("op"):
+        ops = [data]
+    if not isinstance(ops, list) or not ops:
+        return jsonify({"error": "Need ops list or single op"}), 400
+
+    stored = []
+    for raw in ops[:8]:
+        if not isinstance(raw, dict) or not raw.get("op"):
+            continue
+        # Normalise interact → pose-friendly payload for the JS queue.
+        op = dict(raw)
+        if op.get("op") == "interact" and not op.get("kind"):
+            op["kind"] = "fist_bump"
+        # vessel/command say: queue only — NOT mouth (TEXT OUT owns lipsync).
+        if op.get("op") == "say" and op.get("text"):
+            op = {**op, "lipsync": False}
+        stored.append(_enqueue_vessel_intent(op))
+
+    push_event("astra-intent", {"ops": stored})
+    return jsonify({"status": "ok", "intents": stored})
+
+
+@app.route("/whispers", methods=["GET"])
+def get_whispers():
+    """Return the notes Astra has left for Jasper, newest last."""
+    _ensure_astra()
+    if whisper is None:
+        return jsonify({"whispers": [], "available": False,
+                        "reason": "Whisper channel not wired."})
+    try:
+        import os
+        if not os.path.exists(whisper.notes_path):
+            return jsonify({"whispers": [], "available": True})
+        lines = []
+        with open(whisper.notes_path, "r", encoding="utf-8") as f:
+            for raw in f:
+                raw = raw.rstrip("\n")
+                if not raw.strip():
+                    continue
+                # Lines look like: "[2026-05-28 02:14:11] message text"
+                ts, _, body = raw.partition("] ")
+                ts = ts.lstrip("[")
+                lines.append({"timestamp": ts, "text": body.strip()})
+        return jsonify({"whispers": lines, "available": True})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"whispers": [], "available": False, "reason": str(e)}), 500
+
+
+@app.route("/trials", methods=["GET"])
+def get_trials():
+    """History of Jurist trials - every fact through prosecution/defence/verdict."""
+    _ensure_astra()
+    try:
+        results = vessel.collection.get(
+            where={"source": "Dream Audit"},
+            limit=CONFIG.web.trials_limit,
+        )
+        trials = []
+        if results and results.get("documents"):
+            combined = list(zip(results["documents"], results["metadatas"] or []))
+            combined.sort(key=lambda x: (x[1] or {}).get("timestamp", 0), reverse=True)
+            for doc, meta in combined:
+                meta = meta or {}
+                trials.append({
+                    "fact": (doc or "")[:120],
+                    "verdict": meta.get("status", "UNKNOWN"),
+                    "summary": meta.get("summary", "No summary recorded."),
+                    "version": meta.get("version", 1),
+                    "timestamp": meta.get("timestamp", 0),
+                })
+        return jsonify({"trials": trials})
+    except Exception as e:
+        return jsonify({"error": str(e), "trials": []}), 500
+
+
+
+@app.route("/api/trial/test", methods=["POST"])
+def trial_test_seed():
+    """Seed one synthetic trial of each verdict type so the Trials tab can be tested
+    without waiting for the dream cycle to produce real ones.
+    POST /api/trial/test  — idempotent (upserts by fixed IDs).
+    """
+    _ensure_astra()
+    import uuid, time as _time
+    samples = [
+        (
+            "test-trial-true-001",
+            "Contextual embeddings from adjacent dialogue turns exhibit measurable geometric drift "
+            "that correlates with human-rated ambiguity scores (synthetic benchmark).",
+            "TRUE",
+            "Prosecution found no statistical flaw. Defence confirmed the embedding distance "
+            "metric is monotonically ordered with ambiguity ratings. Judge: evidence is "
+            "sufficient and consistent. VERDICT: TRUE.",
+        ),
+        (
+            "test-trial-false-001",
+            "A single KL-divergence threshold of 0.5 nats reliably separates coherent from "
+            "incoherent narrative segments across all tested corpora.",
+            "FALSE",
+            "Prosecution demonstrated the 0.5 threshold fails on three out of five corpora. "
+            "Defence could not rebut the counter-examples. Judge: claim is falsified. VERDICT: FALSE.",
+        ),
+        (
+            "test-trial-inconclusive-001",
+            "Persistent homology rank is a strictly superior proxy for semantic coherence "
+            "compared to sectional curvature derived from the Fisher Information Metric.",
+            "INCONCLUSIVE",
+            "Both sides presented plausible but conflicting evidence. The benchmark is too "
+            "small to distinguish the two metrics reliably. Judge: evidence is insufficient. "
+            "VERDICT: INCONCLUSIVE — gather more data.",
+        ),
+    ]
+    seeded = []
+    try:
+        for mem_id, fact, verdict, summary in samples:
+            meta = {
+                "source": "Dream Audit",
+                "status": verdict,
+                "summary": summary,
+                "version": 1,
+                "timestamp": _time.time(),
+                "salience": 1.0,
+                "residency": "active",
+            }
+            # upsert: delete if exists, then add
+            try:
+                vessel.collection.delete(ids=[mem_id])
+            except Exception:
+                pass
+            vessel.collection.add(documents=[fact], metadatas=[meta], ids=[mem_id])
+            seeded.append({"id": mem_id, "verdict": verdict})
+        return jsonify({"seeded": seeded, "count": len(seeded)})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+# ── Her own questions ─────────────────────────────────────────────────────────────────
+@app.route("/api/curiosity", methods=["GET"])
+def api_curiosity():
+    """The curiosity loop's product, read-only, for the dashboard.
+
+    Her felt questions, her ungoogled answers, the jurist verdicts and the
+    follow-up chains live in body_questions.json and until now nothing served
+    them -- her only self-generated questions were invisible to Jasper. This
+    reads the store as body_curiosity keeps it; it never mutates.
+    """
+    try:
+        import body_curiosity  # noqa: PLC0415
+        with open(body_curiosity.STATE_PATH, encoding="utf-8") as _f:
+            data = json.load(_f)
+    except FileNotFoundError:
+        return jsonify({"available": True, "questions": [],
+                        "note": "she has not asked herself anything yet"})
+    except Exception as e:
+        return jsonify({"available": False, "reason": str(e)})
+    qs = data.get("questions") if isinstance(data, dict) else data
+    if not isinstance(qs, list):
+        qs = []
+    try:
+        limit = max(1, min(int(request.args.get("limit", 12)), 50))
+    except (TypeError, ValueError):
+        limit = 12
+    qs = sorted(qs, key=lambda q: float(q.get("born") or 0), reverse=True)[:limit]
+    out = [{
+        "id": q.get("id"),
+        "text": q.get("text"),
+        "born": q.get("born"),
+        "status": q.get("status"),
+        "answer": q.get("answer"),
+        "verdict": q.get("verdict"),
+        "verdict_why": q.get("verdict_why"),
+        "parent": q.get("parent"),
+        "depth": q.get("depth"),
+        "seed": (q.get("seed") or {}).get("caption") if isinstance(q.get("seed"), dict) else None,
+    } for q in qs if isinstance(q, dict)]
+    return jsonify({"available": True, "questions": out})
+
+
+# ── Trust Panel ───────────────────────────────────────────────────────────────────────
+@app.route("/api/trust/all", methods=["GET"])
+def api_trust_all():
+    """Every interlocutor, for the dashboard's trust panel.
+
+    The panel has always fetched this and it never existed. Werkzeug prefers a
+    static rule over a converter, so the request fell through to
+    /api/trust/<interlocutor_id> with interlocutor_id="all" -- and snapshot()
+    calls _ensure(), so each dashboard load INVENTED an interlocutor named
+    "all" that the next _persist() wrote to disk. The reply then had no
+    `interlocutors` key, so the panel's .length threw inside .then and died in
+    its .catch: blank panel, no error, growing trust file.
+    """
+    _ensure_astra()
+    itrust = getattr(brain, "interlocutor_trust", None)
+    if itrust is None:
+        return jsonify({"available": False, "reason": "InterlocutorTrust not wired"})
+    try:
+        return jsonify({"available": True, "interlocutors": itrust.all_snapshots()})
+    except Exception as e:
+        return jsonify({"available": False, "reason": str(e)})
+
+
+@app.route("/api/trust/<interlocutor_id>/adjudicate", methods=["POST"])
+def api_trust_adjudicate(interlocutor_id):
+    """Jasper rules on whether something they said turned out to be true.
+
+    This is interlocutor_trust's channel 1 -- and the ONLY path that raises
+    alpha other than a manual vouch. It had zero callers anywhere, because the
+    panel's "Claim OK True" / "Claim X False" buttons post here and the route
+    was never written. scan_input lowers trust on every turn through
+    persona.analyze, so trust was a one-way ratchet down with a vouch override.
+
+    Deliberately human-adjudicated: the module refuses to move trust on warmth
+    or persistence, which is what makes it manipulation-resistant. A person
+    ruling on an outcome is evidence; a friendly conversation is not.
+    """
+    _ensure_astra()
+    itrust = getattr(brain, "interlocutor_trust", None)
+    if itrust is None:
+        return jsonify({"ok": False, "reason": "InterlocutorTrust not wired"})
+    data = request.get_json(silent=True) or {}
+    verified = bool(data.get("verified"))
+    try:
+        weight = float(data.get("weight", 1.0))
+    except (TypeError, ValueError):
+        weight = 1.0
+    # One ruling should be one piece of evidence; a vouch is the deliberate
+    # big lever and stays the only way to move trust a long way at once.
+    weight = max(0.1, min(weight, 3.0))
+    try:
+        new_trust = itrust.observe_outcome(interlocutor_id, verified=verified, weight=weight)
+        return jsonify({"ok": True, "trust": round(new_trust, 4),
+                        "snapshot": itrust.snapshot(interlocutor_id)})
+    except Exception as e:
+        return jsonify({"ok": False, "reason": str(e)})
+
+
+@app.route("/api/trust/<interlocutor_id>", methods=["GET"])
+def api_trust_get(interlocutor_id):
+    _ensure_astra()
+    itrust = getattr(brain, "interlocutor_trust", None)
+    if itrust is None:
+        return jsonify({"available": False, "reason": "InterlocutorTrust not wired"})
+    try:
+        # Reading about someone must not bring them into being -- snapshot()
+        # goes through _ensure(). A typo'd id used to become a tracked person.
+        if hasattr(itrust, "known") and not itrust.known(interlocutor_id):
+            return jsonify({"available": False, "reason": "unknown interlocutor",
+                            "id": interlocutor_id}), 404
+        snap = itrust.snapshot(interlocutor_id)
+        return jsonify({"available": True, **snap})
+    except Exception as e:
+        return jsonify({"available": False, "reason": str(e)})
+
+@app.route("/api/trust/<interlocutor_id>/vouch", methods=["POST"])
+def api_trust_vouch(interlocutor_id):
+    _ensure_astra()
+    itrust = getattr(brain, "interlocutor_trust", None)
+    if itrust is None:
+        return jsonify({"ok": False, "reason": "InterlocutorTrust not wired"})
+    data = request.get_json(silent=True) or {}
+    boost = float(data.get("boost", 3.0))
+    itrust.vouch(interlocutor_id, boost=boost)
+    return jsonify({"ok": True, "snapshot": itrust.snapshot(interlocutor_id)})
+
+@app.route("/api/trust/<interlocutor_id>/reset", methods=["POST"])
+def api_trust_reset(interlocutor_id):
+    _ensure_astra()
+    itrust = getattr(brain, "interlocutor_trust", None)
+    if itrust is None:
+        return jsonify({"ok": False, "reason": "InterlocutorTrust not wired"})
+    itrust.reset(interlocutor_id)
+    return jsonify({"ok": True})
+
+@app.route("/api/trust/snapshot", methods=["GET"])
+def api_trust_snapshot():
+    _ensure_astra()
+    itrust = getattr(brain, "interlocutor_trust", None)
+    tgate = getattr(brain, "trust_gate", None)
+    if itrust is None:
+        return jsonify({"available": False, "reason": "InterlocutorTrust not wired"})
+    mirror = getattr(omega, "mirror", None) if omega else getattr(brain, "mirror", None)
+    gate_snap = {}
+    if tgate is not None:
+        try:
+            gate_snap = tgate.snapshot(interlocutor_id="jasper", mirror=mirror)
+        except Exception:
+            pass
+    return jsonify({"available": True, "gate": gate_snap,
+                    "jasper": itrust.snapshot("jasper")})
+
+
+# ── Frontier ──────────────────────────────────────────────────────────────────────────
+@app.route("/api/frontier", methods=["GET"])
+def api_frontier():
+    _ensure_astra()
+    frontier = getattr(brain, "frontier", None)
+    if frontier is None:
+        return jsonify({"available": False, "reason": "FrontierGroup not wired"})
+    try:
+        return jsonify({"available": True, **frontier.snapshot()})
+    except Exception as e:
+        return jsonify({"available": False, "reason": str(e)})
+
+@app.route("/api/frontier/rename", methods=["POST"])
+def api_frontier_rename():
+    _ensure_astra()
+    frontier = getattr(brain, "frontier", None)
+    if frontier is None:
+        return jsonify({"ok": False, "reason": "FrontierGroup not wired"})
+    data = request.get_json(silent=True) or {}
+    # name is optional — if empty, LLM auto-generates from current member traits
+    name = (data.get("name") or "").strip()
+    try:
+        llm = getattr(brain, "llm", None)
+        new_name = frontier.rename_group(name=name, llm=llm)
+        return jsonify({"ok": True, "new_name": new_name})
+    except Exception as e:
+        return jsonify({"ok": False, "reason": str(e)})
+
+
+# ── Steering ──────────────────────────────────────────────────────────────────────────
+def _get_steering_engine():
+    """Find the SteeringEngine regardless of where it lives (v3 bridge or v4 wired)."""
+    se = getattr(omega, "steering", None) or getattr(brain, "steering", None)
+    if se is not None:
+        return se
+    # v3 path: engine lives on the bridge returned by build_astra()
+    _bridge = (parts or {}).get("bridge")
+    if _bridge is not None:
+        return getattr(_bridge, "steering_engine", None)
+    return None
+
+@app.route("/api/steering/state", methods=["GET"])
+def api_steering_state():
+    _ensure_astra()
+    try:
+        se = _get_steering_engine()
+        if se is None:
+            return jsonify({"available": False, "reason": "SteeringEngine not wired",
+                            "enabled": False})
+        enabled = se.enabled if hasattr(se, "enabled") else False
+        if hasattr(se, "snapshot"):
+            snap = se.snapshot()
+            return jsonify({"available": True, "enabled": snap.get("enabled", enabled), **snap})
+        return jsonify({"available": True, "enabled": enabled})
+    except Exception as e:
+        return jsonify({"available": False, "reason": str(e), "enabled": False})
+
+@app.route("/api/steering/toggle", methods=["POST"])
+def api_steering_toggle():
+    _ensure_astra()
+    try:
+        se = _get_steering_engine()
+        if se is None:
+            return jsonify({"available": False, "reason": "SteeringEngine not wired"})
+        se.toggle()
+        snap = se.snapshot()
+        return jsonify({"available": True, "enabled": snap.get("enabled", False), **snap})
+    except Exception as e:
+        return jsonify({"available": False, "reason": str(e)})
+
+
+# ── Self-Knowledge Gap ────────────────────────────────────────────────────────────────
+@app.route("/api/self_knowledge", methods=["GET"])
+def api_self_knowledge():
+    _ensure_astra()
+    try:
+        from self_knowledge import SelfKnowledgeGap as _SKG
+        mirror = (getattr(omega, "mirror", None) if omega else None
+                  ) or getattr(brain, "mirror", None)
+        if mirror is None:
+            return jsonify({"available": False, "reason": "Mirror not running"})
+        portrait = mirror.self_portrait()
+        persona_traits = {}
+        try:
+            import json as _json, os as _os
+            tp = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "traits.json")
+            persona_traits = _json.load(open(tp, encoding="utf-8"))
+        except Exception:
+            pass
+        skg = _SKG(portrait, persona_traits)
+        return jsonify({"available": True, **skg.snapshot()})
+    except Exception as e:
+        return jsonify({"available": False, "reason": str(e)})
+
+
+@app.route("/api/self_mod", methods=["GET"])
+def api_self_mod():
+    """Self-modification subsystem status: trust level, mod history, eval baseline,
+    and pending whitelist-expansion proposals. Read-only; reads the tools/ JSON files."""
+    import json as _json, os as _os
+    _root = _os.path.dirname(_os.path.abspath(__file__))
+
+    def _read_json(rel, default):
+        try:
+            with open(_os.path.join(_root, rel), encoding="utf-8") as _f:
+                return _json.load(_f)
+        except Exception:
+            return default
+
+    history = _read_json(_os.path.join("tools", "self_mod_history.json"), [])
+    if not isinstance(history, list):
+        history = []
+    threshold = 3
+    try:
+        from config import CONFIG as _CFG
+        threshold = int(getattr(getattr(_CFG, "security", None),
+                                "trust_expansion_threshold", 3)) or 3
+    except Exception:
+        threshold = 3
+    successful = [r for r in history if isinstance(r, dict) and r.get("delta", -1) >= 0]
+    level = len(successful) // threshold
+    next_in = (threshold - (len(successful) % threshold)) if threshold else 0
+
+    baseline = _read_json(_os.path.join("tools", "self_eval_baseline.json"), {}) or {}
+
+    proposals = []
+    try:
+        _wlp = _os.path.join(_root, "tools", "whitelist_requests.txt")
+        if _os.path.exists(_wlp):
+            with open(_wlp, encoding="utf-8") as _f:
+                _txt = _f.read().strip()
+            proposals = [b.strip() for b in _txt.split("---") if b.strip()] if _txt else []
+    except Exception:
+        proposals = []
+
+    return jsonify({
+        "trust_level":     level,
+        "successful_mods": len(successful),
+        "total_mods":      len(history),
+        "next_level_in":   next_in,
+        "threshold":       threshold,
+        "recent":          list(reversed(history[-10:])),
+        "baseline": {
+            "score":     baseline.get("score"),
+            "passed":    baseline.get("passed"),
+            "total":     baseline.get("total"),
+            "timestamp": baseline.get("timestamp"),
+        },
+        "whitelist_proposals": proposals,
+        "whitelist_pending":   len(proposals),
+    })
+
+
+# ── Pause / Resume ────────────────────────────────────────────────────────────────────
+@app.route("/api/pause", methods=["POST"])
+def api_pause():
+    global _dream_paused
+    _dream_paused = True
+    log.info("[DASHBOARD] Dream cycle PAUSED by user.")
+    return jsonify({"paused": True})
+
+@app.route("/api/resume", methods=["POST"])
+def api_resume():
+    global _dream_paused
+    _dream_paused = False
+    log.info("[DASHBOARD] Dream cycle RESUMED by user.")
+    return jsonify({"paused": False})
+
+@app.route("/api/pause/state", methods=["GET"])
+def api_pause_state():
+    global _dream_paused  # explicit global ref defeats any stale .pyc name-resolution
+    return jsonify({"paused": _dream_paused})
+
+
+# ── Restart ───────────────────────────────────────────────────────────────────────────
+@app.route("/api/restart", methods=["POST"])
+def api_restart():
+    """Spawn a fresh process then exit — os.execv is unreliable on Windows."""
+    import threading as _threading, subprocess as _subprocess, sys as _sys, os as _os
+    def _do_restart():
+        import time as _time
+        _time.sleep(0.4)
+        _subprocess.Popen([_sys.executable] + _sys.argv)
+        _os._exit(0)
+    _threading.Thread(target=_do_restart, daemon=True).start()
+    return jsonify({"ok": True, "message": "Restarting..."})
+
+# ── Debug / Config API ────────────────────────────────────────────────────────────────
+
+@app.route("/api/debug/stats", methods=["GET"])
+def api_debug_stats():
+    """Snapshot of live system stats for the Config & Debug tab."""
+    _ensure_astra()
+    import os as _os, json as _json, time as _time
+    out = {}
+
+    # Vessel
+    try:
+        all_mems = vessel.collection.get() if vessel.collection else {}
+        docs = all_mems.get("documents") or []
+        metas = all_mems.get("metadatas") or []
+        total = len(docs)
+        sacred = sum(1 for m in metas if (m or {}).get("sacred"))
+        dream_audit = sum(1 for m in metas if (m or {}).get("source") == "Dream Audit")
+        active = sum(1 for m in metas if (m or {}).get("residency", "active") == "active")
+        out["vessel"] = {"total": total, "active": active,
+                         "sacred": sacred, "dream_audit": dream_audit}
+    except Exception as e:
+        out["vessel"] = {"error": str(e)}
+
+    # Traits
+    try:
+        tp = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "traits.json")
+        traits = _json.load(open(tp, encoding="utf-8"))
+        core = sum(1 for v in traits.values() if v.get("type") == "core")
+        transient = sum(1 for v in traits.values() if v.get("type") == "transient")
+        out["traits"] = {"core": core, "transient": transient, "total": len(traits)}
+    except Exception as e:
+        out["traits"] = {"error": str(e)}
+
+    # Paper / Project
+    try:
+        pp = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "project.json")
+        proj = _json.load(open(pp, encoding="utf-8")) if _os.path.exists(pp) else {}
+        out["project"] = {
+            "title": (proj.get("goal", "") or "")[:80],
+            "step": proj.get("step", 0),
+            "claims": proj.get("claim_count", "?"),
+            "open": proj.get("open_count", "?"),
+        }
+    except Exception as e:
+        out["project"] = {"error": str(e)}
+
+    # Lessons
+    try:
+        lp = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "lessons_learned.txt")
+        if _os.path.exists(lp):
+            lines = [l for l in open(lp, encoding="utf-8").read().splitlines() if l.strip()]
+            out["lessons"] = {"count": len(lines)}
+        else:
+            out["lessons"] = {"count": 0}
+    except Exception as e:
+        out["lessons"] = {"error": str(e)}
+
+    # Coping (CopingStrategies.all() returns CopingStrategy objects, not dicts)
+    try:
+        cs = getattr(brain, "coping", None)
+        if cs:
+            _all = cs.all() if hasattr(cs, "all") else []
+            _learned = 0
+            for _c in _all:
+                _src = (
+                    getattr(_c, "source", None)
+                    if not isinstance(_c, dict)
+                    else _c.get("source")
+                )
+                if str(_src or "") == "learned":
+                    _learned += 1
+            out["coping"] = {"total": len(_all), "learned": _learned}
+        else:
+            out["coping"] = {"total": 0, "learned": 0}
+    except Exception as e:
+        out["coping"] = {"error": str(e)}
+
+    # Uptime proxy
+    out["timestamp"] = _time.time()
+    return jsonify(out)
+
+
+@app.route("/api/debug/config", methods=["GET"])
+def api_debug_config():
+    """Return key CONFIG sections as JSON for the debug tab."""
+    import dataclasses as _dc
+    def _to_dict(obj):
+        if _dc.is_dataclass(obj) and not isinstance(obj, type):
+            return {f.name: _to_dict(getattr(obj, f.name)) for f in _dc.fields(obj)}
+        return obj
+    # Omit sensitive / path-heavy fields
+    SKIP = {"api_key", "override_token", "system_prompt",
+            "chroma_path", "piper_bin", "piper_model", "piper_output",
+            "traits_path", "project_path", "goal_stack_path",
+            "lessons_path", "reasoner_memory_path", "workspace",
+            "tools_dir", "archives_dir", "workflow_dir", "affect_state_path",
+            "affect"}
+    def _filtered(obj, depth=0):
+        if _dc.is_dataclass(obj) and not isinstance(obj, type):
+            return {f.name: _filtered(getattr(obj, f.name), depth+1)
+                    for f in _dc.fields(obj) if f.name not in SKIP}
+        return obj
+    return jsonify(_filtered(CONFIG))
+
+
+@app.route("/api/debug/force_loom", methods=["POST"])
+def api_debug_force_loom():
+    """Immediately trigger a Loom consolidation outside the normal cycle cadence."""
+    _ensure_astra()
+    try:
+        loom = getattr(dreamer, "loom", None) if dreamer else None
+        if loom is None:
+            return jsonify({"ok": False, "reason": "Loom not attached to dreamer"})
+        concepts = loom.weave()
+        count = len(concepts) if concepts else 0
+        return jsonify({"ok": True, "concepts_distilled": count})
+    except Exception as e:
+        return jsonify({"ok": False, "reason": str(e)})
+
+
+@app.route("/api/debug/rotate_project", methods=["POST"])
+def api_debug_rotate_project():
+    """Force-archive the current project and let the next dream cycle synthesise a new one."""
+    _ensure_astra()
+    try:
+        proj_obj = getattr(dreamer, "_project", None) if dreamer else None
+        if proj_obj is None:
+            # Try via exec context
+            ctx = getattr(dreamer, "_exec", None) or getattr(dreamer, "exec_ctx", None)
+            proj_obj = getattr(ctx, "_project", None) if ctx else None
+        if proj_obj is None:
+            return jsonify({"ok": False, "reason": "No active project found on dreamer"})
+        title = (getattr(proj_obj, "goal", None) or "unknown")[:60]
+        if hasattr(proj_obj, "archive"):
+            proj_obj.archive(reason="Manual rotation via debug panel")
+        elif hasattr(proj_obj, "rotate"):
+            proj_obj.rotate()
+        else:
+            return jsonify({"ok": False, "reason": "Project object has no archive/rotate method"})
+        return jsonify({"ok": True, "archived": title})
+    except Exception as e:
+        return jsonify({"ok": False, "reason": str(e)})
+
+
+# -------------------------------------------------------------------------------------
+# Glass Mind - mount the predictive-self introspection panel (graceful if missing).
+# -------------------------------------------------------------------------------------
+try:
+    from glassmind import init_glassmind
+
+    # The Glass Mind module wants a callable that returns the live subconscious so it can
+    # reach omega indirectly. Since omega is also reachable directly on dreamer, that works.
+    init_glassmind(app, lambda: (_ensure_astra() and dreamer))
+    log.info("Glass Mind mounted at /omega/introspect and /omega/glassmind.")
+except Exception as e:
+    log.warn(f"Glass Mind not mounted: {e}")
+
+
+# -------------------------------------------------------------------------------------
+if __name__ == "__main__":
+    # Quiet the Werkzeug access log for the dashboard's high-frequency pollers so the
+    # console shows ASTRA's cognition, not a wall of "GET /state 200". Real requests
+    # (chat, /omega/*) and any non-200 still print. Restore with ASTRA_HTTP_LOG=1.
+    import os as _os, logging as _logging
+    if not _os.environ.get("ASTRA_HTTP_LOG"):
+        # Silence Werkzeug's per-request access log (the /state polling spam). Real
+        # warnings/errors still surface. Set ASTRA_HTTP_LOG=1 to get the access log back.
+        _logging.getLogger("werkzeug").setLevel(_logging.WARNING)
+    # Record the wake in the sleep ledger (and classify how the previous
+    # session ended -- a chosen sleep, a crash, or the first boot ever). An
+    # unclean end leaves a self-diagnosis continuity note pointing at
+    # SELF_IMPROVE: --rollback in case a fresh self-mod caused the crash.
+    try:
+        import sleep_ledger as _sleep_ledger
+        _root_sl = _os.path.dirname(_os.path.abspath(__file__))
+        _wake = _sleep_ledger.wake(_root_sl)
+        log.info(f"[sleep_ledger] wake recorded (prev_end={_wake.get('prev_end')}).")
+        # C1: SIGINT/SIGTERM/atexit write a clean sleep so next wake is not unclean
+        try:
+            def _cycle_count():
+                try:
+                    return int(getattr(globals().get("dreamer"), "cycle_count", 0) or 0)
+                except Exception:
+                    return 0
+            _sleep_ledger.install_clean_exit_handlers(
+                _root_sl, get_cycle_count=_cycle_count
+            )
+            log.info("[sleep_ledger] clean-exit handlers installed.")
+        except Exception as _ce:
+            log.warn(f"[sleep_ledger] clean-exit handlers skipped: {_ce}")
+    except Exception as _sl_e:
+        log.warn(f"[sleep_ledger] wake record failed: {_sl_e}")
+    start_background_services()
+    log.banner(f"ASTRA DASHBOARD ONLINE - http://{CONFIG.web.host}:{CONFIG.web.port}")
+    app.run(host=CONFIG.web.host, port=CONFIG.web.port,
+            debug=False, use_reloader=False, threaded=True)

@@ -1,0 +1,29 @@
+12:16:15 supervisor start
+12:21:22 supervisor start
+12:21:24 app:5000 down (wait for boot or manual)
+12:21:24 watch_tail: [11:21:22] OK vessel_dev: mood v=0.25 a=0.15 c=0.45 cog=idle; said: Warm mood should open my face a little and move my; mood_set: warm/thinking
+12:30:08 supervisor v2 start (vessel_dev + app + watch)
+12:30:08 watch: [11:27:11] DOWN app: {'host': 'app', 'base': 'http://127.0.0.1:5000', 'ok': False, 'notes': [], 'state_status': 0, 'state_http': 0}
+12:39:31 supervisor v2 start (vessel_dev + app + watch)
+12:39:33 restart app.py (count=1)
+12:42:02 supervisor v2 start (vessel_dev + app + watch)
+12:42:04 restart app.py (count=1)
+12:42:57 supervisor v2 start (vessel_dev + app + watch)
+12:43:01 restart app.py (count=1)
+12:44:10 supervisor v2 start (vessel_dev + app + watch)
+12:44:10 watch: [11:43:47] OK app: mood v=0.892 a=0.81 c=0.584 cog=speaking
+12:57:26 supervisor v2 start (vessel_dev + app + watch)
+12:57:26 watch: [11:57:12] OK vessel_dev: mood v=0.2 a=0.5 c=0.5 cog=speaking; said: Vowels A E I O U should open and close my mouth in; mood_set: subdued/i
+12:58:17 supervisor v2 start (vessel_dev + app + watch)
+12:58:22 restart app.py (count=1)
+13:03:25 supervisor v2 start (vessel_dev + app + watch)
+13:03:29 restart app.py (count=1)
+13:07:35 supervisor v2 start (vessel_dev + app + watch)
+13:07:38 restart app.py (count=1)
+13:09:38 watch: [12:09:22] OK app: mood v=1.0 a=1.0 c=0.697 cog=dreaming; chat: Astra is online.
+13:19:41 watch: [12:19:41] --- cycle 14 remaining=167m54s ---
+13:29:41 watch: [12:29:14] OK app: mood v=0.514 a=0.867 c=0.824 cog=dreaming; chat_fail: {'error': 'timed out'}
+13:39:41 watch: [12:39:17] OK app: mood v=0.96 a=0.93 c=0.734 cog=dreaming
+13:49:41 watch: [12:49:15] OK app: mood v=0.855 a=0.867 c=0.824 cog=dreaming
+13:59:41 watch: [12:59:32] OK app: mood v=1.0 a=0.957 c=0.877 cog=dreaming
+14:09:41 watch: [13:09:26] OK app: mood v=0.929 a=0.997 c=0.661 cog=idle; chat: Cognitive error: neural link severed.

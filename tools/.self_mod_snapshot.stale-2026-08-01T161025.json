@@ -1,0 +1,22 @@
+{
+  "description": "Fix import_hint sandbox: local-first ImportError guidance",
+  "target_file": "tools/curriculum_sandbox/si_import_hint.py",
+  "pre_score": 0.9284,
+  "pre_graded": 0.9591,
+  "pre_capability": 0.9153,
+  "pre_commit": "09cfd87d1c709c84babe58e75c35cb6e8003c098",
+  "use_git": true,
+  "timestamp": "2026-08-01T15:49:17",
+  "autonomy": 0.5006,
+  "autonomy_require_contract": false,
+  "arc_open_ts": 1785595757.2931824,
+  "autonomy_threshold": 0.45,
+  "zero_byte_fails": 0,
+  "task_id": "AASI-20260801-import-hint",
+  "task_old_text": "CURRICULUM_SI_LEVEL = 0  # run-aasi-seed-20260801",
+  "task_instruction": "Set CURRICULUM_SI_LEVEL = 1 on the marked line (keep the run-aasi-seed-20260801 comment). Keep import_hint() returning check local before install when level>=1. Do not edit other files. Model must author the patch (not harness).",
+  "task_old_text_source": "queue",
+  "task_author": "human",
+  "task_new_text": "CURRICULUM_SI_LEVEL = 1  # run-aasi-seed-20260801",
+  "attempts": 5
+}

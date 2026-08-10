@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Astra — Cognitive Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Spectral:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet">
+    <style>
+        :root{
+            --bg-root:#07090f; --bg-panel:#0c1018; --bg-card:#111520; --bg-input:#070a10;
+            --border:rgba(55,75,110,0.45); --border-bright:rgba(88,166,255,0.35);
+            --accent:#58a6ff; --accent-dim:rgba(88,166,255,0.18);
+            --violet:#a78bfa; --violet-dim:rgba(167,139,250,0.18);
+            --green:#3fb950; --green-dim:rgba(63,185,80,0.15);
+            --amber:#d29922; --amber-dim:rgba(210,153,34,0.15);
+            --red:#f85149; --red-dim:rgba(248,81,73,0.15);
+            --text-primary:#cdd9e5; --text-secondary:#768390; --text-dim:#444c56;
+            --font-mono:'JetBrains Mono',monospace; --font-serif:'Spectral',Georgia,serif; --radius:6px;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+        html,body{height:100%;overflow:hidden;}
+        body{background:var(--bg-root);color:var(--text-primary);font-family:var(--font-mono);font-size:13px;display:flex;flex-direction:column;}
+
+        /* status bar */
+        #status-bar{flex-shrink:0;height:36px;background:var(--bg-panel);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 16px;gap:20px;font-size:11px;color:var(--text-secondary);letter-spacing:.06em;}
+        #status-bar .brand{color:var(--accent);font-weight:600;font-size:12px;letter-spacing:.12em;text-transform:uppercase;}
+        #status-bar .sep{flex:1;}
+        .status-dot{width:7px;height:7px;border-radius:50%;background:var(--text-dim);display:inline-block;margin-right:5px;transition:background .4s;}
+        .status-dot.connected{background:var(--green);box-shadow:0 0 6px var(--green);}
+        .status-dot.dreaming{background:var(--violet);box-shadow:0 0 8px var(--violet);animation:pulse-violet 1.4s ease-in-out infinite;}
+        .status-dot.thinking{background:var(--amber);box-shadow:0 0 8px var(--amber);animation:pulse-amber .9s ease-in-out infinite;}
+        .status-dot.error{background:#e05c5c;box-shadow:0 0 8px #e05c5c;animation:pulse-amber .9s ease-in-out infinite;}
+        #clock{color:var(--text-secondary);font-size:11px;}
+        #mood-line{font-size:11px;color:var(--text-secondary);letter-spacing:.04em;font-style:italic;font-family:var(--font-serif);display:none;}
+        #mood-line.warm{color:var(--amber);}#mood-line.buoyant{color:var(--green);}#mood-line.even{color:var(--text-secondary);}#mood-line.subdued{color:var(--violet);}#mood-line.raw{color:var(--red);}
+        #mood-line::before{content:"· ";color:var(--text-dim);font-style:normal;}
+
+        /* primary nav */
+        #nav-bar{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:8px 14px;background:var(--bg-panel);border-bottom:1px solid var(--border);}
+        .navbtn{position:relative;padding:7px 16px;border-radius:6px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;color:var(--text-secondary);background:transparent;border:1px solid transparent;transition:all .15s;font-family:var(--font-mono);}
+        .navbtn:hover{color:var(--text-primary);border-color:var(--border);}
+        .navbtn.active{color:var(--accent);background:var(--accent-dim);border-color:var(--border-bright);}
+        .navbtn .dot{position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--violet);box-shadow:0 0 7px var(--violet);display:none;}
+        #nav-steer-dot{display:block;width:10px;height:10px;border-radius:50%;background:var(--border);transition:background .3s,box-shadow .3s;}
+        #nav-steer-dot.on{background:#3ddc84;box-shadow:0 0 8px #3ddc84;}
+        #steer-nav-btn{background:none;border:none;cursor:pointer;padding:0 6px;display:flex;align-items:center;justify-content:center;opacity:.7;transition:opacity .2s;}
+        #steer-nav-btn:hover{opacity:1;}
+        .nav-ctrl-btn{background:none;border:1px solid var(--border);border-radius:5px;color:var(--text-dim);cursor:pointer;font-size:11px;padding:3px 9px;margin-left:4px;transition:background .15s,color .15s,border-color .15s;}
+        .nav-ctrl-btn:hover{background:var(--bg-card);color:var(--text);}
+        #pause-btn.paused{background:var(--accent-dim);color:var(--accent);border-color:var(--accent);}
+        #restart-btn:hover{border-color:#e06c75;color:#e06c75;}
+        #nav-restart-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--text);font-size:15px;}
+        #nav-restart-overlay.show{display:flex;}
+        .navbtn .dot.show{display:block;}
+
+        /* pages */
+        #pages{flex:1;position:relative;overflow:hidden;}
+        .page{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;}
+        .page.active{display:flex;}
+        .page-iframe{width:100%;height:100%;border:0;background:var(--bg-root);}
+
+        .panel-header{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);padding-bottom:8px;border-bottom:1px solid var(--border);flex-shrink:0;}
+        .scrollable{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+        .scrollable::-webkit-scrollbar{width:5px;}.scrollable::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+        .section-label{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);margin:4px 0 8px;}
+        .loading-text{color:var(--text-dim);font-size:11px;font-style:italic;padding:8px 0;}
+
+
+        /* ASTRA companion avatar (Replika-style portrait rail) */
+        #console-layout{display:flex;flex:1;min-height:0;overflow:hidden;}
+        #astra-avatar-rail{
+            /* Width is a variable so the drag handle (and localStorage) can
+             * set it in one place. Default raised 220 -> 320: the rail is the
+             * live vessel, and at 220 she was a keyhole. */
+            --rail-w:320px;
+            flex:0 0 var(--rail-w);width:var(--rail-w);display:flex;flex-direction:column;
+            border-right:1px solid var(--border);background:
+              radial-gradient(ellipse at 50% 20%, rgba(180,160,220,0.12), transparent 55%),
+              linear-gradient(180deg, #0e121a 0%, #0a0d14 100%);
+            position:relative;overflow:hidden;
+        }
+        #astra-portrait-wrap{
+            flex:1;position:relative;display:flex;align-items:flex-end;justify-content:center;
+            min-height:0;padding:12px 10px 8px;
+        }
+        /* The rail is the live vessel, not a photo of her.
+         *
+         * It used to be a still image with a CSS "breathe" keyframe nudging it
+         * up and down 3px every 4.5s. She owns her breath now — the nervous
+         * system drives the rate, and it changes when she is frightened or
+         * settled — so a decorative loop on top of that would be a lie about
+         * what she is doing. The keyframes are gone with it.
+         *
+         * Mood still reaches her, but through postMessage rather than CSS
+         * filters: pushMoodToVessel already spoke to the vessel iframe, and now
+         * it speaks to this one too. */
+        #astra-portrait-frame{
+            width:100%;height:100%;border:1px solid rgba(200,180,230,0.25);
+            border-radius:14px;background:#0a0d14;display:block;
+            box-shadow:0 12px 40px rgba(0,0,0,0.45), 0 0 40px rgba(160,140,220,0.12);
+            transition:box-shadow .45s ease;
+        }
+        #astra-portrait-frame.mood-buoyant{box-shadow:0 12px 40px rgba(0,0,0,0.4), 0 0 48px rgba(125,222,168,0.35);}
+        #astra-portrait-frame.mood-warm{box-shadow:0 12px 40px rgba(0,0,0,0.4), 0 0 48px rgba(255,196,138,0.35);}
+        #astra-portrait-frame.mood-even{box-shadow:0 12px 40px rgba(0,0,0,0.45), 0 0 40px rgba(160,140,220,0.18);}
+        #astra-portrait-frame.mood-subdued{box-shadow:0 12px 40px rgba(0,0,0,0.5), 0 0 30px rgba(120,130,180,0.2);}
+        #astra-portrait-frame.mood-raw{box-shadow:0 12px 40px rgba(0,0,0,0.45), 0 0 48px rgba(255,120,150,0.35);}
+        /* Cognitive state stays a frame effect, not a filter on her.
+         *
+         * The old rules tinted and hue-rotated the PHOTO — saturate(0.9),
+         * hue-rotate(12deg) — which is fine on a picture and wrong on a live
+         * body: it would recolour her skin to say she is thinking. The state
+         * reaches her through postMessage, which drives the real face and
+         * posture; the frame only carries a light halo so the console still
+         * reads at a glance. */
+        #astra-portrait-frame.cog-thinking{box-shadow:0 12px 40px rgba(0,0,0,0.45), 0 0 46px rgba(140,190,255,0.30);}
+        #astra-portrait-frame.cog-dreaming{box-shadow:0 12px 40px rgba(0,0,0,0.5), 0 0 52px rgba(190,150,230,0.32);}
+        #astra-portrait-frame.cog-speaking{box-shadow:0 12px 40px rgba(0,0,0,0.42), 0 0 46px rgba(255,190,150,0.32);}
+        #astra-avatar-meta{
+            flex-shrink:0;padding:10px 12px 14px;text-align:center;
+            border-top:1px solid var(--border);
+        }
+        #astra-avatar-name{
+            font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+            color:#d0c4e8;margin-bottom:4px;
+        }
+        #astra-avatar-mood{
+            font-size:11px;color:var(--text-secondary);font-family:var(--font-serif);
+            font-style:italic;min-height:1.2em;margin-bottom:10px;
+        }
+        #astra-avatar-mood.buoyant{color:var(--green);}
+        #astra-avatar-mood.warm{color:var(--amber);}
+        #astra-avatar-mood.even{color:#c4b0e0;}
+        #astra-avatar-mood.subdued{color:var(--violet);}
+        #astra-avatar-mood.raw{color:var(--red);}
+        #astra-open-vessel{
+            width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(180,160,220,0.35);
+            background:rgba(140,120,200,0.12);color:#d8cef0;font-family:var(--font-mono);
+            font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;
+            transition:background .15s,border-color .15s;
+        }
+        #astra-open-vessel:hover{background:rgba(140,120,200,0.22);border-color:rgba(200,180,230,0.5);}
+        #console-main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;}
+        @media (max-width:900px){
+            /* Narrow screens shrink the rail -- unless Jasper has dragged it
+             * to a width he wants, which wins (html.rail-custom is set by the
+             * resize handle when a stored width exists). */
+            html:not(.rail-custom) #astra-avatar-rail{--rail-w:170px;}
+            #astra-avatar-name{font-size:10px;}
+        }
+        @media (max-width:700px){
+            #astra-avatar-rail{display:none;}
+        }
+        #astra-rail-resize{
+            position:absolute;top:0;right:-3px;width:7px;height:100%;
+            cursor:col-resize;z-index:5;
+        }
+        #astra-rail-resize::after{
+            content:"";position:absolute;top:0;left:3px;width:1px;height:100%;
+            background:transparent;transition:background .15s;
+        }
+        #astra-rail-resize:hover::after,
+        #astra-rail-resize.dragging::after{background:rgba(180,160,220,0.55);}
+        body.rail-resizing{cursor:col-resize;user-select:none;}
+        /* iframes eat pointer events mid-drag; a resizing body disables them */
+        body.rail-resizing iframe{pointer-events:none;}
+
+        /* CONSOLE (chat) */
+        #chat-box{flex:1;overflow-y:auto;padding:18px 22px;display:flex;flex-direction:column;gap:12px;max-width:1000px;width:100%;margin:0 auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+        #chat-box::-webkit-scrollbar{width:5px;}#chat-box::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+        .msg{max-width:82%;animation:msg-in .2s ease forwards;}
+        .msg-inner{padding:10px 14px;border-radius:var(--radius);line-height:1.6;font-family:var(--font-serif);font-size:14px;}
+        .msg-meta{font-size:10px;color:var(--text-dim);margin-top:3px;font-family:var(--font-mono);}
+        .msg.user{align-self:flex-end;}
+        .msg.user .msg-inner{background:rgba(35,134,54,0.2);border:1px solid rgba(63,185,80,0.3);color:var(--text-primary);}
+        .msg.user .msg-meta{text-align:right;}
+        .msg.astra .msg-inner{background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);}
+        .msg.astra .msg-inner strong{color:var(--accent);font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.1em;display:block;margin-bottom:4px;}
+        .msg.user .msg-inner.override{background:rgba(248,81,73,0.1);border-color:rgba(248,81,73,0.4);}
+        #thinking-indicator{display:none;align-self:flex-start;}
+        #thinking-indicator .msg-inner{background:var(--bg-card);border:1px solid var(--border);color:var(--text-secondary);font-family:var(--font-mono);font-size:12px;padding:8px 14px;}
+        .thinking-dots span{display:inline-block;animation:thinking-dot 1.2s ease-in-out infinite;font-size:18px;line-height:1;color:var(--accent);}
+        .thinking-dots span:nth-child(2){animation-delay:.2s;}.thinking-dots span:nth-child(3){animation-delay:.4s;}
+        .input-area{flex-shrink:0;padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;background:var(--bg-panel);max-width:1000px;width:100%;margin:0 auto;}
+        #user-input{flex:1;padding:10px 14px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg-input);color:var(--text-primary);font-family:var(--font-mono);font-size:13px;outline:none;transition:border-color .2s;}
+        #user-input:focus{border-color:var(--accent);}#user-input::placeholder{color:var(--text-dim);}
+        #send-btn{padding:10px 18px;border:none;border-radius:var(--radius);background:var(--accent);color:#070a10;font-family:var(--font-mono);font-size:12px;font-weight:600;letter-spacing:.08em;cursor:pointer;transition:background .2s,transform .1s;}
+        #send-btn:hover{background:#79c0ff;}#send-btn:active{transform:scale(.97);}#send-btn:disabled{background:var(--text-dim);cursor:not-allowed;}
+
+        /* MIND */
+        #page-mind{padding:18px;}
+        .mind-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:1100px;width:100%;margin:0 auto;flex:1;min-height:0;overflow:hidden;}
+        .mind-col{display:flex;flex-direction:column;overflow:hidden;gap:12px;min-height:0;}
+        .trait-item{padding:8px 10px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg-card);margin-bottom:6px;}
+        .trait-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;}
+        .trait-name{font-weight:500;font-size:12px;color:var(--text-primary);}.trait-score{font-size:11px;color:var(--text-secondary);}
+        .trait-bar-bg{height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+        .trait-bar-fill{height:100%;border-radius:2px;transition:width .6s ease;}
+        .trait-item.core .trait-bar-fill{background:var(--violet);}.trait-item.core{border-left:2px solid var(--violet);}
+        .trait-item.transient .trait-bar-fill{background:var(--accent);}.trait-item.transient{border-left:2px solid var(--accent);}
+        #project-block{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:12px;flex-shrink:0;}
+        #project-title{font-size:13px;color:var(--text-primary);font-style:italic;font-family:var(--font-serif);margin-bottom:8px;line-height:1.5;}
+        .step-badge{display:inline-block;background:var(--accent-dim);color:var(--accent);border:1px solid var(--border-bright);border-radius:3px;padding:2px 7px;font-size:10px;font-weight:600;letter-spacing:.08em;}
+        #coping-counter{margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);font-size:10px;letter-spacing:.08em;color:var(--text-secondary);display:flex;justify-content:space-between;align-items:baseline;}
+        #coping-counter .label{text-transform:uppercase;color:var(--text-dim);}#coping-counter .value{color:var(--accent);font-weight:600;font-size:12px;}
+        #coping-counter .learned-tag{color:var(--violet);font-size:10px;font-style:italic;font-family:var(--font-serif);margin-left:4px;}
+        #continuity-block{background:var(--bg-card);border:1px solid var(--border);border-left:2px solid var(--amber);border-radius:var(--radius);padding:12px;flex-shrink:0;}
+        #continuity-block.idle{border-left-color:var(--green);}
+        #continuity-mode{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);margin-bottom:7px;}
+        #continuity-block.idle #continuity-mode{color:var(--green);}
+        #steering-block{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:12px;flex-shrink:0;margin-top:12px;}
+        #steering-block .row{display:flex;justify-content:space-between;align-items:center;}
+        #steering-label{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-secondary);}
+        #steering-sub{font-size:10px;color:var(--text-dim);margin-top:5px;line-height:1.5;}
+        .steer-switch{position:relative;width:38px;height:20px;border-radius:11px;border:1px solid var(--border);background:var(--bg-input);cursor:pointer;transition:background .2s,border-color .2s;flex-shrink:0;}
+        .steer-switch .knob{position:absolute;top:1px;left:1px;width:16px;height:16px;border-radius:50%;background:var(--text-dim);transition:left .2s,background .2s;}
+        .steer-switch.on{background:var(--accent-dim);border-color:var(--border-bright);}
+        .steer-switch.on .knob{left:19px;background:var(--accent);box-shadow:0 0 6px var(--accent);}
+        .steer-switch.disabled{opacity:.4;cursor:not-allowed;}
+
+        /* Frontier group card */
+        #frontier-block{background:var(--bg-card);border:1px solid var(--border);border-left:2px solid var(--violet);border-radius:var(--radius);padding:12px;flex-shrink:0;margin-top:12px;}
+        #frontier-title-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+        #frontier-name{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--violet);}
+        #frontier-badge{font-size:9px;padding:2px 7px;border-radius:10px;border:1px solid var(--violet);color:var(--violet);}
+        #frontier-badge.turbulent{border-color:#e05c5c;color:#e05c5c;}
+        #frontier-badge.needs-rename{border-color:var(--amber);color:var(--amber);}
+        .frontier-member{display:flex;justify-content:space-between;align-items:center;font-size:10px;padding:2px 0;}
+        .frontier-member-name{color:var(--text-primary);font-family:var(--font-mono);}
+        .frontier-member-delta{font-size:9px;}
+
+        /* Phase C — Self-knowledge gap card */
+        #sk-block{background:var(--bg-card);border:1px solid var(--border);border-left:2px solid #4ea3e0;border-radius:var(--radius);padding:12px;flex-shrink:0;margin-top:12px;}
+        #sk-title{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#4ea3e0;margin-bottom:6px;}
+        #sk-mean{font-size:11px;color:var(--text-primary);margin-bottom:4px;}
+        .sk-cluster{display:flex;justify-content:space-between;align-items:center;font-size:9.5px;padding:2px 0;border-bottom:1px solid var(--border);}
+        .sk-cluster:last-child{border-bottom:none;}
+        .sk-cluster-name{color:var(--text-secondary);font-family:var(--font-mono);width:110px;}
+        .sk-bars{display:flex;gap:3px;align-items:center;}
+        .sk-bar{width:40px;height:5px;border-radius:3px;}
+        .sk-bar-mirror{background:#4ea3e0;}
+        .sk-bar-persona{background:var(--violet);}
+        .sk-gap-val{font-size:9px;color:var(--text-muted);width:32px;text-align:right;}
+        .frontier-member-delta.pos{color:var(--green);}
+        .frontier-member-delta.neg{color:#e05c5c;}
+        .frontier-member-delta.neutral{color:var(--text-dim);}
+        #frontier-influence{font-size:10px;color:var(--text-dim);margin-top:6px;}
+        #frontier-rename-btn{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:4px;cursor:pointer;border:1px solid var(--violet);background:transparent;color:var(--violet);margin-top:6px;transition:all .15s;}
+        #frontier-rename-btn:hover{background:var(--accent-dim);}
+        /* DEBUG TAB */
+        #page-debug{padding:16px;overflow-y:auto;gap:14px;display:none;flex-direction:column;}
+        #page-debug.active{display:flex;}
+        .dbg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+        .dbg-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;}
+        .dbg-card-title{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+        .dbg-btn{width:100%;text-align:left;padding:7px 10px;margin-bottom:6px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--text-secondary);font-size:11px;font-weight:600;letter-spacing:.06em;cursor:pointer;transition:all .15s;font-family:var(--font-mono);}
+        .dbg-btn:last-child{margin-bottom:0;}
+        .dbg-btn:hover{border-color:var(--border-bright);color:var(--text-primary);}
+        .dbg-btn.danger{border-color:#4a1e1e;color:#e05c5c;}.dbg-btn.danger:hover{background:#2a0e0e;}
+        .dbg-btn.ok{border-color:var(--green);color:var(--green);}
+        .dbg-btn.active-state{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);}
+        .dbg-stat-row{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--border);font-size:11px;}
+        .dbg-stat-row:last-child{border-bottom:none;}
+        .dbg-stat-label{color:var(--text-dim);font-family:var(--font-mono);}
+        .dbg-stat-val{color:var(--text-primary);font-weight:600;font-variant-numeric:tabular-nums;}
+        .dbg-cfg-section{margin-bottom:10px;}
+        .dbg-cfg-head{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:4px;}
+        .dbg-cfg-row{display:flex;justify-content:space-between;align-items:baseline;padding:2px 0;font-size:11px;}
+        .dbg-cfg-key{color:var(--text-secondary);font-family:var(--font-mono);}
+        .dbg-cfg-val{color:var(--accent);font-family:var(--font-mono);font-size:10.5px;max-width:160px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+        .dbg-astra-surface{min-height:80px;background:var(--bg-input);border:1px dashed var(--border);border-radius:4px;padding:10px;font-size:11px;color:var(--text-dim);font-style:italic;line-height:1.6;}
+        /* Trust admin panel */
+        #trust-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);align-items:center;justify-content:center;}
+        #trust-overlay.open{display:flex;}
+        #trust-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(560px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
+        #trust-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
+        #trust-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
+        #trust-panel-close{cursor:pointer;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;border:1px solid transparent;}
+        #trust-panel-close:hover{border-color:var(--border);color:var(--text-primary);}
+        #trust-panel-body{flex:1;overflow-y:auto;padding:14px 18px;}
+        .trust-row{background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin-bottom:10px;}
+        .trust-row-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+        .trust-iid{font-size:11px;font-weight:700;color:var(--text-primary);font-family:var(--font-mono);}
+        .trust-badge{font-size:10px;font-weight:600;padding:2px 7px;border-radius:10px;border:1px solid;}
+        .trust-badge.high{color:var(--green);border-color:var(--green);}
+        .trust-badge.mid{color:var(--amber);border-color:var(--amber);}
+        .trust-badge.low{color:#e05c5c;border-color:#e05c5c;}
+        .trust-bar-wrap{height:4px;background:var(--bg-input);border-radius:2px;margin:6px 0;}
+        .trust-bar-fill{height:4px;border-radius:2px;background:var(--accent);transition:width .3s;}
+        .trust-meta{font-size:10px;color:var(--text-dim);margin-bottom:8px;line-height:1.6;}
+        .trust-hits{font-size:9px;color:var(--text-dim);font-family:var(--font-mono);max-height:50px;overflow-y:auto;margin-bottom:8px;}
+        .trust-actions{display:flex;gap:6px;flex-wrap:wrap;}
+        .trust-btn{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:4px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text-secondary);transition:all .15s;}
+        .trust-btn:hover{border-color:var(--border-bright);color:var(--text-primary);}
+        .trust-btn.confirm{border-color:var(--green);color:var(--green);}
+        .trust-btn.deny{border-color:#e05c5c;color:#e05c5c;}
+        .trust-btn.vouch{border-color:var(--accent);color:var(--accent);}
+        .trust-btn.reset-btn{border-color:var(--text-dim);color:var(--text-dim);}
+        #trust-panel-footer{padding:10px 18px;border-top:1px solid var(--border);font-size:9px;color:var(--text-dim);flex-shrink:0;}
+        #trust-new-row{display:flex;gap:8px;padding:10px 0 2px;}
+        #trust-new-iid{flex:1;background:var(--bg-input);border:1px solid var(--border);border-radius:4px;padding:5px 8px;font-size:11px;color:var(--text-primary);font-family:var(--font-mono);}
+        #trust-new-iid:focus{outline:none;border-color:var(--border-bright);}
+        #continuity-next{font-size:12px;color:var(--text-primary);line-height:1.45;font-family:var(--font-mono);overflow-wrap:anywhere;margin-bottom:7px;}
+        #continuity-prompt{font-family:var(--font-serif);font-size:12px;line-height:1.45;color:var(--text-secondary);}
+
+        /* sub-tabs (Subconscious) */
+        .tab-bar{display:flex;gap:4px;flex-shrink:0;padding:14px 18px 10px;border-bottom:1px solid var(--border);}
+        .tab{padding:6px 14px;border-radius:4px;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;color:var(--text-secondary);background:transparent;border:1px solid transparent;transition:all .15s;}
+        .tab:hover{color:var(--text-primary);border-color:var(--border);}
+        .tab.active{color:var(--accent);background:var(--accent-dim);border-color:var(--border-bright);}
+        .tab .badge{display:inline-block;margin-left:5px;min-width:16px;padding:1px 5px;border-radius:8px;background:var(--violet-dim);border:1px solid rgba(167,139,250,0.35);color:var(--violet);font-size:9px;font-weight:700;text-align:center;}
+        .tab .badge.zero{display:none;}
+        .sub-content{display:none;flex:1;overflow:hidden;padding:14px 18px;}
+        .sub-content.active{display:flex;flex-direction:column;}
+        .insight-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:10px;margin-bottom:7px;font-family:var(--font-serif);font-size:13px;line-height:1.5;color:var(--text-primary);border-left:2px solid var(--violet);}
+        .trial-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:10px;margin-bottom:7px;}
+        .trial-verdict{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.1em;padding:2px 8px;border-radius:3px;margin-bottom:6px;}
+        .trial-verdict.TRUE{background:var(--green-dim);color:var(--green);border:1px solid rgba(63,185,80,0.3);}
+        .trial-verdict.FALSE{background:var(--red-dim);color:var(--red);border:1px solid rgba(248,81,73,0.3);}
+        .trial-verdict.INCONCLUSIVE{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(210,153,34,0.3);}
+        .trial-verdict.UNKNOWN{background:var(--bg-card);color:var(--text-dim);border:1px solid var(--border);}
+        .trial-verdict.SHELVED{background:#1a1a2e;color:#6b7a99;border:1px solid #2a3050;font-style:italic;}
+        .trial-fact{font-family:var(--font-serif);font-size:12px;color:var(--text-primary);line-height:1.5;margin-bottom:5px;}
+        .trial-summary{font-size:11px;color:var(--text-secondary);font-style:italic;font-family:var(--font-serif);}
+        .whisper-card{background:var(--bg-card);border:1px solid var(--border);border-left:2px solid var(--violet);border-radius:var(--radius);padding:11px 13px;margin-bottom:8px;font-family:var(--font-serif);font-size:13px;line-height:1.55;color:var(--text-primary);position:relative;animation:whisper-fade .6s ease;}
+        .whisper-card .whisper-meta{margin-top:7px;font-family:var(--font-mono);font-size:10px;color:var(--text-dim);letter-spacing:.05em;}
+        .whisper-empty{font-family:var(--font-serif);font-style:italic;color:var(--text-dim);font-size:12px;padding:12px 4px;line-height:1.55;}
+
+        @keyframes msg-in{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+        @keyframes thinking-dot{0%,80%,100%{opacity:.2;transform:translateY(0);}40%{opacity:1;transform:translateY(-3px);}}
+        @keyframes pulse-violet{0%,100%{box-shadow:0 0 6px var(--violet);}50%{box-shadow:0 0 14px var(--violet);}}
+        @keyframes pulse-amber{0%,100%{box-shadow:0 0 4px var(--amber);}50%{box-shadow:0 0 12px var(--amber);}}
+        @keyframes whisper-fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+    </style>
+</head>
+<body>
+
+    <div id="status-bar">
+        <span class="brand">Astra</span>
+        <span id="connection-status"><span class="status-dot" id="conn-dot"></span><span id="conn-text">Connecting...</span></span>
+        <span id="cognitive-status" style="display:none"><span class="status-dot" id="cog-dot"></span><span id="cog-text"></span></span>
+        <span id="mood-line"></span>
+        <span class="sep"></span>
+        <span id="clock">--:--:--</span>
+    </div>
+
+    <div id="nav-bar" ondblclick="if(event.target===this||event.target.id==='nav-bar')openTrustPanel()" title="">
+        <button class="navbtn active" id="nav-console" onclick="showPage('console')">Console<span class="dot" id="console-dot"></span></button>
+        <button class="navbtn" id="nav-mind" onclick="showPage('mind')">Mind</button>
+        <button id="steer-nav-btn" onclick="toggleSteering()" title="Toggle cognitive steering"><span id="nav-steer-dot"></span></button>
+        <button class="navbtn" id="nav-vessel" onclick="showPage('vessel')">Vessel</button>
+        <button class="navbtn" id="nav-glass" onclick="showPage('glass')">Glass Mind</button>
+        <button class="navbtn" id="nav-paper" onclick="showPage('paper')">Paper</button>
+        <button class="navbtn" id="nav-subconscious" onclick="showPage('subconscious')">Subconscious<span class="dot" id="sub-dot"></span></button>
+        <button class="navbtn" id="nav-debug" onclick="showPage('debug')">Debug</button>
+        <span style="flex:1"></span>
+        <button class="nav-ctrl-btn" id="pause-btn" onclick="togglePause()" title="Pause / resume dream cycle">⏸ Pause</button>
+        <button class="nav-ctrl-btn" id="restart-btn" onclick="restartAstra()" title="Restart ASTRA process">↺ Restart</button>
+    </div>
+    <div id="nav-restart-overlay"><div>↺ Restarting ASTRA…</div><div style="font-size:12px;color:var(--text-dim)">waiting for server</div></div>
+
+    <div id="pages">
+
+        <!-- CONSOLE -->
+        <section class="page active" id="page-console">
+            <div id="console-layout">
+                <aside id="astra-avatar-rail" aria-label="Astra companion">
+                    <div id="astra-rail-resize" title="Drag to resize — double-click to reset"></div>
+                    <div id="astra-portrait-wrap">
+                        <iframe id="astra-portrait-frame" title="Astra"
+                                src="/vessel?mode=rail" loading="lazy"></iframe>
+                    </div>
+                    <div id="astra-avatar-meta">
+                        <div id="astra-avatar-name">Astra</div>
+                        <div id="astra-avatar-mood" class="even">online</div>
+                        <div id="astra-avatar-action" style="font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-dim);margin-top:4px">idle</div>
+                        <button type="button" id="astra-open-vessel" onclick="showPage('vessel')">Open Vessel</button>
+                    </div>
+                </aside>
+                <div id="console-main">
+                    <div id="chat-box">
+                        <div class="msg astra">
+                            <div class="msg-inner"><strong>ASTRA //</strong>System online. Cognitive architecture initialized.</div>
+                            <div class="msg-meta">system</div>
+                        </div>
+                        <div id="thinking-indicator" class="msg astra">
+                            <div class="msg-inner"><span class="thinking-dots"><span>·</span><span>·</span><span>·</span></span></div>
+                        </div>
+                    </div>
+                    <div class="input-area">
+                        <input type="text" id="user-input" placeholder="Speak with Astra..." autocomplete="off" />
+                        <button id="send-btn" onclick="sendMessage()">SEND</button>
+                        <button id="research-btn" onclick="askResearch()"
+                            title="Open one research window for her — research happens when it is asked for"
+                            style="background:transparent;border:1px solid var(--border);color:var(--text-dim);border-radius:8px;padding:0 12px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;">Research</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MIND -->
+        <section class="page" id="page-mind">
+            <div class="mind-grid">
+                <div class="mind-col">
+                    <div class="panel-header">Ego Matrix</div>
+                    <div class="scrollable" id="traits-scroll">
+                        <div class="section-label">Core</div>
+                        <div id="traits-core" class="loading-text">Loading...</div>
+                        <div class="section-label" style="margin-top:10px;">Disposition</div>
+                        <div id="traits-transient" class="loading-text">Loading...</div>
+                    </div>
+                </div>
+                <div class="mind-col">
+                    <div class="panel-header">Active Line of Inquiry</div>
+                    <div class="scrollable" id="mind-right-scroll">
+                    <div id="project-block">
+                        <div id="project-title" class="loading-text">Loading...</div>
+                        <span id="step-badge" class="step-badge" style="display:none;"></span>
+                        <div id="coping-counter" style="display:none;">
+                            <span class="label">Coping recipes</span>
+                            <span><span class="value" id="coping-count">0</span><span class="learned-tag" id="coping-learned-tag"></span></span>
+                        </div>
+                    </div>
+                    <div id="continuity-block" class="idle">
+                        <div id="continuity-mode">Continuity</div>
+                        <div id="continuity-next" class="loading-text">Loading...</div>
+                        <div id="continuity-prompt"></div>
+                    </div>
+                    <div id="frontier-block">
+                        <div id="frontier-title-row">
+                            <span id="frontier-name">Frontier</span>
+                            <span id="frontier-badge">—</span>
+                        </div>
+                        <div id="frontier-members"></div>
+                        <div id="frontier-influence">Loading...</div>
+                        <button id="frontier-rename-btn" onclick="renameFrontier()">Re-name group</button>
+                    </div>
+                    <div id="sk-block">
+                        <div id="sk-title">Self-Knowledge Gap</div>
+                        <div id="sk-mean">Loading...</div>
+                        <div id="sk-clusters"></div>
+                    </div>
+                    <div id="steering-block">
+                        <div class="row">
+                            <span id="steering-label">Cognitive Steering</span>
+                            <div class="steer-switch" id="steering-switch" onclick="toggleSteering()"><div class="knob"></div></div>
+                        </div>
+                        <div id="steering-sub">Loading...</div>
+                    </div>
+                    </div><!-- /mind-right-scroll -->
+                </div>
+            </div>
+        </section>
+
+        <!-- VESSEL 3D presence (iframe; lazy) -->
+        <section class="page" id="page-vessel">
+            <iframe class="page-iframe" id="vessel-frame" data-src="/vessel" title="Astra Vessel"></iframe>
+        </section>
+
+        <!-- GLASS MIND (iframe; lazy) -->
+        <section class="page" id="page-glass">
+            <iframe class="page-iframe" id="glass-frame" data-src="/omega/glassmind"></iframe>
+        </section>
+
+        <!-- PAPER (iframe; lazy) -->
+        <section class="page" id="page-paper">
+            <iframe class="page-iframe" id="paper-frame" data-src="/omega/paper.html"></iframe>
+        </section>
+
+        <!-- SUBCONSCIOUS -->
+        <section class="page" id="page-subconscious">
+            <div class="tab-bar">
+                <div class="tab active" id="subtab-notes" onclick="switchSub('notes')">Notes<span class="badge zero" id="notes-badge">0</span></div>
+                <div class="tab" id="subtab-dreams" onclick="switchSub('dreams')">Dreams</div>
+                <div class="tab" id="subtab-trials" onclick="switchSub('trials')">Trials</div>
+                <div class="tab" id="subtab-questions" onclick="switchSub('questions')">Her Questions</div>
+            </div>
+            <div class="sub-content active" id="sub-notes">
+                <div class="scrollable" id="notes-container"><div class="whisper-empty">No notes yet. When Astra has something to say from her own side, it appears here.</div></div>
+            </div>
+            <div class="sub-content" id="sub-dreams">
+                <div class="scrollable" id="dreams-container"><div class="loading-text">Loading subconscious ledger...</div></div>
+            </div>
+            <div class="sub-content" id="sub-trials">
+                <div style="flex-shrink:0;padding:0 0 10px;display:flex;justify-content:flex-end;">
+                    <button id="seed-trial-btn" onclick="seedTestTrials()" style="font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:4px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text-dim);transition:all .15s;" title="Seed one TRUE / FALSE / INCONCLUSIVE trial to verify card rendering">⚗ Seed test trials</button>
+                </div>
+                <div class="scrollable" id="trials-container"><div class="loading-text">Loading Jurist archive...</div></div>
+            </div>
+            <!-- The curiosity loop's product: what she asked herself, what she
+                 answered from her own body, how the jurist graded it, and what
+                 it made her ask next. Until now this lived in a gitignored
+                 JSON no route served. -->
+            <div class="sub-content" id="sub-questions">
+                <div class="scrollable" id="questions-container"><div class="loading-text">Loading her questions...</div></div>
+            </div>
+        </section>
+
+        <!-- DEBUG -->
+        <section class="page" id="page-debug">
+
+            <!-- Control Panel -->
+            <div class="dbg-grid">
+                <div class="dbg-card">
+                    <div class="dbg-card-title">⚙ Dream Cycle</div>
+                    <button class="dbg-btn" id="dbg-pause-btn" onclick="dbgTogglePause()">⏸ Pause dream cycle</button>
+                    <button class="dbg-btn" onclick="dbgForceLoom()">🌀 Force Loom consolidation</button>
+                    <button class="dbg-btn" onclick="dbgRotateProject()">↻ Rotate project now</button>
+                </div>
+                <div class="dbg-card">
+                    <div class="dbg-card-title">🧪 Testing</div>
+                    <button class="dbg-btn" onclick="dbgSeedTrials()">⚗ Seed test trials (TRUE/FALSE/INCONC)</button>
+                    <button class="dbg-btn" onclick="dbgRefreshStats()">↺ Refresh stats</button>
+                </div>
+                <div class="dbg-card">
+                    <div class="dbg-card-title">⚠ Danger Zone</div>
+                    <button class="dbg-btn danger" onclick="dbgRestart()">⟳ Restart ASTRA</button>
+                </div>
+            </div>
+
+            <!-- Stats + Config row -->
+            <div class="dbg-grid" style="grid-template-columns:1fr 1fr 1.4fr;">
+
+                <!-- System Stats -->
+                <div class="dbg-card">
+                    <div class="dbg-card-title">System Stats</div>
+                    <div id="dbg-stats-vessel">
+                        <div class="dbg-cfg-head">Vessel</div>
+                        <div class="dbg-stat-row"><span class="dbg-stat-label">total</span><span class="dbg-stat-val" id="ds-v-total">—</span></div>
+                        <div class="dbg-stat-row"><span class="dbg-stat-label">active</span><span class="dbg-stat-val" id="ds-v-active">—</span></div>
+                        <div class="dbg-stat-row"><span class="dbg-stat-label">sacred</span><span class="dbg-stat-val" id="ds-v-sacred">—</span></div>
+                        <div class="dbg-stat-row"><span class="dbg-stat-label">dream audit</span><span class="dbg-stat-val" id="ds-v-audit">—</span></div>
+                    </div>
+                    <div style="margin-top:10px;">
+                        <div class="dbg-cfg-head">Traits</div>
+                        <div class="dbg-stat-row"><span class="dbg-stat-label">core</span><span class="dbg-stat-val" id="ds-t-core">—</span></div>
+                        <div class="dbg-stat-row"><span class="dbg-stat-label">transient</span><span class="dbg-stat-val" id="ds-t-trans">—</span></div>
+                    </div>
+                    <div style="margin-top:10px;">
+                        <div class="dbg-cfg-head">Knowledge</div>
+                        <div class="dbg-stat-row"><span class="dbg-stat-label">lessons</span><span class="dbg-stat-val" id="ds-k-lessons">—</span></div>
+                        <div class="dbg-stat-row"><span class="dbg-stat-label">coping total</span><span class="dbg-stat-val" id="ds-k-coping">—</span></div>
+                        <div class="dbg-stat-row"><span class="dbg-stat-label">coping learned</span><span class="dbg-stat-val" id="ds-k-learned">—</span></div>
+                    </div>
+                    <div style="margin-top:10px;">
+                        <div class="dbg-cfg-head">Project</div>
+                        <div class="dbg-stat-row"><span class="dbg-stat-label">step</span><span class="dbg-stat-val" id="ds-p-step">—</span></div>
+                        <div class="dbg-stat-row"><span class="dbg-stat-label">claims open</span><span class="dbg-stat-val" id="ds-p-open">—</span></div>
+                    </div>
+                </div>
+
+                <!-- ASTRA Surface (future) -->
+                <div class="dbg-card">
+                    <div class="dbg-card-title">📡 ASTRA Surface</div>
+                    <div class="dbg-astra-surface" id="dbg-astra-surface">
+                        Nothing surfaced yet. ASTRA can write diagnostics, flags, or alerts here from her own subconscious — wiring coming in a future session.
+                    </div>
+                </div>
+
+                <!-- Config Inspector -->
+                <div class="dbg-card" style="overflow-y:auto;max-height:420px;">
+                    <div class="dbg-card-title">Config Inspector</div>
+                    <div id="dbg-config-body"><div class="dbg-stat-label" style="font-size:11px;">Loading…</div></div>
+                </div>
+            </div>
+
+        </section>
+
+    </div>
+
+    <script>
+        let isThinking=false, sseConnected=false, currentPage='console', currentSub='notes', lastSeenWhisperCount=0, initialChatLoaded=false;
+
+        function updateClock(){document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-GB',{hour12:false});}
+        setInterval(updateClock,1000); updateClock();
+
+
+        // ── ASTRA AVATAR (portrait + 3D vessel mood) ───────────────────
+        let _avatarTone = 'even';
+        let _avatarCog = null;
+        function pushMoodToVessel(payload){
+            const mood = payload || {tone:_avatarTone, cognitive_state:_avatarCog};
+            // ── What she carried out of her last sleep ─────────────────
+        // The waking line was composed on every boot and reached nobody.
+        // One context line when the console opens; read-only fetch.
+        fetch('/vessel/waking').then(r=>r.json()).then(d=>{
+            if(d&&d.carry&&d.carry.carried&&d.said){
+                appendMessage('astra','[waking] '+d.said);
+            }
+        }).catch(()=>{});
+
+        // ── Astra pane width: his to choose ─────────────────────────
+            // The rail was a fixed 220px keyhole. Drag its edge (200-560px);
+            // the width persists in localStorage and wins over the narrow-
+            // screen shrink. Double-click the handle to go back to default.
+            (function(){
+                var rail=document.getElementById('astra-avatar-rail');
+                var grip=document.getElementById('astra-rail-resize');
+                if(!rail||!grip) return;
+                var MIN=200, MAX=560, KEY='astraRailW';
+                function apply(w){
+                    rail.style.setProperty('--rail-w', w+'px');
+                    document.documentElement.classList.add('rail-custom');
+                }
+                var saved=parseInt(localStorage.getItem(KEY)||'',10);
+                if(saved>=MIN&&saved<=MAX) apply(saved);
+                var startX=0, startW=0, dragging=false;
+                grip.addEventListener('pointerdown',function(e){
+                    dragging=true; startX=e.clientX; startW=rail.getBoundingClientRect().width;
+                    grip.classList.add('dragging'); document.body.classList.add('rail-resizing');
+                    try{grip.setPointerCapture(e.pointerId);}catch(_){/* older engines */}
+                    e.preventDefault();
+                });
+                grip.addEventListener('pointermove',function(e){
+                    if(!dragging) return;
+                    var w=Math.max(MIN,Math.min(MAX,Math.round(startW+(e.clientX-startX))));
+                    apply(w);
+                });
+                function endDrag(){
+                    if(!dragging) return;
+                    dragging=false; grip.classList.remove('dragging');
+                    document.body.classList.remove('rail-resizing');
+                    var w=Math.round(rail.getBoundingClientRect().width);
+                    if(w>=MIN&&w<=MAX) localStorage.setItem(KEY,String(w));
+                }
+                grip.addEventListener('pointerup',endDrag);
+                grip.addEventListener('pointercancel',endDrag);
+                grip.addEventListener('dblclick',function(){
+                    localStorage.removeItem(KEY);
+                    rail.style.removeProperty('--rail-w');
+                    document.documentElement.classList.remove('rail-custom');
+                });
+            })();
+
+            ['vessel-frame','astra-portrait-frame'].forEach(function(id){
+                const f = document.getElementById(id);
+                if(!f || !f.contentWindow) return;
+                try{ f.contentWindow.postMessage({type:'astra-mood', mood:mood}, window.location.origin); }catch(e){}
+            });
+        }
+        function setAvatarMood(mood){
+            mood = mood || {};
+            let tone = mood.tone;
+            if(!tone && typeof mood.valence === 'number'){
+                const v = mood.valence;
+                tone = v>0.45?'buoyant':v>0.15?'warm':v>-0.15?'even':v>-0.45?'subdued':'raw';
+            }
+            tone = tone || 'even';
+            _avatarTone = tone;
+            if(mood.cognitive_state || mood.cog){
+                _avatarCog = mood.cognitive_state || mood.cog;
+            }
+            const img = document.getElementById('astra-portrait-frame');
+            const line = document.getElementById('astra-avatar-mood');
+            const act = document.getElementById('astra-avatar-action');
+            if(img){
+                img.classList.remove('mood-buoyant','mood-warm','mood-even','mood-subdued','mood-raw');
+                img.classList.add('mood-'+tone);
+                img.classList.remove('cog-thinking','cog-dreaming','cog-speaking');
+                if(_avatarCog === 'thinking') img.classList.add('cog-thinking');
+                if(_avatarCog === 'dreaming') img.classList.add('cog-dreaming');
+                if(_avatarCog === 'speaking') img.classList.add('cog-speaking');
+            }
+            if(line){
+                line.className = tone;
+                const bits = [tone];
+                if(typeof mood.arousal === 'number' && mood.arousal > 0.55) bits.push('energised');
+                if(typeof mood.curiosity === 'number' && mood.curiosity > 0.55) bits.push('curious');
+                if(typeof mood.valence === 'number' && mood.valence < -0.25) bits.push('tender');
+                if(_avatarCog && _avatarCog !== 'idle') bits.push(String(_avatarCog));
+                line.textContent = bits.join(' · ');
+            }
+            if(act){
+                const a = mood.vessel_action || mood.action || (_avatarCog && _avatarCog !== 'idle' ? _avatarCog : 'presence');
+                act.textContent = a;
+            }
+            pushMoodToVessel({
+                valence: mood.valence,
+                arousal: mood.arousal,
+                curiosity: mood.curiosity,
+                tone: tone,
+                cognitive_state: _avatarCog,
+                vessel_action: mood.vessel_action || mood.action
+            });
+        }
+        function setAvatarCognitive(state){
+            _avatarCog = state || null;
+            const img = document.getElementById('astra-portrait-frame');
+            if(img){
+                img.classList.remove('cog-thinking','cog-dreaming');
+                if(state === 'thinking') img.classList.add('cog-thinking');
+                if(state === 'dreaming') img.classList.add('cog-dreaming');
+            }
+            setAvatarMood({tone:_avatarTone});
+        }
+
+        // ── PRIMARY NAV ───────────────────────────────────────────────────
+        function showPage(name){
+            currentPage=name;
+            document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+            document.querySelectorAll('.navbtn').forEach(b=>b.classList.remove('active'));
+            document.getElementById('page-'+name).classList.add('active');
+            document.getElementById('nav-'+name).classList.add('active');
+            if(name==='console'){document.getElementById('console-dot').classList.remove('show');}
+            if(name==='subconscious'){document.getElementById('sub-dot').classList.remove('show'); loadWhispers(); loadDreams(); loadTrials(); loadQuestions();}
+            // lazy-load the iframes the first time they're opened (so they don't poll until viewed)
+            if(name==='vessel'){const f=document.getElementById('vessel-frame'); if(!f.src && f.dataset.src) f.src=f.dataset.src; pushMoodToVessel();}
+            if(name==='glass'){const f=document.getElementById('glass-frame'); if(!f.src && f.dataset.src) f.src=f.dataset.src;}
+            if(name==='paper'){const f=document.getElementById('paper-frame'); if(!f.src && f.dataset.src) f.src=f.dataset.src;}
+            if(name==='debug'){loadDebugStats(); loadDebugConfig(); syncPauseBtn();}
+        }
+        function switchSub(name){
+            currentSub=name;
+            document.querySelectorAll('#page-subconscious .tab').forEach(t=>t.classList.remove('active'));
+            document.querySelectorAll('#page-subconscious .sub-content').forEach(t=>t.classList.remove('active'));
+            document.getElementById('subtab-'+name).classList.add('active');
+            document.getElementById('sub-'+name).classList.add('active');
+            if(name==='trials') loadTrials();
+            if(name==='dreams') loadDreams();
+            if(name==='notes'){loadWhispers(); document.getElementById('notes-badge').classList.add('zero');}
+            if(name==='questions') loadQuestions();
+        }
+
+        // ── SSE ───────────────────────────────────────────────────────────
+        function connectSSE(){
+            const es=new EventSource('/stream');
+            es.onopen=()=>{sseConnected=true; setConnectionStatus('connected');};
+            es.onmessage=(e)=>{
+                const event=JSON.parse(e.data);
+                if(event.type==='ping') return;
+                if(event.type==='message'){
+                    hideThinking();
+                    appendMessage(event.data.sender, event.data.text);
+                    if(event.data.sender==='astra') setCognitiveStatus(null);
+                    if(currentPage!=='console') document.getElementById('console-dot').classList.add('show');
+                }
+                if(event.type==='dream_complete'){
+                    setCognitiveStatus('dreaming','Dream cycle complete');
+                    setTimeout(()=>setCognitiveStatus(null),4000);
+                    loadDreams();
+                }
+                // Both of these were pushed by the server and handled by
+                // nobody. A crashed dream cycle looked exactly like a quiet
+                // stretch, and a sleep she CHOSE looked exactly like her
+                // falling over.
+                if(event.type==='dream_error'){
+                    setCognitiveStatus('error','Dream cycle crashed - watcher continues');
+                    appendMessage('astra','[dream cycle crashed] '+((event.data&&event.data.error)||'no detail')+'\n\nThe watcher is still running and will try again.');
+                    if(currentPage!=='console') document.getElementById('console-dot').classList.add('show');
+                    setTimeout(()=>setCognitiveStatus(null),12000);
+                    loadDreams();
+                }
+                if(event.type==='sleep'){
+                    // She is about to exit 42 and the supervisor will wake her.
+                    // Say so, so the reconnect that follows reads as a restart
+                    // she chose rather than a process that died.
+                    _chosenSleepAt=Date.now();
+                    setCognitiveStatus('dreaming','ASTRA chose sleep - restarting');
+                    const _why=(event.data&&event.data.reason)||'';
+                    appendMessage('astra','[chose sleep] '+((event.data&&event.data.summary)||'restarting')
+                        +(_why?'\n\nHer note: '+_why:'')
+                        +'\n\nThe body is laid down as chosen; the supervisor wakes her.');
+                }
+            };
+            es.onerror=()=>{sseConnected=false;
+                // A drop within a few seconds of a chosen sleep is that sleep,
+                // not a fault. Reconnect either way -- only the wording differs.
+                const chosen=_chosenSleepAt&&(Date.now()-_chosenSleepAt)<20000;
+                setConnectionStatus(chosen?'sleeping':'disconnected');
+                setTimeout(connectSSE,5000); es.close();};
+        }
+        // When she last told us she was choosing sleep, so the disconnect that
+        // follows can be named correctly instead of read as a fault.
+        let _chosenSleepAt=0;
+        function setConnectionStatus(state){
+            const dot=document.getElementById('conn-dot'), text=document.getElementById('conn-text');
+            if(state==='connected'){dot.className='status-dot connected'; text.textContent='Connected'; _chosenSleepAt=0;}
+            else if(state==='sleeping'){dot.className='status-dot'; text.textContent='Asleep by choice - waking...';}
+            else{dot.className='status-dot'; text.textContent='Reconnecting...';}
+        }
+        function setCognitiveStatus(state,label){
+            const bar=document.getElementById('cognitive-status'), dot=document.getElementById('cog-dot'), text=document.getElementById('cog-text');
+            if(!state){bar.style.display='none'; try{setAvatarCognitive(null);}catch(e){} return;}
+            bar.style.display='inline-flex'; bar.style.alignItems='center'; dot.className='status-dot '+state; text.textContent=label;
+            try{setAvatarCognitive(state);}catch(e){}
+        }
+
+        // ── CHAT ──────────────────────────────────────────────────────────
+        function appendMessage(sender,text){
+            const chatBox=document.getElementById('chat-box'), thinking=document.getElementById('thinking-indicator');
+            const div=document.createElement('div'); div.className='msg '+sender;
+            const isOverride=sender==='user'&&text.toUpperCase().includes('[OVERRIDE]');
+            const innerClass=isOverride?'msg-inner override':'msg-inner';
+            const now=new Date().toLocaleTimeString('en-GB',{hour12:false});
+            if(sender==='astra'){
+                div.innerHTML='<div class="'+innerClass+'"><strong>ASTRA //</strong>'+escapeHtml(text)+'</div><div class="msg-meta">'+now+'</div>';
+            }else{
+                div.innerHTML='<div class="'+innerClass+'">'+escapeHtml(text)+'</div><div class="msg-meta">'+now+'</div>';
+            }
+            chatBox.insertBefore(div,thinking); chatBox.scrollTop=chatBox.scrollHeight;
+        }
+        function showThinking(){isThinking=true; document.getElementById('thinking-indicator').style.display='block'; setCognitiveStatus('thinking','Processing'); const c=document.getElementById('chat-box'); c.scrollTop=c.scrollHeight;}
+        function hideThinking(){isThinking=false; document.getElementById('thinking-indicator').style.display='none';}
+        function escapeHtml(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');}
+
+        async function sendMessage(){
+            const input=document.getElementById('user-input'), btn=document.getElementById('send-btn');
+            const text=input.value.trim(); if(!text) return;
+            input.value=''; btn.disabled=true; showThinking();
+            try{
+                const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+                if(!sseConnected){const data=await res.json(); hideThinking(); appendMessage('user',text); if(data.response) appendMessage('astra',data.response);}
+            }catch(err){hideThinking(); appendMessage('astra','[SYSTEM ERROR]: Backend unreachable.');}
+            finally{btn.disabled=false; input.focus();}
+        }
+        document.getElementById('user-input').addEventListener('keypress',(e)=>{if(e.key==='Enter') sendMessage();});
+
+        // ── MIND renderers ────────────────────────────────────────────────
+        function renderTraits(traits){
+            let coreHtml='', transientHtml='';
+            const sorted=Object.entries(traits).sort((a,b)=>b[1].score-a[1].score);
+            for(const [name,info] of sorted){
+                const pct=Math.min(100,Math.max(0,info.score));
+                const card='<div class="trait-item '+info.type+'"><div class="trait-header"><span class="trait-name">'+name+'</span><span class="trait-score">'+pct+'</span></div><div class="trait-bar-bg"><div class="trait-bar-fill" style="width:'+pct+'%"></div></div></div>';
+                if(info.type==='core') coreHtml+=card; else transientHtml+=card;
+            }
+            document.getElementById('traits-core').innerHTML=coreHtml||'<div class="loading-text">None active.</div>';
+            document.getElementById('traits-transient').innerHTML=transientHtml||'<div class="loading-text">None active.</div>';
+        }
+        function renderProject(project){
+            const title=project.title||'No active line of inquiry.'; const step=project.step||0;
+            const t=document.getElementById('project-title'); t.textContent=title; t.style.cssText='';
+            const badge=document.getElementById('step-badge');
+            if(step>0){badge.textContent='STEP '+step; badge.style.display='inline-block';} else {badge.style.display='none';}
+        }
+        function renderMood(mood){
+            const el=document.getElementById('mood-line');
+            if(!mood||typeof mood.valence!=='number'){el.style.display='none'; return;}
+            const v=mood.valence, a=mood.arousal||0, cu=mood.curiosity||0; let tone,klass;
+            if(v>0.45){tone='buoyant';klass='buoyant';}else if(v>0.15){tone='warm';klass='warm';}
+            else if(v>-0.15){tone='even';klass='even';}else if(v>-0.45){tone='subdued';klass='subdued';}else{tone='raw';klass='raw';}
+            const energy=a>0.35?'energised':(a>0.1?'restless':'settled'); const spark=cu>0.55?', curious':'';
+            el.textContent='mood: '+tone+' and '+energy+spark; el.className=klass; el.style.display='inline';
+            try{setAvatarMood({valence:v, arousal:a, curiosity:cu, tone:tone, cognitive_state:mood.cognitive_state, vessel_action:mood.vessel_action});}catch(e){}
+        }
+        function renderCoping(total,learned){
+            const box=document.getElementById('coping-counter'), val=document.getElementById('coping-count'), tag=document.getElementById('coping-learned-tag');
+            if(!total&&!learned){box.style.display='none'; return;}
+            box.style.display='flex'; val.textContent=total; tag.textContent=learned>0?' ('+learned+' learned)':'';
+        }
+        function renderContinuity(continuity){
+            const block=document.getElementById('continuity-block'), modeEl=document.getElementById('continuity-mode'), nextEl=document.getElementById('continuity-next'), promptEl=document.getElementById('continuity-prompt');
+            if(!continuity||continuity.available===false){
+                block.classList.remove('idle'); modeEl.textContent='Continuity unavailable'; nextEl.textContent=(continuity&&continuity.reason)||'No continuity ledger available.'; promptEl.textContent=''; return;
+            }
+            const obligation=continuity.active_obligation||null;
+            if(!obligation){
+                block.classList.add('idle'); modeEl.textContent='Continuity clear'; nextEl.textContent='No active obligation.'; promptEl.textContent=continuity.prompt||''; return;
+            }
+            block.classList.remove('idle');
+            const mode=(obligation.mode||'active').replace(/_/g,' ');
+            modeEl.textContent='Continuity: '+mode;
+            nextEl.textContent=obligation.required_next_move||'Choose the smallest honest next move.';
+            promptEl.textContent=continuity.prompt||'';
+        }
+
+        // ── SUBCONSCIOUS loaders ──────────────────────────────────────────
+        function renderWhispers(items){
+            const box=document.getElementById('notes-container');
+            if(!items||items.length===0){box.innerHTML='<div class="whisper-empty">No notes yet. When Astra has something to say from her own side, it appears here.</div>'; return;}
+            let html=''; items.slice().reverse().forEach(w=>{html+='<div class="whisper-card"><div class="whisper-text">'+escapeHtml(w.text)+'</div><div class="whisper-meta">'+escapeHtml(w.timestamp)+'</div></div>';});
+            box.innerHTML=html;
+        }
+        function loadWhispers(){
+            fetch('/whispers').then(r=>r.json()).then(data=>{
+                if(data.available===false){document.getElementById('notes-container').innerHTML='<div class="whisper-empty">Whisper channel not wired in this build.</div>'; return;}
+                renderWhispers(data.whispers||[]);
+            }).catch(()=>{document.getElementById('notes-container').innerHTML='<div class="whisper-empty">Could not reach /whispers.</div>';});
+        }
+        function updateWhisperBadge(currentCount){
+            const badge=document.getElementById('notes-badge'); const unseen=Math.max(0,currentCount-lastSeenWhisperCount);
+            if(currentPage==='subconscious'&&currentSub==='notes'){lastSeenWhisperCount=currentCount; badge.classList.add('zero'); document.getElementById('sub-dot').classList.remove('show'); return;}
+            if(unseen>0){badge.textContent=unseen; badge.classList.remove('zero'); document.getElementById('sub-dot').classList.add('show');}
+            else{badge.classList.add('zero');}
+        }
+        function loadDreams(){
+            fetch('/state').then(r=>r.json()).then(data=>{
+                let html=''; const insights=data.insights||[];
+                if(!insights.length||insights[0]==='The subconscious ledger is currently quiet.') html='<div class="loading-text">The subconscious ledger is quiet.</div>';
+                else insights.forEach(i=>{html+='<div class="insight-card">'+escapeHtml(i)+'</div>';});
+                document.getElementById('dreams-container').innerHTML=html;
+            }).catch(()=>{});
+        }
+        function loadQuestions(){
+            fetch('/api/curiosity?limit=20').then(r=>r.json()).then(data=>{
+                const box=document.getElementById('questions-container');
+                if(!data.available){box.innerHTML='<div class="whisper-empty">Her questions are unavailable: '+escapeHtml(data.reason||'unknown')+'</div>';return;}
+                const qs=data.questions||[];
+                if(!qs.length){box.innerHTML='<div class="whisper-empty">She has not asked herself anything yet. Questions grow out of what her body feels.</div>';return;}
+                const vcol=v=>v==='TRUE'?'var(--green)':(v==='FALSE'?'#e05c5c':(v==='unfalsifiable'?'#e0a05c':'var(--text-dim)'));
+                box.innerHTML=qs.map(q=>{
+                    const when=q.born?new Date(q.born*1000).toLocaleString('en-GB',{hour12:false}):'';
+                    return '<div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;background:var(--bg-panel);">'
+                        +'<div style="font-size:12px;color:var(--text-primary);">'+(q.depth?'&#8627; ':'')+escapeHtml(q.text||'')+'</div>'
+                        +(q.answer?'<div style="font-size:11px;color:var(--text-secondary);margin-top:5px;">she answered: '+escapeHtml(q.answer)+'</div>':'')
+                        +'<div style="font-size:9.5px;margin-top:6px;color:var(--text-dim);letter-spacing:.05em;">'
+                        +(q.verdict?'<span style="color:'+vcol(q.verdict)+';font-weight:700;text-transform:uppercase;">'+escapeHtml(q.verdict)+'</span> · ':'')
+                        +(q.seed?escapeHtml(q.seed)+' · ':'')
+                        +escapeHtml(when)+'</div>'
+                        +'</div>';
+                }).join('');
+            }).catch(()=>{ document.getElementById('questions-container').innerHTML='<div class="whisper-empty">Could not reach her questions.</div>'; });
+        }
+        // Research happens when it is asked for -- and the console, where
+        // Jasper actually talks to her, had no way to ask. One click opens
+        // one request; her next RESEARCH spends it on his topic.
+        function askResearch(){
+            const raw=window.prompt('Research what? (leave blank for open-ended)');
+            if(raw===null) return;              // Cancel means no
+            fetch('/vessel/research',{method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({topic:raw.trim()})}).then(r=>r.json()).then(d=>{
+                const b=document.getElementById('research-btn');
+                if(b&&d.open){b.textContent='Research ✓';b.style.color='var(--green)';
+                    setTimeout(()=>{b.textContent='Research';b.style.color='var(--text-dim)';},60000);}
+            }).catch(()=>{});
+        }
+        function seedTestTrials(){
+            const btn=document.getElementById('seed-trial-btn');
+            btn.textContent='seeding…'; btn.disabled=true;
+            fetch('/api/trial/test',{method:'POST'})
+                .then(r=>r.json())
+                .then(d=>{
+                    btn.textContent='✓ '+d.count+' seeded';
+                    btn.style.color='var(--green)';
+                    loadTrials();
+                })
+                .catch(e=>{
+                    btn.textContent='error';
+                    btn.style.color='#e05c5c';
+                    btn.disabled=false;
+                });
+        }
+        function loadTrials(){
+            fetch('/trials').then(r=>r.json()).then(data=>{
+                let html=''; const trials=data.trials||[];
+                if(!trials.length) html='<div class="loading-text">No trials on record.</div>';
+                else trials.forEach(t=>{
+                    const verdict=t.verdict||'UNKNOWN'; const ts=t.timestamp?new Date(t.timestamp*1000).toLocaleDateString('en-GB'):'';
+                    html+='<div class="trial-card"'+(verdict==='SHELVED'?' style="opacity:.55;"':'')+'><span class="trial-verdict '+verdict+'">'+verdict+'</span><div class="trial-fact">'+escapeHtml(t.fact)+'</div><div class="trial-summary">'+escapeHtml(t.summary)+'</div>'+(ts?'<div class="msg-meta" style="margin-top:5px;">'+ts+' · v'+t.version+'</div>':'')+'</div>';
+                });
+                document.getElementById('trials-container').innerHTML=html;
+            }).catch(()=>{document.getElementById('trials-container').innerHTML='<div class="loading-text">Trials endpoint unavailable.</div>';});
+        }
+
+        // ── STATE POLL ────────────────────────────────────────────────────
+        function pollState(){
+            fetch('/state').then(r=>r.json()).then(data=>{
+                renderTraits(data.traits||{}); renderProject(data.project||{});
+                const m = Object.assign({}, data.mood||{}, {
+                    cognitive_state: data.cognitive_state || (data.mood&&data.mood.cognitive_state),
+                    vessel_action: (data.vessel&&data.vessel.action) || null
+                });
+                renderMood(m);
+                if(data.mood_line){
+                    const el=document.getElementById('mood-line');
+                    if(el && (!m || typeof m.valence!=='number')){
+                        el.textContent=data.mood_line; el.style.display='inline';
+                    }
+                }
+                if(data.cognitive_state){ try{setAvatarCognitive(data.cognitive_state);}catch(e){} }
+                renderCoping(data.coping_count||0, data.coping_learned||0); renderContinuity(data.continuity); updateWhisperBadge(data.whisper_count||0);
+                if(currentPage==='subconscious'&&currentSub==='notes') loadWhispers();
+                if(currentPage==='subconscious'&&currentSub==='dreams'){
+                    let h=''; const ins=data.insights||[];
+                    if(!ins.length||ins[0]==='The subconscious ledger is currently quiet.') h='<div class="loading-text">The subconscious ledger is quiet.</div>';
+                    else ins.forEach(i=>{h+='<div class="insight-card">'+escapeHtml(i)+'</div>';});
+                    document.getElementById('dreams-container').innerHTML=h;
+                }
+                if(!initialChatLoaded&&data.chat_history&&data.chat_history.length>0){
+                    initialChatLoaded=true;
+                    document.getElementById('chat-box').innerHTML='<div id="thinking-indicator" class="msg astra" style="display:none;"><div class="msg-inner"><span class="thinking-dots"><span>·</span><span>·</span><span>·</span></span></div></div>';
+                    data.chat_history.forEach(m=>appendMessage(m.sender,m.text));
+                }
+            }).catch(()=>{});
+        }
+
+        // ── COGNITIVE STEERING TOGGLE ────────────────────────────────────────
+        let steeringBusy=false;
+        function renderSteering(available, enabled, reason){
+            const sw=document.getElementById('steering-switch'), sub=document.getElementById('steering-sub');
+            if(!available){
+                sw.classList.add('disabled'); sw.classList.remove('on');
+                sub.textContent = reason || 'Not wired (running v3 app.py, not v4).';
+                return;
+            }
+            sw.classList.remove('disabled');
+            sw.classList.toggle('on', !!enabled);
+            const dot=document.getElementById('nav-steer-dot');
+            if(dot){ dot.className = enabled ? 'on' : ''; }
+            sub.textContent = enabled
+                ? 'ON — Layer 1+2 steering active each cycle.'
+                : 'OFF — Architect runs with zero steering (A/B baseline).';
+        }
+        function togglePause(){
+            const btn=document.getElementById('pause-btn');
+            const paused=btn.classList.contains('paused');
+            fetch(paused?'/api/resume':'/api/pause',{method:'POST'})
+                .then(r=>r.json()).then(d=>{
+                    btn.classList.toggle('paused',d.paused);
+                    btn.textContent=d.paused?'▶ Resume':'⏸ Pause';
+                }).catch(()=>{});
+        }
+        function restartAstra(){
+            if(!confirm('Restart ASTRA? The process will exit and relaunch.')) return;
+            document.getElementById('nav-restart-overlay').classList.add('show');
+            fetch('/api/restart',{method:'POST'}).catch(()=>{});
+            // Poll until server is back
+            const poll=setInterval(()=>{
+                fetch('/state').then(()=>{
+                    clearInterval(poll);
+                    document.getElementById('nav-restart-overlay').classList.remove('show');
+                    location.reload();
+                }).catch(()=>{});
+            }, 1200);
+        }
+        function pollPause(){
+            fetch('/api/pause/state').then(r=>r.json()).then(d=>{
+                const btn=document.getElementById('pause-btn');
+                if(!btn) return;
+                btn.classList.toggle('paused',d.paused);
+                btn.textContent=d.paused?'▶ Resume':'⏸ Pause';
+            }).catch(()=>{});
+        }
+        function pollSteering(){
+            fetch('/api/steering/state').then(r=>r.json()).then(data=>{
+                renderSteering(data.available, data.enabled, data.reason);
+            }).catch(()=>{});
+        }
+        function toggleSteering(){
+            if(steeringBusy) return;
+            const sw=document.getElementById('steering-switch');
+            if(sw.classList.contains('disabled')) return;
+            steeringBusy=true;
+            fetch('/api/steering/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+                .then(r=>r.json()).then(data=>{ renderSteering(data.available, data.enabled, data.error); })
+                .catch(()=>{})
+                .finally(()=>{ steeringBusy=false; });
+        }
+
+
+        // ── Trust Admin Panel ─────────────────────────────────────────────────
+        function openTrustPanel(){
+            document.getElementById('trust-overlay').classList.add('open');
+            loadTrust();
+        }
+        function closeTrustPanel(){
+            document.getElementById('trust-overlay').classList.remove('open');
+        }
+        function trustBadge(t){
+            if(t>=0.70) return '<span class="trust-badge high">HIGH '+Math.round(t*100)+'%</span>';
+            if(t>=0.45) return '<span class="trust-badge mid">MID '+Math.round(t*100)+'%</span>';
+            return '<span class="trust-badge low">LOW '+Math.round(t*100)+'%</span>';
+        }
+        function renderTrustRow(d){
+            const hits = (d.hits||[]).slice(-5).map(h=>`${h.type} @${Math.round(h.trust_at_hit*100)}%`).join(' · ') || 'no pattern hits';
+            const vouched = d.vouched ? ' <span style="color:var(--accent);font-size:9px;">✓ VOUCHED</span>' : '';
+            const gateVal = d.gate ? ` · gate ${Math.round(d.gate.gate*100)}% (self ${Math.round(d.gate.self_trust*100)}%)` : '';
+            return `<div class="trust-row" id="trow-${d.id}">
+              <div class="trust-row-head">
+                <span class="trust-iid">${d.id}${vouched}</span>
+                ${trustBadge(d.trust)}
+              </div>
+              <div class="trust-bar-wrap"><div class="trust-bar-fill" style="width:${Math.round(d.trust*100)}%"></div></div>
+              <div class="trust-meta">α=${d.alpha} β=${d.beta}${gateVal}<br>q-gate ${d.gate_open_for_questions?'<span style=color:var(--green)>open</span>':'<span style=color:#e05c5c>closed</span>'} · claim-gate ${d.gate_open_for_claims?'<span style=color:var(--green)>open</span>':'<span style=color:#e05c5c>closed</span>'}</div>
+              <div class="trust-hits">${hits}</div>
+              <div class="trust-actions">
+                <button class="trust-btn confirm" onclick="adjudicate('${d.id}',true)">Claim ✓ True</button>
+                <button class="trust-btn deny" onclick="adjudicate('${d.id}',false)">Claim ✗ False</button>
+                <button class="trust-btn vouch" onclick="vouchExisting('${d.id}')">Vouch +5</button>
+                <button class="trust-btn reset-btn" onclick="resetTrust('${d.id}')">Reset</button>
+              </div>
+            </div>`;
+        }
+        function loadTrust(){
+            fetch('/api/trust/all').then(r=>r.json()).then(data=>{
+                const list = document.getElementById('trust-list');
+                if(!data.available){ list.innerHTML='<div style="color:var(--text-dim);font-size:11px;padding:12px 0;">Trust tracker offline.</div>'; return; }
+                if(!data.interlocutors.length){ list.innerHTML='<div style="color:var(--text-dim);font-size:11px;padding:12px 0;">No interlocutors tracked yet.</div>'; return; }
+                list.innerHTML = data.interlocutors.map(renderTrustRow).join('');
+            }).catch(()=>{});
+        }
+        function adjudicate(iid, verified){
+            fetch('/api/trust/'+iid+'/adjudicate',{method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({verified})}).then(()=>loadTrust()).catch(()=>{});
+        }
+        function vouchExisting(iid){
+            fetch('/api/trust/'+iid+'/vouch',{method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({boost:5})}).then(()=>loadTrust()).catch(()=>{});
+        }
+        function vouchNew(){
+            const iid = document.getElementById('trust-new-iid').value.trim();
+            if(!iid) return;
+            fetch('/api/trust/'+iid+'/vouch',{method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({boost:5})}).then(()=>{ document.getElementById('trust-new-iid').value=''; loadTrust(); }).catch(()=>{});
+        }
+        function resetTrust(iid){
+            if(!confirm('Reset trust for "'+iid+'" to cold prior?')) return;
+            fetch('/api/trust/'+iid+'/reset',{method:'POST'}).then(()=>loadTrust()).catch(()=>{});
+        }
+
+
+        // ── Frontier group ────────────────────────────────────────────────────
+        function renderFrontier(data){
+            if(!data || !data.available) return;
+            const nameEl = document.getElementById('frontier-name');
+            const badge  = document.getElementById('frontier-badge');
+            const membEl = document.getElementById('frontier-members');
+            const inflEl = document.getElementById('frontier-influence');
+            nameEl.textContent = data.name || 'Frontier';
+            badge.className = 'frontier-badge' +
+                (data.turbulence ? ' turbulent' : data.needs_rename ? ' needs-rename' : '');
+            badge.textContent = data.turbulence ? 'TURBULENT'
+                              : data.needs_rename ? 'RENAME?'
+                              : data.mature ? 'NAMED' : 'FORMING';
+            membEl.innerHTML = (data.members||[]).map(m => {
+                const dCls = m.delta > 0.5 ? 'pos' : m.delta < -0.5 ? 'neg' : 'neutral';
+                const dStr = m.delta > 0 ? '+'+m.delta : ''+m.delta;
+                return `<div class="frontier-member">
+                  <span class="frontier-member-name">${m.name}</span>
+                  <span class="frontier-member-delta ${dCls}">${m.score} (${dStr})</span>
+                </div>`;
+            }).join('') || '<div style="color:var(--text-dim);font-size:10px;">No frontier traits yet.</div>';
+            inflEl.textContent = `Influence: ${Math.round(data.influence*100)}%  ·  Snapshot: ${Math.round(data.snapshot_influence*100)}%`;
+        }
+        function pollFrontier(){
+            fetch('/api/frontier').then(r=>r.json()).then(renderFrontier).catch(()=>{});
+        }
+        function renameFrontier(){
+            const btn = document.getElementById('frontier-rename-btn');
+            const userInput = prompt('New name for this group? (Leave blank to let ASTRA name it)');
+            if(userInput === null) return; // cancelled
+            btn.textContent = 'Naming...';
+            btn.disabled = true;
+            fetch('/api/frontier/rename',{
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({name: userInput.trim()})
+            }).then(r=>r.json()).then(data=>{
+                if(data.ok){
+                    btn.textContent = '✓ ' + (data.new_name || 'Renamed');
+                    setTimeout(()=>{ btn.textContent = 'Re-name group'; btn.disabled=false; }, 2500);
+                    fetch('/api/frontier').then(r=>r.json()).then(renderFrontier).catch(()=>{});
+                } else {
+                    btn.textContent = 'Failed: ' + (data.reason||'?');
+                    setTimeout(()=>{ btn.textContent = 'Re-name group'; btn.disabled=false; }, 3000);
+                }
+            }).catch(()=>{ btn.textContent = 'Re-name group'; btn.disabled=false; });
+        }
+
+        function renderSelfKnowledge(data){
+            const mean = document.getElementById('sk-mean');
+            const clusters = document.getElementById('sk-clusters');
+            if(!data.available){
+                mean.textContent = data.reason || 'Unavailable';
+                clusters.innerHTML = '';
+                return;
+            }
+            const gap = data.mean_gap !== null ? (data.mean_gap * 100).toFixed(1) + '% mean gap' : 'Settling…';
+            const bias = data.direction_bias ? ` · ${data.direction_bias.replace('_',' ')}` : '';
+            const worst = data.worst_cluster ? ` · worst: ${data.worst_cluster[0]}` : '';
+            mean.textContent = gap + bias + worst;
+            mean.style.color = data.mean_gap > 0.25 ? '#e05c5c' : data.mean_gap > 0.12 ? 'var(--amber)' : 'var(--text-primary)';
+            const rows = Object.entries(data.clusters||{}).map(([k,v])=>{
+                if(v.mirror_score === null && v.persona_score === null) return '';
+                const ms = v.mirror_score !== null ? Math.round(v.mirror_score * 100) : null;
+                const ps = v.persona_score !== null ? Math.round(v.persona_score * 100) : null;
+                const gapStr = v.gap !== null ? (v.gap*100).toFixed(0)+'%' : '?';
+                const mBar = ms !== null ? `<div class="sk-bar sk-bar-mirror" style="opacity:${0.3+ms/100*0.7}" title="Mirror ${ms}%"></div>` : '<div class="sk-bar" style="background:#333"></div>';
+                const pBar = ps !== null ? `<div class="sk-bar sk-bar-persona" style="opacity:${0.3+ps/100*0.7}" title="Persona ${ps}%"></div>` : '<div class="sk-bar" style="background:#333"></div>';
+                return `<div class="sk-cluster"><span class="sk-cluster-name">${k}</span><div class="sk-bars">${mBar}${pBar}</div><span class="sk-gap-val">${gapStr}</span></div>`;
+            }).join('');
+            clusters.innerHTML = rows || '<span style="font-size:9px;color:var(--text-muted)">Mirror settling…</span>';
+        }
+        function pollSelfKnowledge(){
+            fetch('/api/self_knowledge').then(r=>r.json()).then(renderSelfKnowledge).catch(()=>{});
+        }
+
+        // ── DEBUG TAB ─────────────────────────────────────────────────────────
+        function loadDebugStats(){
+            fetch('/api/debug/stats').then(r=>r.json()).then(d=>{
+                const v=d.vessel||{}, t=d.traits||{}, k=d.lessons||{}, c=d.coping||{}, p=d.project||{};
+                document.getElementById('ds-v-total').textContent = v.total??'?';
+                document.getElementById('ds-v-active').textContent = v.active??'?';
+                document.getElementById('ds-v-sacred').textContent = v.sacred??'?';
+                document.getElementById('ds-v-audit').textContent = v.dream_audit??'?';
+                document.getElementById('ds-t-core').textContent = t.core??'?';
+                document.getElementById('ds-t-trans').textContent = t.transient??'?';
+                document.getElementById('ds-k-lessons').textContent = k.count??'?';
+                document.getElementById('ds-k-coping').textContent = c.total??'?';
+                document.getElementById('ds-k-learned').textContent = c.learned??'?';
+                document.getElementById('ds-p-step').textContent = p.step??'?';
+                document.getElementById('ds-p-open').textContent = p.open??'?';
+            }).catch(()=>{});
+        }
+        function loadDebugConfig(){
+            fetch('/api/debug/config').then(r=>r.json()).then(cfg=>{
+                const LABELS={'llm':'LLM','temp':'Temperatures','memory':'Memory',
+                    'persona':'Persona','dream':'Dream','execution':'Execution',
+                    'voice':'Voice','web':'Web','comfy':'ComfyUI','security':'Security','project':'Project'};
+                let html='';
+                Object.entries(cfg).forEach(([section, vals])=>{
+                    if(typeof vals!=='object'||vals===null) return;
+                    html+=`<div class="dbg-cfg-section"><div class="dbg-cfg-head">${LABELS[section]||section}</div>`;
+                    Object.entries(vals).forEach(([k,v])=>{
+                        const display = Array.isArray(v)?v.join('×'):(v===true?'on':v===false?'off':v);
+                        html+=`<div class="dbg-cfg-row"><span class="dbg-cfg-key">${k}</span><span class="dbg-cfg-val" title="${display}">${display}</span></div>`;
+                    });
+                    html+='</div>';
+                });
+                document.getElementById('dbg-config-body').innerHTML=html||'<span class="dbg-stat-label">No config returned.</span>';
+            }).catch(()=>{});
+        }
+        function dbgRefreshStats(){ loadDebugStats(); }
+        async function dbgTogglePause(){
+            const btn=document.getElementById('dbg-pause-btn');
+            const state=await fetch('/api/pause/state').then(r=>r.json());
+            const url=state.paused?'/api/resume':'/api/pause';
+            await fetch(url,{method:'POST'});
+            const newState=await fetch('/api/pause/state').then(r=>r.json());
+            btn.textContent=newState.paused?'▶ Resume dream cycle':'⏸ Pause dream cycle';
+            btn.className='dbg-btn'+(newState.paused?' active-state':'');
+        }
+        function dbgForceLoom(){
+            fetch('/api/debug/force_loom',{method:'POST'}).then(r=>r.json()).then(d=>{
+                alert(d.ok?`Loom ran — ${d.concepts_distilled} concept(s) distilled.`:`Loom error: ${d.reason}`);
+            }).catch(e=>alert('Request failed: '+e));
+        }
+        function dbgRotateProject(){
+            if(!confirm('Archive the current project and start fresh next cycle?')) return;
+            fetch('/api/debug/rotate_project',{method:'POST'}).then(r=>r.json()).then(d=>{
+                alert(d.ok?`Rotated: "${d.archived}" archived.`:`Error: ${d.reason}`);
+                loadDebugStats();
+            }).catch(e=>alert('Request failed: '+e));
+        }
+        function dbgSeedTrials(){
+            fetch('/api/trial/test',{method:'POST'}).then(r=>r.json()).then(d=>{
+                alert(`Seeded ${d.count} test trial(s). Check Subconscious → Trials.`);
+            }).catch(e=>alert('Request failed: '+e));
+        }
+        function dbgRestart(){
+            if(!confirm('Restart ASTRA? The page will reload automatically.')) return;
+            fetch('/api/restart',{method:'POST'}).then(()=>{ setTimeout(()=>location.reload(),2500); });
+        }
+        // Sync pause button state when debug tab opens
+        function syncPauseBtn(){
+            fetch('/api/pause/state').then(r=>r.json()).then(d=>{
+                const btn=document.getElementById('dbg-pause-btn');
+                if(!btn) return;
+                btn.textContent=d.paused?'▶ Resume dream cycle':'⏸ Pause dream cycle';
+                btn.className='dbg-btn'+(d.paused?' active-state':'');
+            }).catch(()=>{});
+        }
+
+                try{setAvatarMood({tone:'even', valence:0.25, arousal:0.3, curiosity:0.4});}catch(e){} connectSSE(); pollState(); pollSteering(); pollFrontier(); pollSelfKnowledge(); setInterval(pollState,15000); pollPause(); setInterval(pollPause,10000); setInterval(pollSteering,15000); setInterval(pollFrontier,30000); setInterval(pollSelfKnowledge,45000);
+    </script>
+    <!-- Trust Admin Panel (secret: double-click nav bar background) -->
+    <div id="selfmod-panel" style="border:1px solid #333;border-radius:8px;padding:12px;margin:8px 0">
+        <h3 style="margin:0 0 6px">Self-Improvement</h3>
+        <div id="selfmod-body">loading…</div>
+    </div>
+    <script>
+    async function refreshSelfMod(){
+        try{
+            const d = await (await fetch('/api/self_mod')).json();
+            document.getElementById('selfmod-body').innerHTML =
+            `<b>Trust level ${d.trust_level}</b> · ${d.successful_mods} successful mods `
+            + `(next in ${d.next_level_in})<br>`
+            + `Eval baseline: ${d.baseline.score} (${d.baseline.passed}/${d.baseline.total})<br>`
+            + `Pending whitelist proposals: ${d.whitelist_pending}<br>`
+            + `<small>recent: ${(d.recent||[]).slice(0,5).map(r=>`${r.target_file} ${(''+(r.delta>=0?'+':''))}${r.delta}`).join(' · ')||'none'}</small>`;
+        }catch(e){ document.getElementById('selfmod-body').textContent='unavailable'; }
+    }
+    refreshSelfMod(); setInterval(refreshSelfMod, 15000);
+    </script>
+    <div id="trust-overlay" onclick="if(event.target===this)closeTrustPanel()">
+        <div id="trust-panel">
+            <div id="trust-panel-header">
+                <span id="trust-panel-title">&#x1F512; Trust Ledger</span>
+                <span id="trust-panel-close" onclick="closeTrustPanel()">✕</span>
+            </div>
+            <div id="trust-panel-body">
+                <div id="trust-new-row">
+                    <input id="trust-new-iid" placeholder="interlocutor id (e.g. jasper)" />
+                    <button class="trust-btn vouch" onclick="vouchNew()">Vouch</button>
+                </div>
+                <div id="trust-list"><div style="color:var(--text-dim);font-size:11px;padding:12px 0;">Loading...</div></div>
+            </div>
+            <div id="trust-panel-footer">Evidence-only posteriors — trust cannot be raised by assertion. Double-click nav bar to re-open.</div>
+        </div>
+    </div>
+</body>

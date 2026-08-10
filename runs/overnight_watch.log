@@ -1,0 +1,380 @@
+[04:36:06] [NIGHT] overnight loop start
+[04:36:08] [NIGHT] check temp=63 pids=[] log=overnight_watch.log
+[04:36:08] [NIGHT] app not running (not_running) — launch
+[04:36:08] [NIGHT] launched app.py pid=24712 log=overnight_20260802_043608.log
+[04:36:08] [NIGHT] launched app.py pid=7228 log=overnight_20260802_043608.log
+[04:38:29] [NIGHT] check temp=72 pids=[] log=overnight_20260802_043608.log
+[04:38:32] [NIGHT] app not running (not_running) — launch
+[04:38:32] [NIGHT] launched app.py pid=17532 log=overnight_20260802_043832.log
+[04:38:49] [NIGHT] overnight loop start
+[04:38:51] [NIGHT] check temp=70 pids=[17532] log=overnight_20260802_043832.log
+[04:40:14] [NIGHT] overnight loop start
+[04:40:15] [NIGHT] check temp=69 pids=[17532] log=overnight_20260802_043832.log
+[04:40:43] [NIGHT] overnight loop start
+[04:40:43] [NIGHT] check temp=84 pids=[17532] log=overnight_20260802_043832.log
+[04:40:43] [NIGHT] GPU hot 84C >= 82 — shutting down Astra to cool
+[04:40:43] [NIGHT] killed app.py pid=17532
+[04:41:12] [NIGHT] overnight loop start
+[04:41:14] [NIGHT] check temp=72 pids=[] log=overnight_20260802_043832.log
+[04:41:17] [NIGHT] app not running (not_running) — launch
+[04:41:17] [NIGHT] launched app.py pid=25484 log=overnight_20260802_044117.log
+[04:41:19] [NIGHT] check temp=73 pids=[25484] log=overnight_20260802_044117.log
+[04:41:53] [NIGHT] check temp=76 pids=[25484] log=overnight_20260802_044117.log
+[04:44:19] [NIGHT] check temp=82 pids=[25484] log=overnight_20260802_044117.log
+[04:44:19] [NIGHT] cleared poison project title
+[04:47:02] [NIGHT] check temp=78 pids=[25484] log=overnight_20260802_044117.log
+[04:47:19] [NIGHT] check temp=87 pids=[25484] log=overnight_20260802_044117.log
+[04:47:20] [NIGHT] check temp=86 pids=[25484] log=overnight_20260802_044117.log
+[04:48:24] [NIGHT] check temp=75 pids=[] log=overnight_20260802_044117.log
+[04:48:24] [NIGHT] cleared poison project title
+[04:48:27] [NIGHT] app not running (not_running) — launch
+[04:48:27] [NIGHT] launched app.py pid=14452 log=overnight_20260802_044827.log
+[04:50:25] [NIGHT] check temp=71 pids=[14452] log=overnight_20260802_044827.log
+[04:52:04] [NIGHT] check temp=80 pids=[14452] log=overnight_20260802_044827.log
+[04:52:04] [NIGHT] cleared poison project title
+[04:53:26] [NIGHT] check temp=81 pids=[14452] log=overnight_20260802_044827.log
+[04:53:26] [NIGHT] cleared poison project title
+[04:54:40] [NIGHT] check temp=77 pids=[14452] log=overnight_20260802_044827.log
+[04:54:40] [NIGHT] note: already_measured still appearing in recent tail
+[04:54:44] [NIGHT] killed app.py pid=14452
+[04:54:48] [NIGHT] launched app.py pid=7888 log=overnight_20260802_045448.log
+[04:56:30] [NIGHT] check temp=71 pids=[7888] log=overnight_20260802_045448.log
+[04:56:55] [NIGHT] check temp=76 pids=[7888] log=overnight_20260802_045448.log
+[04:59:31] [NIGHT] check temp=78 pids=[7888] log=overnight_20260802_045448.log
+[05:01:50] [NIGHT] check temp=86 pids=[7888] log=overnight_20260802_045448.log
+[05:02:31] [NIGHT] check temp=76 pids=[7888] log=overnight_20260802_045448.log
+[05:03:14] [NIGHT] killed app.py pid=7888
+[05:03:18] [NIGHT] launched app.py pid=5900 log=overnight_20260802_050318.log
+[05:05:36] [NIGHT] check temp=70 pids=[5900] log=overnight_20260802_050318.log
+[05:06:54] [NIGHT] check temp=75 pids=[5900] log=overnight_20260802_050318.log
+[05:08:37] [NIGHT] check temp=74 pids=[5900] log=overnight_20260802_050318.log
+[05:11:39] [NIGHT] check temp=81 pids=[5900] log=overnight_20260802_050318.log
+[05:11:53] [NIGHT] check temp=81 pids=[5900] log=overnight_20260802_050318.log
+[05:14:40] [NIGHT] check temp=81 pids=[5900] log=overnight_20260802_050318.log
+[05:14:40] [NIGHT] note: already_measured still appearing in recent tail
+[05:16:52] [NIGHT] check temp=77 pids=[5900] log=overnight_20260802_050318.log
+[05:17:40] [NIGHT] check temp=82 pids=[5900] log=overnight_20260802_050318.log
+[05:20:40] [NIGHT] check temp=79 pids=[5900] log=overnight_20260802_050318.log
+[05:21:51] [NIGHT] check temp=86 pids=[5900] log=overnight_20260802_050318.log
+[05:23:41] [NIGHT] check temp=83 pids=[5900] log=overnight_20260802_050318.log
+[05:26:41] [NIGHT] check temp=81 pids=[5900] log=overnight_20260802_050318.log
+[05:26:51] [NIGHT] check temp=82 pids=[5900] log=overnight_20260802_050318.log
+[05:29:42] [NIGHT] check temp=82 pids=[5900] log=overnight_20260802_050318.log
+[05:29:42] [NIGHT] note: already_measured still appearing in recent tail
+[05:31:51] [NIGHT] check temp=82 pids=[5900] log=overnight_20260802_050318.log
+[05:31:51] [NIGHT] note: already_measured still appearing in recent tail
+[05:32:42] [NIGHT] check temp=81 pids=[5900] log=overnight_20260802_050318.log
+[05:32:42] [NIGHT] note: already_measured still appearing in recent tail
+[05:32:54] [NIGHT] killed app.py pid=5900
+[05:32:58] [NIGHT] launched app.py pid=10020 log=overnight_20260802_053258.log
+[05:35:43] [NIGHT] check temp=76 pids=[10020] log=overnight_20260802_053258.log
+[05:36:54] [NIGHT] check temp=76 pids=[10020] log=overnight_20260802_053258.log
+[05:36:54] [NIGHT] note: already_measured still appearing in recent tail
+[05:38:24] [NIGHT] killed app.py pid=10020
+[05:38:29] [NIGHT] launched app.py pid=21640 log=overnight_20260802_053829.log
+[05:38:45] [NIGHT] check temp=76 pids=[21640] log=overnight_20260802_053829.log
+[05:41:51] [NIGHT] check temp=82 pids=[21640] log=overnight_20260802_053829.log
+[05:41:53] [NIGHT] check temp=76 pids=[21640] log=overnight_20260802_053829.log
+[05:44:52] [NIGHT] check temp=82 pids=[21640] log=overnight_20260802_053829.log
+[05:44:52] [NIGHT] note: already_measured still appearing in recent tail
+[05:46:52] [NIGHT] check temp=81 pids=[21640] log=overnight_20260802_053829.log
+[05:46:52] [NIGHT] note: already_measured still appearing in recent tail
+[05:47:52] [NIGHT] check temp=81 pids=[21640] log=overnight_20260802_053829.log
+[05:47:52] [NIGHT] note: already_measured still appearing in recent tail
+[05:48:22] [NIGHT] killed app.py pid=21640
+[05:48:26] [NIGHT] launched app.py pid=11500 log=overnight_20260802_054826.log
+[05:50:54] [NIGHT] check temp=69 pids=[11500] log=overnight_20260802_054826.log
+[05:51:53] [NIGHT] check temp=77 pids=[11500] log=overnight_20260802_054826.log
+[05:51:53] [NIGHT] note: already_measured still appearing in recent tail
+[05:52:39] [NIGHT] killed app.py pid=11500
+[05:52:43] [NIGHT] launched app.py pid=20176 log=overnight_20260802_055243.log
+[05:53:55] [NIGHT] check temp=69 pids=[20176] log=overnight_20260802_055243.log
+[05:56:54] [NIGHT] check temp=74 pids=[20176] log=overnight_20260802_055243.log
+[05:56:55] [NIGHT] check temp=74 pids=[20176] log=overnight_20260802_055243.log
+[05:59:58] [NIGHT] check temp=81 pids=[20176] log=overnight_20260802_055243.log
+[06:01:54] [NIGHT] check temp=86 pids=[20176] log=overnight_20260802_055243.log
+[06:02:59] [NIGHT] check temp=80 pids=[20176] log=overnight_20260802_055243.log
+[06:02:59] [NIGHT] note: already_measured still appearing in recent tail
+[06:06:00] [NIGHT] check temp=81 pids=[20176] log=overnight_20260802_055243.log
+[06:06:00] [NIGHT] note: already_measured still appearing in recent tail
+[06:06:52] [NIGHT] check temp=82 pids=[20176] log=overnight_20260802_055243.log
+[06:06:52] [NIGHT] note: already_measured still appearing in recent tail
+[06:07:47] [NIGHT] killed app.py pid=20176
+[06:07:52] [NIGHT] launched app.py pid=7888 log=overnight_20260802_060751.log
+[06:09:01] [NIGHT] check temp=70 pids=[7888] log=overnight_20260802_060751.log
+[06:11:55] [NIGHT] check temp=79 pids=[7888] log=overnight_20260802_060751.log
+[06:12:02] [NIGHT] check temp=77 pids=[7888] log=overnight_20260802_060751.log
+[06:15:02] [NIGHT] check temp=81 pids=[7888] log=overnight_20260802_060751.log
+[06:16:52] [NIGHT] check temp=82 pids=[7888] log=overnight_20260802_060751.log
+[06:18:03] [NIGHT] check temp=80 pids=[7888] log=overnight_20260802_060751.log
+[06:21:03] [NIGHT] check temp=87 pids=[7888] log=overnight_20260802_060751.log
+[06:21:51] [NIGHT] check temp=74 pids=[7888] log=overnight_20260802_060751.log
+[06:24:04] [NIGHT] check temp=66 pids=[7888] log=overnight_20260802_060751.log
+[06:24:04] [NIGHT] fault cuda_oom — restart
+[06:24:04] [NIGHT] killed app.py pid=7888
+[06:24:11] [NIGHT] launched app.py pid=18244 log=overnight_20260802_062411.log
+[06:26:59] [NIGHT] check temp=74 pids=[18244] log=overnight_20260802_062411.log
+[06:26:59] [NIGHT] GPU cooled to 74C — clearing cool wait
+[06:27:12] [NIGHT] check temp=75 pids=[18244] log=overnight_20260802_062411.log
+[06:28:01] [NIGHT] killed app.py pid=18244
+[06:28:06] [NIGHT] launched app.py pid=452 log=overnight_20260802_062806.log
+[06:30:17] [NIGHT] check temp=74 pids=[452] log=overnight_20260802_062806.log
+[06:31:56] [NIGHT] check temp=75 pids=[452] log=overnight_20260802_062806.log
+[06:33:21] [NIGHT] check temp=69 pids=[452] log=overnight_20260802_062806.log
+[06:36:23] [NIGHT] check temp=77 pids=[452] log=overnight_20260802_062806.log
+[06:36:23] [NIGHT] note: already_measured still appearing in recent tail
+[06:36:51] [NIGHT] check temp=78 pids=[452] log=overnight_20260802_062806.log
+[06:36:51] [NIGHT] note: already_measured still appearing in recent tail
+[06:39:24] [NIGHT] check temp=83 pids=[452] log=overnight_20260802_062806.log
+[06:41:49] [NIGHT] check temp=79 pids=[452] log=overnight_20260802_062806.log
+[06:42:24] [NIGHT] check temp=79 pids=[452] log=overnight_20260802_062806.log
+[06:45:25] [NIGHT] check temp=79 pids=[452] log=overnight_20260802_062806.log
+[06:46:49] [NIGHT] check temp=74 pids=[452] log=overnight_20260802_062806.log
+[06:46:49] [NIGHT] note: already_measured still appearing in recent tail
+[06:48:25] [NIGHT] check temp=74 pids=[452] log=overnight_20260802_062806.log
+[06:51:25] [NIGHT] check temp=79 pids=[452] log=overnight_20260802_062806.log
+[06:51:50] [NIGHT] check temp=73 pids=[452] log=overnight_20260802_062806.log
+[06:54:26] [NIGHT] check temp=80 pids=[452] log=overnight_20260802_062806.log
+[06:54:26] [NIGHT] note: already_measured still appearing in recent tail
+[06:56:49] [NIGHT] check temp=76 pids=[452] log=overnight_20260802_062806.log
+[06:56:49] [NIGHT] note: already_measured still appearing in recent tail
+[06:57:26] [NIGHT] check temp=81 pids=[452] log=overnight_20260802_062806.log
+[06:57:26] [NIGHT] note: already_measured still appearing in recent tail
+[07:00:27] [NIGHT] check temp=75 pids=[452] log=overnight_20260802_062806.log
+[07:00:27] [NIGHT] note: already_measured still appearing in recent tail
+[07:01:49] [NIGHT] check temp=86 pids=[452] log=overnight_20260802_062806.log
+[07:01:49] [NIGHT] note: already_measured still appearing in recent tail
+[07:01:49] [NIGHT] note: recent project rotate in tail
+[07:03:27] [NIGHT] check temp=81 pids=[452] log=overnight_20260802_062806.log
+[07:03:27] [NIGHT] note: already_measured still appearing in recent tail
+[07:03:27] [NIGHT] note: recent project rotate in tail
+[07:06:28] [NIGHT] check temp=76 pids=[452] log=overnight_20260802_062806.log
+[07:06:28] [NIGHT] note: already_measured still appearing in recent tail
+[07:06:51] [NIGHT] check temp=81 pids=[452] log=overnight_20260802_062806.log
+[07:06:51] [NIGHT] note: already_measured still appearing in recent tail
+[07:07:36] [NIGHT] killed app.py pid=452
+[07:07:40] [NIGHT] launched app.py pid=21852 log=overnight_20260802_070740.log
+[07:09:31] [NIGHT] check temp=68 pids=[21852] log=overnight_20260802_070740.log
+[07:11:57] [NIGHT] check temp=75 pids=[21852] log=overnight_20260802_070740.log
+[07:12:32] [NIGHT] check temp=74 pids=[21852] log=overnight_20260802_070740.log
+[07:15:34] [NIGHT] check temp=76 pids=[21852] log=overnight_20260802_070740.log
+[07:15:34] [NIGHT] note: already_measured still appearing in recent tail
+[07:16:50] [NIGHT] check temp=78 pids=[21852] log=overnight_20260802_070740.log
+[07:16:50] [NIGHT] note: already_measured still appearing in recent tail
+[07:17:43] [NIGHT] killed app.py pid=21852
+[07:17:47] [NIGHT] launched app.py pid=17780 log=overnight_20260802_071747.log
+[07:18:36] [NIGHT] check temp=70 pids=[17780] log=overnight_20260802_071747.log
+[07:21:37] [NIGHT] check temp=84 pids=[17780] log=overnight_20260802_071747.log
+[07:21:51] [NIGHT] check temp=74 pids=[17780] log=overnight_20260802_071747.log
+[07:24:40] [NIGHT] check temp=81 pids=[17780] log=overnight_20260802_071747.log
+[07:24:56] [NIGHT] overnight loop start
+[07:24:57] [NIGHT] check temp=87 pids=[17780] log=overnight_20260802_071747.log
+[07:25:07] [NIGHT] seeded force koch_order5_box (missing experiment file)
+[07:26:51] [NIGHT] check temp=82 pids=[17780] log=overnight_20260802_071747.log
+[07:31:50] [NIGHT] check temp=73 pids=[] log=overnight_20260802_071747.log
+[07:31:53] [NIGHT] app not running (not_running) — launch
+[07:31:53] [NIGHT] launched app.py pid=2428 log=overnight_20260802_073153.log
+[07:36:21] [NIGHT] overnight loop start
+[07:36:22] [NIGHT] check temp=71 pids=[2428] log=overnight_20260802_073153.log
+[07:37:16] [NIGHT] overnight loop start
+[07:37:18] [NIGHT] check temp=80 pids=[2428] log=overnight_20260802_073153.log
+[07:37:38] [NIGHT] overnight loop start
+[07:37:39] [NIGHT] check temp=81 pids=[2428] log=overnight_20260802_073153.log
+[07:37:53] [NIGHT] overnight loop start
+[07:37:53] [NIGHT] check temp=82 pids=[2428] log=overnight_20260802_073153.log
+[07:38:04] [NIGHT] overnight loop start
+[07:38:08] [NIGHT] check temp=82 pids=[2428] log=overnight_20260802_073153.log
+[07:38:39] [NIGHT] overnight loop start
+[07:38:40] [NIGHT] check temp=78 pids=[] log=overnight_20260802_073153.log
+[07:38:43] [NIGHT] app not running (not_running) — launch
+[07:38:43] [NIGHT] launched app.py pid=4656 log=overnight_20260802_073843.log
+[07:41:43] [NIGHT] check temp=76 pids=[4656] log=overnight_20260802_073843.log
+[07:47:11] [NIGHT] overnight loop start
+[07:47:13] [NIGHT] check temp=62 pids=[] log=overnight_20260802_073843.log
+[07:47:16] [NIGHT] app not running (not_running) — launch
+[07:47:16] [NIGHT] launched app.py pid=20744 log=overnight_20260802_074716.log
+[07:47:42] [NIGHT] overnight loop start
+[07:47:44] [NIGHT] check temp=64 pids=[] log=overnight_20260802_074716.log
+[07:47:46] [NIGHT] app not running (not_running) — launch
+[07:47:46] [NIGHT] launched app.py pid=24896 log=overnight_20260802_074746.log
+[07:48:43] [NIGHT] overnight loop start
+[07:48:45] [NIGHT] check temp=65 pids=[] log=overnight_20260802_074746.log
+[07:48:47] [NIGHT] app not running (not_running) — launch
+[07:48:47] [NIGHT] launched app.py pid=17056 log=overnight_20260802_074847.log
+[07:51:48] [NIGHT] check temp=77 pids=[17056] log=overnight_20260802_074847.log
+[07:54:51] [NIGHT] check temp=76 pids=[17056] log=overnight_20260802_074847.log
+[07:57:51] [NIGHT] check temp=80 pids=[17056] log=overnight_20260802_074847.log
+[08:00:51] [NIGHT] check temp=80 pids=[17056] log=overnight_20260802_074847.log
+[08:00:51] [NIGHT] note: already_measured still appearing in recent tail
+[08:03:52] [NIGHT] check temp=86 pids=[17056] log=overnight_20260802_074847.log
+[08:06:53] [NIGHT] check temp=66 pids=[17056] log=overnight_20260802_074847.log
+[08:06:53] [NIGHT] fault cuda_oom — restart
+[08:06:53] [NIGHT] killed app.py pid=17056
+[08:07:00] [NIGHT] launched app.py pid=26580 log=overnight_20260802_080700.log
+[08:10:02] [NIGHT] check temp=75 pids=[26580] log=overnight_20260802_080700.log
+[08:13:02] [NIGHT] check temp=79 pids=[26580] log=overnight_20260802_080700.log
+[08:13:02] [NIGHT] note: already_measured still appearing in recent tail
+[08:16:03] [NIGHT] check temp=81 pids=[26580] log=overnight_20260802_080700.log
+[08:16:03] [NIGHT] note: already_measured still appearing in recent tail
+[08:19:03] [NIGHT] check temp=83 pids=[26580] log=overnight_20260802_080700.log
+[08:19:03] [NIGHT] note: already_measured still appearing in recent tail
+[08:22:06] [NIGHT] check temp=74 pids=[26580] log=overnight_20260802_080700.log
+[08:23:19] [NIGHT] check temp=79 pids=[] log=overnight_20260802_080700.log
+[08:23:19] [NIGHT] koch ladder force skip: Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)
+[08:23:19] [NIGHT] project clean skip: Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)
+[08:23:22] [NIGHT] app not running (not_running) — launch
+[08:23:22] [NIGHT] launched app.py pid=22292 log=overnight_20260802_082322.log
+[08:25:09] [NIGHT] check temp=73 pids=[] log=overnight_20260802_082322.log
+[08:25:09] [NIGHT] seeded force koch_order3_box (missing experiment file)
+[08:25:11] [NIGHT] app not running (not_running) — launch
+[08:25:11] [NIGHT] launched app.py pid=26288 log=overnight_20260802_082511.log
+[08:28:12] [NIGHT] check temp=76 pids=[26288] log=overnight_20260802_082511.log
+[08:29:06] [NIGHT] overnight loop start
+[08:29:08] [NIGHT] check temp=86 pids=[26288] log=overnight_20260802_082511.log
+[08:32:09] [NIGHT] overnight loop start
+[08:32:09] [NIGHT] check temp=88 pids=[26288] log=overnight_20260802_082511.log
+[08:32:30] [NIGHT] overnight loop start
+[08:32:30] [NIGHT] check temp=87 pids=[26288] log=overnight_20260802_082511.log
+[08:32:50] [NIGHT] overnight loop start
+[08:32:51] [NIGHT] check temp=83 pids=[26288] log=overnight_20260802_082511.log
+[08:33:20] [NIGHT] overnight loop start
+[08:33:21] [NIGHT] check temp=86 pids=[26288] log=overnight_20260802_082511.log
+[08:34:03] [NIGHT] overnight loop start
+[08:34:04] [NIGHT] check temp=87 pids=[26288] log=overnight_20260802_082511.log
+[08:37:04] [NIGHT] check temp=87 pids=[26288] log=overnight_20260802_082511.log
+[08:40:05] [NIGHT] check temp=85 pids=[26288] log=overnight_20260802_082511.log
+[08:43:05] [NIGHT] check temp=86 pids=[26288] log=overnight_20260802_082511.log
+[08:46:06] [NIGHT] check temp=65 pids=[26288] log=overnight_20260802_082511.log
+[08:46:06] [NIGHT] fault cuda_oom — restart
+[08:46:07] [NIGHT] killed app.py pid=26288
+[08:46:14] [NIGHT] launched app.py pid=21736 log=overnight_20260802_084614.log
+[08:49:14] [NIGHT] check temp=72 pids=[21736] log=overnight_20260802_084614.log
+[08:52:16] [NIGHT] check temp=66 pids=[] log=overnight_20260802_084614.log
+[08:52:19] [NIGHT] app not running (not_running) — launch
+[08:52:19] [NIGHT] launched app.py pid=11452 log=overnight_20260802_085219.log
+[08:55:21] [NIGHT] check temp=78 pids=[11452] log=overnight_20260802_085219.log
+[08:58:22] [NIGHT] check temp=81 pids=[11452] log=overnight_20260802_085219.log
+[09:01:22] [NIGHT] check temp=73 pids=[11452] log=overnight_20260802_085219.log
+[09:04:23] [NIGHT] check temp=84 pids=[11452] log=overnight_20260802_085219.log
+[09:07:23] [NIGHT] check temp=77 pids=[11452] log=overnight_20260802_085219.log
+[09:10:24] [NIGHT] check temp=79 pids=[11452] log=overnight_20260802_085219.log
+[09:13:09] [NIGHT] check temp=66 pids=[] log=overnight_20260802_085219.log
+[09:13:12] [NIGHT] app not running (cuda_oom) — launch
+[09:13:12] [NIGHT] launched app.py pid=10536 log=overnight_20260802_091312.log
+[09:13:26] [NIGHT] check temp=66 pids=[10536] log=overnight_20260802_091312.log
+[09:16:28] [NIGHT] check temp=72 pids=[10536] log=overnight_20260802_091312.log
+[09:19:31] [NIGHT] check temp=62 pids=[] log=overnight_20260802_091312.log
+[09:19:33] [NIGHT] app not running (not_running) — launch
+[09:19:33] [NIGHT] launched app.py pid=21228 log=overnight_20260802_091933.log
+[09:22:34] [NIGHT] check temp=69 pids=[21228] log=overnight_20260802_091933.log
+[09:25:34] [NIGHT] check temp=69 pids=[21228] log=overnight_20260802_091933.log
+[09:28:36] [NIGHT] check temp=83 pids=[21228] log=overnight_20260802_091933.log
+[09:28:36] [NIGHT] note: already_measured still appearing in recent tail
+[09:31:37] [NIGHT] check temp=78 pids=[21228] log=overnight_20260802_091933.log
+[09:34:37] [NIGHT] check temp=83 pids=[21228] log=overnight_20260802_091933.log
+[09:37:38] [NIGHT] check temp=75 pids=[21228] log=overnight_20260802_091933.log
+[09:40:40] [NIGHT] check temp=81 pids=[21228] log=overnight_20260802_091933.log
+[09:43:40] [NIGHT] check temp=80 pids=[21228] log=overnight_20260802_091933.log
+[09:46:41] [NIGHT] check temp=86 pids=[21228] log=overnight_20260802_091933.log
+[09:49:41] [NIGHT] check temp=81 pids=[21228] log=overnight_20260802_091933.log
+[09:52:42] [NIGHT] check temp=76 pids=[21228] log=overnight_20260802_091933.log
+[09:55:44] [NIGHT] check temp=64 pids=[21228] log=overnight_20260802_091933.log
+[09:55:44] [NIGHT] fault cuda_oom — restart
+[09:55:44] [NIGHT] killed app.py pid=21228
+[09:55:52] [NIGHT] launched app.py pid=16480 log=overnight_20260802_095551.log
+[09:58:54] [NIGHT] check temp=80 pids=[16480] log=overnight_20260802_095551.log
+[10:01:55] [NIGHT] check temp=80 pids=[16480] log=overnight_20260802_095551.log
+[10:04:57] [NIGHT] check temp=87 pids=[16480] log=overnight_20260802_095551.log
+[10:07:58] [NIGHT] check temp=80 pids=[16480] log=overnight_20260802_095551.log
+[10:10:58] [NIGHT] check temp=75 pids=[16480] log=overnight_20260802_095551.log
+[10:10:58] [NIGHT] fault cuda_oom — restart
+[10:10:59] [NIGHT] killed app.py pid=16480
+[10:11:06] [NIGHT] launched app.py pid=23108 log=overnight_20260802_101106.log
+[10:14:10] [NIGHT] check temp=76 pids=[23108] log=overnight_20260802_101106.log
+[10:17:10] [NIGHT] check temp=83 pids=[23108] log=overnight_20260802_101106.log
+[10:20:12] [NIGHT] check temp=82 pids=[23108] log=overnight_20260802_101106.log
+[10:23:13] [NIGHT] check temp=76 pids=[23108] log=overnight_20260802_101106.log
+[10:23:13] [NIGHT] note: already_measured still appearing in recent tail
+[10:26:13] [NIGHT] check temp=87 pids=[23108] log=overnight_20260802_101106.log
+[10:26:13] [NIGHT] note: already_measured still appearing in recent tail
+[10:29:18] [NIGHT] check temp=86 pids=[23108] log=overnight_20260802_101106.log
+[10:29:18] [NIGHT] note: already_measured still appearing in recent tail
+[10:32:19] [NIGHT] check temp=88 pids=[23108] log=overnight_20260802_101106.log
+[10:32:19] [NIGHT] GPU hot 88C (streak 1/2)
+[10:32:19] [NIGHT] note: already_measured still appearing in recent tail
+[10:32:19] [NIGHT] note: recent project rotate in tail
+[10:35:19] [NIGHT] check temp=87 pids=[23108] log=overnight_20260802_101106.log
+[10:35:19] [NIGHT] note: already_measured still appearing in recent tail
+[10:38:20] [NIGHT] check temp=89 pids=[23108] log=overnight_20260802_101106.log
+[10:38:20] [NIGHT] GPU hot 89C (streak 1/2)
+[10:38:20] [NIGHT] note: already_measured still appearing in recent tail
+[10:41:20] [NIGHT] check temp=75 pids=[23108] log=overnight_20260802_101106.log
+[10:41:20] [NIGHT] fault cuda_oom — restart
+[10:41:21] [NIGHT] killed app.py pid=23108
+[10:41:28] [NIGHT] launched app.py pid=23480 log=overnight_20260802_104128.log
+[10:44:29] [NIGHT] check temp=85 pids=[23480] log=overnight_20260802_104128.log
+[10:47:30] [NIGHT] check temp=81 pids=[23480] log=overnight_20260802_104128.log
+[10:50:30] [NIGHT] check temp=87 pids=[23480] log=overnight_20260802_104128.log
+[10:50:30] [NIGHT] note: already_measured still appearing in recent tail
+[10:53:31] [NIGHT] check temp=82 pids=[23480] log=overnight_20260802_104128.log
+[10:53:31] [NIGHT] note: already_measured still appearing in recent tail
+[10:56:31] [NIGHT] check temp=84 pids=[23480] log=overnight_20260802_104128.log
+[10:56:31] [NIGHT] note: already_measured still appearing in recent tail
+[10:59:31] [NIGHT] check temp=79 pids=[23480] log=overnight_20260802_104128.log
+[10:59:31] [NIGHT] fault cuda_oom — restart
+[10:59:32] [NIGHT] killed app.py pid=23480
+[10:59:39] [NIGHT] launched app.py pid=2864 log=overnight_20260802_105939.log
+[11:02:39] [NIGHT] check temp=89 pids=[2864] log=overnight_20260802_105939.log
+[11:02:39] [NIGHT] note: already_measured still appearing in recent tail
+[11:05:40] [NIGHT] check temp=85 pids=[2864] log=overnight_20260802_105939.log
+[11:05:40] [NIGHT] note: already_measured still appearing in recent tail
+[11:08:40] [NIGHT] check temp=87 pids=[2864] log=overnight_20260802_105939.log
+[11:08:40] [NIGHT] note: already_measured still appearing in recent tail
+[11:08:40] [NIGHT] note: recent project rotate in tail
+[11:11:42] [NIGHT] check temp=87 pids=[2864] log=overnight_20260802_105939.log
+[11:11:42] [NIGHT] note: already_measured still appearing in recent tail
+[11:14:43] [NIGHT] check temp=87 pids=[2864] log=overnight_20260802_105939.log
+[11:17:43] [NIGHT] check temp=86 pids=[2864] log=overnight_20260802_105939.log
+[11:17:43] [NIGHT] note: already_measured still appearing in recent tail
+[11:20:44] [NIGHT] check temp=87 pids=[2864] log=overnight_20260802_105939.log
+[11:20:44] [NIGHT] note: already_measured still appearing in recent tail
+[11:23:44] [NIGHT] check temp=88 pids=[2864] log=overnight_20260802_105939.log
+[11:23:44] [NIGHT] GPU hot 88C (streak 1/2)
+[11:23:44] [NIGHT] note: already_measured still appearing in recent tail
+[11:23:44] [NIGHT] note: recent project rotate in tail
+[11:26:45] [NIGHT] check temp=85 pids=[2864] log=overnight_20260802_105939.log
+[11:26:45] [NIGHT] note: already_measured still appearing in recent tail
+[11:29:46] [NIGHT] check temp=86 pids=[2864] log=overnight_20260802_105939.log
+[11:29:46] [NIGHT] note: already_measured still appearing in recent tail
+[11:32:46] [NIGHT] check temp=86 pids=[2864] log=overnight_20260802_105939.log
+[11:32:46] [NIGHT] note: already_measured still appearing in recent tail
+[11:35:47] [NIGHT] check temp=91 pids=[2864] log=overnight_20260802_105939.log
+[11:35:47] [NIGHT] GPU hot 91C (streak 1/2)
+[11:35:47] [NIGHT] note: already_measured still appearing in recent tail
+[11:38:47] [NIGHT] check temp=86 pids=[2864] log=overnight_20260802_105939.log
+[11:38:47] [NIGHT] note: already_measured still appearing in recent tail
+[11:38:47] [NIGHT] note: recent project rotate in tail
+[11:41:47] [NIGHT] check temp=87 pids=[2864] log=overnight_20260802_105939.log
+[11:44:50] [NIGHT] check temp=77 pids=[2864] log=overnight_20260802_105939.log
+[11:45:54] [NIGHT] check temp=82 pids=[] log=overnight_20260802_105939.log
+[11:45:57] [NIGHT] app not running (not_running) — launch
+[11:45:57] [NIGHT] launched app.py pid=22404 log=overnight_20260802_114557.log
+[11:46:44] [NIGHT] check temp=73 pids=[] log=overnight_20260802_114557.log
+[11:46:46] [NIGHT] app not running (not_running) — launch
+[11:46:46] [NIGHT] launched app.py pid=2616 log=overnight_20260802_114646.log
+[11:47:47] [NIGHT] check temp=69 pids=[] log=overnight_20260802_114646.log
+[11:47:49] [NIGHT] app not running (not_running) — launch
+[11:47:49] [NIGHT] launched app.py pid=17936 log=overnight_20260802_114749.log
+[11:47:50] [NIGHT] check temp=69 pids=[17936] log=overnight_20260802_114749.log
+[11:50:51] [NIGHT] check temp=77 pids=[] log=overnight_20260802_114749.log
+[11:50:53] [NIGHT] app not running (not_running) — launch
+[11:50:53] [NIGHT] launched app.py pid=22596 log=overnight_20260802_115053.log
+[11:53:53] [NIGHT] check temp=88 pids=[22596] log=overnight_20260802_115053.log
+[11:56:54] [NIGHT] check temp=85 pids=[22596] log=overnight_20260802_115053.log
+[11:59:54] [NIGHT] check temp=88 pids=[22596] log=overnight_20260802_115053.log
+[12:02:55] [NIGHT] check temp=80 pids=[22596] log=overnight_20260802_115053.log
+[12:05:56] [NIGHT] check temp=87 pids=[22596] log=overnight_20260802_115053.log
+[12:08:57] [NIGHT] check temp=86 pids=[22596] log=overnight_20260802_115053.log
+[12:11:57] [NIGHT] check temp=86 pids=[22596] log=overnight_20260802_115053.log
+[12:14:58] [NIGHT] check temp=89 pids=[22596] log=overnight_20260802_115053.log
+[12:14:58] [NIGHT] GPU hot 89C (streak 1/2)

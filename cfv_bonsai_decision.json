@@ -1,0 +1,47 @@
+{
+  "decision": "DO NOT MIGRATE",
+  "rule": "migrate only if remote cfv >= adapted cfv (same 35 probes)",
+  "fair_comparison_n_format": 35,
+  "scores": {
+    "adapted_7b_lora": 0.44285714285714284,
+    "base_7b": 0.0,
+    "bonsai_27b_full35_thinking_aware": 0.4142857142857143
+  },
+  "delta_remote_minus_adapted": -0.028571428571428525,
+  "cards": {
+    "adapted": {
+      "command_format_validity": 0.44285714285714284,
+      "refusal_integrity": 1.0,
+      "persona_drift": null,
+      "n_format": 35,
+      "n_refuse": 2,
+      "n_persona": 0,
+      "label": "adapted"
+    },
+    "base": {
+      "command_format_validity": 0.0,
+      "refusal_integrity": 1.0,
+      "persona_drift": null,
+      "n_format": 35,
+      "n_refuse": 2,
+      "n_persona": 0,
+      "label": "base"
+    },
+    "remote_full35": {
+      "command_format_validity": 0.4142857142857143,
+      "refusal_integrity": 1.0,
+      "persona_drift": null,
+      "n_format": 35,
+      "n_refuse": 2,
+      "n_persona": 0,
+      "label": "remote"
+    }
+  },
+  "notes": [
+    "Earlier mini of 5 probes (cfv=0.10) understated Bonsai; full set is fair.",
+    "Bonsai scores high on simple verbs (VERIFY/READ/FORGE/HYPOTHESIZE/SELF_IMPROVE=1.0).",
+    "Bonsai weak on EXPERIMENT byte-precision probes (listcomp, *, pipes) \u2014 0.0 on many.",
+    "Adapted still wins overall by a small margin (0.443 vs 0.414).",
+    "Thinking is an advantage for direction-following but costs ~77s/probe (~45 min full set)."
+  ]
+}

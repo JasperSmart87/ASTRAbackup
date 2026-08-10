@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Astra arm capture lab</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #080a0e; color: #e8eaee; font: 12px/1.4 monospace; overflow: hidden; }
+    #vessel-canvas { width: 720px; height: 900px; display: block; background: #080a0e; }
+    #vessel-hud { display: none; }
+    #log { position: fixed; right: 8px; top: 8px; width: 400px; max-height: 90vh; overflow: auto;
+           background: rgba(0,0,0,.85); padding: 10px; white-space: pre-wrap; font-size: 11px; z-index: 9; }
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "/static/js/vendor/three.module.min.js",
+      "three/addons/": "/static/js/vendor/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <canvas id="vessel-canvas"></canvas>
+  <div id="vessel-hud">booting…</div>
+  <div id="log">arm capture lab…</div>
+  <script type="module" src="/static/js/astra_vessel_glb.mjs"></script>
+  <script type="module">
+import * as THREE from "three";
+import { applyGestureArms, GESTURE_POSE_IDS, straightenElbow } from "/static/js/astra_arm_kinematics.mjs?v=probe3d";
+import { applyHandShape } from "/static/js/astra_hand_kinematics.mjs?v=probe3d";
+
+const logEl = document.getElementById("log");
+const log = (m) => { logEl.textContent += "\n" + m; console.log(m); };
+
+// Full pose set (user audit list + highFive). Order is capture order.
+const GESTURES = [
+  "walk", "stroll", "sit", "lay", "sleep",
+  "think", "speak", "wave", "bow", "listen", "celebrate",
+  "slump", "kneel", "handsHips", "reach", "point", "shy",
+  "curious", "nod", "guard", "offer", "fistBump", "highFive",
+  "rest", "idle",
+];
+// Full 3D probe: body + 3/4 (orientation) + top + close-ups (ANIMATION_VETTING.md)
+const VIEWS_FULL = [
+  "front", "threeQuarterRight", "sideRight", "back", "top",
+  "closeRightHand", "closeElbow", "closeShoulder",
+];
+// Fast gate: front + 3/4 + side (3/4 catches palm facing that front alone misses)
+const VIEWS_FAST = ["front", "threeQuarterRight", "sideRight"];
+const _vA = new THREE.Vector3();
+const _vB = new THREE.Vector3();
+const _vC = new THREE.Vector3();
+const _vPalm = new THREE.Vector3();
+const _vFinger = new THREE.Vector3();
+const params = new URLSearchParams(location.search);
+const FRAMES = Math.max(3, Math.min(20, parseInt(params.get("frames") || "15", 10) || 15));
+const FRAMES_CLOSE = Math.max(1, Math.min(5, parseInt(params.get("framesClose") || "3", 10) || 3));
+const SETTLE_STEPS = Math.max(20, Math.min(150, parseInt(params.get("settle") || "90", 10) || 90));
+const only = (params.get("only") || "").split(",").filter(Boolean);
+const auto = params.get("auto") === "1";
+const probe3d = params.get("probe3d") === "1" || params.get("views") === "full";
+const VIEWS = probe3d ? VIEWS_FULL : VIEWS_FAST;
+const _wp = new THREE.Vector3();
+const _wpIdle = { left: null, right: null };
+
+if (params.get("lab") !== "1") {
+  params.set("lab", "1");
+  if (auto) params.set("auto", "1");
+  location.replace(location.pathname + "?" + params.toString());
+}
+
+async function savePng(name, dataUrl) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, dataUrl }),
+  });
+  if (!r.ok) throw new Error("save failed " + name + " " + r.status);
+  return r.json();
+}
+async function saveText(name, text) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, text }),
+  });
+  if (!r.ok) throw new Error("save text " + name + " " + r.status);
+  return r.json();
+}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function waitVessel(ms = 90000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const v = window.__astraVessel;
+    if (v && v.lab && v.vrm && v.vrm()) return v;
+    await sleep(200);
+  }
+  return null;
+}
+
+function forceArms(vessel, poseId) {
+  const driver = vessel.vrm && vessel.vrm();
+  if (!driver || !driver.rig || !driver.vrm) return;
+  try {
+    if (GESTURE_POSE_IDS.has(poseId)) {
+      applyGestureArms(driver.rig, poseId, 1);
+      // Overhead: force straight after recipe (capture saw face-cover without this)
+      if (poseId === "celebrate") {
+        straightenElbow(driver.rig, "left", 1);
+        straightenElbow(driver.rig, "right", 1);
+      } else if (poseId === "highFive") {
+        straightenElbow(driver.rig, "right", 1);
+      }
+    } else if (poseId === "highFive") {
+      straightenElbow(driver.rig, "right", 1);
+    }
+    applyHandShape(driver.vrm, poseId, 1);
+    driver.vrm.scene.updateWorldMatrix(true, true);
+  } catch (e) {
+    log("forceArms err " + e);
+  }
+}
+
+function boneE(h, name) {
+  const b = h.getRawBoneNode?.(name);
+  if (!b) return null;
+  return {
+    x: +b.rotation.x.toFixed(3),
+    y: +b.rotation.y.toFixed(3),
+    z: +b.rotation.z.toFixed(3),
+  };
+}
+
+function handWorld(h, side) {
+  const hand = h.getRawBoneNode?.(side + "Hand");
+  if (!hand) return { x: null, y: null, z: null };
+  hand.updateWorldMatrix(true, false);
+  hand.getWorldPosition(_wp);
+  return { x: +_wp.x.toFixed(3), y: +_wp.y.toFixed(3), z: +_wp.z.toFixed(3) };
+}
+
+function dist3(a, b) {
+  if (!a || !b || a.x == null || b.x == null) return null;
+  const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+  return +Math.sqrt(dx * dx + dy * dy + dz * dz).toFixed(4);
+}
+
+/**
+ * World-space hand orientation (position alone cannot catch palm-down fistBump).
+ * finger = hand → index proximal; palm ≈ cross(finger, hand → little) or bone +Y.
+ */
+function handOrientation(h, side) {
+  const hand = h.getRawBoneNode?.(side + "Hand");
+  if (!hand) return null;
+  hand.updateWorldMatrix(true, false);
+  hand.getWorldPosition(_vA);
+  const idx = h.getRawBoneNode?.(side + "IndexProximal");
+  const lit = h.getRawBoneNode?.(side + "LittleProximal")
+    || h.getRawBoneNode?.(side + "RingProximal");
+  if (idx) {
+    idx.updateWorldMatrix(true, false);
+    idx.getWorldPosition(_vB);
+    _vFinger.copy(_vB).sub(_vA);
+    if (_vFinger.lengthSq() < 1e-8) _vFinger.set(0, 0, 1);
+    else _vFinger.normalize();
+  } else {
+    // fallback: bone local +X as finger axis
+    _vFinger.setFromMatrixColumn(hand.matrixWorld, 0).normalize();
+  }
+  if (lit) {
+    lit.updateWorldMatrix(true, false);
+    lit.getWorldPosition(_vC);
+    _vPalm.copy(_vC).sub(_vA).cross(_vFinger);
+    if (_vPalm.lengthSq() < 1e-8) {
+      _vPalm.setFromMatrixColumn(hand.matrixWorld, 1).normalize();
+    } else {
+      _vPalm.normalize();
+    }
+  } else {
+    _vPalm.setFromMatrixColumn(hand.matrixWorld, 1).normalize();
+  }
+  // Prefer palm "up" sign: if finger is +Z and palm points down, we want failure
+  return {
+    palmY: +_vPalm.y.toFixed(3),
+    palmZ: +_vPalm.z.toFixed(3),
+    palmX: +_vPalm.x.toFixed(3),
+    fingerY: +_vFinger.y.toFixed(3),
+    fingerZ: +_vFinger.z.toFixed(3),
+    fingerX: +_vFinger.x.toFixed(3),
+  };
+}
+
+function boneWorld(h, name) {
+  const b = h.getRawBoneNode?.(name);
+  if (!b) return null;
+  b.updateWorldMatrix(true, false);
+  b.getWorldPosition(_wp);
+  return { x: +_wp.x.toFixed(3), y: +_wp.y.toFixed(3), z: +_wp.z.toFixed(3) };
+}
+
+function fingerDump(h, side) {
+  const parts = [
+    "ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
+    "IndexProximal", "IndexIntermediate", "IndexDistal",
+    "MiddleProximal", "MiddleIntermediate", "MiddleDistal",
+    "RingProximal", "RingIntermediate", "RingDistal",
+    "LittleProximal", "LittleIntermediate", "LittleDistal",
+  ];
+  const out = {};
+  for (const p of parts) {
+    const b = h.getRawBoneNode?.(side + p);
+    if (!b) {
+      out[p] = null;
+      continue;
+    }
+    out[p] = {
+      x: +b.rotation.x.toFixed(3),
+      y: +b.rotation.y.toFixed(3),
+      z: +b.rotation.z.toFixed(3),
+    };
+  }
+  return out;
+}
+
+function probeGesture(vessel, poseId) {
+  const driver = vessel.vrm();
+  const h = driver.vrm.humanoid;
+  const right = handWorld(h, "right");
+  const left = handWorld(h, "left");
+  const idleR = _wpIdle.right;
+  const idleL = _wpIdle.left;
+  const armMax = Math.max(
+    dist3(right, idleR) || 0,
+    dist3(left, idleL) || 0,
+    dist3(handWorld(h, "right"), idleR) || 0
+  );
+  // recompute forearm/hand deltas vs idle for armMax style
+  const bones = ["Hand", "ForeArm", "Arm"];
+  let maxD = 0;
+  for (const side of ["left", "right"]) {
+    for (const part of bones) {
+      const b = h.getRawBoneNode?.(side + part);
+      if (!b) continue;
+      b.updateWorldMatrix(true, false);
+      b.getWorldPosition(_wp);
+      const cur = { x: _wp.x, y: _wp.y, z: _wp.z };
+      const key = side + part;
+      if (!_wpIdle[key]) continue;
+      const d = dist3(cur, _wpIdle[key]);
+      if (d != null && d > maxD) maxD = d;
+    }
+  }
+  const orientR = handOrientation(h, "right");
+  const orientL = handOrientation(h, "left");
+  return {
+    pose: poseId,
+    rightHand: right,
+    leftHand: left,
+    armMax: +maxD.toFixed(4),
+    rightUpper: boneE(h, "rightUpperArm"),
+    rightLower: boneE(h, "rightLowerArm"),
+    rightIdx: boneE(h, "rightIndexProximal"),
+    rightMid: boneE(h, "rightMiddleProximal"),
+    leftUpper: boneE(h, "leftUpperArm"),
+    rightOrient: orientR,
+    leftOrient: orientL,
+    // flat fields for gate convenience
+    palmY: orientR && orientR.palmY,
+    palmZ: orientR && orientR.palmZ,
+    fingerZ: orientR && orientR.fingerZ,
+    fingerY: orientR && orientR.fingerY,
+    recipe: GESTURE_POSE_IDS.has(poseId),
+    fingersRight: fingerDump(h, "right"),
+    head: boneWorld(h, "head"),
+  };
+}
+
+function snapshotIdleBones(vessel) {
+  const h = vessel.vrm().vrm.humanoid;
+  for (const side of ["left", "right"]) {
+    for (const part of ["Hand", "ForeArm", "Arm"]) {
+      const b = h.getRawBoneNode?.(side + part);
+      if (!b) continue;
+      b.updateWorldMatrix(true, false);
+      b.getWorldPosition(_wp);
+      _wpIdle[side + part] = { x: _wp.x, y: _wp.y, z: _wp.z };
+    }
+  }
+  _wpIdle.right = _wpIdle.rightHand;
+  _wpIdle.left = _wpIdle.leftHand;
+}
+
+async function main() {
+  if (!auto) log("Add ?auto=1 to run capture.");
+  log("waiting for VRM…");
+  const vessel = await waitVessel();
+  if (!vessel) {
+    document.title = "ARM_CAPTURE_FAIL";
+    log("FAIL: no VRM");
+    return;
+  }
+  log("VRM ready");
+  if (!auto) {
+    document.title = "ARM_CAPTURE_READY";
+    return;
+  }
+
+  const lab = vessel.lab;
+  lab.drive(true);
+  lab.resize(720, 900);
+  vessel.setFollow(false);
+
+  // CRITICAL: autoWander defaults true — long captures spin yaw and walk off origin.
+  // Camera "front" is world +Z, so a turned character reads as side / broken silhouette.
+  try {
+    if (vessel.loco) {
+      vessel.loco.autoWander = false;
+      vessel.loco.pos.set(0, 0, 0);
+      vessel.loco.prevPos.set(0, 0, 0);
+      vessel.loco.target.set(0, 0, 0);
+      vessel.loco.yaw = 0;
+      vessel.loco.prevYaw = 0;
+      vessel.loco.speed = 0;
+      vessel.loco.walkBlend = 0;
+    }
+  } catch (e) { log("loco pin failed " + e); }
+
+  // Idle baseline for armMax
+  vessel.setPose("idle");
+  for (let i = 0; i < 60; i++) lab.step(1 / 60);
+  snapshotIdleBones(vessel);
+  log("idle baseline rightHandY=" + (_wpIdle.rightHand && _wpIdle.rightHand.y));
+
+  const list = only.length ? only : GESTURES;
+  const metrics = {
+    idleHandY: _wpIdle.rightHand && _wpIdle.rightHand.y,
+    views: VIEWS.slice(),
+    probe3d,
+    gestures: [],
+  };
+  log("views=" + VIEWS.join(",") + " probe3d=" + probe3d);
+
+  const GROUND = new Set(["sit", "lay", "sleep", "kneel"]);
+  // Locomotion poses leave walkBlend / yaw dirty for later gestures.
+  const LOCO_POSES = new Set(["walk", "stroll", "run"]);
+  let prevGround = false;
+  let prevLoco = false;
+  for (const g of list) {
+    log("pose " + g);
+    // ALWAYS clear previous pose via idle — ground poses left think/speak kneeling
+    // (user audit 2026-08-04: think captured still on knees after sleep).
+    // Also re-pin root at origin so aimForearm + world cameras stay consistent.
+    try {
+      if (vessel.loco) {
+        vessel.loco.autoWander = false;
+        vessel.loco.pos.set(0, 0, 0);
+        vessel.loco.prevPos.set(0, 0, 0);
+        vessel.loco.target.set(0, 0, 0);
+        vessel.loco.yaw = 0;
+        vessel.loco.prevYaw = 0;
+        vessel.loco.speed = 0;
+        if (prevLoco || prevGround) {
+          vessel.loco.walkBlend = 0;
+          vessel.loco.gaitPhase = 0;
+        }
+      }
+      vessel.setPose("idle");
+      const idleSteps = (prevGround || prevLoco)
+        ? SETTLE_STEPS * 2
+        : Math.max(30, Math.floor(SETTLE_STEPS * 0.7));
+      for (let s = 0; s < idleSteps; s++) lab.step(1 / 60);
+    } catch (_) { /* */ }
+    vessel.setPose(g);
+    prevGround = GROUND.has(g);
+    prevLoco = LOCO_POSES.has(g);
+    for (const view of VIEWS) {
+      const isClose = view.startsWith("close") || view === "top" || view === "topClose";
+      const dist =
+        view === "top" ? 2.6 :
+        view === "topClose" ? 1.7 :
+        isClose ? 0.55 :
+        g === "kneel" || g === "sit" ? 2.5 : 3.0;
+      lab.camera(view, dist);
+      for (let s = 0; s < SETTLE_STEPS; s++) {
+        lab.step(1 / 60);
+        forceArms(vessel, g);
+      }
+      lab.render();
+      if (view === "front") {
+        try {
+          const row = probeGesture(vessel, g);
+          metrics.gestures.push(row);
+          log(`  probe ${g} handY=${row.rightHand.y} armMax=${row.armMax} palmY=${row.palmY} fingerZ=${row.fingerZ} idx.z=${row.rightIdx && row.rightIdx.z}`);
+        } catch (pe) {
+          log("  probe err " + pe);
+        }
+      }
+      const nFrames = isClose ? FRAMES_CLOSE : FRAMES;
+      for (let f = 1; f <= nFrames; f++) {
+        lab.step(1 / 30);
+        forceArms(vessel, g);
+        lab.render();
+        await savePng(`${g}_${view}_${String(f).padStart(2, "0")}.png`, lab.snapshot());
+      }
+      log("  " + view + " ok");
+    }
+    // Incremental metrics save so runner kill cannot drop probes
+    try {
+      await saveText("arm_metrics.json", JSON.stringify(metrics, null, 2));
+    } catch (e) {
+      log("metrics mid-save failed: " + e);
+    }
+  }
+
+  try {
+    await saveText("arm_metrics.json", JSON.stringify(metrics, null, 2));
+    log("saved arm_metrics.json n=" + metrics.gestures.length);
+  } catch (e) {
+    log("metrics save failed: " + e);
+  }
+
+  try {
+    lab.render();
+    await savePng("_done.png", lab.snapshot());
+  } catch (e) {
+    log("marker save failed: " + e);
+  }
+  log("DONE all gestures");
+  document.title = "ARM_CAPTURE_DONE";
+  setTimeout(() => { try { window.close(); } catch (_) {} }, 400);
+}
+
+main().catch((e) => {
+  log("ERR " + (e && e.stack ? e.stack : e));
+  document.title = "ARM_CAPTURE_FAIL";
+});
+  </script>
+</body>
+</html>

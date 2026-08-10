@@ -1,0 +1,37 @@
+[
+  {
+    "file": "coping.py",
+    "approved_at": "2026-07-26T18:43:17",
+    "approved_by": "auto (trust level 2, standing authorization Jasper 2026-07-08)",
+    "revalidate": true,
+    "revalidate_reason": "Gradient A3: trust meter was zero-delta; re-earn with positive delta"
+  },
+  {
+    "file": "outcome.py",
+    "approved_at": "2026-07-26T19:31:28",
+    "approved_by": "auto (trust level 3, standing authorization Jasper 2026-07-08)",
+    "revalidate": true,
+    "revalidate_reason": "Gradient A3: trust meter was zero-delta; re-earn with positive delta"
+  },
+  {
+    "file": "tools/curriculum_sandbox/si_import_hint.py",
+    "approved_at": "2026-07-30T16:08:10",
+    "approved_by": "curriculum.emit_si_queue",
+    "revalidate": false,
+    "note": "X1 SI sandbox \u2014 low blast, curriculum training"
+  },
+  {
+    "file": "tools/curriculum_sandbox/si_placeholder_clean.py",
+    "approved_at": "2026-07-30T16:08:10",
+    "approved_by": "curriculum.emit_si_queue",
+    "revalidate": false,
+    "note": "X1 SI sandbox \u2014 low blast, curriculum training"
+  },
+  {
+    "file": "tools/curriculum_sandbox/si_rate_tag.py",
+    "approved_at": "2026-07-30T16:08:10",
+    "approved_by": "curriculum.emit_si_queue",
+    "revalidate": false,
+    "note": "X1 SI sandbox \u2014 low blast, curriculum training"
+  }
+]

@@ -1,0 +1,317 @@
+"""
+llm.py — The single neural interface, with offline-degraded mode.
+
+Adds on top of the original:
+  • Response cache  — the last CONFIG.llm.cache_size successful responses are
+    persisted to llm_response_cache.json, keyed by prompt-type + content hash.
+    On API failure the cache is checked before returning OFFLINE_REPLY.
+  • brain.online flag — LLMClient.online (bool) is True while the API is
+    reachable, False after any exception. Brain / dream_watcher read this to
+    decide whether to skip LLM-dependent steps.
+  • Prompt-type detection — system-prompt prefix maps to a label
+    (architect / oracle / jurist / verifier / persona / generic) so cached
+    replies stay loosely semantically relevant.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import time
+from typing import List, Optional, Dict
+
+from openai import OpenAI
+
+from config import CONFIG
+from log import get_logger, heartbeat
+
+log = get_logger("LLM")
+
+OFFLINE_REPLY = "Cognitive error: neural link severed."
+
+# How many entries to keep in the on-disk cache (FIFO eviction once full).
+_DEFAULT_CACHE_SIZE = 200
+
+_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "llm_response_cache.json")
+
+
+# ── Prompt-type detection ────────────────────────────────────────────────────
+
+_TYPE_MARKERS: list[tuple[str, str]] = [
+    ("architect",  "architect"),
+    ("oracle",     "oracle"),
+    ("jurist",     "jurist"),
+    ("verifier",   "verif"),
+    ("persona",    "persona"),
+    ("curator",    "curator"),
+    ("compass",    "compass"),
+    ("loom",       "loom"),
+    ("paper",      "paper"),
+    ("mirror",     "mirror"),
+]
+
+def _prompt_type(system: str) -> str:
+    low = (system or "").lower()
+    for label, marker in _TYPE_MARKERS:
+        if marker in low:
+            return label
+    return "generic"
+
+
+def _cache_key(prompt_type: str, system: str, prompt: str) -> str:
+    raw = f"{prompt_type}|{(system or '')[:200]}|{(prompt or '')[:400]}"
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
+# ── Disk cache ───────────────────────────────────────────────────────────────
+
+def _load_cache() -> dict:
+    try:
+        if os.path.exists(_CACHE_PATH):
+            with open(_CACHE_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                return data
+    except Exception:  # noqa: BLE001
+        pass
+    return {}
+
+
+def _save_cache(cache: dict) -> None:
+    try:
+        with open(_CACHE_PATH, "w", encoding="utf-8") as f:
+            json.dump(cache, f, ensure_ascii=False, separators=(",", ":"))
+    except Exception as e:  # noqa: BLE001
+        log.debug(f"[LLM] cache save skipped: {e}")
+
+
+def _cache_get(cache: dict, key: str) -> Optional[str]:
+    entry = cache.get(key)
+    if isinstance(entry, dict):
+        return entry.get("response")
+    return None
+
+
+def _cache_put(cache: dict, key: str, response: str, prompt_type: str,
+               max_size: int = _DEFAULT_CACHE_SIZE) -> None:
+    cache[key] = {"ts": time.time(), "response": response, "type": prompt_type}
+    if len(cache) > max_size:
+        # Evict oldest entry
+        oldest = min(cache, key=lambda k: cache[k].get("ts", 0) if isinstance(cache[k], dict) else 0)
+        del cache[oldest]
+
+
+# ── LLMClient ────────────────────────────────────────────────────────────────
+
+class LLMClient:
+    """A thin, defensive wrapper around the local OpenAI-compatible endpoint."""
+
+    def __init__(self, cfg=CONFIG):
+        self.cfg = cfg
+        import httpx as _httpx
+        # max_retries=0 + short connect timeout: a down LM Studio fails in ~3s
+        # instead of a multi-second backoff storm; read stays generous so a live
+        # but slow CPU model still has time to answer (audit 2026-06-28).
+        self._client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key,
+                              max_retries=0,
+                              timeout=_httpx.Timeout(180.0, connect=3.0))
+        self._online: bool = True          # set False on API failure, True on success
+        self._cache: dict = _load_cache()
+        self._cache_size: int = getattr(getattr(cfg, "llm", None), "cache_size",
+                                        _DEFAULT_CACHE_SIZE)
+        _local_on = os.environ.get("ASTRA_ARCHITECT_LOCAL", "0") == "1"
+        _local_path = (os.environ.get("ASTRA_ARCHITECT_MODEL_PATH") or "").strip()
+        if _local_on and _local_path:
+            log.info(
+                f"Neural interface: LOCAL disk model first "
+                f"({_local_path}) | remote fallback {cfg.llm.base_url} "
+                f"(model id: {cfg.llm.model[:32]}…)"
+            )
+        else:
+            log.info(f"Neural interface bound to {cfg.llm.base_url} (model: {cfg.llm.model[:32]}…)")
+
+    @property
+    def online(self) -> bool:
+        return self._online
+
+    # ---------------------------------------------------------------- text
+    def query(
+        self,
+        prompt: str,
+        system: Optional[str] = None,
+        temp: float = 0.7,
+        history: Optional[List[Dict[str, str]]] = None,
+        max_tokens: Optional[int] = None,
+    ) -> str:
+        """
+        Core text completion. Returns the assistant text, or a cached/sentinel
+        string on failure — never raises, so callers stay simple.
+        """
+        _sys = system or self.cfg.system_prompt
+        _ptype = _prompt_type(_sys)
+        _key = _cache_key(_ptype, _sys, prompt)
+
+        messages: List[Dict[str, str]] = [{"role": "system", "content": _sys}]
+        if history:
+            messages.extend(history)
+        messages.append({"role": "user", "content": prompt})
+
+        # LOCAL disk model first (models/qwen2.5-coder-7b). LM Studio is optional.
+        # ASTRA_ARCHITECT_LOCAL=1 + ASTRA_ARCHITECT_LOCAL_ALL=1 (defaults) route all
+        # prompt types here. ASTRA_LLM_LOCAL_ONLY=1 skips the remote endpoint entirely
+        # when the local model is enabled (user does not need LM Studio open).
+        _local_only = os.environ.get("ASTRA_LLM_LOCAL_ONLY", "0") == "1"
+        try:
+            import local_architect as _la
+            if _la.should_route_local(_ptype) or _local_only:
+                # even if should_route is false, local_only still tries local when enabled
+                if _la.architect_local_enabled() or _local_only:
+                    # force route when local_only: temporarily allow all types
+                    _local = _la.generate(
+                        messages, temp=temp,
+                        max_tokens=max_tokens or self.cfg.llm.max_tokens)
+                    if _local:
+                        if not self._online:
+                            log.info("[LLM] Neural link online via on-disk model (no LM Studio).")
+                        self._online = True
+                        _cache_put(self._cache, _key, _local, _ptype, self._cache_size)
+                        _save_cache(self._cache)
+                        return _local
+                    if _local_only:
+                        log.warning(
+                            "[LLM] LOCAL_ONLY set but on-disk model returned nothing "
+                            f"for {_ptype} — check ASTRA_ARCHITECT_MODEL_PATH / VRAM."
+                        )
+                        self._online = False
+                        cached = _cache_get(self._cache, _key)
+                        if cached:
+                            return f"[CACHED — local model miss] {cached}"
+                        return OFFLINE_REPLY
+        except Exception as _le:  # noqa: BLE001 -- local route must never break the caller
+            log.debug(f"[LLM] local architect route skipped: {_le}")
+            if _local_only:
+                log.error(f"[LLM] LOCAL_ONLY local route failed: {_le}")
+                self._online = False
+                return OFFLINE_REPLY
+
+        try:
+            # Heartbeat: local CPU inference can take minutes and the request
+            # timeout is 20 min -- without a pulse this wait is indistinguishable
+            # from a hang (live 2026-07-12).
+            with heartbeat(log, f"{_ptype} completion ({self.cfg.llm.model[:28]})"):
+                response = self._client.chat.completions.create(
+                    model=self.cfg.llm.model,
+                    messages=messages,
+                    max_tokens=max_tokens or self.cfg.llm.max_tokens,
+                    temperature=temp,
+                )
+            content = self._extract(response)
+            if content is not None:
+                # Successful call — update online flag and cache
+                if not self._online:
+                    log.info("[LLM] Neural link restored — back online.")
+                self._online = True
+                _cache_put(self._cache, _key, content, _ptype, self._cache_size)
+                _save_cache(self._cache)
+                return content
+            return OFFLINE_REPLY
+
+        except Exception as e:  # noqa: BLE001 — deliberately broad; LLM must never crash the agent
+            log.error(f"Text completion failed: {e}")
+            self._online = False
+            # Try to serve a cached response
+            cached = _cache_get(self._cache, _key)
+            if cached:
+                log.warning(f"[LLM] OFFLINE — serving cached {_ptype} response.")
+                return f"[CACHED — API offline] {cached}"
+            # type-wide cache fallback: last successful reply of same prompt type
+            try:
+                _typed = [
+                    (v.get("ts", 0), v.get("response"))
+                    for v in self._cache.values()
+                    if isinstance(v, dict) and v.get("type") == _ptype and v.get("response")
+                ]
+                if _typed:
+                    _typed.sort(key=lambda x: x[0], reverse=True)
+                    log.warning(
+                        f"[LLM] OFFLINE — serving type-wide cached {_ptype} response."
+                    )
+                    return f"[CACHED — API offline / type-fallback] {_typed[0][1]}"
+            except Exception as _cf:  # noqa: BLE001
+                log.debug(f"[LLM] type-wide cache fallback skipped: {_cf}")
+            log.warning("[LLM] OFFLINE — no cache hit. Returning sentinel.")
+            return OFFLINE_REPLY
+
+    # -------------------------------------------------------------- vision
+    def vision(self, prompt: str, base64_jpeg: str, temp: Optional[float] = None) -> str:
+        """
+        Multimodal completion over a single base64 JPEG. Returns a description
+        string, or a 'SYSTEM ERROR:' string the caller can surface.
+        """
+        # P5.6: local eyes first. When ASTRA_VISION_LOCAL=1 + a model path is set,
+        # serve the SEE from an in-process VLM (Gemma-3n). Any miss returns None and
+        # we fall through to the LM Studio path below -- vision can't be broken by it.
+        try:
+            import local_vision as _lv
+            if _lv.should_route_vision_local():
+                _local_desc = _lv.describe(prompt, base64_jpeg)
+                if _local_desc:
+                    self._online = True
+                    return _local_desc
+        except Exception as _ve:  # noqa: BLE001 -- local route must never break vision
+            log.debug(f"[LLM] local vision route skipped: {_ve}")
+
+        # No DEDICATED vision model configured: resolved_vision_model() would fall back
+        # to the main TEXT model, which rejects image payloads. Degrade cleanly instead
+        # of shipping an image at a text model and erroring. (audit 2026-07-08)
+        if not self.cfg.llm.vision_model:
+            return ("VISION UNAVAILABLE: no dedicated vision model is configured. Load a "
+                    "small VLM in LM Studio (e.g. Qwen2-VL-2B-Instruct or moondream2) and "
+                    "set ASTRA_VISION_MODEL to its model id. Text cognition is unaffected.")
+        try:
+            response = self._client.chat.completions.create(
+                model=self.cfg.llm.resolved_vision_model(),
+                temperature=temp if temp is not None else self.cfg.temp.vision,
+                max_tokens=self.cfg.llm.max_tokens,
+                messages=[{
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url",
+                         "image_url": {"url": f"data:image/jpeg;base64,{base64_jpeg}"}},
+                    ],
+                }],
+            )
+            content = self._extract(response)
+            if not content:
+                log.error("Vision server returned an empty/blank payload.")
+                return ("SYSTEM ERROR: Visual Cortex accepted the transmission but returned a "
+                        "blank canvas (likely a VRAM or context limit on the local server).")
+            self._online = True
+            return content
+        except Exception as e:  # noqa: BLE001
+            # Do NOT flip self._online here: a vision failure (e.g. the loaded VLM
+            # choking on an image) says nothing about TEXT availability at the same
+            # endpoint. Flipping the whole brain offline on a failed image read was a
+            # category error that idled cognition. (audit 2026-07-08)
+            log.error(f"Vision call threw: {e}")
+            return f"SYSTEM ERROR: Visual Cortex failed to process image. {e}"
+
+    # ------------------------------------------------------------- helpers
+    @staticmethod
+    def _extract(response) -> Optional[str]:
+        """
+        Defensively pull message content out of a completion. Local servers under
+        memory pressure return malformed objects; this consolidates the defence.
+        """
+        if not response or getattr(response, "choices", None) is None:
+            return None
+        if len(response.choices) == 0 or response.choices[0] is None:
+            return None
+        message = getattr(response.choices[0], "message", None)
+        content = getattr(message, "content", None) if message else None
+        if content is None or str(content).strip() in ("", "None"):
+            return None
+        return content

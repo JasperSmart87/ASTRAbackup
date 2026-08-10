@@ -114,9 +114,16 @@ class LLMClient:
         # max_retries=0 + short connect timeout: a down LM Studio fails in ~3s
         # instead of a multi-second backoff storm; read stays generous so a live
         # but slow CPU model still has time to answer (audit 2026-06-28).
+        # Read timeout comes from CONFIG (ASTRA_LLM_TIMEOUT, default 1200s).
+        # It was hard-coded 180s while cfg.llm.request_timeout said 1200 --
+        # the config was decorative. Live 2026-08-10 16:07 with a 27B on an
+        # 8GB card: completions ran 155-175s and were thrown away at the
+        # 180s wall, wasting the entire generation. Connect stays 3s so a
+        # DOWN server still fails fast (that distinction is the point).
+        _read_to = float(getattr(cfg.llm, "request_timeout", 1200.0) or 1200.0)
         self._client = OpenAI(base_url=cfg.llm.base_url, api_key=cfg.llm.api_key,
                               max_retries=0,
-                              timeout=_httpx.Timeout(180.0, connect=3.0))
+                              timeout=_httpx.Timeout(_read_to, connect=3.0))
         self._online: bool = True          # set False on API failure, True on success
         self._cache: dict = _load_cache()
         self._cache_size: int = getattr(getattr(cfg, "llm", None), "cache_size",

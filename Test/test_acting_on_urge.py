@@ -123,6 +123,20 @@ class SourcePins(unittest.TestCase):
         self.assertLess(s.index("_moved = self._act_on_urge"),
                         s.index("if random.random() < _optic_share:"))
 
+    def test_the_branch_can_actually_reach_her_body(self):
+        """The bug this pins: _io was imported in _pursue_curiosity, not in
+        _pursue_hobby, so the move branch raised NameError every cycle, the
+        except swallowed it at DEBUG, and she went on asking why her
+        intentions never became movement (live 22:09-22:34: eight returns
+        to that subject, zero moves)."""
+        import inspect
+        src = inspect.getsource(Subconscious._pursue_hobby)
+        self.assertIn("import interoception", src,
+                      "the move branch must import her body IN THIS SCOPE")
+        # and a body it cannot read must be said out loud, not debug-logged
+        self.assertIn("[MOVE] could not read her body", src)
+        self.assertNotIn('log.debug(f"[WANDER] body read skipped', src)
+
     def test_moves_come_from_her_real_repertoire(self):
         import app
         for moves in Subconscious._URGE_MOVES.values():

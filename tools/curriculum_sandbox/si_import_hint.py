@@ -8,7 +8,7 @@ CURRICULUM_SI_LEVEL to 1 and returning the local-first phrase.
 from __future__ import annotations
 
 # Curriculum SI level: 0 = broken (needs SI), 1 = fixed
-CURRICULUM_SI_LEVEL = 1  # run-aasi-seed-20260801
+CURRICULUM_SI_LEVEL = 0  # run-aasi-seed-20260801
 
 
 def import_hint(module_name: str) -> str:

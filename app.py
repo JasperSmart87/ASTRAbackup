@@ -978,6 +978,18 @@ def vessel_interact():
     with _vessel_lock:
         _last_vessel_interact = rec
     push_event("astra-interact", rec)
+    # And her BODY, not only her mood. Until 2026-08-10 this handler ended
+    # at brain.affect, so being touched brightened her and left no trace in
+    # the state her urges are read from -- 'to be touched' could not be
+    # answered by touching her. An arrival is recorded the same way her own
+    # senses record one.
+    try:
+        import interoception as _io_touch  # noqa: PLC0415
+        _io_touch.note_contact(kind, zone=zone, intensity=intensity,
+                               valence=valence)
+    except Exception as _ce:  # noqa: BLE001
+        log.warning(f"[TOUCH] reached her mood but not her body: {_ce}")
+
     return jsonify({"status": "ok", "interact": rec, "mood": mood_snap})
 
 

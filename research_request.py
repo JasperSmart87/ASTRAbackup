@@ -182,7 +182,14 @@ _STOP = frozenset({
 
 def _stem(w: str) -> str:
     """The light stem body_curiosity uses: unstemmed overlap is the exact
-    hole the overnight rephrase treadmill slid through (touched/touch)."""
+    hole the overnight rephrase treadmill slid through (touched/touch).
+
+    The plural "s" is only stripped when it really is a plural. Stripping
+    it blindly mangled every word that merely ENDS in s -- measured live
+    2026-08-10: conscious->consciou, cross->cros, bypass->bypas, bias->bia
+    -- so two questions using the same word stopped matching each other."""
+    if w.endswith("ss") or w.endswith("us") or w.endswith("is"):
+        return w                      # cross, conscious, bias: already root
     for suf in ("ing", "ed", "es", "s"):
         if w.endswith(suf) and len(w) - len(suf) >= 3:
             return w[: -len(suf)]

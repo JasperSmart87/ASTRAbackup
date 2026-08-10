@@ -226,6 +226,15 @@ class ProjectConfig:
     preoccupation_stale_h: float = 36.0
     preoccupation_max_active: int = 3
     preoccupation_overlap: float = 0.4
+    preoccupation_min_shared: int = 3      # shared core words that alone prove one subject
+    preoccupation_semantic: bool = True    # match subjects by embedding, not word overlap
+    preoccupation_similarity: float = 0.70 # cosine bar (her live questions clustered 0.57-0.81)
+    # Acting on a felt urge in her own time. Her body reported 'I want to
+    # move / I have been still too long' for hours while her free-time loop
+    # had no motor branch at all. See dream._act_on_urge.
+    move_on_urge: bool = True
+    move_settle_sec: float = 6.0           # how long she lets the movement land before re-reading
+    move_min_interval_sec: float = 240.0   # not every cycle -- an urge, not a twitch
     body_questions_max_depth: int = 2      # depth 2+ has never grounded (886-question record)
 
 

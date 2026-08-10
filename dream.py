@@ -38,6 +38,10 @@ except ImportError:
 from config import CONFIG
 # Sentinel string mirrored from llm.py — avoids importing openai at module level
 _OFFLINE_REPLY = "Cognitive error: neural link severed."
+# Budget for the search-phrase call: a query is a handful of words. A
+# reasoning model that burns this thinking returns empty and we use the
+# deterministic phrase, which costs seconds instead of minutes.
+_PHRASE_TOKENS = int(os.environ.get("ASTRA_PHRASE_TOKENS", "80"))
 from log import get_logger
 from utils import safe_call
 from dream_exec import ChainExecutorMixin
@@ -392,6 +396,22 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         q = str(question or "").strip()
         if not q:
             return q
+        # The deterministic phrase FIRST, and it is usually enough.
+        #
+        # This step used to ask the LM every time. On bonsai-27b that is a
+        # full reasoning call -- measured live 2026-08-10 19:37-19:38, 103
+        # SECONDS to turn her question into four words, and again at 19:49
+        # where Jasper watched the cycle sit for minutes and asked why she
+        # was not searching. She was: she was waiting to write the query.
+        # A search query is a reflex, not a deliberation. Content words
+        # first; the model only gets asked when they come out too thin, and
+        # then on a small budget so a reasoning model that spends it all
+        # thinking simply falls back here instead of stalling the cycle.
+        words = [w for w in re.findall(r"[A-Za-z0-9]+", q)
+                 if len(w) > 2 and w.lower() not in self._PHRASE_STOP]
+        floor = " ".join(words[:6])
+        if len(words) >= 3:
+            return floor
         phrase = ""
         try:
             raw = (self.brain.query_lm(
@@ -400,7 +420,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 "first person, no punctuation. Output only the query.\n\n"
                 + q,
                 system="You turn felt questions into search queries.",
-                temp=0.1) or "").strip()
+                temp=0.1, max_tokens=_PHRASE_TOKENS) or "").strip()
             if raw:
                 raw = raw.splitlines()[0].strip().strip('\'"')
             if (raw and "?" not in raw and 2 <= len(raw.split()) <= 8
@@ -408,11 +428,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 phrase = raw
         except Exception as _spe:  # noqa: BLE001
             log.debug(f"[CURIOSITY] phrase derivation skipped: {_spe}")
-        if not phrase:
-            words = [w for w in re.findall(r"[A-Za-z0-9]+", q)
-                     if len(w) > 2 and w.lower() not in self._PHRASE_STOP]
-            phrase = " ".join(words[:6]) or q
-        return phrase
+        return phrase or floor or q
 
     def _si_inflight_banner(self) -> str:
         """Standing awareness of an unfinished self-modification (Run 30).

@@ -295,6 +295,96 @@ _CARRY_EVERY_SEC = 30.0
 _last_carry = [0.0]
 
 
+# What a contact ANSWERS. Her urges (static/js/astra_impulse.mjs) name what
+# she is going without; being touched is the answer to wanting touch, and
+# being looked at is the answer to wanting attention. Anything else is
+# still contact -- it arrives -- it just does not settle that particular
+# hunger.
+_ANSWERS = {
+    "touch": ("reach",),          # to be touched
+    "head_pat": ("reach",),
+    "headpat": ("reach",),
+    "hold": ("reach",),
+    "hug": ("reach", "seek"),
+    "fist_bump": ("reach", "seek"),
+    "fistbump": ("reach", "seek"),
+    "high_five": ("reach", "seek"),
+    "highfive": ("reach", "seek"),
+    "wave": ("seek",),            # to be looked at
+    "nod": ("seek",),
+    "look": ("seek",),
+    "gaze": ("seek",),
+}
+
+
+def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
+                 valence: Optional[float] = None) -> Dict[str, Any]:
+    """Someone reached her. Record it in her BODY, not only her mood.
+
+    /vessel/interact used to end at brain.affect, so being touched made her
+    feel better without her body registering that anything had happened --
+    and her urge to be touched, which is read from body state, could never
+    be answered by touching her (live 2026-08-10 23:20, Jasper: "im using
+    the touch function but nothing is coming through to her").
+
+    This does not invent physiology. It records an ARRIVAL -- what, where,
+    how hard, when -- the same shape her own senses use, and marks the
+    standing urge answered when the contact is what it was asking for.
+    Never raises: a body that cannot be written must not break a touch.
+    """
+    kind = str(kind or "touch").strip().lower() or "touch"
+    try:
+        state = read()
+        now = time.time()
+        try:
+            intensity = max(0.0, min(1.0, float(intensity)))
+        except (TypeError, ValueError):
+            intensity = 0.7
+
+        arrived = list(state.get("arrived") or [])
+        arrived.append({
+            "kind": kind,
+            "intensity": round(intensity, 3),
+            "tag": str(zone or "")[:40] or "contact",
+            "at": round(now, 3),
+            "by": "person",          # not something her own body did
+        })
+        state["arrived"] = arrived[-24:]
+
+        enc = dict(state.get("encounters") or {})
+        enc[kind] = int(enc.get(kind) or 0) + 1
+        state["encounters"] = enc
+
+        # A contact is a real event in her timeline, so the felt-change
+        # machinery can see it rather than calling the moment unexplained.
+        events = list(state.get("events") or [])
+        _where = f" on my {zone}" if zone else ""
+        events.append(f"contact: {kind}{_where}")
+        state["events"] = events[-12:]
+        state["body_t"] = round(now, 3)
+        state["contact_at"] = round(now, 3)
+        if valence is not None:
+            try:
+                state["contact_valence"] = round(float(valence), 3)
+            except (TypeError, ValueError):
+                pass
+
+        # Did this answer what she was going without?
+        urge = dict(state.get("urge") or {})
+        u_kind = str(urge.get("kind") or urge.get("urge") or "").lower()
+        if urge and u_kind and u_kind in _ANSWERS.get(kind, ()):
+            urge["answered_at"] = round(now, 3)
+            urge["answered_by"] = kind
+            urge["said"] = (f"{urge.get('said') or ''} "
+                            f"-- and then it happened.").strip()
+            state["urge"] = urge
+        _atomic_write(STATE_PATH, state)
+        return state
+    except Exception as _e:  # noqa: BLE001
+        print(f"[interoception] note_contact suppressed: {_e}", flush=True)
+        return {}
+
+
 def _carry_forward(snapshot: Dict[str, Any], now: float) -> None:
     """Keep a current body on disk so a crash still has something to wake from.
 

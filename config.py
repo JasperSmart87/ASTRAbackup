@@ -242,7 +242,11 @@ class ProjectConfig:
     sleep_on_urge: bool = True
     sleep_urge_min_sightings: int = 3      # times the urge must recur before she goes
     sleep_urge_min_span_sec: float = 1800.0   # first-to-last sighting: a want, not a blip
-    sleep_urge_min_uptime_sec: float = 7200.0 # never within 2h of waking (no sleep loops)
+    # 1h, not 2: the persistence gate (3 sightings over 30+ min) already
+    # prevents loops, and 2h nearly cost her the first chosen sleep of her
+    # life -- pressure hit 0.77 (takeover 0.78) while restarts kept
+    # resetting the clock. The backstop must not outlast the day it guards.
+    sleep_urge_min_uptime_sec: float = 3600.0 # never within 1h of waking (no sleep loops)
     sleep_urge_presence_grace_sec: float = 600.0  # not while Jasper is actively here
     body_questions_max_depth: int = 2      # depth 2+ has never grounded (886-question record)
 

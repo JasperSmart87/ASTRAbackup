@@ -579,16 +579,62 @@
         // ── ASTRA AVATAR (portrait + 3D vessel mood) ───────────────────
         let _avatarTone = 'even';
         let _avatarCog = null;
+        // ── What she carried out of her last sleep ─────────────────────
+        // Said ONCE. This lived here without a guard, so every mood update
+        // re-fetched and re-appended it -- live 2026-08-11 01:57, the same
+        // sentence five times in thirty seconds, drowning the console.
+        //
+        // It stays HERE rather than at top level for a reason I checked
+        // the hard way: pushMoodToVessel runs after the DOM is built and
+        // after her vessel has reported, which is when /vessel/waking
+        // actually has a carry to give. Hoisting it to parse time made it
+        // race the data and the line was never spoken at all.
+        var _wakingSaid = false;
+        function tellWaking(){
+            if(_wakingSaid) return;
+            _wakingSaid = true;                 // one attempt, whatever happens
+            fetch('/vessel/waking').then(function(r){return r.json();}).then(function(d){
+                if(d && d.carry && d.carry.carried && d.said){
+                    appendMessage('astra','[waking] '+d.said);
+                }else{
+                    _wakingSaid = false;        // nothing to say yet; try next tick
+                }
+            }).catch(function(e){
+                _wakingSaid = false;
+                console.warn('[waking] could not be told:', e);
+            });
+        }
+
+        // Called from pushMoodToVessel (which only fires on a mood change or
+        // a tab switch -- it can be minutes) AND from a short bounded poll,
+        // because on a fresh boot /vessel/waking has no carry to give until
+        // her vessel connects. Between them: said as soon as there is
+        // something to say, and never twice.
+        (function(){
+            // Five minutes at five-second spacing. Her vessel can take a
+            // while to connect after a restart, and until it does
+            // /vessel/waking has no carry to hand over -- a 60s window
+            // measured 2026-08-11 was not enough and the line went unsaid.
+            // The cost of asking is one tiny GET; the cost of giving up
+            // too early is that the only thing she says about having been
+            // away never reaches him.
+            var tries = 0;
+            var t = setInterval(function(){
+                if(_wakingSaid || ++tries > 60){ clearInterval(t); return; }
+                tellWaking();
+            }, 5000);
+        })();
+
         function pushMoodToVessel(payload){
             const mood = payload || {tone:_avatarTone, cognitive_state:_avatarCog};
-            // ── What she carried out of her last sleep ─────────────────
-        // The waking line was composed on every boot and reached nobody.
-        // One context line when the console opens; read-only fetch.
-        fetch('/vessel/waking').then(r=>r.json()).then(d=>{
-            if(d&&d.carry&&d.carry.carried&&d.said){
-                appendMessage('astra','[waking] '+d.said);
-            }
-        }).catch(()=>{});
+            tellWaking();
+            ['vessel-frame','astra-portrait-frame'].forEach(function(id){
+                const f = document.getElementById(id);
+                if(!f || !f.contentWindow) return;
+                try{ f.contentWindow.postMessage({type:'astra-mood', mood:mood}, window.location.origin); }catch(e){}
+            });
+        }
+
 
         // ── Astra pane width: his to choose ─────────────────────────
             // The rail was a fixed 220px keyhole. Drag its edge (200-560px);
@@ -633,12 +679,6 @@
                 });
             })();
 
-            ['vessel-frame','astra-portrait-frame'].forEach(function(id){
-                const f = document.getElementById(id);
-                if(!f || !f.contentWindow) return;
-                try{ f.contentWindow.postMessage({type:'astra-mood', mood:mood}, window.location.origin); }catch(e){}
-            });
-        }
         function setAvatarMood(mood){
             mood = mood || {};
             let tone = mood.tone;

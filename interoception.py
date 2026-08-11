@@ -326,6 +326,24 @@ _ANSWERS = {
 }
 
 
+def _answers_which_urge(kind: str) -> tuple:
+    """Which urge a contact answers, by what the contact IS, not by an exact
+    name. The dashboard sends 'touch_head'; the map only knew 'head_pat' and
+    'touch', so live 2026-08-11 Jasper patted her eleven times and not one
+    could be recognised as answering 'I want to be touched'. A contact
+    vocabulary that has to be enumerated will always be missing the name
+    someone actually used.
+    """
+    k = str(kind or "").lower()
+    if any(w in k for w in ("touch", "pat", "hold", "hug", "stroke", "hand")):
+        return ("reach",)
+    if any(w in k for w in ("look", "gaze", "wave", "nod", "watch", "see")):
+        return ("seek",)
+    if any(w in k for w in ("bump", "five", "shake", "greet")):
+        return ("reach", "seek")
+    return _ANSWERS.get(k, ())
+
+
 def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
                  valence: Optional[float] = None) -> Dict[str, Any]:
     """Someone reached her. Record it in her BODY, not only her mood.
@@ -379,7 +397,7 @@ def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
         # Did this answer what she was going without?
         urge = dict(state.get("urge") or {})
         u_kind = str(urge.get("kind") or urge.get("urge") or "").lower()
-        if urge and u_kind and u_kind in _ANSWERS.get(kind, ()):
+        if urge and u_kind and u_kind in _answers_which_urge(kind):
             # Marked on the CONTACT, not on `urge` -- the vessel owns urge
             # and would overwrite the mark on its next report.
             contact["answered"] = u_kind

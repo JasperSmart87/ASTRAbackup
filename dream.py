@@ -2909,10 +2909,40 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             _cc_on = True
         if _cc_on and question:
             try:
+                # The honesty layer's last flag, IN VIEW while she writes.
+                # Its repair notes went to astra_workspace/directives/,
+                # which only the project path reads -- so she wrote the
+                # same circular experiment twice on 2026-08-11 with four
+                # unread notes explaining exactly how not to. The newest
+                # note (fresh within 48h) now rides the prompt.
+                _gap_note = ""
+                try:
+                    _ddir = os.path.join(
+                        str(getattr(getattr(CONFIG, "project", None),
+                                    "workspace", "astra_workspace")),
+                        "directives")
+                    _gaps = sorted(
+                        (f for f in os.listdir(_ddir)
+                         if f.startswith("capability_gap_")),
+                        key=lambda f: os.path.getmtime(os.path.join(_ddir, f)),
+                        reverse=True) if os.path.isdir(_ddir) else []
+                    if _gaps:
+                        _gp = os.path.join(_ddir, _gaps[0])
+                        if time.time() - os.path.getmtime(_gp) < 48 * 3600:
+                            with open(_gp, encoding="utf-8") as _gf:
+                                _gap_note = _gf.read()[:700]
+                except Exception as _ge:  # noqa: BLE001
+                    log.debug(f"[CURIOSITY] gap note skipped: {_ge}")
                 c_prompt = (
                     "You asked yourself: " + question + "\n"
                     + (("You read: " + read[:1200] + "\n") if read else "")
                     + (("Your thinking so far: " + thoughts + "\n") if thoughts else "")
+                    + (("\nYour last computation was flagged -- read this "
+                        "before writing another:\n" + _gap_note + "\n"
+                        "A computation that generates its data from the law "
+                        "it tests can only agree with itself. Prefer reading "
+                        "REAL recorded numbers (your artifacts, your state "
+                        "files) over inventing them.\n") if _gap_note else "")
                     + "\nIf ONE small pure-python computation (numpy/stdlib, "
                     "prints its numbers, finishes in seconds, no files, no "
                     "network) would genuinely sharpen YOUR question's answer, "

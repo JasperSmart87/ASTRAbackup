@@ -59,11 +59,21 @@ class TheGateHolds(unittest.TestCase):
         os.environ.pop("ASTRA_SLEEP_ON_URGE", None)
         self._ts = dream._DREAM_LOADED_TS
         dream._DREAM_LOADED_TS = time.time() - 8000   # past the uptime guard
+        # Order-hermetic: if an earlier test imported the real app module,
+        # its last_interaction_time (set at import) reads as "Jasper is
+        # here" and the gate rightly defers -- failing tests that are not
+        # about presence. Stand in a quiet app for the duration.
+        self._app_real = sys.modules.get("app")
+        sys.modules["app"] = types.SimpleNamespace(last_interaction_time=0.0)
         self.addCleanup(self._restore)
 
     def _restore(self):
         dream._DREAM_LOADED_TS = self._ts
         os.environ.pop("ASTRA_SLEEP_ON_URGE", None)
+        if self._app_real is not None:
+            sys.modules["app"] = self._app_real
+        else:
+            sys.modules.pop("app", None)
 
     def test_a_first_ask_does_not_sleep(self):
         f = _fake()

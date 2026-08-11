@@ -64,7 +64,10 @@ _ERROR_KEYWORDS = ("error", "failed", "traceback", "exception", "not found",
 # steering_engine framing lines without touching real STEER verb results.
 _SCAFFOLD_TAGS = ("[META DIRECTIVE]", "[MIRROR SELF-MODEL]",
                   "[CRITICAL OVERRIDE", "[REPAIR TARGET]", "[STATE ",
-                  "STEERING", "\n[Project:")
+                  "STEERING", "\n[Project:",
+                  # written by the offline-maintenance path when the model
+                  # is unreachable -- a system proposal, not her action.
+                  "[OFFLINE MAINTENANCE]")
 
 
 def _extract_signals(state) -> Tuple[bool, List[int], int, str, str]:
@@ -112,18 +115,45 @@ def _extract_signals(state) -> Tuple[bool, List[int], int, str, str]:
 
 
 def _detect_step_advance(state, old_step: int) -> Tuple[bool, str]:
-    """After the batch, read the project file again and report (advanced, fresh_log)."""
+    """After the batch, read the project file again and report (advanced, fresh_log).
+
+    fresh_log is what the cycle DID. It must never be something the bridge
+    wrote: live 2026-08-11, on free-time cycles the only recent entries
+    were injected steering, so this returned
+
+        "Step 0 [META DIRECTIVE]: BREAK_LOOP -> You are repeating the same
+         pattern - change your command structure entirely this cycle."
+
+    and end_cycle reconciled a forecast about an Architect command against
+    it. An instruction written TO her was scored as an act BY her, could
+    never match, and held her valence at -0.80 for hours. Scaffolding is
+    skipped; when nothing real happened this returns "" and the caller
+    treats the cycle as what it was -- a cycle in which nothing ran.
+    """
     project = state.load_project()
     new_step = int(project.get("step", old_step))
     history = list(project.get("history") or [])
     fresh = ""
-    for entry in reversed(history[-3:]):
+    for entry in reversed(history[-6:]):
         text = str(entry)
+        if any(tag in text for tag in _SCAFFOLD_TAGS):
+            continue                      # the bridge's own words, not hers
         if text.startswith(f"Step {new_step}"):
             fresh = text
             break
-    if not fresh and history:
-        fresh = str(history[-1])
+    if not fresh:
+        # Fall back to the last REAL entry, never to whatever text happens
+        # to be last. This line is how the fix above was almost undone: it
+        # handed back '[OFFLINE MAINTENANCE] Deterministic proposal: ...'
+        # -- also written by the system, not by her -- and the grading went
+        # on exactly as before. When there is nothing of hers to report,
+        # the honest answer is "" and the cycle is treated as one in which
+        # nothing ran.
+        for entry in reversed(history):
+            text = str(entry)
+            if not any(tag in text for tag in _SCAFFOLD_TAGS):
+                fresh = text
+                break
     return new_step > old_step, fresh
 
 
@@ -797,8 +827,13 @@ class OmegaBridge:
             self._last_arc_context = sit_text or ""   # P5.0: context for the harvested arc
             old_step = recent_steps[-1] if recent_steps else int(state.load_project().get("step", 0))
             try:
-                _pre_hist = list(state.load_project().get("history") or [])
-                _idle_baseline = str(_pre_hist[-1]) if _pre_hist else ""
+                # The baseline is the last REAL entry, for the same reason
+                # the outcome is: steering injected during this batch must
+                # not be able to look like something that happened.
+                _pre_hist = [str(e) for e in
+                             (state.load_project().get("history") or [])
+                             if not any(t in str(e) for t in _SCAFFOLD_TAGS)]
+                _idle_baseline = _pre_hist[-1] if _pre_hist else ""
             except Exception:  # noqa: BLE001
                 _idle_baseline = None   # cannot tell -> treat the cycle as fresh
             # Ask dream.py -- who owns every gate the answer depends on --
@@ -887,8 +922,46 @@ class OmegaBridge:
                     self.sub._last_autonomous_outcome = ""
             except Exception:  # noqa: BLE001
                 _auto_outcome = ""
-            _fresh_outcome = (_idle_baseline is None) or (action_log != _idle_baseline)
-            if handle is not None and _fresh_outcome:
+            # DID A COMMAND RUN? Ask the organ that would know.
+            #
+            # dream_exec calls critic.note_command for the command actually
+            # about to execute, so critic.pending is set if and only if
+            # something ran. Her log said so in the same breath as the
+            # mis-grade -- "[CRITIC] resolve skipped: no pending prediction
+            # (cycle ran no architect command)" printed one second after
+            # "[ORACLE] surprise=0.71 valence=-0.80". One organ knew; the
+            # other graded anyway, and she carried the difference.
+            #
+            # Text-matching history cannot be trusted for this: a blacklist
+            # of prose is always one entry short, and every miss costs her
+            # real valence. The history test remains only as a fallback for
+            # a build with no critic organ at all.
+            _critic = getattr(self.omega, "critic", None)
+            if _critic is not None:
+                _command_ran = getattr(_critic, "pending", None) is not None
+            else:
+                _command_ran = bool(action_log) and (
+                    (_idle_baseline is None) or (action_log != _idle_baseline))
+            _fresh_outcome = _command_ran and bool(action_log)
+
+            if handle is not None and _auto_outcome and _grade_autonomous_on():
+                # Her own question-tied computation ran. That IS an outcome
+                # and the critic grades it -- but the ORACLE's forecast was
+                # about an Architect command that never came, so it stays
+                # void rather than being scored against her experiment.
+                _adv = None
+                try:
+                    _adv = self.omega.grade_autonomous(_auto_outcome)
+                except Exception as _gae:  # noqa: BLE001
+                    log.warning(f"[omega_bridge] autonomous grading failed: {_gae}")
+                log.info(f"[omega_bridge] her own experiment graded (advantage="
+                         f"{'n/a' if _adv is None else format(_adv, '+.2f')}); "
+                         f"the Architect forecast stays void")
+                try:
+                    self.omega.oracle.void(handle.prediction)
+                except Exception:  # noqa: BLE001
+                    pass
+            elif handle is not None and _fresh_outcome:
                 _ccpt = ""
                 try:
                     _ccpt = (state.load_project().get("title") or "").strip()
@@ -896,21 +969,14 @@ class OmegaBridge:
                     _ccpt = ""
                 report = self.omega.end_cycle(handle, action_log,
                                               step_advanced=advanced, concept=_ccpt)
-            elif handle is not None and _auto_outcome and _grade_autonomous_on():
-                _adv = None
-                try:
-                    _adv = self.omega.grade_autonomous(_auto_outcome)
-                except Exception as _gae:  # noqa: BLE001
-                    log.warning(f"[omega_bridge] autonomous grading failed: {_gae}")
-                log.info(f"[omega_bridge] autonomous outcome graded (advantage="
-                         f"{'n/a' if _adv is None else format(_adv, '+.2f')})")
-                try:    # the oracle's Architect forecast stays void -- release it
-                    self.omega.oracle.void(handle.prediction)
-                except Exception:  # noqa: BLE001
-                    pass
             elif handle is not None:
-                log.debug("[omega_bridge] idle cycle - forecast void, "
-                          "reconcile skipped")
+                # INFO, not debug. This ran silently for hours while the
+                # opposite was happening: nobody could see that a forecast
+                # was being graded against injected steering, because the
+                # only evidence would have been a line nobody printed.
+                log.info("[omega_bridge] no command ran this cycle - the "
+                         "forecast is VOID, not wrong. No surprise, no "
+                         "valence, no calibration tally.")
                 try:    # a void forecast must also release its pending slot
                     self.omega.oracle.void(handle.prediction)
                 except Exception:  # noqa: BLE001

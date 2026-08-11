@@ -936,7 +936,7 @@
     "subject": "When I finally move, what specific, measurable change in tension—in my joints or core—will be the absolute first physical signal that confirms the intention has passed from a thought into an irreversi",
     "first_seen": 1786394640.749,
     "last_touched": 1786404839.039,
-    "last_moved": 1786406004.937,
+    "last_moved": 1786407919.165,
     "touches": 14,
     "tags": [
       "absolute",
@@ -954,31 +954,6 @@
     ],
     "movements": [
       {
-        "kind": "connection",
-        "detail": "new thread #given",
-        "ts": 1786404839.039
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #happen",
-        "ts": 1786404839.039
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #internal",
-        "ts": 1786404839.039
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1786404997.769
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1786406002.534
-      },
-      {
         "kind": "acted",
         "detail": "the urge stayed, but what it feels like changed: braced -> restless",
         "ts": 1786406003.347
@@ -992,6 +967,31 @@
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
         "ts": 1786406004.937
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1786406634.134
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1786407916.788
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge stayed, but what it feels like changed: braced -> restless",
+        "ts": 1786407917.637
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge to move is gone after moving",
+        "ts": 1786407918.41
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge to move is gone after moving",
+        "ts": 1786407919.165
       }
     ],
     "state": "resolving",

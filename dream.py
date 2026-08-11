@@ -2885,6 +2885,12 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     log.info(f"[CURIOSITY] She thinks: {thoughts[:200]}")
             except Exception as _te:  # noqa: BLE001
                 log.warning(f"[CURIOSITY] reflection suppressed: {_te}")
+            # The console shows [:200] of these; the record keeps them
+            # whole, next to the answer they belong to.
+            try:
+                _bc.note_reading(qid, reads=read, thinks=thoughts)
+            except Exception as _nre:  # noqa: BLE001
+                log.debug(f"[CURIOSITY] reading not recorded: {_nre}")
         else:
             read = ""
 

@@ -678,32 +678,58 @@ async function mountVessel(canvas, hud) {
   const _attnRay = new THREE.Raycaster();
   const _attnFloor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-  canvas.addEventListener("pointermove", (e) => {
-    const now = performance.now();
-    if (_lastPtr) {
-      const dt = Math.max(1, now - _lastPtr.t) / 1000;
-      const d = Math.hypot(e.clientX - _lastPtr.x, e.clientY - _lastPtr.y) / rectSize();
-      pointerSpeed = pointerSpeed * 0.8 + Math.min(2, d / dt) * 0.2;
-    }
-    _lastPtr = { x: e.clientX, y: e.clientY, t: now };
+  /* The hit-test is deliberately NOT in the event handler. pointermove
+   * fires at mouse-report rate (125-500 Hz), and since three r151 a
+   * raycast against a SkinnedMesh re-transforms every vertex by its
+   * bones PER CALL -- so sweeping the cursor across her ran hundreds of
+   * full-body vertex passes a second on the main thread. That was the
+   * stutter (Jasper, 2026-08-11: "keep the interaction but lose the
+   * stutter"). The handler now only records where the pointer IS
+   * (cheap), and one rAF-coalesced test per rendered frame does the
+   * looking -- attention only ever cares about the current position, so
+   * nothing behavioral is lost. */
+  let _ptrPending = null;      // latest pointer position, awaiting one test
+  const _ptrVec2 = new THREE.Vector2();
+  const _boundsCenter = new THREE.Vector3();
+  const _boundsSphere = new THREE.Sphere(_boundsCenter, 1.3);
 
-    const rect = canvas.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    _attnRay.setFromCamera(new THREE.Vector2(nx, ny), camera);
+  // Consumed by tick(), NOT by a self-scheduled rAF: the render loop is the
+  // one clock this file already trusts (visible pages drive it with rAF, the
+  // lab drives it by hand), so the hit-test inherits whichever is running
+  // instead of stalling when the page is not compositing.
+  function _hitTestPointer() {
+    const p = _ptrPending;
+    if (!p) return;
+    _ptrPending = null;
+    _ptrVec2.set(p.nx, p.ny);
+    _attnRay.setFromCamera(_ptrVec2, camera);
     let zone = null;
     let world = null;
     let onFloor = false;
     if (vrmDriver && vrmDriver.vrm) {
-      const hits = _attnRay.intersectObject(vrmDriver.vrm.scene, true);
-      if (hits.length) {
-        world = hits[0].point.clone();
-        zone = zoneFromPoint(vrmDriver.bones, world, _zoneScratch);
+      // Cheap gate before the expensive look: a sphere around her body.
+      // Misses (most of the canvas, most of the time) never pay for the
+      // skinned-mesh raycast at all; near her, precision is unchanged.
+      let near = true;
+      try {
+        const hips = vrmDriver.bones && vrmDriver.bones.hips;
+        if (hips) {
+          hips.getWorldPosition(_boundsCenter);
+          _boundsSphere.center = _boundsCenter;
+          near = _attnRay.ray.intersectsSphere(_boundsSphere);
+        }
+      } catch (_) { near = true; /* no hips yet: test the mesh honestly */ }
+      if (near) {
+        const hits = _attnRay.intersectObject(vrmDriver.vrm.scene, true);
+        if (hits.length) {
+          world = hits[0].point.clone();
+          zone = zoneFromPoint(vrmDriver.bones, world, _zoneScratch);
+        }
       }
     }
     if (!world) {
-      const p = new THREE.Vector3();
-      if (_attnRay.ray.intersectPlane(_attnFloor, p)) { world = p; onFloor = true; }
+      const fp = new THREE.Vector3();
+      if (_attnRay.ray.intersectPlane(_attnFloor, fp)) { world = fp; onFloor = true; }
     }
     _ptrSample = {
       target: zoneToTarget(zone, onFloor, true),
@@ -716,8 +742,25 @@ async function mountVessel(canvas, hud) {
       if (zone && world) vrmDriver.pointerCollider.set(world.x, world.y, world.z);
       else vrmDriver.pointerCollider.hide();
     }
+  }
+
+  canvas.addEventListener("pointermove", (e) => {
+    const now = performance.now();
+    if (_lastPtr) {
+      const dt = Math.max(1, now - _lastPtr.t) / 1000;
+      const d = Math.hypot(e.clientX - _lastPtr.x, e.clientY - _lastPtr.y) / rectSize();
+      pointerSpeed = pointerSpeed * 0.8 + Math.min(2, d / dt) * 0.2;
+    }
+    _lastPtr = { x: e.clientX, y: e.clientY, t: now };
+
+    const rect = canvas.getBoundingClientRect();
+    _ptrPending = {
+      nx: ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      ny: -((e.clientY - rect.top) / rect.height) * 2 + 1,
+    };
   });
   canvas.addEventListener("pointerleave", () => {
+    _ptrPending = null;   // a queued test must not resurrect a cursor that left
     _ptrSample = { target: "away", zone: null, world: null, overVessel: false, motion: 0 };
     if (vrmDriver && vrmDriver.pointerCollider) vrmDriver.pointerCollider.hide();
   });
@@ -1189,6 +1232,12 @@ async function mountVessel(canvas, hud) {
       _outlinesTamed = true;
       try { tameHairOutlines(vrmDriver.vrm.scene); } catch (_) { /* non-fatal */ }
     }
+    // At most ONE pointer hit-test per simulated frame (the pointermove
+    // handler only records positions; the expensive skinned-mesh raycast
+    // lives here). In step(), not tick(), by this file's own convention:
+    // step runs under BOTH clocks (rAF live, lab.step driven), so pointer
+    // attention stays real -- and testable -- under simulated time.
+    _hitTestPointer();
     /* Appetites advance with the body's own clock.
      *
      * Deliberately here and not in tick(): tick uses wall-clock dt and skips

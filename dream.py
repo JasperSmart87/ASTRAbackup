@@ -330,7 +330,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
     # 2026-08-10 23:04, she wanted sound and got handsHips, and reported
     # (correctly) that the urge was unchanged.
     _URGE_MOVES = {
-        "shift":  ["handsHips", "lookLeft", "lookRight", "curious", "walk"],
+        "shift":  ["handsHips", "lookLeft", "lookRight", "curious"],
         "reach":  ["reach", "offer", "point"],
         "seek":   ["wave", "nod", "curious"],     # to be looked at
         "settle": ["rest", "sit", "listen"],

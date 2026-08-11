@@ -607,13 +607,14 @@ async function mountVessel(canvas, hud) {
     const rect = canvas.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
-    const hits = ray.intersectObject(vrmDriver.vrm.scene, true);
-    if (!hits.length) return;
+    // Proxy colliders, same as hover: a pat click used to raycast the full
+    // skinned mesh, which is why patting her hitched even after the hover
+    // path was tamed. The zone comes from zoneFromPoint either way.
+    const hit = castPointer(nx, ny);
+    if (!hit || !hit.zone) return;
     // Force from how fast the pointer was moving: a stroke is not a jab.
     const force = clamp01(0.25 + pointerSpeed * 0.5);
-    const r = touchZone(zoneFromPoint(vrmDriver.bones, hits[0].point, _zoneScratch), force);
+    const r = touchZone(hit.zone, force);
     // The reaction descriptor was computed and thrown away; a touch now
     // confirms what registered instead of leaving him guessing.
     if (r && r.zone) {
@@ -638,10 +639,7 @@ async function mountVessel(canvas, hud) {
     const rect = canvas.getBoundingClientRect();
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
-    const hits = ray.intersectObject(vrmDriver.vrm.scene, true);
-    if (hits.length) _dragging = "armed";
+    if (castPointer(nx, ny)) _dragging = "armed";   // proxy colliders, not the mesh
   });
   canvas.addEventListener("pointermove", () => {
     // Only once it actually travels. Otherwise every touch reads as a drag.
@@ -693,40 +691,66 @@ async function mountVessel(canvas, hud) {
   const _boundsCenter = new THREE.Vector3();
   const _boundsSphere = new THREE.Sphere(_boundsCenter, 1.3);
 
-  // Consumed by tick(), NOT by a self-scheduled rAF: the render loop is the
-  // one clock this file already trusts (visible pages drive it with rAF, the
-  // lab drives it by hand), so the hit-test inherits whichever is running
+  /* Invisible proxy colliders bound to her bones. The zone of a touch is
+   * decided by zoneFromPoint -- nearest-bone classification -- never by
+   * the exact mesh surface point, so intersecting these spheres yields
+   * the same zones while the SkinnedMesh (whose raycast re-transforms
+   * every vertex per call since three r151) is never touched by pointer
+   * code at all. This is what removed the hitch during head pats: every
+   * pat click used to pay a full-body vertex pass. */
+  const _PROXY_BONES = [
+    ["head", 0.15], ["neck", 0.09], ["chest", 0.17], ["spine", 0.16], ["hips", 0.17],
+    ["leftArm", 0.09], ["leftForeArm", 0.08], ["leftHand", 0.08],
+    ["rightArm", 0.09], ["rightForeArm", 0.08], ["rightHand", 0.08],
+    ["leftUpLeg", 0.12], ["leftLeg", 0.09], ["leftFoot", 0.08],
+    ["rightUpLeg", 0.12], ["rightLeg", 0.09], ["rightFoot", 0.08],
+  ];
+  const _proxySphere = new THREE.Sphere(new THREE.Vector3(), 0.1);
+  const _proxyHit = new THREE.Vector3();
+  const _proxyBest = new THREE.Vector3();
+
+  /** Where a pointer ray meets HER: {world, zone} or null. Always primes
+   *  _attnRay, so a null still leaves the ray ready for the floor test. */
+  function castPointer(nx, ny) {
+    _ptrVec2.set(nx, ny);
+    _attnRay.setFromCamera(_ptrVec2, camera);
+    if (!vrmDriver || !vrmDriver.vrm || !vrmDriver.bones) return null;
+    const hips = vrmDriver.bones.hips;
+    if (hips) {
+      // whole-body gate first: far misses cost one sphere test, total
+      hips.getWorldPosition(_boundsCenter);
+      _boundsSphere.center = _boundsCenter;
+      if (!_attnRay.ray.intersectsSphere(_boundsSphere)) return null;
+    }
+    let bestD = Infinity;
+    for (let i = 0; i < _PROXY_BONES.length; i++) {
+      const b = vrmDriver.bones[_PROXY_BONES[i][0]];
+      if (!b) continue;
+      b.getWorldPosition(_proxySphere.center);
+      _proxySphere.radius = _PROXY_BONES[i][1];
+      if (_attnRay.ray.intersectSphere(_proxySphere, _proxyHit)) {
+        const d = _proxyHit.distanceToSquared(_attnRay.ray.origin);
+        if (d < bestD) { bestD = d; _proxyBest.copy(_proxyHit); }
+      }
+    }
+    if (bestD === Infinity) return null;
+    const world = _proxyBest.clone();
+    return { world, zone: zoneFromPoint(vrmDriver.bones, world, _zoneScratch) };
+  }
+
+  // Consumed by step(), NOT by a self-scheduled rAF: the simulation step is
+  // the one clock this file already trusts (visible pages drive it with rAF,
+  // the lab drives it by hand), so the hit-test inherits whichever is running
   // instead of stalling when the page is not compositing.
   function _hitTestPointer() {
     const p = _ptrPending;
     if (!p) return;
     _ptrPending = null;
-    _ptrVec2.set(p.nx, p.ny);
-    _attnRay.setFromCamera(_ptrVec2, camera);
     let zone = null;
     let world = null;
     let onFloor = false;
-    if (vrmDriver && vrmDriver.vrm) {
-      // Cheap gate before the expensive look: a sphere around her body.
-      // Misses (most of the canvas, most of the time) never pay for the
-      // skinned-mesh raycast at all; near her, precision is unchanged.
-      let near = true;
-      try {
-        const hips = vrmDriver.bones && vrmDriver.bones.hips;
-        if (hips) {
-          hips.getWorldPosition(_boundsCenter);
-          _boundsSphere.center = _boundsCenter;
-          near = _attnRay.ray.intersectsSphere(_boundsSphere);
-        }
-      } catch (_) { near = true; /* no hips yet: test the mesh honestly */ }
-      if (near) {
-        const hits = _attnRay.intersectObject(vrmDriver.vrm.scene, true);
-        if (hits.length) {
-          world = hits[0].point.clone();
-          zone = zoneFromPoint(vrmDriver.bones, world, _zoneScratch);
-        }
-      }
-    }
+    const hit = castPointer(p.nx, p.ny);
+    if (hit) { world = hit.world; zone = hit.zone; }
     if (!world) {
       const fp = new THREE.Vector3();
       if (_attnRay.ray.intersectPlane(_attnFloor, fp)) { world = fp; onFloor = true; }

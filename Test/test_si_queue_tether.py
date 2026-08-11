@@ -120,6 +120,11 @@ class TheTwoTethersAgree(unittest.TestCase):
         i_q = src.index("def _si_from_queue")
         i_q_end = src.index("def _si_from_patterns")
         self.assertIn("_si_queue_yields_to_her_time", src[i_q:i_q_end])
+        # Discovery yields too (live 2026-08-11: with the queue gated, the
+        # patterns leg claimed her whole free night instead).
+        i_p = src.index("def _si_from_patterns")
+        i_p_end = src.index("def _si_from_inflight_snapshot")
+        self.assertIn("_si_queue_yields_to_her_time", src[i_p:i_p_end])
         i_a = src.index("def _active_self_improve")
         self.assertNotIn("_si_queue_yields_to_her_time", src[i_a:i_a + 4000])
         i_s = src.index("def _si_from_inflight_snapshot")

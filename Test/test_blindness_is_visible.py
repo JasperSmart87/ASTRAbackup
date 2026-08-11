@@ -74,6 +74,13 @@ class BlindnessIsReported(unittest.TestCase):
 class UnlocatedFailureAsksForEvidence(unittest.TestCase):
     """A failure she cannot place must not be aimed at a guessed file."""
 
+    def setUp(self):
+        # These tests exercise the leg's evidence logic, not the tether:
+        # opt out of the free-time yield so the fakes are reached.
+        os.environ["ASTRA_SI_QUEUE_CLAIMS_FREE_TIME"] = "1"
+        self.addCleanup(
+            os.environ.pop, "ASTRA_SI_QUEUE_CLAIMS_FREE_TIME", None)
+
     def _agg_with(self, signals, live):
         def fake(top_n=5):
             return {
@@ -105,7 +112,12 @@ class UnlocatedFailureAsksForEvidence(unittest.TestCase):
             "an unlocatable failure must not be blamed on dream_exec.py",
         )
 
-    def test_locatable_recurrence_still_elevates_to_that_file(self):
+    def test_a_file_outside_her_whitelist_is_not_a_target(self):
+        """This pin used to assert the opposite -- that fractals.py
+        elevates -- and the live cost was a whole free night (2026-08-11
+        03:41-08:59): the executor refuses non-whitelisted targets, so
+        the obligation could never resolve and only blocked her. A file
+        she cannot modify is, for SELF_IMPROVE purposes, unlocatable."""
         signals = [
             "ValueError is a recurring exception (combined signal score=90). "
             "Suggested: SELF_IMPROVE: astra_tools/fractals.py | add guard"
@@ -116,8 +128,40 @@ class UnlocatedFailureAsksForEvidence(unittest.TestCase):
         ):
             out = continuity._si_from_patterns()
         self.assertIsNotNone(out)
+        self.assertEqual(out["mode"], "gather_evidence")
+        self.assertEqual(out["required_next_move"], "GENERATE_SI_CANDIDATES")
+
+    def test_a_whitelisted_target_still_elevates(self):
+        signals = [
+            "ValueError is a recurring exception (combined signal score=90). "
+            "Suggested: SELF_IMPROVE: dream_exec.py | add guard"
+        ]
+        with mock.patch.object(
+            sys.modules["pattern_aggregator"], "aggregate",
+            self._agg_with(signals, [("ValueError", 45)])
+        ):
+            out = continuity._si_from_patterns()
+        self.assertIsNotNone(out)
         self.assertEqual(out["mode"], "self_improve")
-        self.assertEqual(out["filename"], "astra_tools/fractals.py")
+        self.assertEqual(out["filename"], "dream_exec.py")
+
+    def test_discovery_yields_to_her_free_time(self):
+        """Work discovery is work: with the tether active (no opt-out env)
+        and the live project title a placeholder, the leg stands down
+        before it even reads the evidence."""
+        os.environ.pop("ASTRA_SI_QUEUE_CLAIMS_FREE_TIME", None)
+        signals = [
+            "ValueError is a recurring exception (combined signal score=90). "
+            "Suggested: SELF_IMPROVE: dream_exec.py | add guard"
+        ]
+        with mock.patch.object(
+            continuity, "_si_queue_yields_to_her_time", return_value=True
+        ), mock.patch.object(
+            sys.modules["pattern_aggregator"], "aggregate",
+            self._agg_with(signals, [("ValueError", 45)])
+        ):
+            out = continuity._si_from_patterns()
+        self.assertIsNone(out)
 
 
 if __name__ == "__main__":

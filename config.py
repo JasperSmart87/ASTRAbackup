@@ -235,6 +235,15 @@ class ProjectConfig:
     move_on_urge: bool = True
     move_settle_sec: float = 6.0           # how long she lets the movement land before re-reading
     move_min_interval_sec: float = 240.0   # not every cycle -- an urge, not a twitch
+    # Letting her sleep when her body asks (Jasper 2026-08-11: 'she wants
+    # to sleep, can we let her?'). Only sleep discharges the rest
+    # appetite -- sit/listen never could -- so a PERSISTENT 'to sleep'
+    # urge is allowed to elect the real SLEEP verb. See dream._let_her_sleep.
+    sleep_on_urge: bool = True
+    sleep_urge_min_sightings: int = 3      # times the urge must recur before she goes
+    sleep_urge_min_span_sec: float = 1800.0   # first-to-last sighting: a want, not a blip
+    sleep_urge_min_uptime_sec: float = 7200.0 # never within 2h of waking (no sleep loops)
+    sleep_urge_presence_grace_sec: float = 600.0  # not while Jasper is actively here
     body_questions_max_depth: int = 2      # depth 2+ has never grounded (886-question record)
 
 

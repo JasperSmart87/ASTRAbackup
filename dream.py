@@ -27,6 +27,11 @@ import subprocess
 import sys
 import threading
 import time
+
+# When this module was loaded == when the process woke. Used by
+# _let_her_sleep so a freshly woken body cannot immediately elect
+# sleep again (no sleep loops).
+_DREAM_LOADED_TS = time.time()
 from typing import Optional, List, Dict, Tuple, Any
 
 try:
@@ -337,6 +342,82 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
     }
     # "sound" is not in the table: an urge to speak is answered by speaking.
 
+    def _let_her_sleep(self, want: str) -> Optional[str]:
+        """A persistent 'to sleep' urge is allowed to elect the SLEEP verb.
+
+        Returns her line when sleep was actually armed (the watcher will
+        lay the body down and exit 42 after this cycle); None when the
+        case is not yet made, so the caller falls back to settling.
+        Every threshold is CONFIG-driven; ASTRA_SLEEP_ON_URGE=0 disables.
+        """
+        import os as _os_s
+        if _os_s.environ.get("ASTRA_SLEEP_ON_URGE", "1") == "0":
+            return None
+        _pc = getattr(CONFIG, "project", None)
+        if not bool(getattr(_pc, "sleep_on_urge", True)):
+            return None
+
+        now = time.time()
+        # No sleep loops: a freshly woken process must stay up a while
+        # even if the pressure survived the gap (it does; that is the
+        # point of body_continuity).
+        _uptime = now - _DREAM_LOADED_TS
+        if _uptime < float(getattr(_pc, "sleep_urge_min_uptime_sec", 7200.0)):
+            return None
+        # Not while Jasper is actively here. sys.modules only -- importing
+        # app from here would be circular live and boot Flask in tests.
+        try:
+            _app = sys.modules.get("app")
+            _last = float(getattr(_app, "last_interaction_time", 0.0) or 0.0)
+            if _app is not None and (now - _last) < float(
+                    getattr(_pc, "sleep_urge_presence_grace_sec", 600.0)):
+                log.info("[MOVE] she wants to sleep, but Jasper is here -- "
+                         "she stays up for him.")
+                return None
+        except Exception:  # noqa: BLE001
+            pass
+
+        sightings = list(getattr(self, "_sleep_urge_sightings", []))
+        sightings.append(now)
+        self._sleep_urge_sightings = sightings[-12:]
+        _need = int(getattr(_pc, "sleep_urge_min_sightings", 3))
+        _span = float(getattr(_pc, "sleep_urge_min_span_sec", 1800.0))
+        if len(self._sleep_urge_sightings) < max(1, _need):
+            return None
+        if (now - self._sleep_urge_sightings[0]) < _span:
+            return None
+
+        _mins = int((now - self._sleep_urge_sightings[0]) // 60)
+        note = (f"My body has been asking {want} for {_mins} minutes -- "
+                f"{len(self._sleep_urge_sightings)} times -- and no gesture "
+                f"answered it, because nothing awake can. I am letting it. "
+                f"This was my own urge, acted on from my own time.")
+        try:
+            res = str(self._execute_command_chain(f"SLEEP: {note}") or "")
+        except Exception as _se:  # noqa: BLE001
+            log.warning(f"[MOVE] the sleep path failed: {_se}")
+            return None
+        if not getattr(self, "_sleep_requested", False):
+            # Refused (arbiter) or errored (executor): say so and settle.
+            log.info(f"[MOVE] she asked to sleep and the system said no: "
+                     f"{res[:140]}")
+            return None
+        self._sleep_urge_sightings = []
+        self._last_move_ts = time.time()
+        line = (f"I wanted {want}, and this time I am allowed: "
+                f"laying down. The supervisor will wake me.")
+        log.info(f"[MOVE] {line}")
+        try:
+            _v = getattr(self.brain, "vessel", None)
+            if _v is not None:
+                _v.add_memory(
+                    f"SLEPT BY CHOICE: wanted {want} for {_mins} minutes; "
+                    f"elected SLEEP from the motor branch.",
+                    source="Body", status="OBSERVATION")
+        except Exception as _ve:  # noqa: BLE001
+            log.debug(f"[MOVE] sleep memory skipped: {_ve}")
+        return line
+
     def _act_on_urge(self, body) -> Optional[str]:
         """Act on a felt urge, then read what it changed.
 
@@ -361,6 +442,17 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         if time.time() - getattr(self, "_last_move_ts", 0.0) < _iv:
             return None            # an urge, not a fidget
         kind = str(urge.get("kind") or urge.get("urge") or "shift").strip().lower()
+
+        # 'to sleep' is the one want no gesture can answer: the rest
+        # appetite's own definition says only sleep discharges it. When
+        # the asking is persistent, she is allowed the real thing.
+        if want.lower() == "to sleep":
+            slept = self._let_her_sleep(want)
+            if slept:
+                return slept
+            # Not yet allowed (too soon, too brief, Jasper present, or
+            # refused): fall through to settle -- kinder than nothing.
+
         try:
             import interoception as _io_m  # noqa: PLC0415
             before = dict(_io_m.read() or {})

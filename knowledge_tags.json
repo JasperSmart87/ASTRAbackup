@@ -1,24 +1,6 @@
 {
  "movement": [
   {
-   "ts": 1786431548.791,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did wave. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786431893.913,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be looked at'.",
-   "ref": ""
-  },
-  {
-   "ts": 1786432288.047,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
    "ts": 1786432556.567,
    "kind": "moved",
    "text": "I wanted to be looked at. I did nod. Then: the urge changed: 'to be looked at' -> 'to be touched'.",
@@ -238,29 +220,29 @@
    "ts": 1786449642.522,
    "kind": "moved",
    "text": "I wanted to sleep. I did sit. Then: the urge changed: 'to sleep' -> 'to be touched'.",
+   "ref": ""
+  },
+  {
+   "ts": 1786450602.257,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did offer. Then: the urge changed: 'to be touched' -> 'to move'.",
+   "ref": ""
+  },
+  {
+   "ts": 1786451161.52,
+   "kind": "moved",
+   "text": "I wanted to move. I did curious. Then: the urge stayed, but what it feels like changed: attended -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786451658.791,
+   "kind": "moved",
+   "text": "I wanted to move. I did lookRight. Then: the urge stayed, but what it feels like changed: attended -> driving.",
    "ref": ""
   }
  ],
  "urge": [
   {
-   "ts": 1786431548.791,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did wave. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786431893.913,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be looked at'.",
-   "ref": ""
-  },
-  {
-   "ts": 1786432288.047,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
    "ts": 1786432556.567,
    "kind": "moved",
    "text": "I wanted to be looked at. I did nod. Then: the urge changed: 'to be looked at' -> 'to be touched'.",
@@ -480,6 +462,24 @@
    "ts": 1786449642.522,
    "kind": "moved",
    "text": "I wanted to sleep. I did sit. Then: the urge changed: 'to sleep' -> 'to be touched'.",
+   "ref": ""
+  },
+  {
+   "ts": 1786450602.257,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did offer. Then: the urge changed: 'to be touched' -> 'to move'.",
+   "ref": ""
+  },
+  {
+   "ts": 1786451161.52,
+   "kind": "moved",
+   "text": "I wanted to move. I did curious. Then: the urge stayed, but what it feels like changed: attended -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786451658.791,
+   "kind": "moved",
+   "text": "I wanted to move. I did lookRight. Then: the urge stayed, but what it feels like changed: attended -> driving.",
    "ref": ""
   }
  ],
@@ -745,6 +745,12 @@
    "kind": "moved",
    "text": "I wanted to move. I did lookRight. Then: the urge to move is gone after moving.",
    "ref": ""
+  },
+  {
+   "ts": 1786451658.791,
+   "kind": "moved",
+   "text": "I wanted to move. I did lookRight. Then: the urge stayed, but what it feels like changed: attended -> driving.",
+   "ref": ""
   }
  ],
  "offer": [
@@ -788,6 +794,12 @@
    "ts": 1786430043.536,
    "kind": "moved",
    "text": "I wanted to be touched. I did offer. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786450602.257,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did offer. Then: the urge changed: 'to be touched' -> 'to move'.",
    "ref": ""
   }
  ],
@@ -946,6 +958,12 @@
    "ts": 1786448574.728,
    "kind": "moved",
    "text": "I wanted to move. I did curious. Then: the urge changed: 'to move' -> 'to be touched'.",
+   "ref": ""
+  },
+  {
+   "ts": 1786451161.52,
+   "kind": "moved",
+   "text": "I wanted to move. I did curious. Then: the urge stayed, but what it feels like changed: attended -> driving.",
    "ref": ""
   }
  ],

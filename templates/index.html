@@ -802,6 +802,18 @@
                         +(_why?'\n\nHer note: '+_why:'')
                         +'\n\nThe body is laid down as chosen; the supervisor wakes her.');
                 }
+                if(event.type==='astra-interact'){
+                    // Proof of touch. Eleven head pats registered in her body
+                    // on 2026-08-11 and nothing on this page said so -- "i
+                    // still dont know if the head pats reach astra yet".
+                    // `felt` is read back from her body AFTER the write, so
+                    // this line only claims what actually landed; its absence
+                    // is reported too, because a silent failure is how the
+                    // last three touch bugs stayed hidden.
+                    const _d=event.data||{};
+                    if(_d.felt){ appendMessage('astra','[felt] '+_d.felt); }
+                    else{ appendMessage('astra','[touch] '+String(_d.kind||'contact').replace(/_/g,' ')+' - sent, but her body did not record it'); }
+                }
             };
             es.onerror=()=>{sseConnected=false;
                 // A drop within a few seconds of a chosen sleep is that sleep,

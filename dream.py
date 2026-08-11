@@ -2860,7 +2860,32 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         # went ungraded and the critic pendings dangled for
                         # hours. The bracket clears this stash at PRE, so a
                         # stale outcome can never grade a later idle cycle.
-                        self._last_autonomous_outcome = computed
+                        # A REFUSAL is not her failure. Live 2026-08-11
+                        # 02:55: her own question-tied computation was
+                        # blocked ('[ARBITER] EXPERIMENT is not a legal move
+                        # this cycle', because an open SI task had claimed
+                        # the mode) and the critic then scored her -0.24 for
+                        # it. Her expected value for EXPERIMENT fell 0.32 ->
+                        # 0.24 across the night: she was learning "my
+                        # experiments fail" from a policy decision that was
+                        # never about her competence. The same shape as the
+                        # void forecast -- graded for something that did not
+                        # happen. A refused verb is void, not wrong.
+                        _refused = computed.lstrip().startswith(
+                            ("[ARBITER]", "BLOCKED:", "REFUSED"))
+                        if _refused:
+                            log.info("[CURIOSITY] her computation was refused "
+                                     "by the arbiter, not failed by her -- "
+                                     "not graded.")
+                            try:
+                                _c = getattr(getattr(self.brain, "omega", None),
+                                             "critic", None)
+                                if _c is not None and getattr(_c, "pending", None):
+                                    _c.pending = None      # nothing to grade
+                            except Exception as _vre:  # noqa: BLE001
+                                log.debug(f"[CURIOSITY] void skip: {_vre}")
+                        else:
+                            self._last_autonomous_outcome = computed
             except Exception as _cce:  # noqa: BLE001
                 log.warning(f"[CURIOSITY] computation suppressed: {_cce}")
 

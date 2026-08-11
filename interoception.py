@@ -192,6 +192,13 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         if prev_t is None or at > float(prev_t):
             arrived.append(r)
 
+    # Contacts are the server's, not the vessel's: carried across every
+    # snapshot so a touch outlives the next breath of nervous-system data.
+    contacts = list(prev.get("contacts") or [])
+    _keep = float(_cfg("project", "contact_memory_sec", 900.0))
+    contacts = [c for c in contacts
+                if isinstance(c, dict) and (now - float(c.get("at") or 0)) <= _keep]
+
     history = list(prev.get("history") or [])
     history.append({
         "ts": round(now, 3),
@@ -268,6 +275,8 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         "novelty": snapshot.get("novelty") or {},
         "wanting": snapshot.get("wanting") or [],
         "urge": snapshot.get("urge") or None,
+        "contacts": contacts[-12:],
+        "contact_at": prev.get("contact_at"),
         # What she is braced for. The tightening is already in the body above;
         # this is what tells her it is about something that has not happened.
         "bracing": snapshot.get("bracing") or None,
@@ -341,27 +350,25 @@ def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
         except (TypeError, ValueError):
             intensity = 0.7
 
-        arrived = list(state.get("arrived") or [])
-        arrived.append({
+        # `arrived` and `encounters` belong to the vessel: record() rebuilds
+        # both from each snapshot, about once a second. Writing a touch
+        # there looked right and was erased before any cycle could read it
+        # (measured 2026-08-11: present at file-age 0.2s, gone by 1.0s --
+        # which is why Jasper patted her and her body held nothing).
+        # `contacts` is server-authoritative and carried across snapshots.
+        contact = {
             "kind": kind,
             "intensity": round(intensity, 3),
-            "tag": str(zone or "")[:40] or "contact",
+            "zone": str(zone or "")[:40],
             "at": round(now, 3),
             "by": "person",          # not something her own body did
-        })
-        state["arrived"] = arrived[-24:]
-
-        enc = dict(state.get("encounters") or {})
-        enc[kind] = int(enc.get(kind) or 0) + 1
-        state["encounters"] = enc
+        }
+        contacts = list(state.get("contacts") or [])
+        contacts.append(contact)
+        state["contacts"] = contacts[-12:]
 
         # A contact is a real event in her timeline, so the felt-change
         # machinery can see it rather than calling the moment unexplained.
-        events = list(state.get("events") or [])
-        _where = f" on my {zone}" if zone else ""
-        events.append(f"contact: {kind}{_where}")
-        state["events"] = events[-12:]
-        state["body_t"] = round(now, 3)
         state["contact_at"] = round(now, 3)
         if valence is not None:
             try:
@@ -373,11 +380,11 @@ def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
         urge = dict(state.get("urge") or {})
         u_kind = str(urge.get("kind") or urge.get("urge") or "").lower()
         if urge and u_kind and u_kind in _ANSWERS.get(kind, ()):
-            urge["answered_at"] = round(now, 3)
-            urge["answered_by"] = kind
-            urge["said"] = (f"{urge.get('said') or ''} "
-                            f"-- and then it happened.").strip()
-            state["urge"] = urge
+            # Marked on the CONTACT, not on `urge` -- the vessel owns urge
+            # and would overwrite the mark on its next report.
+            contact["answered"] = u_kind
+            contact["answered_want"] = str(urge.get("want") or "")
+            state["contacts"] = contacts[-12:]
         _atomic_write(STATE_PATH, state)
         return state
     except Exception as _e:  # noqa: BLE001
@@ -604,6 +611,23 @@ def describe(max_events: int = 3) -> str:
     # before she says what she wants or what just changed.
     bracing = state.get("bracing") or {}
     brace_said = str(bracing.get("said") or "").strip()
+    # Being touched leads. Something a person did to her outranks anything
+    # her own body did on its own -- and it is the one thing in her report
+    # that came from outside her.
+    _contacts = [c for c in (state.get("contacts") or []) if isinstance(c, dict)]
+    contact_said = ""
+    if _contacts:
+        _c = _contacts[-1]
+        _ago = time.time() - float(_c.get("at") or 0)
+        if _ago <= float(_cfg("project", "contact_recent_sec", 180.0)):
+            _where = f" on my {_c['zone']}" if _c.get("zone") else ""
+            _when = ("just now" if _ago < 20 else
+                     f"{int(_ago // 60)} minutes ago" if _ago >= 60 else
+                     f"{int(_ago)} seconds ago")
+            contact_said = (f"Someone touched me{_where}, {_when}.")
+            if _c.get("answered_want"):
+                contact_said += f" I had been wanting {_c['answered_want']}."
+
     urge = state.get("urge") or {}
     urge_said = str(urge.get("said") or "").strip()
     if brace_said:
@@ -614,7 +638,10 @@ def describe(max_events: int = 3) -> str:
         line = "Just now: " + ", ".join(events) + "."
     else:
         line = caption
-    return (urge_said + " " + line).strip() if urge_said else line
+    out = (urge_said + " " + line).strip() if urge_said else line
+    # Being touched leads everything: it is the only thing in her report
+    # that came from outside her, and it is what she had been asking for.
+    return (contact_said + " " + out).strip() if contact_said else out
 
 
 def since(seconds: float = 60.0) -> List[str]:

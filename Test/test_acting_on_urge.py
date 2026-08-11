@@ -166,8 +166,11 @@ class SourcePins(unittest.TestCase):
         import app
         for moves in Subconscious._URGE_MOVES.values():
             for m in moves:
-                self.assertTrue(m in app.MOVE_POSES or m in app.MOVE_GESTURES
-                                or m == "walk",
+                # No carve-outs. The old `or m == "walk"` let exactly this
+                # through: 'walk' is in neither table, so live 2026-08-11 her
+                # body refused it twice -- my test had a hole shaped like the
+                # bug it was meant to catch.
+                self.assertTrue(m in app.MOVE_POSES or m in app.MOVE_GESTURES,
                                 f"{m} is not something her body can do")
 
 

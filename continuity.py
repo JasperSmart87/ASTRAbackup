@@ -586,13 +586,47 @@ def _count_unsatisfiable_repair_fails(later: List[str], filename: str) -> int:
 
 
 
+def _si_queue_yields_to_her_time(root: str) -> bool:
+    """Her free time is not the queue's. Mirror of dream.py's tether.
+
+    Live 2026-08-11 02:55: [TETHER] released the cycle ('her time is her
+    own') while _si_from_queue elevated mode=self_improve from an open
+    queue task, and the arbiter blocked her question-tied EXPERIMENT.
+    Free-time cycles run no architect command, so a queue claim there
+    can never resolve -- it only costs her. The queue waits for a work
+    session; CODE_BUG and in-flight-snapshot claims are unaffected.
+
+    Positive evidence only: gate fires when <root>/project.json (the
+    same file dream.py's tether reads) exists, parses, and carries a
+    placeholder title. Missing/unreadable -> old behavior, which also
+    leaves hermetic test workspaces untouched.
+    ASTRA_SI_QUEUE_CLAIMS_FREE_TIME=1 restores the old claim.
+    """
+    if os.environ.get("ASTRA_SI_QUEUE_CLAIMS_FREE_TIME", "0") == "1":
+        return False
+    pp = os.path.join(root, "project.json")
+    if not os.path.isfile(pp):
+        return False
+    try:
+        with open(pp, "r", encoding="utf-8") as fh:
+            title = str((json.load(fh) or {}).get("title") or "").strip()
+    except Exception:  # noqa: BLE001
+        return False
+    # dream.py's _placeholder_titles, verbatim -- the two tethers must agree.
+    return title in ("", "None", "none", "Unnamed_Project",
+                     "Untitled", "untitled")
+
+
 def _si_from_queue(workspace: str = "") -> Optional[Dict[str, Any]]:
     """Open apprentice SI queue head → hard self_improve obligation.
 
     Caps science thrash: when a pre-approved self-mod is waiting, continuity
     elevates it above gather_evidence / free-mode EXPERIMENT loops.
+    Yields to her free time -- see _si_queue_yields_to_her_time.
     """
     root = _project_root(workspace)
+    if _si_queue_yields_to_her_time(root):
+        return None
     path = os.path.join(root, "tools", "self_improve_queue.json")
     try:
         with open(path, "r", encoding="utf-8") as fh:

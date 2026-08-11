@@ -146,3 +146,9 @@ runs/workspace_import_*/
 notes_archive.zip
 requirements.zip
 adapters/
+
+# Orphaned atomic-write temps. A successful write renames these away;
+# one left behind means the process died mid-write -- expected debris
+# after the OOM kills of 2026-08-11, and never something to commit.
+*.tmp
+tmp*.tmp

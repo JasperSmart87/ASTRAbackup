@@ -423,6 +423,30 @@ def answer(qid: str, text: str, verdict: str = "unchecked") -> Optional[Dict[str
     return hit
 
 
+def note_reading(qid: str, reads: str = "", thinks: str = "") -> Optional[Dict[str, Any]]:
+    """Record what she read for a question and what she made of it, IN FULL.
+
+    These were composed whole and logged truncated ([:200]) -- the only
+    parts of her curiosity loop kept nowhere. The console may abbreviate;
+    the record does not.
+    """
+    if not (reads or thinks):
+        return None
+    questions = load()
+    hit = None
+    for q in questions:
+        if q.get("id") == qid:
+            if reads:
+                q["reads"] = str(reads)
+            if thinks:
+                q["thinks"] = str(thinks)
+            hit = q
+            break
+    if hit:
+        save(questions)
+    return hit
+
+
 def ask(text: str, body: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """Register a question SHE formed, rather than one picked off a shelf.
 

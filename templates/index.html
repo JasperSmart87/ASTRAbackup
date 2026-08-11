@@ -945,7 +945,11 @@
             }).catch(()=>{});
         }
         function loadQuestions(){
-            fetch('/api/curiosity?limit=20').then(r=>r.json()).then(data=>{
+            // The console truncates her at 160-200 chars mid-word; this tab is
+            // where the WHOLE loop lives -- question, full answer, what she
+            // read, what she made of it, verdict. The store always kept the
+            // full text; the terminal was just the wrong window to read it in.
+            fetch('/api/curiosity?limit=30').then(r=>r.json()).then(data=>{
                 const box=document.getElementById('questions-container');
                 if(!data.available){box.innerHTML='<div class="whisper-empty">Her questions are unavailable: '+escapeHtml(data.reason||'unknown')+'</div>';return;}
                 const qs=data.questions||[];
@@ -956,6 +960,8 @@
                     return '<div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;background:var(--bg-panel);">'
                         +'<div style="font-size:12px;color:var(--text-primary);">'+(q.depth?'&#8627; ':'')+escapeHtml(q.text||'')+'</div>'
                         +(q.answer?'<div style="font-size:11px;color:var(--text-secondary);margin-top:5px;">she answered: '+escapeHtml(q.answer)+'</div>':'')
+                        +(q.thinks?'<div style="font-size:11px;color:var(--text-secondary);margin-top:5px;border-left:2px solid var(--border);padding-left:8px;">what she made of what she read: '+escapeHtml(q.thinks)+'</div>':'')
+                        +(q.reads?'<div style="font-size:10px;color:var(--text-dim);margin-top:5px;">she read: '+escapeHtml(q.reads)+'</div>':'')
                         +'<div style="font-size:9.5px;margin-top:6px;color:var(--text-dim);letter-spacing:.05em;">'
                         +(q.verdict?'<span style="color:'+vcol(q.verdict)+';font-weight:700;text-transform:uppercase;">'+escapeHtml(q.verdict)+'</span> · ':'')
                         +(q.seed?escapeHtml(q.seed)+' · ':'')

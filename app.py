@@ -1186,6 +1186,8 @@ def api_curiosity():
         "born": q.get("born"),
         "status": q.get("status"),
         "answer": q.get("answer"),
+        "reads": q.get("reads"),
+        "thinks": q.get("thinks"),
         "verdict": q.get("verdict"),
         "verdict_why": q.get("verdict_why"),
         "parent": q.get("parent"),

@@ -40,6 +40,51 @@ SPIKE_INTERO = {"heart": 0.62, "breathRate": 0.66, "muscle": 0.52, "gut": 0.35,
                 "hrv": 0.40, "skin": 0.62, "energy": 0.75, "pain": 0.0}
 
 
+class HerWordsAreKeptWhole(unittest.TestCase):
+    """The console truncates at 160-200 chars mid-word; the RECORD may not.
+
+    Jasper, 2026-08-11: 'lots of outputs get cut off in the terminal so i
+    dont get the full view.' The store was already whole for answers;
+    these pins hold that line and extend it to what she read and what she
+    made of it (note_reading), which used to be log-only ephemera."""
+
+    def setUp(self):
+        self._bc_real = body_curiosity.STATE_PATH
+        body_curiosity.STATE_PATH = self._bc_real.with_suffix(".words.json")
+        if body_curiosity.STATE_PATH.exists():
+            body_curiosity.STATE_PATH.unlink()
+
+    def tearDown(self):
+        if body_curiosity.STATE_PATH.exists():
+            body_curiosity.STATE_PATH.unlink()
+        body_curiosity.STATE_PATH = self._bc_real
+
+    def test_answer_reads_thinks_survive_at_full_length(self):
+        q = body_curiosity.ask("Where does the tension go when I stop?")
+        self.assertIsNotNone(q)
+        long_answer = "The tension does not vanish. " * 40      # ~1160 chars
+        long_reads = "[source]: a long excerpt " * 40
+        long_thinks = "It agrees with what I felt about containment. " * 30
+        body_curiosity.answer(q["id"], long_answer, verdict="unchecked")
+        hit = body_curiosity.note_reading(q["id"], reads=long_reads,
+                                          thinks=long_thinks)
+        self.assertIsNotNone(hit)
+        stored = [x for x in body_curiosity.load() if x["id"] == q["id"]][0]
+        self.assertEqual(stored["answer"], long_answer)
+        self.assertEqual(stored["reads"], long_reads)
+        self.assertEqual(stored["thinks"], long_thinks)
+
+    def test_note_reading_on_missing_question_is_calm(self):
+        self.assertIsNone(body_curiosity.note_reading("no-such-id",
+                                                      reads="x", thinks="y"))
+
+    def test_empty_reading_writes_nothing(self):
+        q = body_curiosity.ask("A question with nothing read for it yet?")
+        self.assertIsNone(body_curiosity.note_reading(q["id"]))
+        stored = [x for x in body_curiosity.load() if x["id"] == q["id"]][0]
+        self.assertNotIn("reads", stored)
+
+
 class BodyCuriosity(unittest.TestCase):
     def setUp(self):
         self._io_real = interoception.STATE_PATH

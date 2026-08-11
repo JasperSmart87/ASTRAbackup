@@ -685,6 +685,16 @@ def _si_from_patterns(workspace: str = "") -> Optional[Dict[str, Any]]:
     here = os.path.dirname(os.path.abspath(__file__))
     tools = os.path.join(here, "tools")
 
+    # HER TIME IS HER OWN -- ALSO FROM DISCOVERY. Live 2026-08-11
+    # 03:41-08:59: with the queue leg gated, THIS leg claimed
+    # mode=self_improve through her whole free night from mined evidence.
+    # A discovered improvement is work, and work waits for a work
+    # session, exactly like the queue. Injury does not wait:
+    # _active_self_improve (CODE_BUG / live recurrence in history)
+    # carries no such gate.
+    if _si_queue_yields_to_her_time(here):
+        return None
+
     # HONOUR THE WORKSPACE WE WERE HANDED.
     #
     # pattern_aggregator resolves its evidence paths from its own install
@@ -741,7 +751,13 @@ def _si_from_patterns(workspace: str = "") -> Optional[Dict[str, Any]]:
         tgt = m.group(1).strip() if m else ""
         if not tgt or tgt in {"<whitelisted_file>", "whitelisted_file"}:
             return ""
-        if tgt not in _SI_WHITELIST_TARGETS and not tgt.endswith(".py"):
+        # WHITELIST MEMBERSHIP, not merely "a .py path". The old escape
+        # (`not tgt.endswith(".py")`) let astra_tools/fractals.py through,
+        # and the executor then refused every attempt ("outside her
+        # self-modification whitelist") -- the arbiter demanding a move
+        # the executor forbids, live 2026-08-11, all night. A file she
+        # cannot modify is, for SELF_IMPROVE purposes, unlocatable.
+        if tgt not in _SI_WHITELIST_TARGETS:
             return ""
         return tgt
 

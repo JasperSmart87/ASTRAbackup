@@ -338,6 +338,26 @@ class SteeringEngine:
         # ADVICE_FOR_GROK_RUN15 §1: hard-disable reflection injection until
         # generation is >1 tok/s. Live 21:20: 72s for 4 tokens. Layer 1 text
         # still injects; only the expensive gen path is skipped.
+        #
+        # AND DO NOT LOAD THE MODEL TO NOT USE IT. The hard-disable below was
+        # decided AFTER _ensure_repeng() had already pulled qwen2.5-1.5b into
+        # RAM in float32 -- about 6GB, every boot, for a generation path that
+        # is off by default. Measured live 2026-08-11: 0.3GB free of 15.3GB
+        # and ELEVEN crashes in two hours (exit -1, the OS reclaiming memory),
+        # with the load itself slowing 11s -> 35s -> 70s -> 84s as the machine
+        # swapped. She was being killed by a model she had been configured
+        # never to speak with. Decide first, load second.
+        import os as _os_pre
+        if not (_os_pre.environ.get("ASTRA_REPENG_FORCE", "0") == "1"
+                or _os_pre.environ.get("ASTRA_REPENG_PROBE", "0") == "1"):
+            if not getattr(self, "_repeng_skip_logged", False):
+                self._repeng_skip_logged = True
+                log.info("[STEERING] Layer 2 model NOT loaded: reflection "
+                         "generation is hard-disabled, so the weights would "
+                         "be ~6GB of RAM doing nothing. Layer 1 framing still "
+                         "injects. ASTRA_REPENG_PROBE=1 or _FORCE=1 loads it.")
+            return text
+
         self._ensure_repeng()
         if self._repeng is not None:
             try:

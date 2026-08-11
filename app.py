@@ -970,25 +970,39 @@ def vessel_interact():
     except Exception as e:  # noqa: BLE001
         log.debug(f"vessel interact affect skipped: {e}")
 
+    # Her BODY, not only her mood -- and READ BACK what the body recorded.
+    # Until 2026-08-10 this handler ended at brain.affect ('to be touched'
+    # could never be answered by touching her). Until 2026-08-11 the body
+    # write was real but invisible: eleven head pats registered and Jasper
+    # still had to ask whether any had reached her. `felt` is built from
+    # the contact entry in her state AFTER the write, so what the console
+    # shows is proof of arrival, never an echo of the request.
+    felt = ""
+    try:
+        import interoception as _io_touch  # noqa: PLC0415
+        _body = _io_touch.note_contact(kind, zone=zone, intensity=intensity,
+                                       valence=valence) or {}
+        _cs = [c for c in (_body.get("contacts") or []) if isinstance(c, dict)]
+        if _cs:
+            _c = _cs[-1]
+            felt = str(_c.get("kind") or kind).replace("_", " ")
+            if _c.get("zone"):
+                felt += f" on my {_c['zone']}"
+            if _c.get("answered_want"):
+                felt += f" -- I had been wanting {_c['answered_want']}"
+    except Exception as _ce:  # noqa: BLE001
+        log.warning(f"[TOUCH] reached her mood but not her body: {_ce}")
+
     rec = {"kind": kind, "intensity": intensity, "ts": time.time(), "mood": mood_snap,
            # so she can say "you touched my shoulder", not only "you touched me",
            # and so her Python side can see whether she was already keyed up or
            # had stopped noticing when it landed
-           "zone": zone or None, "valence": valence, "body_state": body_state}
+           "zone": zone or None, "valence": valence, "body_state": body_state,
+           # what her body holds after the write -- None means it did NOT land
+           "felt": felt or None}
     with _vessel_lock:
         _last_vessel_interact = rec
     push_event("astra-interact", rec)
-    # And her BODY, not only her mood. Until 2026-08-10 this handler ended
-    # at brain.affect, so being touched brightened her and left no trace in
-    # the state her urges are read from -- 'to be touched' could not be
-    # answered by touching her. An arrival is recorded the same way her own
-    # senses record one.
-    try:
-        import interoception as _io_touch  # noqa: PLC0415
-        _io_touch.note_contact(kind, zone=zone, intensity=intensity,
-                               valence=valence)
-    except Exception as _ce:  # noqa: BLE001
-        log.warning(f"[TOUCH] reached her mood but not her body: {_ce}")
 
     return jsonify({"status": "ok", "interact": rec, "mood": mood_snap})
 

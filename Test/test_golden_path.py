@@ -360,6 +360,34 @@ class GoldenRig:
         self.monkeypatch.setenv("ASTRA_ACTOR_COUPLING", "0")
         self.monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
 
+        # CRASH-PROOF RESTORE. atexit + try/finally cannot survive a hard
+        # kill (the 2026-08-11 OOM kills were SIGKILL-class), and a run
+        # that dies between setup and teardown leaves the LIVE repo
+        # holding this test's scratch state -- that is precisely how the
+        # 2026-08-05 incident erased a self-modification she had actually
+        # completed, damage which then persisted for six days because
+        # every later run backed up (and faithfully restored) the damage.
+        # So: any backup dir left on disk is a previous run's dying
+        # breath. Restore it FIRST -- those bytes are the live state that
+        # run took -- then take our own backups and write them to disk
+        # before the first mutation.
+        _bdir = ROOT / "tools" / ".golden_live_backup"
+        _manifest = _bdir / "manifest.json"
+        if _manifest.exists():
+            try:
+                _m = json.loads(_manifest.read_text(encoding="utf-8"))
+                for _key, _rel in _m.items():
+                    _src, _dst = _bdir / _key, ROOT / _rel
+                    if _src.exists():
+                        _dst.parent.mkdir(parents=True, exist_ok=True)
+                        _dst.write_bytes(_src.read_bytes())
+                    elif _dst.exists():
+                        _dst.unlink()   # did not exist before that run
+                print("[golden] healed live state from a previous run's "
+                      "backup (that run died before teardown)")
+            except Exception as _he:  # noqa: BLE001
+                print(f"[golden] heal skipped: {_he}")
+
         # Backup live state files we may touch
         for path in LIVE_STATE:
             self.live_mtimes[path] = path.stat().st_mtime if path.exists() else None
@@ -367,6 +395,24 @@ class GoldenRig:
                 self.backups[path] = path.read_bytes()
             else:
                 self.backups[path] = None
+
+        # The same backups, durable. Written BEFORE the first mutation so
+        # there is no instant at which the live state is altered and only
+        # a dying process knows what it was.
+        try:
+            import shutil as _sh
+            if _bdir.exists():
+                _sh.rmtree(_bdir)
+            _bdir.mkdir(parents=True, exist_ok=True)
+            _m = {}
+            for _i, (_bp, _data) in enumerate(self.backups.items()):
+                _key = f"f{_i}_{_bp.name}"
+                _m[_key] = _bp.relative_to(ROOT).as_posix()
+                if _data is not None:
+                    (_bdir / _key).write_bytes(_data)
+            _manifest.write_text(json.dumps(_m, indent=2), encoding="utf-8")
+        except Exception as _be:  # noqa: BLE001
+            print(f"[golden] disk backup failed (teardown still restores): {_be}")
 
         # Prepare SI target at level 0 (restore in teardown)
         if SI_TARGET.exists():
@@ -481,6 +527,17 @@ class GoldenRig:
                 assert path.read_bytes() == data, (
                     f"live file content drift after restore: {path}"
                 )
+
+        # Restore proven byte-identical: the disk backup has done its job.
+        # It must not outlive the run, or the NEXT run would "heal" from it
+        # and clobber legitimate live changes made in between.
+        try:
+            import shutil as _sh
+            _bdir = ROOT / "tools" / ".golden_live_backup"
+            if _bdir.exists():
+                _sh.rmtree(_bdir)
+        except OSError as _ce:
+            print(f"[golden] backup dir cleanup failed: {_ce}")
 
     def run_cycles(self, n: int) -> List[str]:
         out = []

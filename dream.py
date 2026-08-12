@@ -2210,6 +2210,30 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             or "api offline" in s_low
         )
 
+    def _assistant_leak(self, text: str) -> bool:
+        """True when 'her' text is the model's assistant-mode narration.
+
+        Live 2026-08-12 23:15+: with thinking disabled in LM Studio, gemma
+        reasons in the CONTENT field -- 'The user is presenting an
+        incredibly dense and complex stream of self-analysis data...' was
+        stored as HER question, web-searched, graded, and re-seeded into
+        follow-ups. Her first-person channel must refuse assistant-voiced
+        text no matter how the server is configured. Applied to her
+        GENERATED texts only -- never to web reads, which may contain
+        these phrases legitimately."""
+        t = (text or "").lower()
+        return any(p in t for p in (
+            "the user",
+            "meta-prompt",
+            "meta prompt",
+            "my core instruction",
+            "the system prompt",
+            "as an ai language model",
+            "here's a thinking process",
+            "here is a thinking process",
+            "my constraints remain",
+        ))
+
     def _recent_abandoned_themes(self, n: int = 4) -> list:
         """Recently-exhausted project themes the omega-bridge recorded on rotation. Best-
         effort: interest diversity is a nudge, never a hard dependency, so any failure
@@ -2713,6 +2737,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     q_prompt,
                     system="You are wondering about yourself. Nobody is listening.",
                     temp=0.9) or "").strip()
+                if q_text and self._assistant_leak(q_text):
+                    log.info("[CURIOSITY] the model spoke as an assistant, "
+                             "not as her -- question discarded (thinking "
+                             "leaked into the answer channel).")
+                    q_text = ""
                 if q_text and not self._is_offline(q_text):
                     q_text = q_text.splitlines()[0].strip()
                     made = _bc.ask(q_text, body)
@@ -2745,6 +2774,15 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             except Exception as _ne:  # noqa: BLE001
                 log.warning(f"[CURIOSITY] notice suppressed: {_ne}")
             open_qs = _bc.open_questions()
+            try:
+                _nq = _bc.quarantine(self._assistant_leak)
+                if _nq:
+                    log.info(f"[CURIOSITY] {_nq} stored question(s) were "
+                             f"the model's leaked reasoning, not hers -- "
+                             f"voided.")
+                    open_qs = _bc.open_questions()
+            except Exception as _qle:  # noqa: BLE001
+                log.debug(f"[CURIOSITY] quarantine skipped: {_qle}")
             if not open_qs:
                 log.info("[CURIOSITY] nothing felt worth asking about yet.")
                 return None
@@ -2808,6 +2846,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         if not answer or self._is_offline(answer):
             log.warn("[CURIOSITY] LLM offline while answering -- leaving the "
                      "question open rather than filling it with nothing.")
+            return None
+        if self._assistant_leak(answer):
+            log.info("[CURIOSITY] her answer came back in the assistant's "
+                     "voice (thinking leak) -- left open, not recorded.")
             return None
 
         _bc.answer(qid, answer)
@@ -2880,6 +2922,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     system="You are thinking about what you just read, against what you felt.",
                     temp=0.7) or "").strip()
                 if self._is_offline(thoughts):
+                    thoughts = ""
+                elif thoughts and self._assistant_leak(thoughts):
+                    log.info("[CURIOSITY] her reflection came back in the "
+                             "assistant's voice (thinking leak) -- dropped.")
                     thoughts = ""
                 elif thoughts:
                     log.info(f"[CURIOSITY] She thinks: {thoughts[:200]}")
@@ -3036,6 +3082,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 f_prompt,
                 system="You are following your own curiosity.",
                 temp=0.8) or "").strip()
+            if f_text and self._assistant_leak(f_text):
+                log.info("[CURIOSITY] follow-up was the model's reasoning, "
+                         "not her question -- discarded (thinking leak).")
+                f_text = ""
             if f_text and not self._is_offline(f_text):
                 follow = _bc.follow_up(qid, f_text)
                 if follow:

@@ -1336,8 +1336,42 @@
             + `(next in ${d.next_level_in})<br>`
             + `Eval baseline: ${d.baseline.score} (${d.baseline.passed}/${d.baseline.total})<br>`
             + `Pending whitelist proposals: ${d.whitelist_pending}<br>`
-            + `<small>recent: ${(d.recent||[]).slice(0,5).map(r=>`${r.target_file} ${(''+(r.delta>=0?'+':''))}${r.delta}`).join(' · ')||'none'}</small>`;
+            + `<small>recent: ${(d.recent||[]).slice(0,5).map(r=>`${r.target_file} ${(''+(r.delta>=0?'+':''))}${r.delta}`).join(' · ')||'none'}</small>`
+            + renderProposals(d.whitelist_proposals||[]);
         }catch(e){ document.getElementById('selfmod-body').textContent='unavailable'; }
+    }
+    // Her own recurring-gap proposals, with the click that closes the loop:
+    // she detects, she proposes, Jasper approves, she patches. The server
+    // refuses any denied target -- the grader and the arbiter can never be
+    // approved through this button.
+    function renderProposals(list){
+        if(!list.length) return '';
+        return '<div style="margin-top:8px">' + list.map((b,i)=>{
+            const esc = String(b).replace(/[<>&]/g, c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+            const m = String(b).match(/([\w./-]+\.py)/);
+            const guess = m ? m[1] : '';
+            return `<div style="border:1px solid #444;border-radius:6px;padding:6px;margin:6px 0">
+              <pre style="white-space:pre-wrap;margin:0 0 6px;font-size:11px">${esc}</pre>
+              <input id="wl-t-${i}" value="${guess}" placeholder="target file to allow"
+                     style="width:220px;font-size:11px">
+              <button onclick="whitelistAct(${i},'approve')">approve</button>
+              <button onclick="whitelistAct(${i},'dismiss')">dismiss</button>
+              <span id="wl-s-${i}" style="font-size:11px;margin-left:6px"></span>
+            </div>`;
+        }).join('') + '</div>';
+    }
+    async function whitelistAct(i, action){
+        const t = (document.getElementById('wl-t-'+i)||{}).value || '';
+        const s = document.getElementById('wl-s-'+i);
+        if(s) s.textContent = '...';
+        try{
+            const r = await fetch('/api/whitelist_action', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({index:i, action:action, target:t})});
+            const d = await r.json();
+            if(s) s.textContent = d.error ? ('refused: ' + d.error) : (action + 'd');
+            if(!d.error) setTimeout(refreshSelfMod, 600);
+        }catch(e){ if(s) s.textContent = 'failed'; }
     }
     refreshSelfMod(); setInterval(refreshSelfMod, 15000);
     </script>

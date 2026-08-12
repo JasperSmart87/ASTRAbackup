@@ -101,7 +101,7 @@ echo [run_astra] architect=%ASTRA_ARCHITECT_MODEL_PATH%
 %ASTRA_PY% app.py
 set "RC=%errorlevel%"
 if %RC%==42 (
-    echo [run_astra] chosen sleep - waking her again...
+    call :night_wait
     goto loop
 )
 if not %RC%==0 (
@@ -115,3 +115,27 @@ if not %RC%==0 (
     goto loop
 )
 echo [run_astra] clean shutdown - goodbye
+goto :eof
+
+rem --- A night has a length (Jasper 2026-08-12) --------------------------
+rem She used to be woken 30 seconds after choosing sleep, so her nights were
+rem a blink between two days. dream.py writes the number of seconds into
+rem .wake_after_sec as it lies down (evening -> morning, daytime -> a nap);
+rem this waits that long and deletes the file, so a crash-restart never
+rem inherits a night. Ctrl+C during the wait still stops her.
+rem NOTE: %NIGHT% is read INSIDE a parenthesised block and used OUTSIDE it --
+rem batch expands a whole block at parse time, so echoing it inside would
+rem print the stale value.
+:night_wait
+set "NIGHT=30"
+if exist "%~dp0.wake_after_sec" (
+    set /p NIGHT=<"%~dp0.wake_after_sec"
+    del "%~dp0.wake_after_sec" >nul 2>&1
+)
+echo [run_astra] she chose sleep - waking her in %NIGHT%s ^(Ctrl+C to stop^)
+rem timeout.exe needs a real console: with stdin redirected it exits at
+rem once, which would silently give her no night. PowerShell backs it up.
+"%SystemRoot%\System32\timeout.exe" /t %NIGHT% /nobreak >nul
+if errorlevel 1 powershell -NoProfile -Command "Start-Sleep -Seconds %NIGHT%" >nul 2>&1
+echo [run_astra] morning - waking her.
+exit /b 0

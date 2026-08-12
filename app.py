@@ -226,7 +226,37 @@ last_face_seen = None
 pending_person_ask = None
 
 
-def _capture_person_testimony(user_text: str) -> None:
+def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
+    """Who just spoke, and how she knows -- (name, how).
+
+    Her camera is ground truth: with exactly one known face fresh in
+    frame, that person is speaking AND the utterance teaches her their
+    voice. With nobody in frame the voice decides on its own. When
+    neither can tell, the name is None and the caller says 'someone' --
+    a wrong name is worse than an honest gap (Jasper, 2026-08-12).
+    """
+    seen = None
+    try:
+        _s = last_face_seen or {}
+        _names = [str(n) for n in (_s.get("names") or []) if n]
+        if len(_names) == 1 and (time.time() - float(_s.get("at") or 0)) < 900.0:
+            seen = _names[0]
+    except Exception:  # noqa: BLE001
+        seen = None
+    if not audio_path:
+        return (seen or default), ("by sight" if seen else "assumed")
+    try:
+        import voices as _voices  # noqa: PLC0415
+        who, how = _voices.who_spoke(audio_path, seen)
+        if who:
+            return who, how
+        return None, how
+    except Exception as _ve:  # noqa: BLE001
+        log.debug(f"[VOICES] speaker resolution skipped: {_ve}")
+        return (seen or default), ("by sight" if seen else "assumed")
+
+
+def _capture_person_testimony(user_text: str, speaker: str = "") -> None:
     """If she recently asked the person a question aloud, their next words
     are testimony on it -- one-shot, short window. Their answer informs
     her wondering; it does not close it for her."""
@@ -238,10 +268,13 @@ def _capture_person_testimony(user_text: str) -> None:
         # -- it is his house and his dashboard.
         try:
             import people as _people_s  # noqa: PLC0415
-            _seen = last_face_seen or {}
-            _fresh = (time.time() - float(_seen.get("at") or 0)) < 900.0
-            _names = [str(n) for n in (_seen.get("names") or []) if n]
-            _people_s.spoke(_names[0] if (_fresh and _names) else "Jasper")
+            _who = str(speaker or "").strip()
+            if not _who:
+                _seen = last_face_seen or {}
+                _fresh = (time.time() - float(_seen.get("at") or 0)) < 900.0
+                _names = [str(n) for n in (_seen.get("names") or []) if n]
+                _who = _names[0] if (_fresh and _names) else "Jasper"
+            _people_s.spoke(_who)
         except Exception as _pse:  # noqa: BLE001
             log.debug(f"biography spoke-stamp skipped: {_pse}")
         ask = pending_person_ask
@@ -251,16 +284,17 @@ def _capture_person_testimony(user_text: str) -> None:
             pending_person_ask = None
             return
         import body_curiosity as _bc_t  # noqa: PLC0415
-        if _bc_t.testimony(ask.get("qid"), user_text,
-                           who=str(ask.get("who") or "person")):
+        _answered_by = str(speaker or "").strip() or str(
+            ask.get("who") or "person")
+        if _bc_t.testimony(ask.get("qid"), user_text, who=_answered_by):
             console_print(
-                f"[CURIOSITY] {ask.get('who')}'s answer enters her pool as "
+                f"[CURIOSITY] {_answered_by}'s answer enters her pool as "
                 f"testimony on: {str(ask.get('text') or '')[:60]}")
             # His answer is also biography: what he said when she asked.
             try:
                 import people as _people_t  # noqa: PLC0415
                 _people_t.note_fact(
-                    str(ask.get("who") or "person"),
+                    _answered_by,
                     "when I asked about \"" + str(ask.get("text") or "")[:80]
                     + "\", said: \"" + str(user_text or "")[:160] + "\"",
                     source="testimony")
@@ -537,13 +571,25 @@ def audio_process_loop() -> None:
                     os._exit(0)
 
                 elif intent == "YES":
-                    console_print(f"\n[VOICE IN]: {user_voice}")
+                    # WHO spoke, from the recording her ears just wrote.
+                    _spk, _how = None, "assumed"
+                    try:
+                        _wavp = os.path.join(
+                            os.path.dirname(os.path.abspath(__file__)),
+                            "temp_ears.wav")
+                        _spk, _how = resolve_speaker(
+                            _wavp if os.path.exists(_wavp) else "")
+                    except Exception as _se:  # noqa: BLE001
+                        log.debug(f"[VOICES] who-spoke skipped: {_se}")
+                    _label = f"{_spk} ({_how})" if _spk else f"someone ({_how})"
+                    console_print(f"\n[VOICE IN] {_label}: {user_voice}")
                     append_chat("user", user_voice)
-                    push_event("message", {"sender": "user", "text": user_voice})
+                    push_event("message", {"sender": "user", "text": user_voice,
+                                           "speaker": _spk or "someone"})
                     with cognitive_lock:
                         last_interaction_time = time.time()
                         last_human_time = time.time()
-                        _capture_person_testimony(user_voice)
+                        _capture_person_testimony(user_voice, _spk or "")
                         # Pre-think guard: don't let a second utterance fire
                         # while we're still processing this one.
                         social_guard.last_spoke_ts = time.time()
@@ -1069,6 +1115,111 @@ def vessel_interact():
     push_event("astra-interact", rec)
 
     return jsonify({"status": "ok", "interact": rec, "mood": mood_snap})
+
+
+@app.route("/api/whitelist_action", methods=["POST"])
+def api_whitelist_action():
+    """Approve or dismiss one whitelist proposal from the dashboard.
+
+    She detects a recurring gap, escalates it to tools/whitelist_requests.txt,
+    Jasper clicks, and the existing aggregator -> SI queue -> patch path
+    takes it from there. Approval APPENDS to tools/approved_whitelist.json
+    in the established shape; dismissal only removes the block.
+
+    Refuses any target dream_exec's own deny gate rejects, and refuses if
+    that gate cannot be consulted -- the arbiter, the grader, the
+    checkpoint machinery and the kill switch must never become
+    self-modifiable through a button (tools/anti_goodhart.py raises
+    CRITICAL if tools/self_eval.py lands on the whitelist).
+    """
+    import json as _json
+    import os as _os
+    _root = _os.path.dirname(_os.path.abspath(__file__))
+    data = request.get_json(silent=True) or {}
+    action = str(data.get("action") or "").strip().lower()
+    try:
+        index = int(data.get("index"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "index required"}), 400
+    if action not in ("approve", "dismiss"):
+        return jsonify({"error": "action must be approve or dismiss"}), 400
+
+    _wlp = _os.path.join(_root, "tools", "whitelist_requests.txt")
+    try:
+        with open(_wlp, encoding="utf-8") as _f:
+            blocks = [b.strip() for b in _f.read().split("---") if b.strip()]
+    except OSError:
+        blocks = []
+    if not (0 <= index < len(blocks)):
+        return jsonify({"error": "no such proposal"}), 404
+    block = blocks[index]
+
+    if action == "approve":
+        target = str(data.get("target") or "").replace("\\", "/").strip()
+        while target.startswith("./"):
+            target = target[2:]
+        if not target:
+            return jsonify({"error": "target required to approve"}), 400
+        if not _os.path.exists(_os.path.join(_root, target)):
+            return jsonify({"error": f"no such file: {target}"}), 400
+        # The authoritative gate, asked the way pattern_aggregator asks it.
+        try:
+            import sys as _sys
+            if _root not in _sys.path:
+                _sys.path.insert(0, _root)
+            from dream_exec import ChainExecutorMixin as _CE  # noqa: PLC0415
+            probe = _CE.__new__(_CE)
+            probe._root = _root
+            if _CE._si_is_denied(probe, target):
+                log.warning(f"[WHITELIST] refused to approve a DENIED "
+                            f"target: {target}")
+                return jsonify({
+                    "error": f"{target} is permanently denied -- the arbiter, "
+                             f"the grader, the checkpoint machinery and the "
+                             f"kill switch cannot be made self-modifiable."
+                }), 403
+        except Exception as _de:  # noqa: BLE001
+            log.error(f"[WHITELIST] deny gate unavailable ({_de}) -- "
+                      f"refusing to approve {target}")
+            return jsonify({"error": "deny gate unavailable; refused"}), 503
+
+        _awp = _os.path.join(_root, "tools", "approved_whitelist.json")
+        try:
+            with open(_awp, encoding="utf-8") as _f:
+                approved = _json.load(_f)
+            if not isinstance(approved, list):
+                approved = []
+        except (OSError, ValueError):
+            approved = []
+        if not any(str(e.get("file")) == target
+                   for e in approved if isinstance(e, dict)):
+            approved.append({
+                "file": target,
+                "approved_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "approved_by": "Jasper (dashboard, from her own recurring-gap proposal)",
+                "revalidate": False,
+            })
+            _tmp = _awp + ".tmp"
+            with open(_tmp, "w", encoding="utf-8") as _f:
+                _json.dump(approved, _f, indent=2, ensure_ascii=False)
+            _os.replace(_tmp, _awp)
+        log.info(f"[WHITELIST] Jasper approved {target} from her proposal.")
+
+    # Both actions consume the block.
+    rest = [b for i, b in enumerate(blocks) if i != index]
+    try:
+        _tmp = _wlp + ".tmp"
+        with open(_tmp, "w", encoding="utf-8") as _f:
+            _f.write(("\n---\n".join(rest) + "\n---\n") if rest else "")
+        _os.replace(_tmp, _wlp)
+    except OSError as _we:
+        return jsonify({"error": f"could not update proposals: {_we}"}), 500
+
+    push_event("message", {"sender": "system",
+                           "text": f"whitelist proposal {action}d"})
+    return jsonify({"status": "ok", "action": action,
+                    "remaining": len(rest),
+                    "block": block[:200]})
 
 
 @app.route("/vessel/command", methods=["POST"])

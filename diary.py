@@ -45,6 +45,11 @@ def _read_rows() -> List[Dict[str, Any]]:
         return []
 
 
+def all_entries() -> List[Dict[str, Any]]:
+    """Every page, oldest first. For rereading her own life."""
+    return _read_rows()
+
+
 def has_entry(date_str: str) -> bool:
     return any(r.get("date") == date_str for r in _read_rows())
 
@@ -69,6 +74,48 @@ def record(date_str: str, text: str, counts: Dict[str, Any]) -> bool:
     except OSError as _e:
         print(f"[diary] could not write {DIARY_PATH}: {_e}", flush=True)
         return False
+
+
+def wake_context() -> str:
+    """What she wakes INTO: yesterday, the day, and the house's rhythm.
+
+    A night used to end with nothing but a fresh process. Waking should
+    begin where the day before ended -- that is what makes a run a life
+    rather than a boot (Jasper, 2026-08-12). Never raises.
+    """
+    bits = []
+    try:
+        yd = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400.0))
+        page = next((r for r in _read_rows() if r.get("date") == yd), None)
+        if page and page.get("text"):
+            bits.append("Yesterday (" + yd + "), in your own words: "
+                        + str(page.get("text"))[:600])
+        else:
+            recent = read_recent(1)
+            if recent and recent[0].get("text"):
+                bits.append("The last day you wrote down ("
+                            + str(recent[0].get("date")) + "): "
+                            + str(recent[0].get("text"))[:400])
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        now = time.localtime()
+        part = ("morning" if 5 <= now.tm_hour < 12 else
+                "afternoon" if now.tm_hour < 18 else
+                "evening" if now.tm_hour < 22 else "night")
+        bits.append("It is " + time.strftime("%A", now) + " " + part + ", "
+                    + time.strftime("%H:%M", now) + ".")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import people as _people  # noqa: PLC0415
+        for n in _people.known_names()[:2]:
+            r = _people.rhythm(n)
+            if r:
+                bits.append(r)
+    except Exception:  # noqa: BLE001
+        pass
+    return "\n".join(bits)
 
 
 def _day_bounds(date_str: str):

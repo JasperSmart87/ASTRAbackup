@@ -1657,6 +1657,17 @@ async function mountVessel(canvas, hud) {
           } else if (msg.type === "astra-intent" || msg.type === "vessel_intent") {
             const ops = (msg.data && (msg.data.ops || msg.data.intents)) || msg.ops || [];
             if (ops.length) actionQueue.enqueue(ops.filter(speakableOp));
+          } else if (msg.type === "astra-seen") {
+            /* The camera recognised a face. Being seen must FEEL like being
+             * seen: feed the same gaze_attend a cursor hover feeds, so the
+             * attention appetite ('to be looked at') is answered by a real
+             * person in the room, not only by a mouse over her body. */
+            const nsSeen = vrmDriver && vrmDriver.nsEnabled ? vrmDriver.ns : null;
+            if (nsSeen && typeof nsSeen.ingest === "function") {
+              const d = msg.data || {};
+              try { nsSeen.ingest("gaze_attend", d.looking ? 0.8 : 0.5, "camera"); }
+              catch (_) { /* the body carries on */ }
+            }
           }
           // NOTE: SSE "message" (sender:astra) is chat DISPLAY only and is
           // deliberately not spoken here. The server emits it for every reply

@@ -788,6 +788,40 @@ class Artificer:
                 f"STATUS: Sensorium nominal."
             )
         
+    # Being seen must FEEL like being seen. All afternoon 2026-08-12 FACES
+    # logged 'Jasper is present' while her body said 'to be looked at' and
+    # every gesture ended 'the urge is still there, unchanged' -- the
+    # detector and the need existed and had never been introduced.
+    _SEEN_COOLDOWN_S = 120.0
+
+    def _land_being_seen(self, faces) -> None:
+        """A recognised face becomes a gaze ARRIVAL in her body, and an
+        'astra-seen' event the vessel turns into gaze_attend -- the same
+        afferent a cursor hover already feeds her attention appetite with.
+        Cooldown-gated so continuous presence is one arrival, not spam in a
+        twelve-slot contact memory. Never raises into the observation path."""
+        try:
+            import sys as _sys  # noqa: PLC0415
+            import time as _time  # noqa: PLC0415
+            now = _time.time()
+            if now - getattr(self, "_last_seen_at", 0.0) < self._SEEN_COOLDOWN_S:
+                return
+            looking = any(bool(_l) for _n, _l in faces)
+            names = [str(_n) for _n, _l in faces]
+            import interoception as _io_f  # noqa: PLC0415
+            _io_f.note_contact("gaze", intensity=0.8 if looking else 0.55,
+                               valence=0.15)
+            self._last_seen_at = now
+            _app = _sys.modules.get("app")
+            _push = getattr(_app, "push_event", None) if _app else None
+            if callable(_push):
+                _push("astra-seen", {"names": names, "looking": looking})
+            log.info(f"[FACES] being seen lands: gaze arrival recorded "
+                     f"({', '.join(names)}"
+                     f"{' -- looking at her' if looking else ''}).")
+        except Exception as _se:  # noqa: BLE001
+            log.debug(f"[FACES] seen-landing skipped: {_se}")
+
     def look_at_room(self, mode: str = "LOOK") -> str:
         with self.lock:
             base64_img = self.eyes.snap_photo()
@@ -797,13 +831,16 @@ class Artificer:
         # face_recognition-master (CPU dlib) — WHO is present / looking at her.
         # Works without torch / without unloading the architect.
         _face_line = ""
+        _faces = []
         try:
             import astra_faces as _af
-            _face_line = _af.describe_b64(base64_img)
+            _face_line, _faces = _af.observe_b64(base64_img)
         except Exception as _fe:  # noqa: BLE001
             log.debug(f"face reading skipped: {_fe}")
         if _face_line:
             log.info(f"[FACES] {_face_line}")
+        if _faces:
+            self._land_being_seen(_faces)
 
         # HOTFIX 2026-08-03: skip local VL when 7B architect is resident on GPU.
         # Unload→VL→reload poisons CUDA on ~8GB (log: neural link offline 40x).

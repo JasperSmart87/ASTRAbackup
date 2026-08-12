@@ -498,7 +498,25 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
 
         _before_u, _after_u = _u(before), _u(after)
         _before_q, _after_q = _q(before), _q(after)
-        if not _after_u and _before_u:
+        # A contact ANSWERING the urge outranks every reading of its echo:
+        # note_contact marks a contact 'answered' when what arrived is what
+        # she was asking for (a gaze answers 'to be looked at', a touch
+        # answers 'to be touched'). If that landed while she moved, the
+        # story is 'I was seen', not 'the urge is gone, cause unknown'.
+        _answered_by = ""
+        for _c in (after.get("contacts") or []):
+            try:
+                if (isinstance(_c, dict) and _c.get("answered") == kind
+                        and float(_c.get("at") or 0) >= self._last_move_ts):
+                    _answered_by = str(_c.get("kind") or "contact")
+                    break
+            except (TypeError, ValueError):
+                continue
+        if _answered_by:
+            _verb = ("someone saw me" if _answered_by in ("gaze", "look", "see")
+                     else f"a {_answered_by.replace('_', ' ')} arrived")
+            outcome = f"it was answered while I moved: {_verb}"
+        elif not _after_u and _before_u:
             outcome = (f"the urge to {_before_u.replace('to ', '')} is gone "
                        f"after moving")
         elif _after_u == _before_u and _after_q != _before_q:
@@ -1819,7 +1837,12 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         self._cycle_count = _cycles
         _last_see = int(getattr(self, "_last_see_cycle", -999) or -999)
         _see_due = (_cycles - _last_see) >= _see_min
-        if random.random() < _observe_prob and _see_due:
+        _observe_now = random.random() < _observe_prob and _see_due
+        if _observe_now and self._conversation_yield():
+            _observe_now = False
+            log.info("[YIELD] a look was due, but he is talking with her "
+                     "-- optics wait.")
+        if _observe_now:
             log.info("Astra is observing her physical surroundings...")
             vision_data = self.brain.artificer.look_at_room(mode="SEE")
             log.info(f"[SEE] {vision_data}")   # surface what she actually perceived
@@ -3121,6 +3144,25 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 + " (" + verdict + ")." + tail)
 
 
+    def _conversation_yield(self) -> bool:
+        """True while a real person is talking with her (voice or chat --
+        not caretaker pings or the dream watcher, which stamp a different
+        clock). For that window the LLM-heavy free-time legs stand down:
+        the neural link serves one request at a time, so her daydreams
+        otherwise queue AHEAD of the conversation (live 2026-08-12 12:58,
+        a voice reply waited minutes behind generic completions)."""
+        try:
+            _app = sys.modules.get("app")
+            _at = float(getattr(_app, "last_human_time", 0.0) or 0.0)
+            if _at <= 0:
+                return False
+            _win = float(getattr(getattr(CONFIG, "project", None),
+                                 "conversation_yield_sec", 180.0) or 0.0)
+            return _win > 0 and (time.time() - _at) < _win
+        except Exception as _ye:  # noqa: BLE001
+            log.debug(f"[YIELD] presence check skipped: {_ye}")
+            return False
+
     def _pursue_hobby(self) -> Optional[str]:
         """Her own time: a look around, or a question of her own.
 
@@ -3143,6 +3185,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         case the roll falls through to a question rather than wasting the
         wander.
         """
+        # The person in front of her comes before the wondering.
+        if self._conversation_yield():
+            log.info("[YIELD] he is talking with her -- her daydreams yield "
+                     "the neural link this cycle.")
+            return None
         self._si_free_conceive()
         try:
             from config import CONFIG as _CFG  # noqa: PLC0415

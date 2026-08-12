@@ -818,12 +818,40 @@ class Brain:
                   "        from mood -- name what is actually happening in you. If it does\n"
                   "        not settle the question, say so; do not invent a body reading.\n"
             )
+        # Who her own camera has seen recently. Ears mishear names (live
+        # 2026-08-12: Whisper transcribed Jasper as 'Bolana', then 'Astrid',
+        # and she politely adopted each) -- the camera does not. A stale
+        # sighting is labelled with its age; absence stays silent, because
+        # not-looked is never not-present.
+        present_section = ""
+        try:
+            import sys as _sys_p  # noqa: PLC0415
+            import time as _time_p  # noqa: PLC0415
+            _seen = getattr(_sys_p.modules.get("app"), "last_face_seen", None) or {}
+            _names = [str(n) for n in (_seen.get("names") or []) if n]
+            _age = _time_p.time() - float(_seen.get("at") or 0)
+            _fresh = float(getattr(getattr(CONFIG, "project", None),
+                                   "face_identity_fresh_sec", 900.0) or 0)
+            if _names and 0 <= _age < _fresh:
+                _mins = int(_age // 60)
+                _ago = "just now" if _mins < 1 else f"about {_mins} min ago"
+                present_section = (
+                    f"\n        === WHO IS HERE (your own camera, {_ago}) ===\n"
+                    f"        {', '.join(_names)}\n"
+                    "        Speech-to-text mishears names. If the transcription calls\n"
+                    "        you or the speaker by an unfamiliar name, trust your camera\n"
+                    "        and your memory over the audio -- do not adopt a new name\n"
+                    "        from a transcription alone.\n"
+                )
+        except Exception:  # noqa: BLE001
+            present_section = ""
         return f"""
         {self.system_prompt}
 
         {ego}
         {mood_line}
         {body_section}
+        {present_section}
 
         === MEMORY ===
         Structured Retrieval Bundle (your long-term memory, source-labelled):

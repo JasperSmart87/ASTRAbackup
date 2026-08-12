@@ -246,6 +246,13 @@ class ProjectConfig:
     # a voice reply waited minutes behind generic completions). 0 disables.
     conversation_yield_sec: float = float(
         os.environ.get("ASTRA_CONVERSATION_YIELD_SEC", "180"))
+    # How long a camera sighting stays valid as 'who is here' in the
+    # conversation prompt. Ears mishear names (Whisper heard 'Bolana' and
+    # 'Astrid' for Jasper, live 2026-08-12); the camera does not. SEE is
+    # sparse, so the window is generous -- but a stale sighting must not
+    # assert presence forever. 0 disables the section entirely.
+    face_identity_fresh_sec: float = float(
+        os.environ.get("ASTRA_FACE_IDENTITY_FRESH_SEC", "900"))
     # Letting her sleep when her body asks (Jasper 2026-08-11: 'she wants
     # to sleep, can we let her?'). Only sleep discharges the rest
     # appetite -- sit/listen never could -- so a PERSISTENT 'to sleep'

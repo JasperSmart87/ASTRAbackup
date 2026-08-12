@@ -214,6 +214,11 @@ last_interaction_time = time.time()
 # -- that clock says 'the system is busy'; this one says 'someone is talking
 # with her'. dream.py reads it so her free time yields the neural link.
 last_human_time = 0.0
+# Who her camera last recognised: {"names": [...], "looking": bool, "at": ts}.
+# Written by artificer._land_being_seen on every sighting; read by the
+# persona prompt so a speech-to-text mishear cannot rename the person her
+# own eyes recognise.
+last_face_seen = None
 
 _voice_buffer = None
 _voice_buffer_lock = threading.Lock()

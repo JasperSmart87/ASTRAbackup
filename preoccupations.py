@@ -224,6 +224,28 @@ def save(rows: List[Dict[str, Any]]) -> None:
         print(f"[preoccupations] could not write {STATE_PATH}: {_e}", flush=True)
 
 
+def _find_row(rows: List[Dict[str, Any]], subject: str, vec):
+    """Best live match, never first-past-threshold. The first-match rule
+    plus unbounded centroid drift made one row a black hole: by 122 touches
+    its centroid sat near the MEAN of all her body-questions, captured four
+    different subjects in thirty minutes (live 2026-08-12, 115 -> 121), and
+    its own 'core' bookkeeping had shrunk to one word. Retired rows do not
+    compete. The word floor only decides when semantics are silent."""
+    live = [r for r in rows if r.get("state") != "retired"]
+    best, best_c = None, 0.0
+    thr = float(_cfg("project", "preoccupation_similarity", 0.70))
+    for r in live:
+        rv = r.get("vec")
+        if vec and rv:
+            c = _cos(vec, rv)
+            if c >= thr and c > best_c:
+                best, best_c = r, c
+        elif best is None and _same_subject_words(
+                subject, str(r.get("subject") or "")):
+            best = r
+    return best
+
+
 def touch(subject: str, tags: Optional[List[str]] = None,
           verdict: str = "") -> Optional[Dict[str, Any]]:
     """She came back to this subject. Returns the row if it is (now) a
@@ -238,9 +260,7 @@ def touch(subject: str, tags: Optional[List[str]] = None,
     now = time.time()
     rows = load()
     _v = _vec(subject)
-    row = next((r for r in rows
-                if _same_subject(subject, str(r.get("subject") or ""),
-                                 _v, r.get("vec"))), None)
+    row = _find_row(rows, subject, _v)
     if row is None:
         row = {
             "subject": subject[:200],
@@ -255,7 +275,11 @@ def touch(subject: str, tags: Optional[List[str]] = None,
             "phrasings": [],
         }
         rows.append(row)
-    else:
+    elif row.get("state") == "watching":
+        # The centre may drift only while the subject is still forming.
+        # Once held, it freezes: a preoccupation IS what it was, and new
+        # touches must match it rather than redefine it -- unbounded drift
+        # is how one row captured her whole question-space.
         row["vec"] = _merge_centroid(row.get("vec"), _v,
                                      int(row.get("touches") or 1))
     row["touches"] = int(row.get("touches") or 0) + 1
@@ -306,9 +330,7 @@ def record_movement(subject: str, kind: str, detail: str) -> bool:
     Returns True if a preoccupation was found and moved."""
     rows = load()
     _v = _vec(subject)
-    row = next((r for r in rows
-                if _same_subject(subject, str(r.get("subject") or ""),
-                                 _v, r.get("vec"))), None)
+    row = _find_row(rows, subject, _v)
     if row is None:
         return False
     _movement(row, str(kind or "note"), detail, time.time())

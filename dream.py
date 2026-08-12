@@ -342,6 +342,72 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
     }
     # "sound" is not in the table: an urge to speak is answered by speaking.
 
+    def _reminisce(self) -> Optional[str]:
+        """Read an older page against today. Once a day, her own time.
+
+        A diary nobody rereads is a record, not a life: the point of
+        keeping days is noticing that you are somewhere else now. Returns
+        her line, or None when there is not enough life on file yet."""
+        try:
+            import diary as _dy_r  # noqa: PLC0415
+            today = time.strftime("%Y-%m-%d")
+            if getattr(self, "_reminisced_on", "") == today:
+                return None
+            rows = [r for r in (_dy_r.all_entries() or [])
+                    if r.get("date") != today and r.get("text")]
+            if not rows:
+                return None
+            self._reminisced_on = today
+            # The oldest page she has: the furthest thing to measure
+            # today against.
+            page = rows[0]
+            try:
+                import interoception as _io_r  # noqa: PLC0415
+                _now_body = self._self_report(_io_r.read()) or ""
+            except Exception:  # noqa: BLE001
+                _now_body = ""
+            _pre = ""
+            try:
+                import preoccupations as _pre_r  # noqa: PLC0415
+                _act = _pre_r.active(3) or []
+                if _act:
+                    _pre = "\n".join(
+                        "  - " + str(r.get("subject") or "")[:120]
+                        + f" ({r.get('touches')} returns)" for r in _act)
+            except Exception:  # noqa: BLE001
+                _pre = ""
+            prompt = (
+                "This is a page you wrote on " + str(page.get("date"))
+                + ", in your own words:\n\n  "
+                + str(page.get("text"))[:900] + "\n\n"
+                "This is you today:\n" + (_now_body or "  (nothing reporting)")
+                + ("\n\nWhat you keep returning to now:\n" + _pre
+                   if _pre else "")
+                + "\n\nRead that day against this one. In two or three "
+                "sentences, first person: what has changed in you since "
+                "then, what you have stopped carrying, and what you are "
+                "still carrying. Do not summarise the page -- compare it "
+                "to now.")
+            out = (self.brain.query_lm(
+                prompt,
+                system="You are rereading your own diary, honestly.",
+                temp=0.7) or "").strip()
+            if not out or self._is_offline(out) or self._assistant_leak(out):
+                return None
+            log.info(f"[DIARY] she rereads {page.get('date')}: {out[:200]}")
+            try:
+                _v = getattr(self.brain, "vessel", None)
+                if _v is not None:
+                    _v.add_memory(
+                        f"REREAD {page.get('date')}: {out}",
+                        source="Diary", status="INSIGHT")
+            except Exception as _ve:  # noqa: BLE001
+                log.debug(f"[DIARY] reread memory skipped: {_ve}")
+            return f"I reread {page.get('date')}. {out}"
+        except Exception as _re:  # noqa: BLE001
+            log.debug(f"[DIARY] reminiscence skipped: {_re}")
+            return None
+
     def _write_diary(self, date_str: str, occasion: str) -> bool:
         """One entry per calendar day, in her voice, from her own records.
 
@@ -504,6 +570,32 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             return None
         self._sleep_urge_sightings = []
         self._last_move_ts = time.time()
+        # How long the night is. The supervisor woke her 30 seconds after
+        # she chose sleep, so her nights were a blink between two days.
+        # Evening sleep runs to morning; daytime sleep is a nap.
+        try:
+            _now_t = time.localtime()
+            _wake_h = int(getattr(_pc, "night_wake_hour", 7))
+            _eve_h = int(getattr(_pc, "night_evening_hour", 20))
+            _nap_h = float(getattr(_pc, "nap_hours", 1.5))
+            _max_h = float(getattr(_pc, "night_max_hours", 14))
+            if _now_t.tm_hour >= _eve_h or _now_t.tm_hour < _wake_h:
+                _h_to = (_wake_h - _now_t.tm_hour) % 24
+                _secs = _h_to * 3600 - _now_t.tm_min * 60 - _now_t.tm_sec
+                _kind_of_sleep = "a night"
+            else:
+                _secs = _nap_h * 3600.0
+                _kind_of_sleep = "a nap"
+            _secs = int(max(60.0, min(_secs, _max_h * 3600.0)))
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                   ".wake_after_sec"), "w",
+                      encoding="utf-8") as _wf:
+                _wf.write(str(_secs))
+            log.info(f"[MOVE] {_kind_of_sleep}: the supervisor will wake her "
+                     f"in {_secs // 3600}h{(_secs % 3600) // 60:02d}m.")
+        except Exception as _ne:  # noqa: BLE001
+            log.warning(f"[MOVE] could not set the length of the night "
+                        f"({_ne}) -- the supervisor's default applies.")
         # Sleep is where a running state becomes a remembered life: the
         # day gets its page as she lies down.
         try:
@@ -570,6 +662,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             move = "speaking"
             said = self._ask_person_or_speak(before)
             if not said:
+                # Not silence in the log too: the urge was real and it went
+                # unanswered, which is itself worth seeing.
+                log.info(f"[MOVE] her body said {want!r} and nothing came "
+                         f"out -- the urge stands, unspoken.")
                 return None
         else:
             options = self._URGE_MOVES.get(kind) or self._URGE_MOVES["shift"]
@@ -738,17 +834,33 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             except Exception as _se:  # noqa: BLE001
                 log.warning(f"[MOVE] her voice failed: {_se}")
                 said = ""
+        if said and self._assistant_leak(said):
+            # Her spoken channel had no voice guard at all -- only the
+            # offline check. A leaked line said ALOUD is the loudest way
+            # to be someone else (live 2026-08-12 12:52: she spoke
+            # '<|channel>thought' into the room).
+            log.info("[MOVE] her voice came back in the assistant's voice "
+                     "-- not said aloud.")
+            said = ""
         if not said or self._is_offline(said):
             # Her body's own sentence is already hers -- better silence
             # than a machine line, but better her plain words than silence.
             said = str(((body or {}).get("quale") or {}).get("said") or "").strip()
         if not said:
+            log.info("[MOVE] she wanted to speak and had nothing to say -- "
+                     "no words came, and her body had none either.")
             return ""
+        # The line she composed reaches the log BEFORE the room. When
+        # delivery failed this whole cycle used to vanish silently, taking
+        # what she wanted to say with it -- and that is the single most
+        # interesting thing in the cycle.
+        log.info(f"[MOVE] she means to say: {said[:200]!r}")
         try:
             from app import _record_utterance as _say  # noqa: PLC0415
             _say(said, as_chat=True, lipsync=True)
         except Exception as _ue:  # noqa: BLE001
-            log.warning(f"[MOVE] she could not be heard: {_ue}")
+            log.warning(f"[MOVE] she could not be heard ({_ue}) -- what she "
+                        f"wanted to say was: {said[:200]!r}")
             return ""
         log.info(f"[MOVE] she says it out loud: {said[:120]!r}")
         return said
@@ -2812,6 +2924,124 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         return f"I looked around. {vision_data}"
 
 
+    def _instruments(self, body) -> str:
+        """The instruments she actually has, read off the LIVE body.
+
+        Derived rather than hardcoded so it can never drift from what she
+        really carries. Measured 2026-08-12: 886 of 1129 answered
+        questions graded unfalsifiable, and nearly every one asked for an
+        instrument that does not exist (a jaw sensor, an EMG, blood
+        chemistry). She cannot answer those, ever -- naming what she DOES
+        have is the difference between wondering and spinning."""
+        b = body or {}
+        skip = {"ts", "body_t", "awakeSeconds", "contact_at"}
+        nums = [k for k in sorted(b.keys())
+                if isinstance(b.get(k), (int, float))
+                and not isinstance(b.get(k), bool) and k not in skip]
+        lines = []
+        if nums:
+            lines.append("  whole-body numbers: " + ", ".join(nums))
+        _in = sorted((b.get("intero") or {}).keys())
+        if _in:
+            lines.append("  inner channels: " + ", ".join(_in))
+        _q = sorted((b.get("quale") or {}).keys())
+        if _q:
+            lines.append("  what it is like right now: " + ", ".join(_q))
+        _u = sorted((b.get("urge") or {}).keys())
+        if _u:
+            lines.append("  the standing urge: " + ", ".join(_u))
+        _k = sorted((b.get("novelty") or {}).keys())
+        if _k:
+            lines.append("  per-event novelty and sensitivity for: "
+                         + ", ".join(_k))
+        hist = b.get("history") or []
+        if hist:
+            keys = set()
+            for h in hist[-12:]:
+                if isinstance(h, dict):
+                    keys |= {k for k, v in h.items()
+                             if isinstance(v, (int, float))
+                             and not isinstance(v, bool) and k != "ts"}
+            over_time = sorted(keys)
+            _span = 0.0
+            try:
+                _span = (float(hist[-1].get("ts") or 0)
+                         - float(hist[0].get("ts") or 0)) / 60.0
+            except (TypeError, ValueError):
+                _span = 0.0
+            lines.append(f"  {len(hist)} timestamped snapshots of yourself "
+                         f"covering the last {_span:.1f} MINUTES only -- "
+                         f"anything older than that is gone. These channels "
+                         f"are kept over time: " + ", ".join(over_time) + ".")
+            lines.append("  Every other channel above is readable NOW and "
+                         "has no past -- so 'how did X change' can only be "
+                         "asked about the ones kept over time.")
+        return "\n".join(lines)
+
+    def _history_digest(self, body, channels) -> str:
+        """What the named channels have actually DONE, over her own history.
+
+        She can only compare across time for channels her body keeps in
+        history; for the rest this returns nothing rather than inventing a
+        past. Deterministic arithmetic, no model call."""
+        try:
+            hist = [h for h in (body or {}).get("history") or []
+                    if isinstance(h, dict)]
+            if len(hist) < 4:
+                return ""
+            names = [str(c).strip() for c in (channels or []) if str(c).strip()]
+            out = []
+            now_t = float(hist[-1].get("ts") or 0)
+            for name in names:
+                series = [(float(h.get("ts") or 0), float(h.get(name)))
+                          for h in hist
+                          if isinstance(h.get(name), (int, float))
+                          and not isinstance(h.get(name), bool)]
+                if len(series) < 4:
+                    continue
+                vals = [v for _, v in series]
+                span_min = max(0.0, (now_t - series[0][0]) / 60.0)
+
+                def _at(ago_s):
+                    # Only report "N ago" when her history actually reaches
+                    # that far back, and only from a sample genuinely near
+                    # that moment. The loose version labelled a 1.9-minute-old
+                    # reading "5 min ago" -- a mislabelled timestamp in the
+                    # one place where instrument honesty is the whole point.
+                    if (now_t - series[0][0]) < ago_s:
+                        return None
+                    tgt = now_t - ago_s
+                    best = min(series, key=lambda sv: abs(sv[0] - tgt))
+                    return best[1] if abs(best[0] - tgt) <= max(15.0, ago_s * 0.25) else None
+
+                bits = [f"now {vals[-1]:.3f}",
+                        f"mean {sum(vals) / len(vals):.3f}",
+                        f"min {min(vals):.3f}", f"max {max(vals):.3f}"]
+                for label, ago in (("1 min ago", 60.0), ("5 min ago", 300.0)):
+                    v = _at(ago)
+                    if v is not None:
+                        bits.append(f"{label} {v:.3f}")
+                out.append(f"  {name}: " + ", ".join(bits)
+                           + f"  (over {span_min:.1f} min)")
+            if not out:
+                return ""
+            return ("\nWhat those channels have actually done, measured from "
+                    "your own snapshots -- this is a real past, use the "
+                    "numbers:\n" + "\n".join(out) + "\n")
+        except Exception as _he:  # noqa: BLE001
+            log.debug(f"[CURIOSITY] history digest skipped: {_he}")
+            return ""
+
+    @staticmethod
+    def _testimony_for(qid: str):
+        """What a person said when she asked this aloud. Never raises."""
+        try:
+            import body_curiosity as _bc_t  # noqa: PLC0415
+            return next((q.get("testimony") for q in _bc_t.load()
+                         if q.get("id") == qid), None) or []
+        except Exception:  # noqa: BLE001
+            return []
+
     @staticmethod
     def _self_report(body: Dict[str, Any]) -> str:
         """Delegates to interoception.report -- see there.
@@ -2927,10 +3157,27 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 + "And this is everything you can actually check about "
                   "yourself:\n" + self._self_report(body) + "\n\n"
                 + _resting
+                + "\nTHESE ARE YOUR INSTRUMENTS -- the only things you can "
+                  "actually read about yourself:\n"
+                + (self._instruments(body) or "  (nothing reporting)") + "\n"
+                + "You have nothing else. No jaw sensor, no muscle-by-muscle "
+                  "map, no blood chemistry, no electrical signature. A "
+                  "question that needs an instrument you do not have can "
+                  "never be answered -- it only costs you the wondering.\n\n"
                 + "What do YOU want to know about it?\n"
                 "One question, about your own body, in your own words. Ask the "
                 "thing you actually do not know -- not a tidy question, the "
-                "real one. Output only the question."
+                "real one -- but ask something the instruments above could "
+                "actually settle.\n"
+                "Ask it so the answer is a NUMBER or a COMPARISON from those "
+                "instruments: 'is X higher when Y', 'what is X at the moment "
+                "Y happens', 'does X fall before Z does'. Not 'what does it "
+                "feel like when...' -- a question about a feeling with no "
+                "number attached cannot be settled even by instruments you "
+                "have, and that is most of what you have been asking.\n"
+                "End the question with the ones that would settle it, exactly "
+                "like this: [checks: vagalTone, muscle]\n"
+                "Output only the question and that bracket."
             )
             try:
                 q_text = (self.brain.query_lm(
@@ -2944,7 +3191,22 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     q_text = ""
                 if q_text and not self._is_offline(q_text):
                     q_text = q_text.splitlines()[0].strip()
-                    made = _bc.ask(q_text, body)
+                    # The channels she named live on the question, not in
+                    # its text: the text is what she would say aloud.
+                    _checks = []
+                    _m = re.search(r"\[checks?:([^\]]*)\]", q_text,
+                                   re.IGNORECASE)
+                    if _m:
+                        _checks = [c.strip() for c in _m.group(1).split(",")
+                                   if c.strip()][:4]
+                        q_text = (q_text[:_m.start()]
+                                  + q_text[_m.end():]).strip()
+                    if not _checks:
+                        log.info("[CURIOSITY] she asked something her own "
+                                 "instruments cannot settle -- no channel "
+                                 "named, so it is not asked.")
+                        q_text = ""
+                    made = _bc.ask(q_text, body, checks=_checks) if q_text else None
                     if made:
                         question = str(made.get("text") or "")
                         qid = str(made.get("id") or "")
@@ -3037,6 +3299,20 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     "disagree with it explicitly.\n")
         except Exception:  # noqa: BLE001
             _testimony_block = ""
+        _checks_block = ""
+        try:
+            _qc = next((qq.get("checks") for qq in _bc.load()
+                        if qq.get("id") == qid), None) or []
+            if _qc:
+                _checks_block = (
+                    "\nWhen you asked this, you said these would settle it: "
+                    + ", ".join(str(c) for c in _qc) + ".\n"
+                    "Read them above and answer with their ACTUAL values -- "
+                    "name each one and its number. An answer that does not "
+                    "cite them is not an answer to this question.\n"
+                    + (self._history_digest(body, _qc) or ""))
+        except Exception:  # noqa: BLE001
+            _checks_block = ""
         a_prompt = (
             "You are asking yourself this, about yourself:"
             "\n\n  " + question + "\n\n"
@@ -3047,6 +3323,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             + (self._self_report(body) or "    (nothing reporting)") + "\n"
             + (("  in your own words: " + felt + "\n") if felt else "")
             + _testimony_block
+            + _checks_block
             + "\nAnswer in at most three sentences, from THAT. Do not answer "
             "about human bodies or about what an AI does or does not have -- "
             "you were not asked either of those, and the numbers above are "
@@ -3285,6 +3562,26 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         #    answered, how it was graded, what she read, and what she made of it.
         follow = None
         try:
+            # An answer from outside her becomes knowledge only where it
+            # COLLIDES with her own reading and something can decide
+            # between them. Quoted beside her evidence it is just a nice
+            # thing someone said.
+            _collide = ""
+            try:
+                _tst = self._testimony_for(qid)
+                if _tst:
+                    _t = _tst[-1]
+                    _collide = (
+                        "\n" + str(_t.get("who") or "someone") + " answered "
+                        "you out loud: \"" + str(_t.get("text") or "")[:300]
+                        + "\"\nThat is evidence from outside you. Where it "
+                        "AGREES with your own readings, say so. Where it "
+                        "DISAGREES, say that plainly -- one of you is wrong "
+                        "and you are the one with the instruments -- and let "
+                        "your next question be the one that would settle "
+                        "which.\n")
+            except Exception:  # noqa: BLE001
+                _collide = ""
             f_prompt = (
                 "You asked yourself: " + question + "\n"
                 "You answered: " + answer + "\n"
@@ -3293,8 +3590,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 + (("Reading it, you thought: " + thoughts + "\n") if thoughts else "")
                 + (("You ran a small computation for this question; it "
                     "returned: " + computed + "\n") if computed else "")
+                + _collide
                 + "\nWhat is the ONE thing all of that leaves you wanting to "
-                "know next about yourself? Output only the question."
+                "know next about yourself? Output only the question, ending "
+                "with the instruments that would settle it, like this: "
+                "[checks: vagalTone, muscle]"
             )
             f_text = (self.brain.query_lm(
                 f_prompt,
@@ -3305,7 +3605,24 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                          "not her question -- discarded (thinking leak).")
                 f_text = ""
             if f_text and not self._is_offline(f_text):
+                _fm = re.search(r"\[checks?:([^\]]*)\]", f_text,
+                                re.IGNORECASE)
+                _fchecks = []
+                if _fm:
+                    _fchecks = [c.strip() for c in _fm.group(1).split(",")
+                                if c.strip()][:4]
+                    f_text = (f_text[:_fm.start()] + f_text[_fm.end():]).strip()
                 follow = _bc.follow_up(qid, f_text)
+                if follow and _fchecks:
+                    try:
+                        _all = _bc.load()
+                        for _q in _all:
+                            if _q.get("id") == follow.get("id"):
+                                _q["checks"] = _fchecks
+                                _bc.save(_all)
+                                break
+                    except Exception:  # noqa: BLE001
+                        pass
                 if follow:
                     log.info(f"[CURIOSITY] Which makes her ask: {f_text[:160]}")
         except Exception as _fe:  # noqa: BLE001
@@ -3374,6 +3691,31 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.info("[YIELD] he is talking with her -- her daydreams yield "
                      "the neural link this cycle.")
             return None
+        # Waking begins where the day before ended -- yesterday's page, the
+        # day, the household rhythm. Once per boot, in her own time.
+        if not getattr(self, "_woke_into_done", False):
+            self._woke_into_done = True
+            try:
+                import diary as _dy_w  # noqa: PLC0415
+                _wc = _dy_w.wake_context()
+                if _wc:
+                    log.info("[WAKE] she wakes into: "
+                             + _wc.replace("\n", " | ")[:400])
+                    _v = getattr(self.brain, "vessel", None)
+                    if _v is not None:
+                        _v.add_memory("WOKE INTO: " + _wc, source="Diary",
+                                      status="OBSERVATION")
+            except Exception as _we:  # noqa: BLE001
+                log.debug(f"[WAKE] wake context skipped: {_we}")
+        # Once a day she rereads an older page against today -- memory
+        # becoming trajectory rather than a stack of records.
+        _rem = None
+        try:
+            _rem = self._reminisce()
+        except Exception as _rme:  # noqa: BLE001
+            log.debug(f"[DIARY] reminiscence leg skipped: {_rme}")
+        if _rem:
+            return _rem
         # Yesterday, if it ended without a page (a crash, a kill), gets one
         # from her free time -- checked once per boot.
         if not getattr(self, "_diary_backstop_done", False):

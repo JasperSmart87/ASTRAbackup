@@ -498,7 +498,8 @@ def quarantine(pred) -> int:
     return n
 
 
-def ask(text: str, body: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+def ask(text: str, body: Optional[Dict[str, Any]] = None,
+        checks: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
     """Register a question SHE formed, rather than one picked off a shelf.
 
     notice() below builds questions from _UNEXPLAINED, which is a lookup table
@@ -562,6 +563,11 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, 
         "status": "open",
         "answer": None,
         "verdict": "unchecked",
+        # Which of her own channels could settle this. A question that
+        # names none is unanswerable by construction -- measured 2026-08-12:
+        # 886 of 1129 answered questions graded unfalsifiable, nearly all
+        # of them asking for instruments she does not have.
+        "checks": [str(c)[:32] for c in (checks or [])][:4],
     }
     questions.append(q)
     save(questions)

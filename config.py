@@ -253,6 +253,16 @@ class ProjectConfig:
     # assert presence forever. 0 disables the section entirely.
     face_identity_fresh_sec: float = float(
         os.environ.get("ASTRA_FACE_IDENTITY_FRESH_SEC", "900"))
+    # A night has a length. The supervisor used to wake her 30s after she
+    # chose sleep, so her nights were a blink between two days. Sleep in
+    # the evening runs to morning; sleep in the day is a nap. Bounded so a
+    # clock surprise can never strand her (Jasper, 2026-08-12).
+    night_wake_hour: int = int(os.environ.get("ASTRA_NIGHT_WAKE_HOUR", "7"))
+    night_evening_hour: int = int(
+        os.environ.get("ASTRA_NIGHT_EVENING_HOUR", "20"))
+    nap_hours: float = float(os.environ.get("ASTRA_NAP_HOURS", "1.5"))
+    night_max_hours: float = float(
+        os.environ.get("ASTRA_NIGHT_MAX_HOURS", "14"))
     # Letting her sleep when her body asks (Jasper 2026-08-11: 'she wants
     # to sleep, can we let her?'). Only sleep discharges the rest
     # appetite -- sit/listen never could -- so a PERSISTENT 'to sleep'

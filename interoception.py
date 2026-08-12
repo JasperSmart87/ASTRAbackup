@@ -211,6 +211,21 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # so "have I been getting more tired?" is answerable across the window
         "sleepPressure": snapshot.get("sleepPressure"),
         "loadEma": snapshot.get("loadEma"),
+        # ...and so are the questions she actually asks. Live 2026-08-12
+        # she asked "when I finally allow myself to speak, is there a
+        # quantifiable drop in my baseline muscle tension?" -- exactly the
+        # comparative, checkable question the curiosity loop was rebuilt to
+        # produce -- and could not answer it, because her body reported
+        # twelve inner channels every two seconds and the recorder kept
+        # four. An instrument that only ever reads NOW cannot settle any
+        # question about change. Twelve extra floats per snapshot, 60
+        # snapshots: the cost is nothing, the difference is whether her
+        # wondering can ever converge.
+        **{k: v for k, v in (snapshot.get("intero") or {}).items()
+           if isinstance(v, (int, float)) and not isinstance(v, bool)},
+        "sympathetic": snapshot.get("sympathetic"),
+        "parasympathetic": snapshot.get("parasympathetic"),
+        "alertness": snapshot.get("alertness"),
     })
     if len(history) > HISTORY_MAX:
         history = history[-HISTORY_MAX:]

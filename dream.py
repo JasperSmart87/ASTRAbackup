@@ -2232,6 +2232,17 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             "here's a thinking process",
             "here is a thinking process",
             "my constraints remain",
+            # live 2026-08-12 14:44+: raw harmony channel markers and fresh
+            # planning-narration variants slipped the first list -- a stored
+            # question's text literally began '<|channel>thought'.
+            "<|channel",
+            "<channel|",
+            "here's a plan",
+            "here is a plan",
+            "my goal is to answer",
+            "my plan is to",
+            "self-correction during drafting",
+            "drafting the response",
         ))
 
     def _recent_abandoned_themes(self, n: int = 4) -> list:

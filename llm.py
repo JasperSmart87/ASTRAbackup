@@ -30,6 +30,38 @@ log = get_logger("LLM")
 
 OFFLINE_REPLY = "Cognitive error: neural link severed."
 
+import re as _re_channel
+
+_CHANNEL_MARKER = _re_channel.compile(r"<\|?channel\|?>(?:thought\b)?")
+
+
+def _strip_thought_channel(text):
+    """gemma-4-e4b emits harmony-style channel markers RAW when the serving
+    template does not parse them: '<|channel>thought ...reasoning...
+    <channel|>answer' (live 2026-08-12, all day -- reasoning_content was
+    never populated for this model no matter how LM Studio was toggled).
+    The text after the LAST marker is the actual answer; recover it instead
+    of letting narration flood every consumer. All-thought output with no
+    closing marker passes through unchanged -- the callers' voice guards
+    handle that case."""
+    if not text:
+        return text
+    try:
+        parts = _CHANNEL_MARKER.split(text)
+        if len(parts) > 1:
+            tail = parts[-1].strip()
+            head = "".join(parts[:-1]).strip()
+            # Strip only when the marker separates thought from answer: text
+            # before it, or 2+ markers. An opener-only marker (truncated
+            # all-thought output) must pass UNCHANGED so the voice guard
+            # still sees '<|channel' and voids it -- stripping it would
+            # disguise narration as her voice.
+            if tail and (head or len(parts) > 2):
+                return tail
+    except Exception:  # noqa: BLE001 -- sanitizer must never break a completion
+        pass
+    return text
+
 # How many entries to keep in the on-disk cache (FIFO eviction once full).
 _DEFAULT_CACHE_SIZE = 200
 
@@ -348,4 +380,4 @@ class LLMClient:
                 log.warning("[LLM] TRUNCATED: output budget exhausted with no "
                             "content. The server is UP; raise max_tokens.")
             return None
-        return content
+        return _strip_thought_channel(content)

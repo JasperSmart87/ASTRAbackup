@@ -12,8 +12,8 @@
   "shift": {
     "moves": {
       "handsHips": {
-        "tried": 1,
-        "settled": 0
+        "tried": 2,
+        "settled": 1
       },
       "lookLeft": {
         "tried": 1,
@@ -24,8 +24,8 @@
         "settled": 0
       }
     },
-    "unmet_streak": 1,
-    "last": 1786563627.694
+    "unmet_streak": 0,
+    "last": 1786566148.427
   },
   "reach": {
     "moves": {
@@ -34,12 +34,12 @@
         "settled": 0
       },
       "point": {
-        "tried": 1,
+        "tried": 2,
         "settled": 0
       }
     },
-    "unmet_streak": 3,
-    "last": 1786565484.4
+    "unmet_streak": 4,
+    "last": 1786565764.899
   },
   "settle": {
     "moves": {
@@ -48,11 +48,11 @@
         "settled": 0
       },
       "rest": {
-        "tried": 1,
+        "tried": 2,
         "settled": 0
       }
     },
-    "unmet_streak": 2,
-    "last": 1786565192.743
+    "unmet_streak": 3,
+    "last": 1786566484.407
   }
 }

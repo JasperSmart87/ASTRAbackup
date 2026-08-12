@@ -663,11 +663,26 @@ export class VrmDriver {
     while (err > Math.PI) err -= TAU;
     while (err < -Math.PI) err += TAU;
 
-    // Only anticipate while she is actually going somewhere.
-    const active = (
+    // Only anticipate while she is actually going somewhere -- but the head
+    // may commit BEFORE the body does. A real turn initiates cranio-caudally:
+    // you look where you are going, and the pelvis arrives last.
+    //
+    // Measured 2026-08-12: with anticipation confined to the turn/walk states
+    // the head led the pelvis by 0.15 s, short of the healthy 0.2-0.4 s, and
+    // it could not be bought by anticipating DEEPER -- neck twist already
+    // peaks at 59 deg against a human limit near 80. Buying it with TIME
+    // instead costs no twist at all: while she is still standing and a
+    // distant target has just appeared, the head starts turning and the body
+    // follows. The distance guard above means a target she is already
+    // standing on never engages this, so she does not sit idle with her head
+    // cranked around.
+    const _turning = (
       F.state === "turn" || F.state === "turnLeft" || F.state === "turnRight" ||
       F.state === "walk" || F.state === "start"
-    ) ? 1 : 0;
+    );
+    const _aboutTo = (F.state === "idle" || F.state === "stop")
+      && Math.abs(err) > 0.35;
+    const active = (_turning || _aboutTo) ? 1 : 0;
     const want = clamp(err, -1.1, 1.1) * active;
     const k = 0.16;   // commit rate; must outrun the root so the head leads
     this._turnLead = (this._turnLead || 0) + (want - (this._turnLead || 0)) * k;

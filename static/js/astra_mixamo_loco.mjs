@@ -88,10 +88,28 @@ export class MixamoLocoLayer {
         const res = await loadMixamoAnimation(meta.url, vrm, "loco_" + id);
         // Loco clips: drop hips translation (root from Locomotion).
         // situpToIdle: KEEP hips position so get-up can lift the body.
+        //
+        // TURN clips also drop hips ROTATION, because the heading is
+        // already the root's job and applying both counts the turn twice.
+        // Measured 2026-08-12: through a clip-owned turn the pelvis sat
+        // world-frozen (dHips 0.001/frame while the root advanced
+        // 0.0335/frame) -- the baked pelvis yaw was cancelling the root
+        // almost exactly -- and when ownsBody() flipped at its 0.15 weight
+        // threshold the pelvis SNAPPED 1.71 rad (98 deg) in a single frame,
+        // about 5900 deg/s. Not en-bloc and not a dead-stop pivot: two
+        // systems turning the same bone and disagreeing, which is what
+        // nearly every bug in this rig turns out to be. With the baked yaw
+        // gone the pelvis simply follows the root, and there is nothing
+        // left to snap back to.
+        const isTurnClip = (id === "turn" || id === "turnLeft" || id === "turnRight");
         const tracks = res.clip.tracks.filter((tr) => {
           const n = tr.name.toLowerCase();
           if (n.includes("hips") && n.includes("position")) {
             return id === "situpToIdle";
+          }
+          if (isTurnClip && n.includes("hips")
+              && (n.includes("quaternion") || n.includes("rotation"))) {
+            return false;
           }
           return true;
         });

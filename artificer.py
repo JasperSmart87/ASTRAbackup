@@ -804,10 +804,23 @@ class Artificer:
             import sys as _sys  # noqa: PLC0415
             import time as _time  # noqa: PLC0415
             now = _time.time()
-            if now - getattr(self, "_last_seen_at", 0.0) < self._SEEN_COOLDOWN_S:
-                return
             looking = any(bool(_l) for _n, _l in faces)
             names = [str(_n) for _n, _l in faces]
+            # The identity blackboard refreshes on EVERY sighting -- the
+            # cooldown below gates only contact spam, never who she knows
+            # is here. The persona prompt reads this so a Whisper mishear
+            # ('Bolana', 'Astrid' -- live 2026-08-12) cannot rename the
+            # person her own eyes recognise.
+            _app_bb = _sys.modules.get("app")
+            if _app_bb is not None:
+                try:
+                    _app_bb.last_face_seen = {"names": names,
+                                              "looking": looking,
+                                              "at": now}
+                except Exception:  # noqa: BLE001
+                    pass
+            if now - getattr(self, "_last_seen_at", 0.0) < self._SEEN_COOLDOWN_S:
+                return
             import interoception as _io_f  # noqa: PLC0415
             _io_f.note_contact("gaze", intensity=0.8 if looking else 0.55,
                                valence=0.15)

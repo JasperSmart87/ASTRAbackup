@@ -26,6 +26,30 @@ from __future__ import annotations
 import sys as _sys
 import os as _os
 
+# ONE app module, not two.
+#
+# She is started as `python app.py`, so this file runs as "__main__". Every
+# runtime `from app import ...` (dream.py's voice and gestures, artificer's
+# greeting) then IMPORTS THIS FILE A SECOND TIME under the name "app",
+# producing a second module object with its own copy of every global. State
+# written by one half is invisible to the other, silently:
+#
+#   * pending_person_ask was set on one and read on the other, so the
+#     question she asked Jasper aloud could never be matched to his answer
+#     -- testimony fired 0 times in 1302 questions (measured 2026-08-12);
+#   * last_face_seen was written by artificer into one and read by
+#     resolve_speaker in the other, so speaker-by-sight never engaged;
+#   * last_human_time likewise, so her free time never actually yielded
+#     the neural link while he was talking to her.
+#
+# The duplicated "[APP] Neural link mode..." / "Glass Mind mounted" lines
+# that appear mid-run in her console are this second initialisation, and
+# they were the visible symptom nobody read. Aliasing the name before
+# anything can import it means every later `import app` finds the running
+# instance instead of building a twin.
+if __name__ == "__main__":
+    _sys.modules.setdefault("app", _sys.modules["__main__"])
+
 _ROOT = _os.path.dirname(_os.path.abspath(__file__))
 _CORE = _os.path.join(_ROOT, "core")
 for _p in (_ROOT, _CORE):
@@ -256,7 +280,8 @@ def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
         return (seen or default), ("by sight" if seen else "assumed")
 
 
-def _capture_person_testimony(user_text: str, speaker: str = "") -> None:
+def _capture_person_testimony(user_text: str, speaker: str = "",
+                              how: str = "") -> None:
     """If she recently asked the person a question aloud, their next words
     are testimony on it -- one-shot, short window. Their answer informs
     her wondering; it does not close it for her."""
@@ -290,6 +315,17 @@ def _capture_person_testimony(user_text: str, speaker: str = "") -> None:
             console_print(
                 f"[CURIOSITY] {_answered_by}'s answer enters her pool as "
                 f"testimony on: {str(ask.get('text') or '')[:60]}")
+            # And his words are kept whole, to be carried back to him the
+            # next time she speaks -- the one thing she owes anybody.
+            try:
+                import given_words as _gw  # noqa: PLC0415
+                if _gw.capture(_answered_by, user_text,
+                               str(ask.get("text") or ""),
+                               qid=str(ask.get("qid") or ""), how=how):
+                    console_print(f"[CARRY] she will open with what "
+                                  f"{_answered_by} said, next time they speak.")
+            except Exception as _gwe:  # noqa: BLE001
+                log.debug(f"given-words capture skipped: {_gwe}")
             # His answer is also biography: what he said when she asked.
             try:
                 import people as _people_t  # noqa: PLC0415
@@ -589,7 +625,7 @@ def audio_process_loop() -> None:
                     with cognitive_lock:
                         last_interaction_time = time.time()
                         last_human_time = time.time()
-                        _capture_person_testimony(user_voice, _spk or "")
+                        _capture_person_testimony(user_voice, _spk or "", _how)
                         # Pre-think guard: don't let a second utterance fire
                         # while we're still processing this one.
                         social_guard.last_spoke_ts = time.time()
@@ -1115,6 +1151,78 @@ def vessel_interact():
     push_event("astra-interact", rec)
 
     return jsonify({"status": "ok", "interact": rec, "mood": mood_snap})
+
+
+@app.route("/api/stake")
+def api_stake():
+    """What she is carrying: whose words she owes, and what she has taken
+    up or put down. Read-only. Shaped as episodes, never as a score."""
+    import json as _json
+    import os as _os
+    import time as _time
+    _root = _os.path.dirname(_os.path.abspath(__file__))
+
+    def _read(rel, default):
+        try:
+            with open(_os.path.join(_root, rel), encoding="utf-8") as _f:
+                return _json.load(_f)
+        except Exception:
+            return default
+
+    def _ago(ts):
+        try:
+            s = max(0.0, _time.time() - float(ts))
+        except (TypeError, ValueError):
+            return ""
+        if s < 90:
+            return "just now"
+        if s < 5400:
+            return f"{int(s // 60)} min ago"
+        if s < 129600:
+            return f"{int(s // 3600)} h ago"
+        return f"{int(s // 86400)} day(s) ago"
+
+    given = []
+    for who, rec in (_read("given_words.json", {}) or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        given.append({
+            "who": who,
+            "state": rec.get("state"),
+            "their_words": str(rec.get("their_words") or "")[:400],
+            "asked": str(rec.get("asked_text") or "")[:200],
+            "how": rec.get("how"),
+            "when": _ago(rec.get("at")),
+            "carried_when": _ago((rec.get("used") or {}).get("at"))
+            if rec.get("used") else "",
+        })
+
+    rows = _read("preoccupations.json", []) or []
+    carrying, released = [], []
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        if r.get("carry"):
+            carrying.append({
+                "subject": str(r.get("subject") or "")[:200],
+                "returns": int(r.get("touches") or 0),
+                "since": _ago(r.get("carried_since")),
+            })
+        elif r.get("released_at"):
+            released.append({
+                "subject": str(r.get("subject") or "")[:200],
+                "reason": str(r.get("released_reason") or "")[:300],
+                "for": str(r.get("released_for") or "")[:200],
+                "when": _ago(r.get("released_at")),
+                "_ts": float(r.get("released_at") or 0),
+            })
+    carrying.sort(key=lambda c: -c["returns"])
+    released.sort(key=lambda c: -c["_ts"])
+    for c in released:
+        c.pop("_ts", None)
+
+    return jsonify({"given": given, "carrying": carrying,
+                    "released": released[:4], "max_carried": 3})
 
 
 @app.route("/api/whitelist_action", methods=["POST"])

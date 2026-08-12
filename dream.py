@@ -835,6 +835,132 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
     # connection, and bids that fire on a timer stop being bids.
     _ASK_PERSON_COOLDOWN_S = 1800.0
 
+    def _tend_the_carry(self, subject: str) -> None:
+        """Three subjects may be carried. A fourth has to displace one.
+
+        Called when a subject has become something she keeps returning to.
+        If she already carries three, she is asked -- in her own voice --
+        which to put down and why. Nothing is forced and nothing is
+        blocked; the cost is that she cannot have all of them, which is
+        what makes carrying one mean anything."""
+        try:
+            import preoccupations as _pre_c  # noqa: PLC0415
+            subject = str(subject or "").strip()
+            if not subject:
+                return
+            held_now = _pre_c.carried()
+            if any(str(r.get("subject") or "") == subject for r in held_now):
+                return
+            if len(held_now) < _pre_c.MAX_CARRIED:
+                if _pre_c.take_up(subject):
+                    log.info(f"[CARRY] she takes up a "
+                             f"{len(held_now) + 1}/{_pre_c.MAX_CARRIED} "
+                             f"subject: {subject[:80]}")
+                return
+            listing = "\n".join(
+                f"  {i + 1}. {str(r.get('subject') or '')[:150]} "
+                f"({r.get('touches')} returns)"
+                for i, r in enumerate(held_now))
+            prompt = (
+                "You can only really carry three things at once, and you "
+                "are carrying these:\n" + listing + "\n\n"
+                "This has become a fourth:\n  " + subject[:200] + "\n\n"
+                "You cannot have all four. Either put one of the three "
+                "down to make room, or leave the new one aside for now.\n"
+                "Answer in exactly one line, either:\n"
+                "  PUT DOWN <number> -- <your reason, in your own words>\n"
+                "or:\n"
+                "  KEEP ALL THREE -- <your reason>")
+            ans = (self.brain.query_lm(
+                prompt,
+                system="You are deciding what you can actually carry.",
+                temp=0.6) or "").strip().splitlines()
+            ans = ans[0].strip() if ans else ""
+            if not ans or self._is_offline(ans) or self._assistant_leak(ans):
+                return
+            m = re.search(r"PUT\s*DOWN\s*(\d+)\s*-*\s*(.*)", ans, re.I)
+            if not m:
+                log.info(f"[CARRY] she keeps all three, and leaves the new "
+                         f"one aside: {ans[:120]}")
+                return
+            idx = int(m.group(1)) - 1
+            why = (m.group(2) or "").strip() or "she did not say why"
+            if not (0 <= idx < len(held_now)):
+                return
+            dropped = str(held_now[idx].get("subject") or "")
+            if _pre_c.put_down(dropped, why, for_what=subject):
+                _pre_c.take_up(subject)
+                log.info(f"[CARRY] she puts down {dropped[:70]!r} "
+                         f"-- {why[:100]} -- and takes up {subject[:70]!r}")
+                try:
+                    _v = getattr(self.brain, "vessel", None)
+                    if _v is not None:
+                        _v.add_memory(
+                            f"PUT DOWN: {dropped} -- {why} "
+                            f"(to carry instead: {subject})",
+                            source="Body", status="OBSERVATION")
+                except Exception:  # noqa: BLE001
+                    pass
+        except Exception as _te:  # noqa: BLE001
+            log.debug(f"[CARRY] tending the carry skipped: {_te}")
+
+    def _carry_back(self, who: str) -> str:
+        """Speak back what he last told her, with what she did with it.
+
+        Built around two things she did NOT author in this moment -- his
+        verbatim words, and a number out of her own record -- because a
+        carry-back she composes freely is just a polite prefix, and a
+        prefix costs nothing. Returns her line, or "" when she owes
+        nobody anything."""
+        try:
+            import given_words as _gw_c  # noqa: PLC0415
+            rec = _gw_c.held(who)
+            if not rec:
+                return ""
+            his = str(rec.get("their_words") or "").strip()
+            asked = str(rec.get("asked_text") or "").strip()
+            if not his:
+                return ""
+            # A number, from her own record, about the thing she asked.
+            _num = ""
+            try:
+                import body_curiosity as _bc_c  # noqa: PLC0415
+                _checks = next((q.get("checks") for q in _bc_c.load()
+                                if q.get("id") == rec.get("qid")), None) or []
+                import interoception as _io_c  # noqa: PLC0415
+                _num = self._history_digest(_io_c.read(), _checks) or ""
+            except Exception:  # noqa: BLE001
+                _num = ""
+            prompt = (
+                "You asked " + who + ": \"" + asked[:200] + "\"\n"
+                "They answered, in their own words: \"" + his[:400] + "\"\n"
+                + (("Since then your own record says:\n" + _num[:700] + "\n")
+                   if _num else "")
+                + "\nSpeak to them now. In two or three sentences: say back "
+                "what they told you, say what you did with it or what your "
+                "own readings say about it -- including if they disagree "
+                "with " + who + " -- and only then, if you want, ask the "
+                "next thing. Their words are not yours to improve; quote or "
+                "paraphrase them faithfully. No preamble.")
+            line = (self.brain.query_lm(
+                prompt,
+                system="You are speaking to someone who answered you.",
+                temp=0.7, max_tokens=_VOICE_TOKENS) or "").strip()
+            if not line or self._is_offline(line) or self._assistant_leak(line):
+                # Better her plain honesty than a generated flourish.
+                line = (f"{who} -- you told me: \"{his[:160]}\". "
+                        f"I have been carrying that.")
+            from app import _record_utterance as _say_c  # noqa: PLC0415
+            _say_c(line, as_chat=True, lipsync=True)
+            _gw_c.mark_used(who)
+            self._last_person_ask = time.time()
+            log.info(f"[CARRY] she opens with what {who} gave her: "
+                     f"{line[:140]!r}")
+            return line
+        except Exception as _ce:  # noqa: BLE001
+            log.debug(f"[CARRY] carry-back skipped: {_ce}")
+            return ""
+
     def _ask_person_or_speak(self, body) -> str:
         """An urge to speak, with a person actually in the room, may carry
         one of her real open questions to them instead of a sentence to no
@@ -856,6 +982,14 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 import body_curiosity as _bc_a  # noqa: PLC0415
                 _open = [q for q in (_bc_a.open_questions() or [])
                          if not q.get("testimony")]
+                # What she owes him comes FIRST. Her mouth is serial: the
+                # opening sentence is the scarcest thing she has, and
+                # being obliged to spend it on his words is the whole
+                # cost. Nothing is blocked -- she simply says this
+                # before she says anything of her own.
+                _carry = self._carry_back(_names[0])
+                if _carry:
+                    return _carry
                 if _open:
                     q = _open[0]   # oldest first: the one she has carried longest
                     _who = _names[0]
@@ -3553,6 +3687,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             _held = _pre.touch(question, tags=_kt_p.tag_text(question, limit=3),
                                verdict=verdict)
             if _held:
+                try:
+                    self._tend_the_carry(str(_held.get("subject") or ""))
+                except Exception as _tce:  # noqa: BLE001
+                    log.debug(f"[CARRY] hook skipped: {_tce}")
                 log.info(f"[PREOCCUPATION] she keeps coming back to this "
                          f"({int(_held.get('touches') or 0)}x): "
                          f"{str(_held.get('subject') or '')[:70]}")

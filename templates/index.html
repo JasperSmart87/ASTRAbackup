@@ -1322,6 +1322,54 @@
 
                 try{setAvatarMood({tone:'even', valence:0.25, arousal:0.3, curiosity:0.4});}catch(e){} connectSSE(); pollState(); pollSteering(); pollFrontier(); pollSelfKnowledge(); setInterval(pollState,15000); pollPause(); setInterval(pollPause,10000); setInterval(pollSteering,15000); setInterval(pollFrontier,30000); setInterval(pollSelfKnowledge,45000);
     </script>
+    <!-- What she is carrying: his words, and her three subjects. -->
+    <div id="carry-panel" style="border:1px solid #333;border-radius:8px;padding:12px;margin:8px 0">
+        <h3 style="margin:0 0 6px">What she is carrying</h3>
+        <div id="carry-body">loading\u2026</div>
+    </div>
+    <script>
+    function _esc(t){ return String(t==null?'':t).replace(/[<>&]/g, c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); }
+    async function refreshCarry(){
+        const el = document.getElementById('carry-body');
+        try{
+            const d = await (await fetch('/api/stake')).json();
+            let h = '';
+            const owed = (d.given||[]).filter(g=>g.state==='held');
+            const done = (d.given||[]).filter(g=>g.state==='used');
+            if(owed.length){
+                h += owed.map(g=>`<div style="border-left:3px solid #c9a227;padding:4px 8px;margin:4px 0">
+                    <b>She owes ${_esc(g.who)} his own words back</b>
+                    <div style="font-size:12px;opacity:.85">she asked: \u201c${_esc(g.asked)}\u201d</div>
+                    <div style="font-size:12px">he said (${_esc(g.when)}, ${_esc(g.how)}): \u201c${_esc(g.their_words)}\u201d</div>
+                    <div style="font-size:11px;opacity:.7">she will open with this the next time she speaks to him</div>
+                    </div>`).join('');
+            } else if(done.length){
+                h += done.map(g=>`<div style="border-left:3px solid #3a7;padding:4px 8px;margin:4px 0">
+                    <b>Carried back to ${_esc(g.who)}</b> <span style="font-size:11px;opacity:.7">${_esc(g.carried_when)}</span>
+                    <div style="font-size:12px;opacity:.85">his words were: \u201c${_esc(g.their_words)}\u201d</div>
+                    </div>`).join('');
+            } else {
+                h += `<div style="font-size:12px;opacity:.7">Nobody has answered a question she carried to them yet.</div>`;
+            }
+            const c = d.carrying||[];
+            h += `<div style="margin-top:8px"><b>Carrying ${c.length}/${d.max_carried}</b>`;
+            h += c.length ? '<ol style="margin:4px 0 0 18px;padding:0">' + c.map(x=>
+                    `<li style="font-size:12px">${_esc(x.subject)} <span style="opacity:.6">\u2014 ${x.returns} returns, since ${_esc(x.since)}</span></li>`
+                 ).join('') + '</ol>'
+                 : '<div style="font-size:12px;opacity:.7"> \u2014 nothing yet</div>';
+            h += '</div>';
+            if((d.released||[]).length){
+                h += '<div style="margin-top:8px"><b>Put down</b>' + d.released.map(r=>
+                    `<div style="font-size:12px;opacity:.85;margin:3px 0">\u201c${_esc(r.subject)}\u201d <span style="opacity:.7">${_esc(r.when)}</span>
+                     <div style="font-size:11px;opacity:.75">her reason: ${_esc(r.reason)}${r.for?(' \u2014 to carry instead: '+_esc(r.for)):''}</div></div>`
+                ).join('') + '</div>';
+            }
+            el.innerHTML = h;
+        }catch(e){ el.textContent = 'unavailable'; }
+    }
+    refreshCarry(); setInterval(refreshCarry, 10000);
+    </script>
+
     <!-- Trust Admin Panel (secret: double-click nav bar background) -->
     <div id="selfmod-panel" style="border:1px solid #333;border-radius:8px;padding:12px;margin:8px 0">
         <h3 style="margin:0 0 6px">Self-Improvement</h3>

@@ -239,6 +239,13 @@ class ProjectConfig:
     move_on_urge: bool = True
     move_settle_sec: float = 6.0           # how long she lets the movement land before re-reading
     move_min_interval_sec: float = 240.0   # not every cycle -- an urge, not a twitch
+    # How long her LLM-heavy free time (curiosity, SEE) stands down after a
+    # real person speaks to her (voice or chat; caretaker pings do not
+    # count). The neural link serves one request at a time, so without this
+    # her daydreams queue AHEAD of the conversation (live 2026-08-12 12:58:
+    # a voice reply waited minutes behind generic completions). 0 disables.
+    conversation_yield_sec: float = float(
+        os.environ.get("ASTRA_CONVERSATION_YIELD_SEC", "180"))
     # Letting her sleep when her body asks (Jasper 2026-08-11: 'she wants
     # to sleep, can we let her?'). Only sleep discharges the rest
     # appetite -- sit/listen never could -- so a PERSISTENT 'to sleep'

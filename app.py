@@ -209,6 +209,11 @@ chat_history = deque(
 _event_queue: "queue_module.Queue[dict]" = queue_module.Queue(maxsize=CONFIG.web.event_queue_cap)
 cognitive_lock = threading.Lock()
 last_interaction_time = time.time()
+# When a REAL person last addressed her (voice or chat). Distinct from
+# last_interaction_time, which dream_watcher and caretaker pings also stamp
+# -- that clock says 'the system is busy'; this one says 'someone is talking
+# with her'. dream.py reads it so her free time yields the neural link.
+last_human_time = 0.0
 
 _voice_buffer = None
 _voice_buffer_lock = threading.Lock()
@@ -461,7 +466,7 @@ def audio_capture_loop() -> None:
 
 def audio_process_loop() -> None:
     """Drains the voice buffer when the brain is free, so the mic never blocks."""
-    global _voice_buffer, last_interaction_time
+    global _voice_buffer, last_interaction_time, last_human_time
     while True:
         if not dreamer.is_dreaming and not cognitive_lock.locked():
             with _voice_buffer_lock:
@@ -482,6 +487,7 @@ def audio_process_loop() -> None:
                     push_event("message", {"sender": "user", "text": user_voice})
                     with cognitive_lock:
                         last_interaction_time = time.time()
+                        last_human_time = time.time()
                         # Pre-think guard: don't let a second utterance fire
                         # while we're still processing this one.
                         social_guard.last_spoke_ts = time.time()
@@ -541,7 +547,7 @@ def vessel_presence():
 
 @app.route("/chat", methods=["POST"])
 def chat():
-    global last_interaction_time
+    global last_interaction_time, last_human_time
     _ensure_astra()
     data = request.get_json(silent=True) or {}
     user_message = (data.get("text") or data.get("message") or "").strip()
@@ -587,6 +593,7 @@ def chat():
 
     with cognitive_lock:
         last_interaction_time = time.time()
+        last_human_time = time.time()
         response, status = brain.think(user_message)
         console_print(f"[TEXT OUT]: {response}")
         append_chat("astra", response)

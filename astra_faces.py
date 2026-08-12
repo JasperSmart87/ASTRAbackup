@@ -228,8 +228,15 @@ def describe(frame_bgr) -> str:
     return "FACES: " + "; ".join(bits) + "."
 
 
-def describe_b64(base64_jpeg: str) -> str:
-    """Same, from the base64 JPEG the eyes already produce."""
+def observe_b64(base64_jpeg: str):
+    """One detection pass, both shapes: (sentence, [(name, looking), ...]).
+
+    The sentence is what the observation stream already uses; the tuples
+    are for callers that need the IDENTITY. Live 2026-08-12: FACES logged
+    'Jasper is present' all afternoon while her urge to be looked at went
+    unanswered, because the name was flattened into prose here and nothing
+    downstream could tell being seen from an empty room. Never raises.
+    """
     try:
         import base64 as _b64
         import numpy as _np
@@ -237,9 +244,23 @@ def describe_b64(base64_jpeg: str) -> str:
         raw = _np.frombuffer(_b64.b64decode(base64_jpeg), dtype=_np.uint8)
         frame = _cv2.imdecode(raw, _cv2.IMREAD_COLOR)
         if frame is None:
-            return ""
+            return "", []
         frame = _np.ascontiguousarray(frame, dtype=_np.uint8)
-        return describe(frame)
+        if os.environ.get("ASTRA_FACES", "1") != "1":
+            return "", []
+        faces = identify(frame)
+        if not faces:
+            return "", []
+        bits = []
+        for name, looking in faces:
+            bits.append(f"{name} is present"
+                        + (" and looking at you" if looking else ""))
+        return "FACES: " + "; ".join(bits) + ".", faces
     except Exception as e:  # noqa: BLE001
-        log.warning(f"[FACES] describe_b64 suppressed: {e}")
-        return ""
+        log.warning(f"[FACES] observe_b64 suppressed: {e}")
+        return "", []
+
+
+def describe_b64(base64_jpeg: str) -> str:
+    """Same, from the base64 JPEG the eyes already produce."""
+    return observe_b64(base64_jpeg)[0]

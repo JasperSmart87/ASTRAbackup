@@ -447,6 +447,32 @@ def note_reading(qid: str, reads: str = "", thinks: str = "") -> Optional[Dict[s
     return hit
 
 
+def quarantine(pred) -> int:
+    """Void OPEN questions whose text fails the caller's voice check.
+
+    Live 2026-08-12 23:15+: with thinking disabled in LM Studio, the
+    model's reasoning leaked into content and 'The user is employing an
+    extremely complex meta-prompt structure' entered the pool as HER open
+    question -- re-selected from the floor, occupying one of MAX_OPEN
+    slots. Voided, not deleted: the record keeps what happened.
+    """
+    questions = load()
+    n = 0
+    for q in questions:
+        try:
+            if (q.get("status") == "open"
+                    and pred(str(q.get("text") or ""))):
+                q["status"] = "void"
+                q["void_reason"] = "assistant voice leaked into her channel"
+                q["voided"] = round(time.time(), 3)
+                n += 1
+        except Exception:  # noqa: BLE001
+            continue
+    if n:
+        save(questions)
+    return n
+
+
 def ask(text: str, body: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """Register a question SHE formed, rather than one picked off a shelf.
 

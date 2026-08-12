@@ -85,12 +85,16 @@ class LLMConfig:
     # 17:37). But 1200 was too FAR the other way: measured 19:12, bonsai
     # spent 1199 of 1200 tokens thinking and returned an EMPTY answer,
     # which every caller read as "the neural link is down". A reasoning
-    # model needs room to think AND speak. Under gemma-4-e4b 2200 is
-    # comfortable: it finished a full answer in 1567 tokens (finish=stop),
-    # and its context holds a 6000-token prompt beside this budget -- so
-    # the architect prompt cap returns to 4096. Under a model with a 4096
-    # context these two must be lowered together; they share one budget.
-    max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "2200"))
+    # model needs room to think AND speak. Under gemma-4-e4b 2200 was
+    # comfortable for answers alone, but with thinking ENABLED the model
+    # burned all 2200 on reasoning and truncated (live 2026-08-11, warnings
+    # all day) -- and with thinking DISABLED it reasoned in the content
+    # field instead, polluting her voice (live 2026-08-12 23:15). 4096
+    # gives thinking and answer room to coexist; LM Studio's Rolling
+    # Window overflow means the larger budget cannot hard-error. Under a
+    # model with a small context lower this with the architect prompt cap;
+    # they share one budget.
+    max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "4096"))
     # Wall-clock ceiling for a single completion. Raised 240 -> 900 for CPU-only
     # inference of a large (14B) model: a smart-enough model is slow on CPU and was
     # being cut off mid-monologue at 240s, forcing the OFFLINE cached path every

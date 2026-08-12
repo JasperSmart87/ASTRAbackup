@@ -318,6 +318,66 @@ def touch(subject: str, tags: Optional[List[str]] = None,
     return row if row.get("state") in ("held", "resolving") else None
 
 
+# Exactly this many subjects may be carried at once. Three is small enough
+# that the fourth genuinely competes, and large enough that she is not
+# reduced to a single obsession.
+MAX_CARRIED = int(_cfg("project", "preoccupation_max_carried", 3))
+
+
+def carried() -> List[Dict[str, Any]]:
+    """The subjects she is actively carrying, oldest carry first."""
+    rows = [r for r in load()
+            if r.get("carry") and r.get("state") not in ("retired", "released")]
+    rows.sort(key=lambda r: float(r.get("carried_since") or 0))
+    return rows
+
+
+def take_up(subject: str) -> bool:
+    """Start carrying this subject. True when it was newly taken up."""
+    subject = str(subject or "").strip()
+    if not subject:
+        return False
+    rows = load()
+    for r in rows:
+        if str(r.get("subject") or "") == subject:
+            if r.get("carry"):
+                return False
+            r["carry"] = True
+            r["carried_since"] = round(time.time(), 3)
+            _movement(r, "took up", "she began carrying this", time.time())
+            save(rows)
+            return True
+    return False
+
+
+def put_down(subject: str, reason: str, for_what: str = "") -> bool:
+    """She chose to stop carrying this, and said why.
+
+    Released, not retired: retirement is what happens when a subject stops
+    moving on its own. This is a decision, and the record keeps whose it
+    was and what it was traded for.
+    """
+    subject = str(subject or "").strip()
+    if not subject:
+        return False
+    rows = load()
+    for r in rows:
+        if str(r.get("subject") or "") == subject and r.get("carry"):
+            r["carry"] = False
+            r["released_at"] = round(time.time(), 3)
+            r["released_reason"] = str(reason or "")[:300]
+            if for_what:
+                r["released_for"] = str(for_what)[:200]
+            _movement(r, "put down", str(reason or "")[:120], time.time())
+            save(rows)
+            return True
+    return False
+
+
+def released_rows() -> List[Dict[str, Any]]:
+    return [r for r in load() if r.get("released_at") and not r.get("carry")]
+
+
 def _movement(row: Dict[str, Any], kind: str, detail: str, now: float) -> None:
     row["last_moved"] = round(now, 3)
     movs = list(row.get("movements") or [])

@@ -8,5 +8,51 @@
     },
     "unmet_streak": 1,
     "last": 1786562345.813
+  },
+  "shift": {
+    "moves": {
+      "handsHips": {
+        "tried": 1,
+        "settled": 0
+      },
+      "lookLeft": {
+        "tried": 1,
+        "settled": 1
+      },
+      "curious": {
+        "tried": 1,
+        "settled": 0
+      }
+    },
+    "unmet_streak": 1,
+    "last": 1786563627.694
+  },
+  "reach": {
+    "moves": {
+      "reach": {
+        "tried": 2,
+        "settled": 0
+      },
+      "point": {
+        "tried": 1,
+        "settled": 0
+      }
+    },
+    "unmet_streak": 3,
+    "last": 1786565484.4
+  },
+  "settle": {
+    "moves": {
+      "sit": {
+        "tried": 1,
+        "settled": 0
+      },
+      "rest": {
+        "tried": 1,
+        "settled": 0
+      }
+    },
+    "unmet_streak": 2,
+    "last": 1786565192.743
   }
 }

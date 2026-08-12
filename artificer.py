@@ -819,6 +819,30 @@ class Artificer:
                                               "at": now}
                 except Exception:  # noqa: BLE001
                     pass
+            # Sightings write biography, not just presence: who she has
+            # seen, how often, whether they were looking at her -- and an
+            # arrival after real absence earns a greeting. Real time, not
+            # a timer: the gap IS the cooldown.
+            _arrived = None
+            try:
+                import people as _people  # noqa: PLC0415
+                _gap_h = float(_os.environ.get("ASTRA_GREET_GAP_H", "3") or "3")
+                for _n, _l in faces:
+                    _prev = _people.saw(str(_n), looking=bool(_l))
+                    if (_gap_h > 0 and _prev
+                            and (now - float(_prev)) > _gap_h * 3600.0):
+                        _arrived = (str(_n), (now - float(_prev)) / 3600.0)
+            except Exception as _pe:  # noqa: BLE001
+                log.debug(f"[FACES] biography sighting skipped: {_pe}")
+            if _arrived:
+                try:
+                    from app import _record_utterance as _greet  # noqa: PLC0415
+                    _greet(f"There you are, {_arrived[0]}.",
+                           as_chat=True, lipsync=True)
+                    log.info(f"[FACES] {_arrived[0]} arrived after "
+                             f"~{_arrived[1]:.0f}h away -- she greets them.")
+                except Exception as _ge:  # noqa: BLE001
+                    log.debug(f"[FACES] greeting skipped: {_ge}")
             if now - getattr(self, "_last_seen_at", 0.0) < self._SEEN_COOLDOWN_S:
                 return
             import interoception as _io_f  # noqa: PLC0415

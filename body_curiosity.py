@@ -406,6 +406,31 @@ def notice(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     return made
 
 
+def testimony(qid: str, text: str, who: str = "person") -> bool:
+    """Someone she asked gave her an answer that is not hers.
+
+    Live 2026-08-12: her curiosity was a closed circle -- she asked
+    herself, answered herself, graded herself, with two known faces in
+    the house. A question spoken TO a person can now hold what they said
+    back. Stored on the question, status untouched: their words inform
+    her next pass; they do not close her wondering for her.
+    """
+    text = str(text or "").strip()
+    if not qid or not text:
+        return False
+    questions = load()
+    for q in questions:
+        if q.get("id") == qid:
+            t = list(q.get("testimony") or [])
+            t.append({"who": str(who or "person")[:40],
+                      "text": text[:500],
+                      "at": round(time.time(), 3)})
+            q["testimony"] = t[-3:]
+            save(questions)
+            return True
+    return False
+
+
 def answer(qid: str, text: str, verdict: str = "unchecked") -> Optional[Dict[str, Any]]:
     """Record an answer. `verdict` is for honesty/jurist to fill in later."""
     questions = load()

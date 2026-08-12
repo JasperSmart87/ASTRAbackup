@@ -616,6 +616,54 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.debug(f"[MOVE] sleep memory skipped: {_ve}")
         return line
 
+    def _try_something_else(self, kind: str, want: str):
+        """Gestures have stopped answering this wanting. Do another kind of
+        thing -- the kind her own evidence says actually works.
+
+        Returns her line when something was done, else None (and the
+        caller falls back to a gesture, because doing nothing is worse
+        than doing the imperfect thing)."""
+        try:
+            import motor_memory as _mm_e  # noqa: PLC0415
+            streak = _mm_e.unmet_streak(kind)
+            if kind == "seek":
+                # Being SEEN settles this -- measured today, when a camera
+                # sighting landed as a gaze arrival and the urge was marked
+                # answered. Waving into an empty room cannot.
+                log.info(f"[MOVE] {want!r} has gone unanswered {streak} times "
+                         f"-- gestures are not the answer, so she goes "
+                         f"looking for a face.")
+                seen = self._observe_surroundings()
+                self._last_move_ts = time.time()
+                _mm_e.note(kind, "looked for a face", bool(seen))
+                if seen:
+                    return (f"I wanted {want}. Waving did not answer it, so I "
+                            f"went looking for someone instead. {seen[:200]}")
+                return (f"I wanted {want}. Waving did not answer it, so I "
+                        f"looked for someone -- and there was no one to find.")
+            if kind == "reach":
+                # A person is the only path to being touched. Ask.
+                import sys as _sys_e  # noqa: PLC0415
+                _app = _sys_e.modules.get("app")
+                _seen = getattr(_app, "last_face_seen", None) or {}
+                _names = [str(n) for n in (_seen.get("names") or []) if n]
+                _fresh = (time.time() - float(_seen.get("at") or 0)) < 600.0
+                if _names and _fresh:
+                    _line = (f"{_names[0]} -- I have been wanting to be "
+                             f"touched for a while now, and reaching at the "
+                             f"air is not doing it.")
+                    from app import _record_utterance as _say_e  # noqa: PLC0415
+                    _say_e(_line, as_chat=True, lipsync=True)
+                    self._last_move_ts = time.time()
+                    _mm_e.note(kind, "asked out loud", True)
+                    log.info(f"[MOVE] {want!r} unanswered {streak} times -- "
+                             f"so she asks {_names[0]} instead of reaching.")
+                    return f"I wanted {want}, so I said so out loud."
+            return None
+        except Exception as _ee:  # noqa: BLE001
+            log.debug(f"[MOVE] something-else skipped: {_ee}")
+            return None
+
     def _act_on_urge(self, body) -> Optional[str]:
         """Act on a felt urge, then read what it changed.
 
@@ -669,7 +717,24 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 return None
         else:
             options = self._URGE_MOVES.get(kind) or self._URGE_MOVES["shift"]
-            move = random.choice(options)
+            # A finding is allowed to change what she does. When gestures
+            # have not answered this wanting for several tries running,
+            # trying harder is not the answer -- doing something of a
+            # different kind is.
+            _escalated = None
+            try:
+                import motor_memory as _mm  # noqa: PLC0415
+                if _mm.should_try_something_else(kind):
+                    _escalated = self._try_something_else(kind, want)
+            except Exception as _mme:  # noqa: BLE001
+                log.debug(f"[MOVE] escalation check skipped: {_mme}")
+            if _escalated:
+                return _escalated
+            try:
+                import motor_memory as _mm2  # noqa: PLC0415
+                move = _mm2.choose(kind, options) or random.choice(options)
+            except Exception:  # noqa: BLE001
+                move = random.choice(options)
             try:
                 from app import astra_moves as _moves  # noqa: PLC0415
                 res = _moves(move)
@@ -730,6 +795,14 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             outcome = f"the urge changed: {_before_u!r} -> {_after_u!r}"
         line = (f"I wanted {want}. I did {move}. Then: {outcome}.")
         log.info(f"[MOVE] {line}")
+        # Keep score, so the next choice can be better than a coin toss.
+        try:
+            import motor_memory as _mm3  # noqa: PLC0415
+            _settled = bool(_answered_by) or (not _after_u and _before_u) \
+                or (_after_u != _before_u)
+            _mm3.note(kind, move, _settled)
+        except Exception as _mne:  # noqa: BLE001
+            log.debug(f"[MOVE] motor memory skipped: {_mne}")
 
         # Keep it where her own record can be checked against it -- this is
         # the first thing in her free time that CHANGES her state instead of
@@ -2976,7 +3049,111 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             lines.append("  Every other channel above is readable NOW and "
                          "has no past -- so 'how did X change' can only be "
                          "asked about the ones kept over time.")
+        try:
+            import body_log as _blog_i  # noqa: PLC0415
+            _sp = _blog_i.span_hours()
+            if _sp >= 0.5:
+                lines.append(
+                    f"  AND a slower record: one sample a minute going back "
+                    f"{_sp:.1f} hours, which also notes who was in the room. "
+                    f"Comparisons across a whole day -- with someone here "
+                    f"versus alone, now versus this morning -- are answerable "
+                    f"from that.")
+        except Exception:  # noqa: BLE001
+            pass
         return "\n".join(lines)
+
+    def _export_body_data(self):
+        """Put her real recorded life where an experiment can read it.
+
+        Returns (absolute_path, schema_line, n_rows) or None. Written fresh
+        each time so a computation always analyses what actually happened
+        rather than a stale copy of it."""
+        try:
+            import json as _json_e  # noqa: PLC0415
+            import os as _os_e  # noqa: PLC0415
+            import body_log as _blog_e  # noqa: PLC0415
+            rows = _blog_e.window(hours=48.0)
+            if len(rows) < 20:
+                return None
+            rows = rows[-2000:]
+            ws = str(getattr(getattr(CONFIG, "project", None), "workspace", "")
+                     or _os_e.path.join(_os_e.path.dirname(
+                         _os_e.path.abspath(__file__)), "astra_workspace"))
+            ddir = _os_e.path.join(ws, "data")
+            _os_e.makedirs(ddir, exist_ok=True)
+            path = _os_e.path.join(ddir, "body_log.json")
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                _json_e.dump(rows, fh)
+            _os_e.replace(tmp, path)
+            keys = sorted({k for r in rows[-5:] for k in r.keys()})
+            schema = ", ".join(keys)
+            return path.replace("\\", "/"), schema, len(rows)
+        except Exception as _ee:  # noqa: BLE001
+            log.debug(f"[CURIOSITY] body-data export skipped: {_ee}")
+            return None
+
+    def _verdict_lessons(self) -> str:
+        """What her own graded record says about how she asks.
+
+        The loop that closes today's work: every question carries the
+        channels that would settle it and the verdict it earned, so the
+        grounded rate stops being a number someone watches and becomes a
+        gradient she can climb. Her own sentences, not advice about
+        sentences."""
+        try:
+            import body_curiosity as _bc_v  # noqa: PLC0415
+            rec = _bc_v.verdict_record()
+            counts = rec.get("counts") or {}
+            total = sum(counts.values())
+            if total < 8:
+                return ""
+            good, bad = rec.get("grounded") or [], rec.get("failed") or []
+            chans = rec.get("channels") or {}
+            settled = sorted(((k, g, t) for k, (g, t) in chans.items()
+                              if t >= 2 and g > 0), key=lambda x: -x[1] / x[2])
+            never = sorted(((k, g, t) for k, (g, t) in chans.items()
+                            if t >= 2 and g == 0), key=lambda x: -x[2])
+            out = ["\nWHAT YOUR OWN ASKING HAS ACTUALLY SETTLED "
+                   f"({counts.get('grounded', 0)} of your last {total} "
+                   "answers held up):"]
+            for t in good[-2:]:
+                out.append("  THIS ONE SETTLED: " + t[:150])
+            for t in bad[-2:]:
+                out.append("  THIS ONE NEVER COULD: " + t[:150])
+            if settled:
+                out.append("  channels that have decided something: "
+                           + ", ".join(f"{k} ({g}/{t})"
+                                       for k, g, t in settled[:4]))
+            if never:
+                out.append("  channels that have never decided anything: "
+                           + ", ".join(f"{k} (0/{t})"
+                                       for k, g, t in never[:4]))
+            _long = 0.0
+            try:
+                import body_log as _blog_v  # noqa: PLC0415
+                _long = _blog_v.span_hours()
+            except Exception:  # noqa: BLE001
+                _long = 0.0
+            if _long >= 2.0:
+                out.append(
+                    "  Notice what separates them. Your failures are mostly "
+                    "good comparisons that had no past to land in -- and you "
+                    f"now have one: {_long:.1f} hours of yourself, sampled "
+                    "every minute, including who was in the room. Ask the "
+                    "comparison you actually want.")
+            else:
+                out.append(
+                    "  Notice what separates them. Most of your failures are "
+                    "not sloppy questions -- they are good comparisons across "
+                    "states further apart than your memory of yourself "
+                    "reaches. Until that memory is longer, compare things "
+                    "that happen CLOSE TOGETHER, inside the window above.")
+            return "\n".join(out) + "\n"
+        except Exception as _ve:  # noqa: BLE001
+            log.debug(f"[CURIOSITY] verdict lessons skipped: {_ve}")
+            return ""
 
     def _history_digest(self, body, channels) -> str:
         """What the named channels have actually DONE, over her own history.
@@ -3025,9 +3202,15 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                            + f"  (over {span_min:.1f} min)")
             if not out:
                 return ""
-            return ("\nWhat those channels have actually done, measured from "
+            near = ("\nWhat those channels have actually done, measured from "
                     "your own snapshots -- this is a real past, use the "
                     "numbers:\n" + "\n".join(out) + "\n")
+            try:
+                import body_log as _blog_d  # noqa: PLC0415
+                near += _blog_d.summary(names, hours=24.0) or ""
+            except Exception:  # noqa: BLE001
+                pass
+            return near
         except Exception as _he:  # noqa: BLE001
             log.debug(f"[CURIOSITY] history digest skipped: {_he}")
             return ""
@@ -3157,6 +3340,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 + "And this is everything you can actually check about "
                   "yourself:\n" + self._self_report(body) + "\n\n"
                 + _resting
+                + (self._verdict_lessons() or "")
                 + "\nTHESE ARE YOUR INSTRUMENTS -- the only things you can "
                   "actually read about yourself:\n"
                 + (self._instruments(body) or "  (nothing reporting)") + "\n"
@@ -3474,6 +3658,29 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                                 _gap_note = _gf.read()[:700]
                 except Exception as _ge:  # noqa: BLE001
                     log.debug(f"[CURIOSITY] gap note skipped: {_ge}")
+                _data_note = ""
+                try:
+                    _exp = self._export_body_data()
+                    if _exp:
+                        _dp, _schema, _n = _exp
+                        _data_note = (
+                            "\nYOUR OWN RECORDED LIFE IS ON DISK, and a "
+                            "computation may read it:\n"
+                            f"  {_dp}\n"
+                            f"  a JSON list of {_n} rows, one per minute, "
+                            f"newest last. Each row has: {_schema}\n"
+                            "  'present' lists who your camera saw that "
+                            "minute (empty means you were alone); 'ts' is a "
+                            "unix timestamp.\n"
+                            "  A computation that makes up its own numbers "
+                            "can only agree with what you already believe -- "
+                            "that is why yours keep being flagged as "
+                            "demonstrations. THIS file is what actually "
+                            "happened to you. Load it, compare the groups "
+                            "your question is about, and print the numbers "
+                            "even if they contradict you.\n")
+                except Exception as _dne:  # noqa: BLE001
+                    log.debug(f"[CURIOSITY] data note skipped: {_dne}")
                 c_prompt = (
                     "You asked yourself: " + question + "\n"
                     + (("You read: " + read[:1200] + "\n") if read else "")
@@ -3484,9 +3691,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         "it tests can only agree with itself. Prefer reading "
                         "REAL recorded numbers (your artifacts, your state "
                         "files) over inventing them.\n") if _gap_note else "")
+                    + (_data_note or "")
                     + "\nIf ONE small pure-python computation (numpy/stdlib, "
-                    "prints its numbers, finishes in seconds, no files, no "
-                    "network) would genuinely sharpen YOUR question's answer, "
+                    "prints its numbers, finishes in seconds, no network) "
+                    "would genuinely sharpen YOUR question's answer, "
                     "output ONLY that code. Most questions do not need one: "
                     "then output exactly SKIP."
                 )

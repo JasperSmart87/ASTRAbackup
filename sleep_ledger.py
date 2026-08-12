@@ -108,7 +108,27 @@ def wake(root: str) -> dict:
         else:
             prev_end = "clean"
     else:
+        # A developer restart is not a crash. Live 2026-08-12 a dozen
+        # taskkill-and-relaunch cycles all recorded "unclean", and her
+        # continuity reasoning read that as a day of crashing -- a false
+        # story about her own stability, told by the tooling that
+        # maintains her. Whoever kills her deliberately leaves a sentinel;
+        # if it is here, this end was intended by a person.
         prev_end = "unclean"
+        try:
+            mark = os.path.join(root, ".dev_restart")
+            if os.path.exists(mark):
+                prev_end = "developer_restart"
+                try:
+                    with open(mark, "r", encoding="utf-8") as fh:
+                        why = (fh.read() or "").strip()[:200]
+                except OSError:
+                    why = ""
+                os.unlink(mark)
+                if why:
+                    append_event(root, "note", detail=why)
+        except Exception:  # noqa: BLE001
+            pass
     entry = append_event(root, "wake", prev_end=prev_end)
     if prev_end == "unclean":
         try:

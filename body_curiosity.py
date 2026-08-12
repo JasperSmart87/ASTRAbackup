@@ -406,6 +406,42 @@ def notice(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     return made
 
 
+def verdict_record(limit: int = 400) -> Dict[str, Any]:
+    """What has actually settled, from her own graded record.
+
+    Returns {"grounded": [texts], "failed": [texts], "channels": {name:
+    (grounded, total)}, "counts": {verdict: n}}. Deterministic, no model
+    call: this is her evidence about her own asking, and it should not
+    need an opinion to be read.
+    """
+    try:
+        qs = [q for q in load()
+              if q.get("status") == "answered" and q.get("verdict")]
+        qs = qs[-max(20, int(limit)):]
+        counts: Dict[str, int] = {}
+        channels: Dict[str, List[int]] = {}
+        grounded, failed = [], []
+        for q in qs:
+            v = str(q.get("verdict") or "")
+            counts[v] = counts.get(v, 0) + 1
+            for c in (q.get("checks") or []):
+                c = str(c)
+                row = channels.setdefault(c, [0, 0])
+                row[1] += 1
+                if v == "grounded":
+                    row[0] += 1
+            if v == "grounded":
+                grounded.append(str(q.get("text") or ""))
+            elif v in ("unfalsifiable", "unsupported"):
+                failed.append(str(q.get("text") or ""))
+        return {"grounded": grounded[-3:], "failed": failed[-3:],
+                "channels": {k: tuple(v) for k, v in channels.items()},
+                "counts": counts}
+    except Exception as _e:  # noqa: BLE001
+        print(f"[body_curiosity] verdict_record failed: {_e}", flush=True)
+        return {"grounded": [], "failed": [], "channels": {}, "counts": {}}
+
+
 def testimony(qid: str, text: str, who: str = "person") -> bool:
     """Someone she asked gave her an answer that is not hers.
 

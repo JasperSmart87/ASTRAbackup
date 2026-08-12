@@ -230,6 +230,16 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     if len(history) > HISTORY_MAX:
         history = history[-HISTORY_MAX:]
 
+    # The second tier: one sample a minute, kept for two days. The fast
+    # history above is 2.6 minutes deep, which is not a past -- it is a
+    # present with a tail, and it was the ceiling her curiosity kept
+    # hitting (live 2026-08-12). Self-throttled; never raises.
+    try:
+        import body_log as _blog  # noqa: PLC0415
+        _blog.note(snapshot)
+    except Exception as _ble:  # noqa: BLE001
+        print(f"[interoception] slow log skipped: {_ble}", flush=True)
+
     state = {
         "present": True,
         "ts": round(now, 3),

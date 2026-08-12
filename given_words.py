@@ -90,7 +90,13 @@ def capture(who: str, their_words: str, asked_text: str,
     their_words = str(their_words or "").strip()
     if not who or not their_words:
         return False
-    genuine = any(k in str(how or "") for k in ("by sight", "by voice"))
+    # Identified by her own senses, OR deliberately addressed to her by
+    # someone quoting her question back at her dashboard. Both are real
+    # evidence that an answer was given TO HER; neither is a guess. What
+    # is never accepted is a bare "assumed" -- a string that merely
+    # arrived while she happened to be listening.
+    genuine = any(k in str(how or "") for k in
+                  ("by sight", "by voice", "quoting her question"))
     try:
         with _LOCK:
             d = _load()

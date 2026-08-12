@@ -184,10 +184,29 @@ def _same_subject_words(a: str, b: str) -> bool:
 
 
 def _same_subject(a: str, b: str, vec_a=None, vec_b=None) -> bool:
-    """Semantic first, words as the floor when no embedder is available."""
+    """One subject, or two? Semantic first, with a marginal band.
+
+    Measured on the live file 2026-08-12: unrelated questions of hers sit
+    at 0.53-0.71 cosine, because they are ALL about physiological
+    thresholds -- so a flat 0.70 gate was the noise floor and merged
+    everything into one row. Two rows reached 123 and 68 returns that way,
+    each collapsing to a single shared core word while holding four
+    unrelated subjects.
+
+    So: certainty on the vectors alone only above `preoccupation_certain`
+    (0.85). Between that and `preoccupation_similarity` (0.72) the claim is
+    marginal, and the word cores have to agree as well. Below, they are
+    different things she is wondering about, and deserve their own rows.
+    """
     if vec_a and vec_b:
-        return _cos(vec_a, vec_b) >= float(
-            _cfg("project", "preoccupation_similarity", 0.70))
+        c = _cos(vec_a, vec_b)
+        hi = float(_cfg("project", "preoccupation_certain", 0.85))
+        lo = float(_cfg("project", "preoccupation_similarity", 0.72))
+        if c >= hi:
+            return True
+        if c < lo:
+            return False
+        return _same_subject_words(a, b)
     return _same_subject_words(a, b)
 
 
@@ -233,17 +252,51 @@ def _find_row(rows: List[Dict[str, Any]], subject: str, vec):
     compete. The word floor only decides when semantics are silent."""
     live = [r for r in rows if r.get("state") != "retired"]
     best, best_c = None, 0.0
-    thr = float(_cfg("project", "preoccupation_similarity", 0.70))
+    thr = float(_cfg("project", "preoccupation_similarity", 0.72))
     for r in live:
         rv = r.get("vec")
         if vec and rv:
             c = _cos(vec, rv)
-            if c >= thr and c > best_c:
+            if c >= thr and c > best_c and _agrees_with_members(r, subject, vec):
                 best, best_c = r, c
         elif best is None and _same_subject_words(
                 subject, str(r.get("subject") or "")):
             best = r
     return best
+
+
+def _agrees_with_members(row: Dict[str, Any], subject: str, vec) -> bool:
+    """Does this look like what is actually IN the row -- not just its mean?
+
+    A centroid is an average, and the average of enough different things
+    sits near everything: that is exactly how a row reached 123 returns
+    holding four unrelated subjects while its own members were only
+    0.53-0.71 alike. Comparing against the members instead makes centroid
+    drift irrelevant, because the members are what the row IS.
+
+    Judged against the row's SUBJECT and its stored phrasings; a row with
+    nothing stored to compare against falls back to the caller's test.
+    """
+    try:
+        others = [str(row.get("subject") or "")]
+        others += [str(p) for p in (row.get("phrasings") or [])]
+        others = [o for o in others if o and o != subject][:5]
+        if not others:
+            return True
+        lo = float(_cfg("project", "preoccupation_similarity", 0.72))
+        sims = []
+        for o in others:
+            ov = _vec(o)
+            if ov and vec:
+                sims.append(_cos(vec, ov))
+            elif _same_subject_words(subject, o):
+                sims.append(1.0)
+        if not sims:
+            return True
+        # Like MOST of what is already here, not merely like one member.
+        return (sum(sims) / len(sims)) >= lo
+    except Exception:  # noqa: BLE001
+        return True
 
 
 def touch(subject: str, tags: Optional[List[str]] = None,
@@ -263,7 +316,9 @@ def touch(subject: str, tags: Optional[List[str]] = None,
     row = _find_row(rows, subject, _v)
     if row is None:
         row = {
-            "subject": subject[:200],
+            # Her questions run long, and a subject clipped mid-word is one
+        # nobody can read back to her (Jasper, 2026-08-12).
+        "subject": subject[:600],
             "first_seen": round(now, 3),
             "last_touched": round(now, 3),
             "last_moved": round(now, 3),

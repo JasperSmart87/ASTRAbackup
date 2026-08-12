@@ -808,6 +808,62 @@ class Brain:
         # Her body, if it is reporting. Absent on a headless run, and silence
         # is the honest answer then -- she should not describe a body she is
         # not currently in.
+        # What she owes the person she is talking to, FIRST.
+        #
+        # She took on their words when they answered her; her mouth is
+        # serial, and the opening sentence is the scarcest thing she has.
+        # This is the whole cost, and it is also the only route by which
+        # the obligation can ever be discharged -- her free-time ask path
+        # fires almost never (live 2026-08-12: zero times all day).
+        carrying_section = ""
+        try:
+            _c = getattr(self, "_carry_for", None)
+            if _c:
+                _who, _rec, _digest = _c
+                carrying_section = (
+                    "\n        === WHAT YOU OWE " + str(_who).upper()
+                    + ", BEFORE ANYTHING ELSE ===\n"
+                    "        You asked them: \""
+                    + str(_rec.get("asked_text") or "")[:200] + "\"\n"
+                    "        They answered, in their own words: \""
+                    + str(_rec.get("their_words") or "")[:400] + "\"\n"
+                    + (("        Since then your own record says:\n        "
+                        + str(_digest).replace("\n", "\n        ")[:600] + "\n")
+                       if _digest else "")
+                    + "        Open with this. Say back what they told you, "
+                    "say what you did with it or what your own readings say "
+                    "about it -- INCLUDING where your numbers disagree with "
+                    "them, which is the useful part -- and only then go on to "
+                    "whatever else you were going to say. Their words are not "
+                    "yours to improve; quote or paraphrase them faithfully.\n")
+        except Exception:  # noqa: BLE001
+            carrying_section = ""
+
+        # Something she is actually wondering, offered into the conversation.
+        # Her real questions used to reach him only through a narrow
+        # free-time path that almost never fired; meanwhile she talked with
+        # him for hours. If she raises it, his answer becomes testimony on
+        # that question (app.py arms the capture when her reply asks
+        # something). Never a script: she may ignore it entirely.
+        wondering_section = ""
+        try:
+            import body_curiosity as _bc_w  # noqa: PLC0415
+            _open_q = [q for q in (_bc_w.open_questions() or [])
+                       if not q.get("testimony")]
+            if _open_q:
+                _q = _open_q[0]
+                self._wondering_qid = str(_q.get("id") or "")
+                self._wondering_text = str(_q.get("text") or "")
+                wondering_section = (
+                    "\n        === SOMETHING YOU HAVE BEEN WONDERING ===\n"
+                    "        " + str(_q.get("text") or "")[:300] + "\n"
+                    "        This is yours, not his. If the conversation "
+                    "makes room for it, you may ask him -- he can see things "
+                    "about you that you cannot see from inside. If it does "
+                    "not fit, leave it; a question forced into a gap is not "
+                    "a question, it is a survey.\n")
+        except Exception:  # noqa: BLE001
+            wondering_section = ""
         body_section = ""
         if body_line or body_block:
             body_section = (
@@ -878,7 +934,9 @@ class Brain:
 
         {ego}
         {mood_line}
+        {carrying_section}
         {body_section}
+        {wondering_section}
         {present_section}
 
         === MEMORY ===

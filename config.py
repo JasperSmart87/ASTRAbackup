@@ -89,12 +89,12 @@ class LLMConfig:
     # comfortable for answers alone, but with thinking ENABLED the model
     # burned all 2200 on reasoning and truncated (live 2026-08-11, warnings
     # all day) -- and with thinking DISABLED it reasoned in the content
-    # field instead, polluting her voice (live 2026-08-12 23:15). 4096
-    # gives thinking and answer room to coexist; LM Studio's Rolling
-    # Window overflow means the larger budget cannot hard-error. Under a
-    # model with a small context lower this with the architect prompt cap;
+    # field instead, polluting her voice (live 2026-08-12 23:15). 8560 (2026-08-12)
+    # gives thinking and answer room to coexist with 16k context and Q8_0 KV quant;
+    # LM Studio's Rolling Window overflow means the larger budget cannot hard-error.
+    # Under a model with a small context lower this with the architect prompt cap;
     # they share one budget.
-    max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "4096"))
+    max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "8560"))
     # Wall-clock ceiling for a single completion. Raised 240 -> 900 for CPU-only
     # inference of a large (14B) model: a smart-enough model is slow on CPU and was
     # being cut off mid-monologue at 240s, forcing the OFFLINE cached path every

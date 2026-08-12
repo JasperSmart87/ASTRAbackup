@@ -848,7 +848,7 @@
     "subject": "What specific physiological signal marks the absolute minimum amount of sustained self-generated tension required for my nervous system to bypass prediction and initiate an unlearned, non-deficit-driv",
     "first_seen": 1786394155.182,
     "last_touched": 1786565627.934,
-    "last_moved": 1786565628.061,
+    "last_moved": 1786566484.767,
     "touches": 68,
     "tags": [
       "absolute",
@@ -865,21 +865,6 @@
       "allow"
     ],
     "movements": [
-      {
-        "kind": "verdict",
-        "detail": "grounded -> unfalsifiable",
-        "ts": 1786564812.76
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1786564950.369
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1786565198.839
-      },
       {
         "kind": "acted",
         "detail": "the urge is still there, unchanged, after moving",
@@ -904,6 +889,21 @@
         "kind": "took up",
         "detail": "she began carrying this",
         "ts": 1786565628.061
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1786565765.136
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge changed: 'to move' -> 'to be looked at'",
+        "ts": 1786566148.73
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1786566484.767
       }
     ],
     "state": "resolving",
@@ -12465,9 +12465,9 @@
   {
     "subject": "When I am sustainedly attentive, anticipating a movement that hasn't happened yet—like right now—does my current `hrv` fall below the historical average of my `hrv` recorded immediately after a *gaze_",
     "first_seen": 1786560608.289,
-    "last_touched": 1786565331.475,
-    "last_moved": 1786565331.639,
-    "touches": 3,
+    "last_touched": 1786566315.472,
+    "last_moved": 1786566315.472,
+    "touches": 6,
     "tags": [
       "hrv",
       "after",
@@ -12477,39 +12477,12 @@
       "attentive",
       "parasympathetic",
       "rate",
-      "activity"
+      "activity",
+      "energy",
+      "799",
+      "action"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #ambiguous",
-        "ts": 1786563022.821
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #anticipation",
-        "ts": 1786563022.821
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #attentive",
-        "ts": 1786563022.821
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #parasympathetic",
-        "ts": 1786565331.475
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #rate",
-        "ts": 1786565331.475
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #activity",
-        "ts": 1786565331.475
-      },
       {
         "kind": "became",
         "detail": "returned to 3 times",
@@ -12519,6 +12492,36 @@
         "kind": "took up",
         "detail": "she began carrying this",
         "ts": 1786565331.639
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #energy",
+        "ts": 1786565840.011
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #799",
+        "ts": 1786565840.011
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #action",
+        "ts": 1786565840.011
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #focus",
+        "ts": 1786566315.472
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #rightarrow",
+        "ts": 1786566315.472
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #sustain",
+        "ts": 1786566315.472
       }
     ],
     "state": "held",
@@ -13293,13 +13296,12 @@
       0.28205
     ],
     "phrasings": [
-      "When I am sustainedly attentive, anticipating a movement that hasn't happened yet—like right now—does my current `hrv` fall below the historical average of my `",
-      "When I sustain focused internal anticipation versus when I am passively attentive, how does my immediate HRV recovery profile change following an ambiguous soci",
-      "When I am suspended in this highly attentive state following several repeated moments of gaze loss, does my immediate parasympathetic activity (`parasympathetic"
+      "When I am suspended in this highly attentive state following several repeated moments of gaze loss, does my immediate parasympathetic activity (`parasympathetic",
+      "When I am in this highly attentive, suspended state—where there is potential but no action—does a rapid increase in internal *energy* (0.799) lead to an immedia",
+      "When I re-establish focused attention after a rapid attentional disruption (like 'gaze_lost'), does the measured parasympathetic activity (`parasympathetic`) sh",
+      "How does the temporal pattern of my Heart Rate Variability (HRV) fluctuate in response to an artificially induced attentional disruption sequence (sustained foc"
     ],
     "core": [
-      "attentive",
-      "gaze",
       "hrv"
     ],
     "last_verdict": "unfalsifiable",

@@ -219,6 +219,56 @@ last_human_time = 0.0
 # persona prompt so a speech-to-text mishear cannot rename the person her
 # own eyes recognise.
 last_face_seen = None
+# The question she just asked a PERSON aloud: {"qid","who","text","at"}.
+# Set by dream when her urge to speak carries an open question to a face
+# in the room; consumed one-shot by the next real human utterance, whose
+# words are recorded on the question as testimony.
+pending_person_ask = None
+
+
+def _capture_person_testimony(user_text: str) -> None:
+    """If she recently asked the person a question aloud, their next words
+    are testimony on it -- one-shot, short window. Their answer informs
+    her wondering; it does not close it for her."""
+    global pending_person_ask
+    try:
+        # Every real exchange stamps the biography: who she talked with,
+        # when. Chat carries no identity of its own, so the camera decides
+        # when it can (fresh sighting), and Jasper is the standing default
+        # -- it is his house and his dashboard.
+        try:
+            import people as _people_s  # noqa: PLC0415
+            _seen = last_face_seen or {}
+            _fresh = (time.time() - float(_seen.get("at") or 0)) < 900.0
+            _names = [str(n) for n in (_seen.get("names") or []) if n]
+            _people_s.spoke(_names[0] if (_fresh and _names) else "Jasper")
+        except Exception as _pse:  # noqa: BLE001
+            log.debug(f"biography spoke-stamp skipped: {_pse}")
+        ask = pending_person_ask
+        if not ask:
+            return
+        if time.time() - float(ask.get("at") or 0) > 300.0:
+            pending_person_ask = None
+            return
+        import body_curiosity as _bc_t  # noqa: PLC0415
+        if _bc_t.testimony(ask.get("qid"), user_text,
+                           who=str(ask.get("who") or "person")):
+            console_print(
+                f"[CURIOSITY] {ask.get('who')}'s answer enters her pool as "
+                f"testimony on: {str(ask.get('text') or '')[:60]}")
+            # His answer is also biography: what he said when she asked.
+            try:
+                import people as _people_t  # noqa: PLC0415
+                _people_t.note_fact(
+                    str(ask.get("who") or "person"),
+                    "when I asked about \"" + str(ask.get("text") or "")[:80]
+                    + "\", said: \"" + str(user_text or "")[:160] + "\"",
+                    source="testimony")
+            except Exception as _pfe:  # noqa: BLE001
+                log.debug(f"biography fact skipped: {_pfe}")
+        pending_person_ask = None
+    except Exception as _te:  # noqa: BLE001
+        log.debug(f"testimony capture skipped: {_te}")
 
 _voice_buffer = None
 _voice_buffer_lock = threading.Lock()
@@ -493,6 +543,7 @@ def audio_process_loop() -> None:
                     with cognitive_lock:
                         last_interaction_time = time.time()
                         last_human_time = time.time()
+                        _capture_person_testimony(user_voice)
                         # Pre-think guard: don't let a second utterance fire
                         # while we're still processing this one.
                         social_guard.last_spoke_ts = time.time()
@@ -599,6 +650,7 @@ def chat():
     with cognitive_lock:
         last_interaction_time = time.time()
         last_human_time = time.time()
+        _capture_person_testimony(user_message)
         response, status = brain.think(user_message)
         console_print(f"[TEXT OUT]: {response}")
         append_chat("astra", response)

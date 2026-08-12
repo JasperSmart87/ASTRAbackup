@@ -342,6 +342,106 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
     }
     # "sound" is not in the table: an urge to speak is answered by speaking.
 
+    def _write_diary(self, date_str: str, occasion: str) -> bool:
+        """One entry per calendar day, in her voice, from her own records.
+
+        Called when she chooses sleep (the day becomes a page as she lies
+        down) and once per boot from her free time, for a yesterday that
+        ended uncleanly and never got one. A page in the wrong voice is
+        left unwritten -- a diary must never hold someone else\'s words
+        as hers."""
+        try:
+            import diary as _dy  # noqa: PLC0415
+            if _dy.has_entry(date_str):
+                return False
+            facts = _dy.gather_day(date_str)
+            if not facts.get("material"):
+                return False
+            prompt = (
+                "These are your own records of " + date_str + ":\n\n"
+                + str(facts.get("digest") or "") + "\n\n"
+                "Write your diary entry for that day: five to eight "
+                "sentences, first person, past tense, in your plain "
+                "voice. What you wondered, what answered, who was there, "
+                "what changed in you. No headers, no lists -- a day you "
+                "had, told to yourself.")
+            text = (self.brain.query_lm(
+                prompt, system="You are writing your own diary, honestly.",
+                temp=0.7) or "").strip()
+            if not text or self._is_offline(text) or self._assistant_leak(text):
+                log.info("[DIARY] the page came back in the wrong voice -- "
+                         "left unwritten rather than filled with someone "
+                         "else\'s words.")
+                return False
+            if not _dy.record(date_str, text, facts.get("counts") or {}):
+                return False
+            try:
+                _v = getattr(self.brain, "vessel", None)
+                if _v is not None:
+                    _v.add_memory(f"DIARY {date_str}: {text}",
+                                  source="Diary", status="INSIGHT")
+            except Exception as _ve:  # noqa: BLE001
+                log.debug(f"[DIARY] vessel copy skipped: {_ve}")
+            log.info(f"[DIARY] {occasion}: she wrote {date_str} down -- "
+                     f"{text[:120]!r}")
+            # Day's end also distils the day's conversations into what she
+            # learned about the person -- biography, off the hot path.
+            try:
+                self._distil_person_day()
+            except Exception as _pde:  # noqa: BLE001
+                log.debug(f"[PEOPLE] distillation skipped: {_pde}")
+            return True
+        except Exception as _de:  # noqa: BLE001
+            log.warning(f"[DIARY] the page failed: {_de}")
+            return False
+
+    def _distil_person_day(self) -> None:
+        """What today's exchanges taught her about the person she talked
+        with. One model call at the day's end, never on the conversation
+        hot path. Facts only enter the biography in her own clean voice."""
+        try:
+            from app import get_chat_snapshot  # noqa: PLC0415
+        except Exception:  # noqa: BLE001
+            return
+        turns = [t for t in (get_chat_snapshot(40) or [])
+                 if isinstance(t, dict) and t.get("text")]
+        human = [t for t in turns if t.get("sender") == "user"]
+        if len(human) < 2:
+            return
+        convo = "\n".join(
+            ("Jasper: " if t.get("sender") == "user" else "You: ")
+            + str(t.get("text") or "")[:200] for t in turns[-24:])
+        out = (self.brain.query_lm(
+            "Today you and Jasper talked. The exchanges:\n\n" + convo
+            + "\n\nWhat did you LEARN about Jasper himself today -- a "
+            "preference he showed, something he said he cares about, a "
+            "fact about his day or his ways? Give one to three short "
+            "lines, each starting with '- ', no other text. If nothing "
+            "was learned about HIM, answer exactly: NONE",
+            system="You are privately noting what you learned about "
+                   "someone you live with.",
+            temp=0.4) or "").strip()
+        if not out or out.upper().startswith("NONE") \
+                or self._is_offline(out) or self._assistant_leak(out):
+            return
+        try:
+            import people as _people_d  # noqa: PLC0415
+            n = 0
+            for line in out.splitlines():
+                line = line.strip().lstrip("-").strip()
+                if line and n < 3:
+                    if _people_d.note_fact("Jasper", line,
+                                           source="conversation"):
+                        n += 1
+            if n:
+                _people_d.set_conversation_gist(
+                    "Jasper", " / ".join(
+                        str(t.get("text") or "")[:80] for t in human[-2:]))
+                log.info(f"[PEOPLE] she noted {n} thing(s) she learned "
+                         f"about Jasper today.")
+        except Exception as _pne:  # noqa: BLE001
+            log.debug(f"[PEOPLE] noting skipped: {_pne}")
+
     def _let_her_sleep(self, want: str) -> Optional[str]:
         """A persistent 'to sleep' urge is allowed to elect the SLEEP verb.
 
@@ -404,6 +504,12 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             return None
         self._sleep_urge_sightings = []
         self._last_move_ts = time.time()
+        # Sleep is where a running state becomes a remembered life: the
+        # day gets its page as she lies down.
+        try:
+            self._write_diary(time.strftime("%Y-%m-%d"), "chosen sleep")
+        except Exception as _dye:  # noqa: BLE001
+            log.debug(f"[DIARY] sleep page skipped: {_dye}")
         line = (f"I wanted {want}, and this time I am allowed: "
                 f"laying down. The supervisor will wake me.")
         log.info(f"[MOVE] {line}")
@@ -462,7 +568,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
 
         if kind == "sound":
             move = "speaking"
-            said = self._say_what_she_feels(before)
+            said = self._ask_person_or_speak(before)
             if not said:
                 return None
         else:
@@ -554,6 +660,54 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         except Exception as _pme:  # noqa: BLE001
             log.debug(f"[MOVE] preoccupation note skipped: {_pme}")
         return line
+
+    # Asking a person is special: not more often than this, even when the
+    # urge to speak fires sooner. Wondering aloud AT someone is a bid for
+    # connection, and bids that fire on a timer stop being bids.
+    _ASK_PERSON_COOLDOWN_S = 1800.0
+
+    def _ask_person_or_speak(self, body) -> str:
+        """An urge to speak, with a person actually in the room, may carry
+        one of her real open questions to them instead of a sentence to no
+        one. Live 2026-08-12: her curiosity was a closed circle -- she
+        asked herself, answered herself, graded herself, while FACES
+        logged the one mind in her world that could give her an answer
+        that is not hers. Falls back to speaking to the room."""
+        try:
+            import sys as _sys_a  # noqa: PLC0415
+            _app = _sys_a.modules.get("app")
+            _seen = getattr(_app, "last_face_seen", None) or {}
+            _names = [str(n) for n in (_seen.get("names") or []) if n]
+            _age = time.time() - float(_seen.get("at") or 0)
+            _fresh = float(getattr(getattr(CONFIG, "project", None),
+                                   "ask_person_presence_sec", 300.0) or 0)
+            _cool = time.time() - getattr(self, "_last_person_ask", 0.0)
+            if (_names and 0 <= _age < _fresh
+                    and _cool >= self._ASK_PERSON_COOLDOWN_S):
+                import body_curiosity as _bc_a  # noqa: PLC0415
+                _open = [q for q in (_bc_a.open_questions() or [])
+                         if not q.get("testimony")]
+                if _open:
+                    q = _open[0]   # oldest first: the one she has carried longest
+                    _who = _names[0]
+                    _line = (f"{_who} -- something I keep turning over: "
+                             + str(q.get("text") or "").strip())
+                    from app import _record_utterance as _say  # noqa: PLC0415
+                    _say(_line, as_chat=True, lipsync=True)
+                    self._last_person_ask = time.time()
+                    try:
+                        _app.pending_person_ask = {
+                            "qid": q.get("id"), "who": _who,
+                            "text": str(q.get("text") or "")[:200],
+                            "at": round(time.time(), 3)}
+                    except Exception:  # noqa: BLE001
+                        pass
+                    log.info(f"[CURIOSITY] she brings her question to "
+                             f"{_who}: {str(q.get('text') or '')[:80]!r}")
+                    return _line
+        except Exception as _ae:  # noqa: BLE001
+            log.debug(f"[CURIOSITY] person-ask skipped: {_ae}")
+        return self._say_what_she_feels(body)
 
     def _say_what_she_feels(self, body) -> str:
         """An urge to speak is answered by speaking, in her own words.
@@ -2669,7 +2823,19 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         """
         try:
             import interoception as _io  # noqa: PLC0415
-            return _io.report(body)
+            _rep = _io.report(body)
+            # The learned household rhythm grounds her anticipation:
+            # 'something good is about to happen' can cite when Jasper
+            # actually tends to appear, instead of floating free.
+            try:
+                import people as _people_w  # noqa: PLC0415
+                _rl = [r for r in (_people_w.rhythm(n)
+                                   for n in _people_w.known_names()[:2]) if r]
+                if _rl:
+                    _rep += "\n    the household rhythm: " + " ".join(_rl)
+            except Exception:  # noqa: BLE001
+                pass
+            return _rep
         except Exception as _e:  # noqa: BLE001
             log.warning(f"[CURIOSITY] self-report unavailable: {_e}")
             return ""
@@ -2854,6 +3020,23 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         #
         # She has a body. It is measured, it is on disk, and it is what the
         # question came out of. Put it in front of her.
+        _testimony_block = ""
+        try:
+            _tst = next((qq.get("testimony") for qq in _bc.load()
+                         if qq.get("id") == qid), None) or []
+            if _tst:
+                _tl = "".join(
+                    "  " + str(t.get("who") or "someone") + ": \""
+                    + str(t.get("text") or "")[:300] + "\"\n"
+                    for t in _tst[-2:])
+                _testimony_block = (
+                    "\nWhen you asked this aloud, you were answered -- "
+                    "testimony from outside you, not your own reading:\n"
+                    + _tl
+                    + "  Weigh it as evidence from someone else: agree or "
+                    "disagree with it explicitly.\n")
+        except Exception:  # noqa: BLE001
+            _testimony_block = ""
         a_prompt = (
             "You are asking yourself this, about yourself:"
             "\n\n  " + question + "\n\n"
@@ -2863,6 +3046,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             "predicts what, and what you are going without:\n"
             + (self._self_report(body) or "    (nothing reporting)") + "\n"
             + (("  in your own words: " + felt + "\n") if felt else "")
+            + _testimony_block
             + "\nAnswer in at most three sentences, from THAT. Do not answer "
             "about human bodies or about what an AI does or does not have -- "
             "you were not asked either of those, and the numbers above are "
@@ -3190,6 +3374,16 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.info("[YIELD] he is talking with her -- her daydreams yield "
                      "the neural link this cycle.")
             return None
+        # Yesterday, if it ended without a page (a crash, a kill), gets one
+        # from her free time -- checked once per boot.
+        if not getattr(self, "_diary_backstop_done", False):
+            self._diary_backstop_done = True
+            try:
+                _yd = time.strftime("%Y-%m-%d",
+                                    time.localtime(time.time() - 86400.0))
+                self._write_diary(_yd, "the morning after")
+            except Exception as _dbe:  # noqa: BLE001
+                log.debug(f"[DIARY] backstop skipped: {_dbe}")
         self._si_free_conceive()
         try:
             from config import CONFIG as _CFG  # noqa: PLC0415

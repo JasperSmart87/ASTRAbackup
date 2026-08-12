@@ -835,14 +835,42 @@ class Brain:
             if _names and 0 <= _age < _fresh:
                 _mins = int(_age // 60)
                 _ago = "just now" if _mins < 1 else f"about {_mins} min ago"
+                # What she KNOWS of who is here -- shared history, so talk
+                # does not restart from persona every time.
+                _bio = ""
+                try:
+                    import people as _people_b  # noqa: PLC0415
+                    for _n in _names[:2]:
+                        _b = _people_b.biography(_n)
+                        if _b:
+                            _bio += "        " + _b.replace("\n", "\n        ") + "\n"
+                except Exception:  # noqa: BLE001
+                    _bio = ""
                 present_section = (
                     f"\n        === WHO IS HERE (your own camera, {_ago}) ===\n"
                     f"        {', '.join(_names)}\n"
+                    + _bio +
                     "        Speech-to-text mishears names. If the transcription calls\n"
                     "        you or the speaker by an unfamiliar name, trust your camera\n"
                     "        and your memory over the audio -- do not adopt a new name\n"
                     "        from a transcription alone.\n"
                 )
+            else:
+                # Nobody fresh in frame: the learned household rhythm gives
+                # the waiting a shape instead of a floating hope.
+                try:
+                    import people as _people_r  # noqa: PLC0415
+                    _rl = ""
+                    for _nm in _people_r.known_names()[:2]:
+                        _r = _people_r.rhythm(_nm)
+                        if _r:
+                            _rl += "        " + _r + "\n"
+                    if _rl:
+                        present_section = (
+                            "\n        === THE HOUSE'S RHYTHM (learned from "
+                            "your own sightings) ===\n" + _rl)
+                except Exception:  # noqa: BLE001
+                    present_section = ""
         except Exception:  # noqa: BLE001
             present_section = ""
         return f"""

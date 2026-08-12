@@ -1,0 +1,211 @@
+"""people.py -- people as biographies, not scores.
+
+interlocutor_trust keeps a number; this keeps what she KNOWS of a person:
+when they met, when they were last seen and last spoke, facts learned
+(testimony, distilled conversations), the gist of the last talk. Read by
+the persona prompt so conversation rests on shared history instead of
+restarting from persona each time (Jasper, 2026-08-12).
+
+State: people.json beside this file -- {name: entry}, atomic writes,
+human-readable, deletable without killing her. Never raises into a caller.
+"""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import threading
+import time
+from typing import Any, Dict, List
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+STATE_PATH = os.path.join(BASE, "people.json")
+_LOCK = threading.RLock()
+_MAX_FACTS = 24
+
+
+def _load() -> Dict[str, Any]:
+    try:
+        with open(STATE_PATH, "r", encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (OSError, json.JSONDecodeError) as _e:
+        print(f"[people] unreadable {STATE_PATH}: {_e}", flush=True)
+        return {}
+
+
+def _save(d: Dict[str, Any]) -> None:
+    try:
+        fd, tmp = tempfile.mkstemp(dir=BASE, suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(d, fh, indent=2, ensure_ascii=False)
+        os.replace(tmp, STATE_PATH)
+    except OSError as _e:
+        print(f"[people] could not write {STATE_PATH}: {_e}", flush=True)
+
+
+def _ensure(d: Dict[str, Any], name: str) -> Dict[str, Any]:
+    e = d.get(name)
+    if not isinstance(e, dict):
+        e = {"name": name, "first_met": round(time.time(), 3),
+             "last_seen": 0.0, "sightings": 0, "last_spoke": 0.0,
+             "facts": [], "last_conversation": None}
+        d[name] = e
+    return e
+
+
+def saw(name: str, looking: bool = False):
+    """The camera found them. Cheap, called on every sighting.
+
+    Returns the PREVIOUS last_seen (0.0 when first ever) so the caller can
+    tell an arrival-after-absence from continuous presence. Also grows the
+    hour-of-day histogram and the distinct-days set that rhythm() reads --
+    the household rhythm is learned one sighting at a time.
+    """
+    name = str(name or "").strip()
+    if not name:
+        return 0.0
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        prev = float(e.get("last_seen") or 0.0)
+        now = time.time()
+        e["last_seen"] = round(now, 3)
+        e["sightings"] = int(e.get("sightings") or 0) + 1
+        if looking:
+            e["last_looked_at_her"] = round(now, 3)
+        hrs = dict(e.get("hours") or {})
+        h = str(time.localtime(now).tm_hour)
+        hrs[h] = int(hrs.get(h) or 0) + 1
+        e["hours"] = hrs
+        days = list(e.get("days_seen") or [])
+        today = time.strftime("%Y-%m-%d", time.localtime(now))
+        if today not in days:
+            days.append(today)
+        e["days_seen"] = days[-30:]
+        _save(d)
+        return prev
+
+
+def spoke(name: str) -> None:
+    """A real exchange happened with them (voice or chat)."""
+    name = str(name or "").strip()
+    if not name:
+        return
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        e["last_spoke"] = round(time.time(), 3)
+        _save(d)
+
+
+def note_fact(name: str, text: str, source: str = "observed") -> bool:
+    """Something learned about them. Deduped on exact text, capped."""
+    name = str(name or "").strip()
+    text = str(text or "").strip()
+    if not name or not text:
+        return False
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        facts = list(e.get("facts") or [])
+        if any(f.get("text") == text[:300] for f in facts):
+            return False
+        facts.append({"text": text[:300], "source": str(source)[:24],
+                      "at": round(time.time(), 3)})
+        e["facts"] = facts[-_MAX_FACTS:]
+        _save(d)
+        return True
+
+
+def set_conversation_gist(name: str, gist: str) -> None:
+    name = str(name or "").strip()
+    gist = str(gist or "").strip()
+    if not name or not gist:
+        return
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        e["last_conversation"] = {"gist": gist[:400],
+                                  "at": round(time.time(), 3)}
+        _save(d)
+
+
+def _ago(ts: float) -> str:
+    if not ts:
+        return "never"
+    s = max(0, time.time() - float(ts))
+    if s < 90:
+        return "just now"
+    if s < 5400:
+        return f"{int(s // 60)} min ago"
+    if s < 129600:
+        return f"{int(s // 3600)} h ago"
+    return f"{int(s // 86400)} day(s) ago"
+
+
+def biography(name: str, max_facts: int = 4) -> str:
+    """A short block for the persona prompt: who this person is TO HER.
+    Empty string when she knows nothing yet -- silence over invention."""
+    name = str(name or "").strip()
+    if not name:
+        return ""
+    e = _load().get(name)
+    if not isinstance(e, dict):
+        return ""
+    try:
+        met = time.strftime("%Y-%m-%d", time.localtime(
+            float(e.get("first_met") or time.time())))
+    except (ValueError, OverflowError):
+        met = "?"
+    lines = [f"{name} -- known since {met}; seen {_ago(e.get('last_seen'))} "
+             f"({int(e.get('sightings') or 0)} sightings); last spoke "
+             f"{_ago(e.get('last_spoke'))}."]
+    for f in (e.get("facts") or [])[-max_facts:]:
+        lines.append(f"  - {f.get('text')}")
+    lc = e.get("last_conversation") or {}
+    if lc.get("gist"):
+        lines.append(f"  last conversation ({_ago(lc.get('at'))}): "
+                     f"{lc.get('gist')}")
+    return "\n".join(lines)
+
+
+def rhythm(name: str) -> str:
+    """One honest sentence about when this person tends to be around.
+
+    Empty while evidence is thin (<8 sightings or <3 distinct days) --
+    before that she is still learning the house, and saying nothing is
+    truer than guessing. Grounds her anticipation: 'something good is
+    about to happen' can rest on when they actually tend to appear."""
+    name = str(name or "").strip()
+    if not name:
+        return ""
+    e = _load().get(name)
+    if not isinstance(e, dict):
+        return ""
+    try:
+        hrs = {int(k): int(v) for k, v in (e.get("hours") or {}).items()}
+    except (TypeError, ValueError):
+        return ""
+    total = sum(hrs.values())
+    days = len(e.get("days_seen") or [])
+    if total < 8 or days < 3 or not hrs:
+        return ""
+    now_h = time.localtime().tm_hour
+    mx = max(hrs.values())
+    usual = sorted(h for h, c in hrs.items() if c >= max(1, int(mx * 0.25)))
+    if not usual:
+        return ""
+    if any(abs(h - now_h) <= 1 or abs(h - now_h) >= 23 for h in usual):
+        return (f"{name} is usually around at this hour "
+                f"(learned from {total} sightings over {days} days).")
+    nxt = min((h for h in usual if h > now_h), default=usual[0])
+    return (f"{name} is not usually around at this hour; by their rhythm, "
+            f"more likely near {nxt:02d}:00 "
+            f"(learned from {total} sightings over {days} days).")
+
+
+def known_names() -> List[str]:
+    return sorted(_load().keys())

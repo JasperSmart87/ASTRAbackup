@@ -122,6 +122,105 @@ class Concept:
     size: int
 
 
+# ---------------------------------------------------------------- signal ledger
+# Loom signals used to be write-only: born into the vessel, never queried
+# by source, deduped only in-memory (restarts re-stored duplicates), then
+# decayed and evicted by consolidation -- the full lifecycle of dying as a
+# signal (mapped live 2026-08-12). The ledger is the durable, KEYED memory
+# of what has fired and how often; recurrence across days stops being a
+# log line and becomes a proposal for Jasper's review in
+# tools/whitelist_requests.txt -- the file the dashboard already renders.
+_SIGNAL_LEDGER = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "loom_signals.json")
+
+
+def _ledger_note(key, text):
+    """Count a firing. Returns the ledger entry. Never raises."""
+    import json as _json
+    import time as _time
+    try:
+        try:
+            with open(_SIGNAL_LEDGER, "r", encoding="utf-8") as fh:
+                led = _json.load(fh)
+            if not isinstance(led, dict):
+                led = {}
+        except (OSError, ValueError):
+            led = {}
+        now = _time.time()
+        today = _time.strftime("%Y-%m-%d")
+        e = led.get(key)
+        if not isinstance(e, dict):
+            e = {"first_seen": round(now, 3), "count": 0, "dates": []}
+        e["count"] = int(e.get("count") or 0) + 1
+        e["last_seen"] = round(now, 3)
+        dates = list(e.get("dates") or [])
+        if today not in dates:
+            dates.append(today)
+        e["dates"] = dates[-14:]
+        e["text"] = str(text or "")[:400]
+        led[key] = e
+        tmp = _SIGNAL_LEDGER + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            _json.dump(led, fh, indent=2, ensure_ascii=False)
+        os.replace(tmp, _SIGNAL_LEDGER)
+        return e
+    except Exception as _le:  # noqa: BLE001
+        log.debug(f"[LOOM] signal ledger note failed: {_le}")
+        return {"count": 1, "dates": ["?"]}
+
+
+def _ledger_escalate(key, e, kind):
+    """A signal that recurred across days becomes a review proposal.
+
+    Appends to tools/whitelist_requests.txt (rendered on the dashboard as
+    whitelist_proposals) in the established approve/dismiss idiom. One
+    escalation per key, ever. Approval is Jasper adding a target to
+    tools/approved_whitelist.json -- the aggregator and SI queue take it
+    from there through the normal gates. Never raises."""
+    import json as _json
+    import time as _time
+    try:
+        if not isinstance(e, dict) or e.get("proposed_at"):
+            return
+        if int(e.get("count") or 0) < 3 or len(e.get("dates") or []) < 2:
+            return
+        req = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "tools", "whitelist_requests.txt")
+        _dates = list(e.get("dates") or ["?"])
+        block = (
+            "RECURRING GAP (" + str(kind) + ", escalated by Loom "
+            + _time.strftime("%Y-%m-%d %H:%M") + "):\n"
+            "  fired " + str(e.get("count")) + "x across "
+            + str(len(_dates)) + " day(s) (" + _dates[0] + " .. "
+            + _dates[-1] + ").\n"
+            "  " + str(e.get("text") or "")[:360] + "\n"
+            "  To approve a code fix: add the chosen target to "
+            "tools/approved_whitelist.json (or seed "
+            "tools/self_improve_queue.json with an approved task).\n"
+            "  To dismiss: delete this entry.\n"
+            "---\n"
+        )
+        with open(req, "a", encoding="utf-8") as fh:
+            fh.write(block)
+        e["proposed_at"] = round(_time.time(), 3)
+        try:
+            with open(_SIGNAL_LEDGER, "r", encoding="utf-8") as fh:
+                led = _json.load(fh)
+            if isinstance(led, dict):
+                led[key] = e
+                tmp = _SIGNAL_LEDGER + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as fh:
+                    _json.dump(led, fh, indent=2, ensure_ascii=False)
+                os.replace(tmp, _SIGNAL_LEDGER)
+        except (OSError, ValueError):
+            pass
+        log.info("[LOOM] recurring " + str(kind) + " escalated to Jasper's "
+                 "review (" + str(e.get("count")) + "x/"
+                 + str(len(_dates)) + "d): " + str(key)[:70])
+    except Exception as _ee:  # noqa: BLE001
+        log.debug(f"[LOOM] escalation failed: {_ee}")
+
+
 class Loom:
     def __init__(self, vessel: Any, query_lm: Callable[..., str], cfg: Optional[LoomConfig] = None,
                  lessons_path: str = "lessons_learned.txt"):
@@ -280,10 +379,17 @@ class Loom:
                 f"Whitelisted targets: astra_v4/arbiter.py, continuity.py, "
                 f"dream_exec.py, honesty.py, affect.py."
             )
-            # Deduplicate: the lessons file rarely changes between deep-sleep cycles,
-            # so storing an identical signal every cycle floods the vessel.
-            if theme_words == self._last_theme_sig:
-                log.debug(f"Loom theme scan: themes unchanged ({theme_words}) — skipping re-store.")
+            # Deduplicate DURABLY. The old check was in-memory and previous-
+            # value-only: restarts forgot it and re-stored the same signal
+            # as a fresh vessel row, and alternating themes (A,B,A,B)
+            # re-stored every pass. The ledger counts every firing across
+            # restarts, and recurrence across days becomes a proposal for
+            # Jasper's review instead of dying as a log line.
+            _led = _ledger_note("theme:" + theme_words, signal)
+            _ledger_escalate("theme:" + theme_words, _led, "failure theme")
+            if int(_led.get("count") or 0) > 1:
+                log.debug(f"Loom theme scan: themes already counted "
+                          f"({_led.get('count')}x) -- ledger bumped, no re-store.")
                 return
             # Phase 3 (Run 46): same anti-superstition gate as coping -- a
             # SELF_IMPROVE signal distilled during a run of perfectly-expected
@@ -431,14 +537,15 @@ class Loom:
                     f'Add \"{suggested_file}\" to a new or existing test group. '
                     f"Pattern: {pattern_name}"
                 )
-                # Deduplicate by pattern name
+                # Deduplicate DURABLY (see theme scan): counted across
+                # restarts; recurrence across days escalates to review.
                 _dedup_key = f"test_gap_{pattern_name}"
-                if getattr(self, "_last_gap_sigs", None) is None:
-                    self._last_gap_sigs = set()
-                if _dedup_key in self._last_gap_sigs:
-                    log.debug(f"Loom gap scan: {pattern_name} already signalled, skipping.")
+                _led = _ledger_note("gap:" + _dedup_key, signal)
+                _ledger_escalate("gap:" + _dedup_key, _led, "test gap")
+                if int(_led.get("count") or 0) > 1:
+                    log.debug(f"Loom gap scan: {pattern_name} already counted "
+                              f"({_led.get('count')}x) -- ledger bumped.")
                     continue
-                self._last_gap_sigs.add(_dedup_key)
                 try:
                     self.vessel.add_memory(
                         signal,

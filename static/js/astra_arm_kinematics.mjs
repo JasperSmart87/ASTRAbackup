@@ -912,7 +912,7 @@ export const GESTURE_POSE_IDS = new Set(Object.keys(GESTURE_ARM_RECIPES));
  * R_world_new = R_root · R_aim_char · R_root⁻¹ · R_world_old
  * @returns {boolean}
  */
-export function aimBone(rig, boneKey, childKey, dir, weight = 1) {
+export function aimBone(rig, boneKey, childKey, dir, weight = 1, exact = false) {
   if (!rig || !dir || weight < 1e-3) return false;
   const bone = rig.bones[boneKey];
   const child = rig.bones[childKey];
@@ -927,7 +927,18 @@ export function aimBone(rig, boneKey, childKey, dir, weight = 1) {
   _vCur.normalize();
 
   rig.root.getWorldQuaternion(_qRoot);
-  const qRootInv = _qTmp.copy(_qRoot).invert();
+  // exact=true: qRootInv must NOT alias _qTmp — bone.getWorldQuaternion(_qTmp)
+  // below overwrites it before use, so the documented
+  // R_root·R_aim·R_root⁻¹·R_old actually computes R_root·R_aim·R_old·R_old.
+  // Iterated every frame the broken math still converged near the aim,
+  // which masked it — but a single application (post-seed, 2026-08-12)
+  // left highFive at a right angle and celebrate 135° bent.
+  // exact=false (default) KEEPS the aliased legacy math on purpose: every
+  // aimForearm recipe (handsHips, shy, guard) was visually tuned against
+  // it — correcting it globally put her hands out wide instead of on her
+  // hips (baseline comparison 2026-08-12). Only straightenElbow, whose
+  // history-free seed removed the convergence iteration, needs the truth.
+  const qRootInv = exact ? _qRoot.clone().invert() : _qTmp.copy(_qRoot).invert();
   _vCur.applyQuaternion(qRootInv);
 
   _vDes.set(dir.x || 0, dir.y || 0, dir.z || 0);
@@ -1088,11 +1099,28 @@ export function straightenElbow(rig, side, weight = 1) {
   rig.root.getWorldQuaternion(_qRoot);
   _vDes.applyQuaternion(_qTmp.copy(_qRoot).invert());
 
+  // History-free seed BEFORE the aim. aimBone composes a minimal rotation
+  // onto whatever the bone already carries, and its fixed-point set is a
+  // CIRCLE — any roll about the aim direction satisfies it — so the roll
+  // the previous take left on the forearm persisted through every later
+  // frame: celebrate settled at 0° or 17.6° depending on what ran two
+  // takes earlier (lab 2026-08-12; 58.2–156.2° measured 2026-08-05).
+  // poseFollow REPLACES the forearm's orientation (follows the upper arm),
+  // which both collapses the circle to one point and lands the aim near
+  // its target so the near-180° setFromUnitVectors singularity never
+  // engages. The 2026-08-05 attempt failed because poseFollow REPLACED the
+  // aim; this seeds and then still aims — applyArmRecipe's own trick
+  // ("Seed with upper pose so aim has a non-singular start").
+  if (typeof rig.poseFollow === "function") {
+    rig.poseFollow(side + "ForeArm", 0, 0, 0);
+    forearm.updateWorldMatrix(true, false);
+  }
+
   return aimBone(rig, side + "ForeArm", side + "Hand", {
     x: _vDes.x,
     y: _vDes.y,
     z: _vDes.z,
-  }, weight);
+  }, weight, true);
 }
 
 /**

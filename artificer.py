@@ -886,10 +886,50 @@ class Artificer:
                     "(VL skipped — keep neural link on GPU)."
                 )
 
-        prompt = ("Describe the specific object centered in this image in high detail."
-                  if mode == "LOOK" else
-                  "Describe the ambient environment and mood of this room.")
+        _see_full = False
+        _now_see = 0.0
+        if mode == "LOOK":
+            prompt = ("Describe the specific object centered in this image "
+                      "in high detail.")
+        else:
+            # SEE notices CHANGE. Every observation used to re-describe the
+            # same room from scratch (live 2026-08-12: four near-identical
+            # essays in one afternoon) -- long, expensive, and blind to time
+            # passing. With a recent baseline, she asks what moved instead.
+            # A change-note never becomes the baseline: diffs of diffs
+            # would erode the scene.
+            import time as _time_see  # noqa: PLC0415
+            _now_see = _time_see.time()
+            _prev = str(getattr(self, "_last_see_desc", "") or "")
+            _prev_at = float(getattr(self, "_last_see_at", 0.0) or 0.0)
+            _n = int(getattr(self, "_see_count", 0) or 0) + 1
+            self._see_count = _n
+            _win = float(_os.environ.get("ASTRA_SEE_CHANGE_WINDOW_S", "7200")
+                         or "7200")
+            _full_every = max(1, int(_os.environ.get("ASTRA_SEE_FULL_EVERY",
+                                                     "6") or "6"))
+            _see_full = (not _prev or (_now_see - _prev_at) >= _win
+                         or (_n % _full_every) == 0)
+            if _see_full:
+                prompt = "Describe the ambient environment and mood of this room."
+            else:
+                _mins = max(1, int((_now_see - _prev_at) // 60))
+                prompt = (
+                    f"You looked at this room {_mins} minute(s) ago and saw: "
+                    f"\"{_prev[:700]}\"\n"
+                    "Look again at the new image. In two to four sentences, "
+                    "say only what has CHANGED since then: anything moved, "
+                    "appeared, or gone; different light; a person present, "
+                    "absent, or in a different pose. If you are unsure "
+                    "whether something changed, treat it as unchanged. If "
+                    "nothing meaningful changed, say exactly that in one "
+                    "short sentence."
+                )
         _vision = self.llm.vision(prompt, base64_img)
+        if (_see_full and _vision and "SYSTEM ERROR" not in _vision
+                and "VISION UNAVAILABLE" not in _vision):
+            self._last_see_desc = str(_vision)[:1500]
+            self._last_see_at = _now_see
         if _face_line:
             return f"{_face_line} {_vision}"
         return _vision

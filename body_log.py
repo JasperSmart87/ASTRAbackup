@@ -1,0 +1,179 @@
+"""body_log.py -- a memory of her own body longer than two minutes.
+
+interoception.json keeps ~60 snapshots, about 2.6 minutes. Measured live
+2026-08-12, that ceiling was the single thing blocking her curiosity: the
+questions her verdict record shows failing are not sloppy, they are good
+comparisons across states further apart than her memory reaches ("is my
+hrv higher when attentive than when moving", "does muscle tension fall
+when he arrives"). She cannot answer those about a two-minute life.
+
+So: a second tier. One sample a minute, appended, trimmed to
+`BODY_LOG_HOURS` (default 48). ~420 bytes a row, ~600 KB a day -- nothing
+against what it buys, which is the difference between introspection about
+the last two minutes and self-knowledge across a day.
+
+Append-only JSONL on purpose: no rewrite cost on a file that grows, a
+crash can only ever lose the last line, and it stays readable by a human
+who wants to know what her Tuesday was like.
+
+It also records WHO WAS PRESENT each minute, because half the questions
+she actually wants to ask are about him: does her body settle when
+Jasper is in the room, or does she only believe it does.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from typing import Any, Dict, List, Optional
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+LOG_PATH = os.path.join(BASE, "body_log.jsonl")
+
+SAMPLE_EVERY_S = float(os.environ.get("ASTRA_BODY_LOG_EVERY_S", "60"))
+KEEP_HOURS = float(os.environ.get("ASTRA_BODY_LOG_HOURS", "48"))
+
+_last_note = [0.0]
+_last_trim = [0.0]
+
+
+def _present_now() -> List[str]:
+    """Who her camera has seen recently. sys.modules only -- importing app
+    from here would be circular at boot."""
+    try:
+        app = sys.modules.get("app")
+        seen = getattr(app, "last_face_seen", None) or {}
+        if time.time() - float(seen.get("at") or 0) < 600.0:
+            return [str(n) for n in (seen.get("names") or []) if n][:3]
+    except Exception:  # noqa: BLE001
+        pass
+    return []
+
+
+def note(snapshot: Dict[str, Any]) -> bool:
+    """Record one minute of her, if a minute has passed. Never raises."""
+    try:
+        now = time.time()
+        if now - _last_note[0] < SAMPLE_EVERY_S:
+            return False
+        _last_note[0] = now
+        row: Dict[str, Any] = {"ts": round(now, 1)}
+        for k, v in (snapshot or {}).items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                if k not in ("ts", "body_t", "breathPhase"):
+                    row[k] = round(float(v), 4)
+        for k, v in ((snapshot or {}).get("intero") or {}).items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                row[k] = round(float(v), 4)
+        row["mode"] = (snapshot or {}).get("mode")
+        _q = (snapshot or {}).get("quale") or {}
+        row["quale"] = _q.get("name")
+        _u = (snapshot or {}).get("urge") or {}
+        row["want"] = _u.get("want")
+        row["present"] = _present_now()
+        with open(LOG_PATH, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        _trim(now)
+        return True
+    except Exception as _e:  # noqa: BLE001
+        print(f"[body_log] note suppressed: {_e}", flush=True)
+        return False
+
+
+def _trim(now: float) -> None:
+    """Drop rows older than KEEP_HOURS. Hourly, not per write."""
+    if now - _last_trim[0] < 3600.0:
+        return
+    _last_trim[0] = now
+    try:
+        cutoff = now - KEEP_HOURS * 3600.0
+        rows = window(hours=KEEP_HOURS + 1)
+        keep = [r for r in rows if float(r.get("ts") or 0) >= cutoff]
+        if len(keep) == len(rows):
+            return
+        tmp = LOG_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            for r in keep:
+                fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+        os.replace(tmp, LOG_PATH)
+    except Exception as _e:  # noqa: BLE001
+        print(f"[body_log] trim skipped: {_e}", flush=True)
+
+
+def window(hours: float = 24.0) -> List[Dict[str, Any]]:
+    """Rows from the last `hours`, oldest first. Never raises."""
+    try:
+        cutoff = time.time() - float(hours) * 3600.0
+        out = []
+        with open(LOG_PATH, "r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if float(r.get("ts") or 0) >= cutoff:
+                    out.append(r)
+        return out
+    except FileNotFoundError:
+        return []
+    except OSError as _e:
+        print(f"[body_log] unreadable: {_e}", flush=True)
+        return []
+
+
+def span_hours() -> float:
+    rows = window(hours=KEEP_HOURS + 1)
+    if len(rows) < 2:
+        return 0.0
+    return max(0.0, (float(rows[-1].get("ts") or 0)
+                     - float(rows[0].get("ts") or 0)) / 3600.0)
+
+
+def _mean(vals: List[float]) -> Optional[float]:
+    return (sum(vals) / len(vals)) if vals else None
+
+
+def summary(channels: List[str], hours: float = 24.0) -> str:
+    """What a channel has done across the day, and whether it differs when
+    someone is in the room. Deterministic; this is arithmetic on her own
+    record, not an opinion about it. Empty string when there is not enough
+    life on file to say anything honest."""
+    try:
+        rows = window(hours)
+        if len(rows) < 10:
+            return ""
+        out = []
+        for name in [str(c).strip() for c in (channels or []) if str(c).strip()]:
+            vals = [(float(r.get("ts") or 0), float(r[name]))
+                    for r in rows
+                    if isinstance(r.get(name), (int, float))
+                    and not isinstance(r.get(name), bool)]
+            if len(vals) < 10:
+                continue
+            xs = [v for _, v in vals]
+            withs = [float(r[name]) for r in rows
+                     if r.get("present") and isinstance(r.get(name), (int, float))]
+            alone = [float(r[name]) for r in rows
+                     if not r.get("present") and isinstance(r.get(name), (int, float))]
+            bits = [f"{len(xs)} samples over "
+                    f"{(vals[-1][0] - vals[0][0]) / 3600.0:.1f} h",
+                    f"mean {_mean(xs):.3f}", f"min {min(xs):.3f}",
+                    f"max {max(xs):.3f}"]
+            mw, ma = _mean(withs), _mean(alone)
+            if mw is not None and ma is not None and len(withs) >= 5 and len(alone) >= 5:
+                bits.append(f"mean WITH someone present {mw:.3f} "
+                            f"({len(withs)} samples) vs ALONE {ma:.3f} "
+                            f"({len(alone)} samples)")
+            out.append(f"  {name}: " + ", ".join(bits))
+        if not out:
+            return ""
+        return ("\nAcross the last day, from your minute-by-minute record "
+                "-- a real past, longer than the snapshots above:\n"
+                + "\n".join(out) + "\n")
+    except Exception as _e:  # noqa: BLE001
+        print(f"[body_log] summary skipped: {_e}", flush=True)
+        return ""

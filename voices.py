@@ -67,6 +67,24 @@ NUM_LAYERS = 3
 # margin is what stops a stranger (or a TV) becoming Jasper.
 MIN_SIMILARITY = 0.68
 MIN_MARGIN = 0.06
+# How much an utterance must look like a voice she already knows before it
+# is allowed to TEACH that voice -- the guard that stops one mis-seen face
+# from dragging a centroid permanently and in silence.
+#
+# Calibrated 2026-08-12 against her own recording: the SAME voice in a
+# different excerpt scores 0.965, a pitch-shifted stand-in for another
+# person 0.648-0.682, noise 0.519. The first value I picked (0.60) sat
+# BELOW both impostors and would never have fired once -- a guard that
+# cannot refuse anything.
+#
+# 0.75 sits in the real gap: it refuses those impostors while leaving room
+# for how much a genuine voice moves between a shout, a cold and a mouth
+# full of toast (same-speaker cosine with this encoder is typically
+# 0.75-0.9 across sessions). CAVEAT worth keeping: the impostor evidence
+# is a pitch-shifted copy of one voice, which is a HARDER case than two
+# real people (who separate nearer 0.5), so this is conservative in the
+# safe direction. Re-measure once Chrissy's voice is genuinely enrolled.
+ADOPT_MIN = 0.75
 
 _ENCODER = None
 _ENCODER_TRIED = False
@@ -374,6 +392,27 @@ def who_spoke(wav_path: str, seen_name: Optional[str] = None
         if emb is None:
             return (seen_name, "by sight") if seen_name else (None, "unknown")
         if seen_name:
+            # Reinforce confidently, adopt cautiously. The camera is
+            # ground truth about WHO IS IN THE ROOM, not about who is
+            # speaking: two people in frame, a face on a screen, or a
+            # mis-recognition would otherwise drag this person's voice
+            # permanently, at full weight, in silence. A voice she does
+            # not know yet is taken on faith; once she knows it, an
+            # utterance that looks nothing like it is refused.
+            known = _load().get(seen_name) or {}
+            centroid = known.get("centroid")
+            if centroid and int(known.get("n") or 0) >= 3:
+                sim = float(np.dot(np.asarray(centroid, dtype=np.float32), emb)
+                            / (np.linalg.norm(centroid) * np.linalg.norm(emb) + 1e-9))
+                if sim < ADOPT_MIN:
+                    who, score = identify(emb)
+                    if who and who != seen_name:
+                        return who, (f"by voice ({score:.2f}) -- {seen_name} "
+                                     f"is in frame but this is not their voice")
+                    print(f"[voices] refused to teach {seen_name}'s voice from "
+                          f"an utterance unlike it (sim {sim:.2f})", flush=True)
+                    return None, (f"someone in the room with {seen_name}, "
+                                  f"voice unfamiliar (sim {sim:.2f})")
             n = enroll(seen_name, emb)
             return seen_name, f"by sight (voice learned, {n} samples)"
         who, score = identify(emb)

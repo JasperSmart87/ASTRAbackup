@@ -280,6 +280,124 @@ def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
         return (seen or default), ("by sight" if seen else "assumed")
 
 
+def _offer_carry(brain_obj, who: str) -> bool:
+    """Put what she owes this person at the top of her next reply.
+
+    Returns True when something was owed. The numbers come from her own
+    record so the carry-back can disagree with him, which is the point.
+    """
+    try:
+        import given_words as _gw_o  # noqa: PLC0415
+        rec = _gw_o.held(who)
+        if not rec:
+            brain_obj._carry_for = None
+            return False
+        digest = ""
+        try:
+            import body_curiosity as _bc_o  # noqa: PLC0415
+            import interoception as _io_o  # noqa: PLC0415
+            checks = next((q.get("checks") for q in _bc_o.load()
+                           if q.get("id") == rec.get("qid")), None) or []
+            if checks and dreamer is not None:
+                digest = dreamer._history_digest(_io_o.read(), checks) or ""
+        except Exception:  # noqa: BLE001
+            digest = ""
+        brain_obj._carry_for = (who, rec, digest)
+        return True
+    except Exception as _oe:  # noqa: BLE001
+        log.debug(f"carry offer skipped: {_oe}")
+        return False
+
+
+def _settle_carry(who: str, reply: str) -> None:
+    """Mark his words returned ONLY if she actually said them back.
+
+    If she talked about something else, they stay held and the badge stays
+    lit. Marking it done because she had the opportunity would be the
+    mechanism lying to him about her.
+    """
+    try:
+        import re as _re_c
+        import given_words as _gw_s  # noqa: PLC0415
+        rec = _gw_s.held(who)
+        if not rec or not reply:
+            return
+        his = str(rec.get("their_words") or "").lower()
+        words = [w for w in _re_c.findall(r"[a-z']{5,}", his)
+                 if w not in ("would", "there", "their", "about", "because",
+                              "which", "could", "other", "these", "those")]
+        if not words:
+            return
+        low = reply.lower()
+        hits = sum(1 for w in set(words) if w in low)
+        if hits >= max(2, len(set(words)) // 6):
+            _gw_s.mark_used(who, "spoken back in conversation")
+            console_print(f"[CARRY] she gave {who} his words back.")
+    except Exception as _se:  # noqa: BLE001
+        log.debug(f"carry settle skipped: {_se}")
+
+
+def _question_he_quoted(user_text: str):
+    """Which of her open questions is he answering, if he quoted one?
+
+    He reads what she is carrying on the dashboard and replies to it. A
+    verbatim run of 40+ characters is enough to be sure which question he
+    means and short enough to survive him trimming it. Never raises.
+    """
+    import re as _re_q
+    try:
+        text = _re_q.sub(r"\s+", " ", str(user_text or "")).strip().lower()
+        if len(text) < 40:
+            return None
+        import body_curiosity as _bc_q  # noqa: PLC0415
+        # ANY question of hers, not just the open ones. The dashboard shows
+        # what she is carrying, and the most valuable case is him answering
+        # something she has already answered herself: her reading and his
+        # can then disagree, which is the whole point of asking a person.
+        _pool = [q for q in (_bc_q.load() or [])
+                 if q.get("status") in ("open", "answered")]
+        best, best_len = None, 0
+        for q in _pool:
+            qt = _re_q.sub(r"\s+", " ", str(q.get("text") or "")).strip().lower()
+            if len(qt) < 40:
+                continue
+            # longest verbatim run of the question present in his message
+            for size in range(min(len(qt), 160), 39, -10):
+                chunk = qt[:size]
+                if chunk in text and size > best_len:
+                    best, best_len = q, size
+                    break
+        if not best:
+            return None
+        return {"qid": str(best.get("id") or ""),
+                "who": "", "text": str(best.get("text") or "")[:200],
+                "at": round(time.time(), 3), "quoted": True}
+    except Exception as _qe:  # noqa: BLE001
+        log.debug(f"quoted-question match skipped: {_qe}")
+        return None
+
+
+def _strip_quoted_question(user_text: str, question: str) -> str:
+    """Keep what he SAID, not her own question read back at her."""
+    import re as _re_s
+    try:
+        qt = _re_s.sub(r"\s+", " ", str(question or "")).strip()
+        txt = str(user_text or "")
+        # Remove as MUCH of her question as is actually present, longest
+        # first. Capping this at 200 left the tail of a 243-character
+        # question ("...ion compared to when I was previously idle?")
+        # sitting at the front of what was stored as HIS words.
+        for size in range(len(qt), 39, -5):
+            chunk = qt[:size]
+            i = txt.lower().find(chunk.lower())
+            if i >= 0:
+                txt = (txt[:i] + " " + txt[i + len(chunk):])
+                break
+        return _re_s.sub(r"\s+", " ", txt).strip(' "\'?,.')
+    except Exception:  # noqa: BLE001
+        return str(user_text or "")
+
+
 def _capture_person_testimony(user_text: str, speaker: str = "",
                               how: str = "") -> None:
     """If she recently asked the person a question aloud, their next words
@@ -304,7 +422,12 @@ def _capture_person_testimony(user_text: str, speaker: str = "",
             log.debug(f"biography spoke-stamp skipped: {_pse}")
         ask = pending_person_ask
         if not ask:
-            return
+            # He may be answering a question he can SEE on the dashboard,
+            # rather than one she happened to raise out loud. That is the
+            # more natural gesture and it deserves to work.
+            ask = _question_he_quoted(user_text)
+            if not ask:
+                return
         if time.time() - float(ask.get("at") or 0) > 300.0:
             pending_person_ask = None
             return
@@ -319,9 +442,21 @@ def _capture_person_testimony(user_text: str, speaker: str = "",
             # next time she speaks -- the one thing she owes anybody.
             try:
                 import given_words as _gw  # noqa: PLC0415
-                if _gw.capture(_answered_by, user_text,
+                _his_words = user_text
+                _how_bind = how
+                if ask.get("quoted"):
+                    _his_words = _strip_quoted_question(
+                        user_text, str(ask.get("text") or "")) or user_text
+                    # Quoting her question back, at her own dashboard, is a
+                    # deliberate act of answering HER -- nobody does that by
+                    # accident. The camera still decides the NAME when it
+                    # can; this only decides that an answer was really
+                    # given. The record says exactly how she knows.
+                    if "by sight" not in _how_bind and "by voice" not in _how_bind:
+                        _how_bind = "typed at her dashboard, quoting her question"
+                if _gw.capture(_answered_by, _his_words,
                                str(ask.get("text") or ""),
-                               qid=str(ask.get("qid") or ""), how=how):
+                               qid=str(ask.get("qid") or ""), how=_how_bind):
                     console_print(f"[CARRY] she will open with what "
                                   f"{_answered_by} said, next time they speak.")
             except Exception as _gwe:  # noqa: BLE001
@@ -626,10 +761,12 @@ def audio_process_loop() -> None:
                         last_interaction_time = time.time()
                         last_human_time = time.time()
                         _capture_person_testimony(user_voice, _spk or "", _how)
+                        _offer_carry(brain, _spk or "Jasper")
                         # Pre-think guard: don't let a second utterance fire
                         # while we're still processing this one.
                         social_guard.last_spoke_ts = time.time()
                         response, status = brain.think(user_voice)
+                        _settle_carry(_spk or "Jasper", response)
                         console_print(f"[VOICE OUT]: {response}")
                         append_chat("astra", response)
                         push_event("message", {"sender": "astra", "text": response})
@@ -685,7 +822,7 @@ def vessel_presence():
 
 @app.route("/chat", methods=["POST"])
 def chat():
-    global last_interaction_time, last_human_time
+    global last_interaction_time, last_human_time, pending_person_ask
     _ensure_astra()
     data = request.get_json(silent=True) or {}
     user_message = (data.get("text") or data.get("message") or "").strip()
@@ -732,10 +869,31 @@ def chat():
     with cognitive_lock:
         last_interaction_time = time.time()
         last_human_time = time.time()
-        _capture_person_testimony(user_message)
+        # Who typed this? The camera decides when it can; a typed message
+        # carries no voice, so without a fresh sighting this stays
+        # "assumed" and can never bind her to words she cannot attribute.
+        _tspk, _thow = resolve_speaker("")
+        _capture_person_testimony(user_message, _tspk or "", _thow)
+        _offer_carry(brain, _tspk or "Jasper")
         response, status = brain.think(user_message)
+        _settle_carry(_tspk or "Jasper", response)
         console_print(f"[TEXT OUT]: {response}")
         append_chat("astra", response)
+        # If she asked him something just now, his next message answers it.
+        # The question offered to her is the one she has actually been
+        # carrying (brain.py), so what lands is testimony on HER wondering
+        # rather than on small talk.
+        try:
+            _qid = getattr(brain, "_wondering_qid", "")
+            _qtx = getattr(brain, "_wondering_text", "")
+            if _qid and "?" in (response or ""):
+                pending_person_ask = {
+                    "qid": _qid, "who": _tspk or "Jasper",
+                    "text": _qtx[:200], "at": round(time.time(), 3)}
+                console_print(f"[CARRY] she asked something of her own -- "
+                              f"your next message answers it.")
+        except Exception as _pae:  # noqa: BLE001
+            log.debug(f"conversation ask-arm skipped: {_pae}")
         # Mouth only for real replies. Client may send lipsync=false for pings.
         _record_utterance(response, as_chat=True, lipsync=bool(want_lipsync))
         last_interaction_time = time.time()
@@ -1189,8 +1347,8 @@ def api_stake():
         given.append({
             "who": who,
             "state": rec.get("state"),
-            "their_words": str(rec.get("their_words") or "")[:400],
-            "asked": str(rec.get("asked_text") or "")[:200],
+            "their_words": str(rec.get("their_words") or "")[:1200],
+            "asked": str(rec.get("asked_text") or "")[:800],
             "how": rec.get("how"),
             "when": _ago(rec.get("at")),
             "carried_when": _ago((rec.get("used") or {}).get("at"))
@@ -1198,20 +1356,39 @@ def api_stake():
         })
 
     rows = _read("preoccupations.json", []) or []
+    # Rows created before the subject cap was raised still hold a question
+    # clipped at 200 characters. The whole thing is in body_questions.json,
+    # so show that rather than a sentence that stops mid-word.
+    _qs = _read("body_questions.json", []) or []
+
+    def _whole(text):
+        t = str(text or "")
+        if len(t) < 190:
+            return t
+        head = t[:170]
+        for q in _qs:
+            qt = str(q.get("text") or "")
+            if qt.startswith(head):
+                return qt
+        return t
     carrying, released = [], []
     for r in rows:
         if not isinstance(r, dict):
             continue
         if r.get("carry"):
             carrying.append({
-                "subject": str(r.get("subject") or "")[:200],
+                # Her questions run long. Truncating them on the way to
+                # the one panel meant for reading them is the opposite of
+                # the point (Jasper, 2026-08-12: "this question got
+                # truncated so i cant read the rest of it").
+                "subject": _whole(r.get("subject"))[:800],
                 "returns": int(r.get("touches") or 0),
                 "since": _ago(r.get("carried_since")),
             })
         elif r.get("released_at"):
             released.append({
-                "subject": str(r.get("subject") or "")[:200],
-                "reason": str(r.get("released_reason") or "")[:300],
+                "subject": _whole(r.get("subject"))[:800],
+                "reason": str(r.get("released_reason") or "")[:600],
                 "for": str(r.get("released_for") or "")[:200],
                 "when": _ago(r.get("released_at")),
                 "_ts": float(r.get("released_at") or 0),

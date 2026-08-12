@@ -341,6 +341,10 @@
         <span id="connection-status"><span class="status-dot" id="conn-dot"></span><span id="conn-text">Connecting...</span></span>
         <span id="cognitive-status" style="display:none"><span class="status-dot" id="cog-dot"></span><span id="cog-text"></span></span>
         <span id="mood-line"></span>
+        <span id="carry-badge" title="" style="display:none;margin-left:10px;font-size:11px;
+              letter-spacing:.04em;color:var(--amber);border:1px solid var(--amber);
+              border-radius:10px;padding:1px 8px;cursor:pointer"
+              onclick="document.getElementById('carry-panel')?.scrollIntoView({behavior:'smooth',block:'center'})"></span>
         <span class="sep"></span>
         <span id="clock">--:--:--</span>
     </div>
@@ -1354,7 +1358,7 @@
             const c = d.carrying||[];
             h += `<div style="margin-top:8px"><b>Carrying ${c.length}/${d.max_carried}</b>`;
             h += c.length ? '<ol style="margin:4px 0 0 18px;padding:0">' + c.map(x=>
-                    `<li style="font-size:12px">${_esc(x.subject)} <span style="opacity:.6">\u2014 ${x.returns} returns, since ${_esc(x.since)}</span></li>`
+                    `<li style="font-size:12px;line-height:1.5;margin:5px 0;overflow-wrap:anywhere">${_esc(x.subject)} <span style="opacity:.6">\u2014 ${x.returns} returns, since ${_esc(x.since)}</span></li>`
                  ).join('') + '</ol>'
                  : '<div style="font-size:12px;opacity:.7"> \u2014 nothing yet</div>';
             h += '</div>';
@@ -1367,7 +1371,28 @@
             el.innerHTML = h;
         }catch(e){ el.textContent = 'unavailable'; }
     }
+    // The one state that needs his eye, in the top bar on every tab: she is
+    // holding words of his that she has not yet said back. It clears itself
+    // the moment she carries them.
+    async function refreshCarryBadge(){
+        const b = document.getElementById('carry-badge');
+        if(!b) return;
+        try{
+            const d = await (await fetch('/api/stake')).json();
+            const owed = (d.given||[]).filter(g=>g.state==='held');
+            if(owed.length){
+                const g = owed[0];
+                b.textContent = '\u25cf holding ' + g.who + "'s words";
+                b.title = 'she asked: ' + (g.asked||'') + '\nhe said: ' + (g.their_words||'')
+                        + '\nshe will open with this the next time she speaks to him';
+                b.style.display = '';
+            } else {
+                b.style.display = 'none';
+            }
+        }catch(e){ /* a badge must never break the header */ }
+    }
     refreshCarry(); setInterval(refreshCarry, 10000);
+    refreshCarryBadge(); setInterval(refreshCarryBadge, 10000);
     </script>
 
     <!-- Trust Admin Panel (secret: double-click nav bar background) -->

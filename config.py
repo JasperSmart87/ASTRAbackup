@@ -238,6 +238,15 @@ class ProjectConfig:
     # threshold, it is the wrong instrument: her recent questions have
     # collapsed onto one subject, so word overlap cannot tell a rephrasing
     # from a new question. Moving this number will not fix that.
+    # Below both of these a captured frame has nothing in it and SEE
+    # skips the vision model AND the face reader -- neither can find
+    # anything in the dark, and together they cost ~2s of dlib plus a full
+    # VL call every SEE. Measured on her own camera 2026-08-13: a black
+    # frame reads mean 2.1-2.4 / peak 4 of 255, a synthetic pure black
+    # reads 0/0, and any lit room is far above. Raise these only with a
+    # measurement in hand.
+    see_dark_mean: float = 6.0
+    see_dark_peak: int = 12
     body_questions_subject_overlap: float = 0.40
     body_questions_subject_cooldown_h: float = 6.0  # unchanged; was an invisible default
     grade_autonomous_outcomes: bool = True # grade her curiosity EXPERIMENTs (ASTRA_GRADE_AUTONOMOUS=0 kills)

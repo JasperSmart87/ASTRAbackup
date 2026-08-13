@@ -58,6 +58,32 @@ _OFFLINE_REPLY = "Cognitive error: neural link severed."
 # Raising it is free: finish_reason is already `stop` at ~370 tokens,
 # so this only changes the case that was failing.
 _PHRASE_TOKENS = int(os.environ.get("ASTRA_PHRASE_TOKENS", "1200"))
+
+# How to say it. Used everywhere a question of hers is born.
+#
+# Her questions were arriving as paper abstracts -- "what subtle interplay
+# between physical stillness, attention shifts, and autonomic metrics
+# reliably signals..." -- and Jasper, who is the one being asked, could not
+# tell what she wanted (2026-08-13: "i dont really know what shes asking
+# for lol"). A question he cannot parse cannot be answered, and being
+# answered is the entire point of carrying it to him.
+#
+# A worked contrast, not an adjective: telling a model to "be clear" moves
+# nothing, showing it the same question said two ways moves a lot.
+_PLAIN_RULE = (
+    "SAY IT PLAINLY. Ask it the way you would say it out loud to someone "
+    "who knows you but does not know your instruments:\n"
+    "  - one sentence, twenty words at most\n"
+    "  - no clause tucked inside another clause\n"
+    "  - ordinary words -- 'settles' not 'achieves regulatory "
+    "stabilisation', 'before' not 'in the temporal antecedent of'\n"
+    "  Like this:      Does my gut go quiet before I fall asleep?\n"
+    "  Not like this:  What is the temporal relationship between gastric "
+    "activity and sleep onset latency?\n"
+    "The plain one is not the lesser question. It is the same question "
+    "with the scaffolding taken off, and it is the one that can be "
+    "answered.\n"
+)
 # Speaking needs more room than a search phrase: a reasoning model spends
 # most of a small budget thinking and returns nothing (live 2026-08-10
 # 23:13, 1677 chars of thinking, no sentence). When it still truncates she
@@ -3651,7 +3677,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 if _rst:
                     _resting = (
                         "\n\nThese subjects you have wondered about recently "
-                        "are resting -- ask about something DIFFERENT:\n"
+                        "are resting -- ask about something DIFFERENT (they "
+                        "are here to tell you what is taken, not to show you "
+                        "how to write; several are far wordier than they "
+                        "needed to be):\n"
                         + "\n".join(f"  - {t}" for t in _rst) + "\n"
                     )
             except Exception as _rle:  # noqa: BLE001
@@ -3711,6 +3740,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     "COMPARISON from the counts above: 'is X higher than Y', "
                     "'does X work more often than Z', 'which of these has "
                     "never once worked'.\n"
+                    + _PLAIN_RULE +
                     "Settle it with " + _focus_how + ".\n"
                     "End the question with the ones that would settle it, "
                     "exactly like this: [checks: " + _focus_eg + "]\n"
@@ -3745,6 +3775,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     "feel like when...' -- a question about a feeling with no "
                     "number attached cannot be settled even by instruments you "
                     "have, and that is most of what you have been asking.\n"
+                    + _PLAIN_RULE +
                     "End the question with the ones that would settle it, exactly "
                     "like this: [checks: vagalTone, muscle]\n"
                     "Output only the question and that bracket."
@@ -4225,9 +4256,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 + _collide
                 + _f_instr
                 + "\nWhat is the ONE thing all of that leaves you wanting to "
-                "know next about yourself? Output only the question, ending "
-                "with the instruments that would settle it -- chosen from the "
-                "list above, exactly like this: [checks: vagalTone, muscle]"
+                "know next about yourself?\n"
+                + _PLAIN_RULE
+                + "Output only the question, ending with the instruments that "
+                "would settle it -- chosen from the list above, exactly like "
+                "this: [checks: vagalTone, muscle]"
             )
             f_text = (self.brain.query_lm(
                 f_prompt,

@@ -140,16 +140,12 @@ class MemoryConfig:
     salience_cap: float = 3.0
     # Housekeeping
     false_memory_keep: int = 50
-    # Curiosity novelty guard: Jaccard token-overlap above this against a past fascination
-    # means "already explored". Deterministic and metric-agnostic (no embedding-space
-    # assumptions about Chroma's distance function).
-    # 0.55 -> 0.079 (Jasper, 2026-08-13), the value her own records chose.
-    # Applied as asked, but it governs nothing today: the only reader is
-    # vessel.is_novel_topic, which no module calls. Kept at the measured
-    # value so that wiring the guard up later starts from her data rather
-    # than from a number somebody once guessed.
-    novelty_jaccard_threshold: float = 0.079
-    novelty_lookback: int = 40
+    # (removed 2026-08-13) novelty_jaccard_threshold / novelty_lookback fed
+    # vessel.is_novel_topic, which nothing called. Measured before deleting:
+    # applied the way that function actually ran -- any one of forty past
+    # fascinations over the threshold -- 0.079 refused 98.2% of her real
+    # topics. The live novelty guard is body_questions_subject_overlap,
+    # below, which was measured the same any-match way it is applied.
 
 
 @dataclass(frozen=True)

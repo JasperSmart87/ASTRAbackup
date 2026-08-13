@@ -159,8 +159,8 @@ def _read_json(name: str, default):
 # ------------------------------------------- is anything reading this at all?
 # The first pass judged novelty_jaccard_threshold TOO STRICT and proposed
 # moving it 0.55 -> 0.079. Both numbers were beside the point: the one
-# function that reads that key is called by nothing, so the threshold has
-# never turned away a single question. Measuring a number against her data
+# function that read that key was called by nothing, so the threshold
+# never turned away a single question. (Both were deleted 2026-08-13.) Measuring a number against her data
 # without asking whether the number is CONNECTED to anything reproduces the
 # exact failure this pass was written to catch. Reachability now comes first.
 _SKIP_MODULES = ("threshold_audit.py", "config.py")
@@ -209,11 +209,14 @@ def _parsed_sources() -> Dict[str, Any]:
 def _used_names() -> Dict[str, set]:
     """Every identifier her code actually READS, built from the AST.
 
-    From the AST rather than the text, so prose does not count as a use --
-    which is the whole point here: `is_novel_topic` appears in vessel.py's
-    header as the "NOVELTY GUARD", and that sentence is the only other
-    place in the codebase the name occurs. Load context only, so a name
-    that is merely assigned does not vouch for itself.
+    From the AST rather than the text, so prose does not count as a use.
+    That distinction is why this exists: `is_novel_topic` appeared in
+    vessel.py's header as the "NOVELTY GUARD", and that sentence was the
+    only other place in the codebase the name occurred -- a grep would
+    have called it live. It was deleted 2026-08-13 once measurement showed
+    it would refuse 98.2% of her topics if anyone wired it up. Load
+    context only, so a name that is merely assigned does not vouch for
+    itself.
     """
     if _SOURCE_CACHE.get("used") is not None:
         return _SOURCE_CACHE["used"]
@@ -303,38 +306,13 @@ def check_preoccupation_merge() -> Optional[Dict[str, Any]]:
                 "detail": str(_e)[:200]}
 
 
-def check_question_novelty() -> Optional[Dict[str, Any]]:
-    """Does the 'already covered' gate tell a rephrasing from a new question?
+# check_question_novelty removed 2026-08-13. It scored
+# CONFIG.memory.novelty_jaccard_threshold -- which governed nothing -- against
+# body_curiosity's questions, which are governed by a different number under a
+# different metric. So it reported on a threshold no code consulted, using data
+# that threshold never saw, and produced a finding nobody could act on three
+# nights running. The live guard is audited by check_subject_overlap below.
 
-    SAME = a follow-up against the question it grew from (same thread).
-    DIFF = two questions from unrelated threads.
-    """
-    try:
-        import body_curiosity as bc  # noqa: PLC0415
-        qs = bc.load()
-        by_id = {str(q.get("id")): q for q in qs}
-        same, diff = [], []
-        for q in qs:
-            par = by_id.get(str(q.get("parent") or ""))
-            if par:
-                same.append(_jaccard(_tokens(q.get("text")),
-                                     _tokens(par.get("text"))))
-        roots = [q for q in qs if not q.get("parent")][-60:]
-        for i in range(len(roots)):
-            for j in range(i + 1, len(roots)):
-                diff.append(_jaccard(_tokens(roots[i].get("text")),
-                                     _tokens(roots[j].get("text"))))
-        cur = 0.55
-        try:
-            from config import CONFIG  # noqa: PLC0415
-            cur = float(getattr(getattr(CONFIG, "memory", None),
-                                "novelty_jaccard_threshold", 0.55))
-        except Exception:  # noqa: BLE001
-            pass
-        return separation("novelty_jaccard_threshold", cur, same, diff)
-    except Exception as _e:  # noqa: BLE001
-        return {"name": "novelty_jaccard_threshold", "verdict": "could not measure",
-                "detail": str(_e)[:200]}
 
 
 def check_change_eps() -> Optional[Dict[str, Any]]:
@@ -510,8 +488,8 @@ def check_subject_overlap() -> Optional[Dict[str, Any]]:
                 "verdict": "could not measure", "detail": str(_e)[:200]}
 
 
-CHECKS = (check_preoccupation_merge, check_question_novelty,
-          check_subject_overlap, check_change_eps)
+CHECKS = (check_preoccupation_merge, check_subject_overlap,
+          check_change_eps)
 
 
 def measure() -> List[Dict[str, Any]]:

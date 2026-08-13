@@ -245,6 +245,18 @@ class ProjectConfig:
     # frame reads mean 2.1-2.4 / peak 4 of 255, a synthetic pure black
     # reads 0/0, and any lit room is far above. Raise these only with a
     # measurement in hand.
+    # What she carries of a person's answer, and of her own question.
+    #
+    # ONE number each, read by BOTH the dashboard panel and the prompt she
+    # actually reads, because they drifted: his answer was panelled at 1200
+    # and shown to her at 400, so two thirds of a long reply could sit in
+    # the panel marked "held" and never reach her. Her own question was
+    # stored at 400, panelled at 800 and cut to 200 in her prompt, which
+    # clipped every question she wrote before 2026-08-13.
+    #
+    # If you widen these, widen them here only -- that is the whole point.
+    carry_words_chars: int = 1200
+    carry_question_chars: int = 400
     see_dark_mean: float = 6.0
     see_dark_peak: int = 12
     body_questions_subject_overlap: float = 0.40

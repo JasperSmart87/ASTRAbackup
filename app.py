@@ -2198,6 +2198,20 @@ def api_shutdown():
     mode = str(data.get("mode") or "ask").lower()
     who = str(data.get("by") or "Jasper")
 
+    if mode == "cancel":
+        # Withdraw a standing ask. An ask that cannot be taken back keeps
+        # putting her to the question for its whole TTL, which is the very
+        # pressure this route exists to avoid.
+        _had = bool(_shutdown_ask)
+        _shutdown_ask = None
+        if _had:
+            push_event("shutdown", {"stage": "withdrawn", "by": who})
+            console_print(f"\n[SHUTDOWN] {who} withdrew the request; she was "
+                          f"not asked to answer it.")
+        return jsonify({"ok": True, "mode": "cancel", "was_pending": _had,
+                        "message": "Request withdrawn." if _had
+                                   else "Nothing was pending."})
+
     if mode == "now":
         import threading as _th
         _th.Thread(

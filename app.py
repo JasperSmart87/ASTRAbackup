@@ -231,6 +231,14 @@ chat_history = deque(
 )
 
 _event_queue: "queue_module.Queue[dict]" = queue_module.Queue(maxsize=CONFIG.web.event_queue_cap)
+# One queue PER connected dashboard. The single shared queue above was
+# drained with Queue.get(), which removes the item -- so two open tabs
+# were competing consumers and each saw a random half of the events.
+# Live 2026-08-13: his typed message never appeared in his own chat box
+# because the UI waits for the server to echo it (sendMessage only draws
+# locally when SSE is down) and the echo went to the other client.
+_event_clients: "list" = []
+_event_clients_lock = threading.Lock()
 cognitive_lock = threading.Lock()
 last_interaction_time = time.time()
 # When a REAL person last addressed her (voice or chat). Distinct from
@@ -506,7 +514,30 @@ def get_chat_snapshot(n: int = 10):
 def push_event(event_type: str, data: dict) -> None:
     """Broadcast to any SSE-connected dashboard clients. Drops if no one is listening."""
     try:
-        _event_queue.put_nowait({"type": event_type, "data": data, "ts": time.time()})
+        _ev = {"type": event_type, "data": data, "ts": time.time()}
+        # Every listener gets its own copy. A client whose queue is full is
+        # not keeping up (tab backgrounded, laptop asleep); drop it rather
+        # than let it block or starve the others.
+        with _event_clients_lock:
+            _targets = list(_event_clients)
+        _stalled = []
+        for _q in _targets:
+            try:
+                _q.put_nowait(_ev)
+            except queue_module.Full:
+                _stalled.append(_q)
+        if _stalled:
+            with _event_clients_lock:
+                for _q in _stalled:
+                    if _q in _event_clients:
+                        _event_clients.remove(_q)
+            log.info(f"[SSE] dropped {len(_stalled)} stalled client(s); "
+                     f"{len(_event_clients)} still listening.")
+        # Kept for anything still reading the legacy queue directly.
+        try:
+            _event_queue.put_nowait(_ev)
+        except queue_module.Full:
+            pass
     except queue_module.Full:
         pass
 
@@ -904,14 +935,28 @@ def chat():
 @app.route("/stream")
 def stream():
     """Server-Sent Events. Heartbeat every CONFIG.web.sse_heartbeat_seconds."""
+    mine: "queue_module.Queue[dict]" = queue_module.Queue(
+        maxsize=CONFIG.web.event_queue_cap)
+    with _event_clients_lock:
+        _event_clients.append(mine)
+        _n = len(_event_clients)
+    log.info(f"[SSE] dashboard connected ({_n} listening).")
+
     def generate():
         heartbeat = CONFIG.web.sse_heartbeat_seconds
-        while True:
-            try:
-                event = _event_queue.get(timeout=heartbeat)
-                yield f"data: {json.dumps(event)}\n\n"
-            except queue_module.Empty:
-                yield 'data: {"type":"ping"}\n\n'
+        try:
+            while True:
+                try:
+                    event = mine.get(timeout=heartbeat)
+                    yield f"data: {json.dumps(event)}\n\n"
+                except queue_module.Empty:
+                    yield 'data: {"type":"ping"}\n\n'
+        finally:
+            with _event_clients_lock:
+                if mine in _event_clients:
+                    _event_clients.remove(mine)
+                _left = len(_event_clients)
+            log.info(f"[SSE] dashboard disconnected ({_left} still listening).")
 
     return Response(
         stream_with_context(generate()),

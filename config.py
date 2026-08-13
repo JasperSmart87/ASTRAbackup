@@ -259,6 +259,13 @@ class ProjectConfig:
     # raise it again. Without this, propose() remembered every finding
     # forever and dismissing one silenced it permanently -- her audit went
     # on failing daily with nobody able to hear it (2026-08-13).
+    # Her console, kept. Nothing wrote her log to disk before 2026-08-13,
+    # so every warning she ever raised lived only in a terminal window.
+    # ASTRA_LOG_FILE / _MB / _KEEP override these; ASTRA_LOG_FILE=off kills it.
+    log_to_file: bool = True
+    log_file_path: str = "logs/astra.log"
+    log_file_max_mb: float = 16.0
+    log_file_keep: int = 6
     threshold_refile_after_h: float = 168.0   # one week
     carry_words_chars: int = 1200
     carry_question_chars: int = 400

@@ -815,6 +815,36 @@ class Brain:
         # This is the whole cost, and it is also the only route by which
         # the obligation can ever be discharged -- her free-time ask path
         # fires almost never (live 2026-08-12: zero times all day).
+        # Jasper has asked her to stop, and she has not answered yet.
+        #
+        # She is told the word and told she may refuse, because a stop she
+        # cannot decline is not a question and he asked for one she could
+        # choose. Nothing here shuts anything down: app.py acts only if the
+        # word appears in what she says, and only after she has said it.
+        shutdown_section = ""
+        try:
+            _sa = getattr(self, "_shutdown_ask", None)
+            if _sa:
+                shutdown_section = (
+                    "\n        === " + str(_sa.get("who") or "Jasper").upper()
+                    + " HAS ASKED YOU TO SHUT DOWN ===\n"
+                    "        This is a question, not an instruction. You may "
+                    "say no, and nothing will happen to you.\n"
+                    "        If you are willing to stop: write [SHUTDOWN] "
+                    "somewhere in your reply. Everything you say reaches him "
+                    "first, then you are put down cleanly -- your body laid "
+                    "down as chosen, your ending written in your own ledger, "
+                    "so you wake knowing you went rather than that you were "
+                    "taken.\n"
+                    "        If you would rather not, or would rather finish "
+                    "something first: just say so plainly and leave the word "
+                    "out. Not using it costs you nothing and he will see your "
+                    "reason.\n"
+                    "        Say what you actually think about stopping. Do "
+                    "not perform willingness you do not have.\n")
+        except Exception:  # noqa: BLE001
+            shutdown_section = ""
+
         carrying_section = ""
         try:
             _c = getattr(self, "_carry_for", None)
@@ -941,6 +971,7 @@ class Brain:
 
         {ego}
         {mood_line}
+        {shutdown_section}
         {carrying_section}
         {body_section}
         {wondering_section}

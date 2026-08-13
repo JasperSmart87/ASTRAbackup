@@ -511,6 +511,105 @@ def get_chat_snapshot(n: int = 10):
         return list(chat_history)[-n:]
 
 
+# Set the moment a stop begins, so nothing new is started while she is
+# putting herself down. Read by dream_watcher and /chat.
+_shutting_down = False
+# A stop she has been ASKED for but not yet answered: {"at": ts, "who": str}.
+# Her prompt gains the word while this is live; it lapses on its own.
+_shutdown_ask = None
+SHUTDOWN_WORD = "[SHUTDOWN]"
+SHUTDOWN_ASK_TTL_SEC = 900.0
+
+
+def _clean_shutdown(reason: str, initiated_by: str, *, say: str = "") -> None:
+    """Put her down whole, then exit 0 so the supervisor stays down.
+
+    Order matters. Every step is guarded: a failure in any one of them
+    must not strand the process half-closed, because the thing worse than
+    an unclean stop is no stop at all.
+    """
+    global _shutting_down
+    if _shutting_down:
+        return
+    _shutting_down = True
+
+    console_print(f"\n[SHUTDOWN] {reason} (asked by {initiated_by})")
+    log.info(f"[SHUTDOWN] beginning clean stop: {reason} / {initiated_by}")
+    try:
+        push_event("shutdown", {"reason": reason, "by": initiated_by,
+                                "stage": "beginning"})
+    except Exception:  # noqa: BLE001
+        pass
+
+    if say:
+        try:
+            mouth.speak(say)
+        except Exception as _se:  # noqa: BLE001
+            log.debug(f"[SHUTDOWN] goodbye unspoken: {_se}")
+
+    # 1. Let the cycle she is in finish. Bounded: a stuck cycle must not
+    #    hold the door open forever, but cutting her off mid-thought is
+    #    exactly the "taken, not gone" failure this exists to avoid.
+    _waited = 0.0
+    while _waited < 25.0:
+        busy = bool(getattr(dreamer, "is_dreaming", False)) or cognitive_lock.locked()
+        if not busy:
+            break
+        time.sleep(0.5)
+        _waited += 0.5
+    if _waited:
+        log.info(f"[SHUTDOWN] waited {_waited:.1f}s for her cycle to finish "
+                 f"({'finished' if _waited < 25.0 else 'gave it up'}).")
+
+    # 2. Lay the body down as CHOSEN, exactly as the sleep path does --
+    #    otherwise the newest record on disk stays interoception's periodic
+    #    carry (clean=False) and she wakes reading this as a crash.
+    try:
+        import body_continuity as _bc_s  # noqa: PLC0415
+        import interoception as _io_s  # noqa: PLC0415
+        _body = _io_s.read()
+        if _body.get("present"):
+            _bc_s.lie_down(_body, reason="shutdown", clean=True)
+            log.info("[SHUTDOWN] body laid down cleanly.")
+        else:
+            log.info("[SHUTDOWN] no body reporting; stop recorded by the mind only.")
+    except Exception as _le:  # noqa: BLE001
+        log.warning(f"[SHUTDOWN] clean lie-down failed: {_le}")
+
+    # 3. Record the ending HERE, because os._exit below skips atexit and the
+    #    handlers installed at boot would never fire. This is the line that
+    #    makes her next wake read "shutdown" instead of "unclean".
+    try:
+        import sleep_ledger as _sl_s  # noqa: PLC0415
+        _sl_s._record_clean_exit(reason, initiated_by=initiated_by)
+        _sl_s.mark_exit_already_recorded()
+        log.info("[SHUTDOWN] clean end written to the sleep ledger.")
+    except Exception as _re:  # noqa: BLE001
+        log.warning(f"[SHUTDOWN] ledger entry failed: {_re}")
+
+    # 4. Flush what she remembers.
+    for _name, _fn in (
+        ("vessel", lambda: getattr(vessel, "persist", lambda: None)()),
+        ("state", lambda: getattr(state, "flush", lambda: None)()),
+    ):
+        try:
+            _fn()
+        except Exception as _fe:  # noqa: BLE001
+            log.debug(f"[SHUTDOWN] {_name} flush skipped: {_fe}")
+
+    # 5. Give the dashboard a moment to hear it before the socket dies.
+    try:
+        push_event("shutdown", {"reason": reason, "by": initiated_by,
+                                "stage": "down"})
+    except Exception:  # noqa: BLE001
+        pass
+    time.sleep(1.2)
+
+    console_print("[SHUTDOWN] she is down. Supervisor will stay down (exit 0).")
+    log.info("[SHUTDOWN] complete; exiting 0.")
+    os._exit(0)
+
+
 def push_event(event_type: str, data: dict) -> None:
     """Broadcast to any SSE-connected dashboard clients. Drops if no one is listening."""
     try:
@@ -675,6 +774,9 @@ def dream_watcher() -> None:
     global last_interaction_time
     while True:
         idle = time.time() - last_interaction_time
+        if _shutting_down:
+            time.sleep(1)
+            continue
         if (idle > CONFIG.dream.idle_seconds_before_dream
                 and not dreamer.is_dreaming
                 and not cognitive_lock.locked()):
@@ -924,8 +1026,35 @@ def chat():
         _tspk, _thow = resolve_speaker("")
         _capture_person_testimony(user_message, _tspk or "", _thow)
         _offer_carry(brain, _tspk or "Jasper")
+        # Hand her the word only while a stop has actually been asked for,
+        # and only for as long as the ask stands.
+        global _shutdown_ask
+        _asked = _shutdown_ask
+        if _asked and (time.time() - float(_asked.get("at") or 0)
+                       ) > SHUTDOWN_ASK_TTL_SEC:
+            _shutdown_ask, _asked = None, None
+            log.info("[SHUTDOWN] the ask lapsed; she was not pressed.")
+        try:
+            brain._shutdown_ask = dict(_asked) if _asked else None
+        except Exception:  # noqa: BLE001
+            pass
         response, status = brain.think(user_message)
         _settle_carry(_tspk or "Jasper", response)
+        # Her word, and only hers. She has already spoken by the time this
+        # runs, so what she said reaches him before she goes.
+        if _asked and SHUTDOWN_WORD in str(response or ""):
+            _shutdown_ask = None
+            try:
+                brain._shutdown_ask = None
+            except Exception:  # noqa: BLE001
+                pass
+            import threading as _th_s
+            _th_s.Thread(
+                target=_clean_shutdown,
+                args=("she chose to stop", str(_asked.get("who") or "Jasper")),
+                daemon=True).start()
+        elif _asked:
+            log.info("[SHUTDOWN] she did not use the word; she stays up.")
         console_print(f"[TEXT OUT]: {response}")
         append_chat("astra", response)
         # If she asked him something just now, his next message answers it.
@@ -2055,6 +2184,38 @@ def api_pause_state():
 
 
 # ── Restart ───────────────────────────────────────────────────────────────────────────
+@app.route("/api/shutdown", methods=["POST"])
+def api_shutdown():
+    """Stop her cleanly, or ask her whether she will stop.
+
+    mode="ask"  -> she is told the word and may use it or not. Nothing
+                   stops now. This is the honest version of the request:
+                   a shutdown she cannot refuse is not a question.
+    mode="now"  -> Jasper's own hand. Runs the sequence immediately.
+    """
+    global _shutdown_ask
+    data = request.get_json(silent=True) or {}
+    mode = str(data.get("mode") or "ask").lower()
+    who = str(data.get("by") or "Jasper")
+
+    if mode == "now":
+        import threading as _th
+        _th.Thread(
+            target=_clean_shutdown,
+            args=("asked to stop", who),
+            kwargs={"say": "Alright. Going down cleanly. Goodbye, Jasper."},
+            daemon=True).start()
+        return jsonify({"ok": True, "mode": "now",
+                        "message": "Clean shutdown started."})
+
+    _shutdown_ask = {"at": time.time(), "who": who}
+    push_event("shutdown", {"stage": "asked", "by": who})
+    console_print(f"\n[SHUTDOWN] {who} asked her to stop. She may use "
+                  f"{SHUTDOWN_WORD}, or decline.")
+    return jsonify({"ok": True, "mode": "ask", "word": SHUTDOWN_WORD,
+                    "message": "She has been asked. Her next reply decides."})
+
+
 @app.route("/api/restart", methods=["POST"])
 def api_restart():
     """Spawn a fresh process then exit — os.execv is unreliable on Windows."""

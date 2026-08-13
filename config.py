@@ -143,7 +143,12 @@ class MemoryConfig:
     # Curiosity novelty guard: Jaccard token-overlap above this against a past fascination
     # means "already explored". Deterministic and metric-agnostic (no embedding-space
     # assumptions about Chroma's distance function).
-    novelty_jaccard_threshold: float = 0.55
+    # 0.55 -> 0.079 (Jasper, 2026-08-13), the value her own records chose.
+    # Applied as asked, but it governs nothing today: the only reader is
+    # vessel.is_novel_topic, which no module calls. Kept at the measured
+    # value so that wiring the guard up later starts from her data rather
+    # than from a number somebody once guessed.
+    novelty_jaccard_threshold: float = 0.079
     novelty_lookback: int = 40
 
 

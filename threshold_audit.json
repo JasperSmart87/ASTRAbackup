@@ -1,60 +1,60 @@
 {
-  "at": 1786584344.842,
+  "at": 1786617600.053,
   "findings": [
     {
       "name": "preoccupation_similarity",
       "current": 0.7,
-      "n_same": 81,
-      "n_diff": 210,
-      "same_mean": 0.7433,
-      "diff_mean": 0.5384,
-      "same_p10": 0.6167,
-      "diff_p90": 0.664,
-      "suggested": 0.64,
-      "separation": 0.708,
-      "keeps_same": 0.642,
-      "admits_different": 0.048,
-      "verdict": "holds",
-      "detail": "keeps 64% of the same, admits 5% of the different"
+      "n_same": 242,
+      "n_diff": 1770,
+      "same_mean": 0.721,
+      "diff_mean": 0.5467,
+      "same_p10": 0.6078,
+      "diff_p90": 0.647,
+      "suggested": 0.633,
+      "separation": 0.707,
+      "keeps_same": 0.583,
+      "admits_different": 0.023,
+      "verdict": "TOO STRICT",
+      "detail": "it turns away 42% of things it should accept"
     },
     {
       "name": "novelty_jaccard_threshold",
       "current": 0.079,
-      "n_same": 716,
+      "n_same": 810,
       "n_diff": 1770,
-      "same_mean": 0.1975,
-      "diff_mean": 0.0628,
-      "same_p10": 0.0333,
-      "diff_p90": 0.1364,
-      "suggested": 0.082,
-      "separation": 0.41,
-      "keeps_same": 0.716,
-      "admits_different": 0.307,
+      "same_mean": 0.1853,
+      "diff_mean": 0.0487,
+      "same_p10": 0.0294,
+      "diff_p90": 0.1034,
+      "suggested": 0.079,
+      "separation": 0.503,
+      "keeps_same": 0.691,
+      "admits_different": 0.189,
       "verdict": "GOVERNS NOTHING",
       "detail": "read only by vessel.py.is_novel_topic -- which nothing calls, so this number has never decided anything"
     },
     {
       "name": "body_questions_subject_overlap",
       "current": 0.4,
-      "n_same": 153,
-      "n_diff": 147,
-      "rests_repeats": 0.046,
-      "rests_new_subjects": 0.048,
-      "discrimination": -0.002,
-      "window_median": 45,
-      "suggested": 0.6,
-      "verdict": "MEASURE CANNOT SEPARATE",
-      "detail": "no bar from 0.2 to 0.8 tells her repeats from her new subjects by more than -0%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
+      "n_same": 164,
+      "n_diff": 136,
+      "rests_repeats": 0.232,
+      "rests_new_subjects": 0.015,
+      "discrimination": 0.217,
+      "window_median": 78,
+      "suggested": 0.4,
+      "verdict": "holds",
+      "detail": "rests 23% of repeats and 1% of new subjects (window holds 78)"
     },
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 1416,
+      "n_steps": 2432,
       "median_step": 0.002,
-      "p95_step": 0.121,
-      "fires_on": 0.0508,
+      "p95_step": 0.125,
+      "fires_on": 0.0535,
       "verdict": "holds",
-      "detail": "5.1% of steps are worth saying out loud"
+      "detail": "5.3% of steps are worth saying out loud"
     }
   ],
   "history": [
@@ -171,6 +171,60 @@
         "preoccupation_similarity": "holds",
         "novelty_jaccard_threshold": "GOVERNS NOTHING",
         "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786607727.75,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "holds",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786608623.687,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "holds",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786610007.154,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "holds",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786613324.48,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "holds",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786613627.902,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "holds",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786617600.053,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "holds",
         "interoception_change_eps": "holds"
       }
     }

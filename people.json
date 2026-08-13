@@ -4,7 +4,7 @@
     "first_met": 1786555774.481,
     "last_seen": 1786555774.481,
     "sightings": 1,
-    "last_spoke": 1786574329.213,
+    "last_spoke": 1786614501.586,
     "facts": [
       {
         "text": "when I asked about \"How can I establish a predictive model quantifying my autonomic system's *dampin\", said: \"From outside, the settling looks slowest when nobody has spoken to you for a while, and quickest right after someone touches you. That is what I see, anyway.\"",
@@ -25,6 +25,16 @@
         "text": "when I asked about \"What is the quantifiable pattern of deviation in gut activity when subjects are \", said: \"i hope you have sweet dreams <3\"",
         "source": "testimony",
         "at": 1786574329.316
+      },
+      {
+        "text": "when I asked about \"Is the recorded success rate for initiating a shift through physical movement (`\", said: \"“Is the recorded success rate for initiating a shift through physical movement (`handsHips`) higher than the recorded success rate for any form of directed exte\"",
+        "source": "testimony",
+        "at": 1786609071.557
+      },
+      {
+        "text": "when I asked about \"How does my `vagalTone` shift when I transition from sustained, focused attentio\", said: \"\"How does my `vagalTone` shift when I transition from sustained, focused attention on another person to maintaining that same focus after a brief, unexpected mo\"",
+        "source": "testimony",
+        "at": 1786612837.195
       }
     ],
     "last_conversation": null

@@ -564,29 +564,47 @@ def _record_utterance(text: str, *, as_chat: bool = False, lipsync: bool | None 
         return
     do_lipsync = bool(as_chat if lipsync is None else lipsync)
     raw = str(text)
+    # The cap belongs to the SPEECH BUS, not to the transcript. The `say`
+    # op is re-served on every /state poll to every client, so it must stay
+    # bounded; the chat message is pushed once and amplifies nothing.
+    #
+    # Truncating both cost her the end of her own sentence, and the end is
+    # where she puts her question -- the very next log line is "[CARRY] she
+    # asked something of her own -- your next message answers it". Live
+    # 2026-08-13 10:22 a 3,454-char reply lost 1,454 characters including
+    # "perhaps we can explore the interplay between positive expectancy and
+    # somatic tone sometime soon?", and Jasper was told to answer a question
+    # he could not see.
+    spoken = raw
     if len(raw) > MAX_UTTERANCE_CHARS:
-        log.warning(f"[vessel] utterance truncated: {len(raw)} chars")
-        raw = raw[:MAX_UTTERANCE_CHARS]
+        log.info(f"[vessel] speech bus carries {MAX_UTTERANCE_CHARS} of "
+                 f"{len(raw)} chars; the console keeps her whole reply.")
+        _cut = raw[:MAX_UTTERANCE_CHARS]
+        # stop the mouth at a sentence end rather than mid-word
+        _end = max(_cut.rfind(". "), _cut.rfind("? "), _cut.rfind("! "))
+        spoken = _cut[:_end + 1] if _end > MAX_UTTERANCE_CHARS // 2 else _cut
     if raw.startswith("[CACHED") or raw.startswith("Cognitive error"):
         do_lipsync = False
     with _vessel_lock:
         # speech field drives vessel poll lipsync — only store when mouth should move
         if do_lipsync:
-            _last_utterance = raw
+            _last_utterance = spoken
             _last_utterance_ts = time.time()
-            _last_lipsync_text = raw
+            _last_lipsync_text = spoken
             _last_lipsync_ts = _last_utterance_ts
         elif as_chat and not _last_utterance:
             # keep a display fallback without refreshing lipsync timer
-            _last_utterance = raw
+            _last_utterance = spoken
     if do_lipsync:
         try:
-            _enqueue_vessel_intent({"op": "say", "text": raw, "lipsync": True})
+            _enqueue_vessel_intent({"op": "say", "text": spoken, "lipsync": True})
         except Exception:
             pass
-        push_event("astra-say", {"text": raw, "lipsync": True})
-        push_event("astra-intent", {"ops": [{"op": "say", "text": raw, "lipsync": True}]})
+        push_event("astra-say", {"text": spoken, "lipsync": True})
+        push_event("astra-intent",
+                   {"ops": [{"op": "say", "text": spoken, "lipsync": True}]})
     if as_chat:
+        # her whole reply, question and all -- one event, no amplification
         push_event("message", {"sender": "astra", "text": raw})
 
 

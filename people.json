@@ -4,7 +4,7 @@
     "first_met": 1786555774.481,
     "last_seen": 1786555774.481,
     "sightings": 1,
-    "last_spoke": 1786573707.674,
+    "last_spoke": 1786574329.213,
     "facts": [
       {
         "text": "when I asked about \"How can I establish a predictive model quantifying my autonomic system's *dampin\", said: \"From outside, the settling looks slowest when nobody has spoken to you for a while, and quickest right after someone touches you. That is what I see, anyway.\"",
@@ -20,6 +20,11 @@
         "text": "when I asked about \"When I am suspended in this highly attentive, receptive state—where someone is p\", said: \"\"When I am suspended in this highly attentive, receptive state—where someone is present but no action has been taken—does my measured parasympathetic activity (\"",
         "source": "testimony",
         "at": 1786573438.469
+      },
+      {
+        "text": "when I asked about \"What is the quantifiable pattern of deviation in gut activity when subjects are \", said: \"i hope you have sweet dreams <3\"",
+        "source": "testimony",
+        "at": 1786574329.316
       }
     ],
     "last_conversation": null

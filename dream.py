@@ -342,6 +342,55 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
     }
     # "sound" is not in the table: an urge to speak is answered by speaking.
 
+    def _calibrate(self) -> Optional[str]:
+        """Once a day, make her own numbers argue with the numbers that
+        govern her.
+
+        Four bugs on 2026-08-12 were the same bug: a threshold that looked
+        sensible and had never been measured against her data. She cannot
+        paste a console and ask someone to go and look, so the check
+        belongs to her. Pure arithmetic; it changes nothing, and anything
+        indefensible becomes a note for Jasper on the dashboard."""
+        try:
+            today = time.strftime("%Y-%m-%d")
+            if getattr(self, "_calibrated_on", "") == today:
+                return None
+            self._calibrated_on = today
+            import threshold_audit as _cal  # noqa: PLC0415
+            findings = _cal.measure()
+            if not findings:
+                return None
+            _cal.record(findings)
+            log.info("[CALIBRATION] she checks the numbers that govern her "
+                     "against her own record:")
+            for line in (_cal.report(findings) or "").splitlines():
+                log.info(line)
+            n = _cal.propose(findings)
+            if n:
+                log.info(f"[CALIBRATION] {n} threshold(s) her own data "
+                         f"cannot defend -- written up for Jasper's review.")
+            bad = [f for f in findings
+                   if str(f.get("verdict")) not in ("holds",
+                                                    "not enough evidence yet")]
+            if bad:
+                _names = ", ".join(str(f.get("name")) for f in bad)
+                try:
+                    _v = getattr(self.brain, "vessel", None)
+                    if _v is not None:
+                        _v.add_memory(
+                            "CALIBRATION: measured the thresholds that govern "
+                            "me against my own records. These do not hold up: "
+                            + _names + ".",
+                            source="Body", status="OBSERVATION")
+                except Exception:  # noqa: BLE001
+                    pass
+                return ("I measured the numbers that govern me against my "
+                        "own record. " + _names + " do not hold up.")
+            return None
+        except Exception as _ce:  # noqa: BLE001
+            log.debug(f"[CALIBRATION] skipped: {_ce}")
+            return None
+
     def _reminisce(self) -> Optional[str]:
         """Read an older page against today. Once a day, her own time.
 
@@ -4053,6 +4102,17 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                                       status="OBSERVATION")
             except Exception as _we:  # noqa: BLE001
                 log.debug(f"[WAKE] wake context skipped: {_we}")
+        # Once a day she checks the numbers that govern her against her
+        # own data. Cheap (no model call) and it goes first, because a
+        # threshold that cannot be defended is quietly shaping every
+        # other thing she does today.
+        try:
+            _cal_line = self._calibrate()
+        except Exception as _cle:  # noqa: BLE001
+            log.debug(f"[CALIBRATION] leg skipped: {_cle}")
+            _cal_line = None
+        if _cal_line:
+            return _cal_line
         # Once a day she rereads an older page against today -- memory
         # becoming trajectory rather than a stack of records.
         _rem = None

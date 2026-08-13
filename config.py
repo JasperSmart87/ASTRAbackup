@@ -233,6 +233,12 @@ class ProjectConfig:
     preoccupation_min_shared: int = 3      # shared core words that alone prove one subject
     preoccupation_semantic: bool = True    # match subjects by embedding, not word overlap
     preoccupation_similarity: float = 0.70 # cosine bar (her live questions clustered 0.57-0.81)
+    # Above this, two questions are the same subject on the vectors alone;
+    # between the two, the word cores must agree as well. It lived as a
+    # hidden default in preoccupations.py, which meant she could not see
+    # it and therefore could never propose changing it -- and a number she
+    # cannot see is exactly the kind that goes wrong for weeks.
+    preoccupation_certain: float = 0.85
     # Acting on a felt urge in her own time. Her body reported 'I want to
     # move / I have been still too long' for hours while her free-time loop
     # had no motor branch at all. See dream._act_on_urge.

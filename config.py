@@ -221,6 +221,25 @@ class ProjectConfig:
     si_prompt_reshape: bool = True
     si_free_conceive_h: float = 1.0        # free-time SI conception attempt interval, hours (0=off)
     body_questions_resting_limit: int = 8  # resting subjects fed to her question prompt as steering
+    # The bar that decides "she already asked this". Overlap coefficient
+    # (shared stems / the smaller set) on lightly-stemmed content words,
+    # read by body_curiosity._same_subject.
+    #
+    # HELD AT 0.4. A pairwise measurement said 0.30 would catch far more
+    # repeats for a 3.5% cost, and 0.30 was applied on 2026-08-13 -- but
+    # the rule is not pairwise: _recently_covered rests a question if ANY
+    # question in the 6h window matches it, and that window holds ~70.
+    # Replayed through the real rule, 0.30 rests 51.7% of genuinely NEW
+    # subjects against 39.8% of repeats: it silences new questions MORE
+    # often than repeats. Reverted the same night, unshipped.
+    #
+    # At 0.4 the gate separates repeats from new subjects by +1.0% -- i.e.
+    # hardly at all, at any bar between 0.2 and 0.8. That is not a bad
+    # threshold, it is the wrong instrument: her recent questions have
+    # collapsed onto one subject, so word overlap cannot tell a rephrasing
+    # from a new question. Moving this number will not fix that.
+    body_questions_subject_overlap: float = 0.40
+    body_questions_subject_cooldown_h: float = 6.0  # unchanged; was an invisible default
     grade_autonomous_outcomes: bool = True # grade her curiosity EXPERIMENTs (ASTRA_GRADE_AUTONOMOUS=0 kills)
     research_chain_max_depth: int = 3      # searches one Research click funds (rabbit hole budget)
     research_chain_step_cap: int = 12      # hard ceiling on stored chain steps

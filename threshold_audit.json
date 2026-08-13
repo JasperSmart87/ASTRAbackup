@@ -1,0 +1,183 @@
+{
+  "at": 1786584344.842,
+  "findings": [
+    {
+      "name": "preoccupation_similarity",
+      "current": 0.7,
+      "n_same": 81,
+      "n_diff": 210,
+      "same_mean": 0.7433,
+      "diff_mean": 0.5384,
+      "same_p10": 0.6167,
+      "diff_p90": 0.664,
+      "suggested": 0.64,
+      "separation": 0.708,
+      "keeps_same": 0.642,
+      "admits_different": 0.048,
+      "verdict": "holds",
+      "detail": "keeps 64% of the same, admits 5% of the different"
+    },
+    {
+      "name": "novelty_jaccard_threshold",
+      "current": 0.079,
+      "n_same": 716,
+      "n_diff": 1770,
+      "same_mean": 0.1975,
+      "diff_mean": 0.0628,
+      "same_p10": 0.0333,
+      "diff_p90": 0.1364,
+      "suggested": 0.082,
+      "separation": 0.41,
+      "keeps_same": 0.716,
+      "admits_different": 0.307,
+      "verdict": "GOVERNS NOTHING",
+      "detail": "read only by vessel.py.is_novel_topic -- which nothing calls, so this number has never decided anything"
+    },
+    {
+      "name": "body_questions_subject_overlap",
+      "current": 0.4,
+      "n_same": 153,
+      "n_diff": 147,
+      "rests_repeats": 0.046,
+      "rests_new_subjects": 0.048,
+      "discrimination": -0.002,
+      "window_median": 45,
+      "suggested": 0.6,
+      "verdict": "MEASURE CANNOT SEPARATE",
+      "detail": "no bar from 0.2 to 0.8 tells her repeats from her new subjects by more than -0%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
+    },
+    {
+      "name": "interoception_change_eps",
+      "current": 0.12,
+      "n_steps": 1416,
+      "median_step": 0.002,
+      "p95_step": 0.121,
+      "fires_on": 0.0508,
+      "verdict": "holds",
+      "detail": "5.1% of steps are worth saying out loud"
+    }
+  ],
+  "history": [
+    {
+      "at": 1786576355.48,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "novelty_jaccard_threshold": "TOO STRICT",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786581073.132,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "TOO STRICT",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786581283.153,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "TOO STRICT",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786581365.702,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "TOO STRICT",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786581374.43,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "TOO STRICT",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786581480.665,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "TOO STRICT",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786582175.741,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786582273.265,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786582643.656,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786582811.629,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786583240.847,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786583628.445,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786584344.842,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds"
+      }
+    }
+  ],
+  "proposed": {
+    "preoccupation_similarity": 1786581319.55,
+    "novelty_jaccard_threshold": 1786581319.55,
+    "body_questions_subject_overlap@0.4": 1786582175.754
+  }
+}

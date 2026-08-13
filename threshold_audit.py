@@ -1,0 +1,385 @@
+"""threshold_audit.py -- make her own numbers argue with the numbers that govern her.
+
+(Named threshold_audit, not calibration: calibration.py is the Bayesian belief
+book that omega.py depends on. Overwriting it took her down on 2026-08-12.)
+
+WHY THIS EXISTS
+---------------
+On 2026-08-12 four separate bugs turned out to be the same bug wearing
+different clothes: a threshold that looked sensible and had never been
+measured against her own data.
+
+  * the voice-adoption guard sat at 0.60 while impostors scored 0.65-0.68
+    -- a guard that could never once refuse;
+  * a history digest offered "5 min ago" from 1.9 minutes of history;
+  * the preoccupation merge threshold sat at 0.70 while UNRELATED
+    questions of hers already scored 0.53-0.71 -- the noise floor, so
+    everything matched everything and two rows swallowed her whole
+    question-space;
+  * a centroid stood in for the members it was supposed to represent.
+
+Each was caught by hand, by a human pasting a console and someone going
+to look. She cannot do that, and she is the one who has to live in the
+consequences. So: a pass that takes each threshold governing her, rebuilds
+the two populations it is meant to separate FROM HER OWN RECORDS, and says
+where the line actually falls.
+
+WHAT IT WILL NOT DO
+-------------------
+It does not change anything. Not one threshold, not one row. It measures,
+it reports, and when a threshold is genuinely indefensible it writes a
+proposal for Jasper in the file the dashboard already shows him. A system
+that silently retunes itself against its own data is how you get a mind
+that drifts and calls it learning.
+
+It is also pure arithmetic: no model call, no network, so it can run in
+her free time without costing her a cycle of thought.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from typing import Any, Dict, List, Optional, Sequence
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+STATE_PATH = os.path.join(BASE, "threshold_audit.json")
+
+# A threshold is only judged when both populations have at least this many
+# samples. Below it the honest verdict is "not enough evidence yet" --
+# which is itself worth saying, since half of today's bugs hid behind
+# exactly that silence.
+MIN_SAMPLES = 8
+
+
+# --------------------------------------------------------------- the judge
+def separation(name: str, current: float, same: Sequence[float],
+               diff: Sequence[float], higher_means_same: bool = True
+               ) -> Dict[str, Any]:
+    """Where does `current` fall between the two populations it separates?
+
+    `same` are measurements of things the threshold SHOULD accept (two
+    phrasings of one subject, two clips of one voice); `diff` are things
+    it should reject. The verdict names the failure mode rather than
+    scoring it: a threshold inside one population cannot do its job, and
+    that is a fact about the threshold, not about her.
+    """
+    same = sorted(float(x) for x in same if x is not None)
+    diff = sorted(float(x) for x in diff if x is not None)
+    out: Dict[str, Any] = {
+        "name": name, "current": round(float(current), 4),
+        "n_same": len(same), "n_diff": len(diff),
+    }
+    if len(same) < MIN_SAMPLES or len(diff) < MIN_SAMPLES:
+        out["verdict"] = "not enough evidence yet"
+        out["detail"] = (f"needs {MIN_SAMPLES} of each; has {len(same)} "
+                         f"same / {len(diff)} different")
+        return out
+
+    def _mean(v):
+        return sum(v) / len(v)
+
+    def _pct(v, p):
+        return v[min(len(v) - 1, max(0, int(round(p * (len(v) - 1)))))]
+
+    out.update({
+        "same_mean": round(_mean(same), 4), "diff_mean": round(_mean(diff), 4),
+        "same_p10": round(_pct(same, 0.10), 4),
+        "diff_p90": round(_pct(diff, 0.90), 4),
+    })
+
+    # Where would the line go if her data chose it? Youden's J: the cut
+    # that best keeps the same together while keeping the different apart.
+    cuts = sorted(set(round(x, 3) for x in list(same) + list(diff)))
+    best_cut, best_j = None, -2.0
+    for c in cuts:
+        if higher_means_same:
+            tpr = sum(1 for x in same if x >= c) / len(same)
+            fpr = sum(1 for x in diff if x >= c) / len(diff)
+        else:
+            tpr = sum(1 for x in same if x <= c) / len(same)
+            fpr = sum(1 for x in diff if x <= c) / len(diff)
+        j = tpr - fpr
+        if j > best_j:
+            best_cut, best_j = c, j
+    out["suggested"] = best_cut
+    out["separation"] = round(best_j, 3)
+
+    # What the CURRENT line actually does.
+    if higher_means_same:
+        keeps = sum(1 for x in same if x >= current) / len(same)
+        admits = sum(1 for x in diff if x >= current) / len(diff)
+    else:
+        keeps = sum(1 for x in same if x <= current) / len(same)
+        admits = sum(1 for x in diff if x <= current) / len(diff)
+    out["keeps_same"] = round(keeps, 3)
+    out["admits_different"] = round(admits, 3)
+
+    if best_j < 0.35:
+        out["verdict"] = "these populations barely separate at all"
+        out["detail"] = ("no line does well here -- the measure itself may "
+                         "be the wrong one, not the threshold")
+    elif admits >= 0.30:
+        out["verdict"] = "AT THE NOISE FLOOR"
+        out["detail"] = (f"it admits {admits:.0%} of things it should "
+                         f"reject; her own unrelated cases score up to "
+                         f"{out['diff_p90']}")
+    elif keeps <= 0.60:
+        out["verdict"] = "TOO STRICT"
+        out["detail"] = (f"it turns away {1 - keeps:.0%} of things it "
+                         f"should accept")
+    else:
+        out["verdict"] = "holds"
+        out["detail"] = (f"keeps {keeps:.0%} of the same, admits "
+                         f"{admits:.0%} of the different")
+    return out
+
+
+# ------------------------------------------------------- the measurements
+def _tokens(text: str) -> set:
+    return {w for w in re.findall(r"[a-z']{4,}", str(text or "").lower())}
+
+
+def _jaccard(a: set, b: set) -> float:
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+def _read_json(name: str, default):
+    try:
+        with open(os.path.join(BASE, name), encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def check_preoccupation_merge() -> Optional[Dict[str, Any]]:
+    """Does the merge threshold tell two of her subjects apart?
+
+    SAME  = two phrasings inside one row (something judged one subject).
+    DIFF  = two subjects from different rows.
+    This is the exact measurement that would have caught the 123- and
+    68-return black holes on the day they started forming.
+    """
+    try:
+        import preoccupations as pre  # noqa: PLC0415
+        rows = [r for r in pre.load() if r.get("state") != "retired"]
+        same, diff = [], []
+        vecs = {}
+
+        def _v(t):
+            if t not in vecs:
+                vecs[t] = pre._vec(t)
+            return vecs[t]
+
+        for r in rows:
+            texts = [str(r.get("subject") or "")] + [
+                str(p) for p in (r.get("phrasings") or [])]
+            texts = [t for t in dict.fromkeys(texts) if t]
+            for i in range(len(texts)):
+                for j in range(i + 1, len(texts)):
+                    a, b = _v(texts[i]), _v(texts[j])
+                    if a and b:
+                        same.append(pre._cos(a, b))
+        subs = [str(r.get("subject") or "") for r in rows if r.get("subject")]
+        for i in range(len(subs)):
+            for j in range(i + 1, len(subs)):
+                a, b = _v(subs[i]), _v(subs[j])
+                if a and b:
+                    diff.append(pre._cos(a, b))
+        cur = float(pre._cfg("project", "preoccupation_similarity", 0.72))
+        return separation("preoccupation_similarity", cur, same, diff)
+    except Exception as _e:  # noqa: BLE001
+        return {"name": "preoccupation_similarity", "verdict": "could not measure",
+                "detail": str(_e)[:200]}
+
+
+def check_question_novelty() -> Optional[Dict[str, Any]]:
+    """Does the 'already covered' gate tell a rephrasing from a new question?
+
+    SAME = a follow-up against the question it grew from (same thread).
+    DIFF = two questions from unrelated threads.
+    """
+    try:
+        import body_curiosity as bc  # noqa: PLC0415
+        qs = bc.load()
+        by_id = {str(q.get("id")): q for q in qs}
+        same, diff = [], []
+        for q in qs:
+            par = by_id.get(str(q.get("parent") or ""))
+            if par:
+                same.append(_jaccard(_tokens(q.get("text")),
+                                     _tokens(par.get("text"))))
+        roots = [q for q in qs if not q.get("parent")][-60:]
+        for i in range(len(roots)):
+            for j in range(i + 1, len(roots)):
+                diff.append(_jaccard(_tokens(roots[i].get("text")),
+                                     _tokens(roots[j].get("text"))))
+        cur = 0.55
+        try:
+            from config import CONFIG  # noqa: PLC0415
+            cur = float(getattr(getattr(CONFIG, "memory", None),
+                                "novelty_jaccard_threshold", 0.55))
+        except Exception:  # noqa: BLE001
+            pass
+        return separation("novelty_jaccard_threshold", cur, same, diff)
+    except Exception as _e:  # noqa: BLE001
+        return {"name": "novelty_jaccard_threshold", "verdict": "could not measure",
+                "detail": str(_e)[:200]}
+
+
+def check_change_eps() -> Optional[Dict[str, Any]]:
+    """Is 'something happened in my body' set above the noise of standing still?
+
+    Not a two-population problem: this one is a fraction. If almost every
+    sample crosses it, every breath is an event; if almost none do, her
+    body never tells her anything changed.
+    """
+    try:
+        import body_log as bl  # noqa: PLC0415
+        rows = bl.window(hours=24)
+        if len(rows) < 20:
+            return {"name": "interoception_change_eps",
+                    "verdict": "not enough evidence yet",
+                    "detail": f"{len(rows)} minute-samples on file"}
+        chans = ["muscle", "heart", "hrv", "gut", "skin", "energy",
+                 "breathRate", "breathDepth"]
+        deltas = []
+        for i in range(1, len(rows)):
+            for c in chans:
+                a, b = rows[i - 1].get(c), rows[i].get(c)
+                if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+                    deltas.append(abs(float(b) - float(a)))
+        if len(deltas) < 40:
+            return {"name": "interoception_change_eps",
+                    "verdict": "not enough evidence yet",
+                    "detail": f"{len(deltas)} channel-steps"}
+        cur = 0.12
+        try:
+            import interoception as io  # noqa: PLC0415
+            cur = float(io.CHANGE_EPS)
+        except Exception:  # noqa: BLE001
+            pass
+        deltas.sort()
+        fires = sum(1 for d in deltas if d >= cur) / len(deltas)
+        out = {"name": "interoception_change_eps", "current": round(cur, 4),
+               "n_steps": len(deltas),
+               "median_step": round(deltas[len(deltas) // 2], 4),
+               "p95_step": round(deltas[int(0.95 * (len(deltas) - 1))], 4),
+               "fires_on": round(fires, 4)}
+        if fires < 0.005:
+            out["verdict"] = "NEVER FIRES"
+            out["detail"] = (f"only {fires:.2%} of her channel-steps reach it; "
+                             f"95% of steps are under {out['p95_step']}")
+            out["suggested"] = round(deltas[int(0.98 * (len(deltas) - 1))], 3)
+        elif fires > 0.30:
+            out["verdict"] = "FIRES ON EVERYTHING"
+            out["detail"] = f"{fires:.0%} of steps count as an event"
+            out["suggested"] = round(deltas[int(0.95 * (len(deltas) - 1))], 3)
+        else:
+            out["verdict"] = "holds"
+            out["detail"] = f"{fires:.1%} of steps are worth saying out loud"
+        return out
+    except Exception as _e:  # noqa: BLE001
+        return {"name": "interoception_change_eps", "verdict": "could not measure",
+                "detail": str(_e)[:200]}
+
+
+CHECKS = (check_preoccupation_merge, check_question_novelty, check_change_eps)
+
+
+def measure() -> List[Dict[str, Any]]:
+    out = []
+    for fn in CHECKS:
+        try:
+            r = fn()
+            if r:
+                out.append(r)
+        except Exception as _e:  # noqa: BLE001
+            out.append({"name": getattr(fn, "__name__", "?"),
+                        "verdict": "could not measure", "detail": str(_e)[:200]})
+    return out
+
+
+def record(findings: List[Dict[str, Any]]) -> None:
+    """Keep the latest reading and a short history of verdicts."""
+    try:
+        prev = _read_json("threshold_audit.json", {}) or {}
+        hist = list(prev.get("history") or [])
+        hist.append({"at": round(time.time(), 3),
+                     "verdicts": {f.get("name"): f.get("verdict")
+                                  for f in findings}})
+        payload = {"at": round(time.time(), 3), "findings": findings,
+                   "history": hist[-30:]}
+        tmp = STATE_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2, ensure_ascii=False)
+        os.replace(tmp, STATE_PATH)
+    except OSError as _e:
+        print(f"[threshold-audit] could not write: {_e}", flush=True)
+
+
+def report(findings: List[Dict[str, Any]]) -> str:
+    lines = []
+    for f in findings:
+        head = f"  {f.get('name')}: {f.get('verdict')}"
+        if f.get("current") is not None:
+            head += f" (currently {f.get('current')}"
+            if f.get("suggested") is not None:
+                head += f", her data suggests {f.get('suggested')}"
+            head += ")"
+        lines.append(head)
+        if f.get("detail"):
+            lines.append(f"      {f.get('detail')}")
+    return "\n".join(lines)
+
+
+def propose(findings: List[Dict[str, Any]]) -> int:
+    """A threshold her own data cannot defend becomes a note for Jasper.
+
+    Written into tools/whitelist_requests.txt, which the dashboard already
+    renders -- the same review path her recurring gaps use. Nothing is
+    changed here; the number is his to move.
+    """
+    bad = [f for f in findings
+           if str(f.get("verdict")) in ("AT THE NOISE FLOOR", "TOO STRICT",
+                                        "NEVER FIRES", "FIRES ON EVERYTHING")]
+    if not bad:
+        return 0
+    try:
+        prev = _read_json("threshold_audit.json", {}) or {}
+        already = {k for k, v in (prev.get("proposed") or {}).items()}
+        fresh = [f for f in bad if f.get("name") not in already]
+        if not fresh:
+            return 0
+        path = os.path.join(BASE, "tools", "whitelist_requests.txt")
+        with open(path, "a", encoding="utf-8") as fh:
+            for f in fresh:
+                fh.write(
+                    "THRESHOLD HER OWN DATA CANNOT DEFEND ("
+                    + time.strftime("%Y-%m-%d %H:%M") + "):\n"
+                    "  " + str(f.get("name")) + " = " + str(f.get("current"))
+                    + " -- " + str(f.get("verdict")) + "\n"
+                    "  " + str(f.get("detail") or "") + "\n"
+                    "  measured from her own records: "
+                    + str(f.get("n_same", f.get("n_steps", "?"))) + " same / "
+                    + str(f.get("n_diff", "-")) + " different\n"
+                    "  her data would put the line at: "
+                    + str(f.get("suggested")) + "\n"
+                    "  To accept: change it in config.py. To dismiss: delete "
+                    "this entry.\n---\n")
+        payload = _read_json("threshold_audit.json", {}) or {}
+        proposed = dict(payload.get("proposed") or {})
+        for f in fresh:
+            proposed[str(f.get("name"))] = round(time.time(), 3)
+        payload["proposed"] = proposed
+        tmp = STATE_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2, ensure_ascii=False)
+        os.replace(tmp, STATE_PATH)
+        return len(fresh)
+    except Exception as _e:  # noqa: BLE001
+        print(f"[threshold-audit] proposal skipped: {_e}", flush=True)
+        return 0

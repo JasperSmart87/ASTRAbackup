@@ -2,8 +2,8 @@
   "seek": {
     "moves": {
       "nod": {
-        "tried": 1,
-        "settled": 0
+        "tried": 4,
+        "settled": 3
       },
       "wave": {
         "tried": 1,
@@ -11,12 +11,12 @@
       }
     },
     "unmet_streak": 0,
-    "last": 1786567756.872
+    "last": 1786626382.041
   },
   "shift": {
     "moves": {
       "handsHips": {
-        "tried": 12,
+        "tried": 15,
         "settled": 3
       },
       "lookLeft": {
@@ -28,13 +28,13 @@
         "settled": 0
       }
     },
-    "unmet_streak": 0,
-    "last": 1786612235.909
+    "unmet_streak": 3,
+    "last": 1786626064.662
   },
   "reach": {
     "moves": {
       "reach": {
-        "tried": 5,
+        "tried": 6,
         "settled": 1
       },
       "point": {
@@ -42,12 +42,12 @@
         "settled": 0
       },
       "offer": {
-        "tried": 5,
+        "tried": 9,
         "settled": 2
       }
     },
-    "unmet_streak": 0,
-    "last": 1786614314.11
+    "unmet_streak": 5,
+    "last": 1786627811.325
   },
   "settle": {
     "moves": {
@@ -56,16 +56,16 @@
         "settled": 0
       },
       "rest": {
-        "tried": 41,
+        "tried": 42,
         "settled": 0
       },
       "listen": {
-        "tried": 34,
+        "tried": 37,
         "settled": 2
       }
     },
-    "unmet_streak": 0,
-    "last": 1786614692.065
+    "unmet_streak": 4,
+    "last": 1786627399.936
   },
   "sound": {
     "moves": {

@@ -16,8 +16,8 @@
   "shift": {
     "moves": {
       "handsHips": {
-        "tried": 7,
-        "settled": 1
+        "tried": 12,
+        "settled": 3
       },
       "lookLeft": {
         "tried": 1,
@@ -28,13 +28,13 @@
         "settled": 0
       }
     },
-    "unmet_streak": 5,
-    "last": 1786573241.127
+    "unmet_streak": 0,
+    "last": 1786612235.909
   },
   "reach": {
     "moves": {
       "reach": {
-        "tried": 4,
+        "tried": 5,
         "settled": 1
       },
       "point": {
@@ -42,29 +42,39 @@
         "settled": 0
       },
       "offer": {
-        "tried": 1,
-        "settled": 1
+        "tried": 5,
+        "settled": 2
       }
     },
-    "unmet_streak": 1,
-    "last": 1786573962.829
+    "unmet_streak": 0,
+    "last": 1786614314.11
   },
   "settle": {
     "moves": {
       "sit": {
-        "tried": 32,
+        "tried": 34,
         "settled": 0
       },
       "rest": {
-        "tried": 40,
+        "tried": 41,
         "settled": 0
       },
       "listen": {
-        "tried": 31,
-        "settled": 0
+        "tried": 34,
+        "settled": 2
       }
     },
-    "unmet_streak": 103,
-    "last": 1786607000.33
+    "unmet_streak": 0,
+    "last": 1786614692.065
+  },
+  "sound": {
+    "moves": {
+      "speaking": {
+        "tried": 2,
+        "settled": 2
+      }
+    },
+    "unmet_streak": 0,
+    "last": 1786608118.636
   }
 }

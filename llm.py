@@ -135,6 +135,52 @@ def _cache_put(cache: dict, key: str, response: str, prompt_type: str,
         del cache[oldest]
 
 
+# ── The ceiling, as the server reports it ────────────────────────────────────
+# Only LM Studio knows the loaded context length: the operator sets it in the
+# UI, so no value in config.py can be trusted to match. Measured 2026-08-13:
+# 13,181 loaded of 131,072 the model supports -- which is the wall behind
+# every TRUNCATED MID-THOUGHT, and nothing in the logs had ever said so.
+
+_CTX = {"loaded": 0, "max": 0, "at": 0.0}
+_CTX_TTL_S = 300.0
+_LAST_HEADROOM_WARN = 0.0
+_HEADROOM_WARN_EVERY_S = 300.0
+
+
+def _loaded_context(base_url: str) -> tuple:
+    """(loaded, max) token capacity of whatever is in VRAM. (0, 0) if unknown."""
+    now = time.time()
+    if _CTX["at"] and (now - _CTX["at"]) < _CTX_TTL_S:
+        return _CTX["loaded"], _CTX["max"]
+    try:
+        import json as _json  # noqa: PLC0415
+        import urllib.request as _url  # noqa: PLC0415
+        root = str(base_url or "").rstrip("/")
+        if root.endswith("/v1"):
+            root = root[:-3]
+        with _url.urlopen(root + "/api/v0/models", timeout=3) as r:
+            doc = _json.loads(r.read().decode("utf-8", "replace"))
+        for m in doc.get("data", []):
+            if m.get("state") == "loaded":
+                _CTX["loaded"] = int(m.get("loaded_context_length") or 0)
+                _CTX["max"] = int(m.get("max_context_length") or 0)
+                break
+    except Exception as _ce:  # noqa: BLE001 -- never let a metrics read break a call
+        log.debug(f"[LLM] context read skipped: {_ce}")
+    _CTX["at"] = now
+    return _CTX["loaded"], _CTX["max"]
+
+
+def _usage_of(response) -> tuple:
+    """(prompt_tokens, completion_tokens) or (0, 0)."""
+    try:
+        u = getattr(response, "usage", None)
+        return (int(getattr(u, "prompt_tokens", 0) or 0),
+                int(getattr(u, "completion_tokens", 0) or 0))
+    except Exception:  # noqa: BLE001
+        return (0, 0)
+
+
 # ── LLMClient ────────────────────────────────────────────────────────────────
 
 class LLMClient:
@@ -293,6 +339,27 @@ class LLMClient:
                 if not self._online:
                     log.info("[LLM] Neural link restored — back online.")
                 self._online = True
+                # A call that lands near the ceiling is the one that will
+                # truncate next time. Say so once every few minutes -- often
+                # enough to be a warning, rare enough not to become the
+                # 62-line spin this codebase spent an evening removing.
+                try:
+                    global _LAST_HEADROOM_WARN
+                    _pt, _ct = _usage_of(response)
+                    _ld, _mx = _loaded_context(self.cfg.llm.base_url)
+                    _used = _pt + _ct
+                    if (_ld and _used >= _ld * 0.85
+                            and (time.time() - _LAST_HEADROOM_WARN)
+                            > _HEADROOM_WARN_EVERY_S):
+                        _LAST_HEADROOM_WARN = time.time()
+                        log.warning(
+                            f"[LLM] context headroom low: {_ptype} used "
+                            f"{_used} tok (prompt {_pt} + output {_ct}) of "
+                            f"{_ld} loaded — {100.0 * _used / _ld:.0f}%. "
+                            f"This model supports {_mx or '?'}; raising the "
+                            f"loaded context in LM Studio is the cheapest fix.")
+                except Exception as _he:  # noqa: BLE001
+                    log.debug(f"[LLM] headroom check skipped: {_he}")
                 _cache_put(self._cache, _key, content, _ptype, self._cache_size)
                 _save_cache(self._cache)
                 return content
@@ -411,14 +478,28 @@ class LLMClient:
                 # takes 2 positional arguments but 3 were given" turned a
                 # GOOD completion into a hard failure and dropped her
                 # offline -- the error handler became the error).
+                # Say the budget, not just what was lost. This used to
+                # report the discarded characters and nothing about the
+                # ceiling that was hit, so "how many is enough?" could
+                # only ever be guessed at (Jasper, 2026-08-13).
+                _pt, _ct = _usage_of(response)
+                _ld, _mx = _loaded_context(CONFIG.llm.base_url)
                 log.warning(
-                    f"[LLM] TRUNCATED MID-THOUGHT: the model spent its whole "
-                    f"output budget reasoning ({len(str(_reasoning))} chars of "
-                    f"thinking, no answer). The server is UP -- raise "
-                    f"max_tokens (ASTRA_MAX_TOKENS), or give the model a "
-                    f"larger context so thinking and answering both fit.")
+                    f"[LLM] TRUNCATED MID-THOUGHT: the whole output budget "
+                    f"went on reasoning ({len(str(_reasoning))} chars of "
+                    f"thinking, no answer). prompt={_pt} tok, "
+                    f"output={_ct} tok, context loaded={_ld or '?'} of "
+                    f"{_mx or '?'} the model supports. The server is UP. "
+                    f"Raise max_tokens if output is the binding limit; raise "
+                    f"the LOADED CONTEXT in LM Studio if prompt+output is "
+                    f"near it; shrink the prompt if it dominates.")
             elif _finish == "length":
-                log.warning("[LLM] TRUNCATED: output budget exhausted with no "
-                            "content. The server is UP; raise max_tokens.")
+                _pt, _ct = _usage_of(response)
+                _ld, _mx = _loaded_context(CONFIG.llm.base_url)
+                log.warning(
+                    f"[LLM] TRUNCATED: output budget exhausted with no "
+                    f"content. prompt={_pt} tok, output={_ct} tok, context "
+                    f"loaded={_ld or '?'} of {_mx or '?'}. The server is UP; "
+                    f"raise max_tokens or the loaded context.")
             return None
         return _strip_thought_channel(content)

@@ -230,7 +230,6 @@ chat_history = deque(
     maxlen=CONFIG.web.chat_history_cap,
 )
 
-_event_queue: "queue_module.Queue[dict]" = queue_module.Queue(maxsize=CONFIG.web.event_queue_cap)
 # One queue PER connected dashboard. The single shared queue above was
 # drained with Queue.get(), which removes the item -- so two open tabs
 # were competing consumers and each saw a random half of the events.
@@ -632,13 +631,10 @@ def push_event(event_type: str, data: dict) -> None:
                         _event_clients.remove(_q)
             log.info(f"[SSE] dropped {len(_stalled)} stalled client(s); "
                      f"{len(_event_clients)} still listening.")
-        # Kept for anything still reading the legacy queue directly.
-        try:
-            _event_queue.put_nowait(_ev)
-        except queue_module.Full:
-            pass
-    except queue_module.Full:
-        pass
+    except Exception as _pe:  # noqa: BLE001
+        # Never let a broadcast failure take down the caller -- push_event is
+        # called from her dream loop, her chat path and her shutdown.
+        log.debug(f"[SSE] broadcast suppressed: {_pe}")
 
 
 # Longest utterance the vessel bus will carry. A `say` op is stored, pushed over

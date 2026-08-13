@@ -274,6 +274,17 @@ class ProjectConfig:
     see_dark_mean: float = 6.0
     see_dark_peak: int = 12
     body_questions_subject_overlap: float = 0.40
+    # One word in common is not the same subject. The overlap coefficient
+    # divides by min(|A|,|B|), so a question that reduces to two subject
+    # words is rested by a SINGLE shared word (1/2 = 0.50, over the 0.40
+    # bar). Live 2026-08-13: "Does listening work more often than nodding?"
+    # rested against a curiosity question on the one word "listen".
+    # Replayed over her 1572 questions the any-match way, requiring two
+    # shared words changes the aggregate not at all (38.9% of repeats,
+    # 26.4% of new subjects, identical) -- it only removes the short-question
+    # false positives. Requiring three measured better still (15.0%
+    # discrimination vs 12.5%) but is a real behaviour change, not a fix.
+    body_questions_subject_min_shared: int = 2
     body_questions_subject_cooldown_h: float = 6.0  # unchanged; was an invisible default
     grade_autonomous_outcomes: bool = True # grade her curiosity EXPERIMENTs (ASTRA_GRADE_AUTONOMOUS=0 kills)
     research_chain_max_depth: int = 3      # searches one Research click funds (rabbit hole budget)

@@ -187,6 +187,7 @@ SUBJECT_COOLDOWN_S = float(_cfg("project", "body_questions_subject_cooldown_h",
 
 
 SUBJECT_OVERLAP = float(_cfg("project", "body_questions_subject_overlap", 0.4))
+SUBJECT_MIN_SHARED = int(_cfg("project", "body_questions_subject_min_shared", 2))
 
 _SUBJ_STOP = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does",
@@ -194,6 +195,27 @@ _SUBJ_STOP = frozenset({
     "of", "on", "or", "the", "to", "what", "when", "where", "which", "who",
     "why", "with", "you", "your", "about", "into", "that", "this", "was",
     "were", "will", "might", "over", "time", "specific", "specifically",
+})
+
+# Comparison scaffolding. NOT added to _SUBJ_STOP: measured 2026-08-13,
+# dropping these from the word sets raised new-subject silencing from 0.8%
+# to 15.9% and cut discrimination from +27.8% to +17.4%. The overlap
+# coefficient divides by min(|A|,|B|), so removing words SHRINKS the
+# denominator and makes every remaining match count for more -- stripping
+# noise from both sides of a ratio is not the same as ignoring it.
+#
+# So these stay in the sets, sizing the denominator, and are subtracted
+# from the INTERSECTION only: two questions may not be called the same
+# subject on the strength of "more", "than" or "higher". That matters now
+# because her motor instruments learned to compare moves, and comparison
+# is the shape those questions take.
+_SCAFFOLD = frozenset({
+    "more", "than", "most", "less", "least", "higher", "lower", "high",
+    "low", "better", "worse", "best", "worst", "often", "rare", "rarely",
+    "compar", "versus", "vs", "rather", "just", "much", "many", "any",
+    "some", "other", "same", "actually", "really", "reliably",
+    "consistently", "count", "number", "work", "happen", "occur", "show",
+    "tend", "usually", "ever", "still", "either", "both",
 })
 
 
@@ -221,7 +243,16 @@ def _same_subject(a: str, b: str) -> bool:
     wa, wb = _subject_words(a), _subject_words(b)
     if not wa or not wb:
         return False
-    return len(wa & wb) / min(len(wa), len(wb)) >= SUBJECT_OVERLAP
+    # Scaffolding sizes the denominator but cannot carry a match: live
+    # 2026-08-13, "Is my offer count higher than my point count?" was
+    # rested against a curiosity question on the shared words
+    # ['higher', 'than'] alone.
+    shared = (wa & wb) - _SCAFFOLD
+    # And one word in common is not a subject match either -- min() in the
+    # denominator means a two-word question is rested by a single hit.
+    if len(shared) < SUBJECT_MIN_SHARED:
+        return False
+    return len(shared) / min(len(wa), len(wb)) >= SUBJECT_OVERLAP
 
 
 def _recently_covered(text: str, questions: List[Dict[str, Any]]) -> bool:

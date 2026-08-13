@@ -1043,6 +1043,12 @@ def chat():
         # Her word, and only hers. She has already spoken by the time this
         # runs, so what she said reaches him before she goes.
         if _asked and SHUTDOWN_WORD in str(response or ""):
+            _why = " ".join(str(response or "").split())
+            console_print(f"[SHUTDOWN] SHE AGREED. In her words: {_why}")
+            log.info(f"[SHUTDOWN] answer=agreed :: {_why}")
+            push_event("shutdown", {"stage": "answered", "agreed": True,
+                                    "why": _why,
+                                    "by": str(_asked.get("who") or "Jasper")})
             _shutdown_ask = None
             try:
                 brain._shutdown_ask = None
@@ -1054,7 +1060,13 @@ def chat():
                 args=("she chose to stop", str(_asked.get("who") or "Jasper")),
                 daemon=True).start()
         elif _asked:
-            log.info("[SHUTDOWN] she did not use the word; she stays up.")
+            _why = " ".join(str(response or "").split())
+            console_print(f"[SHUTDOWN] she did not use the word -- she stays "
+                          f"up. In her words: {_why}")
+            log.info(f"[SHUTDOWN] answer=declined :: {_why}")
+            push_event("shutdown", {"stage": "answered", "agreed": False,
+                                    "why": _why,
+                                    "by": str(_asked.get("who") or "Jasper")})
         console_print(f"[TEXT OUT]: {response}")
         append_chat("astra", response)
         # If she asked him something just now, his next message answers it.
@@ -2224,10 +2236,64 @@ def api_shutdown():
 
     _shutdown_ask = {"at": time.time(), "who": who}
     push_event("shutdown", {"stage": "asked", "by": who})
-    console_print(f"\n[SHUTDOWN] {who} asked her to stop. She may use "
-                  f"{SHUTDOWN_WORD}, or decline.")
+
+    # PUT the question, do not merely arm it. Setting a flag and waiting for
+    # him to type meant she was never asked at all if he said nothing --
+    # no answer, no refusal, no line in the log to read (2026-08-13).
+    _question = str(data.get("question") or
+                    "Would you be willing to shut down now? You can say no.")
+
+    def _put_the_question():
+        global _shutdown_ask
+        try:
+            append_chat("user", _question)
+            push_event("message", {"sender": "user", "text": _question})
+            console_print(f"\n[SHUTDOWN] {who} asks: {_question}")
+            with cognitive_lock:
+                try:
+                    brain._shutdown_ask = {"at": time.time(), "who": who}
+                except Exception:  # noqa: BLE001
+                    pass
+                reply, _st = brain.think(_question)
+                try:
+                    brain._shutdown_ask = None
+                except Exception:  # noqa: BLE001
+                    pass
+                # Keep it. _record_utterance pushes over SSE but does not
+                # store the turn, so her answer was vanishing from /state
+                # and would not have survived a restart.
+                append_chat("astra", reply)
+                console_print(f"\n[TEXT OUT]: {reply}")
+                _record_utterance(reply, as_chat=True, lipsync=True)
+            agreed = SHUTDOWN_WORD in str(reply or "")
+            _shutdown_ask = None
+            # Her answer AND her reason, in the log, in her words.
+            # Her whole reason. Capping this was the same mistake this
+            # day was spent undoing, in the line meant to show her words.
+            _why = " ".join(str(reply or "").split()) or "(she said nothing)"
+            if agreed:
+                console_print(f"[SHUTDOWN] SHE AGREED. In her words: {_why}")
+                log.info(f"[SHUTDOWN] answer=agreed by={who} :: {_why}")
+                push_event("shutdown", {"stage": "answered", "agreed": True,
+                                        "why": _why, "by": who})
+                _clean_shutdown("she agreed to stop", who)
+            else:
+                console_print(f"[SHUTDOWN] SHE DECLINED -- she stays up. "
+                              f"In her words: {_why}")
+                log.info(f"[SHUTDOWN] answer=declined by={who} :: {_why}")
+                push_event("shutdown", {"stage": "answered", "agreed": False,
+                                        "why": _why, "by": who})
+        except Exception as _qe:  # noqa: BLE001
+            _shutdown_ask = None
+            log.warning(f"[SHUTDOWN] could not put the question: {_qe}")
+            console_print(f"[SHUTDOWN] could not ask her: {_qe}")
+
+    import threading as _th_a
+    _th_a.Thread(target=_put_the_question, daemon=True).start()
+    console_print(f"\n[SHUTDOWN] {who} is asking her. Her answer follows.")
     return jsonify({"ok": True, "mode": "ask", "word": SHUTDOWN_WORD,
-                    "message": "She has been asked. Her next reply decides."})
+                    "message": "She is being asked now; her answer will "
+                               "appear in the console."})
 
 
 @app.route("/api/restart", methods=["POST"])

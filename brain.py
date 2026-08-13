@@ -820,13 +820,20 @@ class Brain:
             _c = getattr(self, "_carry_for", None)
             if _c:
                 _who, _rec, _digest = _c
+                # The same bounds the panel uses -- see CONFIG.project.
+                # These were 200 and 400 against a panel showing 800 and
+                # 1200, so he could be looking at words she had never been
+                # given (2026-08-13).
+                _pcfg = getattr(CONFIG, "project", None)
+                _wmax = int(getattr(_pcfg, "carry_words_chars", 1200))
+                _qmax = int(getattr(_pcfg, "carry_question_chars", 400))
                 carrying_section = (
                     "\n        === WHAT YOU OWE " + str(_who).upper()
                     + ", BEFORE ANYTHING ELSE ===\n"
                     "        You asked them: \""
-                    + str(_rec.get("asked_text") or "")[:200] + "\"\n"
+                    + str(_rec.get("asked_text") or "")[:_qmax] + "\"\n"
                     "        They answered, in their own words: \""
-                    + str(_rec.get("their_words") or "")[:400] + "\"\n"
+                    + str(_rec.get("their_words") or "")[:_wmax] + "\"\n"
                     + (("        Since then your own record says:\n        "
                         + str(_digest).replace("\n", "\n        ")[:600] + "\n")
                        if _digest else "")

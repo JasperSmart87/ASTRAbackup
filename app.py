@@ -1410,8 +1410,15 @@ def api_stake():
         given.append({
             "who": who,
             "state": rec.get("state"),
-            "their_words": str(rec.get("their_words") or "")[:1200],
-            "asked": str(rec.get("asked_text") or "")[:800],
+            # Same bounds she is actually given -- CONFIG.project. The panel
+            # used to show more than she received, which made it lie about
+            # what was held (2026-08-13).
+            "their_words": str(rec.get("their_words") or "")[
+                :int(getattr(getattr(CONFIG, "project", None),
+                             "carry_words_chars", 1200))],
+            "asked": str(rec.get("asked_text") or "")[
+                :int(getattr(getattr(CONFIG, "project", None),
+                             "carry_question_chars", 400))],
             "how": rec.get("how"),
             "when": _ago(rec.get("at")),
             "carried_when": _ago((rec.get("used") or {}).get("at"))

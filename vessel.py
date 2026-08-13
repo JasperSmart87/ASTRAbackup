@@ -15,8 +15,12 @@ prune_false_memories) and layers three new cognitive capabilities on top:
   while protecting verified knowledge (TRUE / SKILL). The store stays lean *by relevance*,
   not just by age.
 
-★ NOVELTY GUARD — is_novel_topic() lets the curiosity engine avoid re-researching things
-  it already chased, using deterministic token-overlap against past fascinations.
+★ NOVELTY GUARD — lives in body_curiosity, NOT here. _recently_covered() gates a new
+  question on subject overlap against everything she has asked inside the cooldown.
+  vessel used to carry a second, unreachable one (is_novel_topic, removed 2026-08-13):
+  nothing ever called it, and at its configured threshold it would have refused 98.2%
+  of her real topics, because it compared against forty past fascinations at a value
+  that was only ever scored pairwise.
 
 Thread safety: the in-memory working buffer is mutated from several daemon threads
 (conversation logging, dream insights). All buffer access — and every Chroma write — now
@@ -44,8 +48,6 @@ log = get_logger("VESSEL")
 
 _EPHEMERAL_STATUSES = ("INSIGHT", "INCONCLUSIVE")
 _PROTECTED_STATUSES = ("TRUE", "SKILL", "CORE")
-_TOKEN_RE = re.compile(r"\w+")
-
 # ── Staged memory death (RFE-Core2 ReaperEngine inspired) ─────────────────────
 # A faded ephemeral memory does not vanish in one step. It descends a residency
 # ladder, one stage per consolidation it spends below the salience floor:
@@ -64,17 +66,6 @@ _RESIDENCY_WARM = "WARM_ARCHIVE"
 _RESIDENCY_COLD = "COLD_ARCHIVE"
 # Descent order; index+1 is the next-colder stage. Past COLD → eviction (ephemeral only).
 _RESIDENCY_LADDER = (_RESIDENCY_ACTIVE, _RESIDENCY_WARM, _RESIDENCY_COLD)
-
-
-def _tokens(text: str) -> set:
-    return set(_TOKEN_RE.findall(text.lower()))
-
-
-def _jaccard(a: str, b: str) -> float:
-    ta, tb = _tokens(a), _tokens(b)
-    if not ta or not tb:
-        return 0.0
-    return len(ta & tb) / len(ta | tb)
 
 
 class Vessel:
@@ -591,35 +582,6 @@ class Vessel:
         except Exception as e:  # noqa: BLE001
             log.warn(f"Consolidation failed: {e}")
             return "Consolidation skipped (error)."
-
-    # ------------------------------------------------------------- novelty
-    def recent_fascinations(self, lookback: Optional[int] = None) -> List[str]:
-        """Return recent spontaneous-fascination documents, newest first."""
-        lookback = lookback or self.cfg.novelty_lookback
-        try:
-            results = self.collection.get(where={"source": "Subconscious"}, limit=lookback + 50)
-            docs = results.get("documents") if results else None
-            if not docs:
-                return []
-            metas = results.get("metadatas") or [{}] * len(docs)
-            combined = sorted(zip(docs, metas), key=lambda x: (x[1] or {}).get("timestamp", 0),
-                              reverse=True)
-            return [d for d, _ in combined[:lookback]]
-        except Exception:  # noqa: BLE001
-            return []
-
-    def is_novel_topic(self, topic: str) -> bool:
-        """
-        True if `topic` is meaningfully different from everything Astra has recently
-        chased. Token-overlap (Jaccard) keeps this deterministic and metric-agnostic.
-        """
-        if not topic or not topic.strip():
-            return False
-        threshold = self.cfg.novelty_jaccard_threshold
-        for past in self.recent_fascinations():
-            if _jaccard(topic, past) >= threshold:
-                return False
-        return True
 
 
 __all__ = ["Vessel"]

@@ -49,7 +49,15 @@ _OFFLINE_REPLY = "Cognitive error: neural link severed."
 # 400: enough for a light reasoning model to think briefly AND emit the
 # query. At 200 the harder questions truncated mid-thought and came back
 # empty (measured), which silently dropped every search to the floor.
-_PHRASE_TOKENS = int(os.environ.get("ASTRA_PHRASE_TOKENS", "400"))
+# 400 sat one breath below what this call actually costs. Measured on
+# the live model 2026-08-13: it burns 1,400-1,600 chars of reasoning
+# on a five-word query and finishes at 337-385 tokens, so a 400 cap
+# was a coin flip and lost ~25 times a night -- each loss falling back
+# to a word-slice of her question, which then fetched SAP settlement
+# guides and mouse polling rates instead of anything she asked about.
+# Raising it is free: finish_reason is already `stop` at ~370 tokens,
+# so this only changes the case that was failing.
+_PHRASE_TOKENS = int(os.environ.get("ASTRA_PHRASE_TOKENS", "1200"))
 # Speaking needs more room than a search phrase: a reasoning model spends
 # most of a small budget thinking and returns nothing (live 2026-08-10
 # 23:13, 1677 chars of thinking, no sentence). When it still truncates she
@@ -579,18 +587,28 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         _uptime = now - _DREAM_LOADED_TS
         if _uptime < float(getattr(_pc, "sleep_urge_min_uptime_sec", 7200.0)):
             return None
-        # Not while Jasper is actively here. sys.modules only -- importing
+        # Not while a person is actually here. sys.modules only -- importing
         # app from here would be circular live and boot Flask in tests.
+        #
+        # This MUST read last_human_time, not last_interaction_time. The
+        # latter is stamped by dream_watcher immediately before it calls
+        # run_cycle (app.py:632), and this code runs inside that cycle --
+        # so the measured gap was always ~0 and the grace could never
+        # expire while she was dreaming. She could not sleep because she
+        # was awake. Live 2026-08-13: "she stays up for him" every cycle
+        # from 01:15 to 08:48, camera black the whole time, Jasper in bed;
+        # settle ended the night sit 0/30, rest 0/40, listen 0/30.
         try:
             _app = sys.modules.get("app")
-            _last = float(getattr(_app, "last_interaction_time", 0.0) or 0.0)
-            if _app is not None and (now - _last) < float(
+            _last = float(getattr(_app, "last_human_time", 0.0) or 0.0)
+            if _app is not None and _last > 0.0 and (now - _last) < float(
                     getattr(_pc, "sleep_urge_presence_grace_sec", 600.0)):
-                log.info("[MOVE] she wants to sleep, but Jasper is here -- "
-                         "she stays up for him.")
+                log.info("[MOVE] she wants to sleep, but someone spoke to "
+                         f"her {int(now - _last)}s ago -- she stays up for "
+                         "them.")
                 return None
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _pe:  # noqa: BLE001
+            log.debug(f"[MOVE] presence check skipped: {_pe}")
 
         sightings = list(getattr(self, "_sleep_urge_sightings", []))
         sightings.append(now)

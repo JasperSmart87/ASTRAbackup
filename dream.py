@@ -3841,22 +3841,50 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     if made:
                         question = str(made.get("text") or "")
                         qid = str(made.get("id") or "")
+                        self._last_refusal = ""
                         log.info("[CURIOSITY] The question is hers.")
                     else:
                         # Say WHY. All day 2026-08-08/09 this discard was
                         # logged as "nothing felt worth asking", which was
                         # her generator being silenced, not quiet.
+                        #
+                        # And keep the reason, because the fallback line
+                        # further down used to assert "the pool is full"
+                        # whatever had actually happened -- printed tonight
+                        # two lines under an accurate "resting", with three
+                        # of seven slots open.
+                        #
+                        # No clip on the text: a refused question is never
+                        # stored, so this line is the only trace it existed.
                         try:
-                            if _bc.recently_covered(q_text):
+                            if not str(q_text or "").strip():
+                                self._last_refusal = ("her instruments could "
+                                                      "not settle it")
+                                log.info("[CURIOSITY] she formed no question "
+                                         "this cycle: no channel named, so "
+                                         "there was nothing to ask.")
+                            elif _bc.recently_covered(q_text):
+                                self._last_refusal = "the subject is resting"
                                 log.info(f"[CURIOSITY] her question is "
                                          f"resting (subject covered "
-                                         f"recently): {q_text[:90]!r}")
+                                         f"recently): {q_text!r}")
                             else:
+                                _open_n = len([_q for _q in _bc.load()
+                                               if _q.get("status") == "open"])
+                                if _open_n >= _bc.MAX_OPEN:
+                                    self._last_refusal = (
+                                        f"the pool is full "
+                                        f"({_open_n}/{_bc.MAX_OPEN} open)")
+                                else:
+                                    self._last_refusal = (
+                                        f"she has asked it before "
+                                        f"({_open_n}/{_bc.MAX_OPEN} open)")
                                 log.info(f"[CURIOSITY] her question was "
-                                         f"refused (duplicate or pool "
-                                         f"full): {q_text[:90]!r}")
-                        except Exception:  # noqa: BLE001
-                            pass
+                                         f"refused -- {self._last_refusal}: "
+                                         f"{q_text!r}")
+                        except Exception as _rwe:  # noqa: BLE001
+                            log.debug(f"[CURIOSITY] refusal reason "
+                                      f"unavailable: {_rwe}")
             except Exception as _qe:  # noqa: BLE001
                 log.warning(f"[CURIOSITY] her own question suppressed: {_qe}")
 
@@ -3887,9 +3915,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             # 20:45-20:49 all seven open questions were her follow-ups, and
             # the log called every one of them a template.
             if q.get("parent") or int(q.get("depth") or 0) > 0:
+                _why = (getattr(self, "_last_refusal", "")
+                        or "she formed none this cycle")
                 log.info(f"[CURIOSITY] (returning to her own open question, "
                          f"depth {int(q.get('depth') or 0)} -- her newer one "
-                         f"could not enter: the pool is full)")
+                         f"could not enter: {_why})")
             else:
                 log.info("[CURIOSITY] (from the template floor, not from her)")
 

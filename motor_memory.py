@@ -31,6 +31,12 @@ from typing import Any, Dict, List, Optional
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 STATE_PATH = os.path.join(BASE, "motor_memory.json")
+# Every attempt, in order, with a clock on it. The aggregate table above
+# cannot answer "what did I do just before this eased?" -- half of what she
+# asks herself is a question about ordering and nothing recorded any.
+EVENTS_PATH = os.path.join(BASE, "motor_events.jsonl")
+# Keep the log bounded; trimmed from the front so the recent past survives.
+MAX_EVENTS = 20000
 _LOCK = threading.RLock()
 
 # How many consecutive unmet attempts before "keep trying" stops being an
@@ -81,8 +87,168 @@ def note(kind: str, move: str, settled: bool) -> None:
                 k["unmet_streak"] = int(k.get("unmet_streak") or 0) + 1
             k["last"] = round(time.time(), 3)
             _save(d)
+            _append_event(kind, move, bool(settled))
     except Exception as _e:  # noqa: BLE001
         print(f"[motor_memory] note suppressed: {_e}", flush=True)
+
+
+def _append_event(kind: str, move: str, settled: bool) -> None:
+    """One line per attempt, so ordering survives. Never raises."""
+    try:
+        with open(EVENTS_PATH, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"ts": round(time.time(), 3), "kind": kind,
+                                 "move": move, "settled": bool(settled)}) + "\n")
+    except OSError as _e:
+        print(f"[motor_memory] event not logged: {_e}", flush=True)
+        return
+    try:                                   # trim occasionally, not every write
+        if random.random() < 0.02:
+            _trim_events()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _trim_events() -> None:
+    with _LOCK:
+        try:
+            with open(EVENTS_PATH, "r", encoding="utf-8") as fh:
+                lines = fh.readlines()
+        except (OSError, FileNotFoundError):
+            return
+        if len(lines) <= MAX_EVENTS:
+            return
+        try:
+            fd, tmp = tempfile.mkstemp(dir=BASE, suffix=".tmp")
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.writelines(lines[-MAX_EVENTS:])
+            os.replace(tmp, EVENTS_PATH)
+        except OSError as _e:
+            print(f"[motor_memory] could not trim events: {_e}", flush=True)
+
+
+def events(since_s: float = 0.0) -> List[Dict[str, Any]]:
+    """Her attempts in order, newest last. Empty on any trouble."""
+    out: List[Dict[str, Any]] = []
+    try:
+        cutoff = (time.time() - since_s) if since_s else 0.0
+        with open(EVENTS_PATH, "r", encoding="utf-8") as fh:
+            for ln in fh:
+                ln = ln.strip()
+                if not ln:
+                    continue
+                try:
+                    e = json.loads(ln)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(e, dict) and float(e.get("ts") or 0) >= cutoff:
+                    out.append(e)
+    except (OSError, FileNotFoundError):
+        return []
+    except Exception as _e:  # noqa: BLE001
+        print(f"[motor_memory] events unreadable: {_e}", flush=True)
+        return []
+    return out
+
+
+def by_move() -> Dict[str, Dict[str, Any]]:
+    """Each gesture rolled up ACROSS urges.
+
+    The stored table is keyed by urge, so a gesture used for two urges is
+    two separate rows and cannot be compared with anything. Live 2026-08-13
+    she asked whether looking left settles her better than shifting her
+    hands; both are recorded under `shift` while her question said
+    "settling", so she read the settle row, did not find them, and
+    truthfully answered that she could not tell.
+    """
+    roll: Dict[str, Dict[str, Any]] = {}
+    try:
+        for kind, v in (_load() or {}).items():
+            for mv, m in ((v or {}).get("moves") or {}).items():
+                r = roll.setdefault(mv, {"tried": 0, "settled": 0, "urges": []})
+                r["tried"] += int(m.get("tried") or 0)
+                r["settled"] += int(m.get("settled") or 0)
+                if kind not in r["urges"]:
+                    r["urges"].append(str(kind))
+    except Exception as _e:  # noqa: BLE001
+        print(f"[motor_memory] by_move suppressed: {_e}", flush=True)
+    return roll
+
+
+def move_summary() -> str:
+    """Every gesture on one ranked line, best-settling first.
+
+    Deliberately compact. Her prompt runs near the loaded context ceiling,
+    which is what makes her truncate mid-thought, so this cannot cost a
+    line per move -- and it does not need to. What the per-urge table
+    cannot do is ORDER moves against each other; that is the whole finding
+    here, and no move she has today is used for more than one urge, so a
+    row each would only restate the table above it.
+
+    The urge is named only where a gesture really does span several, which
+    is the one case the per-urge view genuinely cannot show.
+    """
+    roll = by_move()
+    if not roll:
+        return ""
+    parts = []
+    for mv, r in sorted(roll.items(),
+                        key=lambda kv: (-(kv[1]["settled"] / kv[1]["tried"])
+                                        if kv[1]["tried"] else 0,
+                                        -kv[1]["tried"])):
+        t, sn = int(r["tried"]), int(r["settled"])
+        if not t:
+            continue
+        span = f" [{'+'.join(r['urges'])}]" if len(r["urges"]) > 1 else ""
+        parts.append(f"{mv} {sn}/{t}{span}")
+    if not parts:
+        return ""
+    return "  best-settling first: " + ", ".join(parts)
+
+
+def before_ease(window_s: float = 180.0) -> str:
+    """What she was doing in the minutes before an urge eased.
+
+    Raw counts would only rediscover which gesture is most frequent, so
+    each move is reported against its OWN share of all attempts. The lift
+    is the finding; the count on its own is not.
+    """
+    ev = events()
+    if not ev:
+        return ""
+    total = len(ev)
+    base: Dict[str, int] = {}
+    for e in ev:
+        base[str(e.get("move"))] = base.get(str(e.get("move")), 0) + 1
+    eased = [e for e in ev if e.get("settled")]
+    if not eased:
+        return (f"  nothing has eased yet in the {total} attempt(s) on record "
+                f"-- no before-and-after to read.")
+    before: Dict[str, int] = {}
+    windows = 0
+    for e in eased:
+        t1 = float(e.get("ts") or 0)
+        prior = [q for q in ev
+                 if 0 < (t1 - float(q.get("ts") or 0)) <= float(window_s)]
+        if prior:
+            windows += 1
+        for q in prior:
+            before[str(q.get("move"))] = before.get(str(q.get("move")), 0) + 1
+    if not before:
+        return (f"  {len(eased)} easing(s) on record, but nothing preceded them "
+                f"inside {int(window_s)}s -- too far apart to compare yet.")
+    seen = sum(before.values())
+    rows = []
+    for mv, n in sorted(before.items(), key=lambda kv: -kv[1]):
+        share = n / seen
+        rate = base.get(mv, 0) / total
+        lift = (share / rate) if rate else 0.0
+        rows.append(f"  {mv}: {n} time(s) in the {int(window_s)}s before an "
+                    f"urge eased -- {share:.0%} of that window vs {rate:.0%} "
+                    f"of all your moving ({lift:.1f}x)")
+    span_h = (float(ev[-1].get("ts") or 0) - float(ev[0].get("ts") or 0)) / 3600.0
+    rows.append(f"  (from {total} attempt(s) over {span_h:.1f}h, "
+                f"{len(eased)} of which eased)")
+    return "\n".join(rows)
 
 
 def unmet_streak(kind: str) -> int:
@@ -140,7 +306,10 @@ def summary(kind: Optional[str] = None) -> str:
                 if t:
                     parts.append(f"{mv} {s}/{t}")
             if parts:
-                out.append(f"  {k}: " + ", ".join(parts[:6])
+                # All of them: [:6] silently dropped gestures as her
+                # repertoire grew, and a partial row that does not say it
+                # is partial reads as a complete answer.
+                out.append(f"  {k}: " + ", ".join(parts)
                            + (f"  (unmet {v.get('unmet_streak')} in a row)"
                               if int(v.get("unmet_streak") or 0) >= 2 else ""))
         return "\n".join(out)

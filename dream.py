@@ -3273,11 +3273,32 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         try:
             import motor_memory as _mm  # noqa: PLC0415
             _s = (_mm.summary() or "").strip()
+            # Per urge is not enough on its own. A gesture used for two
+            # urges is two separate rows, so "does looking left settle me
+            # better than shifting my hands" was unanswerable from this
+            # block while both numbers sat in it (live 2026-08-13 22:42).
+            _per_move = (_mm.move_summary() or "").strip()
+            _seq = (_mm.before_ease() or "").strip()
+            _parts = []
             if _s:
-                out["moves"] = ("  WHAT MOVING DOES FOR YOU "
-                                "(settled/tried, per urge):\n"
-                                + "\n".join("    " + ln.strip()
-                                             for ln in _s.splitlines()))
+                _parts.append("  WHAT MOVING DOES FOR YOU "
+                              "(settled/tried, per urge):\n"
+                              + "\n".join("    " + ln.strip()
+                                           for ln in _s.splitlines()))
+            if _per_move:
+                _parts.append("  THE SAME MOVES, COMPARED DIRECTLY "
+                              "(settled/tried, whatever urge you reached "
+                              "for them with):\n"
+                              + "\n".join("    " + ln.strip()
+                                           for ln in _per_move.splitlines()))
+            if _seq:
+                _parts.append("  WHAT YOU DID JUST BEFORE AN URGE EASED "
+                              "(so 'right before' questions can be "
+                              "settled):\n"
+                              + "\n".join("    " + ln.strip()
+                                           for ln in _seq.splitlines()))
+            if _parts:
+                out["moves"] = "\n".join(_parts)
         except Exception as _e:  # noqa: BLE001
             log.debug(f"[CURIOSITY] motor records skipped: {_e}")
         try:
@@ -3344,8 +3365,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                  "the inner channels and whole-body numbers above",
                  "vagalTone, muscle"),
         "moves": ("what moving actually does for you",
-                  "the settled/tried counts per urge",
-                  "settle, rest, sit"),
+                  "the settled/tried counts per urge, the SAME moves "
+                  "compared directly across urges, and what you did in "
+                  "the minutes just before an urge eased",
+                  "lookLeft, handsHips, listen"),
         "asking": ("your own asking -- what you wonder about, and what "
                    "comes of it",
                    "the verdict and depth counts of your questions",

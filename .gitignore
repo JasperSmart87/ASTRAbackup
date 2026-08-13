@@ -153,3 +153,7 @@ adapters/
 *.tmp
 tmp*.tmp
 tools/.golden_live_backup/
+
+# Her console, kept on disk (log.py rotating sink, 2026-08-13).
+# Runtime record, not source -- regenerated every run.
+logs/

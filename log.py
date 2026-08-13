@@ -164,8 +164,115 @@ def _console_safe_text(text: str) -> str:
     return value
 
 
+# ── The record on disk ───────────────────────────────────────────────────────
+# Everything printed by this module also goes to a rotating file. Before this
+# existed her entire runtime history was terminal scrollback: unreadable by
+# her, unrecoverable after a crash, and impossible to count anything in.
+
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_FILE_LOCK = threading.Lock()
+_SINK = {"ready": False, "fh": None, "path": None, "size": 0,
+         "max": 0, "keep": 0, "dead": False}
+
+
+def _sink_settings() -> tuple:
+    """Env overrides CONFIG overrides defaults. Env is the operator's knob."""
+    path, mb, keep, on = "logs/astra.log", 16.0, 6, True
+    try:
+        from config import CONFIG  # noqa: PLC0415 -- lazy: config imports no local module
+        _p = getattr(CONFIG, "project", None)
+        on = bool(getattr(_p, "log_to_file", on))
+        path = str(getattr(_p, "log_file_path", path))
+        mb = float(getattr(_p, "log_file_max_mb", mb))
+        keep = int(getattr(_p, "log_file_keep", keep))
+    except Exception:  # noqa: BLE001 -- logging must not depend on config loading
+        pass
+    _env = os.environ.get("ASTRA_LOG_FILE")
+    if _env is not None:
+        if _env.strip().lower() in ("0", "off", "no", "none", "false", ""):
+            on = False
+        else:
+            path = _env
+    try:
+        mb = float(os.environ.get("ASTRA_LOG_FILE_MB", mb))
+        keep = int(os.environ.get("ASTRA_LOG_FILE_KEEP", keep))
+    except (TypeError, ValueError):
+        pass
+    return on, path, max(0.25, mb), max(1, keep)
+
+
+def _sink_open() -> None:
+    on, path, mb, keep = _sink_settings()
+    if not on:
+        _SINK["dead"] = True
+        return
+    p = path if os.path.isabs(path) else os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), path)
+    os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
+    _SINK["fh"] = open(p, "a", encoding="utf-8", errors="replace")
+    _SINK["path"] = p
+    _SINK["size"] = os.path.getsize(p) if os.path.exists(p) else 0
+    _SINK["max"] = int(mb * 1024 * 1024)
+    _SINK["keep"] = keep
+    _SINK["ready"] = True
+
+
+def _sink_rotate() -> None:
+    """astra.log -> .1 -> .2 ... Oldest falls off the end."""
+    fh, p, keep = _SINK["fh"], _SINK["path"], _SINK["keep"]
+    if fh:
+        fh.close()
+    for i in range(keep - 1, 0, -1):          # .5 -> .6, .4 -> .5, ...
+        older, newer = f"{p}.{i + 1}", f"{p}.{i}"
+        if os.path.exists(newer):
+            if os.path.exists(older):
+                os.remove(older)              # Windows: rename onto a file fails
+            os.replace(newer, older)
+    if os.path.exists(p):
+        if os.path.exists(f"{p}.1"):
+            os.remove(f"{p}.1")
+        os.replace(p, f"{p}.1")
+    _SINK["fh"] = open(p, "a", encoding="utf-8", errors="replace")
+    _SINK["size"] = 0
+
+
+def _to_file(text: str) -> None:
+    """Append one console line to the record. Must never raise."""
+    if _SINK["dead"]:
+        return
+    try:
+        with _FILE_LOCK:
+            if _SINK["dead"]:
+                return
+            if not _SINK["ready"]:
+                _sink_open()
+                if _SINK["dead"] or not _SINK["ready"]:
+                    return
+            # Full date: console stamps are time-only, and a record that
+            # spans a night has to say which night.
+            line = _ANSI_RE.sub("", str(text))
+            stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+            payload = "".join(f"{stamp} {ln}\n" for ln in line.split("\n"))
+            _SINK["fh"].write(payload)
+            _SINK["fh"].flush()
+            _SINK["size"] += len(payload.encode("utf-8", "replace"))
+            if _SINK["size"] >= _SINK["max"]:
+                _sink_rotate()
+    except Exception as _se:  # noqa: BLE001
+        # One failure, one notice, then stay out of the way forever. A log
+        # sink that keeps throwing would drown the very output it exists
+        # to preserve.
+        _SINK["dead"] = True
+        try:
+            print(f"[LOG] file record disabled ({_se!r}); console only.",
+                  file=sys.stderr, flush=True)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def _safe_print(text: str, *, file=None) -> None:
     stream = file or sys.stdout
+    _to_file(text)                 # the original, before ASCII folding
     text = _console_safe_text(text)
     try:
         print(text, file=stream, flush=True)

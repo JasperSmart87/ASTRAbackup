@@ -1,0 +1,22 @@
+{
+ "counts": {
+  "movement": 40,
+  "urge": 40,
+  "lookleft": 28,
+  "point": 32,
+  "lookright": 30,
+  "offer": 34,
+  "curious": 40,
+  "handships": 40,
+  "reach": 30,
+  "walk": 2,
+  "nod": 30,
+  "wave": 18,
+  "speaking": 27,
+  "sit": 40,
+  "listen": 40,
+  "rest": 40
+ },
+ "seeded_from_retained_rows_at": 1786661655.21,
+ "note": "counts at or above the per-tag cap when seeded are floors, not totals"
+}

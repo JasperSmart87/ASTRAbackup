@@ -157,3 +157,8 @@ tools/.golden_live_backup/
 # Her console, kept on disk (log.py rotating sink, 2026-08-13).
 # Runtime record, not source -- regenerated every run.
 logs/
+
+# Her motor event stream (motor_memory.py, 2026-08-13): appends every
+# few minutes and self-trims at 20k lines. The aggregate table beside it
+# IS tracked; this is the raw log behind it, like logs/.
+motor_events.jsonl

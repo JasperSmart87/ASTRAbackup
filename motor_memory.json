@@ -56,15 +56,15 @@
         "settled": 0
       },
       "rest": {
-        "tried": 11,
+        "tried": 14,
         "settled": 0
       },
       "listen": {
-        "tried": 4,
+        "tried": 6,
         "settled": 0
       }
     },
-    "unmet_streak": 23,
-    "last": 1786580142.796
+    "unmet_streak": 28,
+    "last": 1786581535.254
   }
 }

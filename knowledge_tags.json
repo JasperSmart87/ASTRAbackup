@@ -1,36 +1,6 @@
 {
  "movement": [
   {
-   "ts": 1786562719.196,
-   "kind": "moved",
-   "text": "I wanted to move. I did handsHips. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786563167.267,
-   "kind": "moved",
-   "text": "I wanted to move. I did lookLeft. Then: the urge changed: 'to move' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1786563627.873,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786564105.448,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786564628.523,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
    "ts": 1786564950.217,
    "kind": "moved",
    "text": "I wanted to sleep. I did sit. Then: the urge is still there, unchanged, after moving.",
@@ -238,41 +208,41 @@
    "ts": 1786580142.967,
    "kind": "moved",
    "text": "I wanted to sleep. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786580528.584,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786580882.206,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786581158.473,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did rest. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786581338.361,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did rest. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786581535.396,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did rest. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
   }
  ],
  "urge": [
   {
-   "ts": 1786562719.196,
-   "kind": "moved",
-   "text": "I wanted to move. I did handsHips. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786563167.267,
-   "kind": "moved",
-   "text": "I wanted to move. I did lookLeft. Then: the urge changed: 'to move' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1786563627.873,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786564105.448,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786564628.523,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
    "ts": 1786564950.217,
    "kind": "moved",
    "text": "I wanted to sleep. I did sit. Then: the urge is still there, unchanged, after moving.",
@@ -480,6 +450,36 @@
    "ts": 1786580142.967,
    "kind": "moved",
    "text": "I wanted to sleep. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786580528.584,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786580882.206,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786581158.473,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did rest. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786581338.361,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did rest. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786581535.396,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did rest. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
   }
  ],
@@ -2325,6 +2325,18 @@
    "kind": "moved",
    "text": "I wanted to sleep. I did listen. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
+  },
+  {
+   "ts": 1786580528.584,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786580882.206,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
   }
  ],
  "rest": [
@@ -2396,6 +2408,24 @@
   },
   {
    "ts": 1786578548.52,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did rest. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786581158.473,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did rest. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786581338.361,
+   "kind": "moved",
+   "text": "I wanted to sleep. I did rest. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1786581535.396,
    "kind": "moved",
    "text": "I wanted to sleep. I did rest. Then: the urge is still there, unchanged, after moving.",
    "ref": ""

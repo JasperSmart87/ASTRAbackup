@@ -37,6 +37,7 @@ her free time without costing her a cycle of thought.
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -153,6 +154,91 @@ def _read_json(name: str, default):
             return json.load(fh)
     except Exception:  # noqa: BLE001
         return default
+
+
+# ------------------------------------------- is anything reading this at all?
+# The first pass judged novelty_jaccard_threshold TOO STRICT and proposed
+# moving it 0.55 -> 0.079. Both numbers were beside the point: the one
+# function that reads that key is called by nothing, so the threshold has
+# never turned away a single question. Measuring a number against her data
+# without asking whether the number is CONNECTED to anything reproduces the
+# exact failure this pass was written to catch. Reachability now comes first.
+_SKIP_MODULES = ("threshold_audit.py", "config.py")
+
+
+def _root_modules() -> List[str]:
+    try:
+        return [f for f in sorted(os.listdir(BASE))
+                if f.endswith(".py") and f not in _SKIP_MODULES]
+    except OSError:
+        return []
+
+
+def _used_names() -> Dict[str, set]:
+    """Every identifier her code actually READS, built from the AST.
+
+    From the AST rather than the text, so prose does not count as a use --
+    which is the whole point here: `is_novel_topic` appears in vessel.py's
+    header as the "NOVELTY GUARD", and that sentence is the only other
+    place in the codebase the name occurs. Load context only, so a name
+    that is merely assigned does not vouch for itself.
+    """
+    used: Dict[str, set] = {}
+    for mod in _root_modules():
+        try:
+            with open(os.path.join(BASE, mod), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                used.setdefault(node.id, set()).add(mod)
+            elif isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
+                used.setdefault(node.attr, set()).add(mod)
+    return used
+
+
+def reachable(key: str) -> tuple:
+    """Does anything actually read this threshold? -> (ok, why_not)
+
+    Honest about its reach: this proves the read site is referenced by
+    name, not that the reference ever executes on a live cycle. That is
+    enough to catch a threshold wired to nothing whatsoever, which is the
+    failure it was written for, and it is a floor rather than a ceiling.
+    """
+    used = _used_names()
+    sites = []
+    for mod in _root_modules():
+        try:
+            with open(os.path.join(BASE, mod), encoding="utf-8") as fh:
+                src = fh.read()
+        except OSError:
+            continue
+        if key not in src:
+            continue
+        try:
+            tree = ast.parse(src)
+        except (SyntaxError, ValueError):
+            continue
+        for fn in ast.walk(tree):
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if key in ast.dump(fn):
+                    sites.append((mod, fn.name))
+        # A read at import time does run -- but it only matters if the
+        # constant it lands in is read somewhere afterwards.
+        for node in getattr(tree, "body", []):
+            if isinstance(node, ast.Assign) and key in ast.dump(node):
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        sites.append((mod, tgt.id))
+    if not sites:
+        return False, f"nothing in her code reads {key}"
+    unread = sorted({f"{m}.{w}" for m, w in sites if w not in used})
+    if len(unread) == len({f"{m}.{w}" for m, w in sites}):
+        return False, ("read only by " + ", ".join(unread[:3])
+                       + " -- which nothing calls, so this number has never "
+                         "decided anything")
+    return True, ""
 
 
 def check_preoccupation_merge() -> Optional[Dict[str, Any]]:
@@ -287,7 +373,51 @@ def check_change_eps() -> Optional[Dict[str, Any]]:
                 "detail": str(_e)[:200]}
 
 
-CHECKS = (check_preoccupation_merge, check_question_novelty, check_change_eps)
+def check_subject_overlap() -> Optional[Dict[str, Any]]:
+    """The gate that ACTUALLY rests her repeated questions.
+
+    body_curiosity._same_subject: an overlap coefficient (shared stems over
+    the smaller set) on lightly-stemmed content words. This is the one that
+    prints "her question is resting (subject covered recently)" -- and while
+    the dead jaccard threshold was being audited, this live number had never
+    been measured against her data once.
+
+    SAME = a follow-up against the question it grew from.
+    DIFF = two questions from unrelated threads.
+    """
+    try:
+        import body_curiosity as bc  # noqa: PLC0415
+        qs = bc.load()
+        by_id = {str(q.get("id")): q for q in qs}
+
+        def _ov(a, b):
+            wa, wb = bc._subject_words(a), bc._subject_words(b)
+            if not wa or not wb:
+                return None
+            return len(wa & wb) / min(len(wa), len(wb))
+
+        same, diff = [], []
+        for q in qs:
+            par = by_id.get(str(q.get("parent") or ""))
+            if par:
+                v = _ov(q.get("text"), par.get("text"))
+                if v is not None:
+                    same.append(v)
+        roots = [q for q in qs if not q.get("parent")][-60:]
+        for i in range(len(roots)):
+            for j in range(i + 1, len(roots)):
+                v = _ov(roots[i].get("text"), roots[j].get("text"))
+                if v is not None:
+                    diff.append(v)
+        return separation("body_questions_subject_overlap",
+                          float(bc.SUBJECT_OVERLAP), same, diff)
+    except Exception as _e:  # noqa: BLE001
+        return {"name": "body_questions_subject_overlap",
+                "verdict": "could not measure", "detail": str(_e)[:200]}
+
+
+CHECKS = (check_preoccupation_merge, check_question_novelty,
+          check_subject_overlap, check_change_eps)
 
 
 def measure() -> List[Dict[str, Any]]:
@@ -296,6 +426,17 @@ def measure() -> List[Dict[str, Any]]:
         try:
             r = fn()
             if r:
+                # A number nobody reads cannot be too strict or too loose.
+                # This verdict outranks the tuning one, because retuning an
+                # unread threshold is motion without movement.
+                try:
+                    _ok, _why = reachable(str(r.get("name") or ""))
+                    if not _ok:
+                        r["verdict"] = "GOVERNS NOTHING"
+                        r["detail"] = _why
+                except Exception as _re:  # noqa: BLE001
+                    print(f"[threshold-audit] reachability skipped for "
+                          f"{r.get('name')}: {_re}", flush=True)
                 out.append(r)
         except Exception as _e:  # noqa: BLE001
             out.append({"name": getattr(fn, "__name__", "?"),
@@ -311,8 +452,12 @@ def record(findings: List[Dict[str, Any]]) -> None:
         hist.append({"at": round(time.time(), 3),
                      "verdicts": {f.get("name"): f.get("verdict")
                                   for f in findings}})
+        # Carry `proposed` forward. Rebuilding the file without it
+        # erased propose()'s only memory of what it had already
+        # written up, so every finding was re-filed on every run.
         payload = {"at": round(time.time(), 3), "findings": findings,
-                   "history": hist[-30:]}
+                   "history": hist[-30:],
+                   "proposed": prev.get("proposed") or {}}
         tmp = STATE_PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=2, ensure_ascii=False)
@@ -345,7 +490,8 @@ def propose(findings: List[Dict[str, Any]]) -> int:
     """
     bad = [f for f in findings
            if str(f.get("verdict")) in ("AT THE NOISE FLOOR", "TOO STRICT",
-                                        "NEVER FIRES", "FIRES ON EVERYTHING")]
+                                        "NEVER FIRES", "FIRES ON EVERYTHING",
+                                        "GOVERNS NOTHING")]
     if not bad:
         return 0
     try:
@@ -366,10 +512,17 @@ def propose(findings: List[Dict[str, Any]]) -> int:
                     "  measured from her own records: "
                     + str(f.get("n_same", f.get("n_steps", "?"))) + " same / "
                     + str(f.get("n_diff", "-")) + " different\n"
-                    "  her data would put the line at: "
-                    + str(f.get("suggested")) + "\n"
-                    "  To accept: change it in config.py. To dismiss: delete "
-                    "this entry.\n---\n")
+                    # A dead threshold needs wiring or deleting, not
+                    # tuning -- "change it in config.py" would send him
+                    # to move a number that decides nothing.
+                    + ("  Nothing reads it: either wire the guard up or "
+                       "delete the dead function. Changing the number "
+                       "would be motion without movement.\n"
+                       if str(f.get("verdict")) == "GOVERNS NOTHING" else
+                       "  her data would put the line at: "
+                       + str(f.get("suggested")) + "\n"
+                       "  To accept: change it in config.py.\n")
+                    + "  To dismiss: delete this entry.\n---\n")
         payload = _read_json("threshold_audit.json", {}) or {}
         proposed = dict(payload.get("proposed") or {})
         for f in fresh:

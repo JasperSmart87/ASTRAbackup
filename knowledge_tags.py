@@ -28,6 +28,12 @@ from typing import Any, Dict, Iterable, List
 
 _ROOT = Path(__file__).parent
 STATE_PATH = _ROOT / "knowledge_tags.json"
+# How often she has actually read about each subject, uncapped. The store
+# above keeps only the last `per_tag_cap` rows per tag, so len(rows) is a
+# retention bound and not a frequency -- live 2026-08-13 seven tags read
+# exactly 40 and she could not compare any of them. Kept in its own file
+# so the store's schema and its readers are untouched.
+COUNTS_PATH = _ROOT / "knowledge_tag_counts.json"
 
 
 def _cfg(section: str, key: str, default):
@@ -132,6 +138,7 @@ def _norm_tag(t: str) -> str:
 def record(tags: Iterable[str], kind: str, text: str, ref: str = "") -> List[str]:
     """File an entry under each tag. Returns the normalized tags used."""
     store = _load()
+    _counts = _load_counts()
     per_cap = max(4, int(_cfg("project", "knowledge_tags_per_tag_cap", 40)))
     max_tags = max(20, int(_cfg("project", "knowledge_tags_max_tags", 400)))
     entry = {
@@ -149,6 +156,7 @@ def record(tags: Iterable[str], kind: str, text: str, ref: str = "") -> List[str
         rows = store.get(t) or []
         rows.append(entry)
         store[t] = rows[-per_cap:]
+        _counts[t] = int(_counts.get(t, 0) or 0) + 1
     if len(store) > max_tags:
         # prune the tags whose LATEST entry is oldest -- idle threads fade
         by_recent = sorted(store.items(),
@@ -159,6 +167,8 @@ def record(tags: Iterable[str], kind: str, text: str, ref: str = "") -> List[str
         _atomic_write(STATE_PATH, store)
     except OSError as _e:
         print(f"[knowledge_tags] could not write: {_e}", flush=True)
+    # Tally survives the row cap, so "how often" stays answerable.
+    _save_counts(_counts)
     return used
 
 
@@ -187,8 +197,47 @@ def related(text: str, limit: int = 0, exclude_ref: str = "") -> str:
         "\n".join(lines)
 
 
+def _load_counts() -> Dict[str, int]:
+    """Lifetime tallies. Seeded from retained rows the first time, which is
+    a FLOOR for anything already at the cap."""
+    try:
+        with open(COUNTS_PATH, "r", encoding="utf-8") as fh:
+            d = json.load(fh)
+        if isinstance(d, dict) and isinstance(d.get("counts"), dict):
+            return {str(k): int(v) for k, v in d["counts"].items()}
+    except FileNotFoundError:
+        pass
+    except (OSError, json.JSONDecodeError, TypeError, ValueError) as _e:
+        print(f"[knowledge_tags] counts unreadable: {_e}", flush=True)
+    seed = {t: len(rows) for t, rows in _load().items()}
+    _save_counts(seed, seeded=True)
+    return seed
+
+
+def _save_counts(counts: Dict[str, int], seeded: bool = False) -> None:
+    try:
+        payload: Dict[str, Any] = {"counts": counts}
+        if seeded:
+            payload["seeded_from_retained_rows_at"] = round(time.time(), 3)
+            payload["note"] = ("counts at or above the per-tag cap when "
+                               "seeded are floors, not totals")
+        _atomic_write(COUNTS_PATH, payload)
+    except OSError as _e:
+        print(f"[knowledge_tags] could not write counts: {_e}", flush=True)
+
+
 def all_tags() -> Dict[str, int]:
-    return {t: len(rows) for t, rows in _load().items()}
+    """How often each subject has been recorded -- NOT how many rows survive.
+
+    Returned len(rows) until 2026-08-13, which is capped at per_tag_cap, so
+    every busy subject reported the same number and she said so herself:
+    "these variables all show an equal count of 40".
+    """
+    counts = _load_counts()
+    out = {}
+    for t, rows in _load().items():
+        out[t] = max(int(counts.get(t, 0) or 0), len(rows))
+    return out
 
 
 __all__ = ["tag_text", "record", "related", "all_tags", "STATE_PATH"]

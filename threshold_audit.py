@@ -598,10 +598,43 @@ def propose(findings: List[Dict[str, Any]]) -> int:
         # Remember WHICH VALUE was proposed against, not just the name.
         # Keyed on the name alone, a threshold he has already moved could
         # never speak up again -- even when the new value is still wrong.
-        already = {k for k in (prev.get("proposed") or {})}
-        fresh = [f for f in bad
-                 if f"{f.get('name')}@{f.get('current')}" not in already
-                 and str(f.get("name")) not in already]
+        #
+        # And remember WHEN. A finding raised once and dismissed used to be
+        # silenced for good: the queue would be empty while the audit went
+        # on failing daily with no way to say so. After the cooldown a
+        # finding that is STILL wrong is news again and may be re-filed.
+        _seen = dict(prev.get("proposed") or {})
+        try:
+            from config import CONFIG as _CFG  # noqa: PLC0415
+            _quiet_h = float(getattr(getattr(_CFG, "project", None),
+                                     "threshold_refile_after_h", 168.0))
+        except Exception:  # noqa: BLE001
+            _quiet_h = 168.0
+        _quiet_s = max(0.0, _quiet_h * 3600.0)
+        _now = time.time()
+
+        def _still_quiet(f) -> bool:
+            """True while this finding is inside its cooldown."""
+            for _k in (f"{f.get('name')}@{f.get('current')}",
+                       str(f.get("name"))):     # legacy bare-name entries
+                if _k in _seen:
+                    try:
+                        _age = _now - float(_seen[_k] or 0)
+                    except (TypeError, ValueError):
+                        return True
+                    if _age < _quiet_s:
+                        return True
+            return False
+
+        fresh = [f for f in bad if not _still_quiet(f)]
+        if fresh:
+            _re = [f.get("name") for f in fresh
+                   if str(f.get("name")) in _seen
+                   or f"{f.get('name')}@{f.get('current')}" in _seen]
+            if _re:
+                print(f"[threshold-audit] still wrong after "
+                      f"{_quiet_h:.0f}h, raising again: {', '.join(map(str, _re))}",
+                      flush=True)
         if not fresh:
             return 0
         path = os.path.join(BASE, "tools", "whitelist_requests.txt")
@@ -636,6 +669,9 @@ def propose(findings: List[Dict[str, Any]]) -> int:
         payload = _read_json("threshold_audit.json", {}) or {}
         proposed = dict(payload.get("proposed") or {})
         for f in fresh:
+            # Migrate off the legacy bare-name key so a future value change
+            # re-opens the question at once instead of waiting out the quiet.
+            proposed.pop(str(f.get("name")), None)
             proposed[f"{f.get('name')}@{f.get('current')}"] = round(time.time(), 3)
         payload["proposed"] = proposed
         tmp = STATE_PATH + ".tmp"

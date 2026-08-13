@@ -2327,19 +2327,46 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 _off_max = 5
             _off_max = max(2, _off_max)
             if _off_n > _off_max:
-                log.error(
-                    f"[DREAM] Neural link offline for {_off_n} consecutive "
-                    f"cycles (cap {_off_max}). Stopping offline maintenance "
-                    f"spin. Fix: free GPU VRAM / restart LM Studio / reboot "
-                    f"run_astra.bat when the link is back. "
-                    f"ASTRA_OFFLINE_MAINT_MAX overrides the cap."
-                )
+                # Say it ONCE. This logged a full ERROR every 120s for as
+                # long as the outage lasted -- 62 identical lines during a
+                # two-hour outage on 2026-08-13, which became the bulk of
+                # her record for that evening.
+                if not getattr(self, "_offline_announced", False):
+                    log.error(
+                        f"[DREAM] Neural link offline for {_off_n} consecutive "
+                        f"cycles (cap {_off_max}). Offline maintenance stopped; "
+                        f"she will keep probing and resume by herself when a "
+                        f"model answers. Fix: free GPU VRAM / load a model in "
+                        f"LM Studio. ASTRA_OFFLINE_MAINT_MAX overrides the cap; "
+                        f"ASTRA_LINK_SELF_HEAL=0 restores reboot-to-recover."
+                    )
+                    self._offline_announced = True
                 self.is_dreaming = False
                 # Sleep longer so supervisor does not thrash every 30s
                 try:
                     time.sleep(float(os.environ.get("ASTRA_OFFLINE_SLEEP_S", "120")))
                 except Exception:
                     time.sleep(120)
+                # Then ASK. Before this the capped branch returned without
+                # ever calling the LLM, and _online is only set True inside a
+                # successful call -- so the flag could never flip back and she
+                # stayed blind for the life of the process however long ago
+                # the server came back. A restart was the only cure.
+                try:
+                    _heal = bool(getattr(getattr(CONFIG, "project", None),
+                                         "link_self_heal", True))
+                    if os.environ.get("ASTRA_LINK_SELF_HEAL") is not None:
+                        _heal = os.environ.get("ASTRA_LINK_SELF_HEAL") == "1"
+                    _llm_p = getattr(self.brain, "llm", None)
+                    if _heal and hasattr(_llm_p, "probe") and _llm_p.probe():
+                        log.info(
+                            f"[DREAM] Neural link answered after {_off_n} cycles "
+                            f"offline - resuming normal cycles."
+                        )
+                        self._offline_maint_streak = 0
+                        self._offline_announced = False
+                except Exception as _probe_err:  # noqa: BLE001
+                    log.debug(f"[DREAM] link probe skipped: {_probe_err}")
                 return
             log.warning(
                 f"[DREAM] Neural link offline — running deterministic "
@@ -2384,8 +2411,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 log.warning(f"[DREAM][OFFLINE] Memory maintenance skipped: {_prune_err}")
             self.is_dreaming = False
             return
-        # Link is back — reset offline streak
+        # Link is back — reset offline streak, and let a future outage
+        # announce itself again (the notice is once-per-outage, not once
+        # per process).
         self._offline_maint_streak = 0
+        self._offline_announced = False
 
         log.info("Subconscious cycle initiated")
         

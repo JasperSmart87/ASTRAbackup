@@ -1,21 +1,21 @@
 {
-  "at": 1786617600.053,
+  "at": 1786623265.541,
   "findings": [
     {
       "name": "preoccupation_similarity",
       "current": 0.7,
       "n_same": 242,
       "n_diff": 1770,
-      "same_mean": 0.721,
+      "same_mean": 0.7205,
       "diff_mean": 0.5467,
       "same_p10": 0.6078,
       "diff_p90": 0.647,
       "suggested": 0.633,
       "separation": 0.707,
-      "keeps_same": 0.583,
+      "keeps_same": 0.574,
       "admits_different": 0.023,
       "verdict": "TOO STRICT",
-      "detail": "it turns away 42% of things it should accept"
+      "detail": "it turns away 43% of things it should accept"
     },
     {
       "name": "novelty_jaccard_threshold",
@@ -49,10 +49,10 @@
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 2432,
+      "n_steps": 2600,
       "median_step": 0.002,
-      "p95_step": 0.125,
-      "fires_on": 0.0535,
+      "p95_step": 0.124,
+      "fires_on": 0.0527,
       "verdict": "holds",
       "detail": "5.3% of steps are worth saying out loud"
     }
@@ -221,6 +221,15 @@
     },
     {
       "at": 1786617600.053,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "holds",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786623265.541,
       "verdicts": {
         "preoccupation_similarity": "TOO STRICT",
         "novelty_jaccard_threshold": "GOVERNS NOTHING",

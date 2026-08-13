@@ -263,9 +263,47 @@ def collect_experiment_static_issues(body: str) -> list:
             return
         if isinstance(node, (_ast.With, _ast.AsyncWith)):
             for item in node.items:
+                # The thing being opened can itself ghost.
+                for sub in _ast.walk(item.context_expr):
+                    if isinstance(sub, _ast.Name) and isinstance(
+                        sub.ctx, _ast.Load
+                    ):
+                        if sub.id not in defined and sub.id not in ghosts:
+                            ghosts.append(sub.id)
                 if item.optional_vars is not None:
                     defined |= _names_stored(item.optional_vars)
             for stmt in node.body:
+                _scan_stmt(stmt, defined)
+            return
+        # Try had no handler, so it fell to the generic path -- which checks
+        # loads BEFORE folding that statement's own stores into `defined`.
+        # Every name bound and used inside one try block therefore read as
+        # undefined: `with open(p) as f: json.dump(d, f)` wrapped in a try
+        # was refused for 'f', and `except Exception as e: print(e)` for 'e'.
+        # The same `with` at top level passed clean. That is the shape a
+        # careful experiment takes, and it cost her ~20 refusals overnight
+        # on 2026-08-13, each graded 0.00.
+        _try_types = [_ast.Try]
+        if hasattr(_ast, "TryStar"):        # 3.11+
+            _try_types.append(_ast.TryStar)
+        if isinstance(node, tuple(_try_types)):
+            for stmt in node.body:
+                _scan_stmt(stmt, defined)
+            for h in node.handlers:
+                if h.type is not None:
+                    for sub in _ast.walk(h.type):
+                        if isinstance(sub, _ast.Name) and isinstance(
+                            sub.ctx, _ast.Load
+                        ):
+                            if sub.id not in defined and sub.id not in ghosts:
+                                ghosts.append(sub.id)
+                if h.name:
+                    defined.add(h.name)
+                for stmt in h.body:
+                    _scan_stmt(stmt, defined)
+            for stmt in getattr(node, "orelse", []) or []:
+                _scan_stmt(stmt, defined)
+            for stmt in getattr(node, "finalbody", []) or []:
                 _scan_stmt(stmt, defined)
             return
 

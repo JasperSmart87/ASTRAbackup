@@ -479,6 +479,7 @@
                 <div class="tab" id="subtab-dreams" onclick="switchSub('dreams')">Dreams</div>
                 <div class="tab" id="subtab-trials" onclick="switchSub('trials')">Trials</div>
                 <div class="tab" id="subtab-questions" onclick="switchSub('questions')">Her Questions</div>
+                <div class="tab" id="subtab-carrying" onclick="switchSub('carrying')">Carrying<span class="badge zero" id="carrying-badge">0</span></div>
             </div>
             <div class="sub-content active" id="sub-notes">
                 <div class="scrollable" id="notes-container"><div class="whisper-empty">No notes yet. When Astra has something to say from her own side, it appears here.</div></div>
@@ -498,6 +499,13 @@
                  JSON no route served. -->
             <div class="sub-content" id="sub-questions">
                 <div class="scrollable" id="questions-container"><div class="loading-text">Loading her questions...</div></div>
+            </div>
+            <!-- What she owes, and the three subjects she is holding.
+                 The panel body itself is defined further down and
+                 moved in here on load, so its refresh loop is
+                 untouched. -->
+            <div class="sub-content" id="sub-carrying">
+                <div class="scrollable" id="carrying-container"><div class="loading-text">Loading what she carries...</div></div>
             </div>
         </section>
 
@@ -764,6 +772,7 @@
             if(name==='dreams') loadDreams();
             if(name==='notes'){loadWhispers(); document.getElementById('notes-badge').classList.add('zero');}
             if(name==='questions') loadQuestions();
+            if(name==='carrying'){ try{ refreshCarry(); }catch(e){} }
         }
 
         // ── SSE ───────────────────────────────────────────────────────────
@@ -1331,6 +1340,38 @@
         <h3 style="margin:0 0 6px">What she is carrying</h3>
         <div id="carry-body">loading\u2026</div>
     </div>
+    <script>
+    // The panel was a free-floating div stacked under the whole
+    // Subconscious page. Move it into its own tab, and put the
+    // number of subjects she is holding on the tab itself so the
+    // obligation is visible without opening it.
+    (function moveCarryIntoTab(){
+        function go(){
+            var pane = document.getElementById("carrying-container");
+            var panel = document.getElementById("carry-panel");
+            if(!pane || !panel) return;
+            pane.innerHTML = "";
+            pane.appendChild(panel);
+            panel.style.margin = "0";
+            panel.style.border = "none";
+            panel.style.padding = "0";
+        }
+        if(document.readyState === "loading")
+            document.addEventListener("DOMContentLoaded", go);
+        else go();
+    })();
+    async function refreshCarryBadge(){
+        try{
+            const r = await fetch("/api/stake"); const d = await r.json();
+            const n = (d.carrying||[]).length + (d.given||[]).length;
+            const b = document.getElementById("carrying-badge");
+            if(!b) return;
+            b.textContent = n;
+            b.classList.toggle("zero", !n);
+        }catch(e){}
+    }
+    refreshCarryBadge(); setInterval(refreshCarryBadge, 30000);
+    </script>
     <script>
     function _esc(t){ return String(t==null?'':t).replace(/[<>&]/g, c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); }
     async function refreshCarry(){

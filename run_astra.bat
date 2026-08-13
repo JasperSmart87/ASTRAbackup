@@ -27,7 +27,7 @@ if exist "%~dp0.venv\Scripts\python.exe" (
 rem Common virgin install path (this machine)
 if exist "C:\Astra\ASTRA_virgin_start_FINAL\astra_virgin\.venv\Scripts\python.exe" (
     set "ASTRA_PY=C:\Astra\ASTRA_virgin_start_FINAL\astra_virgin\.venv\Scripts\python.exe"
-    echo [run_astra] using virgin .venv Python (no local .venv in this folder)
+    echo [run_astra] using virgin .venv Python ^(no local .venv in this folder^)
     goto :py_ok
 )
 where py >nul 2>&1
@@ -111,7 +111,13 @@ if not %RC%==0 (
     )
     rem Full path: under Git-Bash-flavored PATH, bare "timeout" resolves to
     rem GNU coreutils and errors on /t (seen live 2026-08-10 01:40).
+    rem And timeout.exe refuses to run at all without a console stdin
+    rem ^("Input redirection is not supported"^), so a scripted or
+    rem scheduled launch got NO pause: crash, instant restart, crash,
+    rem as fast as she can boot, with no window to Ctrl+C. Measured
+    rem 2026-08-13: a 5s wait returned in 1.1s. Same fallback as a night.
     "%SystemRoot%\System32\timeout.exe" /t 30 /nobreak >nul
+    if errorlevel 1 powershell -NoProfile -Command "Start-Sleep -Seconds 30" >nul 2>&1
     goto loop
 )
 echo [run_astra] clean shutdown - goodbye

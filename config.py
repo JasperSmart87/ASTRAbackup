@@ -255,6 +255,11 @@ class ProjectConfig:
     # clipped every question she wrote before 2026-08-13.
     #
     # If you widen these, widen them here only -- that is the whole point.
+    # How long a dismissed threshold finding stays quiet before she may
+    # raise it again. Without this, propose() remembered every finding
+    # forever and dismissing one silenced it permanently -- her audit went
+    # on failing daily with nobody able to hear it (2026-08-13).
+    threshold_refile_after_h: float = 168.0   # one week
     carry_words_chars: int = 1200
     carry_question_chars: int = 400
     see_dark_mean: float = 6.0

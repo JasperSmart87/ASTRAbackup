@@ -1,60 +1,60 @@
 {
-  "at": 1786623265.541,
+  "at": 1786637095.038,
   "findings": [
     {
       "name": "preoccupation_similarity",
       "current": 0.7,
-      "n_same": 242,
-      "n_diff": 1770,
-      "same_mean": 0.7205,
-      "diff_mean": 0.5467,
-      "same_p10": 0.6078,
-      "diff_p90": 0.647,
-      "suggested": 0.633,
-      "separation": 0.707,
-      "keeps_same": 0.574,
-      "admits_different": 0.023,
+      "n_same": 262,
+      "n_diff": 2211,
+      "same_mean": 0.7229,
+      "diff_mean": 0.5423,
+      "same_p10": 0.6103,
+      "diff_p90": 0.6434,
+      "suggested": 0.63,
+      "separation": 0.73,
+      "keeps_same": 0.595,
+      "admits_different": 0.021,
       "verdict": "TOO STRICT",
-      "detail": "it turns away 43% of things it should accept"
+      "detail": "it turns away 40% of things it should accept"
     },
     {
       "name": "novelty_jaccard_threshold",
       "current": 0.079,
-      "n_same": 810,
+      "n_same": 822,
       "n_diff": 1770,
-      "same_mean": 0.1853,
-      "diff_mean": 0.0487,
-      "same_p10": 0.0294,
+      "same_mean": 0.1838,
+      "diff_mean": 0.0456,
+      "same_p10": 0.0278,
       "diff_p90": 0.1034,
       "suggested": 0.079,
       "separation": 0.503,
-      "keeps_same": 0.691,
-      "admits_different": 0.189,
+      "keeps_same": 0.686,
+      "admits_different": 0.183,
       "verdict": "GOVERNS NOTHING",
       "detail": "read only by vessel.py.is_novel_topic -- which nothing calls, so this number has never decided anything"
     },
     {
       "name": "body_questions_subject_overlap",
       "current": 0.4,
-      "n_same": 164,
-      "n_diff": 136,
-      "rests_repeats": 0.232,
+      "n_same": 169,
+      "n_diff": 131,
+      "rests_repeats": 0.243,
       "rests_new_subjects": 0.015,
-      "discrimination": 0.217,
-      "window_median": 78,
+      "discrimination": 0.227,
+      "window_median": 73,
       "suggested": 0.4,
       "verdict": "holds",
-      "detail": "rests 23% of repeats and 1% of new subjects (window holds 78)"
+      "detail": "rests 24% of repeats and 2% of new subjects (window holds 73)"
     },
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 2600,
+      "n_steps": 3224,
       "median_step": 0.002,
-      "p95_step": 0.124,
-      "fires_on": 0.0527,
+      "p95_step": 0.125,
+      "fires_on": 0.0537,
       "verdict": "holds",
-      "detail": "5.3% of steps are worth saying out loud"
+      "detail": "5.4% of steps are worth saying out loud"
     }
   ],
   "history": [
@@ -236,11 +236,20 @@
         "body_questions_subject_overlap": "holds",
         "interoception_change_eps": "holds"
       }
+    },
+    {
+      "at": 1786637095.038,
+      "verdicts": {
+        "preoccupation_similarity": "TOO STRICT",
+        "novelty_jaccard_threshold": "GOVERNS NOTHING",
+        "body_questions_subject_overlap": "holds",
+        "interoception_change_eps": "holds"
+      }
     }
   ],
   "proposed": {
-    "preoccupation_similarity": 1786581319.55,
-    "novelty_jaccard_threshold": 1786581319.55,
-    "body_questions_subject_overlap@0.4": 1786582175.754
+    "body_questions_subject_overlap@0.4": 1786637117.41,
+    "preoccupation_similarity@0.7": 1786637117.41,
+    "novelty_jaccard_threshold@0.079": 1786637117.41
   }
 }

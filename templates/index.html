@@ -361,6 +361,8 @@
         <span style="flex:1"></span>
         <button class="nav-ctrl-btn" id="pause-btn" onclick="togglePause()" title="Pause / resume dream cycle">⏸ Pause</button>
         <button class="nav-ctrl-btn" id="restart-btn" onclick="restartAstra()" title="Restart ASTRA process">↺ Restart</button>
+        <button class="nav-ctrl-btn" id="ask-stop-btn" onclick="askAstraToStop()" title="Ask her to shut down. She may use the word, or decline.">◐ Ask to stop</button>
+        <button class="nav-ctrl-btn" id="stop-btn" onclick="stopAstra()" title="Shut her down cleanly now (your decision, not hers)">⏻ Shut down</button>
     </div>
     <div id="nav-restart-overlay"><div>↺ Restarting ASTRA…</div><div style="font-size:12px;color:var(--text-dim)">waiting for server</div></div>
 
@@ -762,6 +764,31 @@
             if(name==='paper'){const f=document.getElementById('paper-frame'); if(!f.src && f.dataset.src) f.src=f.dataset.src;}
             if(name==='debug'){loadDebugStats(); loadDebugConfig(); syncPauseBtn();}
         }
+        // Ask her. Nothing stops yet -- her next reply decides, and the
+        // console prints whether she used the word or declined.
+        async function askAstraToStop(){
+            try{
+                const r = await fetch('/api/shutdown',{method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({mode:'ask', by:'Jasper'})});
+                const d = await r.json();
+                appendMessage('astra','[she has been asked to stop. If she is '
+                    +'willing she will use '+(d.word||'[SHUTDOWN]')
+                    +' in her next reply; if not, she stays up and tells you why.]');
+            }catch(e){ appendMessage('astra','[could not ask her: '+e+']'); }
+        }
+        // Your hand, not hers. Runs the same clean sequence.
+        async function stopAstra(){
+            if(!confirm('Shut her down cleanly now?\n\n'
+                +'She finishes the cycle she is in, lays her body down as '
+                +'chosen, writes a clean end to her own ledger, then exits.\n\n'
+                +'The supervisor will STAY DOWN — restart with run_astra.bat.')) return;
+            try{
+                await fetch('/api/shutdown',{method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({mode:'now', by:'Jasper'})});
+            }catch(e){}
+        }
         function switchSub(name){
             currentSub=name;
             document.querySelectorAll('#page-subconscious .tab').forEach(t=>t.classList.remove('active'));
@@ -787,6 +814,19 @@
                     appendMessage(event.data.sender, event.data.text);
                     if(event.data.sender==='astra') setCognitiveStatus(null);
                     if(currentPage!=='console') document.getElementById('console-dot').classList.add('show');
+                }
+                if(event.type==='shutdown'){
+                    const st=(event.data&&event.data.stage)||'';
+                    if(st==='asked') setCognitiveStatus('dreaming','Asked to stop');
+                    else if(st==='beginning'){
+                        setCognitiveStatus('dreaming','Shutting down cleanly…');
+                        appendMessage('astra','[shutting down cleanly — '
+                            +((event.data&&event.data.reason)||'')+']');
+                    } else if(st==='down'){
+                        appendMessage('astra','[she is down. Supervisor stays '
+                            +'down; restart with run_astra.bat]');
+                        setConnectionStatus('disconnected');
+                    }
                 }
                 if(event.type==='dream_complete'){
                     setCognitiveStatus('dreaming','Dream cycle complete');

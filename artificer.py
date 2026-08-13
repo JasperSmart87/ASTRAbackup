@@ -864,6 +864,35 @@ class Artificer:
             base64_img = self.eyes.snap_photo()
         if not base64_img:
             return "ERROR: Could not access the optical sensor. I am currently blind."
+
+        # Nothing in the frame? Then there is nothing to route anywhere.
+        # A black frame costs ~2s of dlib and a whole vision call to be
+        # told "the image is completely black" in three hundred words --
+        # which is what her overnight log is full of. The numbers are
+        # logged, never skipped quietly: her camera was black for ten
+        # hours straight when this was written, daylight included, and a
+        # silent skip would have hidden that rather than surfaced it.
+        try:
+            import base64 as _b64d, io as _iod
+            from PIL import Image as _PILIm
+            _g = _PILIm.open(_iod.BytesIO(_b64d.b64decode(base64_img))).convert("L")
+            _g.thumbnail((64, 64))
+            _px = list(_g.getdata())
+            if _px:
+                _mean = sum(_px) / float(len(_px))
+                _peak = max(_px)
+                _cfgp = getattr(CONFIG, "project", None)
+                _dm = float(getattr(_cfgp, "see_dark_mean", 6.0))
+                _dp = int(getattr(_cfgp, "see_dark_peak", 12))
+                if _mean <= _dm and _peak <= _dp:
+                    log.info(f"[SEE] dark frame (mean={_mean:.1f} peak={_peak}, "
+                             f"floor mean<={_dm} peak<={_dp}) -- nothing to "
+                             f"look at, so no vision call and no face read.")
+                    return ("It is dark; there is nothing to see. My eyes are "
+                            "open and the frame is empty.")
+        except Exception as _dke:  # noqa: BLE001
+            log.debug(f"[SEE] darkness check skipped: {_dke}")
+
         log.info(f"Routing optics to Visual Cortex (mode: {mode})…")
         # face_recognition-master (CPU dlib) — WHO is present / looking at her.
         # Works without torch / without unloading the architect.

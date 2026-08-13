@@ -174,6 +174,38 @@ def _root_modules() -> List[str]:
         return []
 
 
+def _source_signature() -> tuple:
+    """Cheap fingerprint of her source tree: (file count, newest mtime)."""
+    mods = _root_modules()
+    newest = 0.0
+    for m in mods:
+        try:
+            newest = max(newest, os.path.getmtime(os.path.join(BASE, m)))
+        except OSError:
+            continue
+    return (len(mods), round(newest, 3))
+
+
+_SOURCE_CACHE: Dict[str, Any] = {"sig": None, "used": None, "trees": None}
+
+
+def _parsed_sources() -> Dict[str, Any]:
+    """Parse every root module once. Re-parsed only when the tree changes."""
+    sig = _source_signature()
+    if _SOURCE_CACHE["sig"] == sig and _SOURCE_CACHE["trees"] is not None:
+        return _SOURCE_CACHE["trees"]
+    trees = {}
+    for mod in _root_modules():
+        try:
+            with open(os.path.join(BASE, mod), encoding="utf-8") as fh:
+                src = fh.read()
+            trees[mod] = (src, ast.parse(src))
+        except (OSError, SyntaxError, ValueError):
+            continue
+    _SOURCE_CACHE.update({"sig": sig, "trees": trees, "used": None})
+    return trees
+
+
 def _used_names() -> Dict[str, set]:
     """Every identifier her code actually READS, built from the AST.
 
@@ -183,18 +215,16 @@ def _used_names() -> Dict[str, set]:
     place in the codebase the name occurs. Load context only, so a name
     that is merely assigned does not vouch for itself.
     """
+    if _SOURCE_CACHE.get("used") is not None:
+        return _SOURCE_CACHE["used"]
     used: Dict[str, set] = {}
-    for mod in _root_modules():
-        try:
-            with open(os.path.join(BASE, mod), encoding="utf-8") as fh:
-                tree = ast.parse(fh.read())
-        except (OSError, SyntaxError, ValueError):
-            continue
+    for mod, (_src, tree) in _parsed_sources().items():
         for node in ast.walk(tree):
             if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
                 used.setdefault(node.id, set()).add(mod)
             elif isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
                 used.setdefault(node.attr, set()).add(mod)
+    _SOURCE_CACHE["used"] = used
     return used
 
 
@@ -208,17 +238,8 @@ def reachable(key: str) -> tuple:
     """
     used = _used_names()
     sites = []
-    for mod in _root_modules():
-        try:
-            with open(os.path.join(BASE, mod), encoding="utf-8") as fh:
-                src = fh.read()
-        except OSError:
-            continue
+    for mod, (src, tree) in _parsed_sources().items():
         if key not in src:
-            continue
-        try:
-            tree = ast.parse(src)
-        except (SyntaxError, ValueError):
             continue
         for fn in ast.walk(tree):
             if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -376,41 +397,114 @@ def check_change_eps() -> Optional[Dict[str, Any]]:
 def check_subject_overlap() -> Optional[Dict[str, Any]]:
     """The gate that ACTUALLY rests her repeated questions.
 
-    body_curiosity._same_subject: an overlap coefficient (shared stems over
-    the smaller set) on lightly-stemmed content words. This is the one that
-    prints "her question is resting (subject covered recently)" -- and while
-    the dead jaccard threshold was being audited, this live number had never
-    been measured against her data once.
+    Measured the way it is APPLIED, not pairwise. body_curiosity rests a
+    question when ANY question inside the cooldown window shares enough
+    stems with it, and that window holds ~70 questions -- so a pairwise
+    false-positive rate of 3.5% becomes a 52% chance of silencing a real
+    question. A pairwise reading of this gate recommended 0.30 on
+    2026-08-13; applied, it would have rested new subjects more often
+    than repeats. So this replays her real stream through the real rule.
 
-    SAME = a follow-up against the question it grew from.
-    DIFF = two questions from unrelated threads.
+    REPEATS = her follow-ups (they have a parent).
+    NEW     = her root questions.
+    A gate worth having rests the first and not the second.
     """
     try:
         import body_curiosity as bc  # noqa: PLC0415
-        qs = bc.load()
-        by_id = {str(q.get("id")): q for q in qs}
 
-        def _ov(a, b):
-            wa, wb = bc._subject_words(a), bc._subject_words(b)
-            if not wa or not wb:
-                return None
-            return len(wa & wb) / min(len(wa), len(wb))
+        def _stamp(q):
+            try:
+                return float(q.get("answered") or q.get("born") or 0)
+            except (TypeError, ValueError):
+                return 0.0
 
-        same, diff = [], []
-        for q in qs:
-            par = by_id.get(str(q.get("parent") or ""))
-            if par:
-                v = _ov(q.get("text"), par.get("text"))
-                if v is not None:
-                    same.append(v)
-        roots = [q for q in qs if not q.get("parent")][-60:]
-        for i in range(len(roots)):
-            for j in range(i + 1, len(roots)):
-                v = _ov(roots[i].get("text"), roots[j].get("text"))
-                if v is not None:
-                    diff.append(v)
-        return separation("body_questions_subject_overlap",
-                          float(bc.SUBJECT_OVERLAP), same, diff)
+        qs = sorted([q for q in bc.load() if _stamp(q)], key=_stamp)[-300:]
+        if len(qs) < MIN_SAMPLES * 4:
+            return {"name": "body_questions_subject_overlap",
+                    "verdict": "not enough evidence yet",
+                    "detail": f"only {len(qs)} timestamped questions"}
+        cool = float(bc.SUBJECT_COOLDOWN_S)
+        cache: Dict[str, set] = {}
+
+        def _w(t):
+            if t not in cache:
+                cache[t] = bc._subject_words(t)
+            return cache[t]
+
+        # The rule is "ANY member of the window matches", so only the
+        # STRONGEST overlap in the window can decide it. Compute that once
+        # per question and every candidate bar is a single comparison --
+        # otherwise this walks the same windows once per bar and costs her
+        # a whole cycle (27s measured) to learn nothing new.
+        peak, is_follow, sizes = [], [], []
+        for i, q in enumerate(qs):
+            t = _stamp(q)
+            wa = _w(str(q.get("text") or ""))
+            best, n = 0.0, 0
+            for p in qs[:i]:
+                if t - _stamp(p) > cool:
+                    continue
+                n += 1
+                wb = _w(str(p.get("text") or ""))
+                if wa and wb:
+                    v = len(wa & wb) / min(len(wa), len(wb))
+                    if v > best:
+                        best = v
+            peak.append(best if wa else -1.0)
+            is_follow.append(bool(q.get("parent")))
+            sizes.append(n)
+
+        def _rates(bar):
+            fr = ft = rr = rt = 0
+            for v, follow in zip(peak, is_follow):
+                hit = v >= bar
+                if follow:
+                    ft += 1
+                    fr += hit
+                else:
+                    rt += 1
+                    rr += hit
+            return (fr / ft if ft else 0.0), (rr / rt if rt else 0.0)
+
+        cur = float(bc.SUBJECT_OVERLAP)
+        bars = sorted({round(0.20 + 0.05 * i, 2) for i in range(13)} | {cur})
+        scored = [(b,) + _rates(b) for b in bars]
+        best_bar, best_rep, best_new = max(scored, key=lambda x: x[1] - x[2])
+        cur_rep, cur_new = _rates(cur)
+        out = {
+            "name": "body_questions_subject_overlap",
+            "current": round(cur, 4),
+            "n_same": sum(1 for q in qs if q.get("parent")),
+            "n_diff": sum(1 for q in qs if not q.get("parent")),
+            "rests_repeats": round(cur_rep, 3),
+            "rests_new_subjects": round(cur_new, 3),
+            "discrimination": round(cur_rep - cur_new, 3),
+            "window_median": sorted(sizes)[len(sizes) // 2],
+            "suggested": best_bar,
+        }
+        if (best_rep - best_new) < 0.10:
+            out["verdict"] = "MEASURE CANNOT SEPARATE"
+            out["detail"] = (
+                f"no bar from {bars[0]} to {bars[-1]} tells her repeats from "
+                f"her new subjects by more than {best_rep - best_new:.0%}; "
+                f"word overlap is the wrong instrument for questions this "
+                f"alike, and moving the number will not help")
+        elif cur_new > cur_rep:
+            out["verdict"] = "AT THE NOISE FLOOR"
+            out["detail"] = (f"it rests {cur_new:.0%} of NEW subjects against "
+                             f"{cur_rep:.0%} of repeats -- it silences her "
+                             f"more than it saves her")
+        elif (cur_rep - cur_new) < (best_rep - best_new) - 0.10:
+            out["verdict"] = "TOO STRICT"
+            out["detail"] = (f"it separates by {cur_rep - cur_new:.0%}; at "
+                             f"{best_bar} it would separate by "
+                             f"{best_rep - best_new:.0%}")
+        else:
+            out["verdict"] = "holds"
+            out["detail"] = (f"rests {cur_rep:.0%} of repeats and {cur_new:.0%} "
+                             f"of new subjects (window holds "
+                             f"{out['window_median']})")
+        return out
     except Exception as _e:  # noqa: BLE001
         return {"name": "body_questions_subject_overlap",
                 "verdict": "could not measure", "detail": str(_e)[:200]}
@@ -491,13 +585,23 @@ def propose(findings: List[Dict[str, Any]]) -> int:
     bad = [f for f in findings
            if str(f.get("verdict")) in ("AT THE NOISE FLOOR", "TOO STRICT",
                                         "NEVER FIRES", "FIRES ON EVERYTHING",
-                                        "GOVERNS NOTHING")]
+                                        "GOVERNS NOTHING",
+                                        # "the number is fine, the instrument
+                                        # is wrong" is the most useful thing
+                                        # this pass can say -- it must reach him.
+                                        "MEASURE CANNOT SEPARATE",
+                                        "these populations barely separate at all")]
     if not bad:
         return 0
     try:
         prev = _read_json("threshold_audit.json", {}) or {}
-        already = {k for k, v in (prev.get("proposed") or {}).items()}
-        fresh = [f for f in bad if f.get("name") not in already]
+        # Remember WHICH VALUE was proposed against, not just the name.
+        # Keyed on the name alone, a threshold he has already moved could
+        # never speak up again -- even when the new value is still wrong.
+        already = {k for k in (prev.get("proposed") or {})}
+        fresh = [f for f in bad
+                 if f"{f.get('name')}@{f.get('current')}" not in already
+                 and str(f.get("name")) not in already]
         if not fresh:
             return 0
         path = os.path.join(BASE, "tools", "whitelist_requests.txt")
@@ -519,6 +623,12 @@ def propose(findings: List[Dict[str, Any]]) -> int:
                        "delete the dead function. Changing the number "
                        "would be motion without movement.\n"
                        if str(f.get("verdict")) == "GOVERNS NOTHING" else
+                       "  No bar separates these populations. The measure is "
+                       "the wrong instrument here, not the number -- moving it "
+                       "will not help.\n"
+                       if str(f.get("verdict")) in (
+                           "MEASURE CANNOT SEPARATE",
+                           "these populations barely separate at all") else
                        "  her data would put the line at: "
                        + str(f.get("suggested")) + "\n"
                        "  To accept: change it in config.py.\n")
@@ -526,7 +636,7 @@ def propose(findings: List[Dict[str, Any]]) -> int:
         payload = _read_json("threshold_audit.json", {}) or {}
         proposed = dict(payload.get("proposed") or {})
         for f in fresh:
-            proposed[str(f.get("name"))] = round(time.time(), 3)
+            proposed[f"{f.get('name')}@{f.get('current')}"] = round(time.time(), 3)
         payload["proposed"] = proposed
         tmp = STATE_PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:

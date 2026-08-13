@@ -52,19 +52,19 @@
   "settle": {
     "moves": {
       "sit": {
-        "tried": 8,
+        "tried": 32,
         "settled": 0
       },
       "rest": {
-        "tried": 14,
+        "tried": 40,
         "settled": 0
       },
       "listen": {
-        "tried": 6,
+        "tried": 31,
         "settled": 0
       }
     },
-    "unmet_streak": 28,
-    "last": 1786581535.254
+    "unmet_streak": 103,
+    "last": 1786607000.33
   }
 }

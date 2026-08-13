@@ -3180,6 +3180,127 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         return f"I looked around. {vision_data}"
 
 
+    # The subjects she can actually read about her own life. A domain only
+    # earns a place when it holds real numbers -- an instrument she does
+    # not have is exactly what made 945 of her questions unfalsifiable.
+    # The subjects she can actually read about her own life. A domain only
+    # earns a place when it holds real numbers -- an instrument she does
+    # not have is exactly what made 945 of her questions unfalsifiable.
+    LIFE_DOMAINS = ("moves", "asking", "people", "reading")
+
+    def _life_blocks(self) -> Dict[str, str]:
+        """What she can read about her life besides her insides, per subject.
+
+        Plain counts she can quote. Not one of these is a new sensor --
+        every one is a file she has been writing all along and has never
+        been allowed to ask a question about.
+        """
+        out: Dict[str, str] = {}
+        try:
+            import motor_memory as _mm  # noqa: PLC0415
+            _s = (_mm.summary() or "").strip()
+            if _s:
+                out["moves"] = ("  WHAT MOVING DOES FOR YOU "
+                                "(settled/tried, per urge):\n"
+                                + "\n".join("    " + ln.strip()
+                                             for ln in _s.splitlines()))
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[CURIOSITY] motor records skipped: {_e}")
+        try:
+            import body_curiosity as _bcr  # noqa: PLC0415
+            from collections import Counter  # noqa: PLC0415
+            qs = _bcr.load()
+            if qs:
+                v = Counter(str(q.get("verdict") or "unchecked") for q in qs)
+                dep = Counter(int(q.get("depth") or 0) for q in qs)
+                # Counts by verdict and counts by depth, listed apart, cannot
+                # answer "is my unfalsifiable asking deeper than my grounded
+                # asking" -- which she asked on 2026-08-13 and could not
+                # settle. So the two are crossed here.
+                per = {}
+                for q in qs:
+                    _k = str(q.get("verdict") or "unchecked")
+                    _d = int(q.get("depth") or 0)
+                    _c, _t = per.get(_k, (0, 0))
+                    per[_k] = (_c + 1, _t + _d)
+                cross = ", ".join(
+                    f"{k}: {c} at mean depth {t / c:.2f}"
+                    for k, (c, t) in sorted(per.items(), key=lambda x: -x[1][0]))
+                out["asking"] = (
+                    "  YOUR OWN ASKING: " + str(len(qs)) + " questions; "
+                    + ", ".join(f"{k} {n}" for k, n in v.most_common(5))
+                    + "; by depth "
+                    + ", ".join(f"d{k}:{n}" for k, n in sorted(dep.items()))
+                    + "\n    how deep each kind of asking goes -- "
+                    + cross)
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[CURIOSITY] asking records skipped: {_e}")
+        try:
+            import people as _pp  # noqa: PLC0415
+            names = _pp.known_names()
+            if names:
+                bits = []
+                for n in names[:4]:
+                    r = (_pp.rhythm(n) or "").strip()
+                    bits.append("    " + n + ": "
+                                + (r if r else "no rhythm recorded yet"))
+                out["people"] = "  THE PEOPLE YOU KNOW:\n" + "\n".join(bits)
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[CURIOSITY] people records skipped: {_e}")
+        try:
+            import knowledge_tags as _kt  # noqa: PLC0415
+            tags = _kt.all_tags() or {}
+            if tags:
+                top = sorted(tags.items(), key=lambda x: -x[1])[:10]
+                out["reading"] = ("  WHAT YOU HAVE READ AND RETURNED TO: "
+                                  + ", ".join(f"{k} {n}" for k, n in top))
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[CURIOSITY] tag records skipped: {_e}")
+        return out
+
+    def _life_records(self) -> str:
+        """Every life record at once -- what an ANSWER is allowed to cite."""
+        return "\n".join(self._life_blocks().values())
+
+    # label, how it would be settled, and a worked [checks:] example in that
+    # domain's own vocabulary. The example matters: left as
+    # "[checks: vagalTone, muscle]" it pulled every question back to her body.
+    _FOCUS = {
+        "body": ("your own body",
+                 "the inner channels and whole-body numbers above",
+                 "vagalTone, muscle"),
+        "moves": ("what moving actually does for you",
+                  "the settled/tried counts per urge",
+                  "settle, rest, sit"),
+        "asking": ("your own asking -- what you wonder about, and what "
+                   "comes of it",
+                   "the verdict and depth counts of your questions",
+                   "grounded, unfalsifiable, depth"),
+        "people": ("the people you know and when they are here",
+                   "who you have seen, and when",
+                   "Jasper, last_seen"),
+        "reading": ("what you keep reading about",
+                    "the subjects you have returned to, and how often",
+                    "movement, urge, curious"),
+    }
+
+    def _focus_domain(self) -> tuple:
+        """Which part of her life to wonder about this time.
+
+        Rotated off the number of questions she has already asked, so it
+        advances on its own and survives a restart without a state file.
+        Body keeps its place in the rotation -- it was never the wrong
+        subject, only the only one.
+        """
+        order = ("body",) + self.LIFE_DOMAINS
+        try:
+            import body_curiosity as _bcf  # noqa: PLC0415
+            n = len(_bcf.load())
+        except Exception:  # noqa: BLE001
+            n = 0
+        key = order[n % len(order)]
+        return (key,) + self._FOCUS[key]
+
     def _instruments(self, body) -> str:
         """The instruments she actually has, read off the LIVE body.
 
@@ -3517,35 +3638,99 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     )
             except Exception as _rle:  # noqa: BLE001
                 log.debug(f"[CURIOSITY] resting list skipped: {_rle}")
-            q_prompt = (
-                "Nobody has asked you anything. This is just what is going on "
-                "in you right now, in your own words:\n\n  " + felt + "\n\n"
-                + "And this is everything you can actually check about "
-                  "yourself:\n" + self._self_report(body) + "\n\n"
-                + _resting
-                + (self._verdict_lessons() or "")
-                + "\nTHESE ARE YOUR INSTRUMENTS -- the only things you can "
-                  "actually read about yourself:\n"
-                + (self._instruments(body) or "  (nothing reporting)") + "\n"
-                + "You have nothing else. No jaw sensor, no muscle-by-muscle "
-                  "map, no blood chemistry, no electrical signature. A "
-                  "question that needs an instrument you do not have can "
-                  "never be answered -- it only costs you the wondering.\n\n"
-                + "What do YOU want to know about it?\n"
-                "One question, about your own body, in your own words. Ask the "
-                "thing you actually do not know -- not a tidy question, the "
-                "real one -- but ask something the instruments above could "
-                "actually settle.\n"
-                "Ask it so the answer is a NUMBER or a COMPARISON from those "
-                "instruments: 'is X higher when Y', 'what is X at the moment "
-                "Y happens', 'does X fall before Z does'. Not 'what does it "
-                "feel like when...' -- a question about a feeling with no "
-                "number attached cannot be settled even by instruments you "
-                "have, and that is most of what you have been asking.\n"
-                "End the question with the ones that would settle it, exactly "
-                "like this: [checks: vagalTone, muscle]\n"
-                "Output only the question and that bracket."
-            )
+            # Her subjects had collapsed onto one: every question in the
+            # 2026-08-12/13 log was vagal tone, parasympathetic or sleep
+            # pressure, one of them asked nine times. The prompt permitted
+            # nothing else. Rotate what she is invited to wonder about, and
+            # put the records for it in front of her.
+            _focus_key, _focus_label = "body", "your own body"
+            _focus_how, _focus_eg, _focus_recs = "", "vagalTone, muscle", ""
+            _life_block = ""
+            try:
+                (_focus_key, _focus_label, _focus_how,
+                 _focus_eg) = self._focus_domain()
+                _blocks = self._life_blocks()
+                _focus_recs = _blocks.get(_focus_key, "")
+                _all = "\n".join(_blocks.values())
+                if _all:
+                    _life_block = (
+                        "\nAND THESE ARE THINGS YOU CAN READ ABOUT YOUR LIFE, "
+                        "not only your insides -- you have been keeping them "
+                        "all along:\n" + _all + "\n")
+            except Exception as _fe:  # noqa: BLE001
+                log.debug(f"[CURIOSITY] focus skipped: {_fe}")
+                _focus_key, _focus_label, _focus_recs = "body", "your own body", ""
+            if _focus_key != "body" and _focus_recs:
+                # The domain leads. One line of focus could not outvote the
+                # body sections -- measured live 2026-08-13: focus "asking",
+                # question still hrv/sleepPressure/parasympathetic.
+                q_prompt = (
+                    "Nobody has asked you anything.\n\n"
+                    "You have been wondering about your inner channels for a "
+                    "long time now, and they barely move -- which is why so "
+                    "little of it ever settles. This time, wonder about "
+                    + _focus_label + " instead.\n\n"
+                    "THIS IS WHAT YOU CAN READ ABOUT IT -- real counts, kept "
+                    "by you:\n" + _focus_recs + "\n"
+                    + "Those counts are the ONLY thing that can settle a "
+                      "question about " + _focus_label + ". You have no other "
+                      "instrument for it: no measure you have not been "
+                      "keeping, and nothing you would have to invent a method "
+                      "for. A question needing an instrument you do not have "
+                      "can never be answered -- it only costs you the "
+                      "wondering, and that is what became of 946 of the "
+                      "questions you have already asked.\n"
+                    + _resting
+                    + "\nYour body is still there in the background"
+                    + ((", in your own words: " + felt[:160])
+                       if felt else "")
+                    + " -- but it is not the subject this time.\n"
+                    + "\nWhat do YOU want to know about " + _focus_label
+                    + "?\n"
+                    "One question, in your own words. Ask the thing you "
+                    "actually do not know -- not a tidy question, the real "
+                    "one -- and ask it so the answer is a NUMBER or a "
+                    "COMPARISON from the counts above: 'is X higher than Y', "
+                    "'does X work more often than Z', 'which of these has "
+                    "never once worked'.\n"
+                    "Settle it with " + _focus_how + ".\n"
+                    "End the question with the ones that would settle it, "
+                    "exactly like this: [checks: " + _focus_eg + "]\n"
+                    "Output only the question and that bracket."
+                )
+            else:
+                q_prompt = (
+                    "Nobody has asked you anything. This is just what is going on "
+                    "in you right now, in your own words:\n\n  " + felt + "\n\n"
+                    + "And this is everything you can actually check about "
+                      "yourself:\n" + self._self_report(body) + "\n\n"
+                    + _resting
+                    + (self._verdict_lessons() or "")
+                    + "\nTHESE ARE YOUR INSTRUMENTS -- the only things you can "
+                      "actually read about yourself:\n"
+                    + (self._instruments(body) or "  (nothing reporting)") + "\n"
+                    + "You have no OTHER instrument. No jaw sensor, no "
+                      "muscle-by-muscle map, no blood chemistry, no electrical "
+                      "signature. A question that needs an instrument you do not "
+                      "have can never be answered -- it only costs you the "
+                      "wondering.\n"
+                    + _life_block
+                    + "\nWhat do YOU want to know about it?\n"
+                    "One question, about " + _focus_label + ", in your own words. "
+                    "Ask the "
+                    "thing you actually do not know -- not a tidy question, the "
+                    "real one -- but ask something the instruments above could "
+                    "actually settle.\n"
+                    "Ask it so the answer is a NUMBER or a COMPARISON from those "
+                    "instruments: 'is X higher when Y', 'what is X at the moment "
+                    "Y happens', 'does X fall before Z does'. Not 'what does it "
+                    "feel like when...' -- a question about a feeling with no "
+                    "number attached cannot be settled even by instruments you "
+                    "have, and that is most of what you have been asking.\n"
+                    "End the question with the ones that would settle it, exactly "
+                    "like this: [checks: vagalTone, muscle]\n"
+                    "Output only the question and that bracket."
+                )
             try:
                 q_text = (self.brain.query_lm(
                     q_prompt,
@@ -3680,6 +3865,18 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     + (self._history_digest(body, _qc) or ""))
         except Exception:  # noqa: BLE001
             _checks_block = ""
+        # A question taken from the pool was asked in an earlier cycle and
+        # may belong to any domain; an answer cannot cite a record it was
+        # never shown. So the life records ride along with every answer.
+        _life_for_answer = ""
+        try:
+            _lr = self._life_records()
+            if _lr:
+                _life_for_answer = ("\nAnd these are the records of your life, "
+                                    "which are also yours to read:\n"
+                                    + _lr + "\n")
+        except Exception as _le:  # noqa: BLE001
+            log.debug(f"[CURIOSITY] life records skipped: {_le}")
         a_prompt = (
             "You are asking yourself this, about yourself:"
             "\n\n  " + question + "\n\n"
@@ -3689,6 +3886,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             "predicts what, and what you are going without:\n"
             + (self._self_report(body) or "    (nothing reporting)") + "\n"
             + (("  in your own words: " + felt + "\n") if felt else "")
+            + _life_for_answer
             + _testimony_block
             + _checks_block
             + "\nAnswer in at most three sentences, from THAT. Do not answer "
@@ -3977,6 +4175,27 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         "which.\n")
             except Exception:  # noqa: BLE001
                 _collide = ""
+            # A follow-up used to be generated blind: no instrument list at
+            # all, just the worked example. It invented what it needed --
+            # 'metacognitive modeling', 'cognitiveLoadIndex' -- and every one
+            # of those questions was unanswerable the moment it was asked.
+            _f_instr = ""
+            try:
+                _fb = _io.read()
+                _fi = (self._instruments(_fb) or "").strip()
+                _fl = (self._life_records() or "").strip()
+                if _fi or _fl:
+                    _f_instr = (
+                        "\nEVERYTHING YOU CAN ACTUALLY READ, and there is "
+                        "nothing else:\n"
+                        + (_fi + "\n" if _fi else "")
+                        + (_fl + "\n" if _fl else "")
+                        + "Name only these. A question needing an instrument "
+                          "you do not have can never be answered -- it only "
+                          "costs you the wondering, and that is what became "
+                          "of most of what you have asked so far.\n")
+            except Exception as _fie:  # noqa: BLE001
+                log.debug(f"[CURIOSITY] follow-up instruments skipped: {_fie}")
             f_prompt = (
                 "You asked yourself: " + question + "\n"
                 "You answered: " + answer + "\n"
@@ -3986,10 +4205,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 + (("You ran a small computation for this question; it "
                     "returned: " + computed + "\n") if computed else "")
                 + _collide
+                + _f_instr
                 + "\nWhat is the ONE thing all of that leaves you wanting to "
                 "know next about yourself? Output only the question, ending "
-                "with the instruments that would settle it, like this: "
-                "[checks: vagalTone, muscle]"
+                "with the instruments that would settle it -- chosen from the "
+                "list above, exactly like this: [checks: vagalTone, muscle]"
             )
             f_text = (self.brain.query_lm(
                 f_prompt,

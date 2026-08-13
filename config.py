@@ -262,6 +262,12 @@ class ProjectConfig:
     # Her console, kept. Nothing wrote her log to disk before 2026-08-13,
     # so every warning she ever raised lived only in a terminal window.
     # ASTRA_LOG_FILE / _MB / _KEEP override these; ASTRA_LOG_FILE=off kills it.
+    # When the neural link drops past the offline cap she probes for it
+    # instead of waiting for a human to reboot her. Before 2026-08-13 the
+    # capped path never called the LLM again, so `online` could not flip
+    # back and an outage lasted until the process was restarted.
+    link_self_heal: bool = True
+    link_probe_timeout_s: float = 45.0
     log_to_file: bool = True
     log_file_path: str = "logs/astra.log"
     log_file_max_mb: float = 16.0

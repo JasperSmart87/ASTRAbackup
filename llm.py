@@ -175,6 +175,47 @@ class LLMClient:
     def online(self) -> bool:
         return self._online
 
+    def probe(self, timeout_s: Optional[float] = None) -> bool:
+        """Ask for one token. Is there actually a model that will answer?
+
+        A GET on /v1/models is not enough. Measured 2026-08-13 21:35: the
+        server answered 200 with all thirteen models in state "not-loaded".
+        Server-up and model-loaded are different facts and only a real
+        completion distinguishes them.
+
+        Deliberately does not go through query(): no cache read (a cached
+        hit would report a dead link as alive, which is the exact failure
+        this exists to detect), no cache write (a one-token stub is not an
+        answer worth keeping), and its own short timeout so a probe cannot
+        block a caller for the 20-minute request timeout. It sets _online
+        exactly as a real call does, so nothing else needs new state.
+        """
+        if timeout_s is None:
+            timeout_s = float(getattr(getattr(self.cfg, "project", None),
+                                      "link_probe_timeout_s", 45.0) or 45.0)
+        try:
+            timeout_s = float(os.environ.get("ASTRA_LINK_PROBE_TIMEOUT_S",
+                                             timeout_s))
+        except (TypeError, ValueError):
+            pass
+        try:
+            r = self._client.chat.completions.create(
+                model=self.cfg.llm.model,
+                messages=[{"role": "user", "content": "ping"}],
+                max_tokens=1,
+                temperature=0.0,
+                timeout=timeout_s,
+            )
+            ok = bool(getattr(r, "choices", None))
+        except Exception as _pe:  # noqa: BLE001 -- a probe must never raise
+            log.debug(f"[LLM] probe: still down ({_pe.__class__.__name__}: {_pe})")
+            self._online = False
+            return False
+        if ok and not self._online:
+            log.info("[LLM] Neural link restored - a model answered a probe.")
+        self._online = bool(ok)
+        return bool(ok)
+
     # ---------------------------------------------------------------- text
     def query(
         self,

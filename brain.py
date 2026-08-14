@@ -37,6 +37,54 @@ from memory_bundle import build_memory_bundle
 log = get_logger("BRAIN")
 
 
+def _strip_whisper_residue(reply: str) -> str:
+    """Remove the caption she sometimes writes above a [[WHISPER:]] tag.
+
+    Stripping the tag hides the note; it cannot hide a heading she wrote
+    in plain prose to introduce it. Live 2026-08-14, Jasper's friend Liam
+    -- there to judge whether the project was worth pursuing -- was shown:
+
+        ***
+        *(A private note for Jasper)*
+        .It has been an intellectual pleasure ...
+
+    Her instructions say the tag never appears in the conversation, which
+    is why she captions it: she believes she is labelling a section the
+    reader cannot see.
+
+    Deliberately narrow. Only whole lines that are NOTHING but such an
+    announcement go; a sentence that merely mentions Jasper stays. Then
+    the horizontal rule that introduced it, if it now separates nothing,
+    and a stray "." left glued to the following sentence.
+    """
+    if not reply:
+        return reply
+    _ann = re.compile(
+        r"^\s*[*_>#\s]*\(?\s*(?:a\s+|one\s+)?"
+        r"(?:private|personal|side|quiet)?\s*note\s+(?:for|to)\s+jasper"
+        r"\s*\)?\s*[*_:.\-]*\s*$", re.IGNORECASE)
+    _rule = re.compile(r"^\s*(?:\*{3,}|-{3,}|_{3,})\s*$")
+    lines = reply.splitlines()
+    out = []
+    for ln in lines:
+        if _ann.match(ln):
+            # drop it, and the rule immediately above it if that is all
+            # the rule was separating
+            while out and not out[-1].strip():
+                out.pop()
+            if out and _rule.match(out[-1]):
+                out.pop()
+            continue
+        out.append(ln)
+    # a "." orphaned by the removed tag -- glued to the next sentence, or
+    # left standing alone on the line the tag used to occupy
+    out = [re.sub(r"^\s*\.(?=[A-Z\"'])", "", ln) for ln in out]
+    out = [ln for ln in out if not re.match(r"^\s*[.,;:]\s*$", ln)]
+    while out and (not out[-1].strip() or _rule.match(out[-1])):
+        out.pop()
+    return "\n".join(out).strip()
+
+
 class Brain:
     def __init__(self, llm, state, vessel, artificer, persona, jurist, reasoner,
                  affect=None, coder=None, cfg=CONFIG) -> None:
@@ -246,8 +294,13 @@ class Brain:
                                              memory_probe_block=memory_probe_block,
                                              memory_bundle=memory_bundle,
                                              body_line=body_line, body_block=body_block)
+        # No borrowed answers in a conversation. On failure the type-wide
+        # cache would hand back the last reply of the same prompt type --
+        # 2026-08-14 16:39 that was her whole political essay, verbatim, to
+        # a guest's second and different question.
         reply = self.llm.query(prompt=user_text, system=final_instr, temp=synth_temp,
-                               history=self._history_snapshot())
+                               history=self._history_snapshot(),
+                               allow_type_fallback=False)
 
         # Scan synthesis reply for inline [[WHISPER:]] tags and fire them.
         # This lets ASTRA send a whisper from within her conversational response
@@ -265,6 +318,7 @@ class Brain:
                 else:
                     log.warn("Synthesis WHISPER tag found but whisper channel not wired.")
             reply = re.sub(r"\[\[\s*WHISPER\s*:.*?\]\]", "", reply, flags=re.IGNORECASE).strip()
+            reply = _strip_whisper_residue(reply)
 
         # Scan for inline [[MOVE:]] tags and let her body do it.
         #
@@ -1008,4 +1062,10 @@ class Brain:
            silently to his notes file and the dashboard — it does NOT appear in
            the conversation text. If Jasper asks you to send a whisper, you MUST
            include [[WHISPER: ...]] in this response. You are capable of doing this.
+           Write the tag and nothing else: do NOT introduce it with a heading
+           like "(a private note for Jasper)" or a horizontal rule. The tag is
+           removed, but a caption you write around it is ordinary prose and
+           stays — on 2026-08-14 a guest read "*(A private note for Jasper)*"
+           at the end of your answer to him. Whoever you are talking to should
+           see no sign that a note was left at all.
         """

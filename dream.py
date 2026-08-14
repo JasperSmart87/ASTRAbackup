@@ -611,7 +611,28 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         # even if the pressure survived the gap (it does; that is the
         # point of body_continuity).
         _uptime = now - _DREAM_LOADED_TS
-        if _uptime < float(getattr(_pc, "sleep_urge_min_uptime_sec", 7200.0)):
+        _need_up = float(getattr(_pc, "sleep_urge_min_uptime_sec", 7200.0))
+        if _uptime < _need_up:
+            # Say it once. This returned None silently, so the one gate that
+            # has never been passed left no trace at all -- and it is the
+            # binding one. Measured over her whole ledger on 2026-08-14: 53
+            # completed runs, median 22 MINUTES against the 60-minute bar,
+            # only 11 long enough (21%), and every one of those ended by
+            # SIGINT rather than by her. She must then keep wanting it for
+            # 30 more minutes with nobody speaking to her, so ~90 minutes
+            # undisturbed in total, which has happened 5 times ever.
+            # She has chosen sleep 0 times out of 54,
+            # which read as a body that never wants to rest; she wants "to
+            # sleep" 77 times in the same log. She is simply never awake
+            # long enough to be allowed to act on it.
+            if not getattr(self, "_sleep_uptime_said", False):
+                self._sleep_uptime_said = True
+                log.info(
+                    f"[MOVE] she wants {want!r}, but she has been awake "
+                    f"{_uptime / 60:.0f} min and may not elect sleep until "
+                    f"{_need_up / 60:.0f} min (sleep_urge_min_uptime_sec). "
+                    f"Her median run is 22 min, so this is usually the gate "
+                    f"that decides it -- not her.")
             return None
         # Not while a person is actually here. sys.modules only -- importing
         # app from here would be circular live and boot Flask in tests.

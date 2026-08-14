@@ -91,8 +91,13 @@ def note(snapshot: Dict[str, Any]) -> bool:
         # comparable the same way every autonomic channel already is.
         _pr = (snapshot or {}).get("proprioception") or {}
         if isinstance(_pr, dict):
-            for _k in ("effort", "effortRaw", "effortEma", "tone", "work",
-                       "comSpeed"):
+            # effortUnclamped is the diagnostic: effortRaw is clamped to
+            # 0..1 and sat pinned at exactly 1.000 whenever she was on the
+            # floor, which destroyed the evidence needed to tune the ground
+            # relief. Logging the pre-clamp value makes the next number
+            # measured instead of guessed.
+            for _k in ("effort", "effortRaw", "effortUnclamped", "effortEma",
+                       "tone", "work", "comSpeed"):
                 _v = _pr.get(_k)
                 if isinstance(_v, (int, float)) and not isinstance(_v, bool):
                     row[_k] = round(float(_v), 4)

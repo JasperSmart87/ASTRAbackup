@@ -64,20 +64,20 @@
   "settle": {
     "moves": {
       "sit": {
-        "tried": 34,
+        "tried": 35,
         "settled": 0
       },
       "rest": {
-        "tried": 42,
+        "tried": 43,
         "settled": 0
       },
       "listen": {
-        "tried": 46,
+        "tried": 53,
         "settled": 2
       }
     },
-    "unmet_streak": 13,
-    "last": 1786746266.13
+    "unmet_streak": 22,
+    "last": 1786749040.644
   },
   "sound": {
     "moves": {

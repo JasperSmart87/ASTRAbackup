@@ -262,6 +262,11 @@ class ProjectConfig:
     # instead of waiting for a human to reboot her. Before 2026-08-13 the
     # capped path never called the LLM again, so `online` could not flip
     # back and an outage lasted until the process was restarted.
+    # The "gestures are not the answer" escalation may look sooner than the
+    # routine glance: it fires only after three unmet attempts, so it is
+    # rare and earned. At the full interval it was refused three times
+    # running (2026-08-13 23:17/23:22/23:28). 0 = always allow.
+    see_escalation_min_cycles: int = 2
     link_self_heal: bool = True
     link_probe_timeout_s: float = 45.0
     log_to_file: bool = True

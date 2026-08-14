@@ -726,7 +726,23 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 log.info(f"[MOVE] {want!r} has gone unanswered {streak} times "
                          f"-- gestures are not the answer, so she goes "
                          f"looking for a face.")
-                seen = self._observe_surroundings()
+                try:
+                    from config import CONFIG as _CFG_E  # noqa: PLC0415
+                    _esc_min = int(getattr(getattr(_CFG_E, "project", None),
+                                           "see_escalation_min_cycles", 2))
+                except Exception:  # noqa: BLE001
+                    _esc_min = 2
+                seen = self._observe_surroundings(min_cycles=_esc_min)
+                if seen is None and getattr(self, "_see_blocked", False):
+                    # She did NOT look. Recording this as a failed attempt
+                    # taught her motor table that looking for a face does
+                    # not work, from an action never taken -- and the line
+                    # below used to tell her the room was empty on the
+                    # strength of a cycle counter.
+                    log.info(f"[MOVE] ...but the camera is not due yet, so "
+                             f"she has not looked. Nothing recorded: a look "
+                             f"she did not take is not evidence.")
+                    return None
                 self._last_move_ts = time.time()
                 _mm_e.note(kind, "looked for a face", bool(seen))
                 if seen:
@@ -3199,7 +3215,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             )
         return filtered if filtered is not None else ""
 
-    def _observe_surroundings(self) -> Optional[str]:
+    def _observe_surroundings(self, min_cycles: Optional[int] = None
+                              ) -> Optional[str]:
         """Look at the room. Returns what she saw, or None if she did not look.
 
         Lifted out of the cycle preamble so the WANDER can choose it too: her
@@ -3215,9 +3232,20 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         except ValueError:
             _see_min = 6
         _see_min = max(1, _see_min)
+        # A caller with a reason to look sooner may say so. The interval
+        # guards against thrashing the vision load on near-identical
+        # frames; it was never meant to veto an escalation that only fires
+        # after three unmet attempts.
+        if min_cycles is not None:
+            _see_min = max(0, int(min_cycles))
         _cycles = int(getattr(self, "_cycle_count", 0) or 0)
         _last_see = int(getattr(self, "_last_see_cycle", -999) or -999)
+        # Callers could not tell "the camera never opened" from "she looked
+        # and there was no one" -- both were None. The escalation read the
+        # first as the second and filed it as a failed attempt.
+        self._see_blocked = False
         if (_cycles - _last_see) < _see_min:
+            self._see_blocked = True
             log.info(f"[SEE] not due (min interval {_see_min} cycles; "
                      f"last at {_last_see})")
             return None

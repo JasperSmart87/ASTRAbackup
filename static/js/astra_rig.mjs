@@ -764,22 +764,36 @@ export const GAIT = {
   // ...and 0.52 was still short, which showed up as CADENCE rather than as
   // stride: 161 steps/min against a clinical 110-125. Cadence is speed over
   // stride, so a stride 25% short of what her legs can cover is a scurry at
-  // any speed. 0.70 puts travel-per-cycle at 1.26 m — step length 0.63 m, or
-  // 0.41 x stature, which is the number the literature actually gives — and
-  // cadence at 121.
+  // any speed. 0.62 puts travel-per-cycle at 1.14 m — step length 0.57 m —
+  // and cadence at 139.
   //
   // Measured over three probe runs each, after the foot-plant fixes (before
   // them the IK noise was larger than the effect being measured):
   //
-  //             cadence  travel/cycle  plant slip  penetration
-  //     0.52      161       0.972        0.191      -0.0057
-  //     0.70      121       1.260        0.032      -0.0059
-  //     0.74      119       1.319        0.052      -0.0084
+  //             cadence  step len  step/stature  plant slip  penetration
+  //     0.52      161     0.486       0.31         0.191      -0.0057
+  //     0.62      139     0.569       0.37         0.002      -0.0040
+  //     0.66      131     0.601       0.39        -0.031       0.0000
+  //     0.70      123     0.631       0.41         0.009      -0.0059
+  //     0.74      119     0.660       0.43         0.052      -0.0084
   //
-  // 0.70 over 0.74 because they land in the same cadence band and 0.74 is
-  // worse on both the plant and the floor. Above 0.8 it breaks down: cruise
-  // is no longer sustainable (0.91 m/s against a commanded 1.21) and the foot
-  // starts dipping through the floor.
+  // Above 0.8 it breaks down: cruise is no longer sustainable (0.91 m/s
+  // against a commanded 1.21) and the foot starts dipping through the floor.
+  //
+  // WHY 0.62 AND NOT 0.70. 0.70 is what the numbers want — step length lands
+  // on 0.41 x stature, the figure the literature gives, and cadence 123 sits
+  // inside the clinical 110-125. Jasper watched both and called 0.70 REACHING.
+  // He is right and the table is not wrong: 0.41 x stature comes from adult
+  // human proportions, and this is a stylised VRoid body whose legs are long
+  // for its height, so matching the ratio overshoots what the silhouette can
+  // carry. The cost is honest and accepted: cadence 139 is above the clinical
+  // band. If you are tempted to "correct" this back toward 0.70 on the
+  // strength of the numbers, watch a side strip at 1x first — that is the
+  // gate that chose this value, and it outranks the table.
+  //
+  // Plant slip is flat across 0.62-0.74 (0.002 / -0.031 / 0.009), so this is
+  // purely a look-versus-cadence trade and not a stability one. 0.66 is the
+  // middle if the cadence ever needs pulling back toward the band.
   //
   // NOTE the gait probe's own `strideLength` and `dutyFactor` DISAGREE with
   // this and get worse as the stride grows. They are artifacts: its contact
@@ -789,7 +803,7 @@ export const GAIT = {
   // genuinely-low frames rejected on velocity in both. Its stanceSlip is
   // measured between consecutive contact frames and is far less affected;
   // that improved 25%. Fix the detector before trusting those two numbers.
-  stride: 0.70,        // peak thigh swing, radians
+  stride: 0.62,        // peak thigh swing, radians
 
   /* --- gait cycle convention -------------------------------------------
    * Everything below is expressed as a fraction of ONE STRIDE measured from

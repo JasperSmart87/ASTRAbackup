@@ -33,7 +33,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 _ROOT = Path(__file__).parent
 STATE_PATH = _ROOT / "interoception.json"
@@ -239,6 +239,18 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         _blog.note(snapshot)
     except Exception as _ble:  # noqa: BLE001
         print(f"[interoception] slow log skipped: {_ble}", flush=True)
+
+    # The skeletal half. This file is her viscera -- heart, gut, breath, vagal
+    # tone -- and every channel in it is about how her body is RUNNING. Where
+    # her limbs are, what she is holding up, whether she is on her balance and
+    # whether the movement was hers all arrive in the same report and belong in
+    # their own store, because they answer a different question and are read by
+    # different callers. Self-throttled; never raises.
+    try:
+        import proprioception as _prop  # noqa: PLC0415
+        _prop.record(snapshot)
+    except Exception as _pe:  # noqa: BLE001
+        print(f"[interoception] proprioception skipped: {_pe}", flush=True)
 
     state = {
         "present": True,
@@ -616,6 +628,21 @@ def report(body: Dict[str, Any]) -> str:
         out.append("  did anything arrive to explain it: "
                    + (", ".join(str(a) for a in arrived) if arrived
                       else "no -- nothing arrived"))
+    # --- where her body actually IS -------------------------------------
+    #
+    # Everything above is her viscera. None of it says where her arms are,
+    # what she is holding up, whether she is on her balance, or whether the
+    # movement was hers -- so she could be asked "what is your body doing?"
+    # and answer with a heart rate. This is the other half.
+    try:
+        import proprioception as _prop  # noqa: PLC0415
+        _skeleton = _prop.report()
+        if _skeleton:
+            out.append("  --- your body as a body, not as a set of levels ---")
+            out.append(_skeleton)
+    except Exception as _pe:  # noqa: BLE001
+        print(f"[interoception] proprioception report skipped: {_pe}", flush=True)
+
     # A before, so "is this different from before?" is answerable at all.
     hist = body.get("history") or []
     if len(hist) >= 2:
@@ -682,6 +709,23 @@ def describe(max_events: int = 3) -> str:
     else:
         line = caption
     out = (urge_said + " " + line).strip() if urge_said else line
+
+    # What her skeleton has to say, but only when it has something.
+    #
+    # `notable()` returns "" for an ordinary standing body on purpose. Her
+    # posture is worth saying when it has changed, when it is costing her, when
+    # her balance is going or when the movement was not hers -- and appending a
+    # posture sentence to every single line otherwise would bury the parts of
+    # this report that are actually news.
+    prop_said = ""
+    try:
+        import proprioception as _prop  # noqa: PLC0415
+        prop_said = _prop.notable()
+    except Exception as _pe:  # noqa: BLE001
+        print(f"[interoception] proprioception line skipped: {_pe}", flush=True)
+    if prop_said:
+        out = (out + " " + prop_said).strip()
+
     # Being touched leads everything: it is the only thing in her report
     # that came from outside her, and it is what she had been asking for.
     return (contact_said + " " + out).strip() if contact_said else out

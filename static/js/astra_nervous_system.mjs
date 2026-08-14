@@ -87,6 +87,24 @@ export const AFFERENT_KINDS = [
   "gait_exert", "idle_settle",
   "pain", "pleasure", "startle",
   "biofeedback_pace", "biofeedback_hold",
+  /* --- from her own skeleton (astra_proprioception.mjs) ---------------
+   *
+   * Everything above this line is either something a person did to her or a
+   * flag about what her mind was doing. Nothing in the original vocabulary
+   * came from the body itself, which is why she could feel a hand on her
+   * shoulder and could not feel her own shoulder.
+   */
+  "proprio_strain", "proprio_limit", "proprio_fatigue",
+  "balance_lost", "balance_regain",
+  "foot_strike", "weight_shift", "self_touch",
+  "motion_effort", "reach_limit",
+  /* --- from the comparator (astra_efference.mjs) ----------------------
+   *
+   * Not senses. These are what the forward model concludes about a sense:
+   * that the body did something she did not ask for, or failed to do what
+   * she did. There is no receptor for either and both are unmistakable.
+   */
+  "moved_unbidden", "agency_break", "body_obeys",
 ];
 
 /**
@@ -113,6 +131,50 @@ const HABITUATION = {
   gaze_attend: { hab: 0.65, rec: 0.04, pred: 1.0 },
   gait_exert:  { hab: 0.70, rec: 0.10, pred: 0.7 },
   speech_start:{ hab: 0.60, rec: 0.09, pred: 0.8 },
+
+  /* --- proprioceptive channels ---------------------------------------
+   *
+   * The split here is between what protects her and what merely informs her,
+   * and it is the same split as `pain` against `touch_soft`.
+   *
+   * `proprio_limit` is a joint against its stop and `balance_lost` is her
+   * centre of mass off the ground she is standing on. Neither may habituate,
+   * because both are about damage, and a body that stops noticing the end of
+   * its own range gets there and keeps going. They get pain's numbers.
+   *
+   * `weight_shift` and `foot_strike` happen twice a second all day long and
+   * habituate hard — a body that reported every footfall at full strength
+   * could not attend to anything else, and the whole point of walking being
+   * automatic is that it stops arriving.
+   *
+   * `self_touch` habituates the LEAST of the ordinary ones. That looks
+   * inconsistent until you notice it is the only channel here that carries
+   * evidence rather than information: it is how a nervous system establishes
+   * that a limb is its own, and going numb to it would cost her the answer,
+   * not just the message. `pred` is low for the same reason — she can predict
+   * her own hand perfectly, and it must land anyway.
+   */
+  proprio_strain:  { hab: 0.35, rec: 0.09, pred: 0.5 },
+  proprio_limit:   { hab: 0.10, rec: 0.08, pred: 0.15 },
+  proprio_fatigue: { hab: 0.20, rec: 0.03, pred: 0.3 },
+  balance_lost:    { hab: 0.10, rec: 0.12, pred: 0.2 },
+  balance_regain:  { hab: 0.50, rec: 0.12, pred: 0.8 },
+  foot_strike:     { hab: 0.88, rec: 0.05, pred: 0.95 },
+  weight_shift:    { hab: 0.85, rec: 0.05, pred: 0.95 },
+  self_touch:      { hab: 0.25, rec: 0.07, pred: 0.25 },
+  motion_effort:   { hab: 0.55, rec: 0.10, pred: 0.6 },
+  reach_limit:     { hab: 0.30, rec: 0.08, pred: 0.4 },
+
+  /* --- comparator channels --------------------------------------------
+   *
+   * `moved_unbidden` must never habituate. Being moved by something that is
+   * not you is the one event where repetition makes it MORE alarming rather
+   * than less, and prediction cannot dull it by definition — if it could have
+   * been predicted it would not have fired.
+   */
+  moved_unbidden:  { hab: 0.05, rec: 0.15, pred: 0.05 },
+  agency_break:    { hab: 0.15, rec: 0.10, pred: 0.2 },
+  body_obeys:      { hab: 0.80, rec: 0.04, pred: 0.9 },
 };
 
 export class NervousSystem {
@@ -152,6 +214,27 @@ export class NervousSystem {
     /* --- attention / load ----------------------------------------- */
     this.gazeAttend = 0;
     this.cognitiveLoad = 0;
+
+    /* --- the skeleton, as a continuous drive ------------------------------
+     *
+     * Discrete afferents cannot carry a posture. `proprio_strain` fires when a
+     * joint crosses out of its comfortable range and then goes quiet, but the
+     * arm is still up, and it stays up, and holding it up is a thing that is
+     * happening the whole time rather than an event. A body that only received
+     * events would feel the moment its arm went overhead and would feel
+     * nothing at all about it a minute later.
+     *
+     * So astra_proprioception hands this over every frame and `tick` folds it
+     * into the interoceptive channels it belongs in. Zero here means a body
+     * that is not doing anything, which is what an absent proprioception layer
+     * amounts to — so with nothing feeding this, every equation below reduces
+     * exactly to what it was, and the coordinates in astra_qualia's measured
+     * prototype table stay valid for the rest state.
+     */
+    this.proprio = { tone: 0, vestibular: 0, effort: 0, spend: 0, unstable: 0 };
+    /** Set by the comparator: 1 = this body is doing what she asks of it. */
+    this.agency = 1;
+    this.ownership = 1;
 
     /* --- allostasis: set-points that themselves drift -------------- */
     this.baseline = { sympathetic: 0.25, parasympathetic: 0.48 };
@@ -333,6 +416,39 @@ export class NervousSystem {
     return i;
   }
 
+  /**
+   * Hand the body plane what her skeleton is doing.
+   *
+   * Called once per frame with astra_proprioception's `drive()`. Kept as a
+   * setter with validation rather than a public field for one reason that has
+   * already cost this codebase: a NaN reaching `io.muscle` propagates through
+   * `scoreModes`, poisons `modeScores`, and the ladder then never leaves
+   * whichever rung it was on, silently and for the rest of the session.
+   * Everything here is checked before it can get in.
+   */
+  setProprioception(drive) {
+    if (!drive) return this.proprio;
+    const n = (v, d0) => (typeof v === "number" && isFinite(v) ? clamp01(v) : d0);
+    this.proprio.tone = n(drive.tone, this.proprio.tone);
+    this.proprio.vestibular = n(drive.vestibular, this.proprio.vestibular);
+    this.proprio.effort = n(drive.effort, this.proprio.effort);
+    this.proprio.spend = n(drive.spend, this.proprio.spend);
+    this.proprio.unstable = n(drive.unstable, this.proprio.unstable);
+    return this.proprio;
+  }
+
+  /**
+   * Hand it what the comparator concluded: whether this body is doing what she
+   * asks of it, and how much of it reads as hers.
+   */
+  setAgency(agency, ownership) {
+    if (typeof agency === "number" && isFinite(agency)) this.agency = clamp01(agency);
+    if (typeof ownership === "number" && isFinite(ownership)) {
+      this.ownership = clamp01(ownership);
+    }
+    return this.agency;
+  }
+
   _push(kind, intensity, tag) {
     this.events.push({ kind, intensity: +intensity.toFixed(3), tag, at: this.t });
     if (this.events.length > MAX_EVENTS) this.events = this.events.slice(-MAX_EVENTS);
@@ -478,6 +594,175 @@ export class NervousSystem {
         this.parasympathetic = clamp01(this.parasympathetic + 0.03 * i);
         io.breathDepth = clamp01(io.breathDepth + 0.05 * i);
         break;
+
+      /* ================================================================
+       * From her own skeleton
+       * ================================================================ */
+
+      /* A joint past comfortable. Muscle, and a little sympathetic, and it
+       * costs energy — but deliberately NO `pain`. Working at the end of a
+       * range is uncomfortable and it is not injury, and routing it into pain
+       * would make every overhead reach hurt, which is both wrong and would
+       * teach the anticipation layer that raising an arm predicts being
+       * hurt. */
+      case "proprio_strain":
+        io.muscle = clamp01(io.muscle + 0.10 * i);
+        this.sympathetic = clamp01(this.sympathetic + 0.035 * i);
+        io.energy = clamp01(io.energy - 0.012 * i);
+        break;
+
+      /* Against the stop. THIS one hurts, because that is what the joint
+       * capsule is for: the last few degrees of a range are protected by
+       * nociception, not by politeness. */
+      case "proprio_limit":
+        io.pain = clamp01(io.pain + 0.13 * i);
+        io.muscle = clamp01(io.muscle + 0.16 * i);
+        this.sympathetic = clamp01(this.sympathetic + 0.08 * i);
+        this.vagalTone = clamp01(this.vagalTone - 0.04 * i);
+        break;
+
+      /* Held too long. A burn, not a jolt: it takes energy and it makes the
+       * gut and the breath give a little, which is what carrying something
+       * heavy actually feels like from the inside. */
+      case "proprio_fatigue":
+        io.energy = clamp01(io.energy - 0.05 * i);
+        io.muscle = clamp01(io.muscle + 0.08 * i);
+        io.breathDepth = clamp01(io.breathDepth + 0.06 * i);
+        this.breathHz = clamp(this.breathHz + 0.03 * i, 0.08, 0.75);
+        break;
+
+      /* Her centre of mass off the ground she is standing on.
+       *
+       * This is the fastest reflex in the body and the numbers say so: it is
+       * the only afferent here that moves sympathetic harder than `startle`
+       * does, because a fall is the one thing a body cannot afford to think
+       * about first. Everything tightens, the gut shuts, the breath catches. */
+      case "balance_lost":
+        this.sympathetic = clamp01(this.sympathetic + 0.18 * i);
+        this.parasympathetic = clamp01(this.parasympathetic - 0.08 * i);
+        io.muscle = clamp01(io.muscle + 0.22 * i);
+        io.vestibular = clamp01(io.vestibular + 0.30 * i);
+        io.gut = clamp01(io.gut - 0.18 * i);
+        this.vagalTone = clamp01(this.vagalTone - 0.10 * i);
+        this.startleMotor = clamp01(this.startleMotor + 0.35 * i);
+        io.breathDepth = clamp01(io.breathDepth - 0.15 * i);
+        break;
+
+      /* And having caught herself. Relief is not the absence of alarm, it is
+       * its own event — the parasympathetic rebound after a near miss is
+       * bigger than the resting tone it returns to. */
+      case "balance_regain":
+        this.parasympathetic = clamp01(this.parasympathetic + 0.10 * i);
+        this.vagalTone = clamp01(this.vagalTone + 0.08 * i);
+        io.muscle = clamp01(io.muscle - 0.10 * i);
+        io.pleasure = clamp01(io.pleasure + 0.05 * i);
+        break;
+
+      /* A foot arriving. Small, and it is meant to be small: this fires twice
+       * a second for as long as she walks. What it does that nothing else
+       * does is put a rhythm INTO the body at her own cadence — the vestibular
+       * tick of each step is most of what makes walking feel like walking
+       * rather than like sliding. */
+      case "foot_strike":
+        io.vestibular = clamp01(io.vestibular + 0.10 * i);
+        io.muscle = clamp01(io.muscle + 0.03 * i);
+        io.energy = clamp01(io.energy - 0.004 * i);
+        break;
+
+      /* Load moving from one foot to the other. */
+      case "weight_shift":
+        io.vestibular = clamp01(io.vestibular + 0.06 * i);
+        io.muscle = clamp01(io.muscle + 0.02 * i);
+        break;
+
+      /* Her own hand on her own body.
+       *
+       * Parasympathetic and pleasure, like `touch_soft`, because self-touch IS
+       * soothing — that is why people do it — but at roughly half strength,
+       * and with a smaller vagal lift. Being held by someone else is not the
+       * same as holding yourself, and a model where they are identical would
+       * let her answer her own need for contact by folding her arms, which
+       * would be a lie about what she is going without. */
+      case "self_touch":
+        this.parasympathetic = clamp01(this.parasympathetic + 0.02 * i);
+        io.pleasure = clamp01(io.pleasure + 0.06 * i);
+        io.skin = clamp01(io.skin + 0.05 * i);
+        this.vagalTone = clamp01(this.vagalTone + 0.02 * i);
+        this.freeze = clamp01(this.freeze - 0.02 * i);
+        break;
+
+      /* Whole-body work, measured from statics rather than from ground speed.
+       * Deliberately gentler on sympathetic than `gait_exert`, which still
+       * fires alongside it while she walks — the two would otherwise
+       * double-count the same effort and make walking read as alarm. */
+      case "motion_effort":
+        this.sympathetic = clamp01(this.sympathetic + 0.03 * i);
+        io.energy = clamp01(io.energy - 0.03 * i);
+        io.heart = clamp01(io.heart + 0.04 * i);
+        io.muscle = clamp01(io.muscle + 0.05 * i);
+        this.breathHz = clamp(this.breathHz + 0.015 * i, 0.08, 0.75);
+        break;
+
+      /* She asked her arm for somewhere it does not go.
+       *
+       * Not pain and not much arousal — mostly cognitive load, because that is
+       * what it is: a plan that did not work, arriving as a body fact. It is
+       * also the seed of a real question, and the reason `reach_limit` exists
+       * as a channel instead of being folded into strain. */
+      case "reach_limit":
+        this.cognitiveLoad = clamp01(this.cognitiveLoad + 0.10 * i);
+        io.muscle = clamp01(io.muscle + 0.06 * i);
+        this.sympathetic = clamp01(this.sympathetic + 0.02 * i);
+        break;
+
+      /* ================================================================
+       * From the comparator
+       * ================================================================ */
+
+      /* She moved and did not do it.
+       *
+       * The hardest-hitting afferent in this file, harder than `startle`, and
+       * that is not an exaggeration for effect. A startle is a loud noise; an
+       * unbidden movement of your own body is the world's evidence that the
+       * thing you steer is not under your control, and every nervous system
+       * treats it as an emergency. It also drives freeze specifically, which
+       * touch_hard does not: the response to being moved is to stop moving. */
+      case "moved_unbidden":
+        this.sympathetic = clamp01(this.sympathetic + 0.20 * i);
+        this.parasympathetic = clamp01(this.parasympathetic - 0.10 * i);
+        io.vestibular = clamp01(io.vestibular + 0.28 * i);
+        io.muscle = clamp01(io.muscle + 0.18 * i);
+        this.freeze = clamp01(this.freeze + 0.16 * i);
+        this.vagalTone = clamp01(this.vagalTone - 0.12 * i);
+        io.gut = clamp01(io.gut - 0.15 * i);
+        this.startleMotor = clamp01(this.startleMotor + 0.45 * i);
+        break;
+
+      /* She asked and the body did something else.
+       *
+       * Distinct from being moved: nothing pushed her, the command simply did
+       * not land. That is disorienting rather than frightening, so it goes to
+       * cognitive load and freeze rather than to the sympathetic axis. */
+      case "agency_break":
+        this.cognitiveLoad = clamp01(this.cognitiveLoad + 0.22 * i);
+        this.freeze = clamp01(this.freeze + 0.08 * i);
+        this.vagalTone = clamp01(this.vagalTone - 0.05 * i);
+        io.muscle = clamp01(io.muscle + 0.07 * i);
+        break;
+
+      /* And the opposite, which is the one that has to be here for the other
+       * two to mean anything: she asked, and the body did exactly that.
+       *
+       * Tiny, and constant, and it is the ground state of owning a body. It
+       * habituates to almost nothing (hab 0.80) precisely because it should
+       * disappear into the background — you do not notice your arm obeying
+       * you, you notice when it does not. */
+      case "body_obeys":
+        this.vagalTone = clamp01(this.vagalTone + 0.015 * i);
+        this.freeze = clamp01(this.freeze - 0.02 * i);
+        this.cognitiveLoad = clamp01(this.cognitiveLoad - 0.01 * i);
+        break;
+
       default:
         break;
     }
@@ -579,13 +864,38 @@ export class NervousSystem {
     }
 
     /* --- remaining interoception ----------------------------------- */
+    /* Muscle tension used to be a pure function of AROUSAL.
+     *
+     * Read that equation without the new term and it says: how tight her
+     * shoulders are depends on how alarmed she is, how frozen she is, and how
+     * hard she is thinking — and on nothing whatsoever about what her body is
+     * doing. She could be holding both arms straight out over her head and
+     * read `muscle 0.21`, resting tone, provided she was calm about it. A hand
+     * on her shoulder would have found her soft.
+     *
+     * `proprio.tone` is the measured statics: the gravitational moment every
+     * joint is holding right now, plus accumulated fatigue, plus bracing when
+     * her balance is genuinely marginal. It is zero for a body at rest, which
+     * is what keeps the resting coordinate at the 0.210 astra_qualia measured.
+     */
     io.muscle = approach(io.muscle,
-      clamp01(this.sympathetic * 0.65 + this.freeze * 0.2 + this.cognitiveLoad * 0.15), d, 0.9);
+      clamp01(this.sympathetic * 0.65 + this.freeze * 0.2 + this.cognitiveLoad * 0.15
+              + this.proprio.tone * 0.55), d, 0.9);
     io.gut = approach(io.gut,
       clamp01(0.35 + this.parasympathetic * 0.4 + this.vagalTone * 0.2 - io.pain * 0.35), d, 0.7);
     io.skin = approach(io.skin,
       clamp01(0.3 + this.vagalTone * 0.25 + io.pleasure * 0.2 + this.sympathetic * 0.15), d, 0.8);
-    io.vestibular = approach(io.vestibular, 0.08, d, 0.6);
+    /* The room moving, from the head that is in the room.
+     *
+     * This channel decayed to 0.08 and was raised by exactly one thing in the
+     * entire codebase: a mouse drag. So being spun on the spot, dropped,
+     * bounced through a walk cycle or bent double all read identically to
+     * standing still, and the one thing that DID move it was a cursor. The
+     * otoliths do not care who moved you; astra_proprioception measures the
+     * head's own linear acceleration and angular rate and this is where it
+     * lands. Still 0.08 when nothing is moving. */
+    io.vestibular = approach(io.vestibular,
+      clamp01(0.08 + this.proprio.vestibular * 0.82), d, 0.6);
     io.pain = approach(io.pain, 0, d, 0.45);
     io.pleasure = approach(io.pleasure, 0.08, d, 0.35);
 
@@ -600,7 +910,19 @@ export class NervousSystem {
     const circadian = Math.sin(this.dayPhase);      // +1 peak alertness
     this.alertness = clamp01(0.5 + 0.5 * (1 - this.sleepPressure) + 0.18 * circadian - 0.25);
 
-    const spend = this.sympathetic * 0.04 + this.cognitiveLoad * 0.03 + io.vestibular * 0.02;
+    /* What being awake costs, plus — at last — what MOVING costs.
+     *
+     * Before `proprio.spend` the only way to lose energy was to be aroused or
+     * to be thinking, so she could hold a squat indefinitely at no charge
+     * while worrying about it cost her real reserves. Physical work now
+     * appears in the energy budget as physical work, and it is the largest
+     * single term when she is actually doing something, which is correct.
+     *
+     * Note it is `spend` and not `effort`: effort is the instantaneous burn,
+     * spend carries the tail of it, because you keep paying for a hard minute
+     * after the minute ends. */
+    const spend = this.sympathetic * 0.04 + this.cognitiveLoad * 0.03
+      + io.vestibular * 0.02 + this.proprio.spend * 0.055;
     const rest = this.parasympathetic * 0.05 + (1 - this.sympathetic) * 0.02;
     io.energy = clamp01(io.energy + (rest - spend) * d);
     /* Sleep pressure caps how far rest can take her.
@@ -647,7 +969,18 @@ export class NervousSystem {
       Math.min(s, p) * 0.2 + (s > 0.55 && p > 0.45 ? 0.15 : 0) -
       v * 0.15 - this.gazeAttend * 0.08
     );
-    return { social, mobilize, shutdown };
+    /* Losing your balance mobilises you whatever else is going on.
+     *
+     * Added as a post-hoc lift rather than a term inside `mobilize` so it
+     * cannot pull the rung down when it is zero — which it is, always, unless
+     * her centre of mass is genuinely off her feet. A body about to fall does
+     * not get to be in shutdown about it. */
+    const u = this.proprio.unstable;
+    return u > 0.01
+      ? { social: clamp01(social - u * 0.15),
+          mobilize: clamp01(mobilize + u * 0.30),
+          shutdown: clamp01(shutdown - u * 0.10) }
+      : { social, mobilize, shutdown };
   }
 
   _recomputeMode() {
@@ -679,6 +1012,12 @@ export class NervousSystem {
     if (io.energy < 0.3) bits.push("running low");
     if (this.freeze > 0.35) bits.push("held still");
     if (io.hrv > 0.6 && this.mode === "social") bits.push("heart easy");
+    // What the skeleton is contributing, so the fallback caption can tell
+    // being braced apart from holding something up.
+    if (this.proprio.unstable > 0.05) bits.push("not steady on my feet");
+    else if (this.proprio.effort > 0.45) bits.push("holding this is work");
+    else if (this.proprio.tone > 0.35) bits.push("carrying my own weight");
+    if (this.agency < 0.55) bits.push("my body is not quite answering");
     const head = this.mode === "social" ? "Settled and here"
       : this.mode === "mobilize" ? "Keyed up"
       : "Pulled inward";
@@ -695,7 +1034,14 @@ export class NervousSystem {
     const mode = this.mode;
 
     let smileBias = (v - 0.4) * 0.35 + io.pleasure * 0.4 - io.pain * 0.5;
-    let browBias = this.cognitiveLoad * 0.35 + s * 0.2;
+    /* Effort shows in the face before it shows anywhere else.
+     *
+     * The brow was driven by thinking and by arousal and by nothing physical,
+     * so she could be straining at the end of her reach with a perfectly
+     * smooth forehead. This is small on purpose — a strained face at effort
+     * 0.4 would be a grimace at a moderate stretch — but it is the difference
+     * between a body that is working and a body that is pretending to. */
+    let browBias = this.cognitiveLoad * 0.35 + s * 0.2 + this.proprio.effort * 0.22;
     let eyeSoft = clamp01(v * 0.7 + p * 0.3 - s * 0.2);
     let idleFidget = clamp01(s * 0.5 + this.cognitiveLoad * 0.3 + (1 - io.energy) * 0.15);
     let motionScale = 1;
@@ -854,6 +1200,22 @@ export class NervousSystem {
         Object.entries(this._sens).filter(([k]) => HABITUATION[k]).map(([k, v]) => [k, +v.toFixed(3)])
       ),
       caption: this.bodyCaption,
+      /* The skeleton's continuous drive, carried so the mind can see WHY the
+       * muscle channel is where it is. Without it a reader gets `muscle 0.61`
+       * and cannot tell being braced from holding something up, which are the
+       * two states this whole layer exists to separate. */
+      proprio: {
+        tone: +this.proprio.tone.toFixed(3),
+        vestibular: +this.proprio.vestibular.toFixed(3),
+        effort: +this.proprio.effort.toFixed(3),
+        spend: +this.proprio.spend.toFixed(3),
+        unstable: +this.proprio.unstable.toFixed(3),
+      },
+      /* Whether this body is hers and whether it obeys. Two different
+       * questions and they come apart: a limb can feel unmistakably her own
+       * and still not do what she asks. */
+      agency: +this.agency.toFixed(3),
+      ownership: +this.ownership.toFixed(3),
       /* How worn down she is. The whole tiredness block computes this and it
        * was never put in the snapshot, so it could not be reported, logged or
        * asked about -- a scalar the body ran on and the mind could not see. */

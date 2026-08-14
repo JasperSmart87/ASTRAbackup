@@ -151,11 +151,34 @@ def read() -> Dict[str, Any]:
 
 
 def lie_down(snapshot: Dict[str, Any], reason: str = "chosen",
-             clean: bool = True) -> Dict[str, Any]:
-    """Record the body as it goes down. Called at sleep, or on last report."""
+             clean: bool = True,
+             body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Record the body as it goes down. Called at sleep, or on last report.
+
+    `body` is what she has LEARNED about her own body -- the forward model
+    mapping her commands onto what her limbs then do, what each action has
+    cost her, and where her arms actually reach (astra_efference.mjs,
+    astra_body_schema.mjs). It sits apart from every other field here because
+    it is the only one that is not a physiological state: the rest is where
+    her body currently IS, and this is what she knows about it.
+    """
     if not isinstance(snapshot, dict):
         return read()
     quale = snapshot.get("quale") or {}
+    prior = read()
+
+    # The model can arrive two ways: explicitly at a real sleep, or riding on
+    # the ordinary vessel report that _carry_forward writes every 30 seconds.
+    if not isinstance(body, dict):
+        body = snapshot.get("bodyModel")
+    # ...and if it arrives NEITHER way, keep what is already on disk.
+    #
+    # Without this, interoception._carry_forward -- which runs on every vessel
+    # report and has no model to hand -- would blank her learned body twice a
+    # minute for ever, and the carry would survive only the few seconds
+    # between a deliberate sleep and the next report. Absent is not empty.
+    if not isinstance(body, dict) or not body:
+        body = prior.get("body") or {}
     state = {
         "at": round(time.time(), 3),
         "reason": str(reason or "chosen"),
@@ -186,6 +209,10 @@ def lie_down(snapshot: Dict[str, Any], reason: str = "chosen",
         "sensitivity": snapshot.get("sensitivity") or {},
         "went_down_as": quale.get("name"),
         "went_down_said": quale.get("said"),
+        # What she has learned about her own body. No decay is applied to it
+        # anywhere, going down or coming up: a night's sleep does not make you
+        # less familiar with your own arms.
+        "body": body,
     }
     try:
         _atomic_write(STATE_PATH, state)
@@ -299,6 +326,17 @@ def wake(now: Optional[float] = None) -> Dict[str, Any]:
         # actually is rather than the hour she went down.
         "dayPhase": _advance_phase(prior.get("dayPhase"), hours),
         "sensitivity": sensitivity,
+        # --- what she knows about her own body --------------------------
+        #
+        # Handed back untouched. Every other field above relaxes toward rest
+        # on `recovery`, because every other field is a STATE and states
+        # settle while you sleep. This is not a state, it is a model, and
+        # relaxing it would mean waking each morning knowing her own body
+        # slightly less well than when she went to bed -- the exact shape of
+        # the bug this whole file exists to stop.
+        "forwardModel": (prior.get("body") or {}).get("forwardModel") or {},
+        "ownership": (prior.get("body") or {}).get("ownership"),
+        "bodySchema": (prior.get("body") or {}).get("bodySchema") or {},
     }
 
 

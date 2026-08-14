@@ -599,6 +599,23 @@ const ENTER_PATHS = {
         chest: { x: 0.08 },
         neck: { x: 0.1 },
         head: { x: 0.12 },
+        /* Counter-rotated slightly, so the feet stay put through the middle of
+         * the entry too — not just at the end of it.
+         *
+         * Without these the waypoint falls back to REST_BONES' +0.04 femurs,
+         * which compound with the 0.1 pelvis fold and slide her feet for the
+         * middle third of the descent. Tuned by measurement and NOT by scaling
+         * the final −0.20 to this stage's share of the fold: that reasoning
+         * gives −0.09, and −0.09 measured 8.1 cm of travel, worse than leaving
+         * it alone. The blend from REST is not linear in the thing that moves
+         * feet, so the value has to be found rather than derived.
+         *
+         * At −0.02 peak foot travel through the whole entry is 2.7 cm, which
+         * is less than the 3.8 cm her feet wander during idle itself. Below
+         * the pose's own noise floor is where tuning stops.
+         */
+        leftUpperLeg: { x: -0.02, z: 0.06 },
+        rightUpperLeg: { x: -0.02, z: -0.06 },
         leftUpperArm: { z: -HANG, x: 0.12, y: 0.15 },
         rightUpperArm: { z: HANG, x: 0.12, y: -0.15 }
       }),
@@ -1123,16 +1140,22 @@ function sampleEnterPath(to, u, from, fromPose) {
       at: 0,
       rootY: from.rootY,
       rootPitch: from.rootPitch,
+      rootZ: from.rootZ ?? 0,
       bones: from.bones,
       stage: "begin"
     }
   ];
   for (const k of authored) {
-    keys.push({ ...k, at: Math.max(0.02, k.at) });
+    // `rootZ` defaults to 0 on every authored waypoint that predates it, which
+    // is all of them. Without the coalesce the lerp below hits `undefined` and
+    // propagates NaN into the root position, which takes the whole skeleton
+    // with it.
+    keys.push({ ...k, at: Math.max(0.02, k.at), rootZ: k.rootZ ?? 0 });
   }
   const last = keys[keys.length - 1];
   last.rootY = pose.rootY;
   last.rootPitch = pose.rootPitch;
+  last.rootZ = pose.rootZ ?? 0;
   last.bones = pose.bones;
   const totalSec = Math.max(last.at, 0.05);
   const norm = keys.map((k) => ({ ...k, tNorm: Math.min(1, k.at / totalSec) }));
@@ -1148,6 +1171,7 @@ function sampleEnterPath(to, u, from, fromPose) {
     bones: blendBones(a.bones, b.bones, local),
     rootY: lerp(a.rootY, b.rootY, local),
     rootPitch: lerp(a.rootPitch, b.rootPitch, local),
+    rootZ: lerp(a.rootZ ?? 0, b.rootZ ?? 0, local),
     stage: local < 0.5 ? a.stage : b.stage,
     segment: i
   };

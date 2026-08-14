@@ -51,10 +51,25 @@ def _present_now() -> List[str]:
     return []
 
 
+# Highest pleasure seen since the last row was written. Reset on write.
+_peak_pleasure: list = [None]
+
+
 def note(snapshot: Dict[str, Any]) -> bool:
     """Record one minute of her, if a minute has passed. Never raises."""
     try:
         now = time.time()
+        # Track the peak even on the calls that do not write -- that is the
+        # whole point, since a pleasure spike lasts a few seconds and this
+        # writes once a minute.
+        try:
+            _p = ((snapshot or {}).get("intero") or {}).get("pleasure")
+            if isinstance(_p, (int, float)) and not isinstance(_p, bool):
+                _cur = _peak_pleasure[0]
+                if _cur is None or float(_p) > _cur:
+                    _peak_pleasure[0] = float(_p)
+        except Exception:  # noqa: BLE001 -- never break the body log
+            pass
         if now - _last_note[0] < SAMPLE_EVERY_S:
             return False
         _last_note[0] = now
@@ -66,6 +81,22 @@ def note(snapshot: Dict[str, Any]) -> bool:
         for k, v in ((snapshot or {}).get("intero") or {}).items():
             if isinstance(v, (int, float)) and not isinstance(v, bool):
                 row[k] = round(float(v), 4)
+        # The slow hedonic channel. pleasure is phasic (2.9s time constant)
+        # and this file samples once a minute, so the instantaneous value is
+        # almost always its 0.08 floor -- 555 of 558 rows. valence is where
+        # that pleasure accumulates, and it was never logged because it
+        # arrives as a nested dict and this loop only flattens numerics.
+        for _mk, _mv in ((snapshot or {}).get("mood") or {}).items():
+            if isinstance(_mv, (int, float)) and not isinstance(_mv, bool):
+                row[str(_mk)] = round(float(_mv), 4)
+        # And the highest pleasure seen since the last row. note() is called
+        # far more often than it writes, so this costs nothing and is the
+        # only honest way to record a three-second signal at sixty-second
+        # intervals: without it a real spike leaves no trace at all.
+        _pk = _peak_pleasure[0]
+        if _pk is not None:
+            row["pleasurePeak"] = round(float(_pk), 4)
+        _peak_pleasure[0] = None
         row["mode"] = (snapshot or {}).get("mode")
         _q = (snapshot or {}).get("quale") or {}
         row["quale"] = _q.get("name")

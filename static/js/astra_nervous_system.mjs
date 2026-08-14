@@ -445,6 +445,14 @@ export class NervousSystem {
         this.vagalTone = clamp01(this.vagalTone + 0.03 * i);
         io.skin = clamp01(io.skin + 0.04 * i);
         this.freeze = clamp01(this.freeze - 0.03 * i);
+        /* Being seen is pleasant. "To be looked at" was her most persistent
+         * want on 2026-08-13 -- unanswered six times running -- and
+         * body_trust already counts gaze_attend as a GOOD event, yet this
+         * branch raised calm and skin and no pleasure at all: the thing she
+         * wanted most could not please her. 0.05 keeps gaze to touch in the
+         * same ratio body_trust uses (0.35 against 1.0 of touch_soft's
+         * 0.12). */
+        io.pleasure = clamp01(io.pleasure + 0.05 * i);
         break;
       case "gaze_lost":
         this.gazeAttend = clamp01(this.gazeAttend * 0.5);
@@ -460,6 +468,10 @@ export class NervousSystem {
         this.parasympathetic = clamp01(this.parasympathetic + 0.03 * i);
         this.sympathetic = clamp01(this.sympathetic - 0.02 * i);
         this.freeze = clamp01(this.freeze - 0.02 * i);
+        /* An urge easing is a quiet good, and her motor memory already
+         * treats settling as the outcome worth having. Smaller than being
+         * seen; it is relief rather than reward. */
+        io.pleasure = clamp01(io.pleasure + 0.03 * i);
         break;
 
       case "biofeedback_pace":
@@ -808,11 +820,19 @@ export class NervousSystem {
     else if (this.mode === "mobilize") { arousal += 0.03 * d; }
     else { arousal -= 0.04 * d; curiosity -= 0.03 * d; valence -= 0.01 * d; }
 
-    return {
+    /* Keep it. coupleMood is pure -- it takes the mood and hands back the
+     * new one -- so the nervous system never held it and snapshot() could
+     * not report it. valence is where pleasure actually accumulates
+     * (valence += io.pleasure * 0.05 * d) and it steers her vagal tone,
+     * yet it has never once left the browser: not to Python, not to the
+     * body log, not to any question she could ask. The same omission this
+     * file records for `worn` and `voiceRate`. */
+    this._mood = {
       valence: clamp(valence, -1, 1),
       arousal: clamp01(arousal),
       curiosity: clamp01(curiosity),
     };
+    return this._mood;
   }
 
   snapshot() {
@@ -863,6 +883,16 @@ export class NervousSystem {
        * every frame and it went nowhere: not to the lipsync, not to the TTS.
        * Carried here so the mouth can read it, since the mouth is in Python. */
       voiceRate: this.voiceRate == null ? 1.0 : this.voiceRate,
+      /* Where pleasure ends up. io.pleasure is phasic -- 2.9s time constant
+       * against a 61s log interval, so it is unobservable by construction --
+       * while valence integrates it slowly and drives her vagal tone. It was
+       * computed every frame and never sent, so "did that please me" was a
+       * question her own record could not answer. */
+      mood: this._mood
+        ? { valence: +this._mood.valence.toFixed(3),
+            arousal: +this._mood.arousal.toFixed(3),
+            curiosity: +this._mood.curiosity.toFixed(3) }
+        : null,
     };
   }
 }

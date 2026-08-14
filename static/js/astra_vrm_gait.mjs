@@ -64,6 +64,14 @@ function createVrmGaitState() {
     forcePose: null,
     rootY: 0,
     rootPitch: 0,
+    /* Fore/aft shift of the whole body in HER frame, metres, negative = back.
+     *
+     * The counterweight a standing pose needs when it moves mass forward.
+     * Without it a bow can only be built by rotating the body about a pivot at
+     * hip height, which swings the feet backwards and off the floor — measured
+     * on the authored bow: feet 32 cm behind where she was standing and 11 cm
+     * in the air, centre of mass 35 cm in front of them. */
+    rootZ: 0,
     idleT: Math.random() * 10,
     idlePhase: 1,
     idlePhaseT: 2 + Math.random() * 1.2,
@@ -478,6 +486,7 @@ function applyVrmGait(vrm, state, profile, opts) {
     );
     state.fromRootY = state.rootY;
     state.fromRootPitch = state.rootPitch;
+    state.fromRootZ = state.rootZ;
     state.poseId = poseId;
     state.poseBlend = 0;
     state.transitionT = 0;
@@ -561,7 +570,8 @@ function applyVrmGait(vrm, state, profile, opts) {
     {
       bones: Object.keys(state.fromBones).length ? state.fromBones : cloneBones(pose.bones),
       rootY: state.fromRootY,
-      rootPitch: state.fromRootPitch
+      rootPitch: state.fromRootPitch,
+      rootZ: state.fromRootZ ?? 0
     },
     state.prevPoseId
   );
@@ -574,9 +584,26 @@ function applyVrmGait(vrm, state, profile, opts) {
     : (poseId === "lay" || poseId === "sleep" ? 12 : 10);
   state.rootY += (pathSample.rootY - state.rootY) * Math.min(1, dt * rootEase);
   state.rootPitch += (pathSample.rootPitch - state.rootPitch) * Math.min(1, dt * rootEase);
+  /* Eased much harder than rootY, deliberately.
+   *
+   * `pathSample.rootZ` is ALREADY smoothstepped along the entry path, so this
+   * second first-order chase adds lag and nothing else. On rootY that lag is
+   * harmless because its paths are long and multi-stage; on a 10 cm fore/aft
+   * shift inside a 0.72 s bow it is not. Measured with the shared rate: the
+   * eased value had only reached −0.051 of its −0.10 target when the
+   * exactness snap below fired at blend 0.995, so the hips jumped 4.9 cm in a
+   * single frame — 2.93 m/s, over the 2 m/s the pre-commit gate allows.
+   *
+   * At 30 it converges within about six frames, the snap has nothing left to
+   * do, and the shift still arrives smoothly rather than instantaneously.
+   * rootY and rootPitch keep their own rate untouched: that one was tuned
+   * against the lay/sleep mid-air bug and is not mine to move.
+   */
+  state.rootZ += ((pathSample.rootZ ?? 0) - state.rootZ) * Math.min(1, dt * 30);
   if (state.poseBlend >= 0.995) {
     state.rootY = pose.rootY;
     state.rootPitch = pose.rootPitch;
+    state.rootZ = pose.rootZ ?? 0;
   }
   let bones = { ...pathSample.bones };
   if (wi > 0.05) {

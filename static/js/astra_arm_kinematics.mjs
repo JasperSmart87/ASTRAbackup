@@ -30,6 +30,49 @@ const _vCur = new THREE.Vector3();
 const _vDes = new THREE.Vector3();
 const _vChin = new THREE.Vector3();
 const _vPole = new THREE.Vector3();
+const _vReach = new THREE.Vector3();
+
+/* ------------------------------------------------------------------ *
+ * Reach outcomes
+ * ------------------------------------------------------------------ *
+ *
+ * Whether her arm got where it was sent is a fact about her body, and until
+ * now it was computed and thrown away inside the same call. `twoBoneIK` clamps
+ * an unreachable target to the chain's own maximum and returns `true` either
+ * way, so a reach that fell 12 cm short and a reach that landed were
+ * indistinguishable to every caller.
+ *
+ * That fact is what a body schema is built out of: the analytic answer ("the
+ * arm is 0.55 m long, so anything inside 0.55 m is reachable") is wrong in
+ * every direction that matters, because the shoulder cannot get behind her,
+ * the elbow will not hyperextend, and whatever pose she is in has already
+ * decided where the shoulder is.
+ *
+ * A single observer rather than a return-value change, so no existing caller
+ * has to know this exists. Module-global because there is one avatar; a second
+ * one would need this on the rig instead, and that is the only thing that
+ * would have to change.
+ */
+let _reachObserver = null;
+
+/** @param {?function(string, THREE.Vector3, THREE.Vector3, object):void} fn */
+export function setReachObserver(fn) {
+  _reachObserver = typeof fn === "function" ? fn : null;
+  return _reachObserver;
+}
+
+/** twoBoneIK, plus telling anyone who asked how it went. */
+function _observedIK(rig, side, arm, forearm, hand, target, pole, weight) {
+  const ok = twoBoneIK(arm, forearm, hand, target, pole, weight);
+  if (_reachObserver && ok) {
+    try {
+      hand.updateWorldMatrix(true, false);
+      hand.getWorldPosition(_vReach);
+      _reachObserver(side, target, _vReach, rig);
+    } catch (_) { /* an observer must never be able to break a solve */ }
+  }
+  return ok;
+}
 const _qRoot = new THREE.Quaternion();
 const _qAim = new THREE.Quaternion();
 const _qTmp = new THREE.Quaternion();
@@ -1007,7 +1050,7 @@ export function aimHandToCharOffset(rig, side, targetOff, poleOff, weight = 1) {
   _vDes.applyQuaternion(_qRoot);
   _vPole.add(_vDes);
 
-  return twoBoneIK(arm, forearm, hand, _vChin, _vPole, weight);
+  return _observedIK(rig, side, arm, forearm, hand, _vChin, _vPole, weight);
 }
 
 /**
@@ -1054,7 +1097,7 @@ export function aimHandToChin(rig, side, weight = 1) {
     _vPole.z += 0.2;
   }
 
-  return twoBoneIK(arm, forearm, hand, _vChin, _vPole, weight);
+  return _observedIK(rig, side, arm, forearm, hand, _vChin, _vPole, weight);
 }
 
 /**

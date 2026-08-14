@@ -56,12 +56,16 @@ import { createFootstepState } from "/static/js/astra_footstep_gait.mjs";
 import { POSES, poseFromAction } from "/static/js/astra_vrm_poses.mjs";
 import { AstraFace } from "/static/js/astra_face.mjs";
 import { Rig, poseWalk, strideLength, bodyOffset } from "/static/js/astra_rig.mjs";
+import { setReachObserver } from "/static/js/astra_arm_kinematics.mjs";
 import { MixamoLocoLayer } from "/static/js/astra_mixamo_loco.mjs";
 import { applyFootIK, createFootPlant, stanceWeights, twoBoneIK } from "/static/js/astra_ik.mjs";
 import { GAIT, cycleFraction, stanceProgress } from "/static/js/astra_rig.mjs";
 import { RestlessSleep } from "/static/js/astra_sleep.mjs";
 import { createL2State, stepL2, applyL2Body, applyL2Head } from "/static/js/astra_anim_l2.mjs";
 import { NervousSystem } from "/static/js/astra_nervous_system.mjs";
+import { Proprioception } from "/static/js/astra_proprioception.mjs";
+import { Efference } from "/static/js/astra_efference.mjs";
+import { BodySchema } from "/static/js/astra_body_schema.mjs";
 import { applyHairStrandProfiles } from "/static/js/astra_hair_strands.mjs";
 
 const TAU = Math.PI * 2;
@@ -296,6 +300,62 @@ export class VrmDriver {
     this.ns = new NervousSystem({ carry: opts.carry });
     this.nsEnabled = true;
     this.eff = this.ns.efferent();
+
+    /**
+     * The skeleton, as something she can feel.
+     *
+     * Built here rather than lazily because it captures the ankles' neutral
+     * angle on its first measured frame, and the only frame where that is
+     * meaningful is one where nothing has posed her yet.
+     */
+    this.proprio = new Proprioception({
+      root: this.root, bones: this.bones, rig: this.rig,
+    });
+    /* Learn her neutral NOW, while she is still in the bind pose.
+     *
+     * This has to happen before anything poses her and there is exactly one
+     * moment that is true: here, in the constructor, on the same unposed
+     * skeleton the Rig just captured its own rest from. One frame later the
+     * pose library owns the body and the bind pose is gone for the session.
+     */
+    this.proprio.calibrate();
+    /**
+     * The comparator, and the model of her own body that it learns.
+     *
+     * `carry.forwardModel` is that model coming back up out of sleep. Without
+     * it she would wake every morning not knowing what her own commands do,
+     * spend the first minute at agency near zero, and — worse — the alien
+     * detector would stay uncalibrated through exactly the period when she is
+     * moving most. What a body has learned about itself is the clearest case
+     * in this whole stack of something that must survive a restart.
+     */
+    this.efference = new Efference({
+      model: opts.carry ? opts.carry.forwardModel : null,
+      ownership: opts.carry ? opts.carry.ownership : undefined,
+    });
+    /** What she has learned each action costs her, and where her arms go. */
+    this.schema = new BodySchema({
+      model: opts.carry ? opts.carry.bodySchema : null,
+    });
+    this.proprioEnabled = true;
+    /** The pose the schema is currently timing, so begin/end stay paired. */
+    this._schemaPose = null;
+    this._armSpanDone = false;
+    this._legOverrun = { left: 0, right: 0 };
+    this._reachScratch = new THREE.Vector3();
+    this._reachLocal = new THREE.Vector3();
+    this._reachQ = new THREE.Quaternion();
+
+    /* Every arm reach reports whether it landed.
+     *
+     * This is the only honest source for what her arms can actually do.
+     * `twoBoneIK` clamps an unreachable target to the chain's maximum and
+     * returns success either way, so without this a reach that fell 12 cm
+     * short was indistinguishable from one that landed — and the workspace
+     * she learns is built entirely out of that difference.
+     */
+    setReachObserver((side, targetWorld, handWorld, r) =>
+      this._onReach(side, targetWorld, handWorld, r));
     this._wasSpeaking = false;
     this._wasWalking = false;
     this._exertT = 0;
@@ -528,6 +588,48 @@ export class VrmDriver {
     // settles her. Then one tick, and the efferent is read once and reused
     // for the whole frame so every consumer sees the same body.
     if (this.nsEnabled) {
+      /* --- what her own body sent up, one frame late --------------------
+       *
+       * Measured at the END of the previous frame, delivered at the start of
+       * this one. That is not a scheduling compromise, it is roughly the real
+       * conduction delay from an ankle to the brainstem (~20 ms, and one frame
+       * at 60 Hz is 17), and having the sense arrive AFTER the movement is
+       * what makes a comparator possible at all. Deliver it in the same frame
+       * and there is no order to compare.
+       *
+       * Each one passes through `attenuate` first. A sensation she caused
+       * herself lands softer than the same sensation caused by someone else —
+       * which is why you cannot tickle yourself, and, much more importantly
+       * here, why a hand landing on her while she is walking is not buried
+       * under the noise of her own footfalls.
+       */
+      if (this.proprioEnabled) {
+        const own = this.proprio.drain();
+        for (let i = 0; i < own.length; i++) {
+          const a = own[i];
+          this.ns.ingest(a.kind, this.efference.attenuate(a.kind, a.intensity), a.tag);
+        }
+        // The comparator's own conclusions. Not attenuated: "something moved
+        // me" is by definition the thing no efference copy predicted, and
+        // running it through a self-attenuator would be incoherent.
+        const said = this.efference.drain();
+        for (let i = 0; i < said.length; i++) {
+          this.ns.ingest(said[i].kind, said[i].intensity, said[i].tag);
+        }
+        // The continuous half: posture, work and head motion, which no event
+        // can carry because they are conditions rather than occurrences.
+        this.ns.setProprioception(this.proprio.drive());
+        /* The DROP, not the level.
+         *
+         * `ns.agency` is read as "is this body answering me", and the raw
+         * figure never approaches 1 — measured normal is about 0.21 — so
+         * handing it over directly would leave her caption permanently
+         * reading "my body is not quite answering". `1 - agencyDrop` is the
+         * comparative reading: 1 when she is as in control as she usually is,
+         * falling only when something has actually changed. */
+        this.ns.setAgency(1 - this.efference.agencyDrop, this.efference.ownership);
+      }
+
       const speaking = this.face ? this.face.speaking > 0.15 : false;
       if (speaking !== this._wasSpeaking) {
         this.ns.ingest(speaking ? "speech_start" : "speech_end", 0.6);
@@ -657,6 +759,221 @@ export class VrmDriver {
     // Head/neck LAST: AstraFace owns those bones and runs after everything, so
     // a nod applied before this line is overwritten and reads as no gesture.
     if (this.l2Enabled) applyL2Head(this.rig, this.l2);
+
+    /* ================================================================
+     * Feeling the body she just finished moving
+     * ================================================================
+     *
+     * The very last thing in the frame, and it has to be. Everything above
+     * this line WRITES to the skeleton — the pose path, the walk, the foot IK,
+     * the guards, AstraFace, the L2 head pass. Measuring any earlier reads an
+     * intention rather than a body, and the whole distinction this layer
+     * exists to draw is between what she asked for and what actually happened.
+     *
+     * Order within the block matters too:
+     *   1. efference copies  — what she commanded, at full current values
+     *   2. measure           — what her body did about it
+     *   3. compare           — the two against each other
+     *   4. the action ledger — what this cost, folded into what she knows
+     *
+     * The afferents this produces are NOT delivered here. They are drained at
+     * the top of the next frame, which is the conduction delay and is what
+     * lets step 3 have two different things to compare.
+     */
+    if (this.proprioEnabled) {
+      const ef = this.efference;
+
+      /* Every command that moved this body this frame.
+       *
+       * The two oscillators go out as quadrature pairs. A constant "walking"
+       * flag cannot predict a knee that swings at 3 rad/s and averages zero
+       * over a cycle, so without the pair her own legs arrive as unexplained
+       * movement on every step — and `moved_unbidden` is the hardest-hitting
+       * afferent in the nervous system. She would be frightened by her own
+       * walk. See the quadrature note in astra_efference.mjs.
+       */
+      /* The gait phase comes from the FRAME, not from `this.gait`.
+       *
+       * `this.gait` is the pose library's state, and its `phase` field is not
+       * advanced at all while the locomotion path owns the body — measured
+       * over 40 frames of walking it read exactly 0 on every one of them,
+       * while the frame's phase swept the full 2*pi.
+       *
+       * The consequence was not subtle and not local. `cos(0)` is 1 and
+       * `sin(0)` is 0, so the quadrature pair that exists specifically to make
+       * her walk predictable was issuing a CONSTANT and a zero. The forward
+       * model then could not account for a single degree of leg swing: agency
+       * measured 0.012 after thirty-six seconds of walking, and
+       * `moved_unbidden` — the hardest-hitting afferent in the nervous system,
+       * the one that means something is moving you — fired 41 times on her own
+       * legs. She was being frightened by her own walk.
+       *
+       * Already in radians, so no conversion.
+       */
+      const gaitPhase = F.phase || 0;
+      const walkDrive = clamp(F.blend || 0, 0, 1);
+      if (walkDrive > 0.01) {
+        // Steady: that she is travelling at all, which is what carries her
+        // centre of mass forward and does not oscillate.
+        ef.issue("locomote", walkDrive);
+        // First harmonic, for the hip and the arm swing.
+        ef.issue("gait", Math.cos(gaitPhase) * walkDrive);
+        ef.issue("gaitQ", Math.sin(gaitPhase) * walkDrive);
+        // Second, for the knee, which flexes twice per cycle.
+        ef.issue("gait2", Math.cos(2 * gaitPhase) * walkDrive);
+        ef.issue("gait2Q", Math.sin(2 * gaitPhase) * walkDrive);
+      }
+      // Holding a pose is still commanding it — muscles do not stop because a
+      // blend finished — but blending toward one commands harder.
+      if (this.bodyMode === "pose") {
+        const blending = 1 - clamp(
+          this.gait.poseBlend == null ? 1 : this.gait.poseBlend, 0, 1);
+        ef.issue("pose", Math.max(this.forcePose ? 0.18 : 0.05, blending));
+        ef.issue("idle", 0.12);
+      }
+      if (this._turnLead) ef.issue("turn", clamp(this._turnLead, -1, 1));
+      if (look) {
+        ef.issue("look", clamp(
+          (Math.abs(look.yaw || 0) + Math.abs(look.pitch || 0)) * 1.2, 0, 1));
+      }
+      const bp = this.ns.breathPhase || 0;
+      const bd = this.ns.intero ? this.ns.intero.breathDepth : 0.5;
+      ef.issue("breath", Math.cos(bp) * bd);
+      ef.issue("breathQ", Math.sin(bp) * bd);
+      if (this.l2Enabled && this.l2 && this.l2.active) {
+        ef.issue("gesture", clamp(this.l2.weight != null ? this.l2.weight : 0.6, 0, 1));
+      }
+      if (this.gait.poseId === "sleep") ef.issue("sleep", 0.35);
+      if (risingFromGround) ef.issue("getup", 0.9);
+
+      /* A leg that had to let go of the ground it was standing on.
+       *
+       * `plant.reachReleased` counts the frames where the hip walked past its
+       * own plant far enough that the leg physically could not stay there
+       * (astra_ik.mjs, IK_TUNING.reachRelease). It exists to make that
+       * measurable and nothing ever read it. It is the leg's exact equivalent
+       * of an arm reach falling short — she asked her body to be in two places
+       * and it could only be in one — so it goes to the same channel. */
+      for (const side of ["left", "right"]) {
+        const plant = side === "left" ? this.footPlantL : this.footPlantR;
+        const n = (plant && plant.reachReleased) || 0;
+        if (n > this._legOverrun[side]) {
+          this._legOverrun[side] = n;
+          /* Only a leg genuinely stretched PAST full extension counts.
+           *
+           * `reachRelease` is 0.98 of leg length, deliberately set just above
+           * an honest step, so a release at 0.99 is ordinary walking letting
+           * go of a plant at the end of stance — measured 26 of them across
+           * 36 seconds, about one a step. Reporting those as "I reached for
+           * something and could not get there" would make normal walking a
+           * continuous small failure. Past 1.02 the leg is actually
+           * over-extended and something has gone wrong.
+           */
+          const over = plant.overrun || 1;
+          if (over > 1.02) {
+            this.proprio.noteReachMiss(clamp((over - 1.02) * 4, 0.12, 1));
+          }
+        }
+      }
+
+      this.proprio.measure(clamped, {
+        footPlantL: this.footPlantL,
+        footPlantR: this.footPlantR,
+        bodyMode: this.bodyMode,
+        grounded: this.grounded,
+        floorY: 0,
+      });
+      ef.step(clamped, this.proprio, { yaw: F.yaw });
+      this.schema.observe(clamped, this.proprio, ef);
+      this._trackSchemaPose();
+      this._noteArmSpan();
+    }
+  }
+
+  /**
+   * Keep the action ledger's begin/end paired with what her body is doing.
+   *
+   * `setPose` is not enough on its own. A pose can end because the vessel
+   * cleared it, because mood picked something else, because she started
+   * walking, or because a queued chain moved on — and an unclosed `begin`
+   * would attribute the cost of everything after it to whichever gesture
+   * happened to be last. Watching the pose the gait ACTUALLY has is the one
+   * place that sees all of those.
+   */
+  _trackSchemaPose() {
+    const now = this.bodyMode === "walk"
+      ? (this.forcePose === "stroll" ? "stroll" : "walk")
+      : (this.gait.poseId || null);
+    if (now === this._schemaPose) return;
+    if (this._schemaPose) {
+      // Completed means it ran to its own end rather than being cut off. A
+      // pose that is still blending in when the next one arrives did not
+      // finish, and that is exactly what `failed` is counting.
+      const settled = (this.gait.poseBlend == null ? 1 : this.gait.poseBlend) > 0.9;
+      this.schema.end(settled);
+    }
+    this._schemaPose = now;
+    if (now) this.schema.begin(now, this.proprio, null);
+  }
+
+  /**
+   * An arm was sent somewhere. Did it get there?
+   *
+   * Two consumers, and they want different things from the same event. The
+   * body schema wants the target in SHOULDER-LOCAL character space, because a
+   * workspace has to be relative to the joint it hangs off — the same world
+   * point is an easy reach or an impossible one depending on where she is
+   * standing and which way she is facing. Proprioception wants the miss as a
+   * felt magnitude, because "I could not get there" is a sensation.
+   *
+   * 4 cm is the threshold for a miss. Below that is solver residue and the
+   * width of a hand; above it, the hand is visibly not where it was sent.
+   */
+  _onReach(side, targetWorld, handWorld, r) {
+    if (!this.proprioEnabled || !targetWorld || !handWorld) return;
+    const miss = handWorld.distanceTo(targetWorld);
+    const hit = miss < 0.04;
+
+    const shoulder = this.bones[side + "Arm"];
+    if (shoulder) {
+      shoulder.getWorldPosition(this._reachScratch);
+      this._reachLocal.subVectors(targetWorld, this._reachScratch);
+      // Out of the room's frame and into hers, so a reach forward is the same
+      // bin whichever way she happens to be facing.
+      this.root.getWorldQuaternion(this._reachQ);
+      this._reachLocal.applyQuaternion(this._reachQ.invert());
+      // Mirror the left arm onto the right's coordinates so both arms fill the
+      // same grid shape and neither has to learn the other's half of space.
+      if (side === "left") this._reachLocal.x = -this._reachLocal.x;
+      this.schema.noteReach(side, this._reachLocal, hit);
+    }
+    if (!hit) {
+      // Normalised against 0.25 m, which is a reach that missed by an
+      // arm's-length-and-a-half of a hand — unmistakably short rather than
+      // marginal.
+      this.proprio.noteReachMiss(Math.min(1, (miss - 0.04) / 0.25));
+    }
+  }
+
+  /**
+   * Her own arm length, measured rather than assumed.
+   *
+   * The reachability grid bins distance against this, so a wrong value makes
+   * every bin mean something other than what it says. Rigid segments, so one
+   * good frame is enough and it is only taken while she is not being solved
+   * toward a target that could be stretching the chain.
+   */
+  _noteArmSpan() {
+    if (this._armSpanDone) return;
+    const P = this.proprio.P;
+    if (!this.proprio.have.rightArm || !this.proprio.have.rightForeArm
+        || !this.proprio.have.rightHand) { this._armSpanDone = true; return; }
+    const span = P.rightArm.distanceTo(P.rightForeArm)
+      + P.rightForeArm.distanceTo(P.rightHand);
+    if (span > 0.2 && span < 1.2) {
+      this.schema.noteArmSpan(span);
+      this._armSpanDone = true;
+    }
   }
 
   /**
@@ -751,15 +1068,31 @@ export class VrmDriver {
     // Easing the root between the two therefore does not smooth anything, it
     // drags the hips 0.77 m into the air and back down over half a second.
     // Measured hip jump at handover with smoothing on: 0.943 -> 1.713.
+    /* Give back the pose's root offsets rather than dropping them.
+     *
+     * Walk mode builds the root from locomotion plus the gait bob and knows
+     * nothing about `rootY` / `rootZ`, so every offset the departing pose was
+     * holding vanished in a single frame. Measured: slump (rootY -0.04) popped
+     * the hips at 2.0 m/s leaving for a walk, and bow (rootZ -0.10) at 5.0.
+     * Same decay as the Mixamo standing path, for the same reason — the offset
+     * is a posture, and a posture should be given up over a few frames rather
+     * than deleted between two.
+     */
+    const rk = Math.min(1, dt * 8);
+    this.gait.rootY = (this.gait.rootY || 0) * (1 - rk);
+    this.gait.rootZ = (this.gait.rootZ || 0) * (1 - rk);
+    const wrz = this.gait.rootZ;
     this.root.position.set(
-      ctx.loco.pos.x + Math.cos(F.yaw) * off.x,
+      ctx.loco.pos.x + Math.cos(F.yaw) * off.x + Math.sin(F.yaw) * wrz,
       // Clamped at -0.02 this silently capped the vertical COM excursion at
       // 2 cm no matter what GAIT.bobAmp said -- raising the constant from
       // 0.026 to 0.040 changed the measurement by exactly nothing. The rail
       // exists to stop a degenerate offset sinking her through the floor, so
-      // it belongs well below any legitimate bob.
-      Math.max(-0.14, off.y - GAIT.walkCrouch * F.blend),
-      ctx.loco.pos.z - Math.sin(F.yaw) * off.x
+      // it belongs well below any legitimate bob. The decaying pose offset is
+      // added OUTSIDE it: the rail bounds the gait, not a posture being
+      // handed back.
+      Math.max(-0.14, off.y - GAIT.walkCrouch * F.blend) + this.gait.rootY,
+      ctx.loco.pos.z - Math.sin(F.yaw) * off.x + Math.cos(F.yaw) * wrz
     );
     this.root.rotation.set(0, F.yaw, 0);
     this.root.updateMatrixWorld(true);
@@ -801,16 +1134,15 @@ export class VrmDriver {
         skipSecondary: true,
       });
     } else {
-      // Mixamo wrote normalised bones — push to raw for floor/IK consumers.
-      try {
-        if (this.vrm.humanoid) {
-          this.vrm.humanoid.autoUpdateHumanBones = true;
-          // one explicit sync if available
-          if (typeof this.vrm.humanoid.update === "function") {
-            this.vrm.humanoid.update();
-          }
-        }
-      } catch (_) { /* */ }
+      /* Mixamo wrote normalised bones — push to raw for floor/IK consumers.
+       *
+       * This used to be an inlined copy of `_overlayMixamoHumanoid`, and the
+       * duplication is exactly why the walk start dropped her to the floor for
+       * fifteen frames: the fix went into the method, the walk path had its
+       * own copy, and nothing changed. One implementation, so the hips
+       * convention is restored here too.
+       */
+      this._overlayMixamoHumanoid();
       // Light look on top of clip
       if (look && (look.yaw || look.pitch)) {
         try {
@@ -972,15 +1304,95 @@ export class VrmDriver {
       // twoBoneIK clamps the target to the chain's own reach internally.
       twoBoneIK(hip, knee, ankle, _guardTarget, _guardPole, 1);
     }
+
+    /* --- and the ARMS, by the same argument ---------------------------
+     *
+     * The legs above have had a floor guard since the walk was built, because
+     * a foot through the boards is obvious. A hand through the boards is just
+     * as wrong and had nothing watching it: measured on `sleep`, her left hand
+     * sat 15 to 19 cm under the floor, permanently.
+     *
+     * `sleep` is also why this cannot be fixed by authoring the pose better,
+     * which was the first thing I tried and it was wasted work. RestlessSleep
+     * REPLACES the arm bones after applyVrmGait has run, cycling every 18-55 s
+     * between whole postures it picks with Math.random(). The same pose
+     * measured a minimum hand height of 0.061, 0.006, 0.006 and 0.003 on four
+     * identical runs. Nothing written in POSES.sleep survives that, and no
+     * constant can be safe against a posture generator that has not run yet.
+     *
+     * The ground clamp cannot cover it either: for floor poses it deliberately
+     * checks FEET ONLY, because treating a low hip or knee as an offender
+     * levitates a correct sit. That exclusion is right, and it is exactly why
+     * the hand needed its own guard.
+     *
+     * Same shape as the leg solve: put the hand back at floor level in place,
+     * bending the elbow, without touching the root. A limb that has nowhere
+     * lower to go bends -- it does not push the whole body upward.
+     */
+    for (const side of ["left", "right"]) {
+      const shoulder = this.bones[side + "Arm"];
+      const elbow = this.bones[side + "ForeArm"];
+      const hand = this.bones[side + "Hand"];
+      if (!shoulder || !elbow || !hand) continue;
+      hand.getWorldPosition(this._gA);
+      const under = floorY - this._gA.y;
+      if (under <= 0.002) continue;
+      _guardTarget.set(this._gA.x, floorY, this._gA.z);
+      shoulder.getWorldPosition(this._gB);
+      /* Elbow pole ABOVE and outboard of the shoulder.
+       *
+       * The hand is being lifted from below, so the elbow has to break upward
+       * — that is the one arrangement a real arm can make with its palm on the
+       * floor. A pole level with the shoulder lets the solve pick the mirrored
+       * solution and fold the elbow down through her own ribs.
+       */
+      _guardPole.copy(this._gB);
+      _guardPole.y += 0.40;
+      _guardPole.x += (side === "left" ? 0.22 : -0.22);
+      twoBoneIK(shoulder, elbow, hand, _guardTarget, _guardPole, 1);
+    }
   }
 
-  /** After Mixamo mixer wrote normalised bones, push to raw skeleton. */
+  /**
+   * After Mixamo mixer wrote normalised bones, push to raw skeleton.
+   *
+   * ...and then put the hips back, because `humanoid.update()` just destroyed
+   * them.
+   *
+   * The normalised humanoid parks hips at the origin, and `update()` copies
+   * normalised down onto raw — so it writes local (0,0,0) into the raw hips.
+   * That is CORRECT in pose mode, where the root sits at hip height and the
+   * hips are supposed to land on it. In walk mode the root is on the FLOOR and
+   * the raw hips must carry `_restHips` (1.2284 m on this rig) to put her
+   * pelvis at standing height. This one method is called from both.
+   *
+   * Measured before this: every walk start alternated between the Mixamo
+   * `walkStart` clip and the procedural `poseWalk` path for about 15 frames,
+   * and on each Mixamo frame her whole body dropped to the boards — hips world
+   * y flipping 0.964 -> 0.003 -> 0.963 -> 0.013 and back. That is a 0.96 m
+   * jump in one frame, which at 60 Hz reads as the 58 m/s "pose to walk
+   * teleport" the gait metrics have been reporting on every standing pose. It
+   * was never about the pose being left; it was the walk being entered, and it
+   * happened at the end of every walk too, on the `stop` clip.
+   *
+   * This is the skill file's own invariant, and the file says it plainly: in
+   * pose mode raw hips local = 0, in walk mode raw hips = `_restHips`, never
+   * both. Enforced here rather than at the three call sites, so a fourth
+   * cannot get it wrong.
+   */
   _overlayMixamoHumanoid() {
     try {
       if (this.vrm.humanoid) {
         this.vrm.humanoid.autoUpdateHumanBones = true;
         if (typeof this.vrm.humanoid.update === "function") {
           this.vrm.humanoid.update();
+        }
+        if (this.bodyMode === "walk" && this.bones.hips) {
+          this.bones.hips.position.copy(this._restHips);
+          // Downstream in this same frame: the floor guard, the foot IK and
+          // proprioception all read world positions, so the corrected hips
+          // have to be propagated now rather than next frame.
+          this.bones.hips.updateWorldMatrix(false, true);
         }
       }
     } catch (_) { /* */ }
@@ -992,7 +1404,28 @@ export class VrmDriver {
    */
   _stepMixamoStanding(dt, ctx, F, look) {
     if (this.bones.hips) this.bones.hips.position.set(0, 0, 0);
-    this.root.position.set(ctx.loco.pos.x, this.footOffsetY, ctx.loco.pos.z);
+    /* Give back whatever root offset the last pose left, instead of dropping it.
+     *
+     * applyVrmGait does not run on this path, so nothing eases `rootY` and
+     * `rootZ` down — they stay frozen at the departing pose's values while
+     * this method hard-sets the root to the plain standing position. For
+     * `rootY` that was a centimetre and nobody noticed. `rootZ` is ten, and
+     * leaving the bow teleported her hips 0.1 m in a single frame: measured
+     * 6.0 m/s, which is teleport territory by this repo's own gait metrics,
+     * and the pose blend froze at 0.067 because the path had stopped running.
+     *
+     * Decaying them here and applying them makes the handover continuous, and
+     * settles to exactly the same standing position it always did.
+     */
+    const k = Math.min(1, dt * 8);
+    this.gait.rootZ = (this.gait.rootZ || 0) * (1 - k);
+    this.gait.rootY = (this.gait.rootY || 0) * (1 - k);
+    const rz = this.gait.rootZ;
+    this.root.position.set(
+      ctx.loco.pos.x + Math.sin(F.yaw) * rz,
+      this.footOffsetY + this.gait.rootY,
+      ctx.loco.pos.z + Math.cos(F.yaw) * rz
+    );
     this.root.rotation.set(0, F.yaw, 0);
     this.root.updateWorldMatrix(true, true);
     this._overlayMixamoHumanoid();
@@ -1025,9 +1458,32 @@ export class VrmDriver {
     if (this.vrm.humanoid) {
       try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_) { /* */ }
     }
-    this.root.position.set(ctx.loco.pos.x, this.footOffsetY + this.gait.rootY, ctx.loco.pos.z);
+    /* `rootZ` shifts her fore/aft in HER OWN frame, not the room's.
+     *
+     * A pose that moves mass forward needs a counterweight, and in a body
+     * whose feet are children of the root the only honest place to put it is
+     * the root. Applied along her facing direction so a bow taken facing the
+     * far wall is the same bow as one taken facing the door — a world-axis
+     * offset would send her sideways at three quarters of the compass.
+     *
+     * +Z is forward throughout this codebase (see `_fwdFallback`), so a
+     * negative `rootZ` sits her hips back over her heels, which is what the
+     * counterweight is for.
+     */
+    const rz = this.gait.rootZ || 0;
+    this.root.position.set(
+      ctx.loco.pos.x + Math.sin(F.yaw) * rz,
+      this.footOffsetY + this.gait.rootY,
+      ctx.loco.pos.z + Math.cos(F.yaw) * rz
+    );
     this.root.rotation.set(this.gait.rootPitch, F.yaw, 0);
     this.root.updateWorldMatrix(true, true);
+    /* The locomotion root stays where LOCOMOTION thinks she is.
+     *
+     * This is handed to the footstep planner as its world reference, and the
+     * counterweight is a posture, not a change of where she is standing.
+     * Folding it in here would make her drift across the floor every time she
+     * bowed and the planner would chase it. */
     this._locoRoot.set(ctx.loco.pos.x, 0, ctx.loco.pos.z);
 
     // Pass rig so pose library uses character-space Rig.pose (same as walk).
@@ -1259,6 +1715,43 @@ export class VrmDriver {
       b.quaternion.multiply(q).normalize();
       b.updateWorldMatrix(false, false);
     }
+  }
+
+  /**
+   * The whole embodied loop in one object, for the report to her mind.
+   *
+   * Kept together deliberately. These three only mean anything as a set —
+   * `effort 0.6` is a fact about her arm, `agency 0.4` is a fact about whether
+   * that arm is hers, and `cost` is what she has learned it takes. Sending any
+   * one of them alone reproduces the exact failure this whole layer was built
+   * to fix: a reading with nothing to interpret it.
+   */
+  bodyState() {
+    if (!this.proprioEnabled) return null;
+    return {
+      proprio: this.proprio.snapshot(),
+      efference: this.efference.snapshot(),
+      schema: this.schema.snapshot(),
+    };
+  }
+
+  /**
+   * What must survive a sleep, on top of what the nervous system already
+   * carries.
+   *
+   * The forward model is the important one: it is what she has learned about
+   * how her own commands turn into movement, and rebuilding it every boot
+   * would mean waking every morning not knowing her own body — the same class
+   * of loss as waking with a fresh allostatic baseline, which this codebase
+   * has already fixed once.
+   */
+  carryOut() {
+    if (!this.proprioEnabled) return {};
+    return {
+      forwardModel: this.efference.serialize(),
+      ownership: +this.efference.ownership.toFixed(4),
+      bodySchema: this.schema.serialize(),
+    };
   }
 
   summary() {

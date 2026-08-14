@@ -81,6 +81,35 @@ def note(snapshot: Dict[str, Any]) -> bool:
         for k, v in ((snapshot or {}).get("intero") or {}).items():
             if isinstance(v, (int, float)) and not isinstance(v, bool):
                 row[k] = round(float(v), 4)
+        # The skeleton, flattened alongside the viscera.
+        #
+        # `summary()` works on flat numeric columns, so anything nested is
+        # invisible to it -- which would have left her able to ask "was my
+        # heart rate higher this afternoon?" and unable to ask "was I working
+        # harder?", when the second is the question a body actually has. These
+        # are the columns that make a day of effort, balance and agency
+        # comparable the same way every autonomic channel already is.
+        _pr = (snapshot or {}).get("proprioception") or {}
+        if isinstance(_pr, dict):
+            for _k in ("effort", "effortRaw", "effortEma", "tone", "work",
+                       "comSpeed"):
+                _v = _pr.get(_k)
+                if isinstance(_v, (int, float)) and not isinstance(_v, bool):
+                    row[_k] = round(float(_v), 4)
+            _sup = _pr.get("support") or {}
+            for _k in ("xcomMargin", "left", "right", "contactCount"):
+                _v = _sup.get(_k)
+                if isinstance(_v, (int, float)) and not isinstance(_v, bool):
+                    row["support_" + _k] = round(float(_v), 4)
+            _pos = _pr.get("posture") or {}
+            if _pos.get("name"):
+                row["posture"] = _pos.get("name")
+        _ef = (snapshot or {}).get("efference") or {}
+        if isinstance(_ef, dict):
+            for _k in ("agency", "ownership", "alien", "unanswered"):
+                _v = _ef.get(_k)
+                if isinstance(_v, (int, float)) and not isinstance(_v, bool):
+                    row[_k] = round(float(_v), 4)
         # The slow hedonic channel. pleasure is phasic (2.9s time constant)
         # and this file samples once a minute, so the instantaneous value is
         # almost always its 0.08 floor -- 555 of 558 rows. valence is where

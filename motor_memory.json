@@ -2,7 +2,7 @@
   "seek": {
     "moves": {
       "nod": {
-        "tried": 19,
+        "tried": 21,
         "settled": 9
       },
       "wave": {
@@ -10,12 +10,16 @@
         "settled": 1
       },
       "looked for a face": {
-        "tried": 3,
-        "settled": 3
+        "tried": 4,
+        "settled": 4
+      },
+      "curious": {
+        "tried": 2,
+        "settled": 0
       }
     },
-    "unmet_streak": 0,
-    "last": 1786725514.06
+    "unmet_streak": 1,
+    "last": 1786738931.663
   },
   "shift": {
     "moves": {

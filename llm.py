@@ -270,10 +270,19 @@ class LLMClient:
         temp: float = 0.7,
         history: Optional[List[Dict[str, str]]] = None,
         max_tokens: Optional[int] = None,
+        allow_type_fallback: bool = True,
     ) -> str:
         """
         Core text completion. Returns the assistant text, or a cached/sentinel
         string on failure — never raises, so callers stay simple.
+
+        allow_type_fallback: on failure, may the most recent answer of the same
+        prompt TYPE stand in? That is a sensible degradation for a tool call
+        and a lie in a conversation -- it answers whatever was asked with
+        whatever was last said. Live 2026-08-14 16:39 it returned a 4,500-char
+        political essay, verbatim and tagged, to a guest's second question.
+        The exact-key cache above it is unaffected: replaying the answer to
+        THIS question is honest.
         """
         _sys = system or self.cfg.system_prompt
         _ptype = _prompt_type(_sys)
@@ -374,6 +383,10 @@ class LLMClient:
                 log.warning(f"[LLM] OFFLINE — serving cached {_ptype} response.")
                 return f"[CACHED — API offline] {cached}"
             # type-wide cache fallback: last successful reply of same prompt type
+            if not allow_type_fallback:
+                log.warning(f"[LLM] OFFLINE — {_ptype} may not borrow another "
+                            f"answer; saying so instead.")
+                return OFFLINE_REPLY
             try:
                 _typed = [
                     (v.get("ts", 0), v.get("response"))

@@ -803,6 +803,14 @@ class Artificer:
         try:
             import sys as _sys  # noqa: PLC0415
             import time as _time  # noqa: PLC0415
+            # `_os` is imported inside look_at_room, NOT here, and the first
+            # line of the sighting block below reads _os.environ. That raised
+            # NameError on every single sighting -- before people.saw() was
+            # ever reached -- so the camera recognised Jasper 24 times and his
+            # biography still read sightings=1 with no hour histogram, leaving
+            # rhythm() permanently empty and her answering "no rhythm recorded
+            # yet" to her own questions 13 times in one log.
+            import os as _os  # noqa: PLC0415
             now = _time.time()
             looking = any(bool(_l) for _n, _l in faces)
             names = [str(_n) for _n, _l in faces]

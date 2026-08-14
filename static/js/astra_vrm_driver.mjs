@@ -128,6 +128,22 @@ const GROUND_LIFT_MAX = 0.04;
 /** ...and while a transition is still blending, where a brief lift is cheap. */
 const GROUND_LIFT_TRANSIENT = 0.12;
 
+/**
+ * Most the root may be LOWERED while she is getting up off the floor, metres.
+ *
+ * Deliberately large, because the correction it makes is legitimately large:
+ * root height is lerped from lying to standing while the legs are still half
+ * folded, and the feet ride the root up. Measured on sleep -> think, the
+ * lowest foot reached 0.899 m mid-blend — most of a metre of clear air — and
+ * then snapped back down when the blend completed.
+ *
+ * It is still a cap rather than an open correction, and `riseDropSaturated`
+ * counts every frame it binds, so an authoring error stays visible instead of
+ * being quietly absorbed. If that counter climbs during an ordinary get-up,
+ * the pose is wrong, not this number.
+ */
+const GROUND_RISE_DROP_MAX = 0.9;
+
 /** Extremities checked against the floor plane in held poses. */
 const GROUND_CLAMP_BONES = [
   "leftToe", "rightToe", "leftFoot", "rightFoot",
@@ -238,6 +254,11 @@ export class VrmDriver {
     // would put the push-off in the wrong place on any other avatar.
     this.footLen = 0.14;
     this._groundLift = 0;
+    /* Paired with _groundLift: that one only pushes up, this one only pulls
+     * down, and only while she is rising off the floor. See _groundClamp. */
+    this._groundDrop = 0;
+    this._risingOffGround = false;
+    this.riseDropSaturated = 0;
     /* Measured stride: the distance the feet ACTUALLY sweep relative to the
      * hips over one cycle.
      *
@@ -1068,6 +1089,112 @@ export class VrmDriver {
     this._groundLift += (want - this._groundLift) * Math.min(1, dt * 9);
     if (this._groundLift > 1e-4) {
       this.root.position.y += this._groundLift;
+      this.root.updateWorldMatrix(true, true);
+    }
+
+    /* ...and the other half: pull her DOWN while she is getting up.
+     *
+     * Everything above only ever pushes up, and so does _floorGuard, because
+     * both were written for the failure where a bone goes under the floor.
+     * Rising off the ground is the opposite failure and nothing caught it.
+     *
+     * `rootY` is lerped from the ground pose's value to the standing pose's on
+     * the same schedule as the bones, but the relationship between the two is
+     * not linear: mid-blend the legs are half folded and half rotated upright,
+     * so the hip height that puts the feet on the floor is nothing like the
+     * midpoint of lying and standing. The feet simply ride the root up.
+     * Measured sleep -> think: foot Y 0.109 -> 0.395 -> 0.708 -> 0.899, then a
+     * snap to 0.098 the frame the blend completed. She levitated across the
+     * whole transition and landed at the end.
+     *
+     * Rather than reshape the interpolation, derive the height from the result:
+     * during the rise, drop the root until the lowest foot is back on the
+     * floor. That is also what a real get-up does — the feet stay planted and
+     * the body comes up over them; they never leave the ground at all.
+     *
+     * Gated on the rise window only, so held poses and walking are untouched,
+     * and smoothed on the same rate as the lift because the comment above is
+     * right that a raw per-frame root correction buzzes. */
+    /* Pose path only. On the walk path `root.position.y` is the FLOOR, not the
+     * hip height — the two conventions are the single biggest source of bugs in
+     * this file — so a correction derived from foot height means something
+     * different there and gets double-applied against the walk root. Measured
+     * sleep -> walk with this ungated: 0.288 m below the floor. */
+    /* No blend cutoff. The obvious gate — `poseBlend < 0.98`, matching
+     * `risingFromGround` — puts a STEP in root height at the moment it closes:
+     * the pose blend drops the feet most of a metre inside its own final 5%
+     * (measured sleep -> think: foot Y 0.899 at blend 0.948, 0.098 at 1.0), so
+     * the correction is still near its maximum when a 0.98 window would end it.
+     * Cutting it there moved the hip 0.55 m in one frame — 33 m/s, five times
+     * the 6 m/s the transition matrix calls a teleport.
+     *
+     * The correction does not need a cutoff, because it self-zeroes: once the
+     * feet are on the floor `drop` is 0 by construction and this costs a
+     * comparison. Leaving it armed for as long as the previous pose was a
+     * ground pose is both cheaper and smoother than any window. */
+    /* Latched, not read from `prevPoseId` each frame.
+     *
+     * `prevPoseId` names only the LAST pose, so asking for a third pose while
+     * she is still getting up — sleep -> think -> speak, which is exactly what
+     * the 27-pose sweep does — makes it stop naming a ground pose partway
+     * through the rise. The correction switched off and left her stranded at
+     * whatever height the interrupted rise had reached: measured 0.815 m.
+     *
+     * The latch clears on its own terms: when the feet are back on the floor,
+     * when she deliberately goes to ground again, or when the walk path takes
+     * the body (where root Y means something else entirely). */
+    if (GROUND_POSES.has(this.gait.prevPoseId) && !GROUND_POSES.has(this.gait.poseId)) {
+      this._risingOffGround = true;
+    }
+    /* Ground -> ground is not a rise: `lay` and `sleep` put the body horizontal
+     * and the feet wherever the pose says, so "pull down until a foot reaches
+     * the floor" is meaningless there and actively wrong. Measured sit -> lay
+     * without this: 0.22 m below the floor, settling at 0.02 against an ankle
+     * rest of 0.098. */
+    if (GROUND_POSES.has(this.gait.poseId) || this.bodyMode === "walk") {
+      this._risingOffGround = false;
+    }
+    const rising = this._risingOffGround;
+    let drop = 0;
+    if (rising) {
+      const floorY = Math.max(0.01, this.rig.ankleRestY || 0.04);
+      let lowest = Infinity;
+      for (const k of GROUND_CLAMP_FEET_ONLY) {
+        const b = this.bones[k];
+        if (!b) continue;
+        b.getWorldPosition(this._gB);
+        if (this._gB.y < lowest) lowest = this._gB.y;
+      }
+      if (isFinite(lowest) && lowest > floorY + 0.01) {
+        drop = lowest - floorY;
+        if (drop > GROUND_RISE_DROP_MAX) {
+          drop = GROUND_RISE_DROP_MAX;
+          this.riseDropSaturated = (this.riseDropSaturated || 0) + 1;
+        }
+      } else {
+        // Feet are down. The rise is over, whatever the pose ids say.
+        this._risingOffGround = false;
+      }
+    }
+    this._groundDrop += (drop - this._groundDrop) * Math.min(1, dt * 9);
+    /* Apply the SMALLER of the smoothed value and what this frame actually
+     * asks for, so the correction can overshoot neither the floor nor the end
+     * of the window.
+     *
+     * Smoothing alone was wrong in both directions. `drop` is derived from the
+     * current frame's geometry and is exact — applying it puts the foot on the
+     * floor — so a lagging value under-corrects on the way in, and, far worse,
+     * over-corrects on the way out: as the feet came down naturally the
+     * smoothed value was still large and kept pulling, and at the end of the
+     * rise window `rising` goes false while the lag keeps pulling for another
+     * ~15 frames. Measured, that drove her 0.53 m UNDER the floor on every
+     * get-up — trading the levitation for a burial.
+     *
+     * Clamping to `drop` keeps the smoothing where it helps (easing in at the
+     * start) and makes it inert exactly where it hurt. */
+    const applied = Math.max(0, Math.min(this._groundDrop, drop));
+    if (applied > 1e-4) {
+      this.root.position.y -= applied;
       this.root.updateWorldMatrix(true, true);
     }
   }

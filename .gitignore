@@ -144,7 +144,11 @@ runs/workspace_import_*/
 # epoch-1 trim (2026-08-10): runtime archives and adapter snapshots stay on
 # disk but out of git -- they were 2.3GB of the 2.4GB repo.
 notes_archive.zip
-requirements.zip
+# Glob, not the exact name: the rule said `requirements.zip` and a browser
+# re-download landed as "requirements (2).zip", which matched nothing and sat
+# in git status at 5.5 GiB. Anything downloaded twice gets a "(2)" and would
+# have slipped through the same gap.
+requirements*.zip
 adapters/
 # Astra.zip joins them 2026-08-14. It was still TRACKED, so every session
 # wrote a fresh ~47 MB blob into history for a file nothing builds from --

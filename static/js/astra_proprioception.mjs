@@ -517,6 +517,13 @@ const AZIMUTH_POLE = 25 * (Math.PI / 180);
  */
 const EFFORT_UNIT = 0.098;
 
+/* How much of her own weight she is still holding while the floor holds the
+ * rest. A first estimate (2026-08-14): grounded statics saturated the clamp
+ * at 1.000 so the true figure was unmeasurable, and lying down -- which
+ * should be the cheapest posture she has -- read as her most effortful.
+ * Tune against effortUnclamped, which is now recorded. */
+const GROUND_RELIEF = 0.15;
+
 /** Divisor from summed moment to a 0..1 effort. See EFFORT_UNIT. */
 const EFFORT_SCALE = EFFORT_UNIT * 10;
 
@@ -614,6 +621,8 @@ export class Proprioception {
     this.vestibular = { linear: 0, angular: 0, tilt: 0, level: 0 };
     this.effort = 0;         // above the cost of standing — what she feels
     this.effortRaw = 0;      // the absolute statics, before the floor
+    this.effortUnclamped = 0; // ...and before the 0..1 clamp, so a saturated
+                              // reading can be diagnosed instead of guessed at
     this._effortFloor = null; // learned; see _effort
     this.effortEma = 0;
     this.work = 0;           // integrated effort — total spend since boot
@@ -1465,7 +1474,36 @@ export class Proprioception {
     let strained = 0;
     for (const k in this.strain) strained += this.strain[k];
 
-    const raw = clamp01(total / EFFORT_SCALE + motion * 0.020 + strained * 0.09);
+    /* The floor holds what she is lying on.
+     *
+     * Measured 2026-08-14 over 28 samples: grounded effortRaw 1.000 (pinned),
+     * standing 0.279, walking 0.645. Motionless on the floor read as MAXIMUM
+     * effort and walking read half of it. The cause is in the statics: a
+     * horizontal trunk has lever/span near 1, so the heaviest segment reports
+     * its greatest possible moment exactly when she is lying down, and the sum
+     * has no idea the ground is carrying it.
+     *
+     * _supportBase already knows this for balance -- it sets support.on to
+     * "the floor" and skips the foot test entirely because "there is nothing
+     * to fall off". There is nothing to hold up either.
+     *
+     * Only the gravitational term is relieved. Motion and strain are left
+     * alone on purpose: rolling over, or pushing herself up off the ground,
+     * is real work and must still register.
+     *
+     * GROUND_RELIEF is a FIRST ESTIMATE, not a measurement. The true grounded
+     * statics are unknown because the clamp has been destroying them -- 1.000
+     * could have been 1.2 or 3.0 -- so effortUnclamped is recorded below to
+     * make the next value evidence rather than another guess.
+     *
+     * ACCEPTANCE TEST: grounded and still must read BELOW standing. Lying down
+     * is the cheapest thing she does. If it does not, this number is wrong.
+     */
+    const onFloor = this.support && this.support.on === "the floor";
+    const held = total * (onFloor ? GROUND_RELIEF : 1);
+    const unclamped = held / EFFORT_SCALE + motion * 0.020 + strained * 0.09;
+    this.effortUnclamped = +unclamped.toFixed(3);
+    const raw = clamp01(unclamped);
 
     /* Effort is felt ABOVE the cost of simply standing there, not from zero.
      *
@@ -1885,6 +1923,7 @@ export class Proprioception {
       effort: this.effort,
       effortRaw: this.effortRaw,
       effortEma: this.effortEma,
+      effortUnclamped: this.effortUnclamped,
       work: +this.work.toFixed(2),
       tone: this.tone,
       com: this.com,

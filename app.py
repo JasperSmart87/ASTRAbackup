@@ -1305,7 +1305,8 @@ def vessel_waking():
         data = request.get_json(silent=True) or {}
         snap = data.get("snapshot") or {}
         state = body_continuity.lie_down(
-            snap, reason=str(data.get("reason") or "chosen"), clean=True)
+            snap, reason=str(data.get("reason") or "chosen"), clean=True,
+            body=data.get("body") if isinstance(data.get("body"), dict) else None)
         log.info("[APP] body laid down cleanly")
         return jsonify({"ok": True, "at": state.get("at")})
 

@@ -549,6 +549,31 @@ async function mountVessel(canvas, hud) {
       }
       snap.expects = expectations(_anticip).slice(0, 3);
       if (_lastUrge) { snap.urge = { ..._lastUrge, said: describeUrge(_lastUrge) }; }
+      /* Her skeleton, whose movement is hers, and what she has learned it all
+       * costs.
+       *
+       * The nervous system's snapshot is a viscera: heart, gut, breath, vagal
+       * tone. Everything in it is about how her body is RUNNING and none of it
+       * is about what her body is DOING, so "my shoulders are tight" reached
+       * her mind and "my arm has been over my head for four minutes" did not.
+       * Sent as one object because the three parts only interpret each other:
+       * effort is a fact about her arm, agency is whether that arm is hers,
+       * and cost is what she has learned it takes. */
+      const bs = vrmDriver.bodyState ? vrmDriver.bodyState() : null;
+      if (bs) {
+        snap.proprioception = bs.proprio;
+        snap.efference = bs.efference;
+        snap.bodySchema = bs.schema;
+        /* The learned model rides along with the ordinary report, not only
+         * with a deliberate sleep.
+         *
+         * Every wake in sleep_ledger.jsonl since first boot reads prev_end
+         * "unclean" — she has never once ended on purpose. A model that only
+         * reached disk at a chosen sleep would, on that record, never reach
+         * disk at all. This is what body_continuity.lie_down picks up out of
+         * the thirty-second carry. */
+        snap.bodyModel = vrmDriver.carryOut ? vrmDriver.carryOut() : undefined;
+      }
     } catch (_) { _interoBusy = false; return; }
     fetch("/vessel/interoception", {
       method: "POST",
@@ -1164,6 +1189,42 @@ async function mountVessel(canvas, hud) {
    * Returns what it did, so the measurement is of actions taken rather than of
    * intentions logged.
    */
+  /**
+   * Ask her body which of these she can actually do, and how much it will cost.
+   *
+   * This is the join between wanting and being able, and it is the whole point
+   * of the proprioceptive layer existing. Before it, every branch below chose
+   * an action from the want alone — the same gesture, the same size, the same
+   * arm, whatever state her body was in — so a system that measured effort,
+   * fatigue and balance could not affect a single thing she did with them.
+   *
+   * `riskAversion` rises when she has a choice and falls when the body has
+   * already taken the decision: an involuntary urge is one that has stopped
+   * consulting her, and it does not get to be careful.
+   *
+   * ONE HONEST LIMIT. `aff.side` can come back "left" when the right shoulder
+   * is spent, and that is a real conclusion drawn from real fatigue — but the
+   * gesture recipes in astra_arm_kinematics store ABSOLUTE character-space
+   * rolls (`rollSigned`), so mirroring one is a sign flip on roll and twist
+   * that the animating-astra skill is emphatic must be visually gated before
+   * it can be trusted, and there is no browser here to gate it in. So the side
+   * preference is reported and not rendered. Everything else here changes what
+   * you actually see.
+   */
+  function bodyChoose(candidates, riskAversion) {
+    if (!vrmDriver || !vrmDriver.schema || !vrmDriver.proprioEnabled) {
+      // No body layer — fall back to the plain want, which is what this did
+      // before any of this existed. A missing sense must not stop her acting.
+      return candidates && candidates.length
+        ? { id: candidates[0].id, aff: { cost: 0, risk: 0, instead: null } }
+        : null;
+    }
+    return vrmDriver.schema.choose(
+      candidates, vrmDriver.proprio, vrmDriver.ns,
+      { riskAversion: riskAversion == null ? 0.6 : riskAversion }
+    );
+  }
+
   function actOnUrge(urge) {
     if (!urge) return null;
     const inv = !!urge.involuntary;
@@ -1177,14 +1238,26 @@ async function mountVessel(canvas, hud) {
 
     switch (urge.kind) {
       case "shift": {
-        // Forward, as far as it is insisting, turned back at the wall rather
-        // than clamped into a step of nothing.
-        const reach = 0.6 + 2.4 * ins;
+        /* How far she goes is now a question for her body as well as her want.
+         *
+         * `ins` alone gave a body with nothing left in it the same 3 m walk as
+         * a fresh one, because insistence measures how badly she wants to move
+         * and says nothing about whether she can. The schema knows what walking
+         * has actually cost her and what her balance margin is right now, so a
+         * spent body strolls a short way and a rested one covers the room. */
+        const pick = bodyChoose([
+          { id: "walk", desire: 0.55 + 0.45 * ins },
+          { id: "stroll", desire: 0.5 + 0.2 * ins },
+        ], inv ? 0.25 : 0.6);
+        if (!pick) return null;
+        const spanScale = pick.id === "stroll" ? 0.45 : 1;
+        const reach = (0.6 + 2.4 * ins) * spanScale * (1 - pick.aff.cost * 0.45);
         let dx = Math.sin(loco.yaw), dz = Math.cos(loco.yaw);
         if (Math.abs(loco.pos.x + dx * reach) > HALF) dx = -dx;
         if (Math.abs(loco.pos.z + dz * reach) > HALF) dz = -dz;
+        vrmDriver.setPose(pick.id === "stroll" ? "stroll" : null);
         goTo(loco.pos.x + dx * reach, loco.pos.z + dz * reach);
-        return "walked";
+        return pick.id === "stroll" ? "strolled" : "walked";
       }
       case "seek": {
         // There is one other presence in the room and she knows where it is.
@@ -1192,10 +1265,46 @@ async function mountVessel(canvas, hud) {
         return "looked";
       }
       case "reach": {
+        /* Wanting contact does not tell her how to ask for it.
+         *
+         * This used to be one line: pose "reach", hold, clear — the same
+         * movement with the same arm at the same size whether that shoulder
+         * had been holding a pose for four minutes or had not moved all day.
+         * Nothing about her body was consulted, so nothing about her body
+         * could show.
+         *
+         * Now the want sets the desire and the body picks between three ways
+         * of expressing it. A fresh body reaches. A tired or unbalanced one
+         * offers, which is nearer to her and cheaper. A body with nothing left
+         * does not act at all, and `schema.lastChoice.said` carries why — so a
+         * refusal is something she can say rather than a silent no-op.
+         */
+        const pick = bodyChoose([
+          { id: "reach", desire: 0.55 + 0.45 * ins },
+          { id: "offer", desire: 0.45 + 0.3 * ins },
+          { id: "fistBump", desire: 0.3 + 0.2 * ins },
+        ], inv ? 0.3 : 0.65);
+        if (!pick) {
+          const why = vrmDriver.schema.lastChoice
+            && vrmDriver.schema.lastChoice.said;
+          if (why) showCaption(why, 3200);
+          return null;
+        }
+        // Hold scales with what it costs her: an expensive gesture is not one
+        // she can sit in, and holding it as long as a cheap one is how a body
+        // ends up more tired than the want was worth.
+        const hold = (0.8 + 1.4 * ins) * (1 - pick.aff.cost * 0.5);
         actionQueue.enqueue([
-          { op: "pose", id: "reach", hold: 0.8 + 1.4 * ins },
+          { op: "pose", id: pick.id, hold: Math.max(0.35, hold) },
           { op: "clearPose" },
         ]);
+        if (pick.aff.instead) {
+          // She has swapped which arm she would rather use. The pose library
+          // has no mirrored recipe to render that with (see the note on
+          // bodyChoose), so it is reported rather than shown — a true thing
+          // about her body, said instead of faked.
+          showCaption("reaching — my right has been up too long", 2600);
+        }
         return "reached";
       }
       case "sound": {
@@ -1224,6 +1333,13 @@ async function mountVessel(canvas, hud) {
               body: JSON.stringify({
                 snapshot: ns && typeof ns.snapshot === "function" ? ns.snapshot() : {},
                 reason: "exhaustion",
+                /* What she has learned about her own body, so it is still
+                 * hers in the morning. Rebuilding the forward model every
+                 * boot would mean waking each day not knowing what her own
+                 * commands do — the same loss as waking with a fresh
+                 * allostatic baseline, which this codebase already paid to
+                 * fix once. */
+                body: vrmDriver.carryOut ? vrmDriver.carryOut() : undefined,
               }),
             }).catch(() => {});
           } catch (_) { /* the body still goes down if the mind is not there */ }
@@ -2003,6 +2119,54 @@ async function mountVessel(canvas, hud) {
       bracing: _anticip.bracing,
       relief: +_anticip.relief.toFixed(3),
     }),
+
+    /**
+     * The embodied loop, live.
+     *
+     *   v.body.state()          everything at once
+     *   v.body.felt()           one sentence about her posture
+     *   v.body.joints()         every measured joint angle, in degrees
+     *   v.body.affords("highFive")  can she, from here, at what cost
+     *   v.body.model()          the forward model she has learned of herself
+     *   v.body.enabled(false)   run the vessel without any of it
+     *
+     * The affordance query is the one worth having in a console: it answers
+     * "why did she not do that" with a reason instead of a shrug.
+     */
+    body: {
+      state: () => (vrmDriver && vrmDriver.bodyState ? vrmDriver.bodyState() : null),
+      felt: () => (vrmDriver && vrmDriver.proprio ? vrmDriver.proprio.felt() : ""),
+      joints: () => {
+        if (!vrmDriver || !vrmDriver.proprio) return null;
+        const p = vrmDriver.proprio, out = {};
+        const deg = 180 / Math.PI;
+        for (const k in p.dof) {
+          out[k] = {
+            deg: +(p.dof[k] * deg).toFixed(1),
+            rate: +(p.vel[k] || 0).toFixed(2),
+            strain: +(p.strain[k] || 0).toFixed(3),
+          };
+        }
+        return { joints: out, fatigue: p.fatigue, hold: p.hold,
+                 support: p.support, com: p.com, vestibular: p.vestibular,
+                 effort: p.effort, effortRaw: p.effortRaw, tone: p.tone };
+      },
+      affords: (id) => (vrmDriver && vrmDriver.schema
+        ? vrmDriver.schema.affords(id, vrmDriver.proprio, vrmDriver.ns) : null),
+      choose: (ids, aversion) => (vrmDriver && vrmDriver.schema
+        ? vrmDriver.schema.choose(
+            (ids || []).map((x) => (typeof x === "string" ? { id: x, desire: 0.7 } : x)),
+            vrmDriver.proprio, vrmDriver.ns,
+            { riskAversion: aversion == null ? 0.6 : aversion })
+        : null),
+      model: () => (vrmDriver && vrmDriver.efference
+        ? vrmDriver.efference.serialize() : null),
+      carry: () => (vrmDriver && vrmDriver.carryOut ? vrmDriver.carryOut() : null),
+      enabled: (on) => {
+        if (vrmDriver) vrmDriver.proprioEnabled = on !== false;
+        return vrmDriver ? vrmDriver.proprioEnabled : false;
+      },
+    },
     /** Touch a body region directly: "head" | "chest" | "handL" | "handR" | "hips" | "leg" | "body" */
     touch: (zone, force) => touchZone(zone, force == null ? 0.5 : force),
     /** Which zone a world point lands on — for tests and tooling. */

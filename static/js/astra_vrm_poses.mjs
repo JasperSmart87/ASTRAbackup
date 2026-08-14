@@ -168,10 +168,33 @@ const POSES = {
       chest: { x: 0.03 },
       neck: { x: 0.2, y: 0.15 },
       head: { x: 0.12, y: 0.2 },
-      leftUpperLeg: { x: 0.2, z: 0.15 },
-      rightUpperLeg: { x: 0.35, z: -0.05 },
-      leftLowerLeg: { x: 0.4 },
-      rightLowerLeg: { x: 0.55 },
+      /* Legs lying down, not held up behind her.
+       *
+       * These were +0.2 / +0.35 at the hip and +0.4 / +0.55 at the knee. She
+       * sleeps PRONE — rootPitch is ~pi/2 about X, which maps her forward axis
+       * to world DOWN and her back to world UP — so a positive x here is hip
+       * EXTENSION, and extension in a face-down body lifts the leg toward the
+       * ceiling. Measured with RestlessSleep neutralised so the pose was the
+       * only thing writing: hip 0.208, knee 0.265, ankle 0.415, and the right
+       * ankle at 0.532 against hips at 0.204. Both shins pointed near vertical.
+       * The pose was not a sleep curl, it was a half-somersault.
+       *
+       * A small NEGATIVE x lays them down along the floor instead, and the
+       * knees keep a slight bend. Chosen against the runtime rather than the
+       * still: measured over every RestlessSleep position, this is the only
+       * variant whose toes never go under the boards. A prettier asymmetric
+       * version — one knee drawn up — put the opposite toe at −0.028 in three
+       * positions out of five, because RestlessSleep's own per-position leg
+       * deltas add to whatever is authored here and it curls her further.
+       *
+       * The asymmetry is left to RestlessSleep on purpose. It already varies
+       * the legs per position, so the base pose is the neutral it composes
+       * onto, and authoring a curl here fights it rather than helping.
+       */
+      leftUpperLeg: { x: -0.10, z: 0.15 },
+      rightUpperLeg: { x: -0.10, z: -0.05 },
+      leftLowerLeg: { x: 0.05 },
+      rightLowerLeg: { x: 0.05 },
       leftUpperArm: { z: -0.7, x: -0.7, y: 0.5 },
       rightUpperArm: { z: 1.1, x: 0.2, y: -0.1 },
       leftLowerArm: { x: 1.1 },
@@ -251,18 +274,49 @@ const POSES = {
     label: "Bow",
     group: "social",
     walkBlend: 0,
-    rootY: 0.02,
-    // rootPitch 0.55 read as dive; 0.38 is a clear bow without floating feet.
-    rootPitch: 0.38,
+    rootY: -0.01,
+    /* rootPitch is ZERO, and that is the whole fix.
+     *
+     * It used to be 0.38, which pitches the ENTIRE body about the root — and
+     * in pose mode the root sits at hip height, so everything below the hips
+     * swings backwards and upwards around it. Measured on the live rig: her
+     * ankles went to z −0.38 and rose to y 0.207 against 0.098 standing, so
+     * she bowed by rocking onto her toes with both feet a third of a metre
+     * behind her and her centre of mass 35 cm in front of them. The side
+     * capture is unambiguous — a diagonal line, falling forwards, held up
+     * only by the renderer. The old comment here said "without floating
+     * feet"; the feet were floating 11 cm.
+     *
+     * A bow is a hip hinge with a counterweight: the torso goes forward, the
+     * hips go BACK, and the feet do not move. So the fold now lives in the
+     * spine, `rootZ` supplies the counterweight, and the femurs are counter-
+     * rotated to hold the feet where she was standing.
+     */
+    rootPitch: 0,
+    /* Hips 10 cm back over her heels. Without this the fold alone carries her
+     * centre of mass past her toes and the balance margin goes negative — a
+     * pose that measures as falling over however good it looks. */
+    rootZ: -0.10,
     breath: 0.7,
     bones: {
       ...REST_BONES,
-      // Stronger fold so front silhouette reads as a bow, not idle.
-      hips: { x: 0.32 },
-      spine: { x: 0.52 },
-      chest: { x: 0.32 },
-      neck: { x: 0.22 },
-      head: { x: 0.25 },
+      /* The fold, distributed high.
+       *
+       * Total matters more than placement for depth, but placement is the
+       * whole difference between a bow and a hunch: 1.25 in the lumbar spine
+       * read as stooping to pick something up, and moving that share up into
+       * the chest gives a straighter back and a carried head at the same 39°
+       * of trunk inclination. */
+      hips: { x: 0.45 },
+      spine: { x: 1.05 },
+      chest: { x: 0.80 },
+      neck: { x: 0.18 },
+      head: { x: 0.20 },
+      /* Femurs counter-rotated so the legs stay vertical under a pelvis that
+       * has tipped and moved back. Tuned against the measurement, not the
+       * geometry: it lands her ankles within 8 mm of where idle puts them. */
+      leftUpperLeg: { x: -0.24, z: 0.03 },
+      rightUpperLeg: { x: -0.24, z: -0.03 },
       leftUpperArm: { z: -HANG * 0.9, x: -0.9, y: 0.12 },
       rightUpperArm: { z: HANG * 0.9, x: -0.9, y: -0.12 },
       leftLowerArm: { x: 0.1 },
@@ -330,13 +384,43 @@ const POSES = {
     breath: 0.55,
     bones: {
       ...REST_BONES,
+      /* The collapse, deepened — and it is only affordable because the feet
+       * were fixed first.
+       *
+       * Measured as authored: trunk inclination 8°, head barely forward of
+       * where idle puts it. The old comment here says "heavier collapse (was
+       * still upright-ish)", and it was still upright-ish. There was no room
+       * to deepen it because the pose was already falling over: balance
+       * margin −0.54. With the femurs corrected below the margin comes back
+       * to 0.75, and spending some of that buys a real droop — 22° of trunk
+       * inclination, the head 20 cm forward of idle instead of 7.
+       *
+       * Deliberately shallower than `bow` (39°, head at y 1.35 against 1.39
+       * here). A bow is something she does; a slump is something that happens
+       * to her, and if the two silhouettes converge she only has one of them.
+       */
       hips: { x: 0.22 },
-      spine: { x: 0.32 },
-      chest: { x: 0.22 },
-      neck: { x: 0.28 },
-      head: { x: 0.32 },
-      leftUpperLeg: { x: 0.12, z: 0.06 },
-      rightUpperLeg: { x: 0.12, z: -0.06 },
+      spine: { x: 0.52 },
+      chest: { x: 0.55 },
+      neck: { x: 0.44 },
+      head: { x: 0.38 },
+      /* Femurs counter-rotated, and this is the actual bug.
+       *
+       * These were +0.12, i.e. tilted forward at the hip — and the pelvis is
+       * ALSO folded 0.22, which rotates the whole leg chain with it. The two
+       * compound: 0.34 rad of forward leg tilt, which swings the feet
+       * BACKWARDS out from under her. Measured: ankles 11 cm behind where she
+       * was standing, centre of mass 7 cm past the back edge of her own feet,
+       * balance margin −0.54. She was not slumping, she was toppling
+       * backwards slowly enough that nobody looked.
+       *
+       * Unlike `bow` this needs no `rootZ`: her centre of mass hardly moves in
+       * a slump (0.011 against idle's −0.016). Nothing had gone forward — the
+       * ground had gone backwards. Put the feet back and the pose is balanced
+       * with a margin to spare.
+       */
+      leftUpperLeg: { x: -0.20, z: 0.06 },
+      rightUpperLeg: { x: -0.20, z: -0.06 },
       leftLowerLeg: { x: 0.22 },
       rightLowerLeg: { x: 0.22 },
       leftUpperArm: { z: -HANG * 0.92, x: 0.2, y: 0.25 },

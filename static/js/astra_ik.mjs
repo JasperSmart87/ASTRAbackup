@@ -293,15 +293,28 @@ export function applyFootIK({
       plant.hold = Math.min(1, plant.hold + 0.5);
     }
   } else {
-    /* Tried and reverted: a faster (0.34) decay for out-of-reach releases, on
-     * the theory that the eight-frame ramp kept aiming at a stale plant. Three
-     * runs each said otherwise -- all-state peak 0.2937 vs 0.2943, overrun
-     * 1.119 vs 1.102. It changed nothing, so it is not a knob. */
-    plant.hold = Math.max(0, plant.hold - 0.12);
-    if (plant.hold <= 0.01) {
-      plant.planted = false;
-      plant.hold = 0;
-    }
+    /* Release is instant. There is no ramp.
+     *
+     * `hold` used to decay 0.12/frame, so a released plant took EIGHT frames to
+     * reach planted = false. Through every one of them the target is
+     * lerp(fkFoot -> plant.pos, hold) — the foot neither pinned nor free, with
+     * the FK end of that lerp travelling with the body. At a 0.73 s stride that
+     * is ~18% of the cycle at partial authority, and it is what made a planted
+     * foot BUZZ. It is a ramp, not a threshold, which is why moving thresholds
+     * never touched it: releaseHeight swept 0.11 -> 0.005 and a gait-timed
+     * release (roll >= 0) both left the behaviour unchanged or worse.
+     *
+     * An earlier note here recorded that changing the decay RATE (0.12 -> 0.34)
+     * did nothing. That is consistent — the problem was never how fast the ramp
+     * ran, it was that a ramp existed at all. Any partial hold aims the foot at
+     * a blend of two places, and neither of them is where the foot should be.
+     *
+     * Removing it cannot pop the way capture cannot pop: on the release frame
+     * the leg simply goes back to the FK pose it would have had with no IK, and
+     * the FK foot is by then rising into swing. Measured release-frame ankle
+     * step against the in-stance median — see the commit message. */
+    plant.planted = false;
+    plant.hold = 0;
   }
 
   const target = new THREE.Vector3();

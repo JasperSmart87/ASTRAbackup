@@ -1157,6 +1157,11 @@ class Artificer:
     def _fetch_page_text(self, url: str, max_chars: int = 3000) -> str:
         """Fetch a URL and return plain text, stripped of HTML tags."""
         import html as _html
+        # `requests` was used below and imported NOWHERE in this file, so every
+        # page fetch raised NameError. Her web SEARCH is a different path and
+        # works, which is why this hid: she has been reasoning from result
+        # snippets and never once from the body of an article.
+        import requests  # noqa: PLC0415
         try:
             headers = {"User-Agent": "ASTRA-Research/1.0 (autonomous science agent)"}
             resp = requests.get(url, headers=headers, timeout=12, allow_redirects=True)

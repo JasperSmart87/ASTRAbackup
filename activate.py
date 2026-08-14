@@ -2468,7 +2468,11 @@ def _auto_import_rescue(core: V4Core, name: str, result_str: str) -> str:
             f.write(import_line + "\n" + src_text)
             f.flush()
             _os.fsync(f.fileno())
-        __durable_replace(tmp, path)
+        # One underscore: it is imported as `_durable_replace` at line 44.
+        # With two it is a NameError (and inside a class would mangle),
+        # so the auto-import rescue failed on the line that saves the
+        # file it just repaired.
+        _durable_replace(tmp, path)
         log.info(f"[V4] auto-import: prepended '{import_line}' to {_os.path.basename(path)}")
         return (result_str
                 + f"\n[AUTO-IMPORT] The missing `{import_line}` was prepended to "

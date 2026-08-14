@@ -143,19 +143,21 @@ runs/workspace_import_*/
 
 # epoch-1 trim (2026-08-10): runtime archives and adapter snapshots stay on
 # disk but out of git -- they were 2.3GB of the 2.4GB repo.
-notes_archive.zip
-# Glob, not the exact name: the rule said `requirements.zip` and a browser
-# re-download landed as "requirements (2).zip", which matched nothing and sat
-# in git status at 5.5 GiB. Anything downloaded twice gets a "(2)" and would
-# have slipped through the same gap.
-requirements*.zip
+#
+# EVERY zip, anywhere (2026-08-14). This started as three exact filenames and
+# grew a rule at a time as each new archive turned up: notes_archive.zip, then
+# requirements.zip, then "requirements (2).zip" -- 5.5 GiB that matched nothing
+# because a re-download appends "(2)" -- then Astra.zip, then astra_v4.zip. A
+# survey found 19 zips in the tree totalling well over 7 GB, and not one of them
+# is a source of anything: they are downloads, exports and snapshots that live
+# on disk and are rebuilt or re-fetched, never built from.
+#
+# So the rule is the shape rather than the names. Naming them one at a time
+# only ever fixed the copy that had already slipped in.
+#
+# `git add -f` still works if a zip ever genuinely needs tracking.
+*.zip
 adapters/
-# Astra.zip joins them 2026-08-14. It was still TRACKED, so every session
-# wrote a fresh ~47 MB blob into history for a file nothing builds from --
-# 46.8 -> 47.4 MB in this session alone. Untracked with `git rm --cached`,
-# which leaves it on disk untouched; the blobs already in history stay
-# there and only a history rewrite would reclaim them.
-Astra.zip
 
 # Orphaned atomic-write temps. A successful write renames these away;
 # one left behind means the process died mid-write -- expected debris

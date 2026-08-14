@@ -1946,8 +1946,20 @@ def _wrap_executor(core: V4Core) -> None:
         )
         _track_phantom_files(core, _executed, "" if result is None else str(result))
         quality = _result_quality("" if result is None else str(result))
-        if quality:
-            core.pending_reward_clamp = quality
+        # Assign UNCONDITIONALLY -- None included. `if quality:` left a stale
+        # "bad" from an earlier command standing, and the only place that
+        # clears this flag (the efficacy.update wrapper below) does not run
+        # on the cycles where she grades her own experiment. So a single
+        # failed EXPERIMENT clamped every SUCCESSFUL experiment after it for
+        # the life of the process -- eight consecutive on 2026-08-13, each a
+        # real measurement scored as a failure, ending only at a restart.
+        # Her log shows 18 clamps through the critic path and 0 through the
+        # update path that was supposed to be clearing it.
+        # It also contradicted the rule stated a few lines away: only the
+        # LAST command of a chain is graded, yet a bad earlier command
+        # outlived the good one that replaced it.
+        core.pending_reward_clamp = quality
+        core.pending_reward_cap = None
         # Tickets 11+12: known-result / stale-research → near-zero reward
         # ADVICE_FOR_GROK_RUN17 §2.1: use executed command, not proposed.
         try:

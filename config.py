@@ -266,6 +266,12 @@ class ProjectConfig:
     # routine glance: it fires only after three unmet attempts, so it is
     # rare and earned. At the full interval it was refused three times
     # running (2026-08-13 23:17/23:22/23:28). 0 = always allow.
+    # When her core temperature cannot be read (MSAcpi needs admin, and she
+    # does not have it -- measured 2026-08-14, access denied), rest on
+    # sustained CPU load instead. Load is not heat, but it is what makes
+    # the heat, and it needs no admin and no extra software.
+    thermal_load_rest: bool = True
+    thermal_load_pct: float = 88.0
     see_escalation_min_cycles: int = 2
     link_self_heal: bool = True
     link_probe_timeout_s: float = 45.0

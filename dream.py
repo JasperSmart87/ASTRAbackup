@@ -2284,6 +2284,38 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
 
         return "\n".join(top_lessons)
 
+    def _rest_on_load(self, sleep_duration: float) -> None:
+        """Rest on sustained CPU load when the temperature cannot be read.
+
+        Not a thermometer. But load is what MAKES the heat, it needs no
+        administrator rights and no extra software, and it protects the
+        machine tonight rather than after someone installs a sensor daemon.
+        """
+        try:
+            from config import CONFIG as _c  # noqa: PLC0415
+            _on = bool(getattr(_c.project, "thermal_load_rest", True))
+            _pct = float(getattr(_c.project, "thermal_load_pct", 88.0))
+        except Exception:  # noqa: BLE001
+            _on, _pct = True, 88.0
+        if os.environ.get("ASTRA_THERMAL_LOAD_REST") == "0":
+            _on = False
+        if not _on:
+            return
+        try:
+            import psutil  # noqa: PLC0415
+            load = float(psutil.cpu_percent(interval=None))   # since last call
+        except Exception as _le:  # noqa: BLE001
+            log.debug(f"[THERMAL] load read skipped: {_le}")
+            return
+        if load >= _pct:
+            log.warning(f"[THERMAL] CPU at {load:.0f}% (bar {_pct:.0f}%) and no "
+                        f"temperature to read -- resting {sleep_duration}s so the "
+                        f"machine can shed heat.")
+            try:
+                time.sleep(float(sleep_duration))
+            except Exception:  # noqa: BLE001
+                time.sleep(30)
+
     def thermal_rest_phase(self, max_temp_celsius: float = None, sleep_duration: int = None) -> None:
         try:
             from config import CONFIG as _cfg
@@ -2296,29 +2328,38 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         Checks the physical motherboard/CPU temperature using Windows Admin rights.
         If it exceeds max_temp_celsius, Astra sleeps between thoughts.
         """
-        if not HAS_WMI:
+        current_temp_c = None
+        if HAS_WMI:
+            try:
+                w = wmi.WMI(namespace="root\wmi")
+                zones = w.MSAcpi_ThermalZoneTemperature()
+                if zones:
+                    current_temp_c = (zones[0].CurrentTemperature / 10.0) - 273.15
+            except Exception as _te:  # noqa: BLE001
+                # MSAcpi_ThermalZoneTemperature needs administrator rights.
+                # Without them this raised every cycle into a bare `pass`, so
+                # the guard never fired once in her whole log -- while the
+                # laptop got too hot to keep working on (2026-08-14, in a
+                # heat wave). The old comment said this would "silently pass
+                # and she keeps working", which is exactly the problem: a
+                # machine with no thermal protection looked identical to one
+                # that never gets hot.
+                if not getattr(self, "_thermal_blind_said", False):
+                    self._thermal_blind_said = True
+                    log.warning(
+                        f"[THERMAL] cannot read core temperature "
+                        f"({_te.__class__.__name__}) -- MSAcpi needs admin, so "
+                        f"protection BY TEMPERATURE is off. Fix properly by "
+                        f"running LibreHardwareMonitor in the background. "
+                        f"Falling back to CPU load meanwhile.")
+        if current_temp_c is None:
+            self._rest_on_load(sleep_duration)
             return
-        try:
-            # Connect to Windows hardware sensors
-            w = wmi.WMI(namespace="root\\wmi")
-            thermal_zones = w.MSAcpi_ThermalZoneTemperature()
-        
-            if len(thermal_zones) > 0:
-                # WMI returns temp in tenths of degrees Kelvin. We convert to Celsius.
-                current_temp_k = thermal_zones[0].CurrentTemperature
-                current_temp_c = (current_temp_k / 10.0) - 273.15
-            
-                if current_temp_c > max_temp_celsius:
-                    log.warn(f"Core temp critical at {round(current_temp_c, 1)}°C; "
-                             f"entering a {sleep_duration}-second thermal rest phase.")
-                
-                    time.sleep(sleep_duration)
-                
-                    log.info("Hardware stabilized. Resuming cognitive loop.")
-                
-        except Exception as e:
-            # If she doesn't have Admin rights, it will silently pass and she keeps working
-            pass
+        if current_temp_c > max_temp_celsius:
+            log.warn(f"Core temp critical at {round(current_temp_c, 1)}C; "
+                     f"entering a {sleep_duration}-second thermal rest phase.")
+            time.sleep(sleep_duration)
+            log.info("Hardware stabilized. Resuming cognitive loop.")
 
     def run_cycle(self) -> None:
         """

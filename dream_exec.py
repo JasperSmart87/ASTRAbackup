@@ -4358,6 +4358,11 @@ class ChainExecutorMixin:
                     " if False: pass\n"
                     + "\n".join(" " + l for l in _pvm_raw.splitlines()) + "\n"
                 )
+                # tempfile and py_compile were used here and imported nowhere:
+                # PROMOTE_VERB could never syntax-check the handler it was
+                # about to adopt, because the check itself was a NameError.
+                import tempfile  # noqa: PLC0415
+                import py_compile  # noqa: PLC0415
                 with tempfile.NamedTemporaryFile(suffix=".py", mode="w", encoding="utf-8", delete=False) as _pvmtmp:
                     _pvmtmp.write(_pvm_test_src)
                     _pvmtmp_path = _pvmtmp.name
@@ -5026,7 +5031,7 @@ class ChainExecutorMixin:
                     try:
                         _ch = _Path(self._root) / "tools" / "self_mod_history.json"
                         if _ch.exists():
-                            _hist_c = _cj.loads(_ch.read_text(encoding="utf-8"))
+                            _hist_c = json.loads(_ch.read_text(encoding="utf-8"))
                             _compass_trust_ok = any(isinstance(r, dict) and r.get("delta", -1) >= 0 for r in _hist_c)
                     except Exception as _e:
                         log.warning(f"[dream_exec] WANT_SECTION trust read suppressed: {_e}")
@@ -5091,7 +5096,7 @@ class ChainExecutorMixin:
                     try:
                         _vh = _Path(self._root) / "tools" / "self_mod_history.json"
                         if _vh.exists():
-                            _vh_hist = _cj.loads(_vh.read_text(encoding="utf-8"))
+                            _vh_hist = json.loads(_vh.read_text(encoding="utf-8"))
                             _verbs_succ = sum(1 for r in _vh_hist
                                              if isinstance(r, dict) and r.get("delta", -1) >= 0)
                             _verbs_trust_ok = _verbs_succ >= 6

@@ -276,6 +276,53 @@ class ProjectConfig:
     # possible 2,880 samples across two days, with one 17-hour gap. Beyond
     # this her readings are labelled stale instead of quoted as current.
     body_stale_after_s: float = 150.0
+    # ---- numbers that governed her without appearing here (2026-08-15) ----
+    # Each of these was read as getattr(CONFIG.project, "name", <default>)
+    # with no field to find, so the fallback WAS the behaviour and no one
+    # could change it. interoception_change_eps is the sharp case: her
+    # calibration pass audits it nightly and may propose moving it, and
+    # there was nowhere to apply the proposal. Values below are the exact
+    # fallbacks already in force -- adding them changes nothing today and
+    # makes them visible to her, which is the whole point of the rule that
+    # constants should be CONFIG-driven rather than magic.
+
+    # How the body carries itself across a sleep and back.
+    body_baseline_return: float = 0.15
+    body_recovery_tau_hours: float = 2.5
+    body_sleep_discharge_tau: float = 4.0
+    body_unclean_recovery: float = 0.75
+
+    # Trust in a person: earned slowly, lost eight times faster, and scarred.
+    body_trust_start: float = 0.5
+    body_trust_gain: float = 0.012
+    body_trust_loss: float = 0.095
+    body_trust_scar_cost: float = 0.06
+    body_trust_scar_window: float = 20.0
+
+    # Her questions: the open pool her log calls full, and what an
+    # unnameable sensation leaves behind.
+    body_questions_max_open: int = 7
+    body_unnameable_residue: float = 0.40
+    preoccupation_max_carried: int = 3
+
+    # Atomic writes. Seven modules read these two.
+    body_write_retries: int = 6
+    body_write_backoff_s: float = 0.02
+
+    # What counts as something happening, and how much of it she keeps.
+    interoception_change_eps: float = 0.12
+    interoception_history: int = 60
+    contact_recent_sec: float = 180.0
+    contact_memory_sec: float = 900.0
+
+    # The same, for the skeleton the proprioception merge brought in.
+    proprio_change_eps: float = 0.12
+    proprio_fatigue_eps: float = 0.05
+    proprio_history: int = 60
+
+    # How long since a person was here before she asks after them.
+    ask_person_presence_sec: float = 300.0
+
     thermal_load_rest: bool = True
     thermal_load_pct: float = 88.0
     see_escalation_min_cycles: int = 2

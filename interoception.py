@@ -352,6 +352,39 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         "body_t": cur_t,
         "history": history,
     }
+    # Her skeleton, out where something can read it.
+    #
+    # proprioception.record() runs above and its state reaches HER, through
+    # report(), and reaches the body log. It reached nothing else: the
+    # dashboard polls this endpoint and there is not one mention of effort,
+    # balance, agency or posture in index.html, because none of it ever
+    # arrived. Same shape as `worn` and `voiceRate` and `valence` before it
+    # -- computed every frame, and nowhere to be seen.
+    #
+    # A summary rather than the file: proprioception.json is 42 KB and this
+    # is polled, so the seven numbers that answer "how hard is she working,
+    # is she balanced, does she own the movement" go out, not the joint table.
+    try:
+        import proprioception as _prop_v  # noqa: PLC0415
+        _pr = _prop_v.read() or {}
+        _sup = (_pr.get("support") or {})
+        _eff = (_pr.get("efference") or {})
+        _pos = (_pr.get("posture") or {})
+        state["proprioception"] = {
+            "effort": _pr.get("effort"),
+            "effortEma": _pr.get("effortEma"),
+            "tone": _pr.get("tone"),
+            "work": _pr.get("work"),
+            "comSpeed": _pr.get("comSpeed"),
+            "posture": _pos.get("name") if isinstance(_pos, dict) else _pos,
+            "balanceMargin": _sup.get("xcomMargin"),
+            "onFeet": _sup.get("contactCount"),
+            "agency": _eff.get("agency"),
+            "ownership": _eff.get("ownership"),
+        }
+    except Exception as _pve:  # noqa: BLE001
+        print(f"[interoception] proprioception view skipped: {_pve}", flush=True)
+
     try:
         _atomic_write(STATE_PATH, state)
     except OSError as _e:

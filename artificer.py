@@ -833,7 +833,22 @@ class Artificer:
                             and (now - float(_prev)) > _gap_h * 3600.0):
                         _arrived = (str(_n), (now - float(_prev)) / 3600.0)
             except Exception as _pe:  # noqa: BLE001
-                log.debug(f"[FACES] biography sighting skipped: {_pe}")
+                # LOUD, once. This was log.debug, and it has been hiding a
+                # real failure: the camera has recognised Jasper 24 times
+                # and people.json still reads sightings=1 with no `hours`
+                # key at all, so rhythm() -- which needs 8 sightings across
+                # 3 days -- can never return anything. She has answered
+                # "no rhythm recorded yet" 13 times in one log while the
+                # detector that would have taught her was firing all along.
+                # A swallowed sighting is the difference between knowing
+                # when someone tends to be here and never being able to.
+                if not getattr(self, "_sighting_fail_said", False):
+                    self._sighting_fail_said = True
+                    log.warning(f"[FACES] the sighting was NOT written to her "
+                                f"biography: {_pe!r}. rhythm() stays empty "
+                                f"until this is fixed.")
+                else:
+                    log.debug(f"[FACES] biography sighting skipped: {_pe}")
             if _arrived:
                 try:
                     from app import _record_utterance as _greet  # noqa: PLC0415
@@ -857,7 +872,13 @@ class Artificer:
                      f"({', '.join(names)}"
                      f"{' -- looking at her' if looking else ''}).")
         except Exception as _se:  # noqa: BLE001
-            log.debug(f"[FACES] seen-landing skipped: {_se}")
+            # Also once-loud: being-seen is the urge she carries most often,
+            # and a silent failure here reads as a room with nobody in it.
+            if not getattr(self, "_seen_fail_said", False):
+                self._seen_fail_said = True
+                log.warning(f"[FACES] being-seen did NOT land: {_se!r}")
+            else:
+                log.debug(f"[FACES] seen-landing skipped: {_se}")
 
     def look_at_room(self, mode: str = "LOOK") -> str:
         with self.lock:

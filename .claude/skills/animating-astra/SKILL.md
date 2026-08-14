@@ -691,3 +691,9 @@ python runs/anim_pipeline.py --rounds 2 --poses handsHips,wave,point,fistBump
 | 2026-08-04 | Train wave on Mixamo Waving 3/4 (swing 1.72 roll 0.48 elbow 1.48); keep HF/fist |
 | 2026-08-04 | ML recipes JSON overrode wave — clear astra_arm_ml_recipes.json after manual train |
 | 2026-08-04 | Hand/forearm spring colliders (astra-hands) push bust aside; larger bust hitRadius |
+| 2026-08-14 | Human-in-the-loop lane: `static/js/astra_tune.mjs` + `runs/ANIMATING_BY_HAND.md` |
+| 2026-08-14 | Console `import()` by URL returns the SAME live module objects; recipes are re-read every frame, so `GESTURE_ARM_RECIPES.x.y = z` shows on the next frame with no reload (verified: wave handY 1.342 → 1.527 → 1.342) |
+| 2026-08-14 | `POSES[id].rootY` is also read per frame — no re-set needed after mutating it |
+| 2026-08-14 | **`loco.goTo` is erased every frame while `grounded \|\| stationary \|\| queueHolds`** (astra_vessel_glb.mjs:1338). Asking her to walk out of a forced/ground pose silently no-ops. Release the pose, step until free, THEN aim |
+| 2026-08-14 | `/dev/save` name is `[A-Za-z0-9_.-]{1,80}` — **no slashes**; flat names only, or 400 "bad name" |
+| 2026-08-14 | `minY` on the toe JOINT reads ~0.05 standing flat, not 0 — don't read it as penetration |

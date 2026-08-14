@@ -146,6 +146,12 @@ runs/workspace_import_*/
 notes_archive.zip
 requirements.zip
 adapters/
+# Astra.zip joins them 2026-08-14. It was still TRACKED, so every session
+# wrote a fresh ~47 MB blob into history for a file nothing builds from --
+# 46.8 -> 47.4 MB in this session alone. Untracked with `git rm --cached`,
+# which leaves it on disk untouched; the blobs already in history stay
+# there and only a history rewrite would reclaim them.
+Astra.zip
 
 # Orphaned atomic-write temps. A successful write renames these away;
 # one left behind means the process died mid-write -- expected debris

@@ -106,7 +106,18 @@ export function twoBoneIK(root, mid, tip, target, pole, weight = 1) {
  */
 export const IK_TUNING = {
   plantEnter: 0.45,     // contact score needed to latch a plant
-  plantExit: 0.15,      // scaled down internally; release is height-driven
+  /* UNUSED. Release is judged on `releaseHeight` / `reachRelease` only.
+   * The contact score deliberately has no say once a foot is planted: it is
+   * hgt * still, and BOTH factors legitimately hit zero inside a correct
+   * stance (the foot rises out of the band during rollover, and its vertical
+   * speed spikes at heel strike). Consulting it here unplanted a weight-bearing
+   * foot on 36% of stance frames. Kept only so a swept config that still sets
+   * it does not throw. */
+  plantExit: 0.15,
+  /* Fraction of the solve given up per frame once a plant lets go, so the leg
+   * returns to FK over ~5 frames instead of snapping. This ramps the RESULT,
+   * never the target — see the release block in applyFootIK. */
+  releaseRamp: 0.22,
   releaseHeight: 0.11,  // metres above floor before a planted foot lets go
   contactBand: 0.045,   // metres above floor counted as "low"
   contactStillMS: 0.27, // vertical speed window for "not moving"
@@ -143,6 +154,11 @@ export function createFootPlant() {
   return {
     planted: false, pos: new THREE.Vector3(), hold: 0,
     prevY: null, prevX: null, prevZ: null, contact: 0,
+    /* Release ramp. Separate from `hold` on purpose: `hold` is binary (a foot
+     * is planted or it is not) and drives WHERE the target is, while `release`
+     * is continuous and drives only HOW MUCH of the solve survives. Blending
+     * those two jobs into one number is what made the foot buzz. */
+    release: 0, lastTarget: new THREE.Vector3(),
   };
 }
 
@@ -234,7 +250,6 @@ export function applyFootIK({
    * equals the FK foot on the frame it is taken.
    */
   const PLANT_ENTER = IK_TUNING.plantEnter;
-  const PLANT_EXIT = IK_TUNING.plantExit;
   // Release is judged on HEIGHT, not on the contact score.
   //
   // `contact` is computed from the FK foot -- the free-running pose, before IK.
@@ -279,19 +294,27 @@ export function applyFootIK({
   const outOfReach = plant.planted && plant.overrun > IK_TUNING.reachRelease;
   if (outOfReach) plant.reachReleased = (plant.reachReleased || 0) + 1;
 
+  /* The hold test must not consult `contact` — see the note on `plantExit`.
+   * Latching still needs the full geometric test (the other branch, and it is
+   * deliberately strict). Leaving needs only what the comment on RELEASE_HEIGHT
+   * always said it needed: the foot unambiguously in the air, or the hip walked
+   * past the plant. Both stay valid under IK; `contact` does not, because it is
+   * computed from the free-running FK foot. */
   const engaged = plant.planted
-    ? (!airborne && !outOfReach && plant.contact > PLANT_EXIT * 0.2)
+    ? (!airborne && !outOfReach)
     : (plant.contact > PLANT_ENTER && (plant.flat ?? 1) > IK_TUNING.latchFlatMin);
 
   if (engaged) {
     if (!plant.planted) {
       plant.planted = true;
       plant.pos.set(fkFoot.x, floorY, fkFoot.z);
-      plant.hold = 1;
     } else {
       plant.pos.y = floorY;
-      plant.hold = Math.min(1, plant.hold + 0.5);
     }
+    // Binary by design. A planted foot is fully planted; there is no such
+    // thing as 60% of a contact with the floor.
+    plant.hold = 1;
+    plant.release = 1;
   } else {
     /* Release is instant. There is no ramp.
      *
@@ -309,17 +332,21 @@ export function applyFootIK({
      * ran, it was that a ramp existed at all. Any partial hold aims the foot at
      * a blend of two places, and neither of them is where the foot should be.
      *
-     * Removing it cannot pop the way capture cannot pop: on the release frame
-     * the leg simply goes back to the FK pose it would have had with no IK, and
-     * the FK foot is by then rising into swing. Measured release-frame ankle
-     * step against the in-stance median — see the commit message. */
+     * Killing it outright DID stop the buzz (jitter 0.72 -> 0.37) but snapped
+     * the ankle up to 0.47 m on the release frame, because the leg went from
+     * the IK solution to the raw FK pose in one step. So the ramp comes back —
+     * on the RESULT, not the target. `release` decays while `plant.pos` stays
+     * frozen where it was, and twoBoneIK slerps its own output toward the
+     * untouched FK pose as the weight falls. The foot goes pinned -> free
+     * without ever once being aimed at a blend of two places. */
     plant.planted = false;
     plant.hold = 0;
+    plant.release = Math.max(0, plant.release - IK_TUNING.releaseRamp);
   }
 
   const target = new THREE.Vector3();
-  if (plant.planted && plant.hold > 0) {
-    const h = plant.hold;
+  const releasing = !plant.planted && plant.release > 0;
+  if (plant.planted) {
     /* --- foot rollover ------------------------------------------------
      * The ankle is NOT what touches the ground. A real foot contacts at the
      * heel — behind and below the ankle — rolls through flat, and leaves from
@@ -362,11 +389,14 @@ export function applyFootIK({
       az += forward.z * along;
       ay = floorY + lift;
     }
-    target.set(
-      THREE.MathUtils.lerp(fkFoot.x, ax, h),
-      THREE.MathUtils.lerp(fkFoot.y, ay, h),
-      THREE.MathUtils.lerp(fkFoot.z, az, h)
-    );
+    /* Full authority. The target is the plant, not a blend toward the FK foot.
+     *
+     * That lerp was the buzz: the FK end of it travels with the body, so any
+     * `hold` below 1 aimed the ankle at a moving point somewhere between where
+     * the foot IS and where it SHOULD BE — and `hold` dropped below 1 on 36% of
+     * stance frames. Authority now leaves through `weight` instead, which
+     * blends the SOLVE RESULT toward the FK pose and never moves the target. */
+    target.set(ax, ay, az);
     /* Never command a CONTACTING ankle higher than the rocker model itself
      * asks for.
      *
@@ -381,19 +411,39 @@ export function applyFootIK({
      * at it. Turning the foot IK off dropped the peak from 0.339 m to 0.107 m,
      * which is what identified this as the source rather than the gait.
      *
-     * Clamping the RESULT rather than `ay` is deliberate — clamping `ay` alone
-     * leaves the FK term in the lerp unbounded. */
+     * Clamping the RESULT rather than `ay` is deliberate. (With the lerp gone
+     * the two coincide, but the clamp belongs on what is commanded.) */
     const ceilY = floorY + footLen * 1.05;
-    if (h > 0.05 && target.y > ceilY) target.y = ceilY;
+    if (target.y > ceilY) target.y = ceilY;
+    plant.lastTarget.copy(target);
+  } else if (releasing && plant.lastTarget.distanceTo(fkFoot) <= legLen) {
+    // Frozen where the plant left it. The foot lets go by losing authority,
+    // not by having its target walked somewhere else.
+    target.copy(plant.lastTarget);
   } else {
+    /* Reached when there is no plant, or when a `release` outlived the plant
+     * that set it. astra_vrm_driver clears `planted` and `hold` directly when
+     * the body changes hands between the walk and pose paths, and it has no
+     * reason to know about a field added here — so a mode switch can leave a
+     * live ramp aimed at a world position from before the switch, and the
+     * solve would haul the leg out to reach it. A frozen target further away
+     * than the leg is long is never a real release, so drop it and let FK have
+     * the frame, rather than requiring every caller to remember a new field. */
+    plant.release = 0;
     target.copy(fkFoot);
     target.y = Math.max(fkFoot.y, floorY + clearance);
   }
 
-  const weight = Math.min(
-    maxWeight,
-    Math.max(plant.contact * 0.6, plant.hold * 0.98) * maxWeight
-  );
+  /* Authority, and the only place a partial value is legitimate.
+   *
+   * planted  -> full; a foot on the floor is on the floor.
+   * releasing -> the ramp, decaying to zero over ~5 frames.
+   * neither  -> the old approach term, so a foot settling toward the ground
+   *             still gets some help before it latches. */
+  const authority = plant.planted
+    ? 0.98
+    : (plant.release > 0 ? plant.release * 0.98 : plant.contact * 0.6);
+  const weight = Math.min(maxWeight, authority * maxWeight);
   if (weight < 0.02) return 0;
 
   const up = new THREE.Vector3(0, 1, 0);

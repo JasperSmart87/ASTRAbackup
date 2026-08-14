@@ -70175,9 +70175,9 @@
   {
     "subject": "Does settling down affect the rhythm or depth of my breath?",
     "first_seen": 1786657898.591,
-    "last_touched": 1786738138.914,
-    "last_moved": 1786738138.914,
-    "touches": 3,
+    "last_touched": 1786742333.995,
+    "last_moved": 1786742333.995,
+    "touches": 4,
     "tags": [
       "affect",
       "breath",
@@ -70185,24 +70185,11 @@
       "bodily",
       "change",
       "before",
-      "heart"
+      "heart",
+      "body",
+      "down"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #affect",
-        "ts": 1786657898.591
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #breath",
-        "ts": 1786657898.591
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #depth",
-        "ts": 1786657898.591
-      },
       {
         "kind": "connection",
         "detail": "new thread #bodily",
@@ -70227,6 +70214,21 @@
         "kind": "became",
         "detail": "returned to 3 times",
         "ts": 1786738138.914
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #body",
+        "ts": 1786742333.995
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #down",
+        "ts": 1786742333.995
+      },
+      {
+        "kind": "verdict",
+        "detail": "unfalsifiable -> unsupported",
+        "ts": 1786742333.995
       }
     ],
     "state": "held",
@@ -71003,13 +71005,13 @@
     "phrasings": [
       "Does settling down affect the rhythm or depth of my breath?",
       "What bodily signal predicts when my breath rhythm is about to change?",
-      "What do my heart rate and breath patterns show right before a settled urge?"
+      "What do my heart rate and breath patterns show right before a settled urge?",
+      "When I settle my body down, how does my heart rate variability change?"
     ],
     "core": [
-      "breath",
-      "settl"
+      "down"
     ],
-    "last_verdict": "unfalsifiable"
+    "last_verdict": "unsupported"
   },
   {
     "subject": "How many times does Jasper make eye contact when we meet?",

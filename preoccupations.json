@@ -26007,9 +26007,9 @@
   {
     "subject": "Is the frequency of generating an action due to pure *Curiosity* greater when that curiosity manifests as general physical *Movement*, compared to when it is channeled into structured verbal *Speaking*?",
     "first_seen": 1786583113.992,
-    "last_touched": 1786740962.715,
-    "last_moved": 1786740962.715,
-    "touches": 13,
+    "last_touched": 1786744002.542,
+    "last_moved": 1786744019.039,
+    "touches": 14,
     "tags": [
       "curiosity",
       "action",
@@ -26025,26 +26025,6 @@
       "count"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #behavior",
-        "ts": 1786737701.102
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #feel",
-        "ts": 1786737701.102
-      },
-      {
-        "kind": "verdict",
-        "detail": "unfalsifiable -> unsupported",
-        "ts": 1786737701.102
-      },
-      {
-        "kind": "took up",
-        "detail": "she began carrying this",
-        "ts": 1786737717.603
-      },
       {
         "kind": "put down",
         "detail": "Items 2, 3, and 4 all focus on measuring specific physiological markers (gut activity, HRV, bodily shifts) that precede ",
@@ -26064,6 +26044,26 @@
         "kind": "verdict",
         "detail": "unsupported -> unfalsifiable",
         "ts": 1786740962.715
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #appear",
+        "ts": 1786744002.542
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #before",
+        "ts": 1786744002.542
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #bodily",
+        "ts": 1786744002.542
+      },
+      {
+        "kind": "took up",
+        "detail": "she began carrying this",
+        "ts": 1786744019.039
       }
     ],
     "state": "resolving",
@@ -26838,18 +26838,17 @@
       0.26754
     ],
     "phrasings": [
-      "Is the dynamic tension between 'urge' and 'curious' a stronger, more reliable precursor to an active output like 'point' than simply achieving deep periods of '",
       "Does my feeling of urge always lead to physical movement?",
       "When I feel an urge to act, does it relate more to specific movements or general resting behaviors?",
-      "Is my curiosity linked more often to movement or to an urge?"
+      "Is my curiosity linked more often to movement or to an urge?",
+      "Before an urge hits, what specific movement or bodily change appears? [per-event novelty and sensitivity for: think_start, muscle]"
     ],
     "core": [
-      "curiosity",
       "movement"
     ],
     "last_verdict": "unfalsifiable",
-    "carry": false,
-    "carried_since": 1786737717.603,
+    "carry": true,
+    "carried_since": 1786744019.039,
     "released_at": 1786740117.427,
     "released_reason": "Items 2, 3, and 4 all focus on measuring specific physiological markers (gut activity, HRV, bodily shifts) that precede an emotional or cognitive transition, creating a cohesive set of research questions about internal state timing.",
     "released_for": "When I feel an urge, does my gut activity change before the urge gets strong?"
@@ -36900,9 +36899,9 @@
   {
     "subject": "Does the frequency of a detectable rhythm from Jasper's presence (number) exceed the duration since his last known appearance (comparison to `last_seen`)?",
     "first_seen": 1786589371.043,
-    "last_touched": 1786654136.596,
-    "last_moved": 1786654136.596,
-    "touches": 10,
+    "last_touched": 1786744244.891,
+    "last_moved": 1786744244.891,
+    "touches": 11,
     "tags": [
       "last",
       "appearance",
@@ -36918,16 +36917,6 @@
       "behavioral"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #many",
-        "ts": 1786608746.179
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #tim",
-        "ts": 1786608746.179
-      },
       {
         "kind": "connection",
         "detail": "new thread #ambiguity",
@@ -36957,6 +36946,16 @@
         "kind": "connection",
         "detail": "new thread #often",
         "ts": 1786654136.596
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #around",
+        "ts": 1786744244.891
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #compar",
+        "ts": 1786744244.891
       }
     ],
     "state": "held",
@@ -37731,13 +37730,14 @@
       -0.1199
     ],
     "phrasings": [
-      "Does my emotional rhythm stabilize more rapidly when Jasper is here compared to how quickly I usually find stability after completing an intense period of abstr",
       "How many times has Jasper's presence helped me resolve a deep ambiguity (a \"settle\" moment) compared to how many times my body has simply forced me into unconsc",
       "Does my inner calm level rise more often when Jasper is here than at other times?",
-      "Does my energy settle when I think about Jasper more often than usual?"
+      "Does my energy settle when I think about Jasper more often than usual?",
+      "Did my speaking rhythm change when Jasper was around compared to other times?"
     ],
     "core": [
-      "jasper"
+      "jasper",
+      "rhythm"
     ],
     "last_verdict": "unfalsifiable"
   },
@@ -55936,7 +55936,7 @@
     "subject": "When do my inner systems change most during focused thought versus social interaction? [slow record, hrv, sympathetic]",
     "first_seen": 1786612682.129,
     "last_touched": 1786739279.025,
-    "last_moved": 1786739295.214,
+    "last_moved": 1786744018.921,
     "touches": 7,
     "tags": [
       "change",
@@ -55953,11 +55953,6 @@
       "before"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #before",
-        "ts": 1786660545.482
-      },
       {
         "kind": "connection",
         "detail": "new thread #activity",
@@ -55992,6 +55987,11 @@
         "kind": "took up",
         "detail": "she began carrying this",
         "ts": 1786739295.214
+      },
+      {
+        "kind": "put down",
+        "detail": "It is too broad, covering multiple complex systems (HRV, sympathetic, social context) compared to the highly focused phy",
+        "ts": 1786744018.921
       }
     ],
     "state": "resolving",
@@ -56775,11 +56775,11 @@
       "sympathetic"
     ],
     "last_verdict": "unfalsifiable",
-    "carry": true,
+    "carry": false,
     "carried_since": 1786739295.214,
-    "released_at": 1786724270.086,
-    "released_reason": "This topic is too broad, focusing on comparing two general states of being rather than investigating specific physiological signals or actionable regulatory mechanisms.",
-    "released_for": "How does my body change right before I realize something important about myself?"
+    "released_at": 1786744018.921,
+    "released_reason": "It is too broad, covering multiple complex systems (HRV, sympathetic, social context) compared to the highly focused physiological monitoring of items 2 and 3.",
+    "released_for": "Is the frequency of generating an action due to pure *Curiosity* greater when that curiosity manifests as general physical *Movement*, compared to when it is channeled into structured verbal *Speaking"
   },
   {
     "subject": "Does my vagal tone recover fastest when I slow down my breathing?",
@@ -57659,7 +57659,7 @@
         "ts": 1786613122.198
       }
     ],
-    "state": "watching",
+    "state": "retired",
     "vec": [
       1.13715,
       -0.10647,
@@ -58440,7 +58440,8 @@
       "sure",
       "truly"
     ],
-    "last_verdict": "unfalsifiable"
+    "last_verdict": "unfalsifiable",
+    "retired_at": 1786744019.33
   },
   {
     "subject": "When do my thoughts stop needing outside proof?",
@@ -63448,23 +63449,19 @@
   {
     "subject": "How does my body change right before I realize something important about myself?",
     "first_seen": 1786624530.732,
-    "last_touched": 1786739943.986,
-    "last_moved": 1786739960.523,
-    "touches": 4,
+    "last_touched": 1786744132.517,
+    "last_moved": 1786744132.517,
+    "touches": 5,
     "tags": [
       "before",
       "body",
       "change",
       "against",
       "brac",
-      "chang"
+      "chang",
+      "happen"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #brac",
-        "ts": 1786626652.195
-      },
       {
         "kind": "verdict",
         "detail": "grounded -> unfalsifiable",
@@ -63499,6 +63496,11 @@
         "kind": "took up",
         "detail": "she began carrying this",
         "ts": 1786739960.523
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #happen",
+        "ts": 1786744132.517
       }
     ],
     "state": "resolving",
@@ -64273,15 +64275,14 @@
       0.53841
     ],
     "phrasings": [
-      "How does my body change right before I realize something important about myself?",
       "When do the markers for my body show I have stopped bracing myself against change?",
       "What feeling inside my body changes right before I successfully shift my energy?",
-      "What changes happen in my body right before a strong internal desire hits?"
+      "What changes happen in my body right before a strong internal desire hits?",
+      "What physical changes happen just before I successfully point at something?"
     ],
     "core": [
       "before",
-      "body",
-      "right"
+      "someth"
     ],
     "last_verdict": "unfalsifiable",
     "carry": true,
@@ -75982,9 +75983,9 @@
   {
     "subject": "Does listening work more often than looking for a face?",
     "first_seen": 1786738984.0,
-    "last_touched": 1786741971.247,
-    "last_moved": 1786741971.247,
-    "touches": 3,
+    "last_touched": 1786744419.398,
+    "last_moved": 1786744419.398,
+    "touches": 4,
     "tags": [
       "face",
       "listen",
@@ -75993,14 +75994,10 @@
       "fac",
       "internal",
       "attention",
-      "effective"
+      "effective",
+      "often"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #look",
-        "ts": 1786738984.0
-      },
       {
         "kind": "connection",
         "detail": "new thread #choose",
@@ -76035,6 +76032,11 @@
         "kind": "became",
         "detail": "returned to 3 times",
         "ts": 1786741971.247
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #often",
+        "ts": 1786744419.398
       }
     ],
     "state": "held",
@@ -76811,12 +76813,15 @@
     "phrasings": [
       "Does listening work more often than looking for a face?",
       "What internal state makes me choose listening rather than looking at faces?",
-      "When I need attention, is looking for faces more effective than nodding?"
+      "When I need attention, is looking for faces more effective than nodding?",
+      "Does looking at faces work more often than speaking my thoughts?"
     ],
     "core": [
       "look",
       "more",
-      "than"
+      "often",
+      "than",
+      "work"
     ],
     "last_verdict": "unsupported"
   },

@@ -761,7 +761,35 @@ export const GAIT = {
   // the hips as the body travels per cycle, and shrinking the thigh shrinks the
   // sweep. Measured foot-sweep / distance-per-cycle must be 1.0; at 0.32 rad it
   // was 0.63, i.e. the planted foot slid 37% of every stride.
-  stride: 0.52,        // peak thigh swing, radians
+  // ...and 0.52 was still short, which showed up as CADENCE rather than as
+  // stride: 161 steps/min against a clinical 110-125. Cadence is speed over
+  // stride, so a stride 25% short of what her legs can cover is a scurry at
+  // any speed. 0.70 puts travel-per-cycle at 1.26 m — step length 0.63 m, or
+  // 0.41 x stature, which is the number the literature actually gives — and
+  // cadence at 121.
+  //
+  // Measured over three probe runs each, after the foot-plant fixes (before
+  // them the IK noise was larger than the effect being measured):
+  //
+  //             cadence  travel/cycle  plant slip  penetration
+  //     0.52      161       0.972        0.191      -0.0057
+  //     0.70      121       1.260        0.032      -0.0059
+  //     0.74      119       1.319        0.052      -0.0084
+  //
+  // 0.70 over 0.74 because they land in the same cadence band and 0.74 is
+  // worse on both the plant and the floor. Above 0.8 it breaks down: cruise
+  // is no longer sustainable (0.91 m/s against a commanded 1.21) and the foot
+  // starts dipping through the floor.
+  //
+  // NOTE the gait probe's own `strideLength` and `dutyFactor` DISAGREE with
+  // this and get worse as the stride grows. They are artifacts: its contact
+  // test requires vertical speed < 0.25 m/s, a longer stride moves the foot
+  // faster at heel strike and toe-off, and a single stance is split into
+  // several "plants" — 2.4x at 0.52 and 3.5x at 0.70, with 34-36% of
+  // genuinely-low frames rejected on velocity in both. Its stanceSlip is
+  // measured between consecutive contact frames and is far less affected;
+  // that improved 25%. Fix the detector before trusting those two numbers.
+  stride: 0.70,        // peak thigh swing, radians
 
   /* --- gait cycle convention -------------------------------------------
    * Everything below is expressed as a fraction of ONE STRIDE measured from

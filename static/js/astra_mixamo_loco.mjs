@@ -51,6 +51,7 @@ export class MixamoLocoLayer {
     this.idleMode = "idle";
     this.idleSwapIn = 6 + Math.random() * 4;
     this._getUpActive = false;
+    this._getUpFading = false;
   }
 
   ensureLoaded() {
@@ -252,6 +253,7 @@ export class MixamoLocoLayer {
       return false;
     }
     this._getUpActive = false;
+    this._getUpFading = false;
 
     this.idleSwapIn -= dt;
     if (this.idleSwapIn <= 0) {
@@ -314,17 +316,44 @@ export class MixamoLocoLayer {
     this.mixer.update(dt);
 
     const clip = a.getClip();
+    /* Start the hand-back at 0.80, not 0.97.
+     *
+     * The driver only calls this while `risingFromGround`, which is
+     * `poseBlend < 0.98`. Beginning a 0.25 s fade at 0.97 left it one or two
+     * frames of window to run in — at the measured blend rate of ~0.0104 per
+     * frame — so it never ran at all. From 0.80 there are ~17 frames before the
+     * window closes, which covers the 15-frame fade with room to spare. */
     const finished =
-      poseBlend > 0.97 ||
+      poseBlend > 0.80 ||
       (!a.isRunning() && a.time >= clip.duration - 0.05) ||
       a.time >= clip.duration - 0.02;
 
     if (finished) {
-      a.fadeOut(0.25);
-      a.setEffectiveWeight(0);
-      this._getUpActive = false;
-      if (this.currentKey === "situpToIdle") this.currentKey = null;
-      return false;
+      /* Let the fade actually happen.
+       *
+       * This used to call fadeOut(0.25) and then setEffectiveWeight(0) on the
+       * very next line, which discards the fade it just scheduled, and then
+       * return false, so the driver stopped overlaying the clip on that same
+       * frame. The body went from the get-up clip's pose to the pose library's
+       * in one step: measured 0.546 m of hip travel in a single frame, 32.8 m/s
+       * against the 6 m/s the transition matrix calls a teleport. With the
+       * overlay simply disabled the same transition moved 0.040 m — the clip
+       * was not the problem, the hand-back was.
+       *
+       * `_getUpActive` deliberately stays true through the fade so the start
+       * block above does not see a released get-up and restart the clip. */
+      if (!this._getUpFading) {
+        this._getUpFading = true;
+        a.fadeOut(0.25);
+      }
+      if (a.getEffectiveWeight() <= 0.02) {
+        a.setEffectiveWeight(0);
+        this._getUpActive = false;
+        this._getUpFading = false;
+        if (this.currentKey === "situpToIdle") this.currentKey = null;
+        return false;
+      }
+      return true;   // still ours while the fade has weight
     }
     return a.getEffectiveWeight() > 0.12;
   }
@@ -332,6 +361,7 @@ export class MixamoLocoLayer {
   /** Fade idle/bored/get-up when holding a gesture or grounded pose. */
   releaseIdleAndGetUp() {
     this._getUpActive = false;
+    this._getUpFading = false;
     for (const k of ["idle", "bored", "situpToIdle"]) {
       this._fadeKey(k, true);
     }
@@ -384,6 +414,7 @@ export class MixamoLocoLayer {
     }
     this.currentKey = null;
     this._getUpActive = false;
+    this._getUpFading = false;
   }
 }
 

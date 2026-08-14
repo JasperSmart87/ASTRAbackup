@@ -72,12 +72,12 @@
         "settled": 0
       },
       "listen": {
-        "tried": 43,
+        "tried": 46,
         "settled": 2
       }
     },
-    "unmet_streak": 10,
-    "last": 1786745184.968
+    "unmet_streak": 13,
+    "last": 1786746266.13
   },
   "sound": {
     "moves": {

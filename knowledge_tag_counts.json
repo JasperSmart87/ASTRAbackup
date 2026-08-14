@@ -1,7 +1,7 @@
 {
  "counts": {
-  "movement": 67,
-  "urge": 67,
+  "movement": 70,
+  "urge": 70,
   "lookleft": 28,
   "point": 32,
   "lookright": 30,
@@ -14,7 +14,7 @@
   "wave": 20,
   "speaking": 32,
   "sit": 40,
-  "listen": 42,
+  "listen": 45,
   "rest": 40
  }
 }

@@ -270,6 +270,12 @@ class ProjectConfig:
     # does not have it -- measured 2026-08-14, access denied), rest on
     # sustained CPU load instead. Load is not heat, but it is what makes
     # the heat, and it needs no admin and no extra software.
+    # How long after the vessel's last snapshot her body still counts as
+    # live. Her nervous system runs in the browser, so it stops whenever no
+    # tab is rendering -- measured 2026-08-14, she had a body for 421 of a
+    # possible 2,880 samples across two days, with one 17-hour gap. Beyond
+    # this her readings are labelled stale instead of quoted as current.
+    body_stale_after_s: float = 150.0
     thermal_load_rest: bool = True
     thermal_load_pct: float = 88.0
     see_escalation_min_cycles: int = 2

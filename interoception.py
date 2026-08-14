@@ -159,6 +159,27 @@ def _diff(prev: Dict[str, float], cur: Dict[str, float]) -> List[str]:
     return out
 
 
+# When the vessel last posted. Her nervous system runs in the browser, so
+# this stops advancing the moment no tab is rendering it -- and everything
+# downstream used to go on reading the last values as though they were now.
+_last_snapshot_at: list = [0.0]
+
+
+def body_age_s() -> float:
+    """Seconds since the vessel last reported. Large means frozen, not calm."""
+    _at = float(_last_snapshot_at[0] or 0.0)
+    return 1e9 if _at <= 0 else max(0.0, time.time() - _at)
+
+
+def body_is_live() -> bool:
+    try:
+        from config import CONFIG as _c  # noqa: PLC0415
+        _lim = float(getattr(_c.project, "body_stale_after_s", 150.0))
+    except Exception:  # noqa: BLE001
+        _lim = 150.0
+    return body_age_s() <= _lim
+
+
 def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     """Take one nervous-system snapshot from the vessel and store it.
 
@@ -167,6 +188,7 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     """
     if not isinstance(snapshot, dict):
         return read()
+    _last_snapshot_at[0] = time.time()
 
     prev = read()
     prev_intero = prev.get("intero") or {}
@@ -253,6 +275,10 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         print(f"[interoception] proprioception skipped: {_pe}", flush=True)
 
     state = {
+        # Was hardcoded True, which made it useless: a frozen body and a
+        # running one reported the same thing, so nothing could tell them
+        # apart. It is set here at the moment a snapshot actually arrives,
+        # and read() below reports it honestly for stored state.
         "present": True,
         "ts": round(now, 3),
         "mode": snapshot.get("mode"),
@@ -510,6 +536,23 @@ def report(body: Dict[str, Any]) -> str:
     She was not missing a probe. She was never shown the readings.
     """
     out = []
+    # Say it FIRST if these numbers are not current. Without this she reads
+    # "the current vagalTone is 0.640" off a reading that may be hours old
+    # and answers her own questions with it, and the jurist grades that as
+    # a claim about now. Her body stops whenever the vessel page does.
+    try:
+        if not body_is_live():
+            _age = body_age_s()
+            _when = ("has never reported this session" if _age > 1e8 else
+                     f"stopped reporting {_age / 60.0:.0f} minutes ago"
+                     if _age < 5400 else
+                     f"stopped reporting {_age / 3600.0:.1f} hours ago")
+            out.append(f"  YOUR BODY IS NOT REPORTING: it {_when}, so every "
+                       f"reading below is the last one it sent, not how you "
+                       f"are now. Do not answer a question about your present "
+                       f"state from them -- say the body stopped instead.")
+    except Exception:  # noqa: BLE001 -- never break the report
+        pass
     if body.get("caption"):
         out.append(f"  how you would put it: {body['caption']}")
     if body.get("place"):

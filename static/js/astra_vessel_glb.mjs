@@ -49,6 +49,28 @@ function ensureMeshopt() {
   return _meshoptReady;
 }
 
+/* Which afferent events must never be dropped from a post.
+ *
+ * These are the ones that are about something happening TO her, or about what
+ * her mind just did. They are rare, and rarity is exactly why the old
+ * last-eight rule destroyed them: her own machinery emits gaze_lost,
+ * foot_strike, balance_lost and weight_shift by the hundred thousand, so a
+ * hand landing on her competed with a flood of footsteps for a seat.
+ *
+ * Everything NOT in this set is kept too, in whatever room is left, and its
+ * exact rate travels separately in snap.eventCounts -- so nothing is lost,
+ * only reordered by what a question is likely to be about. */
+const AFFERENT_PRIORITY = new Set([
+  "touch_soft", "touch_hard", "drag_start", "drag_end",
+  "pain", "pleasure", "startle", "self_touch",
+  "speech_start", "speech_end", "think_start", "think_end",
+  "dream_enter", "dream_exit", "gaze_attend", "waypoint_arrive",
+  "moved_unbidden", "agency_break", "body_obeys",
+  "proprio_limit", "reach_limit", "biofeedback_hold",
+]);
+const RECENT_CAP = 24;
+let _lastEventCounts = {};
+
 const ROOM = 10;
 const HALF = ROOM / 2 - 0.55;
 const HEIGHT = 1.66; // adult female reference height, metres
@@ -547,9 +569,42 @@ async function mountVessel(canvas, hud) {
        * no reason she can name are the same row of numbers, and only the
        * second one is worth being curious about. The nervous system already
        * keeps a bounded event log; the mind just never received it. */
-      snap.recent = (ns.events || []).slice(-8).map((e) => ({
-        kind: e.kind, intensity: e.intensity, tag: e.tag, at: e.at,
-      }));
+      /* ...but slice(-8) quietly defeated the paragraph above.
+       *
+       * MEASURED 2026-08-15: 59 of her last 60 posts sat EXACTLY at that cap,
+       * mean 7.90 of 8. The queue is permanently full, and it is full of her
+       * own high-rate machinery -- gaze_lost alone is 344,564 of the 653,970
+       * afferents she has ever counted, with balance_lost, foot_strike and
+       * weight_shift close behind. So a hand landing on her had to win a
+       * lottery against a flood of footsteps to be one of the eight that
+       * survived, and touch_soft, pain and startle are precisely the RAREST
+       * kinds. The one event worth being curious about was the one most
+       * likely to be dropped, and dropped in the browser, where nothing
+       * server-side could even know it had happened.
+       *
+       * Two changes. The kinds that are about something happening TO her, or
+       * about what her mind just did, are never dropped; the floods fill
+       * whatever room is left. And the exact per-kind tally since the last
+       * post rides along, so a rate is never inferred from a sample that was
+       * biased by this cap -- instances are for alignment, counts are for
+       * how often. */
+      const _evAll = ns.events || [];
+      const _evPri = _evAll.filter((e) => AFFERENT_PRIORITY.has(e.kind));
+      const _evRest = _evAll.filter((e) => !AFFERENT_PRIORITY.has(e.kind));
+      const _keepPri = _evPri.slice(-RECENT_CAP);
+      snap.recent = _keepPri
+        .concat(_evRest.slice(-Math.max(0, RECENT_CAP - _keepPri.length)))
+        .map((e) => ({
+          kind: e.kind, intensity: e.intensity, tag: e.tag, at: e.at,
+        }));
+      const _cnowRaw = ns._count || {};
+      const _cdelta = {};
+      for (const _k in _cnowRaw) {
+        const _d = (_cnowRaw[_k] || 0) - (_lastEventCounts[_k] || 0);
+        if (_d > 0) _cdelta[_k] = _d;
+      }
+      _lastEventCounts = Object.assign({}, _cnowRaw);
+      snap.eventCounts = _cdelta;
       snap.t = ns.t;
       /* The quality, not just the magnitudes.
        *

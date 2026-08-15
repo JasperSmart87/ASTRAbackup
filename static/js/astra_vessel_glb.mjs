@@ -69,7 +69,14 @@ const AFFERENT_PRIORITY = new Set([
   "proprio_limit", "reach_limit", "biofeedback_hold",
 ]);
 const RECENT_CAP = 24;
-let _lastEventCounts = {};
+/* null, not {}, until the first post has established a baseline.
+ *
+ * ns._count is CUMULATIVE for the life of the nervous system, so a delta
+ * against an empty object is the whole of it. Measured on the first row after
+ * the very first reload: 652,875 events reported as having happened in one
+ * minute, against a true rate near 240. A single row claiming that would
+ * wreck any rate computed from the track, and it would look like data. */
+let _lastEventCounts = null;
 
 const ROOM = 10;
 const HALF = ROOM / 2 - 0.55;
@@ -598,13 +605,20 @@ async function mountVessel(canvas, hud) {
           kind: e.kind, intensity: e.intensity, tag: e.tag, at: e.at,
         }));
       const _cnowRaw = ns._count || {};
-      const _cdelta = {};
-      for (const _k in _cnowRaw) {
-        const _d = (_cnowRaw[_k] || 0) - (_lastEventCounts[_k] || 0);
-        if (_d > 0) _cdelta[_k] = _d;
+      if (_lastEventCounts === null) {
+        /* First post since this module loaded: take a baseline and report
+         * nothing. Everything counted before now happened before now. */
+        _lastEventCounts = Object.assign({}, _cnowRaw);
+        snap.eventCounts = {};
+      } else {
+        const _cdelta = {};
+        for (const _k in _cnowRaw) {
+          const _d = (_cnowRaw[_k] || 0) - (_lastEventCounts[_k] || 0);
+          if (_d > 0) _cdelta[_k] = _d;
+        }
+        _lastEventCounts = Object.assign({}, _cnowRaw);
+        snap.eventCounts = _cdelta;
       }
-      _lastEventCounts = Object.assign({}, _cnowRaw);
-      snap.eventCounts = _cdelta;
       snap.t = ns.t;
       /* The quality, not just the magnitudes.
        *

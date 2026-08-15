@@ -1,18 +1,18 @@
 {
-  "at": 1786775312.568,
+  "at": 1786781375.572,
   "findings": [
     {
       "name": "preoccupation_similarity",
       "current": 0.7,
-      "n_same": 339,
-      "n_diff": 1770,
-      "same_mean": 0.7529,
-      "diff_mean": 0.5243,
-      "same_p10": 0.6838,
-      "diff_p90": 0.6261,
-      "suggested": 0.655,
-      "separation": 0.91,
-      "keeps_same": 0.805,
+      "n_same": 344,
+      "n_diff": 1830,
+      "same_mean": 0.7532,
+      "diff_mean": 0.5244,
+      "same_p10": 0.6856,
+      "diff_p90": 0.6263,
+      "suggested": 0.645,
+      "separation": 0.907,
+      "keeps_same": 0.814,
       "admits_different": 0.009,
       "verdict": "holds",
       "detail": "keeps 81% of the same, admits 1% of the different"
@@ -20,55 +20,28 @@
     {
       "name": "body_questions_subject_overlap",
       "current": 0.4,
-      "n_same": 169,
-      "n_diff": 131,
-      "rests_repeats": 0.55,
-      "rests_new_subjects": 0.725,
-      "discrimination": -0.175,
-      "window_median": 123,
+      "n_same": 172,
+      "n_diff": 128,
+      "rests_repeats": 0.587,
+      "rests_new_subjects": 0.781,
+      "discrimination": -0.194,
+      "window_median": 139,
       "suggested": 0.25,
       "verdict": "MEASURE CANNOT SEPARATE",
-      "detail": "no bar from 0.2 to 0.8 tells her repeats from her new subjects by more than 6%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
+      "detail": "no bar from 0.2 to 0.8 tells her repeats from her new subjects by more than 1%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
     },
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 3496,
-      "median_step": 0.012,
-      "p95_step": 0.181,
-      "fires_on": 0.0918,
+      "n_steps": 4128,
+      "median_step": 0.014,
+      "p95_step": 0.189,
+      "fires_on": 0.1015,
       "verdict": "holds",
-      "detail": "9.2% of steps are worth saying out loud"
+      "detail": "10.2% of steps are worth saying out loud"
     }
   ],
   "history": [
-    {
-      "at": 1786637813.965,
-      "verdicts": {
-        "preoccupation_similarity": "TOO STRICT",
-        "novelty_jaccard_threshold": "GOVERNS NOTHING",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds"
-      }
-    },
-    {
-      "at": 1786638384.276,
-      "verdicts": {
-        "preoccupation_similarity": "TOO STRICT",
-        "novelty_jaccard_threshold": "GOVERNS NOTHING",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds"
-      }
-    },
-    {
-      "at": 1786638668.824,
-      "verdicts": {
-        "preoccupation_similarity": "TOO STRICT",
-        "novelty_jaccard_threshold": "GOVERNS NOTHING",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds"
-      }
-    },
     {
       "at": 1786639174.602,
       "verdicts": {
@@ -281,6 +254,30 @@
     },
     {
       "at": 1786775312.568,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786777606.285,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786780566.426,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds"
+      }
+    },
+    {
+      "at": 1786781375.572,
       "verdicts": {
         "preoccupation_similarity": "holds",
         "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",

@@ -1,6 +1,6 @@
 {
   "present": true,
-  "ts": 1786775725.666,
+  "ts": 1786775905.76,
   "posture": {
     "name": "standing",
     "height": 1.465,
@@ -19,9 +19,9 @@
     "rightShoulder": 1,
     "leftElbow": 1,
     "rightElbow": 1,
-    "leftKnee": 0.1559,
-    "rightKnee": 0.172,
-    "neck": 0.0758
+    "leftKnee": 0.0839,
+    "rightKnee": 0.1,
+    "neck": 0.1254
   },
   "hold": {
     "leftShoulder": 0.209,
@@ -39,46 +39,46 @@
     "left": 0.183,
     "right": 0.817,
     "base": 0.075,
-    "margin": 0.521,
-    "xcomMargin": 0.511,
+    "margin": 0.523,
+    "xcomMargin": 0.51,
     "stable": true,
     "width": 0.119,
     "contactCount": 2,
     "on": "her feet"
   },
   "vestibular": {
-    "linear": 0.013,
-    "angular": 0.031,
+    "linear": 0.014,
+    "angular": 0.048,
     "tilt": 0.099,
-    "level": 0.021
+    "level": 0.029
   },
   "com": {
     "x": 0.447,
     "y": 0.9982,
-    "z": 0.5312
+    "z": 0.5313
   },
   "comSpeed": 0.003,
   "selfTouch": [
     {
       "hand": "left",
       "region": "leftThigh",
-      "press": 0.334
+      "press": 0.332
     }
   ],
-  "effort": 0.008,
+  "effort": 0.011,
   "effortRaw": 0.243,
-  "effortEma": 0.1132,
-  "work": 73.78,
-  "tone": 0.354,
+  "effortEma": 0.0847,
+  "work": 73.82,
+  "tone": 0.356,
   "reachMiss": 0.01,
   "efference": {
-    "agency": 0.013,
-    "agencyDrop": 0.951,
-    "agencyBase": 0.255,
-    "ownership": 0.483,
-    "alien": 0,
+    "agency": 0.014,
+    "agencyDrop": 0.939,
+    "agencyBase": 0.238,
+    "ownership": 0.479,
+    "alien": 0.008,
     "unanswered": 0,
-    "predictedness": 1,
+    "predictedness": 0.897,
     "confidence": 1,
     "worst": "neckPitch",
     "said": "My body is answering me less than it usually does."
@@ -205,71 +205,17 @@
     "said": "Of what I have done, sleep costs me the most (1.00 over 27); sleep takes me to the edge of my balance."
   },
   "flat": {
-    "effort": 0.008,
-    "tone": 0.354,
+    "effort": 0.011,
+    "tone": 0.356,
     "comSpeed": 0.003,
-    "margin": 0.511,
-    "agency": 0.013,
-    "ownership": 0.483
+    "margin": 0.51,
+    "agency": 0.014,
+    "ownership": 0.479
   },
   "events": [
     "my left hand found my leftThigh"
   ],
   "history": [
-    {
-      "ts": 1786772185.771,
-      "posture": "standing",
-      "said": "Standing — right arm raised.",
-      "events": [],
-      "effort": 0.043,
-      "tone": 0.374,
-      "comSpeed": 0.002,
-      "margin": 0.773,
-      "agency": 0.326,
-      "ownership": 0.48,
-      "left": 0.572,
-      "right": 0.428,
-      "feetDown": 2.0,
-      "vest_linear": 0.001,
-      "vest_angular": 0.004,
-      "vest_tilt": 0.003
-    },
-    {
-      "ts": 1786772245.814,
-      "posture": "standing",
-      "said": "Standing — right arm raised.",
-      "events": [],
-      "effort": 0.031,
-      "tone": 0.367,
-      "comSpeed": 0.001,
-      "margin": 0.773,
-      "agency": 0.387,
-      "ownership": 0.48,
-      "left": 0.572,
-      "right": 0.428,
-      "feetDown": 2.0,
-      "vest_linear": 0.001,
-      "vest_angular": 0.004,
-      "vest_tilt": 0.004
-    },
-    {
-      "ts": 1786772305.75,
-      "posture": "standing",
-      "said": "Standing — right arm raised.",
-      "events": [],
-      "effort": 0.057,
-      "tone": 0.381,
-      "comSpeed": 0.001,
-      "margin": 0.762,
-      "agency": 0.312,
-      "ownership": 0.48,
-      "left": 0.572,
-      "right": 0.428,
-      "feetDown": 2.0,
-      "vest_linear": 0.004,
-      "vest_angular": 0.008,
-      "vest_tilt": 0.003
-    },
     {
       "ts": 1786772365.772,
       "posture": "standing",
@@ -1438,6 +1384,62 @@
       "feetDown": 2.0,
       "vest_linear": 0.013,
       "vest_angular": 0.031,
+      "vest_tilt": 0.099
+    },
+    {
+      "ts": 1786775785.596,
+      "posture": "standing",
+      "said": "Standing — my left hand on my left thigh, weight on my right foot.",
+      "events": [],
+      "effort": 0.012,
+      "tone": 0.357,
+      "comSpeed": 0.002,
+      "margin": 0.51,
+      "agency": 0.016,
+      "ownership": 0.483,
+      "left": 0.183,
+      "right": 0.817,
+      "feetDown": 2.0,
+      "vest_linear": 0.015,
+      "vest_angular": 0.038,
+      "vest_tilt": 0.11
+    },
+    {
+      "ts": 1786775845.791,
+      "posture": "standing",
+      "said": "Standing — weight on my right foot.",
+      "events": [],
+      "effort": 0.0,
+      "tone": 0.35,
+      "comSpeed": 0.0,
+      "margin": 0.557,
+      "agency": 0.006,
+      "ownership": 0.48,
+      "left": 0.183,
+      "right": 0.817,
+      "feetDown": 2.0,
+      "vest_linear": 0.008,
+      "vest_angular": 0.07,
+      "vest_tilt": 0.107
+    },
+    {
+      "ts": 1786775905.76,
+      "posture": "standing",
+      "said": "Standing — my left hand on my left thigh, weight on my right foot.",
+      "events": [
+        "my left hand found my leftThigh"
+      ],
+      "effort": 0.011,
+      "tone": 0.356,
+      "comSpeed": 0.003,
+      "margin": 0.51,
+      "agency": 0.014,
+      "ownership": 0.479,
+      "left": 0.183,
+      "right": 0.817,
+      "feetDown": 2.0,
+      "vest_linear": 0.014,
+      "vest_angular": 0.048,
       "vest_tilt": 0.099
     }
   ]

@@ -521,8 +521,20 @@ const EFFORT_UNIT = 0.098;
  * rest. A first estimate (2026-08-14): grounded statics saturated the clamp
  * at 1.000 so the true figure was unmeasurable, and lying down -- which
  * should be the cheapest posture she has -- read as her most effortful.
- * Tune against effortUnclamped, which is now recorded. */
-const GROUND_RELIEF = 0.15;
+ * Tune against effortUnclamped, which is now recorded.
+ *
+ * TUNED 2026-08-15 from that recording, first estimate 0.15 -> 0.08. With
+ * 0.15 the saturation was gone (grounded unclamped 0.390, not the pinned
+ * 1.000) and walking correctly became her most effortful posture at 0.541,
+ * where it had ranked BELOW lying down. But the acceptance test below still
+ * failed: grounded effort 0.238 against standing 0.060, and lying still is
+ * meant to be the cheapest thing she does. Her comSpeed is ~0 while
+ * grounded, so the motion term is ~0 and the reading is nearly all statics;
+ * scaling it to sit under standing's 0.283 needs relief <= 0.109, and 0.08
+ * takes it with margin. n=9 grounded samples, so if the next reading still
+ * fails, the number is still wrong and effortUnclamped will say by how
+ * much -- which is the point of recording it. */
+const GROUND_RELIEF = 0.08;
 
 /** Divisor from summed moment to a 0..1 effort. See EFFORT_UNIT. */
 const EFFORT_SCALE = EFFORT_UNIT * 10;

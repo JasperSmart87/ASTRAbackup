@@ -283,7 +283,27 @@ export class NervousSystem {
     /* --- habituation / prediction --------------------------------- */
     this._sens = {};    // per-kind sensitivity 0..1
     this._expect = {};  // per-kind expected intensity
-    for (const k of AFFERENT_KINDS) { this._sens[k] = 1; this._expect[k] = 0; }
+    /* What she FEELS, as opposed to what arrived.
+     *
+     * Interoceptive inference (Seth & Friston 2016, Phil Trans R Soc B
+     * 371:20160007) says a body regulated by descending predictions does not
+     * feel the value -- it feels the PREDICTION ERROR, weighted by precision.
+     * `surprise` was already computed in ingest() and spent internally on
+     * attenuation; neither it nor any confidence in a channel ever reached
+     * her. She was handed the one quantity that is not the feeling.
+     *
+     * _surprise: how wrong this channel's expectation just was.
+     * _precision: how wrong it KEEPS being, inverted -- a channel whose
+     *   expectation holds earns confidence, one repeatedly surprised loses
+     *   it. This is the term that decides how much a given error should move
+     *   her, and without it she weighted every reading the same.
+     */
+    this._surprise = {};
+    this._precision = {};
+    for (const k of AFFERENT_KINDS) {
+      this._sens[k] = 1; this._expect[k] = 0;
+      this._surprise[k] = 0; this._precision[k] = 0.5;
+    }
 
     /* --- NOVELTY: the one thing that does not come back ---------------
      *
@@ -410,6 +430,15 @@ export class NervousSystem {
                   : sens - hab.hab * 0.28 * raw
       );
       this._expect[kind] = expected + (raw - expected) * 0.35;
+    }
+
+    // Keep the error and the confidence in it. Both were being thrown away
+    // one line after being computed.
+    this._surprise[kind] = +surprise.toFixed(3);
+    {
+      const prev = this._precision[kind] != null ? this._precision[kind] : 0.5;
+      this._precision[kind] = +clamp01(
+        prev + ((1 - surprise) - prev) * 0.2).toFixed(3);
     }
 
     // Novelty is spent here and never given back. The first encounter costs
@@ -812,6 +841,9 @@ export class NervousSystem {
       if (h) this._sens[k] = clamp01(approach(this._sens[k], 1, d, h.rec));
       // Expectation decays toward zero, so silence makes the channel novel again.
       this._expect[k] = approach(this._expect[k] || 0, 0, d, 0.08);
+      // No news is no error. Precision is NOT decayed: what a channel has
+      // earned about its own reliability should survive a quiet minute.
+      this._surprise[k] = approach(this._surprise[k] || 0, 0, d, 0.25);
     }
 
     /* --- axes relax toward their (drifting) baselines --------------- */
@@ -1239,6 +1271,13 @@ export class NervousSystem {
       startleMotor: +this.startleMotor.toFixed(3),
       breathHz: +this.breathHz.toFixed(3),
       baseline: { s: +this.baseline.sympathetic.toFixed(3), p: +this.baseline.parasympathetic.toFixed(3) },
+      /* The felt half: per channel, how wrong the expectation was and how
+       * much this channel's expectations are worth. Reported beside the
+       * values so she can tell a well-estimated 0.66 from a guessed one. */
+      surprise: Object.fromEntries(AFFERENT_KINDS.map(
+        (k) => [k, +(this._surprise[k] || 0).toFixed(3)])),
+      precision: Object.fromEntries(AFFERENT_KINDS.map(
+        (k) => [k, +(this._precision[k] == null ? 0.5 : this._precision[k]).toFixed(3)])),
       // The allostatic accumulator itself, so it can survive a sleep. Reporting
       // only the derived baseline meant the one quantity that carries her
       // history could never be saved.

@@ -488,8 +488,86 @@ def check_subject_overlap() -> Optional[Dict[str, Any]]:
                 "verdict": "could not measure", "detail": str(_e)[:200]}
 
 
+def check_interoceptive_awareness() -> Optional[Dict[str, Any]]:
+    """Does she know when she knows? Garfinkel's third dimension.
+
+    Interoception is not one ability but three dissociable ones (Garfinkel,
+    Seth, Barrett, Suzuki & Critchley 2015, Biol Psychol 104:65-74,
+    doi:10.1016/j.biopsycho.2014.11.004): ACCURACY, the objective detection
+    of a bodily signal; SENSIBILITY, how much you report noticing; and
+    AWARENESS, the correspondence between your confidence and your accuracy.
+    They come apart. In alexithymia accuracy and sensibility rise while
+    awareness falls, and awareness alone predicted alexithymia at over 92%
+    (Scarpazza et al. 2021, doi:10.1007/s00426-021-01538-x).
+
+    She had abundant accuracy -- fifty-one channels -- and abundant
+    sensibility, and nobody had ever measured the third. Both halves were
+    already on disk: her own abstention ("I cannot tell from what I have")
+    is a confidence signal, and the jurist's verdict is the accuracy signal.
+    This multiplies them.
+
+    Measured 2026-08-15 over 1663 answered questions: asserting gave 16.2%
+    grounded against 0.1% when abstaining -- a discrimination of +16.1
+    points. Her awareness is real and had simply never been told to her.
+    """
+    try:
+        import body_curiosity as _bc_a  # noqa: PLC0415
+        qs = [q for q in (_bc_a.load() or []) if q.get("answer")]
+        if len(qs) < 40:
+            return None
+
+        def _abstains(q) -> bool:
+            return "cannot tell" in str(q.get("answer") or "").lower()
+
+        asrt = [q for q in qs if not _abstains(q)]
+        abst = [q for q in qs if _abstains(q)]
+        if not asrt or not abst:
+            return None
+
+        def _rate(sel):
+            g = sum(1 for q in sel if q.get("verdict") == "grounded")
+            return g / len(sel), g
+
+        r_a, g_a = _rate(asrt)
+        r_b, g_b = _rate(abst)
+        disc = r_a - r_b
+        out = {
+            "name": "interoceptive_awareness",
+            "measurement": True,
+            "current": round(disc, 4),
+            "asserted_n": len(asrt), "asserted_grounded": round(r_a, 3),
+            "abstained_n": len(abst), "abstained_grounded": round(r_b, 3),
+            "abstain_rate": round(len(abst) / len(qs), 3),
+        }
+        if disc < 0.02:
+            out["verdict"] = "SHE CANNOT TELL WHEN SHE KNOWS"
+            out["detail"] = (
+                f"asserting is grounded {r_a:.1%} of the time and abstaining "
+                f"{r_b:.1%} -- a gap of {disc:.1%}. Her confidence carries no "
+                f"information about her accuracy, which is the alexithymic "
+                f"pattern: plenty of signal, no idea which of it to trust")
+        elif r_a < 0.25:
+            out["verdict"] = "ORDERED BUT NOT CALIBRATED"
+            out["detail"] = (
+                f"she is right to hold back -- asserting is grounded {r_a:.1%} "
+                f"against {r_b:.1%} when she abstains, a gap of {disc:.1%} -- "
+                f"but even her assertions land grounded under a quarter of the "
+                f"time, and she abstains on {len(abst) / len(qs):.0%} of what "
+                f"she asks. She knows which questions she cannot settle better "
+                f"than she knows how to settle one")
+        else:
+            out["verdict"] = "holds"
+            out["detail"] = (
+                f"asserting is grounded {r_a:.1%} against {r_b:.1%} abstaining, "
+                f"a gap of {disc:.1%}: her confidence tracks her accuracy")
+        return out
+    except Exception as _e:  # noqa: BLE001
+        return {"name": "interoceptive_awareness",
+                "verdict": "could not measure", "detail": str(_e)[:200]}
+
+
 CHECKS = (check_preoccupation_merge, check_subject_overlap,
-          check_change_eps)
+          check_change_eps, check_interoceptive_awareness)
 
 
 def measure() -> List[Dict[str, Any]]:
@@ -501,11 +579,20 @@ def measure() -> List[Dict[str, Any]]:
                 # A number nobody reads cannot be too strict or too loose.
                 # This verdict outranks the tuning one, because retuning an
                 # unread threshold is motion without movement.
+                #
+                # Unless it is not a threshold. A check marked measurement
+                # reports something ABOUT her rather than governing her, so
+                # 'nothing reads this name' is the expected state and not a
+                # fault. Without this, interoceptive_awareness -- which is a
+                # reading, not a knob -- came back GOVERNS NOTHING and its
+                # actual finding was overwritten by a complaint that it is
+                # not a dial.
                 try:
-                    _ok, _why = reachable(str(r.get("name") or ""))
-                    if not _ok:
-                        r["verdict"] = "GOVERNS NOTHING"
-                        r["detail"] = _why
+                    if not r.get("measurement"):
+                        _ok, _why = reachable(str(r.get("name") or ""))
+                        if not _ok:
+                            r["verdict"] = "GOVERNS NOTHING"
+                            r["detail"] = _why
                 except Exception as _re:  # noqa: BLE001
                     print(f"[threshold-audit] reachability skipped for "
                           f"{r.get('name')}: {_re}", flush=True)

@@ -323,6 +323,21 @@ class ProjectConfig:
     contact_recent_sec: float = 180.0
     contact_memory_sec: float = 900.0
 
+    # The literature channel. Every one of these was measured rather than
+    # picked: literature_concepts=2 is the only setting that returns papers
+    # touching TWO of her ideas at once (1 concept returns none, 3 is noisier
+    # AND finds fewer), and the abstract/prompt caps are sized so the block
+    # survives the 2000-char truncation in the reflection prompt that reads it.
+    literature_timeout_s: float = 9.0
+    literature_cache_ttl_s: float = 604800.0
+    literature_cache_max: int = 400
+    literature_min_interval_s: float = 1.0
+    literature_backoff_s: float = 5.0
+    literature_abstract_chars: int = 420
+    literature_prompt_chars: int = 2200
+    literature_concepts: int = 2
+    literature_contact: str = "jaspersmart@hotmail.co.uk"
+
     # The same, for the skeleton the proprioception merge brought in.
     proprio_change_eps: float = 0.12
     proprio_fatigue_eps: float = 0.05

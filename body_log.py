@@ -132,6 +132,12 @@ def note(snapshot: Dict[str, Any]) -> bool:
             row["pleasurePeak"] = round(float(_pk), 4)
         _peak_pleasure[0] = None
         row["mode"] = (snapshot or {}).get("mode")
+        # The autonomic QUADRANT is a string, and the loop above keeps only
+        # numeric fields -- so without this line the one column that says
+        # co-activation from co-inhibition would be dropped on the floor,
+        # which is how every other channel in this file went missing.
+        # balance and regulation are numeric and ride along automatically.
+        row["autonomicQuadrant"] = (snapshot or {}).get("autonomicQuadrant")
         _q = (snapshot or {}).get("quale") or {}
         row["quale"] = _q.get("name")
         _u = (snapshot or {}).get("urge") or {}

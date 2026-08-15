@@ -2,8 +2,8 @@
   "Jasper": {
     "name": "Jasper",
     "first_met": 1786555774.481,
-    "last_seen": 1786555774.481,
-    "sightings": 1,
+    "last_seen": 1786775682.45,
+    "sightings": 3,
     "last_spoke": 1786723165.76,
     "facts": [
       {
@@ -37,6 +37,12 @@
         "at": 1786612837.195
       }
     ],
-    "last_conversation": null
+    "last_conversation": null,
+    "hours": {
+      "7": 2
+    },
+    "days_seen": [
+      "2026-08-15"
+    ]
   }
 }

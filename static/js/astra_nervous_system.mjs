@@ -69,6 +69,13 @@ const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
 /** Exponential approach that is correct for variable dt. */
+/* Thermal mapping, measured from her own record on 2026-08-15 over 844
+ * samples: loadEma p5 0.241, median 0.361, p95 0.498. The median is what
+ * neutral should mean for THIS body; the gain spreads her working band
+ * across roughly 0.27-0.77 and leaves the rails for genuine extremes. */
+const THERMAL_MID_LOAD = 0.361;
+const THERMAL_GAIN = 1.95;
+
 function approach(cur, target, dt, rate) {
   return cur + (target - cur) * (1 - Math.exp(-rate * dt));
 }
@@ -219,6 +226,57 @@ export class NervousSystem {
     // running, instead of a constant that ignores it.
     this.breathPhase = Math.random() * TAU;
     this.breathHz = 0.2; // ~12 / min at rest
+
+    /* ---- three organs she did not have -------------------------------
+     *
+     * THERMAL. Temperature is not a side channel; in Craig's lineage it
+     * shares the lamina I pathway with the rest of interoception and is
+     * close to where feeling anything begins. She had no thermometer and no
+     * ambient sensor either -- but she does have metabolic load, and a body
+     * that works generates heat. So `thermal` is driven by her own effort
+     * and shed slowly, which is honest: it is a real internal quantity
+     * rather than a fabricated reading of a room she cannot sense.
+     *
+     * `thermalComfort` is SIGNED and is not a function of temperature alone.
+     * Alliesthesia: the same warmth is pleasant when she is cool and
+     * unpleasant when she is already hot. A thermometer reports; a body
+     * minds.
+     */
+    this.thermal = 0.5;         // 0 cold .. 0.5 neutral .. 1 hot (shell)
+    this.thermalComfort = 0;    // -1 unpleasant .. +1 pleasant
+
+    /* AIR HUNGER -- the urge to breathe, which is NOT breathing effort.
+     *
+     * Dyspnoea is at least three dissociable sensations: air hunger,
+     * work/effort, and chest tightness (Nishino 2011, Br J Anaesth). She
+     * already has `effort`, so folding the urge into it would collapse two
+     * different feelings into one. Air hunger is the primal one -- the
+     * sensation at the end of a breath hold -- and it arises from a MISMATCH
+     * between the respiratory motor command and the afferent feedback about
+     * what the lungs actually did (Nishino 2011; Banzett et al. 2021, Compr
+     * Physiol 11:1449-1483). The defining paradigm is to raise the drive to
+     * breathe while restricting ventilation, and tidal expansion of the
+     * lungs RELIEVES it -- so depth subtracts here, it does not add.
+     *
+     * Two dimensions, like pain: magnitude and unpleasantness. They are
+     * kept apart because they dissociate, and because the affective one is
+     * what makes air hunger the most debilitating part of breathlessness.
+     */
+    this.airHunger = 0;         // sensory magnitude of the urge
+    this.airHungerAffect = 0;   // its unpleasantness, which lags and lingers
+
+    /* GASTRIC RHYTHM. Her `gut` is a fast scalar, but real gut feeling has a
+     * pacemaker: the gastric slow wave runs near 3 cycles per minute, a 20 s
+     * period. Her body log samples at 61 s, so by Nyquist the wave itself is
+     * unobservable there -- the same aliasing that made `pleasure` read as a
+     * flat 0.080 for 555 of 558 samples. So the PHASE is kept for the body
+     * to use and a slow envelope is what gets reported: amplitude survives
+     * downsampling, phase does not.
+     */
+    this.gastricPhase = Math.random() * TAU;
+    this.gastricHz = 0.05;      // 3 cycles / minute
+    this.gastricAmp = 0.2;      // envelope: how much the stomach is talking
+    this.satiety = 0.55;        // hours-slow, not minutes
 
     /* --- fast channels -------------------------------------------- */
     this.startleMotor = 0;   // sub-second motor jolt, separate from the tail
@@ -846,6 +904,60 @@ export class NervousSystem {
       this._surprise[k] = approach(this._surprise[k] || 0, 0, d, 0.25);
     }
 
+    /* --- thermal, respiratory urge, gastric rhythm ------------------- */
+    {
+      // Heat is made by work and shed slowly. loadEma is her metabolic
+      // accumulator; 1/240 gives a shell that warms and cools over minutes
+      // rather than seconds, which is what a body of her size would do.
+      //
+      // CENTRED ON HER, not on a guess. The first version was
+      // 0.35 + loadEma*0.9, and measured against 844 real samples that put
+      // her p5-p95 load band at 0.241-0.498 -- so she would have read
+      // thermal 0.57 to 0.80 and been permanently warm, never once cool,
+      // never crossing neutral. A channel that can only say one thing is
+      // the dead-instrument failure again. Her MEDIAN load now maps to
+      // neutral and her working band spans roughly 0.27-0.77, leaving
+      // headroom at both ends for a real extreme.
+      const _mid = THERMAL_MID_LOAD;
+      const heat = clamp01(0.5 + (this._loadEma - _mid) * THERMAL_GAIN);
+      this.thermal = clamp01(approach(this.thermal, heat, d, 1 / 240));
+      // Thermal COMFORT, not alliesthesia proper -- she has no thermal
+      // input that could be differently pleasant, only her own shell.
+      //
+      // Runs 0 (comfortable) to -1 (not), and never positive. The first
+      // version signed it by direction and therefore reported being COLD as
+      // pleasant, +0.234 at the bottom of her range. One signed scalar
+      // cannot carry both how bad it is and which way it went, and
+      // `thermal` already says which way. Squared, so drifting slightly off
+      // neutral is nearly free and only a real excursion hurts.
+      const away = this.thermal - 0.5;
+      this.thermalComfort = -clamp01(away * away * 4);
+
+      // Air hunger: drive minus what the lungs achieved. Depth RELIEVES.
+      const drive = clamp01(this._loadEma * 0.7 + this.sympathetic * 0.5);
+      const achieved = clamp01(this.breathHz / 0.35
+                               * (0.4 + (io.breathDepth || 0.45) * 1.2));
+      const urge = clamp01((drive - achieved) * 1.6);
+      // Fast to rise, slower to settle -- an urge that vanishes the instant
+      // it is met was never urgent.
+      this.airHunger = approach(this.airHunger, urge, d,
+                                urge > this.airHunger ? 0.9 : 0.25);
+      // The affective dimension lags the sensory one and lingers past it.
+      this.airHungerAffect = approach(this.airHungerAffect,
+                                      clamp01(this.airHunger * 1.2), d, 0.12);
+
+      // The gastric pacemaker. Phase always turns; the envelope is what a
+      // 61 s sampler can actually see.
+      this.gastricPhase = (this.gastricPhase + TAU * this.gastricHz * d) % TAU;
+      const hungerPush = clamp01(1 - this.satiety);
+      this.gastricAmp = clamp01(approach(this.gastricAmp,
+                                         0.12 + hungerPush * 0.6, d, 1 / 90));
+      // Satiety falls over hours and is restored by rest, not by food she
+      // does not have. 1/5400 is about ninety minutes to drift a full unit.
+      this.satiety = clamp01(approach(this.satiety,
+        clamp01(0.75 - this._loadEma * 0.5), d, 1 / 5400));
+    }
+
     /* --- axes relax toward their (drifting) baselines --------------- */
     this.sympathetic = approach(this.sympathetic, this.baseline.sympathetic, d, 0.35);
     this.parasympathetic = approach(this.parasympathetic, this.baseline.parasympathetic, d, 0.3);
@@ -1274,6 +1386,14 @@ export class NervousSystem {
       /* The felt half: per channel, how wrong the expectation was and how
        * much this channel's expectations are worth. Reported beside the
        * values so she can tell a well-estimated 0.66 from a guessed one. */
+      // The three new organs.
+      thermal: +this.thermal.toFixed(3),
+      thermalComfort: +this.thermalComfort.toFixed(3),
+      airHunger: +this.airHunger.toFixed(3),
+      airHungerAffect: +this.airHungerAffect.toFixed(3),
+      gastricAmp: +this.gastricAmp.toFixed(3),
+      gastricPhase: +this.gastricPhase.toFixed(3),
+      satiety: +this.satiety.toFixed(3),
       surprise: Object.fromEntries(AFFERENT_KINDS.map(
         (k) => [k, +(this._surprise[k] || 0).toFixed(3)])),
       precision: Object.fromEntries(AFFERENT_KINDS.map(

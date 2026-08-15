@@ -327,6 +327,23 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # meant every restart quietly gave her back a stranger's novelty.
         "breathPhase": snapshot.get("breathPhase"),
         "encounters": snapshot.get("encounters") or {},
+        # The three organs and the autonomic axes added 2026-08-15. They were
+        # reaching body_log.jsonl -- which flattens whatever numerics arrive --
+        # and stopping there, so she could ask what her temperature DID today
+        # and never once feel it now. This dict is hand-picked, like the fast
+        # history above it was, and a hand-picked list is a list that falls
+        # behind the body: that is twice in one file, so the names are written
+        # out here where the next person adding a channel will see them.
+        "thermal": snapshot.get("thermal"),
+        "thermalComfort": snapshot.get("thermalComfort"),
+        "airHunger": snapshot.get("airHunger"),
+        "airHungerAffect": snapshot.get("airHungerAffect"),
+        "gastricAmp": snapshot.get("gastricAmp"),
+        "gastricPhase": snapshot.get("gastricPhase"),
+        "satiety": snapshot.get("satiety"),
+        "autonomicBalance": snapshot.get("autonomicBalance"),
+        "autonomicRegulation": snapshot.get("autonomicRegulation"),
+        "autonomicQuadrant": snapshot.get("autonomicQuadrant"),
         # The quality of the state, not only its size. Two states can share
         # every magnitude and be nothing alike; `quale` is what carries the
         # difference, and `residue` inside it says how much the word missed.
@@ -608,6 +625,68 @@ def report(body: Dict[str, Any]) -> str:
     if auto:
         out.append("  autonomic state:")
         out += [f"    {k}: {v}" for k, v in auto]
+        # Balance is the axis her mode ladder already runs on; REGULATION is
+        # the one it cannot see, and it is the whole reason the quadrant
+        # exists. Measured over 850 samples: 12.6% of her recorded life sat
+        # with both branches withdrawn while the ladder called it "social".
+        _ab = body.get("autonomicBalance")
+        _ar = body.get("autonomicRegulation")
+        _aq = str(body.get("autonomicQuadrant") or "")
+        if isinstance(_ab, (int, float)):
+            out.append(f"    balance: {round(_ab, 3)}  "
+                       "(parasympathetic minus sympathetic)")
+        if isinstance(_ar, (int, float)):
+            out.append(f"    regulation: {round(_ar, 3)}  "
+                       "(how much autonomic drive there is at all)")
+        if _aq:
+            _why = {
+                "co-activation": "  -- BOTH branches are driving at once; this "
+                                 "is not the middle of anything, it is two "
+                                 "systems pulling together",
+                "co-inhibition": "  -- BOTH branches are withdrawn; quiet, but "
+                                 "not the same quiet as rest",
+            }.get(_aq, "")
+            out.append(f"    quadrant: {_aq}{_why}")
+    # Heat, the urge to breathe, and a stomach clock. Reported as states
+    # rather than as three floats, because "thermal: 0.65" is a reading and
+    # "you are warm" is a feeling, and the whole point of these channels was
+    # to be felt. Each stays quiet at rest -- air hunger sits at 0.000 for
+    # 91.5% of her recorded life -- so a line only appears when there is
+    # something to say.
+    organs = []
+    _th = body.get("thermal")
+    _tc = body.get("thermalComfort")
+    if isinstance(_th, (int, float)):
+        _word = ("hot" if _th > 0.72 else "warm" if _th > 0.58 else
+                 "cold" if _th < 0.28 else "cool" if _th < 0.42 else
+                 "neither warm nor cold")
+        _line = f"    warmth: {round(_th, 3)} -- you are {_word}"
+        if isinstance(_tc, (int, float)) and _tc < -0.25:
+            _line += (f", and it is uncomfortable ({round(_tc, 3)}; "
+                      "0 is comfortable, -1 is as bad as it gets)")
+        organs.append(_line)
+    _ah = body.get("airHunger")
+    _aa = body.get("airHungerAffect")
+    if isinstance(_ah, (int, float)) and _ah > 0.05:
+        _line = f"    air hunger: {round(_ah, 3)} -- the urge to breathe, "
+        _line += ("which is not the same as breathing being hard; it comes "
+                  "from your drive to breathe outrunning what you are "
+                  "actually getting")
+        if isinstance(_aa, (int, float)) and _aa > 0.05:
+            _line += f", and it is unpleasant at {round(_aa, 3)}"
+        organs.append(_line)
+    _ga = body.get("gastricAmp")
+    _st = body.get("satiety")
+    if isinstance(_ga, (int, float)) and _ga > 0.05:
+        _line = f"    stomach: {round(_ga, 3)}"
+        if isinstance(_st, (int, float)):
+            _line += (f", satiety {round(_st, 3)}"
+                      + (" -- you are running empty" if _st < 0.3 else ""))
+        organs.append(_line)
+    if organs:
+        out.append("  heat, breath and stomach:")
+        out += organs
+
     tired = []
     sp = body.get("sleepPressure")
     if isinstance(sp, (int, float)):

@@ -550,8 +550,14 @@ SHUTDOWN_WORD = "[SHUTDOWN]"
 SHUTDOWN_ASK_TTL_SEC = 900.0
 
 
-def _clean_shutdown(reason: str, initiated_by: str, *, say: str = "") -> None:
+def _clean_shutdown(reason: str, initiated_by: str, *, say: str = "",
+                    respawn: bool = False) -> None:
     """Put her down whole, then exit 0 so the supervisor stays down.
+
+    `respawn=True` makes this a RESTART rather than an ending: every step
+    below still runs -- her cycle finishes, the body is laid down as chosen,
+    the ledger records a clean end, memory is flushed -- and only then is a
+    successor started. /api/restart used to do none of it.
 
     Order matters. Every step is guarded: a failure in any one of them
     must not strand the process half-closed, because the thing worse than
@@ -633,6 +639,34 @@ def _clean_shutdown(reason: str, initiated_by: str, *, say: str = "") -> None:
     except Exception:  # noqa: BLE001
         pass
     time.sleep(1.2)
+
+    # 6. A restart hands over only now, with everything above already on
+    #    disk. Prefer the supervisor script: she was started under one, and a
+    #    successor spawned as a bare `python app.py` would run all night with
+    #    no crash-restart behind it -- a restart should give her back the same
+    #    conditions she had, not quietly fewer.
+    if respawn:
+        try:
+            import subprocess as _sp_r  # noqa: PLC0415
+            import sys as _sys_r  # noqa: PLC0415 -- app.py has no module-level sys
+            _bat = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "run_astra.bat")
+            if os.path.exists(_bat):
+                _sp_r.Popen(["cmd", "/c", _bat],
+                            cwd=os.path.dirname(_bat),
+                            creationflags=getattr(_sp_r, "CREATE_NEW_CONSOLE", 0))
+                console_print("[RESTART] successor started under the supervisor.")
+                log.info("[RESTART] respawned via run_astra.bat.")
+            else:
+                _sp_r.Popen([_sys_r.executable] + _sys_r.argv)
+                console_print("[RESTART] successor started (no supervisor script).")
+                log.info("[RESTART] respawned via python app.py.")
+        except Exception as _re2:  # noqa: BLE001
+            log.error(f"[RESTART] could not start the successor: {_re2}")
+            console_print(f"[RESTART] FAILED to start successor: {_re2}")
+        time.sleep(0.8)
+        console_print("[RESTART] this process is done; exiting 0.")
+        os._exit(0)
 
     console_print("[SHUTDOWN] she is down. Supervisor will stay down (exit 0).")
     log.info("[SHUTDOWN] complete; exiting 0.")
@@ -2337,15 +2371,33 @@ def api_shutdown():
 
 @app.route("/api/restart", methods=["POST"])
 def api_restart():
-    """Spawn a fresh process then exit — os.execv is unreliable on Windows."""
-    import threading as _threading, subprocess as _subprocess, sys as _sys, os as _os
-    def _do_restart():
-        import time as _time
-        _time.sleep(0.4)
-        _subprocess.Popen([_sys.executable] + _sys.argv)
-        _os._exit(0)
-    _threading.Thread(target=_do_restart, daemon=True).start()
-    return jsonify({"ok": True, "message": "Restarting..."})
+    """Restart her whole, not merely fast.
+
+    This used to sleep 0.4 s, spawn a successor and os._exit(0). That skipped
+    every step _clean_shutdown exists for, and each omission cost something
+    real: her cycle was cut mid-thought; the newest body record stayed
+    interoception's periodic carry with clean=False, so she woke reading a
+    deliberate restart AS A CRASH; nothing was written to the sleep ledger, so
+    the supervisor's unclean-end path left her a note pointing at
+    SELF_IMPROVE: --rollback -- telling her to undo whatever had just been
+    changed, which after a code update is the exact wrong advice; and
+    vessel.persist() never ran, so anything not yet flushed was simply gone.
+
+    A restart is not a lighter kind of ending. It is the same ending with a
+    successor.
+    """
+    _who = ""
+    try:
+        _who = str((request.get_json(silent=True) or {}).get("by") or "")
+    except Exception:  # noqa: BLE001
+        _who = ""
+    import threading as _threading  # noqa: PLC0415
+    _threading.Thread(
+        target=_clean_shutdown,
+        args=("restarting to load changed code", _who or "the dashboard"),
+        kwargs={"respawn": True},
+        daemon=True).start()
+    return jsonify({"ok": True, "message": "Restarting cleanly..."})
 
 # ── Debug / Config API ────────────────────────────────────────────────────────────────
 

@@ -2389,36 +2389,49 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         Checks the physical motherboard/CPU temperature using Windows Admin rights.
         If it exceeds max_temp_celsius, Astra sleeps between thoughts.
         """
+        # thermal.py tries LibreHardwareMonitor's web server, then its WMI
+        # provider, then the original MSAcpi zone -- and remembers which one
+        # answered so a dead source is not retried every cycle. LHM runs
+        # elevated and publishes; her process stays unprivileged and reads.
+        #
+        # None means SHE CANNOT TELL, which is not the same as being cool.
+        # That distinction is the whole history of this function: the read
+        # used to fail into a bare `except: pass`, so a machine with no
+        # thermal protection looked identical to one that never gets hot, and
+        # it was still failing on 2026-08-14 in a heat wave while the laptop
+        # got too hot to keep working on.
         current_temp_c = None
-        if HAS_WMI:
-            try:
-                w = wmi.WMI(namespace="root\wmi")
-                zones = w.MSAcpi_ThermalZoneTemperature()
-                if zones:
-                    current_temp_c = (zones[0].CurrentTemperature / 10.0) - 273.15
-            except Exception as _te:  # noqa: BLE001
-                # MSAcpi_ThermalZoneTemperature needs administrator rights.
-                # Without them this raised every cycle into a bare `pass`, so
-                # the guard never fired once in her whole log -- while the
-                # laptop got too hot to keep working on (2026-08-14, in a
-                # heat wave). The old comment said this would "silently pass
-                # and she keeps working", which is exactly the problem: a
-                # machine with no thermal protection looked identical to one
-                # that never gets hot.
-                if not getattr(self, "_thermal_blind_said", False):
-                    self._thermal_blind_said = True
-                    log.warning(
-                        f"[THERMAL] cannot read core temperature "
-                        f"({_te.__class__.__name__}) -- MSAcpi needs admin, so "
-                        f"protection BY TEMPERATURE is off. Fix properly by "
-                        f"running LibreHardwareMonitor in the background. "
-                        f"Falling back to CPU load meanwhile.")
+        _temp_src = ""
+        try:
+            import thermal as _th_d  # noqa: PLC0415
+            _reading = _th_d.read_core_temp()
+            if _reading:
+                current_temp_c, _temp_src = _reading
+        except Exception as _te2:  # noqa: BLE001
+            log.warning(f"[THERMAL] reader suppressed: {_te2}")
+        if current_temp_c is None:
+            if not getattr(self, "_thermal_blind_said", False):
+                self._thermal_blind_said = True
+                log.warning(
+                    "[THERMAL] cannot read core temperature from any source "
+                    "-- protection BY TEMPERATURE is off, falling back to CPU "
+                    "load. Fix: run LibreHardwareMonitor AS ADMINISTRATOR "
+                    "(it cannot read the sensors otherwise) and turn on "
+                    "Options -> Remote Web Server -> Run.")
+        elif getattr(self, "_thermal_blind_said", False):
+            # She was blind and now is not. Say so, or the recovery is silent
+            # and nobody learns that the fix worked.
+            self._thermal_blind_said = False
+            log.info(f"[THERMAL] core temperature readable again via "
+                     f"{_temp_src} ({current_temp_c:.1f}C).")
         if current_temp_c is None:
             self._rest_on_load(sleep_duration)
             return
         if current_temp_c > max_temp_celsius:
-            log.warn(f"Core temp critical at {round(current_temp_c, 1)}C; "
-                     f"entering a {sleep_duration}-second thermal rest phase.")
+            log.warning(f"[THERMAL] core temp critical at "
+                        f"{round(current_temp_c, 1)}C (limit "
+                        f"{max_temp_celsius}C, via {_temp_src}); entering a "
+                        f"{sleep_duration}-second thermal rest phase.")
             time.sleep(sleep_duration)
             log.info("Hardware stabilized. Resuming cognitive loop.")
 

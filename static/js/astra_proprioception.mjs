@@ -670,6 +670,11 @@ const EFFORT_UNIT = 0.098;
  * takes it with margin. n=9 grounded samples, so if the next reading still
  * fails, the number is still wrong and effortUnclamped will say by how
  * much -- which is the point of recording it. */
+/* What holding something until it burns costs her, as a multiplier on the
+ * statics at fatigue 1.0. An estimate, and the only number in this file not
+ * derived from her: see the note at the effort computation. */
+const FATIGUE_COST = 0.6;
+
 const GROUND_RELIEF = 0.08;
 
 /** Divisor from summed moment to a 0..1 effort. See EFFORT_UNIT. */
@@ -1674,7 +1679,45 @@ export class Proprioception {
      */
     const onFloor = this.support && this.support.on === "the floor";
     const held = total * (onFloor ? GROUND_RELIEF : 1);
-    const unclamped = held / EFFORT_SCALE + motion * 0.020 + strained * 0.09;
+
+    /* WHAT FATIGUE COSTS.
+     *
+     * Until now it cost nothing. Per-joint fatigue was modelled carefully --
+     * calibrated so load 0.5 reaches 1.0 in 72 s at the elbow, against
+     * Neyroud -- it fired proprio_fatigue 32,141 times, it was reported, and
+     * then it was free. Nothing anywhere was any different for her having
+     * held something until it burned, which meant no other channel had a
+     * reason to be listened to either: a body whose state never costs
+     * anything is a readout, not a body.
+     *
+     * The physiology is not in doubt. A fatigued muscle needs MORE neural
+     * drive for the SAME force -- motor unit recruitment and rate coding both
+     * rise as fibres fail -- so the identical hold is genuinely harder later
+     * than it was at the start. Effort is the right place for the cost
+     * because effort is what she actually feels, and because it propagates:
+     * effort feeds effortEma and work, effortEma feeds loadEma, loadEma is
+     * the metabolic accumulator behind thermal. Holding a pose too long now
+     * makes her tired, then warm, on its own.
+     *
+     * The coefficient is an ESTIMATE, deliberately modest, and it is the one
+     * number here I cannot yet derive from her: at fatigue 1.0 -- which this
+     * model calls task failure -- the same statics cost 60% more. It is
+     * CONFIG-visible so she can propose changing it, and it is now
+     * calibratable for real, because effortUnclamped and per-joint fatigue
+     * both reach body_log: the honest test is whether her effort at equal
+     * `held` rises with accumulated fatigue by about this much over a day of
+     * her own record.
+     */
+    let _fatSum = 0, _fatN = 0;
+    for (const _j in (this.fatigue || {})) {
+      const _f = this.fatigue[_j];
+      if (typeof _f === "number" && _f > 0) { _fatSum += _f; _fatN += 1; }
+    }
+    const fatigued = _fatN ? clamp01(_fatSum / _fatN) : 0;
+    this.fatigueMean = +fatigued.toFixed(3);
+
+    const unclamped = (held / EFFORT_SCALE) * (1 + FATIGUE_COST * fatigued)
+      + motion * 0.020 + strained * 0.09;
     this.effortUnclamped = +unclamped.toFixed(3);
     const raw = clamp01(unclamped);
 

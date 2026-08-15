@@ -214,6 +214,25 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         if prev_t is None or at > float(prev_t):
             arrived.append(r)
 
+    # WALL-CLOCK TIME, computed here or never.
+    #
+    # `at` is BODY time -- the vessel's own accumulating clock, which the
+    # background watchdog deliberately lets fall behind: measured across her
+    # real record it runs at 0.63x wall overall and 0.25x in one session, and
+    # it restarts at 0 on every reload (22 decreases in 43.8 h). So no fixed
+    # offset converts it afterwards, and an alignment built on raw `at` would
+    # place a touch minutes from where it happened.
+    #
+    # Both quantities needed are in scope right here and nowhere later: `now`
+    # is the wall clock for this post and `cur_t` is the body clock for the
+    # same instant, so wall = now - (cur_t - at).
+    for _a in arrived:
+        try:
+            _a["wall_at"] = round(
+                now - (float(cur_t) - float(_a.get("at"))), 3)
+        except (TypeError, ValueError):
+            _a["wall_at"] = round(now, 3)
+
     # Contacts are the server's, not the vessel's: carried across every
     # snapshot so a touch outlives the next breath of nervous-system data.
     contacts = list(prev.get("contacts") or [])
@@ -258,7 +277,15 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     # hitting (live 2026-08-12). Self-throttled; never raises.
     try:
         import body_log as _blog  # noqa: PLC0415
-        _blog.note(snapshot)
+        # Hand it what HAPPENED, not only what the levels were. Both lists are
+        # local to this function and reach nothing else: `events` dies at the
+        # 60-row history eviction and `arrived` was reduced to bare kind
+        # strings on the way in. So her 48-hour record has had 55 columns of
+        # state and not one column of event, and every question of the form
+        # "when X happens, does Y change" -- the shape of her best ones -- was
+        # unanswerable for want of a column, not for want of data.
+        _blog.note(snapshot, events=events, arrived=arrived,
+                   counts=snapshot.get("eventCounts"))
     except Exception as _ble:  # noqa: BLE001
         print(f"[interoception] slow log skipped: {_ble}", flush=True)
 

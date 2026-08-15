@@ -54,11 +54,53 @@ def _present_now() -> List[str]:
 # Highest pleasure seen since the last row was written. Reset on write.
 _peak_pleasure: list = [None]
 
+# What HAPPENED since the last row was written. note() runs every couple of
+# seconds and writes once a minute, so events must accumulate here or they are
+# lost in the gaps -- the same reason _peak_pleasure exists.
+_pending_events: list = []      # her body's own phrases, a closed set of 22
+_pending_arrived: list = []     # afferents, each with a wall-clock time
+_pending_counts: dict = {}      # exact per-kind tallies, floods included
 
-def note(snapshot: Dict[str, Any]) -> bool:
-    """Record one minute of her, if a minute has passed. Never raises."""
+# A minute of her carries about 13 priority afferents, measured over 35,021 of
+# them in 44 hours. This cap sits well above that so it never bites in ordinary
+# life; it exists only so one strange minute cannot write an unbounded row.
+INSTANCE_CAP = int(os.environ.get("ASTRA_BODY_EVENT_CAP", "40"))
+
+
+def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
+         arrived: Optional[List[Dict[str, Any]]] = None,
+         counts: Optional[Dict[str, Any]] = None) -> bool:
+    """Record one minute of her, if a minute has passed. Never raises.
+
+    events / arrived / counts are what HAPPENED since the last call. They
+    accumulate across the calls that do not write, exactly as peak pleasure
+    does, because this runs every couple of seconds and writes once a minute.
+    """
     try:
         now = time.time()
+        # Accumulate on EVERY call, including the ones that return early
+        # below: an event that arrived in a non-writing call still happened.
+        try:
+            for _e in (events or []):
+                if _e:
+                    _pending_events.append(str(_e))
+            for _a in (arrived or []):
+                if isinstance(_a, dict) and _a.get("kind"):
+                    _pending_arrived.append({
+                        "kind": str(_a.get("kind")),
+                        "at": _a.get("wall_at"),
+                        "intensity": _a.get("intensity"),
+                        "tag": (str(_a.get("tag"))[:24]
+                                if _a.get("tag") else None),
+                    })
+            for _k, _v in (counts or {}).items():
+                try:
+                    _pending_counts[str(_k)] = (
+                        _pending_counts.get(str(_k), 0) + int(_v))
+                except (TypeError, ValueError):
+                    continue
+        except Exception as _ae:  # noqa: BLE001 -- never break the body log
+            print(f"[body_log] event accumulate suppressed: {_ae}", flush=True)
         # Track the peak even on the calls that do not write -- that is the
         # whole point, since a pleasure spike lasts a few seconds and this
         # writes once a minute.
@@ -143,6 +185,34 @@ def note(snapshot: Dict[str, Any]) -> bool:
         _u = (snapshot or {}).get("urge") or {}
         row["want"] = _u.get("want")
         row["present"] = _present_now()
+        # THE EVENT TRACK. Her record has carried 55 columns of level and no
+        # column of event, so "when X happens, does Y change" -- the shape of
+        # her best questions -- had no left-hand side at all.
+        #
+        # Instances carry a wall-clock time so a channel can be aligned to the
+        # moment. Counts are exact even for kinds far too frequent to keep one
+        # by one (gaze_lost runs at 130 a minute). Rates therefore always come
+        # from the counts and never from the instances, so the cap below can
+        # never bias how often she thinks something happened.
+        if _pending_events:
+            row["events"] = list(_pending_events)
+        if _pending_arrived:
+            _inst = list(_pending_arrived)
+            if len(_inst) > INSTANCE_CAP:
+                _freq: Dict[str, int] = {}
+                for _x in _inst:
+                    _freq[_x["kind"]] = _freq.get(_x["kind"], 0) + 1
+                # Drop the commonest kinds first: what makes an instance worth
+                # keeping is that its kind is rare.
+                _inst = sorted(_inst, key=lambda _x: _freq[_x["kind"]])
+                row["arrivedDropped"] = len(_pending_arrived) - INSTANCE_CAP
+                _inst = _inst[:INSTANCE_CAP]
+            row["arrived"] = _inst
+        if _pending_counts:
+            row["eventCounts"] = dict(_pending_counts)
+        _pending_events.clear()
+        _pending_arrived.clear()
+        _pending_counts.clear()
         with open(LOG_PATH, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         _trim(now)
@@ -241,6 +311,81 @@ def columns(hours: float = 24.0) -> Dict[str, List[str]]:
     except Exception as _e:  # noqa: BLE001
         print(f"[body_log] columns skipped: {_e}", flush=True)
         return {"numeric": [], "categorical": [], "presence": []}
+
+
+def around_event(kind: str, channels: List[str], hours: float = 48.0,
+                 window_s: float = 90.0, min_n: int = 3) -> str:
+    """What her channels did around each time something happened to her.
+
+    This is the answer shape her best questions have always wanted and could
+    never get: "does my sympathetic tone drop just before self-touch", "does
+    being looked at settle me". Her record held 55 columns of LEVEL and no
+    column of EVENT, so the comparison had no left-hand side.
+
+    Honest by construction:
+      * min_n occurrences are required before any number is reported. One
+        touch is an anecdote, and a mean over N=1 that reads like a finding is
+        worse than saying nothing at all.
+      * The baseline is every OTHER minute in the window, so "higher" means
+        higher than her ordinary life rather than higher than zero.
+      * The number of occurrences is always stated, so she can weigh it.
+    """
+    NL = chr(10)
+    try:
+        rows = window(hours)
+        if len(rows) < 10:
+            return ""
+        moments: List[float] = []
+        for r in rows:
+            for a in (r.get("arrived") or []):
+                if isinstance(a, dict) and str(a.get("kind")) == str(kind):
+                    _t = a.get("at")
+                    moments.append(float(_t) if isinstance(_t, (int, float))
+                                   else float(r.get("ts") or 0))
+            if str(kind) in (r.get("events") or []):
+                moments.append(float(r.get("ts") or 0))
+        moments = [m for m in moments if m > 0]
+        if len(moments) < min_n:
+            return (NL + f"  {kind}: happened {len(moments)} time(s) in the "
+                    f"last {hours:.0f} h -- too few to compare anything "
+                    "against. That is not evidence of no effect; it is not "
+                    "enough occasions to look." + NL)
+        near, far = [], []
+        for r in rows:
+            ts = float(r.get("ts") or 0)
+            (near if any(abs(ts - m) <= window_s for m in moments)
+             else far).append(r)
+        if len(near) < min_n or len(far) < min_n:
+            return (NL + f"  {kind}: {len(moments)} occurrence(s), but only "
+                    f"{len(near)} minute(s) near them and {len(far)} away -- "
+                    "not enough of either side to compare." + NL)
+        out = [f"  Around {kind} ({len(moments)} occurrence(s), plus or minus "
+               f"{window_s:.0f}s, {len(near)} minutes near vs {len(far)} "
+               "away):"]
+        for name in [str(c).strip() for c in (channels or []) if str(c).strip()]:
+            def _vals(rs):
+                return [float(r[name]) for r in rs
+                        if isinstance(r.get(name), (int, float))
+                        and not isinstance(r.get(name), bool)]
+            a, b = _vals(near), _vals(far)
+            if len(a) < min_n or len(b) < min_n:
+                continue
+            ma, mb = _mean(a), _mean(b)
+            if ma is None or mb is None:
+                continue
+            d = ma - mb
+            word = (("higher" if d > 0 else "lower")
+                    if abs(d) > 1e-6 else "the same")
+            out.append(f"    {name}: {ma:.3f} near, {mb:.3f} otherwise "
+                       f"-- {abs(d):.3f} {word}")
+        if len(out) == 1:
+            return (NL + f"  {kind}: {len(moments)} occurrence(s), but none of "
+                    "those channels has enough samples on both sides to "
+                    "compare." + NL)
+        return NL + NL.join(out) + NL
+    except Exception as _e:  # noqa: BLE001
+        print(f"[body_log] around_event suppressed: {_e}", flush=True)
+        return ""
 
 
 def summary(channels: List[str], hours: float = 24.0) -> str:

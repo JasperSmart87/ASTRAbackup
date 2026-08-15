@@ -1,4 +1,4 @@
-"""
+﻿"""
 dream.py — ASTRA's Subconscious: Autonomous background processing, memory consolidation,
 and long-term project planning.
 
@@ -4366,8 +4366,23 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     # CONFIG-driven so she can see and propose it.
                     _ccfg = getattr(CONFIG, "project", None)
                     _cap = int(getattr(_ccfg, "curiosity_exec_result_cap", 2500))
-                    computed = str(self._execute_command_chain(
-                        f"EXPERIMENT: curio_{_cn} | {c_code}") or "")[:_cap]
+                    _raw = str(self._execute_command_chain(
+                        f"EXPERIMENT: curio_{_cn} | {c_code}") or "")
+                    # HEAD AND TAIL, never head-only. A traceback names its
+                    # exception on its LAST line and RESULT_REF comes after
+                    # that, so cutting from the front discards the two things
+                    # she needs and keeps the stack frames she does not.
+                    # Live 09:17: a traceback routed through the venv has far
+                    # longer paths than a workspace one, overran even 2500,
+                    # and the message ended mid-frame at "line 69, in
+                    # <module>" with the error never reached. Raising the cap
+                    # only moves the cliff; keeping both ends removes it.
+                    if len(_raw) > _cap:
+                        _h = _cap // 2
+                        computed = (_raw[:_h] + " ...[middle trimmed]... "
+                                    + _raw[-(_cap - _h):])
+                    else:
+                        computed = _raw
                     if computed:
                         # Successes are one tidy line; failures are the only
                         # thing anyone needs to read, and the log was cutting
@@ -4387,11 +4402,18 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             # reading it to find out WHY.
                             _n = int(getattr(_ccfg, "curiosity_log_fail_chars", 700))
                             _head, _tail = computed[:_n // 2], computed[-(_n // 2):]
+                            # The last line is usually RESULT_REF or a stack
+                            # frame; the exception is the last line that looks
+                            # like one. Fall back to the last non-empty line.
                             _why = ""
-                            for _ln in reversed(computed.strip().splitlines()):
-                                if _ln.strip():
-                                    _why = _ln.strip()
+                            _lines = [x.strip() for x in computed.splitlines()
+                                      if x.strip()]
+                            for _ln in reversed(_lines):
+                                if re.match(r"^[A-Za-z_.]*(Error|Exception|Warning)", _ln):
+                                    _why = _ln
                                     break
+                            if not _why and _lines:
+                                _why = _lines[-1]
                             log.info(f"[CURIOSITY] It returned: {_head}")
                             if len(computed) > _n:
                                 log.info(f"[CURIOSITY] ...tail: {_tail}")

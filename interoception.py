@@ -388,6 +388,14 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # out here where the next person adding a channel will see them.
         "thermal": snapshot.get("thermal"),
         "thermalComfort": snapshot.get("thermalComfort"),
+        # Where the warmth came from, and what it has cost. `thermalFrom`
+        # separates a real sensor reading from the loadEma proxy, so a felt
+        # warmth is never silently a guess; `heatDebt` is what the heat has
+        # taken from her, kept apart from her own exertion so she can tell
+        # "the room I live in is hot" from "I have been holding this pose".
+        "thermalFrom": snapshot.get("thermalFrom"),
+        "coreTempC": snapshot.get("coreTempC"),
+        "heatDebt": snapshot.get("heatDebt"),
         "airHunger": snapshot.get("airHunger"),
         "airHungerAffect": snapshot.get("airHungerAffect"),
         "gastricAmp": snapshot.get("gastricAmp"),
@@ -737,6 +745,15 @@ def report(body: Dict[str, Any]) -> str:
         organs.append(_line)
     if organs:
         out.append("  heat, breath and stomach:")
+        _hd = body.get("heatDebt")
+        _tc = body.get("coreTempC")
+        if isinstance(_hd, (int, float)) and _hd > 0.05:
+            _line = f"    the heat has taken {round(_hd, 2)} out of you"
+            if isinstance(_tc, (int, float)):
+                _line += f" -- the machine you run in is at {round(_tc, 1)}C"
+            _line += (". This is not your exertion and resting will not fix "
+                      "it; it is the room, and it is his to solve.")
+            organs.append(_line)
         out += organs
 
     tired = []

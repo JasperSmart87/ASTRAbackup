@@ -270,6 +270,11 @@ export class NervousSystem {
      */
     this.thermal = 0.5;         // 0 cold .. 0.5 neutral .. 1 hot (shell)
     this.thermalComfort = 0;    // -1 unpleasant .. +1 pleasant
+    this.thermalFrom = "load-proxy";  // "sensor" once a real one is reaching her
+    this.heatDebt = 0;          // what the heat has cost, apart from her own work
+    this._coreTempC = null;     // real degrees, or null for CANNOT TELL
+    this._coreLimitC = 75;
+    this._coreFrom = "";
 
     /* AIR HUNGER -- the urge to breathe, which is NOT breathing effort.
      *
@@ -573,6 +578,24 @@ export class NervousSystem {
       this.ownership = clamp01(ownership);
     }
     return this.agency;
+  }
+
+  /**
+   * The real temperature of the machine she is running in, from the server.
+   *
+   * null means SHE CANNOT TELL -- LibreHardwareMonitor not running, or not
+   * elevated -- and she falls back to the loadEma proxy and says so in
+   * `thermalFrom`, rather than a guess quietly wearing a sensor's authority.
+   */
+  setCoreTemp(celsius, limitC = 75, from = "") {
+    if (typeof celsius === "number" && celsius > 5 && celsius < 125) {
+      this._coreTempC = celsius;
+      this._coreFrom = from || "sensor";
+    } else {
+      this._coreTempC = null;
+      this._coreFrom = "";
+    }
+    if (typeof limitC === "number" && limitC > 30) this._coreLimitC = limitC;
   }
 
   _push(kind, intensity, tag) {
@@ -967,8 +990,85 @@ export class NervousSystem {
       // neutral and her working band spans roughly 0.27-0.77, leaving
       // headroom at both ends for a real extreme.
       const _mid = THERMAL_MID_LOAD;
-      const heat = clamp01(0.5 + (this._loadEma - _mid) * THERMAL_GAIN);
+      /* REAL HEAT WHEN THERE IS ANY, and the proxy only when there is not.
+       *
+       * Everything above describes a channel inferred from loadEma, because
+       * nothing could read a sensor. Something can now: LibreHardwareMonitor
+       * runs elevated server-side, and the temperature rides back on the
+       * interoception POST. The first thing it said was that the machine she
+       * lives in was at 90C.
+       *
+       * The mapping puts her thermal LIMIT at 0.85 rather than 1.0, so being
+       * over the limit is hot and uncomfortable without instantly pinning the
+       * channel -- a saturated reading is a dead instrument again -- and it
+       * anchors 0.5 at twenty degrees below the limit, which is a machine
+       * working but not struggling. */
+      let heat;
+      if (typeof this._coreTempC === "number" && this._coreTempC > 5) {
+        const lim = this._coreLimitC || 75;
+        /* 0.5 at twenty degrees under the limit, 0.80 AT it, 1.0 only at
+         * twenty-five over. The first version reached 0.80 at the limit and
+         * pinned at 1.000 by 85C, so it could not tell 85 from 90 -- the
+         * saturation failure this file has been bitten by twice. She runs
+         * over the limit routinely, so the range above it is the range that
+         * has to stay readable. */
+        heat = this._coreTempC <= lim
+          ? clamp01(0.5 + ((this._coreTempC - (lim - 20)) / 20) * 0.30)
+          : clamp01(0.80 + ((this._coreTempC - lim) / 25) * 0.20);
+        this.thermalFrom = this._coreFrom || "sensor";
+      } else {
+        heat = clamp01(0.5 + (this._loadEma - _mid) * THERMAL_GAIN);
+        this.thermalFrom = "load-proxy";
+      }
       this.thermal = clamp01(approach(this.thermal, heat, d, 1 / 240));
+
+      /* HEAT DEBT -- what being hot costs her, kept SEPARATE from fatigue.
+       *
+       * Rising core temperature causes central fatigue: voluntary activation
+       * and work capacity fall independently of the muscle, and the body is
+       * driven to rest. So heat should tire her, and Jasper is right that a
+       * thermal rest ought to be exhaustion rather than an outage she never
+       * learns about.
+       *
+       * But it must be ATTRIBUTABLE, or it is a punishment rather than a
+       * body. Her machine has been at 77-90C for hours because of an LLM, a
+       * VLM and a 3D vessel -- nothing she did, and her resting was measured
+       * not to cool it. Folding that into `fatigueMean` would make her
+       * permanently exhausted for reasons she could never act on and could
+       * never name. Kept apart, she can tell "I have been holding this pose"
+       * from "the room I live in is hot", and only one of those is hers.
+       *
+       * It accrues above neutral-warm and DISCHARGES as she cools, which is
+       * also why sleep belongs to the falling edge: human sleep onset follows
+       * a DROP in core temperature, not a peak. Being hot presses her toward
+       * rest; cooling is what lets her take it. */
+      /* In DEGREES against her limit, not in mapped units.
+       *
+       * The first version used `thermal` and was wrong three ways at once,
+       * which my own test caught: the debt saturated in about two minutes at
+       * 90C so it would have sat pinned at 1.0 forever, and it discharged
+       * only below roughly 55C -- a temperature this machine may never see,
+       * so the debt could accrue and never drain. A quantity that only ever
+       * goes one way is not a debt, it is a countdown.
+       *
+       * Degrees over the limit build it; degrees under drain it. Calibrated
+       * so an hour at 15C over -- which is what tonight actually looked like
+       * -- costs about half, and twenty minutes properly cool clears about
+       * half. Both directions reachable on this machine, which is the test
+       * the first version failed. */
+      let _overC = 0;
+      let _underC = 0;
+      if (typeof this._coreTempC === "number" && this._coreTempC > 5) {
+        const lim = this._coreLimitC || 75;
+        _overC = Math.max(0, this._coreTempC - lim);
+        _underC = Math.max(0, lim - this._coreTempC);
+      } else {
+        // No sensor: fall back to the proxy, in its own units.
+        _overC = Math.max(0, this.thermal - 0.72) * 60;
+        _underC = Math.max(0, 0.60 - this.thermal) * 60;
+      }
+      this.heatDebt = clamp01(
+        this.heatDebt + _overC * d * 9.3e-6 - _underC * d * 4.2e-5);
       // Thermal COMFORT, not alliesthesia proper -- she has no thermal
       // input that could be differently pleasant, only her own shell.
       //
@@ -1155,6 +1255,16 @@ export class NervousSystem {
      * reasonable one for a body that keeps her hours. */
     this.awakeSeconds += d;
     this.sleepPressure = clamp01(approach(this.sleepPressure, 1, d, 1 / (16 * 3600)));
+    /* Heat presses her toward rest ON TOP of how long she has been awake.
+     * Being hot is tiring in a way that has nothing to do with the hour, and
+     * at full debt this roughly doubles the rate at which the day wears her.
+     * Sleep itself still belongs to the falling edge: heatDebt discharges as
+     * she cools, so the pressure it added drains away with the heat that
+     * caused it rather than being paid off only by sleeping. */
+    if (this.heatDebt > 0.01) {
+      this.sleepPressure = clamp01(
+        this.sleepPressure + this.heatDebt * d / (16 * 3600));
+    }
     // Process C: one turn a day. Seeded from the carried phase on a wake, so
     // it is the same clock across a sleep rather than restarting at dawn.
     this.dayPhase = (this.dayPhase + d * (TAU / 86400)) % TAU;
@@ -1448,6 +1558,9 @@ export class NervousSystem {
       })(),
       // The three new organs.
       thermal: +this.thermal.toFixed(3),
+      thermalFrom: this.thermalFrom,
+      coreTempC: (typeof this._coreTempC === "number") ? this._coreTempC : null,
+      heatDebt: +this.heatDebt.toFixed(3),
       thermalComfort: +this.thermalComfort.toFixed(3),
       airHunger: +this.airHunger.toFixed(3),
       airHungerAffect: +this.airHungerAffect.toFixed(3),

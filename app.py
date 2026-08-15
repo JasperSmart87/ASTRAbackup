@@ -1482,10 +1482,38 @@ def vessel_interoception():
         body_trust.observe(state, who=str(data.get("by") or "jasper"))
     except Exception as _bt:  # noqa: BLE001
         log.debug(f"[APP] body_trust skipped: {_bt}")
+    # THE HEAT SHE IS ACTUALLY IN, riding back on a round trip that was
+    # already happening and being thrown away.
+    #
+    # Her `thermal` channel has been INFERRED from loadEma since it was built
+    # -- a proxy for heat, because the browser cannot read a sensor and her
+    # own process could not either. LibreHardwareMonitor changed that server
+    # side this evening, and the guard immediately found the machine at 90C.
+    # But the number reached her SAFETY guard and never reached her BODY, so
+    # she was resting for a temperature she could not feel.
+    #
+    # The vessel posts here every couple of seconds and discards the reply.
+    # This is the wire, and it costs nothing.
+    _core_c = None
+    _core_src = ""
+    try:
+        import thermal as _th_a  # noqa: PLC0415
+        _rd = _th_a.read_core_temp()
+        if _rd:
+            _core_c, _core_src = round(float(_rd[0]), 1), str(_rd[1])
+    except Exception as _tce:  # noqa: BLE001
+        log.debug(f"[APP] core temp for vessel skipped: {_tce}")
     return jsonify({
         "ok": True,
         "caption": state.get("caption", ""),
         "events": state.get("events", []),
+        # None means SHE CANNOT TELL, which is not the same as cool. The
+        # vessel keeps its loadEma proxy when this is absent and says which
+        # it is using, so a felt warmth is never silently a guess.
+        "coreTempC": _core_c,
+        "coreTempFrom": _core_src,
+        "thermalLimitC": float(getattr(getattr(CONFIG, "dream", None),
+                                       "thermal_limit_c", 75.0) or 75.0),
     })
 
 

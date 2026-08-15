@@ -2,8 +2,8 @@
   "Jasper": {
     "name": "Jasper",
     "first_met": 1786555774.481,
-    "last_seen": 1786801346.157,
-    "sightings": 11,
+    "last_seen": 1786815611.837,
+    "sightings": 21,
     "last_spoke": 1786787728.572,
     "facts": [
       {
@@ -60,7 +60,26 @@
       "10": 1,
       "12": 1,
       "13": 1,
-      "14": 2
+      "14": 2,
+      "15": 1,
+      "16": 3,
+      "17": 2,
+      "18": 4
+    },
+    "days_seen": [
+      "2026-08-15"
+    ]
+  },
+  "someone unfamiliar": {
+    "name": "someone unfamiliar",
+    "first_met": 1786810897.568,
+    "last_seen": 1786810897.569,
+    "sightings": 1,
+    "last_spoke": 0.0,
+    "facts": [],
+    "last_conversation": null,
+    "hours": {
+      "17": 1
     },
     "days_seen": [
       "2026-08-15"

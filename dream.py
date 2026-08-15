@@ -3718,6 +3718,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 return ""
             names = [str(c).strip() for c in (channels or []) if str(c).strip()]
             out = []
+            _resolved = set()
             now_t = float(hist[-1].get("ts") or 0)
             for name in names:
                 series = [(float(h.get("ts") or 0), float(h.get(name)))
@@ -3726,6 +3727,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                           and not isinstance(h.get(name), bool)]
                 if len(series) < 4:
                     continue
+                _resolved.add(name)
                 vals = [v for _, v in series]
                 span_min = max(0.0, (now_t - series[0][0]) / 60.0)
 
@@ -3750,16 +3752,40 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         bits.append(f"{label} {v:.3f}")
                 out.append(f"  {name}: " + ", ".join(bits)
                            + f"  (over {span_min:.1f} min)")
-            if not out:
-                return ""
-            near = ("\nWhat those channels have actually done, measured from "
-                    "your own snapshots -- this is a real past, use the "
-                    "numbers:\n" + "\n".join(out) + "\n")
+            near = ""
+            if out:
+                near = ("\nWhat those channels have actually done, measured "
+                        "from your own snapshots -- this is a real past, use "
+                        "the numbers:\n" + "\n".join(out) + "\n")
+            _cols = {"numeric": [], "categorical": []}
             try:
                 import body_log as _blog_d  # noqa: PLC0415
                 near += _blog_d.summary(names, hours=24.0) or ""
-            except Exception:  # noqa: BLE001
-                pass
+                _cols = _blog_d.columns(hours=24.0)
+                _resolved |= {n for n in names if n in _cols.get("numeric", ())}
+            except Exception as _be:  # noqa: BLE001
+                log.debug(f"[CURIOSITY] body_log digest skipped: {_be}")
+            # Name the misses. 37% of her channel-listed questions resolved to
+            # NOTHING and said nothing about it -- she named pose ids, event
+            # names, a person, fields of other files, and got exactly the same
+            # silence as a good question with no data. An instrument that
+            # cannot say "that is not one of my dials" cannot be learned from.
+            _missing = [n for n in names if n not in _resolved]
+            if _missing:
+                _lost = ", ".join(_missing[:6]) + (
+                    f" (+{len(_missing) - 6} more)" if len(_missing) > 6 else "")
+                _bits = [f"\n  NOT CHANNELS: {_lost} -- your body keeps no "
+                         "record under those names, so nothing above covers "
+                         "them. Name a real one and the past is there."]
+                _num = _cols.get("numeric") or []
+                _cat = _cols.get("categorical") or []
+                if _num:
+                    _bits.append("  Comparable over time: "
+                                 + ", ".join(_num) + ".")
+                if _cat:
+                    _bits.append("  Only as a share of time, never a mean: "
+                                 + ", ".join(_cat) + ".")
+                near += "\n".join(_bits) + "\n"
             return near
         except Exception as _he:  # noqa: BLE001
             log.debug(f"[CURIOSITY] history digest skipped: {_he}")

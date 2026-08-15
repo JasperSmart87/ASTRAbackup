@@ -14,10 +14,42 @@ function angleFromCosines(a, b, opp) {
   return Math.acos(clamp(cos, -1, 1));
 }
 
+/* ------------------------------------------------------------------ *
+ * Scratch objects.
+ * ------------------------------------------------------------------ *
+ * twoBoneIK runs twice per frame, every frame, for as long as the vessel is
+ * open. It used to allocate 18 THREE objects per call (8 `new`, 10 `.clone()`),
+ * which is ~2,160 objects/second of garbage at 60 fps. That does not cost much
+ * throughput, but it hands the collector a steady drip of short-lived objects,
+ * and the resulting minor-GC pauses are exactly the kind of intermittent hitch
+ * you notice on an avatar that is otherwise moving smoothly.
+ *
+ * These are module-scope and reused. The function is not reentrant as a result,
+ * which is fine: it is synchronous, single-threaded, and never calls back out.
+ */
+const _ikA = new THREE.Vector3();
+const _ikB = new THREE.Vector3();
+const _ikC = new THREE.Vector3();
+const _ikT = new THREE.Vector3();
+const _ikAc = new THREE.Vector3();
+const _ikN = new THREE.Vector3();
+const _ikMid = new THREE.Vector3();
+const _ikAb = new THREE.Vector3();
+const _ikAbD = new THREE.Vector3();
+const _ikBc = new THREE.Vector3();
+const _ikBcD = new THREE.Vector3();
+const _ikRootDelta = new THREE.Quaternion();
+const _ikRootW0 = new THREE.Quaternion();
+const _ikRootW1 = new THREE.Quaternion();
+const _ikMidDelta = new THREE.Quaternion();
+const _ikMidW0 = new THREE.Quaternion();
+const _ikMidW1 = new THREE.Quaternion();
+const _ikParentQ = new THREE.Quaternion();
+
 function setWorldQuaternion(bone, worldQ) {
   if (bone.parent) {
-    const parentQ = bone.parent.getWorldQuaternion(new THREE.Quaternion());
-    bone.quaternion.copy(parentQ.invert().multiply(worldQ));
+    bone.parent.getWorldQuaternion(_ikParentQ);
+    bone.quaternion.copy(_ikParentQ.invert().multiply(worldQ));
   } else {
     bone.quaternion.copy(worldQ);
   }
@@ -26,6 +58,7 @@ function setWorldQuaternion(bone, worldQ) {
 
 /**
  * Analytic two-bone IK. Mutates root and mid local rotations.
+ * Allocation-free — see the scratch block above.
  */
 export function twoBoneIK(root, mid, tip, target, pole, weight = 1) {
   if (!root || !mid || !tip || weight <= 1e-4) return false;
@@ -34,10 +67,10 @@ export function twoBoneIK(root, mid, tip, target, pole, weight = 1) {
   mid.updateWorldMatrix(true, false);
   tip.updateWorldMatrix(true, false);
 
-  const a = root.getWorldPosition(new THREE.Vector3());
-  const b = mid.getWorldPosition(new THREE.Vector3());
-  const c = tip.getWorldPosition(new THREE.Vector3());
-  const t = target.clone();
+  const a = root.getWorldPosition(_ikA);
+  const b = mid.getWorldPosition(_ikB);
+  const c = tip.getWorldPosition(_ikC);
+  const t = _ikT.copy(target);
 
   const lab = a.distanceTo(b);
   const lbc = b.distanceTo(c);
@@ -47,45 +80,45 @@ export function twoBoneIK(root, mid, tip, target, pole, weight = 1) {
   const minReach = Math.abs(lab - lbc) + 1e-4;
   const lat = clamp(a.distanceTo(t), minReach, maxReach);
 
-  const ac = t.clone().sub(a);
+  const ac = _ikAc.copy(t).sub(a);
   if (ac.lengthSq() < 1e-10) return false;
   ac.normalize();
 
-  let n = pole.clone().sub(a);
+  const n = _ikN.copy(pole).sub(a);
   n.addScaledVector(ac, -n.dot(ac));
   if (n.lengthSq() < 1e-10) {
-    n = new THREE.Vector3(0, 1, 0).cross(ac);
+    n.set(0, 1, 0).cross(ac);
     if (n.lengthSq() < 1e-10) n.set(1, 0, 0).cross(ac);
   }
   n.normalize();
 
   const angleA = angleFromCosines(lab, lat, lbc);
-  const midPos = a
-    .clone()
+  const midPos = _ikMid.copy(a)
     .addScaledVector(ac, lab * Math.cos(angleA))
     .addScaledVector(n, lab * Math.sin(angleA));
 
-  const ab = b.clone().sub(a);
+  const ab = _ikAb.copy(b).sub(a);
   if (ab.lengthSq() < 1e-10) return false;
   ab.normalize();
-  const abDesired = midPos.clone().sub(a).normalize();
-  const rootDelta = new THREE.Quaternion().setFromUnitVectors(ab, abDesired);
+  const abDesired = _ikAbD.copy(midPos).sub(a).normalize();
+  const rootDelta = _ikRootDelta.setFromUnitVectors(ab, abDesired);
 
-  const rootWorld0 = root.getWorldQuaternion(new THREE.Quaternion());
-  const rootWorld1 = rootWorld0.clone().premultiply(rootDelta);
+  const rootWorld0 = root.getWorldQuaternion(_ikRootW0);
+  const rootWorld1 = _ikRootW1.copy(rootWorld0).premultiply(rootDelta);
 
-  const bc = c.clone().sub(b);
+  const bc = _ikBc.copy(c).sub(b);
   if (bc.lengthSq() < 1e-10) return false;
   bc.normalize();
-  const bcAfter = bc.clone().applyQuaternion(rootDelta);
-  const bcDesired = t.clone().sub(midPos);
+  // bc is consumed immediately by setFromUnitVectors, so rotating it in place
+  // is safe and saves the separate `bcAfter` vector.
+  bc.applyQuaternion(rootDelta);
+  const bcDesired = _ikBcD.copy(t).sub(midPos);
   if (bcDesired.lengthSq() < 1e-10) return false;
   bcDesired.normalize();
-  const midDelta = new THREE.Quaternion().setFromUnitVectors(bcAfter, bcDesired);
+  const midDelta = _ikMidDelta.setFromUnitVectors(bc, bcDesired);
 
-  const midWorld0 = mid.getWorldQuaternion(new THREE.Quaternion());
-  const midWorldAfterRoot = midWorld0.clone().premultiply(rootDelta);
-  const midWorld1 = midWorldAfterRoot.clone().premultiply(midDelta);
+  const midWorld0 = mid.getWorldQuaternion(_ikMidW0);
+  const midWorld1 = _ikMidW1.copy(midWorld0).premultiply(rootDelta).premultiply(midDelta);
 
   if (weight < 1) {
     rootWorld1.slerp(rootWorld0, 1 - weight);
@@ -94,6 +127,8 @@ export function twoBoneIK(root, mid, tip, target, pole, weight = 1) {
 
   setWorldQuaternion(root, rootWorld1);
   root.updateWorldMatrix(true, true);
+  // midWorld1 must be read before this point is disturbed — setWorldQuaternion
+  // only touches _ikParentQ, so the scratch quaternions stay valid.
   setWorldQuaternion(mid, midWorld1);
   mid.updateWorldMatrix(true, true);
   return true;

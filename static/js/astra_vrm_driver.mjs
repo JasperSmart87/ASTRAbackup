@@ -607,7 +607,21 @@ export class VrmDriver {
         const own = this.proprio.drain();
         for (let i = 0; i < own.length; i++) {
           const a = own[i];
-          this.ns.ingest(a.kind, this.efference.attenuate(a.kind, a.intensity), a.tag);
+          /* Lag between the command and this sensation arriving.
+           *
+           * A receptor that fired because its value CHANGED is reporting news,
+           * one frame behind the command that caused it — that is the case an
+           * efference copy predicts, so lag is ~0 and it attenuates normally.
+           *
+           * A receptor re-reporting an ongoing state after sitting behind its
+           * refractory gate is a different animal: `proprio_fatigue` holds for
+           * six seconds, so the burn it reports is six seconds old and belongs
+           * to no command just issued. Passing that age stops her attenuating
+           * it as self-caused — which is the difference between noticing that
+           * her shoulder is tiring and explaining it away.
+           */
+          const lag = a.fresh ? 0 : (a.sinceLast || 0);
+          this.ns.ingest(a.kind, this.efference.attenuate(a.kind, a.intensity, lag), a.tag);
         }
         // The comparator's own conclusions. Not attenuated: "something moved
         // me" is by definition the thing no efference copy predicted, and

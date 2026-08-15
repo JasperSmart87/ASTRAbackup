@@ -43,6 +43,35 @@
       cursor: pointer; min-height: 36px;
     }
     .btn:hover { color: var(--text); border-color: rgba(180,200,230,0.35); }
+    /* WCAG 2.4.7 — the design overrides borders on every control, so the
+       default focus ring is effectively invisible against #080a0e. This is a
+       deliberate, high-contrast indicator that does not shift layout. */
+    .btn:focus-visible,
+    [data-vessel-model]:focus-visible,
+    #vessel-canvas:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      color: var(--text);
+    }
+    /* Keyboard users only: never show it for mouse clicks. */
+    .btn:focus:not(:focus-visible) { outline: none; }
+
+    /* WCAG 2.3.3 — kill DOM-level animation for users who ask for it.
+       The 3D scene is damped separately in astra_vessel_glb.mjs. */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    /* Screen-reader-only text: present to AT, invisible on screen. */
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
     .btn[data-on="1"] { color: #080a0e; background: var(--accent); border-color: transparent; }
     #vessel-error {
       display: none; position: absolute; inset: 12% 8%; z-index: 5;
@@ -154,15 +183,25 @@
     })();
   </script>
   <div id="wrap">
-    <canvas id="vessel-canvas"></canvas>
-    <div id="vessel-error"></div>
+    <!-- WCAG 1.1.1 / 2.1.1: the canvas IS the content, so it needs a name and
+         must be reachable by keyboard. tabindex="0" makes it focusable; the
+         handler below gives arrow keys the same power as double-clicking. -->
+    <canvas id="vessel-canvas" tabindex="0" role="img"
+            aria-label="Astra, a three-dimensional avatar, moving in a room. Use arrow keys to move her, Home to stop."></canvas>
+    <p class="sr-only" id="canvas-help">
+      Arrow keys or W A S D move Astra. Home stops her. Her current state is
+      announced in the status area.
+    </p>
+    <div id="vessel-error" role="alert"></div>
     <div id="chrome">
       <span class="title">Vessel · Astra</span>
-      <span id="vessel-hud">booting…</span>
-      <span id="vessel-action">—</span>
-      <span id="vessel-mood-line"></span>
+      <!-- WCAG 4.1.3: these change as she acts. Without a live region a screen
+           reader user gets no indication anything happened at all. -->
+      <span id="vessel-hud" role="status" aria-live="polite" aria-atomic="true">booting…</span>
+      <span id="vessel-action" role="status" aria-live="polite" aria-atomic="true">—</span>
+      <span id="vessel-mood-line" aria-live="polite" aria-atomic="true"></span>
       <span class="sep"></span>
-      <button class="btn" id="vessel-follow" data-on="1" type="button">Follow: on</button>
+      <button class="btn" id="vessel-follow" data-on="1" type="button" aria-pressed="true">Follow: on</button>
       <button class="btn" id="vessel-wander" type="button">New path</button>
       <!-- Research is asked for, not self-started. Self-tasked research never
            converged: the world is inexhaustible, so there was always another
@@ -205,6 +244,48 @@ Drag to orbit · scroll to zoom · click her to touch · press-and-move to pull 
   </div>
   <script src="/static/js/astra_mood.js"></script>
   <script type="module" src="/static/js/astra_vessel_glb.mjs"></script>
+
+  <!-- Keyboard control (WCAG 2.1.1).
+       "Double-click the floor to walk" was the only way to direct her, which is
+       mouse-only and unreachable for keyboard and switch users. Arrows/WASD
+       move her relative to the camera's facing, so "up" means "away from me"
+       regardless of how the orbit control is rotated. -->
+  <script>
+  (function () {
+    var STEP = 1.4;                       // metres per press
+    function activeVessel() { return window.__astraVessel || null; }
+    function announce(msg) {
+      var hud = document.getElementById("vessel-hud");
+      if (hud) hud.textContent = msg;
+    }
+    document.addEventListener("keydown", function (e) {
+      var v = activeVessel();
+      if (!v || e.altKey || e.ctrlKey || e.metaKey) return;
+      // Never hijack typing.
+      var el = document.activeElement;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+
+      var dx = 0, dz = 0, handled = true;
+      switch (e.key) {
+        case "ArrowUp": case "w": case "W": dz = 1; break;
+        case "ArrowDown": case "s": case "S": dz = -1; break;
+        case "ArrowLeft": case "a": case "A": dx = -1; break;
+        case "ArrowRight": case "d": case "D": dx = 1; break;
+        case "Home": v.halt(); announce("stopped"); e.preventDefault(); return;
+        default: handled = false;
+      }
+      if (!handled) return;
+      e.preventDefault();
+      // Move relative to where the viewer is looking from, not world axes —
+      // world-axis movement is disorienting once the camera has been orbited.
+      var yaw = 0;
+      try { yaw = v.loco ? v.loco.yaw : 0; } catch (_) { yaw = 0; }
+      var sin = Math.sin(yaw), cos = Math.cos(yaw);
+      v.nudge((dx * cos + dz * sin) * STEP, (-dx * sin + dz * cos) * STEP);
+      announce("walking");
+    });
+  })();
+  </script>
 
   <!-- VRM controls: pose library + spring feel. Built from whatever the
        loaded model actually exposes, so the panel stays empty (and hidden)

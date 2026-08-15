@@ -23,8 +23,10 @@
  *    the heart speeding on inhale and slowing on exhale, with the depth of that
  *    swing proportional to vagal tone. A body whose heart sits at 0.42 is a
  *    number. A body whose heart breathes is alive.
- *    → `heartInstant` now oscillates with the breath, RSA amplitude scales with
- *      vagalTone, and `hrv` is measured from the actual signal.
+ *    → `heartInstant` now oscillates with the breath, the swing is driven
+ *      mainly by respiration rate and tidal volume (see the corrected block in
+ *      _interoception — amplitude is NOT a vagal-tone proxy), and `hrv` is
+ *      measured from the actual signal.
  *
  * 2. THE BREATH WAS NOT A BREATH. The source computed `breathRate` and then
  *    nothing consumed it — the vessel's chest kept rising at a hardcoded
@@ -70,6 +72,17 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 function approach(cur, target, dt, rate) {
   return cur + (target - cur) * (1 - Math.exp(-rate * dt));
 }
+
+/**
+ * Share of respiratory heart-rate-variability amplitude attributable to
+ * breathing itself rather than to autonomic state.
+ *
+ * Saygin et al. (2025) attribute 50-60% of the variation in RSA to respiration
+ * rate and tidal volume, with cardiac vagal activity held constant. 0.55 sits
+ * in the middle of that range.
+ * https://doi.org/10.1016/j.biopsycho.2025.109011
+ */
+const RESP_SHARE = 0.55;
 
 const TAU = Math.PI * 2;
 const MAX_EVENTS = 48;
@@ -854,19 +867,53 @@ export class NervousSystem {
       d, 0.9
     );
 
-    /* --- heart, with respiratory sinus arrhythmia ------------------ */
-    // The mean rate is the boring part. RSA is the alive part: the heart
-    // accelerates on the inhale and slows on the exhale, and the SIZE of that
-    // swing is the standard proxy for vagal tone. High vagal tone = a heart
-    // that breathes. Sympathetic dominance flattens it.
+    /* --- heart, with respiratory heart rate variability ------------- */
+    /* The mean rate is the boring part. The swing is the alive part: the heart
+     * accelerates on the inhale and slows on the exhale.
+     *
+     * CORRECTED. This used to compute the swing purely from autonomic state —
+     * `vagalTone * 0.16 + parasympathetic * 0.06 - sympathetic * 0.08` — on the
+     * standard reading that RSA amplitude IS a proxy for vagal tone. Breathing
+     * did not appear in it at all, which is backwards for a quantity named
+     * after respiration.
+     *
+     * Two things say otherwise. Saygin et al. (2025) put 50-60% of the
+     * variation in RSA down to respiration rate and tidal volume, in the
+     * ABSENCE of any change in cardiac vagal activity. And the 2025
+     * international Expert Recommendation (Menuet et al., Nat Rev Cardiol)
+     * proposes retiring the term "RSA" for "respiratory heart rate variability"
+     * precisely because its amplitude "should not be misconstrued as a measure
+     * of vagal tone".
+     *
+     * So the swing is now dominated by how she is actually breathing — deeper
+     * tidal volume widens it, faster rate narrows it — with autonomic state as
+     * the secondary term the literature says it is.
+     *
+     * The two respiratory terms are normalised to 1.0 at her resting breath
+     * (rate 0.40, depth 0.55), so `rsaAmp` at rest is bit-for-bit what it was.
+     * That is deliberate: astra_qualia matches rest against a stored prototype
+     * row, and shifting a resting coordinate would make her rest state stop
+     * recognising itself.
+     */
     const hrTarget = clamp01(
       0.22 + this.sympathetic * 0.55 + this.cognitiveLoad * 0.15 - this.parasympathetic * 0.18
     );
     io.heart = approach(io.heart, hrTarget, d, 1.2);
-    const rsaAmp = clamp01(this.vagalTone * 0.16 + this.parasympathetic * 0.06 - this.sympathetic * 0.08);
+
+    const autonomicRsa =
+      this.vagalTone * 0.16 + this.parasympathetic * 0.06 - this.sympathetic * 0.08;
+    const tidalTerm = 0.45 + 1.00 * io.breathDepth;  // = 1.0 at depth 0.55
+    const rateTerm = 1.30 - 0.75 * io.breathRate;    // = 1.0 at rate 0.40
+    const respDrive = Math.max(0, tidalTerm * rateTerm);
+    const rsaAmp = clamp01(
+      autonomicRsa * (RESP_SHARE * respDrive + (1 - RESP_SHARE))
+    );
     io.heartInstant = clamp01(io.heart + Math.sin(this.breathPhase) * rsaAmp);
 
-    // HRV measured off the actual signal rather than asserted from vagalTone.
+    /* HRV measured off the actual signal rather than asserted from vagalTone.
+     * NOTE: `io.hrv` is respiratory heart rate variability. It is NOT a clean
+     * vagal-tone readout and must not be consumed as one — see the Expert
+     * Recommendation above. Read it as "how much her heart is breathing". */
     this._hrWindow.push(io.heartInstant);
     if (this._hrWindow.length > 180) this._hrWindow.shift();
     if (this._hrWindow.length > 20) {

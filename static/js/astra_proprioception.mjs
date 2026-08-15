@@ -419,6 +419,142 @@ const DISTAL_LOAD = {
  * Where each joint's load hangs, so the lever arm can be measured: [joint bone,
  * the distal end of the loaded chain].
  */
+/* ------------------------------------------------------------------ *
+ * Fatigue rates, per joint, from measured endurance times.
+ * ------------------------------------------------------------------ *
+ *
+ * This used to be one coefficient for every joint: an ankle and an elbow
+ * holding the same relative load tired at exactly the same speed. Muscle does
+ * not work that way, and the difference is not subtle.
+ *
+ * Neyroud et al. (2013) had thirteen men hold a sustained contraction at 50%
+ * MVC to task failure with four different muscle groups. Time to failure:
+ *
+ *     plantar flexors   220 +/- 64 s      (postural / antigravity)
+ *     thumb adductor    114 +/- 27 s      (distal hand)
+ *     knee extensors     77 +/- 25 s
+ *     elbow flexors      72 +/- 14 s
+ *
+ * A threefold spread at identical relative load. Postural muscle is built to
+ * hold; distal limb muscle is not. Modelling them the same means she can stand
+ * all day but her neck gives out in a minute, or her arm outlasts her legs.
+ *
+ * These multipliers are `elbowTime / thatGroupsTime`, so a bigger number means
+ * it tires faster. Read with FATIGUE_GAIN below, they reproduce the measured
+ * times: at load 0.5 this model reaches fatigue 1.0 in 72 s at the elbow, 77 s
+ * at the knee, 114 s at the wrist and 218 s in postural chains.
+ *
+ * Shoulder is set alongside elbow rather than measured — Neyroud did not test
+ * it, and sustained abduction is if anything less enduring, so 1.0 is the
+ * conservative reading.
+ *
+ * Source: Neyroud, Ruttimann, Place et al., "Comparison of neuromuscular
+ * adjustments associated with sustained isometric contractions of four
+ * different muscle groups", J Appl Physiol 114(10):1426-34, 2013.
+ * https://doi.org/10.1152/japplphysiol.01539.2012
+ */
+const FATIGUE_RATE = {
+  leftElbow: 1.00,    rightElbow: 1.00,     // 72 s reference
+  leftShoulder: 1.00, rightShoulder: 1.00,  // untested; assumed elbow-like
+  leftKnee: 0.94,     rightKnee: 0.94,      // 77 s
+  leftWrist: 0.63,    rightWrist: 0.63,     // 114 s (thumb adductor)
+  leftHip: 0.33,      rightHip: 0.33,       // postural, plantar-flexor-like
+  trunk: 0.33,        neck: 0.33,           // antigravity, tonic
+};
+
+/**
+ * Load below which holding costs nothing. Keeping this as a subtracted floor
+ * rather than a multiplier is what makes endurance non-linear in load, which
+ * matches the literature: dropping 50% MVC to 20% multiplies endurance roughly
+ * fivefold, not 2.5x.
+ */
+const FATIGUE_FLOOR = 0.12;
+
+/**
+ * Calibrated so that load 0.5 at the elbow reaches fatigue 1.0 in 72 s:
+ *   1 / (72 s * (0.5 - 0.12)) = 0.0365
+ * The previous value was 0.055, which failed an elbow in 48 s — about a third
+ * too fast against Neyroud. Treating "fatigue 1.0" as "task failure" is a
+ * modelling choice, but it is the choice that makes the number checkable.
+ */
+const FATIGUE_GAIN = 0.0365;
+
+/**
+ * Recovery, per second of being unloaded. NOT literature-calibrated: recovery
+ * from fatiguing isometric work is known to be slow and multi-phasic, but I
+ * did not find a figure clean enough to pin this to, so it keeps its original
+ * value. Flagged rather than quietly invented.
+ */
+const FATIGUE_RECOVERY = 0.018;
+
+/* ------------------------------------------------------------------ *
+ * Joint position sense: she does not know her own angles exactly.
+ * ------------------------------------------------------------------ *
+ *
+ * `snapshot()` used to hand the mind `deg(this.dof[k])` — the solved bone
+ * angle, to one decimal, exactly right. No body knows itself that well. Healthy
+ * adults reproduce a knee angle with an absolute error of 2.58-3.42 degrees
+ * (Kurklu et al. 2026), and acuity differs by joint: in single-joint motion the
+ * shoulder is measurably more accurate than the elbow (Lim 2026).
+ *
+ * The important design point is WHERE this goes. Control keeps the exact
+ * values — it must, the mesh is where it is — and only the SENSE carries error.
+ * That asymmetry is real: your motor system has better information about your
+ * limb than your conscious position sense does, which is why you can touch your
+ * nose with your eyes shut but cannot say what angle your elbow is at.
+ *
+ * The error is a slow drift, not per-frame noise. JPS error is a misestimate
+ * that holds over a trial, not tremor; white noise here would read as a
+ * palsy. Two slow incommensurate sines per joint give a smooth wander with
+ * roughly the right spread and no per-frame state to keep.
+ *
+ * Only the knee figure is measured directly. Shoulder-below-elbow is the
+ * ordering from Lim; the rest are that ordering extended, and are the softest
+ * numbers in this file.
+ */
+const JPS_ABS_ERR_DEG = {
+  shoulder: 2.5,   // better than elbow (Lim 2026)
+  elbow: 3.2,
+  wrist: 3.5,      // distal, assumed poorer
+  knee: 3.0,       // measured 2.58-3.42 (Kurklu 2026)
+  hip: 3.5,
+  neck: 2.5,
+  trunk: 4.0,
+};
+const JPS_DEFAULT_DEG = 3.0;
+/** Chosen so mean|drift| == the quoted mean absolute error. */
+const JPS_DRIFT_K = 2.34;
+
+/** Stable per-joint phase, so a given joint's drift is its own. */
+function _jpsPhase(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+  return ((h >>> 0) % 6283) / 1000; // 0..2pi
+}
+const _jpsPhaseCache = Object.create(null);
+const _jpsSdCache = Object.create(null);
+
+/** Slowly-drifting position-sense error for a joint, in RADIANS. */
+function _jpsBias(name, t) {
+  let sd = _jpsSdCache[name];
+  if (sd === undefined) {
+    sd = JPS_DEFAULT_DEG;
+    const n = name.toLowerCase();
+    for (const key in JPS_ABS_ERR_DEG) {
+      if (n.includes(key)) { sd = JPS_ABS_ERR_DEG[key]; break; }
+    }
+    _jpsSdCache[name] = sd;
+  }
+  let ph = _jpsPhaseCache[name];
+  if (ph === undefined) ph = _jpsPhaseCache[name] = _jpsPhase(name);
+  // Two slow sines: ~9 s and ~27 s periods. The 2.34 factor is calibrated so
+  // that the MEAN ABSOLUTE value of this drift equals the quoted figure — the
+  // literature reports mean absolute error, so matching the peak (as an earlier
+  // pass did) understates it by about half.
+  const drift = Math.sin(t * 0.11 + ph) * 0.6 + Math.sin(t * 0.037 + ph * 2.3) * 0.4;
+  return drift * sd * JPS_DRIFT_K * D;
+}
+
 const LOAD_SPAN = {
   leftShoulder:  ["leftArm", "leftHand"],
   rightShoulder: ["rightArm", "rightHand"],
@@ -1558,10 +1694,11 @@ export class Proprioception {
     for (const joint in this.hold) {
       const load = clamp01(this.hold[joint] * 0.8 + _jointStrain(this.strain, joint) * 0.6);
       const cur = this.fatigue[joint] || 0;
+      const k = FATIGUE_RATE[joint] != null ? FATIGUE_RATE[joint] : 1;
       this.fatigue[joint] = +clamp01(
-        load > 0.12
-          ? cur + (load - 0.12) * 0.055 * d
-          : cur - 0.018 * d
+        load > FATIGUE_FLOOR
+          ? cur + (load - FATIGUE_FLOOR) * FATIGUE_GAIN * k * d
+          : cur - FATIGUE_RECOVERY * d
       ).toFixed(4);
     }
 
@@ -1871,9 +2008,34 @@ export class Proprioception {
       if (this.t - last < g.hold && Math.abs(value - (lastV || 0)) < g.rise) return;
       if (this.t - last < g.hold * 0.25) return;
     }
+    /* Two facts the comparator needs, which this gate is uniquely placed to know.
+     *
+     * A receptor here fires for one of two reasons: the value CHANGED enough to
+     * clear `rise`, or it simply has not spoken for `hold` seconds and is
+     * re-reporting an ongoing state. Those are different events and the
+     * efference comparator must not treat them alike.
+     *
+     * A change is news, and news that follows a command by one frame is exactly
+     * what an efference copy predicts — attenuate it. A re-report of a state
+     * that has been true for the last six seconds (which is `proprio_fatigue`'s
+     * hold) is not a consequence of any command just issued; attenuating it is
+     * how a body talks itself out of noticing that it is tiring.
+     *
+     * `sinceLast` is how long this channel has been silent. `fresh` says which
+     * of the two reasons fired it. See attenuate() in astra_efference.mjs.
+     */
+    const sinceLast = last != null ? this.t - last : 0;
+    const fresh = last == null || Math.abs(value - (lastV || 0)) >= g.rise;
     this._gateAt[kind] = this.t;
     this._gateVal[kind] = value;
-    this._pending.push({ kind, intensity: +clamp01(value).toFixed(3), tag: tag || undefined });
+    this._pending.push({
+      kind,
+      intensity: +clamp01(value).toFixed(3),
+      tag: tag || undefined,
+      at: +this.t.toFixed(3),
+      sinceLast: +sinceLast.toFixed(3),
+      fresh,
+    });
   }
 
   /**
@@ -1917,7 +2079,12 @@ export class Proprioception {
       // and not moving, a joint has nothing to report and 30 of those per
       // sample is how a body log becomes unreadable.
       if (st < 0.02 && Math.abs(vl) < 0.25) continue;
-      joints[k] = { at: deg(this.dof[k]), rate: +vl.toFixed(2), strain: +st.toFixed(3) };
+      const sensed = this.dof[k] + _jpsBias(k, this.t);
+      joints[k] = {
+        at: deg(sensed),
+        rate: +vl.toFixed(2),
+        strain: +st.toFixed(3),
+      };
     }
     const fatigue = {};
     for (const j in this.fatigue) {

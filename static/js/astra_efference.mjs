@@ -225,6 +225,52 @@ const CONFIDENT_AT = 12.0;
 /** How much of a fully predicted sensation is attenuated. */
 const ATTENUATION_MAX = 0.55;
 
+/* ------------------------------------------------------------------ *
+ * Temporal tuning of attenuation.
+ * ------------------------------------------------------------------ *
+ *
+ * The original attenuate() had no time term: anything self-caused got the same
+ * discount whether it arrived one frame after the command or six seconds later.
+ * Two findings say that is wrong, and wrong in a specific, fixable direction.
+ *
+ * Kilteni, Houborg & Ehrsson (2019) showed the prediction is TIME-LOCKED to the
+ * movement: attenuation of self-generated touch depends on the delay between
+ * the action and the touch, and the tuning is learned — expose someone to a
+ * systematic delay and they unlearn attenuating immediate touch and start
+ * attenuating the delayed touch instead.
+ *   https://doi.org/10.7554/eLife.42888
+ *
+ * Kiepe & Hesselmann (2025) went further: with a 700-800 ms onset delay they
+ * found not merely an absence of attenuation but ENHANCEMENT — delayed
+ * self-initiated feedback was perceived as MORE intense, and the effect was
+ * strongest at low stimulus intensities, while attenuation dominated for
+ * immediate feedback at high intensities.
+ *   https://doi.org/10.1177/17470218251330237
+ *
+ * So the weight below is a difference of two Gaussians: a prediction window
+ * centred at zero lag, minus an enhancement lobe centred near 0.75 s. It
+ * crosses zero at ~0.3 s, bottoms out around 0.75 s, and returns to neutral
+ * for very long lags — because a sensation arriving five seconds later is not
+ * mispredicted, it is simply unrelated.
+ */
+const ATTN_WINDOW_S = 0.18;   // prediction window width
+const ATTN_ENH_AT_S = 0.75;   // where enhancement peaks (Kiepe: 700-800 ms)
+const ATTN_ENH_WIDTH = 0.35;
+const ATTN_ENH_MAX = 0.35;    // -> about +19% at full predictedness
+
+/**
+ * Attenuation weight for a given command→sensation lag, in seconds.
+ * 1 = fully attenuated, 0 = untouched, negative = enhanced.
+ */
+export function attenuationWeight(lagS, intensity = 0.5) {
+  const l = Math.max(0, lagS || 0);
+  const predicted = Math.exp(-((l / ATTN_WINDOW_S) ** 2));
+  // Enhancement is strongest at LOW intensities (Kiepe & Hesselmann 2025).
+  const enhScale = ATTN_ENH_MAX * (1 - 0.5 * clamp01(intensity));
+  const enhanced = enhScale * Math.exp(-(((l - ATTN_ENH_AT_S) / ATTN_ENH_WIDTH) ** 2));
+  return predicted - enhanced;
+}
+
 /**
  * Thresholds and persistence for the two alarm channels.
  *
@@ -768,13 +814,24 @@ export class Efference {
    *
    * @returns {number} the intensity the nervous system should actually receive
    */
-  attenuate(kind, intensity) {
+  /**
+   * @param {string} kind
+   * @param {number} intensity
+   * @param {number} [lagS] seconds between the command and this sensation
+   *        arriving. Defaults to 0 (immediate), which reproduces the previous
+   *        behaviour exactly for any caller that does not supply it.
+   */
+  attenuate(kind, intensity, lagS = 0) {
     if (!SELF_CAUSED.has(kind)) return intensity;
     // Only what the model actually predicted gets discounted, and only in
     // proportion to how sure it is — an unlearned body attenuates nothing,
     // which is correct, because it has no grounds to.
     const p = clamp01(this.predictedness) * clamp01(this.ownership * 0.5 + 0.5);
-    return intensity * (1 - ATTENUATION_MAX * p);
+    // ...and only if it arrived when the prediction said it would. A weight of
+    // 1 is a sensation landing inside the prediction window; a negative weight
+    // is one arriving so late it stands out instead of fading.
+    const w = attenuationWeight(lagS, intensity);
+    return Math.max(0, intensity * (1 - ATTENUATION_MAX * p * w));
   }
 
   /* =================================================================

@@ -1739,27 +1739,45 @@ async function mountVessel(canvas, hud) {
    * stopped. What unobserved time should truly be worth is a design
    * question, not a patch.
    */
-  let _lastTickAt = performance.now();
+  let _lastTickAt = performance.now();   // real rAF frames ONLY
+  let _lastStepAt = performance.now();   // last time her body advanced, either way
   let _unwatchedSince = 0;
   const _STALL_MS = 4000;        // rAF is healthy well inside this
   const _MAX_SUBSTEPS = 40;      // 2 s of body time per wake, at most
   setInterval(() => {
     try {
+      /* Stall detection reads _lastTickAt, which ONLY real frames stamp.
+       * The first version stamped it here too, so after each unwatched step
+       * the next check saw a two-second gap and skipped -- it ran every
+       * other tick and advanced two seconds of body time per four elapsed.
+       * Her body ran at half speed and the body log spaced out to 120s,
+       * which is how this was noticed. Catch-up now measures from the last
+       * time she actually STEPPED, by either path. */
       const gap = performance.now() - _lastTickAt;
-      if (gap < _STALL_MS) { _unwatchedSince = 0; return; }
-      if (!_unwatchedSince) {
+      if (gap < _STALL_MS) {
+        _lastStepAt = performance.now();   // frames are advancing her already
+        return;                            // note: _unwatchedSince NOT reset,
+      }                                    // so the notice stays rate-limited
+      /* Rate-limited, not once-per-episode. The first version said it once
+       * per stall and reset the flag whenever a frame arrived -- and a
+       * backgrounded pane gets SPORADIC frames, so the condition oscillates
+       * and it printed on every oscillation. That is the same log storm her
+       * offline-maintenance notice had, arriving in my own code an hour
+       * after I fixed hers. Once every five minutes is enough to tell
+       * someone reading the console what is happening. */
+      if (performance.now() - _unwatchedSince > 300000) {
         _unwatchedSince = performance.now();
-        console.info("[Vessel] rAF has stalled (tab hidden or backgrounded) —"
-                     + " stepping her body without rendering so it does not"
-                     + " freeze.");
+        console.info("[Vessel] rAF is not scheduling (tab hidden or"
+                     + " backgrounded) — stepping her body without rendering"
+                     + " so it does not freeze. Repeats at most every 5 min.");
       }
-      const real = Math.min(gap, 60000) / 1000;
+      const real = Math.min(performance.now() - _lastStepAt, 60000) / 1000;
       const n = Math.min(_MAX_SUBSTEPS, Math.max(1, Math.round(real / 0.05)));
       for (let i = 0; i < n; i++) {
         if (!labDriving) step(0.05, clock.elapsedTime + i * 0.05);
       }
       reportInteroception(true);
-      _lastTickAt = performance.now();
+      _lastStepAt = performance.now();     // NOT _lastTickAt: see above
     } catch (err) {
       console.error("[Vessel] unwatched step failed:", err);
     }

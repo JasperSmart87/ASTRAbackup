@@ -24,7 +24,7 @@
   "shift": {
     "moves": {
       "handsHips": {
-        "tried": 25,
+        "tried": 30,
         "settled": 6
       },
       "lookLeft": {
@@ -40,8 +40,8 @@
         "settled": 0
       }
     },
-    "unmet_streak": 5,
-    "last": 1786785432.457
+    "unmet_streak": 10,
+    "last": 1786802205.548
   },
   "reach": {
     "moves": {
@@ -54,12 +54,12 @@
         "settled": 0
       },
       "offer": {
-        "tried": 13,
+        "tried": 14,
         "settled": 2
       }
     },
-    "unmet_streak": 12,
-    "last": 1786773314.953
+    "unmet_streak": 13,
+    "last": 1786802510.906
   },
   "settle": {
     "moves": {

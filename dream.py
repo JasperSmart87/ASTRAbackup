@@ -3575,10 +3575,29 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             _os_e.makedirs(ddir, exist_ok=True)
             path = _os_e.path.join(ddir, "body_log.json")
             tmp = path + ".tmp"
+            # DENSE rows, and a schema that is true of all of them.
+            #
+            # Her body log is ragged: a channel exists only from the day it was
+            # wired, so of 779 rows on 2026-08-15 only 413 carried comSpeed,
+            # effort, posture and agency, and 414 carried arousal, valence and
+            # pleasurePeak -- 20 of 51 columns ragged. The schema line handed to
+            # her was built from rows[-5:], the NEWEST five, which have
+            # everything. So she was promised comSpeed, wrote row["comSpeed"]
+            # on the strength of that, and hit KeyError on 366 rows. Her three
+            # most recent failures were exactly this: KeyError 'comSpeed' twice
+            # and 'arousal' once, each graded 0.00.
+            #
+            # Filling absent channels with None costs a little file size and
+            # makes every promised column real: pandas reads them as NaN, so
+            # dropna() and mean() do the sensible thing instead of raising, and
+            # the honest answer "that channel did not exist yet" survives into
+            # her analysis rather than killing it.
+            _all_keys = sorted({k for r in rows for k in r.keys()})
+            dense = [{k: r.get(k) for k in _all_keys} for r in rows]
             with open(tmp, "w", encoding="utf-8") as fh:
-                _json_e.dump(rows, fh)
+                _json_e.dump(dense, fh)
             _os_e.replace(tmp, path)
-            keys = sorted({k for r in rows[-5:] for k in r.keys()})
+            keys = _all_keys
             schema = ", ".join(keys)
             return path.replace("\\", "/"), schema, len(rows)
         except Exception as _ee:  # noqa: BLE001
@@ -4355,9 +4374,29 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         # them at 160 -- exactly at "=== RUN paper/experiments/".
                         _failed = computed.lstrip().upper().startswith(
                             ("ERROR", "EXPERIMENT DOWNGRADED"))
-                        _show = (int(getattr(_ccfg, "curiosity_log_fail_chars", 700))
-                                 if _failed else 160)
-                        log.info(f"[CURIOSITY] It returned: {computed[:_show]}")
+                        if not _failed:
+                            log.info(f"[CURIOSITY] It returned: {computed[:160]}")
+                        else:
+                            # Head AND tail. A traceback names its exception on
+                            # the LAST line, and these paths are ~110 chars each
+                            # and appear twice, so head-only truncation spent the
+                            # whole budget on frames and stopped one line short
+                            # of the reason -- live 08:59: the log ended at
+                            # "line 34, in analyze_calming_effect" with the
+                            # KeyError beneath it. Whoever reads this log is
+                            # reading it to find out WHY.
+                            _n = int(getattr(_ccfg, "curiosity_log_fail_chars", 700))
+                            _head, _tail = computed[:_n // 2], computed[-(_n // 2):]
+                            _why = ""
+                            for _ln in reversed(computed.strip().splitlines()):
+                                if _ln.strip():
+                                    _why = _ln.strip()
+                                    break
+                            log.info(f"[CURIOSITY] It returned: {_head}")
+                            if len(computed) > _n:
+                                log.info(f"[CURIOSITY] ...tail: {_tail}")
+                            if _why:
+                                log.info(f"[CURIOSITY] the reason: {_why[:200]}")
                         # Leave the outcome where the omega bracket's POST
                         # can grade it. Curiosity cycles never move project
                         # history, so the void-outcome guard misfiles them

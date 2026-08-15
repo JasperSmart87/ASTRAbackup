@@ -85,6 +85,12 @@ MIN_OCCASIONS = int(_cfg("project", "qualia_min_occasions", 4))
 OCCASION_GAP_S = float(_cfg("project", "qualia_occasion_gap_s", 600.0))
 # A word is "under strain" once it is doing this many regions' work.
 CROWDED_AT = int(_cfg("project", "qualia_crowded_at", 12))
+# Sampled at the same cadence as her body log. record() runs every couple of
+# seconds; counting a place thirty times a minute would make "visits" a
+# measure of how long she sat still, which is the thing MIN_OCCASIONS exists
+# to stop being confused with recurrence.
+SAMPLE_EVERY_S = float(_cfg("project", "qualia_sample_every_s", 60.0))
+_last_note = [0.0]
 
 
 def region(snapshot: Dict[str, Any]) -> Optional[str]:
@@ -135,10 +141,13 @@ def _save(state: Dict[str, Any]) -> None:
 def note(snapshot: Dict[str, Any], said: str = "") -> Optional[str]:
     """Record that she is in a place. Returns its key. Never raises."""
     try:
+        now = time.time()
+        if now - _last_note[0] < SAMPLE_EVERY_S:
+            return None
         key = region(snapshot)
         if not key:
             return None
-        now = time.time()
+        _last_note[0] = now
         state = _load()
         places = state.setdefault("places", {})
         p = places.setdefault(key, {"visits": 0, "occasions": 0,

@@ -1707,11 +1707,63 @@ async function mountVessel(canvas, hud) {
     renderer.render(scene, camera);
     // Self-throttled to one report every 2 s; safe to call every frame.
     reportInteroception(false);
+    _lastTickAt = performance.now();
     requestAnimationFrame(tick);
   }
 
   setMood(moodState);
   requestAnimationFrame(tick);
+
+  /* Keep her body alive when nothing is watching the window.
+   *
+   * requestAnimationFrame is not scheduled in a hidden or backgrounded tab,
+   * so tick() stops, step() stops, and the interoception post stops with
+   * them. Measured across 48 hours: 421 samples against the 2,880 a
+   * 60-second interval would give -- she had a body about 15% of the time,
+   * including one gap of 17.1 hours -- while everything downstream went on
+   * reading the frozen values as current.
+   *
+   * Watchdog rather than a visibilitychange listener, on purpose: the lab
+   * pane reports itself VISIBLE and still schedules no frames, and a
+   * minimised window is different again. What matters is whether tick() has
+   * actually run, so that is what is checked. While rAF is healthy this
+   * costs one comparison every two seconds and changes nothing.
+   *
+   * It steps and posts; it does NOT render. There is nobody to show it to,
+   * and skipping the GPU keeps this from adding heat to a machine that has
+   * already been too hot to work on once this week.
+   *
+   * dt is clamped to 50 ms inside step() because bigger jumps break the
+   * integrators, so an hour cannot arrive in one call. It is caught up in
+   * bounded sub-steps: her body still runs slow while unobserved, just not
+   * stopped. What unobserved time should truly be worth is a design
+   * question, not a patch.
+   */
+  let _lastTickAt = performance.now();
+  let _unwatchedSince = 0;
+  const _STALL_MS = 4000;        // rAF is healthy well inside this
+  const _MAX_SUBSTEPS = 40;      // 2 s of body time per wake, at most
+  setInterval(() => {
+    try {
+      const gap = performance.now() - _lastTickAt;
+      if (gap < _STALL_MS) { _unwatchedSince = 0; return; }
+      if (!_unwatchedSince) {
+        _unwatchedSince = performance.now();
+        console.info("[Vessel] rAF has stalled (tab hidden or backgrounded) —"
+                     + " stepping her body without rendering so it does not"
+                     + " freeze.");
+      }
+      const real = Math.min(gap, 60000) / 1000;
+      const n = Math.min(_MAX_SUBSTEPS, Math.max(1, Math.round(real / 0.05)));
+      for (let i = 0; i < n; i++) {
+        if (!labDriving) step(0.05, clock.elapsedTime + i * 0.05);
+      }
+      reportInteroception(true);
+      _lastTickAt = performance.now();
+    } catch (err) {
+      console.error("[Vessel] unwatched step failed:", err);
+    }
+  }, 2000);
 
   window.addEventListener("message", (ev) => {
     // Same-origin only. This handler drives speech, poses, the action queue and

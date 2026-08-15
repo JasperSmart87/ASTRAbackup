@@ -364,11 +364,16 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     # A summary rather than the file: proprioception.json is 42 KB and this
     # is polled, so the seven numbers that answer "how hard is she working,
     # is she balanced, does she own the movement" go out, not the joint table.
+    # From the SNAPSHOT, not from proprioception.json. Reading the file here
+    # raced its own atomic replace: sampled twice a minute apart the endpoint
+    # gave the key with every value None once and no key at all the next time,
+    # because read() had caught the file mid-swap and my handler swallowed it.
+    # The data is already in the payload this function was handed.
     try:
-        import proprioception as _prop_v  # noqa: PLC0415
-        _pr = _prop_v.read() or {}
+        _pr = (snapshot or {}).get("proprioception") or {}
         _sup = (_pr.get("support") or {})
-        _eff = (_pr.get("efference") or {})
+        _eff = ((snapshot or {}).get("efference")
+                or _pr.get("efference") or {})
         _pos = (_pr.get("posture") or {})
         state["proprioception"] = {
             "effort": _pr.get("effort"),

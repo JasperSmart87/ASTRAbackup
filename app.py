@@ -1386,6 +1386,18 @@ def vessel_interoception():
             "mode": state.get("mode"),
             "intero": state.get("intero", {}),
             "events": state.get("events", []),
+            # Her skeleton. interoception.record() has been storing this
+            # since c06c323, but this response is a curated subset rather
+            # than the stored dict, so it stopped here and the dashboard
+            # still had nothing to draw -- effort, balance, agency and
+            # posture appear nowhere in index.html because they have never
+            # arrived. Same omission, one layer further out.
+            "proprioception": state.get("proprioception", {}),
+            # And how old the reading is, so a consumer can tell a live body
+            # from a stopped one instead of assuming. Her nervous system
+            # runs in the browser and stops with the tab.
+            "body_age_s": round(interoception.body_age_s(), 1),
+            "body_live": interoception.body_is_live(),
         })
 
     data = request.get_json(silent=True) or {}

@@ -449,6 +449,13 @@ class DreamConfig:
     purge_output_min_length: int = 80
     jurist_batch_size: int = 3
     thermal_limit_c: float = 75.0
+    # LibreHardwareMonitor: it runs elevated and publishes the sensors, so
+    # her unprivileged process can finally read a real temperature instead of
+    # inferring one from CPU load.
+    lhm_url: str = "http://localhost:8085/data.json"
+    lhm_timeout_s: float = 2.0
+    lhm_source_ttl_s: float = 300.0
+
     thermal_rest_seconds: int = 30
     hobby_probability: float = 0.25
     env_observation_probability: float = 0.10

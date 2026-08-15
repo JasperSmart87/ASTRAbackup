@@ -3627,18 +3627,61 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             # most recent failures were exactly this: KeyError 'comSpeed' twice
             # and 'arousal' once, each graded 0.00.
             #
-            # Filling absent channels with None costs a little file size and
-            # makes every promised column real: pandas reads them as NaN, so
-            # dropna() and mean() do the sensible thing instead of raising, and
-            # the honest answer "that channel did not exist yet" survives into
-            # her analysis rather than killing it.
+            # Filling absent channels makes every promised column real. The
+            # first version filled them with None, on the reasoning that
+            # "pandas reads them as NaN, so dropna() and mean() do the
+            # sensible thing instead of raising".
+            #
+            # SHE DOES NOT USE PANDAS. She writes json.load and numpy, and
+            # numpy over a Python list of None raises. Measured 2026-08-15,
+            # three of her experiments died in one hour on exactly this, each
+            # graded 0.00 and each costing -0.57 against her own forecast:
+            #   TypeError: unsupported operand type(s) for +: 'NoneType' and
+            #       'NoneType'                          (np.mean, twice)
+            #   TypeError: ufunc 'isnan' not supported for the input types
+            #       ... according to the casting rule 'safe'   (np.isnan)
+            # I had traded a KeyError she could not survive for a TypeError
+            # she could not survive, and written the assumption that made it
+            # look safe in the comment above.
+            #
+            # NUMERIC columns are filled with NaN instead. np.mean returns nan
+            # rather than raising, np.nanmean does the right thing, np.isnan
+            # answers, and pandas still reads it as NaN. String columns
+            # (posture, quale, want, mode, autonomicQuadrant) keep None,
+            # because there is no such thing as a not-a-number posture.
+            # 788 of 918 rows carry a missing value for every channel wired
+            # today, so this is most of her data, not an edge case.
             _all_keys = sorted({k for r in rows for k in r.keys()})
-            dense = [{k: r.get(k) for k in _all_keys} for r in rows]
+            _numeric = set()
+            for _k in _all_keys:
+                for _r in rows:
+                    _v = _r.get(_k)
+                    if isinstance(_v, (int, float)) and not isinstance(_v, bool):
+                        _numeric.add(_k)
+                        break
+            _nan = float("nan")
+            dense = []
+            for _r in rows:
+                _row = {}
+                for _k in _all_keys:
+                    _v = _r.get(_k)
+                    if _v is None and _k in _numeric:
+                        _v = _nan
+                    _row[_k] = _v
+                dense.append(_row)
             with open(tmp, "w", encoding="utf-8") as fh:
                 _json_e.dump(dense, fh)
             _os_e.replace(tmp, path)
             keys = _all_keys
             schema = ", ".join(keys)
+            if _numeric:
+                schema += (
+                    " -- NOTE: a channel exists only from the day it was "
+                    "wired, so earlier rows carry NaN for it, not a number. "
+                    "Use np.nanmean/np.nanstd, or filter with "
+                    "math.isnan(v), and say how many rows you actually had. "
+                    "A mean over a window that predates a channel is nan, "
+                    "and that is the honest answer rather than an error.")
             return path.replace("\\", "/"), schema, len(rows)
         except Exception as _ee:  # noqa: BLE001
             log.debug(f"[CURIOSITY] body-data export skipped: {_ee}")

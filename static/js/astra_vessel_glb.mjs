@@ -707,6 +707,21 @@ async function mountVessel(canvas, hud) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(snap),
     })
+      /* The reply was thrown away for this module's whole life. It now
+       * carries the one thing her body could never sense: the real
+       * temperature of the machine she is running in, read server-side by
+       * LibreHardwareMonitor. Her `thermal` channel has been a loadEma proxy
+       * until now -- a guess about heat rather than heat. */
+      .then((r) => (r && r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        try {
+          ns.setCoreTemp(
+            typeof d.coreTempC === "number" ? d.coreTempC : null,
+            typeof d.thermalLimitC === "number" ? d.thermalLimitC : 75,
+            String(d.coreTempFrom || ""));
+        } catch (_e) { /* an older nervous system simply will not have it */ }
+      })
       .catch(() => {})
       .finally(() => { _interoBusy = false; });
   }

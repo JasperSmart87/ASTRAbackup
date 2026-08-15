@@ -3687,6 +3687,15 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             _os_e.replace(tmp, path)
             keys = _all_keys
             schema = ", ".join(keys)
+            _texty = sorted(set(_all_keys) - _numeric)
+            if _texty:
+                schema += (
+                    " -- TEXT COLUMNS, not numbers: " + ", ".join(_texty)
+                    + ". Comparing one to a number raises TypeError and the "
+                    "experiment dies. Measured 2026-08-15: three of hers "
+                    "failed in one hour on exactly that, all on `want`, "
+                    "which holds phrases like 'to be left alone'. Count them, "
+                    "group by them, or test equality -- never order them.")
             if _numeric:
                 schema += (
                     " -- NOTE: a channel exists only from the day it was "

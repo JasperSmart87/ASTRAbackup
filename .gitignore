@@ -14,6 +14,7 @@ astra_archives/
 notes_archive/
 *.wav
 llm_response_cache.json
+literature_cache.json
 introspection_log.jsonl
 sleep_ledger.jsonl
 training_corpus.jsonl

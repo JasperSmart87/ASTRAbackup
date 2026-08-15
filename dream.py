@@ -4271,7 +4271,49 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             if _sq != question:
                 log.info(f"[CURIOSITY] search phrase: {_sq!r} "
                          f"(her question stays hers)")
-            read = (self.brain.artificer.web_search(_sq, limit=3) or "").strip()
+            # THE LITERATURE FIRST. Her questions are about a body, and bodies
+            # have a literature -- the prompt below already says "it is about
+            # bodies in general; you are one particular body", which was
+            # written for papers and has been fed DuckDuckGo results since the
+            # day it was written. Measured 2026-08-15: her own open question
+            # sent to a keyword index returns "Full GSA 2025 Abstract Book
+            # PDF"; translated into the field's terms it returns the two
+            # papers Consensus returns for it. literature.ask() does that
+            # translation and REFUSES rather than guessing when her words
+            # never reach the field's vocabulary.
+            #
+            # Her `checks:` list is looked up fresh here rather than reused
+            # from the block above: that one lives inside a try, and a name
+            # that exists only when nothing threw is the NameError shape this
+            # file has already been bitten by.
+            try:
+                import literature as _lit  # noqa: PLC0415
+                import body_curiosity as _bc_l  # noqa: PLC0415
+                _lchecks = next((qq.get("checks") for qq in _bc_l.load()
+                                 if qq.get("id") == qid), None) or []
+                _lres = _lit.ask(question, channels=_lchecks, limit=3)
+                if _lres.get("papers"):
+                    read = _lit.format_for_prompt(_lres, cap=1800).strip()
+                    log.info(f"[CURIOSITY] literature: {_lres['found']} papers "
+                             f"for {_lres['query']!r}"
+                             + (" (DEGRADED source)" if _lres.get("degraded")
+                                else ""))
+                elif _lres.get("unsearchable"):
+                    log.info("[CURIOSITY] literature: nothing in the question "
+                             "maps onto a term the field indexes -- falling "
+                             "back to the open web")
+                else:
+                    log.info(f"[CURIOSITY] literature: no papers for "
+                             f"{_lres.get('query')!r}"
+                             + (" (no index answered)" if _lres.get("offline")
+                                else ""))
+            except Exception as _lie:  # noqa: BLE001
+                log.warning(f"[CURIOSITY] literature suppressed: {_lie}")
+            # The open web is the fallback, not the default. It still earns its
+            # place: plenty of what she wonders about has no journal behind it.
+            if not read:
+                read = (self.brain.artificer.web_search(_sq, limit=3)
+                        or "").strip()
         except Exception as _we:  # noqa: BLE001
             log.warning(f"[CURIOSITY] web search suppressed: {_we}")
         if read and not self._is_offline(read):

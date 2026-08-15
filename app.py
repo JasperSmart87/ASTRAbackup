@@ -427,14 +427,20 @@ def _capture_person_testimony(user_text: str, speaker: str = "",
             _people_s.spoke(_who)
         except Exception as _pse:  # noqa: BLE001
             log.debug(f"biography spoke-stamp skipped: {_pse}")
-        ask = pending_person_ask
+        # A question he QUOTED is an explicit address; a pending ask is only
+        # a guess about what he might be replying to. Checking pending first
+        # bound his answer to the wrong question live 2026-08-15 10:55: he
+        # answered "does my gut activity change before the urge gets strong"
+        # and it was filed as testimony on "something I can only call sharp,
+        # or nearly raw" -- which stayed open, while the question he had
+        # actually answered was closed as unfalsifiable with no testimony.
+        # He may be answering a question he can SEE on the dashboard rather
+        # than one she raised out loud; that is the more natural gesture and
+        # it now wins.
+        _quoted_ask = _question_he_quoted(user_text)
+        ask = _quoted_ask or pending_person_ask
         if not ask:
-            # He may be answering a question he can SEE on the dashboard,
-            # rather than one she happened to raise out loud. That is the
-            # more natural gesture and it deserves to work.
-            ask = _question_he_quoted(user_text)
-            if not ask:
-                return
+            return
         if time.time() - float(ask.get("at") or 0) > 300.0:
             pending_person_ask = None
             return
@@ -447,20 +453,28 @@ def _capture_person_testimony(user_text: str, speaker: str = "",
                 f"testimony on: {str(ask.get('text') or '')[:60]}")
             # And his words are kept whole, to be carried back to him the
             # next time she speaks -- the one thing she owes anybody.
+            # HIS WORDS, computed once, for BOTH consumers below.
+            #
+            # This used to live inside the given_words block, and the
+            # biography ten lines further down used the RAW user_text with a
+            # 160-character window. When he answers by quoting her question
+            # back -- the path _question_he_quoted exists to support -- that
+            # window holds nothing but her own question, so she stored her
+            # question as his answer. Measured 2026-08-15: 4 of her 8 facts
+            # about him were verbatim echoes (similarity 0.99, answer_len
+            # 161 every time), and 3 of the 4 lines her prompt actually
+            # reads were wrong. His real answers were recoverable from the
+            # same raw text the whole time.
+            _his_words = user_text
+            _how_bind = how
+            if ask.get("quoted"):
+                _his_words = _strip_quoted_question(
+                    user_text, str(ask.get("text") or "")) or user_text
+                if "by sight" not in _how_bind and "by voice" not in _how_bind:
+                    _how_bind = "typed at her dashboard, quoting her question"
             try:
                 import given_words as _gw  # noqa: PLC0415
-                _his_words = user_text
-                _how_bind = how
-                if ask.get("quoted"):
-                    _his_words = _strip_quoted_question(
-                        user_text, str(ask.get("text") or "")) or user_text
-                    # Quoting her question back, at her own dashboard, is a
-                    # deliberate act of answering HER -- nobody does that by
-                    # accident. The camera still decides the NAME when it
-                    # can; this only decides that an answer was really
-                    # given. The record says exactly how she knows.
-                    if "by sight" not in _how_bind and "by voice" not in _how_bind:
-                        _how_bind = "typed at her dashboard, quoting her question"
+
                 if _gw.capture(_answered_by, _his_words,
                                str(ask.get("text") or ""),
                                qid=str(ask.get("qid") or ""), how=_how_bind):
@@ -471,11 +485,27 @@ def _capture_person_testimony(user_text: str, speaker: str = "",
             # His answer is also biography: what he said when she asked.
             try:
                 import people as _people_t  # noqa: PLC0415
-                _people_t.note_fact(
-                    _answered_by,
-                    "when I asked about \"" + str(ask.get("text") or "")[:80]
-                    + "\", said: \"" + str(user_text or "")[:160] + "\"",
-                    source="testimony")
+                _said = str(_his_words or "").strip()
+                _qtext = str(ask.get("text") or "")
+                # Never store her own question as his answer. If stripping
+                # left nothing, or left something that is still just her
+                # question, there is no testimony here to keep.
+                import difflib as _dl_t  # noqa: PLC0415
+                _same = (_dl_t.SequenceMatcher(
+                    None, _said[:len(_qtext)], _qtext).ratio() > 0.9
+                    if _said and _qtext else False)
+                if _said and not _same:
+                    _people_t.note_fact(
+                        _answered_by,
+                        "when I asked about \"" + _qtext[:80]
+                        + "\", said: \"" + _said[:160] + "\"",
+                        source="testimony")
+                    log.info(f"[PEOPLE] biography kept what {_answered_by} "
+                             f"said: {_said[:70]!r}")
+                else:
+                    log.info(f"[PEOPLE] nothing of {_answered_by}'s own words "
+                             f"survived the strip -- no fact stored (this was "
+                             f"her question coming back).")
             except Exception as _pfe:  # noqa: BLE001
                 log.debug(f"biography fact skipped: {_pfe}")
         pending_person_ask = None

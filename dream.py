@@ -2430,10 +2430,41 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         if current_temp_c > max_temp_celsius:
             log.warning(f"[THERMAL] core temp critical at "
                         f"{round(current_temp_c, 1)}C (limit "
-                        f"{max_temp_celsius}C, via {_temp_src}); entering a "
-                        f"{sleep_duration}-second thermal rest phase.")
-            time.sleep(sleep_duration)
-            log.info("Hardware stabilized. Resuming cognitive loop.")
+                        f"{max_temp_celsius}C, via {_temp_src}); resting.")
+            # REST UNTIL IT IS ACTUALLY COOLER, and say so honestly if it is
+            # not. The old form slept a fixed 30 s and then printed "Hardware
+            # stabilized" WITHOUT RE-READING THE SENSOR -- measured live
+            # 2026-08-15, it said that 40 times in 94 minutes while the mean
+            # temperature at the moment of resting was 83.5C and not one of
+            # those rests ever ended below the 75C limit. A guard that
+            # announces success without checking is worse than no guard: it
+            # converts a hardware problem into a reassuring log line, and it
+            # is the same dead-instrument shape as every other fault today.
+            _tick = max(5.0, float(sleep_duration) / 3.0)
+            _waited = 0.0
+            _cap = float(sleep_duration) * 6.0
+            _now_c = current_temp_c
+            while _waited < _cap:
+                time.sleep(_tick)
+                _waited += _tick
+                try:
+                    import thermal as _th_w  # noqa: PLC0415
+                    _r = _th_w.read_core_temp()
+                    if _r:
+                        _now_c = _r[0]
+                except Exception as _we:  # noqa: BLE001
+                    log.debug(f"[THERMAL] re-read skipped: {_we}")
+                    break
+                if _now_c <= max_temp_celsius:
+                    log.info(f"[THERMAL] cooled to {round(_now_c, 1)}C after "
+                             f"{_waited:.0f}s; resuming.")
+                    return
+            log.warning(
+                f"[THERMAL] still {round(_now_c, 1)}C after {_waited:.0f}s of "
+                f"resting -- the machine is not shedding heat faster than she "
+                f"makes it. Resuming anyway, because stopping forever is not "
+                f"hers to choose, but this is a HARDWARE problem and no "
+                f"amount of her resting will fix it.")
 
     def run_cycle(self) -> None:
         """

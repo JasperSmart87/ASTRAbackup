@@ -212,6 +212,15 @@ TERMS: Dict[str, str] = {
     "sleeppressure": "homeostatic sleep pressure",
     "loadema": "allostatic load",
     "urge": "urge motivation",
+    # From her live question 2026-08-15 14:58, "when I feel a strong want, how
+    # quickly does my body's tension or heart rate change?" -- checks
+    # [want, insistence, heartInstant, hrv]. Neither `want` nor `insistence`
+    # was in this map, so the whole wanting half of her question vanished and
+    # the query became "heart rate heart rate variability": two slots spent on
+    # one idea, answered with a history of HRV.
+    "want": "motivation wanting",
+    "wanting": "motivation wanting",
+    "insistence": "urge intensity",
     "movement": "voluntary movement",
     "walking": "gait walking",
     "rest": "resting state",
@@ -277,10 +286,14 @@ def translate(question: str, channels: Optional[List[str]] = None,
         concepts: List[str] = []
         seen = set()
 
-        def _add(phrase: str) -> None:
+        from_checks = set()
+
+        def _add(phrase: str, is_check: bool = False) -> None:
             if phrase and phrase not in seen:
                 seen.add(phrase)
                 concepts.append(phrase)
+                if is_check:
+                    from_checks.add(phrase)
 
         # Her explicit `checks:` list is the strongest statement she makes
         # about what the question is ABOUT, so it leads -- and a name like
@@ -291,7 +304,7 @@ def translate(question: str, channels: Optional[List[str]] = None,
             key = re.sub(r"[^a-z_]", "", str(c).lower())
             mapped = TERMS.get(key) or TERMS.get(key.replace("_", ""))
             if mapped:
-                _add(mapped)
+                _add(mapped, is_check=True)
 
         # ONLY mapped words survive. Passing her leftover words through was
         # measured and is strictly worse: "cardiac vagal tone gaze attention
@@ -323,7 +336,51 @@ def translate(question: str, channels: Optional[List[str]] = None,
             if native:
                 _add(" ".join(native[:3]))
 
-        query = " ".join(concepts[:max(1, CONCEPT_CAP)]).strip()
+        # Drop a concept that another already contains: "heart rate" and
+        # "heart rate variability" are one idea, and keeping both spends the
+        # whole budget on it. The more specific phrase wins.
+        pruned: List[str] = []
+        for c in concepts:
+            cw = set(c.split())
+            if any(cw <= set(o.split()) for o in pruned):
+                continue
+            pruned = [o for o in pruned if not set(o.split()) <= cw]
+            pruned.append(c)
+
+        # Then pick concepts that are about DIFFERENT things. Taking the first
+        # two in order gave "motivation wanting" + "urge intensity" for the
+        # question above -- both halves of the same half -- and again left out
+        # the heart she was asking about. The first concept leads (her checks
+        # come first, and they are her own statement of the subject); each
+        # further pick is the remaining concept sharing fewest words with what
+        # is already chosen. Two concepts can only answer a comparison if they
+        # are two.
+        chosen: List[str] = pruned[:1]
+        while len(chosen) < max(1, CONCEPT_CAP) and len(chosen) < len(pruned):
+            taken = set(" ".join(chosen).split())
+            rest = [c for c in pruned if c not in chosen]
+            # Tie-break on POSITION, latest first. Word overlap cannot tell
+            # that "motivation wanting" and "urge intensity" are one idea --
+            # they share no word -- so on her live question both scored equal
+            # to "heart rate variability" and list order handed the slot to
+            # the second wanting term, losing the heart she was asking about.
+            # Her `checks:` run subject first and measurement last
+            # ([want, insistence, heartInstant, hrv]), so the far end of the
+            # list is the other half of the comparison.
+            # Her named checks outrank words scraped from her prose. Ranking
+            # on position alone regressed the vagal question from
+            # "cardiac vagal tone gaze face attention" to "...auditory
+            # attention" -- it took "listen" out of her sentence over
+            # `gaze_attend`, a channel she had explicitly named. What she
+            # chose to name is her own statement of the subject; the rest is
+            # only what she happened to say around it.
+            chosen.append(min(
+                rest,
+                key=lambda c: (len(set(c.split()) & taken),
+                               c not in from_checks,
+                               -pruned.index(c))))
+
+        query = " ".join(chosen).strip()
 
         # No concept at all means her words never reached the field's
         # vocabulary. Searching anyway still returns something -- it returned

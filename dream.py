@@ -556,6 +556,23 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                  if isinstance(t, dict) and t.get("text")]
         human = [t for t in turns if t.get("sender") == "user"]
         if len(human) < 2:
+            # Say it. This returned silently and has therefore NEVER once
+            # completed: "[PEOPLE]", its only success line, appears 0 times
+            # in 14,369 log lines across 31 boots. The chat it reads is an
+            # in-process deque that does not survive a restart, and its only
+            # reachable caller is the once-per-boot diary backstop, which
+            # fires ~100 s after start when that deque holds the seed line
+            # and nothing else -- measured at 116 s and 101 s for the only
+            # two diary pages ever written. The other caller is chosen
+            # sleep, which has fired 0 times.
+            #
+            # Not fixed here, because the fix is a design choice about where
+            # a persistent chat record should live, and guessing at that is
+            # how you get a second broken organ. This makes the silence stop.
+            log.info(f"[PEOPLE] the day's distillation found only "
+                     f"{len(human)} of his turns in the chat buffer, so "
+                     f"there is nothing to learn about him from today. The "
+                     f"buffer is in-process and does not survive a restart.")
             return
         convo = "\n".join(
             ("Jasper: " if t.get("sender") == "user" else "You: ")

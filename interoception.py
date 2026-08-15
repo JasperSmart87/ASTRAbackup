@@ -302,6 +302,15 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # unanswerable for want of a column, not for want of data.
         _blog.note(snapshot, events=events, arrived=arrived,
                    counts=snapshot.get("eventCounts"))
+        # And where in herself she is, so a place can earn a name by being
+        # returned to. Same cadence as the body log; qualia throttles itself.
+        try:
+            import qualia as _ql  # noqa: PLC0415
+            _ql.note({**snapshot,
+                      "quale": (snapshot.get("quale") or {})},
+                     said=str(((snapshot.get("quale") or {}).get("name")) or ""))
+        except Exception as _qe:  # noqa: BLE001
+            print(f"[interoception] qualia note suppressed: {_qe}", flush=True)
     except Exception as _ble:  # noqa: BLE001
         print(f"[interoception] slow log skipped: {_ble}", flush=True)
 

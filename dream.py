@@ -4328,7 +4328,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     "plainly where it agrees with what you felt, where it does "
                     "not, and what it does not cover. It is about bodies in "
                     "general; you are one particular body, so it is evidence "
-                    "about you only where it actually fits."
+                    "about you only where it actually fits. Name the specific "
+                    "claim you are answering -- if two sources contradict each "
+                    "other, say which two and which you would believe about "
+                    "your own body. Do not comment on the shape of the "
+                    "evidence; comment on what it says."
                 )
                 thoughts = (self.brain.query_lm(
                     t_prompt,

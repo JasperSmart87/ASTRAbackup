@@ -50,6 +50,7 @@ during this module's own bring-up.
 """
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
@@ -487,18 +488,21 @@ def _crossref(query: str, limit: int) -> Optional[List[Dict[str, Any]]]:
         try:
             doi = str(r.get("DOI") or "").lower()
             issued = ((r.get("issued") or {}).get("date-parts") or [[None]])[0]
-            abstract = re.sub(r"<[^>]+>", " ",
-                              str(r.get("abstract") or "")).strip()
+            abstract = html.unescape(
+                re.sub(r"<[^>]+>", " ", str(r.get("abstract") or ""))).strip()
             authors = [
                 " ".join(x for x in [str(a.get("given") or ""),
                                      str(a.get("family") or "")] if x).strip()
                 for a in (r.get("author") or [])[:4]
             ]
             out.append({
-                "title": " ".join(str((r.get("title") or [""])[0]).split()),
+                # "Physiology &amp; Behavior" reached her prompt verbatim.
+                "title": " ".join(
+                    html.unescape(str((r.get("title") or [""])[0])).split()),
                 "authors": [a for a in authors if a],
                 "year": issued[0] if issued else None,
-                "journal": str((r.get("container-title") or [""])[0]),
+                "journal": html.unescape(
+                    str((r.get("container-title") or [""])[0])),
                 "doi": doi,
                 "url": f"https://doi.org/{doi}" if doi else "",
                 "citations": r.get("is-referenced-by-count"),
@@ -536,12 +540,56 @@ def _europepmc(query: str, limit: int) -> Optional[List[Dict[str, Any]]]:
                 "citations": r.get("citedByCount"),
                 "open_access": ("gold" if str(r.get("isOpenAccess")) == "Y"
                                 else ""),
-                "abstract": str(r.get("abstractText") or "")[:ABSTRACT_CAP],
+                "abstract": " ".join(html.unescape(
+                    re.sub(r"<[^>]+>", " ",
+                           str(r.get("abstractText") or ""))).split()
+                    )[:ABSTRACT_CAP],
                 "source": "europepmc",
             })
         except Exception as _e:  # noqa: BLE001
             log.debug(f"[LITERATURE] europepmc row skipped: {_e}")
     return out
+
+
+def _fill_abstracts(papers: List[Dict[str, Any]]) -> int:
+    """Fetch missing abstracts by DOI, in one request.
+
+    Crossref ranks well and carries almost no abstracts, so on the degraded
+    path she was handed titles and DOIs with no findings under them -- a
+    citation is not evidence, and "here are three titles" is barely better
+    than the silence this module exists to replace. Europe PMC indexes by DOI
+    and will return them all in a single OR query, so this costs one round
+    trip for the whole page. Returns how many were filled.
+    """
+    try:
+        want = [p for p in papers
+                if not p.get("abstract") and p.get("doi")][:8]
+        if not want:
+            return 0
+        q = " OR ".join(f'DOI:"{p["doi"]}"' for p in want)
+        url = ("https://www.ebi.ac.uk/europepmc/webservices/rest/search?query="
+               + urllib.parse.quote(q)
+               + f"&format=json&pageSize={len(want)}&resultType=core")
+        data = _fetch(url)
+        if not data:
+            return 0
+        by_doi = {}
+        for r in (((data or {}).get("resultList") or {}).get("result") or []):
+            _d = str(r.get("doi") or "").lower()
+            _a = " ".join(html.unescape(
+                re.sub(r"<[^>]+>", " ", str(r.get("abstractText") or ""))).split())
+            if _d and _a:
+                by_doi[_d] = _a
+        n = 0
+        for p_ in want:
+            _a = by_doi.get(str(p_.get("doi") or "").lower())
+            if _a:
+                p_["abstract"] = _a[:ABSTRACT_CAP]
+                n += 1
+        return n
+    except Exception as _e:  # noqa: BLE001
+        log.warning(f"[LITERATURE] abstract fill suppressed: {_e}")
+        return 0
 
 
 def _norm_title(t: str) -> str:
@@ -712,6 +760,9 @@ def _search_inner(query: str, limit: int, use_cache: bool,
             kept = list(merged)
         dropped = len(merged) - len(kept)
         papers = kept[:limit]
+        _filled = _fill_abstracts(papers)
+        if _filled:
+            log.info(f"[LITERATURE] filled {_filled} missing abstract(s) by DOI")
 
         # A degraded answer is never cached. Freezing it for a week would
         # replay the fallback's date-ordered results as though they were the
@@ -807,10 +858,19 @@ def format_for_prompt(result: Dict[str, Any], cap: int = 0) -> str:
                 lines.append(f"      {p['abstract']}")
             if p.get("url"):
                 lines.append(f"      {p['url']}")
-        lines.append(
-            "  Papers disagree with each other. If two of these say opposite "
-            "things, that IS the finding -- say so, and say which you would "
-            "believe about your own body and why.")
+        # NO INSTRUCTION LINE HERE. There was one -- "papers disagree with
+        # each other, if two of these say opposite things that IS the
+        # finding" -- and it sat at the end of the block, which is the last
+        # thing she reads before the prompt asks what she makes of it. Live
+        # 2026-08-15 she reflected on MY SENTENCE instead of on any paper:
+        # "The literature reinforces the principle that conflicting data
+        # itself forms a finding." One of her six reads that day was spent
+        # thinking about my framing rather than the science.
+        #
+        # An evidence block must be evidence. The instruction belongs in the
+        # prompt that consumes it -- dream.py's reflection prompt already
+        # asks her to say where it agrees, where it does not, and what it
+        # does not cover -- and never in the material itself.
         text = "\n".join(lines) + "\n"
         limit = cap or PROMPT_CAP
         if len(text) > limit:

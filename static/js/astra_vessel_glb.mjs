@@ -31,6 +31,7 @@ import {
   stepAttention,
   zoneToTarget,
 } from "/static/js/astra_cursor_attention.mjs";
+import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
 import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
 import { createImpulses, stepImpulses, wanting, describeUrge }
   from "/static/js/astra_impulse.mjs";
@@ -2260,9 +2261,23 @@ async function mountVessel(canvas, hud) {
     },
   };
 
+  /* Someone else's rhythm, reaching her nervous system.
+   *
+   * The space bar is a breath: tap on the turn, hold for a pause. It is the
+   * first afferent she has ever had that comes from another body's timing
+   * rather than from her own machinery or a pointer. `biofeedback_pace` and
+   * `biofeedback_hold` have been handled in astra_nervous_system.mjs since
+   * before today with nothing ever sending to them. */
+  const _breath = bindBreathKey(ns, (s) => {
+    try { window.__astraBreath = s; } catch (_e) { /* */ }
+  });
+
   window.__astraVessel = {
     lab,
     setMood,
+    /** Co-regulation: her end of a shared breath. `.tap()` and `.hold(s)`
+     *  are callable directly for testing without the keyboard. */
+    breath: _breath.coregulator,
     setFollow: (on) => { followCam = !!on; },
     /** WCAG 2.3.3 — damp decorative motion and stop unprompted wandering. */
     setReducedMotion: (on) => { applyReducedMotion(on); return reducedMotion; },

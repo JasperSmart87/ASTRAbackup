@@ -276,6 +276,14 @@ class ProjectConfig:
     # possible 2,880 samples across two days, with one 17-hour gap. Beyond
     # this her readings are labelled stale instead of quoted as current.
     body_stale_after_s: float = 150.0
+    # How much of an EXPERIMENT result she is allowed to read, and how much
+    # of a FAILED one reaches the log. Both were hard-coded (800 and 160) and
+    # both cut the error out of the error message: at 800 the DEBUG OUTPUT
+    # never reached her, at 160 the log stopped inside "=== RUN paper/exp...".
+    # She was told to fix a single error she could not see.
+    curiosity_exec_result_cap: int = 2500
+    curiosity_log_fail_chars: int = 700
+
     # ---- numbers that governed her without appearing here (2026-08-15) ----
     # Each of these was read as getattr(CONFIG.project, "name", <default>)
     # with no field to find, so the fallback WAS the behaviour and no one

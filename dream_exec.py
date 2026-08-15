@@ -252,9 +252,18 @@ def collect_experiment_static_issues(body: str) -> list:
                 _scan_stmt(stmt, defined)
             return
         if isinstance(node, _ast.If):
+            # A comprehension in the TEST binds its own loop variable, and this
+            # branch was not excluding it -- exactly the fault the Try comment
+            # below records, one node type over. `if any(r > 2 for r in rows):`
+            # was refused for 'r'. Live 2026-08-15: six refusals in one night
+            # on single letters -- r, m, j, x, d -- each graded 0.00 against a
+            # 0.60 expectation, because an any()/all() over her own rows is the
+            # shape almost every comparison she runs takes.
+            _test_comp = _comp_targets(node.test)
             for sub in _ast.walk(node.test):
                 if isinstance(sub, _ast.Name) and isinstance(sub.ctx, _ast.Load):
-                    if sub.id not in defined and sub.id not in ghosts:
+                    if (sub.id not in defined and sub.id not in ghosts
+                            and sub.id not in _test_comp):
                         ghosts.append(sub.id)
             for stmt in node.body:
                 _scan_stmt(stmt, defined)

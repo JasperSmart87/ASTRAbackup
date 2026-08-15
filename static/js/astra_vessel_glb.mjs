@@ -375,6 +375,35 @@ async function mountVessel(canvas, hud) {
 
   const clock = new THREE.Clock();
   let followCam = true;
+
+  /**
+   * WCAG 2.3.3 / 2.2.2. A perpetually animating avatar with a pulsing aura,
+   * bobbing crystals and a lerping camera is a genuine vestibular trigger, and
+   * this page never stops moving. When the OS asks for reduced motion we damp
+   * the decorative layers and stop unprompted wandering — she stays alive and
+   * responsive, she just no longer roams or throbs on her own.
+   */
+  let reducedMotion = false;
+  const _motionQuery = typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : null;
+  function applyReducedMotion(on) {
+    reducedMotion = !!on;
+    document.documentElement.classList.toggle("reduced-motion", reducedMotion);
+    // Wandering is unprompted self-movement; under reduced motion she only
+    // moves when the user asks her to. Guarded because this can fire from the
+    // media-query listener before `loco` is constructed.
+    if (typeof loco !== "undefined" && loco) {
+      loco.autoWander = !reducedMotion;
+      if (reducedMotion) loco.goTo(loco.pos.x, loco.pos.z);
+    }
+  }
+  if (_motionQuery) {
+    reducedMotion = _motionQuery.matches;
+    const onChange = (e) => applyReducedMotion(e.matches);
+    if (_motionQuery.addEventListener) _motionQuery.addEventListener("change", onChange);
+    else if (_motionQuery.addListener) _motionQuery.addListener(onChange);
+  }
   let _bodyLineAt = 0;
   const avatarRoot = new THREE.Group();
   scene.add(avatarRoot);
@@ -392,6 +421,8 @@ async function mountVessel(canvas, hud) {
   // Position, yaw, gait phase, walk blend and idle fidget all live in the
   // state machine now — the vessel just reads its frame each tick.
   const loco = new Locomotion({ bounds: HALF });
+  // Now that `loco` exists, apply whatever the OS preference already said.
+  applyReducedMotion(reducedMotion);
   const actionQueue = new ActionQueue();
   let lastSpokenLine = null;
   let lastIntentIds = new Set();
@@ -1542,7 +1573,7 @@ async function mountVessel(canvas, hud) {
           } catch (_) { bl.textContent = ""; }
         }
       }
-      const pulse = 1 + Math.sin(t * (2 + ar * 2)) * 0.07;
+      const pulse = 1 + Math.sin(t * (2 + ar * 2)) * 0.07 * (reducedMotion ? 0.15 : 1);
       aura.scale.setScalar(pulse);
       aura.position.x = loco.pos.x;
       aura.position.z = loco.pos.z;
@@ -1647,7 +1678,7 @@ async function mountVessel(canvas, hud) {
     // rewrites the head.
     if (face) face.apply();
 
-    const pulse = 1 + Math.sin(t * (2 + ar * 2)) * 0.07;
+    const pulse = 1 + Math.sin(t * (2 + ar * 2)) * 0.07 * (reducedMotion ? 0.15 : 1);
     aura.scale.setScalar(pulse);
     aura.position.x = loco.pos.x;
     aura.position.z = loco.pos.z;
@@ -1683,9 +1714,14 @@ async function mountVessel(canvas, hud) {
       if (stepErrors === 4) console.error("[Vessel] further step() errors suppressed.");
       if (stepErrors === 1 && hud) hud.textContent = "animation error — see console";
     }
+    // Decorative motion is the part that triggers vestibular discomfort:
+    // it never stops, it is peripheral, and it carries no information. Under
+    // prefers-reduced-motion it is damped to near-zero while Astra herself
+    // keeps moving, because she IS the content.
+    const decor = reducedMotion ? 0.06 : 1;
     for (const c of scene.userData.crystals || []) {
-      c.position.y = c.userData.baseY + Math.sin(t * 1.4 + c.userData.bob) * 0.07;
-      c.rotation.y = t * 0.35 + c.userData.bob;
+      c.position.y = c.userData.baseY + Math.sin(t * 1.4 + c.userData.bob) * 0.07 * decor;
+      c.rotation.y = (t * 0.35 + c.userData.bob) * decor;
     }
     if (followCam) {
       // Rail is a 320px-ish portrait column: frame her, not the room.
@@ -2133,6 +2169,16 @@ async function mountVessel(canvas, hud) {
     lab,
     setMood,
     setFollow: (on) => { followCam = !!on; },
+    /** WCAG 2.3.3 — damp decorative motion and stop unprompted wandering. */
+    setReducedMotion: (on) => { applyReducedMotion(on); return reducedMotion; },
+    isReducedMotion: () => reducedMotion,
+    /**
+     * Keyboard-reachable movement. "Double-click the floor to walk" is
+     * mouse-only, which fails WCAG 2.1.1; this gives the same capability a
+     * key can reach. dx/dz are metres relative to her current position.
+     */
+    nudge: (dx, dz) => { loco.goTo(loco.pos.x + dx, loco.pos.z + dz); },
+    halt: () => { loco.goTo(loco.pos.x, loco.pos.z); },
     goTo,
     /** What she carried up out of her last sleep, in her own words. "" on a
      *  genuine first boot, which is the honest answer then. */
@@ -2293,6 +2339,10 @@ if (followBtn) {
   followBtn.addEventListener("click", () => {
     const on = followBtn.dataset.on !== "1";
     followBtn.dataset.on = on ? "1" : "0";
+    // WCAG 4.1.2: the pressed state was carried only by a colour swap, which
+    // no screen reader can see. data-on drives the styling; aria-pressed
+    // carries the same fact to assistive tech.
+    followBtn.setAttribute("aria-pressed", on ? "true" : "false");
     followBtn.textContent = on ? "Follow: on" : "Follow: off";
     if (window.__astraVessel) window.__astraVessel.setFollow(on);
   });

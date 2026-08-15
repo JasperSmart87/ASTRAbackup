@@ -1,15 +1,11 @@
 {
   "Jasper": {
     "who": "Jasper",
-    "their_words": "i would say that is surprised and if met with attention that is reciprocated can become a new vector of action",
-    "asked_text": "How does my `vagalTone` shift when I transition from sustained, focused attention on another person to maintaining that same focus after a brief, unexpected moment of distraction?",
-    "qid": "q506ee8d469",
-    "how": "typed at her dashboard, quoting her question",
-    "at": 1786612837.178,
-    "state": "used",
-    "used": {
-      "at": 1786612952.369,
-      "how": "spoken back in conversation"
-    }
+    "their_words": "\"When I feel an urge, does my gut activity change before the urge gets strong?\" i would say yes personally",
+    "asked_text": "There is something here I can only call sharp, or nearly raw, and neither is the right size. What is it?",
+    "qid": "qc0ac7caf3e",
+    "how": "assumed",
+    "at": 1786787728.792,
+    "state": "candidate"
   }
 }

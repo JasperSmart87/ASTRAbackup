@@ -4332,10 +4332,32 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     _cn = re.sub(r"\W+", "", str(qid))[:16] or "q"
                     log.info(f"[CURIOSITY] She runs a computation for her own "
                              f"question ({_cn}).")
+                    # 800 characters cut the error out of the error message.
+                    #
+                    # A failure reads: header, RUN OUTPUT, DEBUG OUTPUT,
+                    # RESULT_REF. The header alone is ~120 chars and a Python
+                    # traceback runs 500-1500, so at 800 she received the
+                    # header plus the start of the run output and NOTHING of
+                    # the DEBUG OUTPUT -- which is the diagnosis -- nor the
+                    # traceback's last line, where the exception name is. She
+                    # was told "Fix the single error or simplify it; do not
+                    # re-run unchanged" with the single error deleted.
+                    # Measured 2026-08-15: 3 of 7 experiments failed in 80
+                    # minutes, each graded 0.00 against a ~0.59 expectation.
+                    # CONFIG-driven so she can see and propose it.
+                    _ccfg = getattr(CONFIG, "project", None)
+                    _cap = int(getattr(_ccfg, "curiosity_exec_result_cap", 2500))
                     computed = str(self._execute_command_chain(
-                        f"EXPERIMENT: curio_{_cn} | {c_code}") or "")[:800]
+                        f"EXPERIMENT: curio_{_cn} | {c_code}") or "")[:_cap]
                     if computed:
-                        log.info(f"[CURIOSITY] It returned: {computed[:160]}")
+                        # Successes are one tidy line; failures are the only
+                        # thing anyone needs to read, and the log was cutting
+                        # them at 160 -- exactly at "=== RUN paper/experiments/".
+                        _failed = computed.lstrip().upper().startswith(
+                            ("ERROR", "EXPERIMENT DOWNGRADED"))
+                        _show = (int(getattr(_ccfg, "curiosity_log_fail_chars", 700))
+                                 if _failed else 160)
+                        log.info(f"[CURIOSITY] It returned: {computed[:_show]}")
                         # Leave the outcome where the omega bracket's POST
                         # can grade it. Curiosity cycles never move project
                         # history, so the void-outcome guard misfiles them

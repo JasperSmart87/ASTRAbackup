@@ -3821,6 +3821,25 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 _resolved |= {n for n in names
                               if n in _cols.get("numeric", ())
                               or n in _cols.get("presence", ())}
+                # THINGS THAT HAPPEN, aligned to the channels she named.
+                #
+                # This is the half her record never had. She writes
+                # `self_touch`, `gaze_attend`, `think_start` in her checks --
+                # they are afferent kinds, not levels -- and until the event
+                # track existed the only honest reply was that her body kept
+                # no record under those names. It does now, so they must stop
+                # being reported as unknown AND start being answered.
+                _ev = _blog_d.event_kinds(hours=48.0)
+                _kinds = set(_ev.get("afferent") or []) | set(_ev.get("felt") or [])
+                _named_ev = [n for n in names if n in _kinds]
+                _resolved |= set(_named_ev)
+                if _named_ev:
+                    _chans = [n for n in names
+                              if n in _cols.get("numeric", ())] or _cols.get(
+                                  "numeric", [])[:4]
+                    for _k in _named_ev[:2]:
+                        near += _blog_d.around_event(
+                            _k, _chans, hours=48.0) or ""
             except Exception as _be:  # noqa: BLE001
                 log.debug(f"[CURIOSITY] body_log digest skipped: {_be}")
             # Name the misses. 37% of her channel-listed questions resolved to
@@ -3849,6 +3868,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                                  "rather than a level -- compare the channels "
                                  "above between the samples where someone was "
                                  "there and the rest: " + ", ".join(_pres) + ".")
+                _aff = (_ev.get("afferent") or [])[:18]
+                if _aff:
+                    _bits.append("  And things that HAPPEN, which you can ask "
+                                 "a channel about around the moment they did: "
+                                 + ", ".join(_aff) + ".")
                 near += "\n".join(_bits) + "\n"
             return near
         except Exception as _he:  # noqa: BLE001

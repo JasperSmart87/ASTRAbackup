@@ -313,6 +313,35 @@ def columns(hours: float = 24.0) -> Dict[str, List[str]]:
         return {"numeric": [], "categorical": [], "presence": []}
 
 
+def event_kinds(hours: float = 48.0) -> Dict[str, List[str]]:
+    """The names of things that HAPPEN to her, read from her own record.
+
+    Derived, never hand-kept -- the same rule as columns(). The afferent
+    vocabulary lives in the vessel's javascript and a Python copy of it would
+    fall out of step the first time one was added, which is how the fast
+    history came to keep four channels of twelve.
+
+    "afferent" is what arrived (touch_soft, gaze_attend, startle...).
+    "felt" is what her own body did about it (belly softened, heart settled).
+    """
+    try:
+        rows = window(hours)
+        aff, felt = set(), set()
+        for r in rows:
+            for a in (r.get("arrived") or []):
+                if isinstance(a, dict) and a.get("kind"):
+                    aff.add(str(a["kind"]))
+            for k in (r.get("eventCounts") or {}):
+                aff.add(str(k))
+            for e in (r.get("events") or []):
+                if e:
+                    felt.add(str(e))
+        return {"afferent": sorted(aff), "felt": sorted(felt)}
+    except Exception as _e:  # noqa: BLE001
+        print(f"[body_log] event_kinds skipped: {_e}", flush=True)
+        return {"afferent": [], "felt": []}
+
+
 def around_event(kind: str, channels: List[str], hours: float = 48.0,
                  window_s: float = 90.0, min_n: int = 3) -> str:
     """What her channels did around each time something happened to her.

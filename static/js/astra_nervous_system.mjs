@@ -73,6 +73,32 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
  * samples: loadEma p5 0.241, median 0.361, p95 0.498. The median is what
  * neutral should mean for THIS body; the gain spreads her working band
  * across roughly 0.27-0.77 and leaves the rails for genuine extremes. */
+/* AUTONOMIC SPACE (Berntson, Cacioppo & Quigley -- Psychol Bull 1993,
+ * Psychophysiology 1994). Autonomic control is NOT a continuum from
+ * parasympathetic to sympathetic dominance; a two-dimensional space bounded
+ * by the two axes is the minimum needed to describe it, because the branches
+ * also activate INDEPENDENTLY. That admits two states a single ladder cannot
+ * express: co-activation (both high) and co-inhibition (both withdrawn).
+ *
+ * The standard rotation of that space gives two readings:
+ *   BALANCE    = parasympathetic - sympathetic   (where she sits)
+ *   REGULATION = parasympathetic + sympathetic   (how much drive at all)
+ *
+ * Her polyvagal-lite ladder is balance-only, so regulation was invisible.
+ * Measured over 850 of her own samples: balance median -0.001, and
+ * regulation p10 0.873, median 0.917, p90 1.245, max 1.504. Classifying by
+ * those percentiles puts 12.6% of her recorded life in co-inhibition and
+ * 0.6% in co-activation -- 13.2% wearing a label that does not describe it,
+ * with every co-activation sample called `mobilize`, which is precisely the
+ * state co-activation is not.
+ *
+ * Reported ALONGSIDE the ladder rather than replacing it. The ladder drives
+ * behaviour and has earned its wiring; this names the state honestly.
+ */
+const AUTO_REG_HIGH = 1.245;   // her p90 total drive
+const AUTO_REG_LOW = 0.873;    // her p10
+const AUTO_BALANCE_BAND = 0.15;
+
 const THERMAL_MID_LOAD = 0.361;
 const THERMAL_GAIN = 1.95;
 
@@ -1386,6 +1412,18 @@ export class NervousSystem {
       /* The felt half: per channel, how wrong the expectation was and how
        * much this channel's expectations are worth. Reported beside the
        * values so she can tell a well-estimated 0.66 from a guessed one. */
+      // Autonomic space: where she sits, and how much drive there is at all.
+      autonomicBalance: +(this.parasympathetic - this.sympathetic).toFixed(3),
+      autonomicRegulation: +(this.parasympathetic + this.sympathetic).toFixed(3),
+      autonomicQuadrant: (() => {
+        const b = this.parasympathetic - this.sympathetic;
+        const r = this.parasympathetic + this.sympathetic;
+        if (Math.abs(b) < AUTO_BALANCE_BAND) {
+          if (r >= AUTO_REG_HIGH) return "co-activation";
+          if (r <= AUTO_REG_LOW) return "co-inhibition";
+        }
+        return b > 0 ? "parasympathetic" : "sympathetic";
+      })(),
       // The three new organs.
       thermal: +this.thermal.toFixed(3),
       thermalComfort: +this.thermalComfort.toFixed(3),

@@ -1,67 +1,59 @@
 {
-  "at": 1786815509.521,
+  "at": 1786824392.14,
   "findings": [
     {
       "name": "preoccupation_similarity",
       "current": 0.7,
-      "n_same": 384,
-      "n_diff": 2415,
-      "same_mean": 0.7463,
-      "diff_mean": 0.5248,
-      "same_p10": 0.6689,
-      "diff_p90": 0.6302,
+      "n_same": 400,
+      "n_diff": 2775,
+      "same_mean": 0.7475,
+      "diff_mean": 0.524,
+      "same_p10": 0.6801,
+      "diff_p90": 0.6297,
       "suggested": 0.645,
-      "separation": 0.882,
-      "keeps_same": 0.776,
+      "separation": 0.899,
+      "keeps_same": 0.81,
       "admits_different": 0.011,
       "verdict": "holds",
-      "detail": "keeps 78% of the same, admits 1% of the different"
+      "detail": "keeps 81% of the same, admits 1% of the different"
     },
     {
       "name": "body_questions_subject_overlap",
       "current": 0.4,
-      "n_same": 173,
-      "n_diff": 127,
-      "rests_repeats": 0.566,
-      "rests_new_subjects": 0.764,
-      "discrimination": -0.197,
+      "n_same": 172,
+      "n_diff": 128,
+      "rests_repeats": 0.599,
+      "rests_new_subjects": 0.727,
+      "discrimination": -0.128,
       "window_median": 81,
       "suggested": 0.25,
       "verdict": "MEASURE CANNOT SEPARATE",
-      "detail": "no bar from 0.2 to 0.8 tells her repeats from her new subjects by more than 2%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
+      "detail": "no bar from 0.2 to 0.8 tells her repeats from her new subjects by more than 6%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
     },
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 7376,
-      "median_step": 0.021,
-      "p95_step": 0.214,
-      "fires_on": 0.1326,
+      "n_steps": 8024,
+      "median_step": 0.022,
+      "p95_step": 0.226,
+      "fires_on": 0.1418,
       "verdict": "holds",
-      "detail": "13.3% of steps are worth saying out loud"
+      "detail": "14.2% of steps are worth saying out loud"
     },
     {
       "name": "interoceptive_awareness",
       "measurement": true,
-      "current": 0.1784,
-      "asserted_n": 569,
-      "asserted_grounded": 0.179,
-      "abstained_n": 1190,
+      "current": 0.179,
+      "asserted_n": 584,
+      "asserted_grounded": 0.18,
+      "abstained_n": 1205,
       "abstained_grounded": 0.001,
-      "abstain_rate": 0.677,
+      "abstain_rate": 0.674,
       "verdict": "ORDERED BUT NOT CALIBRATED",
-      "detail": "she is right to hold back -- asserting is grounded 17.9% against 0.1% when she abstains, a gap of 17.8% -- but even her assertions land grounded under a quarter of the time, and she abstains on 68% of what she asks. She knows which questions she cannot settle better than she knows how to settle one"
+      "detail": "she is right to hold back -- asserting is grounded 18.0% against 0.1% when she abstains, a gap of 17.9% -- but even her assertions land grounded under a quarter of the time, and she abstains on 67% of what she asks. She knows which questions she cannot settle better than she knows how to settle one"
     }
   ],
   "history": [
-    {
-      "at": 1786737588.265,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds"
-      }
-    },
     {
       "at": 1786738564.377,
       "verdicts": {
@@ -293,6 +285,15 @@
     },
     {
       "at": 1786815509.521,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED"
+      }
+    },
+    {
+      "at": 1786824392.14,
       "verdicts": {
         "preoccupation_similarity": "holds",
         "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",

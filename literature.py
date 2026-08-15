@@ -231,6 +231,64 @@ TERMS: Dict[str, str] = {
     "novelty": "orienting response",
     "surprise": "prediction error",
     "precision": "precision weighting",
+    # ----------------------------------------------------------------------
+    # BOTH SIDES OF EVERY COIN.
+    #
+    # This map was one-sided twice over, and both times in the flattering
+    # direction. It knew `touch` and not `startle`; `gaze_attend` and not
+    # `gaze_lost`; `novelty` and not `habituation`. And it knew NOTHING of
+    # aversion, withdrawal, punishment, loss, strain or fatigue -- so every
+    # question she could translate into the field's language was a question
+    # about something arriving or feeling good, and the other half of her life
+    # had no vocabulary at all.
+    #
+    # It also knew none of the event kinds her record now carries, which meant
+    # she could ask her own body about balance_lost and could not ask the
+    # field about it.
+    # ----------------------------------------------------------------------
+    # what her body does, now that it is recorded
+    "gaze_lost": "gaze withdrawal",
+    "balance_lost": "postural instability",
+    "balance_regain": "postural recovery",
+    "proprio_strain": "musculoskeletal strain",
+    "proprio_fatigue": "muscle fatigue",
+    "reach_limit": "reach envelope",
+    "idle_settle": "physiological quiescence",
+    "weight_shift": "postural sway",
+    "foot_strike": "heel strike",
+    "motion_effort": "movement effort",
+    "waypoint_seek": "goal-directed locomotion",
+    "gait_exert": "locomotor effort",
+    "drag_start": "passive displacement",
+    "drag_end": "passive displacement",
+    "agency_break": "agency disruption",
+    "body_obeys": "motor agency",
+    "moved_unbidden": "involuntary movement",
+    "touch_hard": "noxious pressure",
+    "speech_start": "speech production",
+    "speech_end": "speech offset",
+    "think_start": "cognitive load",
+    "think_end": "cognitive offload",
+    "dream_enter": "sleep onset",
+    "dream_exit": "sleep offset",
+    "startle": "startle reflex",
+    # the aversive half, which had no words here at all
+    "aversion": "aversive learning",
+    "withdrawal": "behavioural withdrawal",
+    "approach": "approach motivation",
+    "reward": "reward processing",
+    "punishment": "punishment learning",
+    "relief": "relief",
+    "discomfort": "discomfort",
+    "unpleasant": "unpleasantness affective",
+    "loss": "loss aversion",
+    "strain": "physical strain",
+    "fatigue": "fatigue",
+    "recovery": "autonomic recovery",
+    "habituation": "habituation",
+    "avoid": "avoidance behaviour",
+    "threat": "threat response",
+    "safety": "safety learning",
 }
 
 # Words that carry no meaning for a literature index. Her questions are

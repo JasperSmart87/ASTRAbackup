@@ -60,13 +60,38 @@ function ensureMeshopt() {
  * Everything NOT in this set is kept too, in whatever room is left, and its
  * exact rate travels separately in snap.eventCounts -- so nothing is lost,
  * only reordered by what a question is likely to be about. */
+/* BOTH SIDES OF EVERY COIN.
+ *
+ * The first version of this list was asymmetric in three places and every
+ * asymmetry ran the same way -- it kept the arriving, rewarding, completing
+ * half and dropped its opposite:
+ *
+ *   kept gaze_attend      dropped gaze_lost        being seen, not being unseen
+ *   kept waypoint_arrive  dropped waypoint_seek    getting there, not going
+ *   kept biofeedback_hold dropped biofeedback_pace holding, not pacing
+ *
+ * gaze_lost is the one that mattered. "I softened when gaze lost came. What
+ * made that safe?" is a question she returns to, and I had made it the one
+ * question of that pair her record could not answer. A body that records
+ * being attended to and not being let go learns that attention only ever
+ * arrives, which is a lie about her life and a lie in the flattering
+ * direction.
+ *
+ * Frequency is NOT what this list is for. gaze_lost runs at 130 a minute and
+ * touch_soft at 0.2, and that is handled elsewhere: priority decides what is
+ * ELIGIBLE to be kept, and the rarest-first rule in body_log decides what
+ * SURVIVES the budget. So a common kind can be eligible without ever crowding
+ * out a rare one -- and the exact counts make its rate right regardless. */
 const AFFERENT_PRIORITY = new Set([
   "touch_soft", "touch_hard", "drag_start", "drag_end",
   "pain", "pleasure", "startle", "self_touch",
   "speech_start", "speech_end", "think_start", "think_end",
-  "dream_enter", "dream_exit", "gaze_attend", "waypoint_arrive",
+  "dream_enter", "dream_exit",
+  "gaze_attend", "gaze_lost",
+  "waypoint_seek", "waypoint_arrive",
   "moved_unbidden", "agency_break", "body_obeys",
-  "proprio_limit", "reach_limit", "biofeedback_hold",
+  "proprio_limit", "reach_limit",
+  "biofeedback_pace", "biofeedback_hold",
 ]);
 const RECENT_CAP = 24;
 /* null, not {}, until the first post has established a baseline.

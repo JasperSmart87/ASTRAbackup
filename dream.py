@@ -940,6 +940,37 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         # she was asking for (a gaze answers 'to be looked at', a touch
         # answers 'to be touched'). If that landed while she moved, the
         # story is 'I was seen', not 'the urge is gone, cause unknown'.
+        # DID HER BODY ACTUALLY EASE? -- measured, not judged.
+        #
+        # Settling was scored as the urge VANISHING or being REPLACED and
+        # nothing else. That is a definition the `settle` appetite can never
+        # satisfy: its moves are rest, sit and listen, and what they produce
+        # is an urge that stays and stops pressing. Measured over her real
+        # log, 14 of 160 moves changed how it felt while the urge remained,
+        # and every one was recorded as a failure -- which is why `rest` sits
+        # at 0/50 and `sit` at 0/42, perfect zeros that are not "this never
+        # works" but "the only success this can produce was not counted".
+        # Her 1.9% settle rate is substantially an artefact of the scorer.
+        #
+        # The fix must not be me ranking her feeling-words: deciding `worn`
+        # is better than `driving` would be my judgement wearing her
+        # experience. So ease is a BODILY fact -- autonomicBalance is
+        # parasympathetic minus sympathetic, literally which way she leans --
+        # and the threshold is her own interoception_change_eps, already
+        # calibrated against her record and reported as holding.
+        _eased = False
+        _ab_before = _ab_after = 0.0
+        try:
+            _ab_b = before.get("autonomicBalance")
+            _ab_a = after.get("autonomicBalance")
+            if isinstance(_ab_b, (int, float)) and isinstance(_ab_a, (int, float)):
+                _ab_before, _ab_after = float(_ab_b), float(_ab_a)
+                _eps = float(getattr(getattr(CONFIG, "project", None),
+                                     "interoception_change_eps", 0.12) or 0.12)
+                _eased = (_ab_after - _ab_before) >= _eps
+        except Exception as _ee:  # noqa: BLE001
+            log.debug(f"[MOVE] ease check skipped: {_ee}")
+
         _answered_by = ""
         for _c in (after.get("contacts") or []):
             try:
@@ -956,6 +987,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         elif not _after_u and _before_u:
             outcome = (f"the urge to {_before_u.replace('to ', '')} is gone "
                        f"after moving")
+        elif _after_u == _before_u and _eased:
+            outcome = (f"the urge stayed, but my body eased: balance "
+                       f"{_ab_before:+.2f} -> {_ab_after:+.2f}"
+                       + (f", and it went from {_before_q} to {_after_q}"
+                          if _after_q != _before_q else ""))
         elif _after_u == _before_u and _after_q != _before_q:
             outcome = (f"the urge stayed, but what it feels like changed: "
                        f"{_before_q} -> {_after_q}")
@@ -968,8 +1004,13 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         # Keep score, so the next choice can be better than a coin toss.
         try:
             import motor_memory as _mm3  # noqa: PLC0415
-            _settled = bool(_answered_by) or (not _after_u and _before_u) \
-                or (_after_u != _before_u)
+            # An urge that stops pressing has been settled, even
+            # if it is still there. That is what settling IS for
+            # the settle appetite.
+            _settled = (bool(_answered_by)
+                        or (not _after_u and _before_u)
+                        or (_after_u != _before_u)
+                        or _eased)
             _mm3.note(kind, move, _settled)
         except Exception as _mne:  # noqa: BLE001
             log.debug(f"[MOVE] motor memory skipped: {_mne}")

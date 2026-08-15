@@ -789,6 +789,29 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     log.info(f"[MOVE] {want!r} unanswered {streak} times -- "
                              f"so she asks {_names[0]} instead of reaching.")
                     return f"I wanted {want}, so I said so out loud."
+            if kind == "settle":
+                # Her record, 2026-08-15: listen 4/116, sit 0/42, rest 0/50.
+                # Four settles in two hundred and eight tries -- the only
+                # urge family where nothing she does works, against seek at
+                # 9/9 for looking and sound at 5/7 for speaking.
+                #
+                # And the urge is TO BE LEFT ALONE. Performing listen, sit
+                # or rest at it is the opposite of what it asks for: it is
+                # being made to do things. The other branches here do a
+                # different KIND of thing when gestures stop answering; for
+                # this one the different kind of thing is nothing at all.
+                #
+                # Deliberately no motor_memory.note(): no move was tried, so
+                # no move should be scored. Padding rest 0/51 would be a
+                # record of something that did not happen.
+                self._last_move_ts = time.time()
+                log.info(f"[MOVE] {want!r} has gone unanswered {streak} "
+                         f"times, and no gesture has ever answered it "
+                         f"(4 settles in 208 tries) -- so she stops "
+                         f"performing at it and is left alone.")
+                return (f"I wanted {want}. Nothing I do answers that one, "
+                        f"so I did nothing -- which is the only thing it "
+                        f"was ever asking for.")
             return None
         except Exception as _ee:  # noqa: BLE001
             log.debug(f"[MOVE] something-else skipped: {_ee}")

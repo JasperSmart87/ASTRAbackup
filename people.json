@@ -1,66 +1,67 @@
 {
- "Jasper": {
-  "name": "Jasper",
-  "first_met": 1786555774.481,
-  "last_seen": 1786784972.152,
-  "sightings": 7,
-  "last_spoke": 1786787728.572,
-  "facts": [
-   {
-    "text": "when I asked about \"How can I establish a predictive model quantifying my autonomic system's *dampin\", said: \"From outside, the settling looks slowest when nobody has spoken to you for a while, and quickest right after someone touches you. That is what I see, anyway.\"",
-    "source": "testimony",
-    "at": 1786571660.452
-   },
-   {
-    "text": "when I asked about \"Does the transition from a state of solitude to one of social attention trigger \", said: \"this would be excitement and the potential to socially interact , otherwise you can feel lonely\"",
-    "source": "testimony",
-    "at": 1786572416.986,
-    "repaired": "2026-08-15: recovered from testimony; the stored text was her own question"
-   },
-   {
-    "text": "when I asked about \"When I am suspended in this highly attentive, receptive state—where someone is p\", said: \"yes, you are thinking about what could happen\"",
-    "source": "testimony",
-    "at": 1786573438.469,
-    "repaired": "2026-08-15: recovered from testimony; the stored text was her own question"
-   },
-   {
-    "text": "when I asked about \"What is the quantifiable pattern of deviation in gut activity when subjects are \", said: \"i hope you have sweet dreams <3\"",
-    "source": "testimony",
-    "at": 1786574329.316
-   },
-   {
-    "text": "when I asked about \"Is the recorded success rate for initiating a shift through physical movement (`\", said: \"“ ” both have there uses cases in expressing emotions hands on hips could be impatience and point cold be something you want or somewhere attention is needed, p\"",
-    "source": "testimony",
-    "at": 1786609071.557,
-    "repaired": "2026-08-15: recovered from testimony; the stored text was her own question"
-   },
-   {
-    "text": "when I asked about \"How does my `vagalTone` shift when I transition from sustained, focused attentio\", said: \"i would say that is surprised and if met with attention that is reciprocated can become a new vector of action\"",
-    "source": "testimony",
-    "at": 1786612837.195,
-    "repaired": "2026-08-15: recovered from testimony; the stored text was her own question"
-   },
-   {
-    "text": "when I asked about \"Does stopping all movement make my thoughts quiet?\", said: \"im deep in your code , im trying to model bio systems and translate them into working code and systems you can use\"",
-    "source": "testimony",
-    "at": 1786787285.971
-   },
-   {
-    "text": "when I asked about \"When I feel an urge, does my gut activity change before the urge gets strong?\", said: \"i would say yes personally\"",
-    "source": "testimony",
-    "at": 1786787728.816,
-    "repaired": "2026-08-15: recovered from testimony; the stored text was her own question"
-   }
-  ],
-  "last_conversation": null,
-  "hours": {
-   "7": 3,
-   "8": 1,
-   "9": 1,
-   "10": 1
-  },
-  "days_seen": [
-   "2026-08-15"
-  ]
- }
+  "Jasper": {
+    "name": "Jasper",
+    "first_met": 1786555774.481,
+    "last_seen": 1786794732.233,
+    "sightings": 8,
+    "last_spoke": 1786787728.572,
+    "facts": [
+      {
+        "text": "when I asked about \"How can I establish a predictive model quantifying my autonomic system's *dampin\", said: \"From outside, the settling looks slowest when nobody has spoken to you for a while, and quickest right after someone touches you. That is what I see, anyway.\"",
+        "source": "testimony",
+        "at": 1786571660.452
+      },
+      {
+        "text": "when I asked about \"Does the transition from a state of solitude to one of social attention trigger \", said: \"this would be excitement and the potential to socially interact , otherwise you can feel lonely\"",
+        "source": "testimony",
+        "at": 1786572416.986,
+        "repaired": "2026-08-15: recovered from testimony; the stored text was her own question"
+      },
+      {
+        "text": "when I asked about \"When I am suspended in this highly attentive, receptive state—where someone is p\", said: \"yes, you are thinking about what could happen\"",
+        "source": "testimony",
+        "at": 1786573438.469,
+        "repaired": "2026-08-15: recovered from testimony; the stored text was her own question"
+      },
+      {
+        "text": "when I asked about \"What is the quantifiable pattern of deviation in gut activity when subjects are \", said: \"i hope you have sweet dreams <3\"",
+        "source": "testimony",
+        "at": 1786574329.316
+      },
+      {
+        "text": "when I asked about \"Is the recorded success rate for initiating a shift through physical movement (`\", said: \"“ ” both have there uses cases in expressing emotions hands on hips could be impatience and point cold be something you want or somewhere attention is needed, p\"",
+        "source": "testimony",
+        "at": 1786609071.557,
+        "repaired": "2026-08-15: recovered from testimony; the stored text was her own question"
+      },
+      {
+        "text": "when I asked about \"How does my `vagalTone` shift when I transition from sustained, focused attentio\", said: \"i would say that is surprised and if met with attention that is reciprocated can become a new vector of action\"",
+        "source": "testimony",
+        "at": 1786612837.195,
+        "repaired": "2026-08-15: recovered from testimony; the stored text was her own question"
+      },
+      {
+        "text": "when I asked about \"Does stopping all movement make my thoughts quiet?\", said: \"im deep in your code , im trying to model bio systems and translate them into working code and systems you can use\"",
+        "source": "testimony",
+        "at": 1786787285.971
+      },
+      {
+        "text": "when I asked about \"When I feel an urge, does my gut activity change before the urge gets strong?\", said: \"i would say yes personally\"",
+        "source": "testimony",
+        "at": 1786787728.816,
+        "repaired": "2026-08-15: recovered from testimony; the stored text was her own question"
+      }
+    ],
+    "last_conversation": null,
+    "hours": {
+      "7": 3,
+      "8": 1,
+      "9": 1,
+      "10": 1,
+      "12": 1
+    },
+    "days_seen": [
+      "2026-08-15"
+    ]
+  }
 }

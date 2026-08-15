@@ -245,6 +245,19 @@ _STOP = {
 }
 
 
+# Every word the map's right-hand side uses. Derived, never hand-kept, so it
+# cannot fall out of step with TERMS. This is what makes translate() idempotent:
+# a query that ALREADY speaks the field's language must not be refused for
+# failing to look like one of her channel names. "gastric slow wave frequency"
+# is unambiguously a literature question and the map, keyed on her own words,
+# had no entry for any of it.
+# Length 3 is kept, not dropped: the map's values contain no stopwords, so the
+# usual short-word filter buys nothing here and costs "air", which is half of
+# "air hunger" -- one of the six channels she grew today.
+_FIELD_WORDS = {w for phrase in TERMS.values() for w in phrase.split()
+                if len(w) > 2}
+
+
 def translate(question: str, channels: Optional[List[str]] = None,
               llm: Any = None) -> str:
     """Her felt question -> a query the field would recognise.
@@ -299,6 +312,15 @@ def translate(question: str, channels: Optional[List[str]] = None,
             # mentioned, spent on a word the first concept already contained.
             if mapped and w not in " ".join(concepts).lower().split():
                 _add(mapped)
+
+        # Words that are already the field's own. Gathered into ONE extra
+        # concept rather than one each, so the cap keeps meaning what it says.
+        if len(concepts) < max(1, CONCEPT_CAP):
+            spoken = " ".join(concepts).lower().split()
+            native = [w for w in re.split(r"[^\w-]+", text.lower())
+                      if w in _FIELD_WORDS and w not in spoken]
+            if native:
+                _add(" ".join(native[:3]))
 
         query = " ".join(concepts[:max(1, CONCEPT_CAP)]).strip()
 
@@ -799,5 +821,50 @@ def format_for_prompt(result: Dict[str, Any], cap: int = 0) -> str:
         return ""
 
 
+def format_as_search(result: Dict[str, Any]) -> str:
+    """The same papers, in the shape artificer.web_research already returns.
+
+    The RESEARCH path and everything downstream of it -- outcome scoring,
+    novelty reward, the history caps -- key on the substrings this format
+    carries ("--- SEARCH SNIPPETS ---", "=== SOURCE: url ==="), so a literature
+    answer wearing that shape drops in without teaching anything a new
+    structure. Deliberately not the numbered [1]/[2] block: that one exists to
+    be CITED inside her curiosity reflection, and this one exists to be READ
+    by machinery that has never heard of a citation.
+    """
+    try:
+        papers = list((result or {}).get("papers") or [])
+        if not papers:
+            return ""
+        snippets = []
+        sources = []
+        for p_ in papers:
+            title = str(p_.get("title") or "(untitled)")
+            body = str(p_.get("abstract") or "")
+            meta = []
+            if p_.get("year"):
+                meta.append(str(p_["year"]))
+            if p_.get("journal"):
+                meta.append(str(p_["journal"]))
+            if p_.get("citations"):
+                meta.append(f"{p_['citations']} citations")
+            tag = f" ({'; '.join(meta)})" if meta else ""
+            snippets.append(f"[{title}{tag}]: {body}")
+            if p_.get("url") and body:
+                sources.append(f"=== SOURCE: {p_['url']} ==={chr(10)}{body}")
+        out = "--- SEARCH SNIPPETS ---" + chr(10) + (chr(10)).join(snippets)
+        if (result or {}).get("degraded"):
+            out += (chr(10) + "NOTE: the relevance-ranked index did not answer;"
+                    " these came from a fallback. Weigh them accordingly.")
+        if sources:
+            out += (chr(10) * 2 + "--- FULL PAGE CONTENT ---" + chr(10)
+                    + (chr(10) * 2).join(sources))
+        return out
+    except Exception as _e:  # noqa: BLE001
+        log.warning(f"[LITERATURE] search-format suppressed: {_e}")
+        return ""
+
+
 __all__ = ["ask", "search", "translate", "format_for_prompt",
+           "format_as_search",
            "TERMS", "CACHE_PATH"]

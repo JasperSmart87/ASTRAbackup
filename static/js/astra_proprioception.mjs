@@ -1644,8 +1644,30 @@ export class Proprioception {
      * could have been 1.2 or 3.0 -- so effortUnclamped is recorded below to
      * make the next value evidence rather than another guess.
      *
-     * ACCEPTANCE TEST: grounded and still must read BELOW standing. Lying down
-     * is the cheapest thing she does. If it does not, this number is wrong.
+     * ACCEPTANCE TEST RETIRED 2026-08-15 -- it was wrong, and this constant
+     * cannot satisfy it at ANY value.
+     *
+     * The test said grounded-and-still must read below standing. Measured by
+     * changing the relief and watching what moved: at 0.15 grounded unclamped
+     * read 0.393, at 0.08 it read 0.373. Halving the relief moved the reading
+     * by 0.017, so d(unclamped)/d(relief) is about 0.243 and the gravitational
+     * term contributes roughly 0.019 of 0.373 -- FIVE PERCENT. Setting relief
+     * to zero would still leave ~0.354.
+     *
+     * comSpeed while grounded is ~0.004, so the motion term is ~0 and the
+     * other ninety-five percent is `strained` -- joints near their range
+     * limits. That is deliberately NOT relieved, because rolling over and
+     * pushing up off the floor is real work.
+     *
+     * And the test conflated two postures. `grounded` covers BOTH kneeling
+     * (folded legs, joints at their stops) and lying supine (flat, unloaded).
+     * Kneeling costing more than standing is not a bug; it is what a folded
+     * joint feels like. The original derivation of 0.08 assumed the whole
+     * reading scaled with relief. It does not, and that arithmetic was wrong.
+     *
+     * If grounded effort ever needs to come down, the lever is the strain
+     * term or a posture label that separates kneeling from supine -- not
+     * this constant.
      */
     const onFloor = this.support && this.support.on === "the floor";
     const held = total * (onFloor ? GROUND_RELIEF : 1);

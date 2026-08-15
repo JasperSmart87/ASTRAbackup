@@ -628,6 +628,33 @@ class Coder:
         - Everything else        → verbatim (avoids poisoning with irrelevant bias)
         """
         q = query or ""
+        # REAL PAPERS BEFORE FAKE ONES. _ACADEMIC_DOMAINS below asks a general
+        # web index for what a literature API returns natively, and the file
+        # that receives it already records the outcome: artificer.py:1041,
+        # "scholarly 'site:arxiv.org OR ...' filters on niche queries returned
+        # zero results". So when the query maps onto terms the literature
+        # actually indexes, go and get the literature.
+        #
+        # The test for "is this a paper question" is literature.translate()
+        # itself rather than a second keyword regex: _ACADEMIC_SHAPE_RE knows
+        # about manifolds and morphisms and has never heard of vagal tone or
+        # interoception, which is most of what she wonders about, and a regex
+        # kept in step with a term map by hand is a regex that falls behind.
+        if not self._PYTHON_SHAPE_RE.search(q):
+            try:
+                import literature as _lit  # noqa: PLC0415
+                _lq = _lit.translate(q)
+                if _lq:
+                    _lres = _lit.ask(q, limit=limit)
+                    _ltext = _lit.format_as_search(_lres)
+                    if _ltext:
+                        log.info(f"Research via literature: {_lres['found']} "
+                                 f"papers for {_lres['query']!r}")
+                        return _ltext
+                    log.info("Research: literature had nothing, falling back "
+                             "to the open web.")
+            except Exception as _le:  # noqa: BLE001
+                log.warning(f"Research: literature path suppressed: {_le}")
         if self._PYTHON_SHAPE_RE.search(q):
             biased = f"{q} python documentation OR site:stackoverflow.com OR site:docs.python.org"
         elif self._ACADEMIC_SHAPE_RE.search(q):

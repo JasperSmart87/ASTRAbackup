@@ -139,7 +139,7 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
             # relief. Logging the pre-clamp value makes the next number
             # measured instead of guessed.
             for _k in ("effort", "effortRaw", "effortUnclamped", "effortEma",
-                       "tone", "work", "comSpeed"):
+                       "tone", "work", "comSpeed", "fatigueMean"):
                 _v = _pr.get(_k)
                 if isinstance(_v, (int, float)) and not isinstance(_v, bool):
                     row[_k] = round(float(_v), 4)

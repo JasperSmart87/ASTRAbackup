@@ -627,7 +627,8 @@ async function mountVessel(canvas, hud) {
       snap.recent = _keepPri
         .concat(_evRest.slice(-Math.max(0, RECENT_CAP - _keepPri.length)))
         .map((e) => ({
-          kind: e.kind, intensity: e.intensity, tag: e.tag, at: e.at,
+          kind: e.kind, intensity: e.intensity, tag: e.tag,
+          at: e.at, wall: e.wall,
         }));
       const _cnowRaw = ns._count || {};
       if (_lastEventCounts === null) {

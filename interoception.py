@@ -211,7 +211,14 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
             at = float(r.get("at"))
         except (TypeError, ValueError):
             continue
-        if prev_t is None or at > float(prev_t):
+        # `at > prev_t` is a body-clock comparison, and the body clock
+        # restarts at zero on every reload -- 22 decreases in 43.8 h. When it
+        # goes backwards this test rejects EVERYTHING, so the first post after
+        # each reload was silently discarded. Detect the restart and take the
+        # whole post instead.
+        _restarted = (prev_t is not None and cur_t is not None
+                      and float(cur_t) < float(prev_t))
+        if prev_t is None or _restarted or at > float(prev_t):
             arrived.append(r)
 
     # WALL-CLOCK TIME, computed here or never.
@@ -227,6 +234,15 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     # is the wall clock for this post and `cur_t` is the body clock for the
     # same instant, so wall = now - (cur_t - at).
     for _a in arrived:
+        _w = _a.get("wall")
+        if isinstance(_w, (int, float)) and _w > 1_000_000_000:
+            # Stamped in the nervous system at the instant it happened. Needs
+            # no conversion, survives a reload, cannot be stretched by a
+            # throttled tab.
+            _a["wall_at"] = round(float(_w), 3)
+            continue
+        # Older vessel build with no wall stamp: fall back to converting body
+        # time, which is only right while the tab has been visible.
         try:
             _a["wall_at"] = round(
                 now - (float(cur_t) - float(_a.get("at"))), 3)

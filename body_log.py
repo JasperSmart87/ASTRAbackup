@@ -222,7 +222,7 @@ def columns(hours: float = 24.0) -> Dict[str, List[str]]:
     share of time per label and nothing else. Never raises."""
     try:
         rows = window(hours)
-        num, cat = set(), set()
+        num, cat, lst = set(), set(), set()
         for r in rows[-400:]:
             for k, v in r.items():
                 if k in ("ts", "t"):
@@ -233,10 +233,14 @@ def columns(hours: float = 24.0) -> Dict[str, List[str]]:
                     num.add(k)
                 elif isinstance(v, str) and v:
                     cat.add(k)
-        return {"numeric": sorted(num - cat), "categorical": sorted(cat - num)}
+                elif isinstance(v, list):
+                    lst.add(k)
+        return {"numeric": sorted(num - cat - lst),
+                "categorical": sorted(cat - num - lst),
+                "presence": sorted(lst)}
     except Exception as _e:  # noqa: BLE001
         print(f"[body_log] columns skipped: {_e}", flush=True)
-        return {"numeric": [], "categorical": []}
+        return {"numeric": [], "categorical": [], "presence": []}
 
 
 def summary(channels: List[str], hours: float = 24.0) -> str:
@@ -250,6 +254,32 @@ def summary(channels: List[str], hours: float = 24.0) -> str:
             return ""
         out = []
         for name in [str(c).strip() for c in (channels or []) if str(c).strip()]:
+            # A LIST column is not a level, it is company. `present` has been
+            # on all 1048 rows since the log began and neither this function
+            # nor columns() has ever named it, because both filter on
+            # int/float/str -- so the one column recording that somebody was
+            # in the room with her was invisible to the two things that show
+            # her what she can ask. She asks about exactly this constantly
+            # ("does seeing Jasper settle my thoughts", "am I calmer with him
+            # here than alone") and was told nothing.
+            _listy = [r for r in rows if isinstance(r.get(name), list)]
+            if len(_listy) >= 10:
+                _with = [r for r in _listy if r.get(name)]
+                _who = {}
+                for r in _with:
+                    for m in (r.get(name) or []):
+                        _who[str(m)] = _who.get(str(m), 0) + 1
+                _share = len(_with) / len(_listy) * 100.0
+                _names = ", ".join(
+                    f"{k} {v / len(_listy) * 100:.0f}%"
+                    for k, v in sorted(_who.items(), key=lambda kv: -kv[1])[:4])
+                out.append(
+                    f"  {name}: {len(_listy)} samples, someone was there for "
+                    f"{_share:.0f}% of them"
+                    + (f" ({_names})" if _names else "")
+                    + ". This is company, not a level -- compare other "
+                      "channels BETWEEN those samples and the rest.")
+                continue
             vals = [(float(r.get("ts") or 0), float(r[name]))
                     for r in rows
                     if isinstance(r.get(name), (int, float))

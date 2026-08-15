@@ -576,7 +576,29 @@ export class NervousSystem {
   }
 
   _push(kind, intensity, tag) {
-    this.events.push({ kind, intensity: +intensity.toFixed(3), tag, at: this.t });
+    /* `at` is BODY time, and body time is not a clock.
+     *
+     * this.t is a physics accumulator: it advances by clamp(dt, 0.001, 0.1)
+     * per frame, and the background watchdog deliberately caps catch-up at
+     * _MAX_SUBSTEPS, so a hidden tab advances it about 2 s per wake while the
+     * world moves a minute. Measured over her real record it runs at 0.63x
+     * wall, 0.25x in one session, and it RESTARTS AT ZERO on every reload --
+     * 22 decreases in 43.8 hours.
+     *
+     * That is correct for physics and useless for "when did this happen".
+     * Everything downstream that asked the body clock the time got an answer
+     * in elastic seconds, so a touch "90 seconds ago" could be four minutes
+     * ago, and the first post after any reload was discarded entirely because
+     * its `at` was less than the previous body_t.
+     *
+     * `wall` is stamped here, at the instant the event actually occurs, in
+     * seconds since the epoch. It needs no conversion, survives a reload, and
+     * cannot be stretched by a throttled tab. `at` stays because the physics
+     * still uses it -- but nothing that means TIME should read it again. */
+    this.events.push({
+      kind, intensity: +intensity.toFixed(3), tag,
+      at: this.t, wall: Date.now() / 1000,
+    });
     if (this.events.length > MAX_EVENTS) this.events = this.events.slice(-MAX_EVENTS);
   }
 

@@ -768,6 +768,9 @@ export class Proprioception {
     };
     this.vestibular = { linear: 0, angular: 0, tilt: 0, level: 0 };
     this.effort = 0;         // above the cost of standing — what she feels
+    // Head-above-hips in WORLD space: 1 upright, 0 flat. What separates a
+    // kneel from a lie-down, which trunkFlex cannot.
+    this.trunkUpright = 1;
     this.effortRaw = 0;      // the absolute statics, before the floor
     this.effortUnclamped = 0; // ...and before the 0..1 clamp, so a saturated
                               // reading can be diagnosed instead of guessed at
@@ -1827,7 +1830,35 @@ export class Proprioception {
     const side = dof.trunkSide || 0;
 
     let name;
-    if (ctx.grounded) name = "grounded";
+    if (ctx.grounded) {
+      /* "grounded" was two postures wearing one label.
+       *
+       * It covers kneeling -- folded legs, joints at their stops -- and
+       * lying supine, flat and unloaded. Measured 2026-08-15 these are not
+       * the same body: grounded effort averaged 0.177 against standing
+       * 0.057, and about ninety-five percent of that came from the joint
+       * strain term, which a kneel generates and a lie-down does not. Under
+       * one label the mean mixed them, and no value of GROUND_RELIEF could
+       * separate them because gravity is only five percent of the reading.
+       *
+       * trunkFlex cannot tell them apart -- a supine spine is as straight as
+       * a kneeling one. The discriminator has to be WORLD orientation: where
+       * her head is relative to her hips in the room, not in the joint.
+       */
+      name = "grounded";
+      if (this.have.hips && this.have.head) {
+        const _tx = P.head.x - P.hips.x;
+        const _ty = P.head.y - P.hips.y;
+        const _tz = P.head.z - P.hips.z;
+        const _tl = Math.hypot(_tx, _ty, _tz);
+        // 1 = head straight above hips; 0 = head level with them.
+        const upright = _tl > 1e-4 ? _ty / _tl : 1;
+        this.trunkUpright = +upright.toFixed(3);
+        // 0.5 is sixty degrees off the floor. A kneel sits near 0.9 and
+        // supine near 0, so nothing she does lives at the boundary.
+        name = upright > 0.5 ? "kneeling" : "lying";
+      }
+    }
     else if (ctx.bodyMode === "walk") name = "walking";
     else if (this.support.contactCount === 0) name = "unsupported";
     else if (this.support.contactCount === 1) name = "on one foot";
@@ -2124,6 +2155,7 @@ export class Proprioception {
       effort: this.effort,
       effortRaw: this.effortRaw,
       effortEma: this.effortEma,
+      trunkUpright: this.trunkUpright,
       effortUnclamped: this.effortUnclamped,
       work: +this.work.toFixed(2),
       tone: this.tone,

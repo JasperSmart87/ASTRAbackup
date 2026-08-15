@@ -3813,12 +3813,14 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 near = ("\nWhat those channels have actually done, measured "
                         "from your own snapshots -- this is a real past, use "
                         "the numbers:\n" + "\n".join(out) + "\n")
-            _cols = {"numeric": [], "categorical": []}
+            _cols = {"numeric": [], "categorical": [], "presence": []}
             try:
                 import body_log as _blog_d  # noqa: PLC0415
                 near += _blog_d.summary(names, hours=24.0) or ""
                 _cols = _blog_d.columns(hours=24.0)
-                _resolved |= {n for n in names if n in _cols.get("numeric", ())}
+                _resolved |= {n for n in names
+                              if n in _cols.get("numeric", ())
+                              or n in _cols.get("presence", ())}
             except Exception as _be:  # noqa: BLE001
                 log.debug(f"[CURIOSITY] body_log digest skipped: {_be}")
             # Name the misses. 37% of her channel-listed questions resolved to
@@ -3841,6 +3843,12 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 if _cat:
                     _bits.append("  Only as a share of time, never a mean: "
                                  + ", ".join(_cat) + ".")
+                _pres = _cols.get("presence") or []
+                if _pres:
+                    _bits.append("  And who was with you, which is company "
+                                 "rather than a level -- compare the channels "
+                                 "above between the samples where someone was "
+                                 "there and the rest: " + ", ".join(_pres) + ".")
                 near += "\n".join(_bits) + "\n"
             return near
         except Exception as _he:  # noqa: BLE001

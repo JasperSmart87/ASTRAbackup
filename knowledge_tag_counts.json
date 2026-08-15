@@ -1,13 +1,13 @@
 {
  "counts": {
-  "movement": 175,
-  "urge": 175,
+  "movement": 181,
+  "urge": 181,
   "lookleft": 28,
   "point": 34,
   "lookright": 30,
-  "offer": 36,
+  "offer": 37,
   "curious": 45,
-  "handships": 47,
+  "handships": 52,
   "reach": 31,
   "walk": 2,
   "nod": 49,

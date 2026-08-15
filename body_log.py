@@ -208,6 +208,37 @@ def _mean(vals: List[float]) -> Optional[float]:
     return (sum(vals) / len(vals)) if vals else None
 
 
+def columns(hours: float = 24.0) -> Dict[str, List[str]]:
+    """The names she can actually ask about, split by what they support.
+
+    Her question record names 138 things that are not columns anywhere --
+    pose ids (`handsHips`, `sit`), event names (`think_start`, `gaze_attend`),
+    a person (`Jasper`), fields of other files (`last_seen`) -- 693 mentions
+    across 217 questions, 37% of every question that carries a channel list.
+    Each one produced an empty digest and not one word saying why, so there
+    was no way to learn the vocabulary from being wrong. This returns it.
+
+    "numeric" supports mean/min/max over time. "categorical" supports a
+    share of time per label and nothing else. Never raises."""
+    try:
+        rows = window(hours)
+        num, cat = set(), set()
+        for r in rows[-400:]:
+            for k, v in r.items():
+                if k in ("ts", "t"):
+                    continue
+                if isinstance(v, bool):
+                    continue
+                if isinstance(v, (int, float)):
+                    num.add(k)
+                elif isinstance(v, str) and v:
+                    cat.add(k)
+        return {"numeric": sorted(num - cat), "categorical": sorted(cat - num)}
+    except Exception as _e:  # noqa: BLE001
+        print(f"[body_log] columns skipped: {_e}", flush=True)
+        return {"numeric": [], "categorical": []}
+
+
 def summary(channels: List[str], hours: float = 24.0) -> str:
     """What a channel has done across the day, and whether it differs when
     someone is in the room. Deterministic; this is arithmetic on her own

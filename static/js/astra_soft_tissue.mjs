@@ -783,7 +783,10 @@ export function stepSoftTissue(state, dt) {
   }
 
   for (const r of state.regions) {
-    if (r.spring) continue;                       // already written above
+    /* Skip ONLY when the deflection branch actually wrote them. With the
+     * branch gated off this skip made the bust undeformable by ANY path --
+     * an injected squash of 0.20 produced a scale of exactly (1,1,1). */
+    if (SOFT_TISSUE.springDeflection && r.spring) continue;
     const targetPush = r.pendingPush || 0;
     const pacc = C.stiffness * (targetPush - r.push) - C.damping * r.pushVel;
     r.pushVel += pacc * d;

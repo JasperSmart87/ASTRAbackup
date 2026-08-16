@@ -486,6 +486,18 @@ async function mountVessel(canvas, hud) {
 
   function vesselApi() {
     return {
+      /* The queue's motor ops need the body, not a curated proxy of it.
+       * Without these two the step op read api.loco as undefined and the
+       * reach op read api.motor as undefined -- and both guards failed
+       * SILENTLY, so a commanded step measured 0.000 m while the op sat
+       * `current` looking perfectly healthy. A [[MOVE: reach ...]] through
+       * the queue was equally dead; only the direct v.motor path ever ran. */
+      loco,
+      motor: {
+        reach: (side, x, y, z, seconds) => vrmDriver
+          ? vrmDriver.reachTo(side, { x, y, z }, seconds)
+          : Promise.resolve({ hit: false, missM: null, noBody: true }),
+      },
       setPose: (id) => { if (vrmDriver) vrmDriver.setPose(id); },
       say: (text) => {
         const f = activeFace();
@@ -1612,7 +1624,14 @@ async function mountVessel(canvas, hud) {
     // A grounded or forced pose (sit / lay / wave …) parks her: the pose
     // library is in charge of the body, so wandering off mid-bow looks absurd.
     const queueHolds = actionQueue.current && (actionQueue.current.op === "pose" || actionQueue.current.op === "interact" || actionQueue.current.op === "say");
-    if (vrmDriver && (vrmDriver.grounded || vrmDriver.stationary || queueHolds)) {
+    /* A step is a step: while the queue's current item IS movement, the
+     * stationary-pose parking must not immediately cancel it -- measured: a
+     * commanded 0.35 m step from idle went nowhere until the test forced the
+     * walk pose, and the walk pose then wandered her 7 m. The step op
+     * authorises exactly its own small target and nothing after it. */
+    const queueMoves = actionQueue.current && actionQueue.current.op === "step";
+    if (vrmDriver && (vrmDriver.grounded || vrmDriver.stationary || queueHolds)
+        && !queueMoves) {
       loco.goTo(loco.pos.x, loco.pos.z);
     } else if (vrmDriver && vrmDriver.wantsToMove && !loco.hasTarget && !queueHolds) {
       // Choosing "walk" or "stroll" is a request to actually go somewhere.

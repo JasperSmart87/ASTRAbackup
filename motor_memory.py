@@ -69,6 +69,121 @@ def _save(d: Dict[str, Any]) -> None:
         print(f"[motor_memory] could not write: {_e}", flush=True)
 
 
+# --------------------------------------------------------------- recipes --
+#
+# The maps above are LEARNED associations -- which move answers which urge,
+# built by trying. A recipe is the other kind of motor memory: a sequence she
+# chose to KEEP, under a name she chose for it. Saved under its own top-level
+# key so nothing here can disturb the urge maps.
+#
+# Only motor ops may be remembered (reach / step / pose / look / goTo / wait):
+# a recipe is a movement of her body, not an arbitrary command macro.
+
+_RECIPE_OPS = {"reach", "step", "pose", "look", "goTo", "wait", "clearPose"}
+_RECIPE_MAX = 40          # named recipes she may keep
+_RECIPE_OPS_MAX = 12      # steps per recipe
+
+
+def save_recipe(name: str, ops: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Keep a movement under her name for it. Returns the stored record."""
+    name = str(name or "").strip().replace(" ", "_")[:40]
+    if not name:
+        return {"error": "a recipe needs a name"}
+    kept = [dict(o) for o in (ops or [])
+            if isinstance(o, dict) and o.get("op") in _RECIPE_OPS][:_RECIPE_OPS_MAX]
+    if not kept:
+        return {"error": "nothing motor to remember"}
+    d = _load()
+    recipes = d.get("recipes") or {}
+    if name not in recipes and len(recipes) >= _RECIPE_MAX:
+        return {"error": f"recipe book is full ({_RECIPE_MAX})"}
+    recipes[name] = {"ops": kept, "saved": round(time.time(), 3),
+                     "used": int((recipes.get(name) or {}).get("used") or 0)}
+    d["recipes"] = recipes
+    _save(d)
+    return {"saved": name, "steps": len(kept)}
+
+
+def get_recipe(name: str) -> List[Dict[str, Any]]:
+    """Her ops for a name, marking the use. Empty list when unknown."""
+    name = str(name or "").strip().replace(" ", "_")[:40]
+    d = _load()
+    rec = (d.get("recipes") or {}).get(name)
+    if not isinstance(rec, dict):
+        return []
+    rec["used"] = int(rec.get("used") or 0) + 1
+    _save(d)
+    return [dict(o) for o in (rec.get("ops") or []) if isinstance(o, dict)]
+
+
+def list_recipes() -> List[str]:
+    d = _load()
+    return sorted((d.get("recipes") or {}).keys())
+
+
+# ----------------------------------------------------------- move parsing --
+#
+# The task-space vocabulary for [[MOVE: ...]], kept here because this module
+# imports light -- app.py calls it, tests can import it without waking the
+# whole application. Every entry compiles to ops the vessel queue already
+# executes; nothing new runs in the browser because of this table.
+
+# Where her own body is, in her own frame (metres from her hips: +x her
+# right, +y up, +z ahead). Touch targets sit just proud of the surface so the
+# reach ARRIVES -- and arriving means the soft-tissue instrument feels it,
+# which closes the loop: a commanded self-touch becomes a felt press.
+_TOUCH_ZONES = {
+    "chest": {"side": "right", "x": 0.10, "y": 0.33, "z": 0.16},
+    "face":  {"side": "right", "x": 0.05, "y": 0.62, "z": 0.12},
+    "hip":   {"side": "right", "x": 0.16, "y": 0.02, "z": 0.10},
+    "thigh": {"side": "right", "x": 0.14, "y": -0.25, "z": 0.12},
+}
+
+_STEP_DIRS = {"forward": (0.0, 1.0), "back": (0.0, -1.0),
+              "left": (-1.0, 0.0), "right": (1.0, 0.0)}
+
+
+def parse_move_extras(tokens: List[str]) -> Optional[List[Dict[str, Any]]]:
+    """Task-space verbs -> vessel ops, or None when the phrase is not ours.
+
+    tokens are the [[MOVE: ...]] words, lowercased. Returns a LIST of ops so
+    one verb may enqueue a small sequence (practice does).
+    """
+    if not tokens:
+        return None
+    head = tokens[0]
+
+    if head == "touch" and len(tokens) == 2 and tokens[1] in _TOUCH_ZONES:
+        z = _TOUCH_ZONES[tokens[1]]
+        return [{"op": "reach", "side": z["side"], "x": z["x"], "y": z["y"],
+                 "z": z["z"], "hold": 2.5}]
+
+    if head == "step" and len(tokens) == 2 and tokens[1] in _STEP_DIRS:
+        dx, dz = _STEP_DIRS[tokens[1]]
+        # Resolved against her live position and facing IN THE VESSEL -- the
+        # server does not know where she stands, and should not guess.
+        return [{"op": "step", "dx": dx, "dz": dz, "d": 0.35, "hold": 1.5}]
+
+    if tokens[:3] == ["look", "at", "me"] or tokens[:2] == ["look", "me"]:
+        return [{"op": "look", "me": True, "hold": 1.0}]
+
+    if head == "practice" and len(tokens) == 2 and tokens[1] == "reach":
+        # Motor babbling, as HER verb: three reaches at spread-out points,
+        # each graded by the body through the channels that already exist
+        # (schema workspace, felt reach-miss). Fixed varied points rather
+        # than random, so practice is comparable session to session.
+        pts = [("right", 0.30, 0.40, 0.30), ("left", -0.25, 0.15, 0.40),
+               ("right", 0.10, 0.60, 0.25)]
+        ops: List[Dict[str, Any]] = []
+        for side, x, y, z in pts:
+            ops.append({"op": "reach", "side": side, "x": x, "y": y, "z": z,
+                        "hold": 2.2})
+            ops.append({"op": "wait", "hold": 0.6})
+        return ops
+
+    return None
+
+
 def note(kind: str, move: str, settled: bool) -> None:
     """She tried `move` for `kind`, and it did or did not ease. Never raises."""
     kind, move = str(kind or "").strip(), str(move or "").strip()

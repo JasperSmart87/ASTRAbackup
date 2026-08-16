@@ -150,6 +150,18 @@ export class ActionQueue {
       return;
     }
 
+    if (op === "step" || op === "reach" || op === "look") {
+      /* Motor ops live for their hold. The step NEEDS this: while it is
+       * `current` the driver's stationary-pose parking stands down, so
+       * finishing it on the first tick re-parked her before one stride --
+       * a commanded 0.35 m step measured 0.000 m. Reach and look ride the
+       * same clock so a queued sequence paces like a body, not a script. */
+      this._holdLeft -= dt;
+      if (this._holdLeft <= 0) this._finish();
+      if (performance.now() - this._startedAt > 12000) this._finish();
+      return;
+    }
+
     // Unknown op — drop
     this._finish();
   }
@@ -189,6 +201,25 @@ export class ActionQueue {
     }
     if (op === "goTo") {
       if (api.goTo) api.goTo(item.x || 0, item.z || 0);
+      return;
+    }
+    if (op === "step") {
+      /* One deliberate step, resolved against her live position and facing --
+       * the server cannot know either, so it sends a direction and the body
+       * answers it here. dx/dz are in HER frame: +z ahead, +x her right. */
+      const loco = api.loco;
+      if (loco && api.goTo) {
+        const d = item.d || 0.35;
+        const yaw = loco.yaw || 0;
+        const fx = Math.sin(yaw), fz = Math.cos(yaw);
+        const rx = fz, rz = -fx;
+        api.goTo(loco.pos.x + (item.dz || 0) * d * fx + (item.dx || 0) * d * rx,
+                 loco.pos.z + (item.dz || 0) * d * fz + (item.dx || 0) * d * rz);
+      }
+      return;
+    }
+    if (op === "look") {
+      if (item.me && api.lookAtViewer) api.lookAtViewer(2.5);
       return;
     }
     if (op === "reach") {

@@ -2499,7 +2499,17 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 if _now_c <= max_temp_celsius:
                     log.info(f"[THERMAL] cooled to {round(_now_c, 1)}C after "
                              f"{_waited:.0f}s; resuming.")
+                    try:
+                        import thermal as _th_r  # noqa: PLC0415
+                        _th_r.note_rest(current_temp_c, _waited, True)
+                    except Exception:  # noqa: BLE001
+                        pass
                     return
+            try:
+                import thermal as _th_r2  # noqa: PLC0415
+                _th_r2.note_rest(current_temp_c, _waited, False)
+            except Exception:  # noqa: BLE001
+                pass
             log.warning(
                 f"[THERMAL] still {round(_now_c, 1)}C after {_waited:.0f}s of "
                 f"resting -- the machine is not shedding heat faster than she "

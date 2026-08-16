@@ -632,6 +632,14 @@ export class VrmDriver {
         }
         // The continuous half: posture, work and head motion, which no event
         // can carry because they are conditions rather than occurrences.
+        /* Heat back the other way, before drive() reads it. Everything else
+         * flows proprioception -> nervous system; the real core temperature
+         * arrives at the nervous system from the server, and her skeleton
+         * needs it to charge the same hold more when she is hot. */
+        try {
+          this.proprio.heatDebt = (typeof this.ns.heatDebt === "number")
+            ? this.ns.heatDebt : 0;
+        } catch (_e) { /* an older nervous system simply has no heat */ }
         this.ns.setProprioception(this.proprio.drive());
         /* The DROP, not the level.
          *

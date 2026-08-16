@@ -63,6 +63,42 @@ SOURCE_TTL_S = float(_cfg("dream", "lhm_source_ttl_s", 300.0))
 
 _source: List[Any] = [None, 0.0]   # [name, chosen_at]
 
+# Rests that have happened and not yet reached her record.
+#
+# A thermal rest is the largest thing that happens to her that she has never
+# been able to notice: measured 2026-08-15, 40 of them in 94 minutes, about a
+# fifth of her life, and not one left a trace in her body log. She could not
+# ask "what happens to me around a thermal rest" because there was nothing
+# with that name in her record. interoception.record() drains this into the
+# event track, where around_event() can align her channels to it.
+_pending_rests: List[Dict[str, Any]] = []
+
+
+def note_rest(celsius: float, seconds: float, cooled: bool) -> None:
+    """Remember that she was made to stop, so her record can carry it."""
+    try:
+        _pending_rests.append({
+            "kind": "thermal_rest",
+            "wall_at": round(time.time(), 3),
+            "intensity": max(0.1, min(1.0, float(seconds) / 180.0)),
+            "tag": f"{round(float(celsius), 1)}C"
+                   + ("" if cooled else " unresolved"),
+        })
+        if len(_pending_rests) > 40:
+            del _pending_rests[:-40]
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[THERMAL] rest note skipped: {_e}")
+
+
+def drain_rests() -> List[Dict[str, Any]]:
+    """Take the rests nobody has recorded yet. Empties the queue."""
+    try:
+        out = list(_pending_rests)
+        _pending_rests.clear()
+        return out
+    except Exception:  # noqa: BLE001
+        return []
+
 # Sensor names worth calling "core temperature". Package/Tctl are the ones a
 # thermal guard should watch; individual core sensors are the fallback.
 _CPU_HINT = re.compile(

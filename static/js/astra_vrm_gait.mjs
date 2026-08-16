@@ -558,6 +558,7 @@ function applyVrmGait(vrm, state, profile, opts) {
   state.lookPitch += (Math.sin(state.breath * 0.16) * 0.035 - 0.015 - state.lookPitch) * dt * 1.2;
   const plan = sampleFootstepGait(state.footsteps, {
     phase: state.phase,
+    dt,
     root: opts.root,
     yaw: opts.yaw,
     floorY,
@@ -840,21 +841,37 @@ function applyVrmGait(vrm, state, profile, opts) {
     const rUp = raw(vrm, "rightUpperLeg");
     const rLo = raw(vrm, "rightLowerLeg");
     const rFt = raw(vrm, "rightFoot");
+    /* THE IK WEIGHT MUST NEVER DIP AT A SEAM. stanceWeight reaches zero at
+     * the phase wrap exactly where swingWeight starts from zero, so at every
+     * heel strike the max() below collapsed to the 0.55*wi floor for a few
+     * frames -- ~0.27 during starts and turns. The leg was handed back to the
+     * FK pose at the one moment the plan is most certain (the foot is AT the
+     * plant), then re-grabbed: measured as 19-38 degree single-frame thigh
+     * snaps, feet jumping 9-21 m/s, twice per stride per leg, worst at mid
+     * walk-blend where FK and plan disagree most. Slew-limiting the plan
+     * TARGETS did not touch these -- the discontinuity was in the WEIGHT.
+     *
+     * Fix: per-leg weight rises instantly (a grab must not lag a heel strike)
+     * but falls through a ~120 ms low-pass, so a seam dip never reaches the
+     * bone while a genuine walk-end release still fades smoothly. */
+    const relax = Math.min(1, dt * 8);
     if (lUp && lLo && lFt) {
       clampFootTarget(lUp, lLo, lFt, plan.leftFoot, 0.93, floorY);
-      const wL = Math.min(
+      const wRawL = Math.min(
         0.98,
         Math.max(plan.stanceL * 0.96, plan.swingL * 0.9, 0.55 * wi)
       );
-      applyFootTargetIK(lUp, lLo, lFt, plan.leftFoot, forward, 1, wL);
+      state._wLs = Math.max(wRawL, (state._wLs ?? wRawL) + (wRawL - (state._wLs ?? wRawL)) * relax);
+      applyFootTargetIK(lUp, lLo, lFt, plan.leftFoot, forward, 1, Math.min(0.98, state._wLs));
     }
     if (rUp && rLo && rFt) {
       clampFootTarget(rUp, rLo, rFt, plan.rightFoot, 0.93, floorY);
-      const wR = Math.min(
+      const wRawR = Math.min(
         0.98,
         Math.max(plan.stanceR * 0.96, plan.swingR * 0.9, 0.55 * wi)
       );
-      applyFootTargetIK(rUp, rLo, rFt, plan.rightFoot, forward, -1, wR);
+      state._wRs = Math.max(wRawR, (state._wRs ?? wRawR) + (wRawR - (state._wRs ?? wRawR)) * relax);
+      applyFootTargetIK(rUp, rLo, rFt, plan.rightFoot, forward, -1, Math.min(0.98, state._wRs));
     }
   }
   state._ik = {

@@ -21,6 +21,9 @@ function createFootstepState() {
   return {
     plantL: new THREE.Vector3(),
     plantR: new THREE.Vector3(),
+    outL: new THREE.Vector3(),
+    outR: new THREE.Vector3(),
+    haveOut: false,
     nextL: new THREE.Vector3(),
     nextR: new THREE.Vector3(),
     stanceL: true,
@@ -152,6 +155,51 @@ function sampleFootstepGait(state, input) {
     rightFoot.copy(state.plantR);
     rightFoot.y = floorY;
   }
+  /* NO TARGET MAY TELEPORT. Two discontinuities lived in this sampler, both
+   * measured on the real walk (40 spikes over 3000 frames, feet moving 6-17
+   * m/s in a single step of the clock):
+   *
+   *   - pullPlant snaps a PLANTED foot's target forward whenever the root
+   *     outruns it past maxDist -- a purely horizontal jump of 0.10-0.21 m,
+   *     which is exactly the "walk"-state population of spikes.
+   *   - turn-state phase irregularity latches stance mid-swing, so the foot
+   *     leaves its lifted lerp position (8-10 cm up, mid-step) and lands ON
+   *     the plant in one frame -- the "turn" population, dVert ~ -0.10 every
+   *     ~30 frames like clockwork.
+   *
+   * Rather than chase each producer, the OUTPUT is rate-limited: the foot may
+   * move at most SLEW_HV m/s horizontally and SLEW_VV vertically, so every
+   * upstream snap becomes a fast glide over 2-4 frames. Real swing feet peak
+   * near 2.8 m/s here, so the caps are far above anything honest. A requested
+   * jump beyond SLEW_TELEPORT is accepted wholesale -- that is the body being
+   * repositioned (pose reset, room teleport), and a foot crawling half a
+   * metre after it would be its own artefact. Runs only in this sampler, so
+   * held poses and the floor guard never see it; the guard still gets the
+   * last word, and it only ever lifts. */
+  const SLEW_HV = 4.5, SLEW_VV = 3.0, SLEW_TELEPORT = 0.5;
+  const dtStep = Math.max(1e-3, Math.min(0.1, input.dt ?? 1 / 60));
+  const slewFoot = (foot, prev) => {
+    const dx = foot.x - prev.x, dy = foot.y - prev.y, dz = foot.z - prev.z;
+    const jump = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (jump > SLEW_TELEPORT) return;                 // genuine reposition
+    const h = Math.hypot(dx, dz), hMax = SLEW_HV * dtStep;
+    if (h > hMax) {
+      const k = hMax / h;
+      foot.x = prev.x + dx * k;
+      foot.z = prev.z + dz * k;
+    }
+    const vMax = SLEW_VV * dtStep;
+    if (dy > vMax) foot.y = prev.y + vMax;
+    else if (dy < -vMax) foot.y = prev.y - vMax;
+  };
+  if (state.haveOut) {
+    slewFoot(leftFoot, state.outL);
+    slewFoot(rightFoot, state.outR);
+  }
+  state.outL.copy(leftFoot);
+  state.outR.copy(rightFoot);
+  state.haveOut = true;
+
   const heelL = pulse(u, 0, 0.07) + pulse(u, 1, 0.07);
   const heelR = pulse(u, 0.5, 0.07);
   const absorb = (heelL + heelR) * 0.012 * walk;

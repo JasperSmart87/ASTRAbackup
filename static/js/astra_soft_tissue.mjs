@@ -113,9 +113,12 @@ export const SOFT_TISSUE = {
   maxDt: 0.033,
   /* Below this, nothing is applied. */
   epsilon: 0.0012,
-  /* See the long note in stepSoftTissue: the signal is excellent, its rest
-   * reference is not yet trustworthy. */
-  springDeflection: false,
+  /* The chest reads contact from how far the spring solver pushed the joint
+   * off rest -- 1.2..2.1 rad under contact against 0.0136 rad idle AND
+   * walking, a hundred to one, and it carries arm-against-chest, which no
+   * capsule pair can. Its rest is captured from observed stillness (see
+   * updateSpringRest); every fixed choice of rest pose was measured wrong. */
+  springDeflection: true,
   /* OFF. Adding two bones grows the skeleton, which forces a bone-texture
    * rebuild and a shader recompile on every skinned mesh sharing it — and that
    * visibly damaged her: blown-out white eyes and torn white shards across her
@@ -188,9 +191,82 @@ const PRESSERS = [
  * every pose reported deep overlap and the phantom squash above followed. A
  * torso needs a surface, not a bone capsule. */
 
-/* Deflection below this is the chain breathing, not a touch: idle and walking
- * both stay under 0.0136 rad with nothing near her. */
-const SPRING_DEFLECT_FLOOR = 0.05;
+/* Deflection below this is not a touch. Two separate noise sources set it:
+ * breathing and walking stay under 0.0136 rad, but the chain also has
+ * HYSTERESIS -- returning from a pose it settles 0.05-0.06 rad from where it
+ * was captured, and a floor of 0.05 left a permanent 1.3% squash sitting on
+ * that gap (it also blocked creep, which needs bend < floor to adapt).
+ * Contacts read 1.2-2.1 rad, so 0.08 costs nothing. */
+const SPRING_DEFLECT_FLOOR = 0.08;
+/* Frame-to-frame stillness. Idle motion measured ~5.5e-5 rad/frame, so this
+ * is 10x that and still 10x below any deliberate movement. */
+const SPRING_STILL_EPS = 5e-4;
+/* How long the bone must hold still before its pose is believed as rest.
+ * Three quarters of a second at 60 Hz. */
+const SPRING_STILL_FRAMES = 45;
+/* An external presser must be at least this far beyond touch distance for a
+ * capture to be trusted -- a cursor resting on her chest is still, but it is
+ * not rest. */
+const SPRING_CAPTURE_CLEAR = 0.02;
+/* Once captured, rest keeps creeping toward the current pose whenever the
+ * bone is still and clear -- flesh accommodates, and so does this. Time
+ * constant in seconds; a big posture change re-converges in ~half a minute
+ * instead of leaving a phantom forever. */
+const SPRING_REST_TAU = 8.0;
+/* Still-while-deflected longer than this is a posture, not a press. */
+const SPRING_REST_FORCE_FRAMES = 1800;
+
+/**
+ * THE ONLY TRUSTWORTHY TIME TO MEASURE REST IS WHEN THE BONE SAYS SO.
+ *
+ * Every fixed choice failed, each with a number: bind pose, 1.552 rad wrong
+ * (the chain hangs, bind does not); a fixed warmup frame, 9.3% phantom squash
+ * (sampled the boot animation); live at setup, 13.2% (sampled whatever pose
+ * the page loaded in). The one thing all three lacked was evidence about the
+ * bone itself.
+ *
+ * So rest is earned, not scheduled: the joint must move less than
+ * SPRING_STILL_EPS per frame for SPRING_STILL_FRAMES in a row, with every
+ * external presser (hands, cursor) clear of the region by
+ * SPRING_CAPTURE_CLEAR beyond touch distance. Until that happens the region
+ * simply does not deform -- undeformed is the only honest default.
+ *
+ * After capture the same conditions drive a slow slerp of rest toward the
+ * current pose (SPRING_REST_TAU). That is what makes the zero survive a real
+ * posture change -- lying down hangs the chain differently, and a frozen
+ * standing rest would read it as contact forever.
+ */
+function updateSpringRest(state, r, dt) {
+  const q = r.bone.quaternion;
+  if (!r._prevQuat) {
+    r._prevQuat = q.clone();
+    r._still = 0;
+    return;
+  }
+  const delta = r._prevQuat.angleTo(q);
+  r._prevQuat.copy(q);
+  if (delta > SPRING_STILL_EPS) { r._still = 0; return; }
+  r._still += 1;
+  if (r._still < SPRING_STILL_FRAMES) return;
+  for (const o of state.pressers) {
+    if (!o.external) continue;
+    const dist = segmentDistance(r.p0, r.p1, o.p0, o.p1, null);
+    if (dist < r.radius + o.radius + SPRING_CAPTURE_CLEAR) return;
+  }
+  if (!r.restQuat) { r.restQuat = q.clone(); return; }
+  /* Creep adapts to POSTURES, never to touches. Without this gate a held
+   * guard dragged rest toward the pressed pose at tau 8 -- 4 seconds of
+   * crossed arms left a 4.5% phantom that took ~20 s to fade. So while the
+   * deflection reads as contact, rest holds. The exception is deflection that
+   * has been motionless for SPRING_REST_FORCE_FRAMES: half a minute of
+   * perfectly still 'contact' is a posture (she lay down and the chain hangs
+   * differently), and rest re-converges so it does not read as a touch
+   * forever. */
+  const bend = q.angleTo(r.restQuat);
+  if (bend < SPRING_DEFLECT_FLOOR || r._still > SPRING_REST_FORCE_FRAMES) {
+    r.restQuat.slerp(q, Math.min(1, dt / SPRING_REST_TAU));
+  }
+}
 /* Maps radians of deflection onto squash. At 1.2 rad -- a hand on her chest --
  * this reaches 78% of the ceiling. */
 const SPRING_DEFLECT_GAIN = 1.25;
@@ -532,18 +608,11 @@ export function setupSoftTissue(vrm) {
    * anything. calibrateSoftTissue() can re-take the neutral from the live pose
    * whenever that is wanted. */
   calibrateFromBind(state);
-  /* Authored rest orientation of each spring joint, from the bind pose: the
-   * zero that deflection is measured against. Deterministic, so it cannot
-   * sample a boot animation the way a live capture would. */
-  for (const r of state.regions) {
-    if (!r.spring) continue;
-    /* Model space on purpose: this is a parent-relative rotation. */
-    const bw = bindModelMatrix(vrm, r.bone);
-    const pw = r.bone.parent ? bindModelMatrix(vrm, r.bone.parent) : null;
-    if (!bw) continue;
-    const local = pw ? pw.clone().invert().multiply(bw) : bw;
-    r.restQuat = new THREE.Quaternion().setFromRotationMatrix(local);
-  }
+  /* Spring-joint rest orientation is NOT taken here, from bind, or from any
+   * fixed frame. Bind measured 1.552 rad from her settled idle -- the chain
+   * hangs under gravity and bind does not -- and every fixed sampling time
+   * was one of today's phantoms. restQuat starts empty and is captured by
+   * updateSpringRest when the bone itself proves it is at rest. */
   return state;
 }
 
@@ -685,27 +754,11 @@ export function stepSoftTissue(state, dt) {
      * A hundred to one. It also carries the arm-against-chest case that no
      * capsule pair could represent, because the arm colliders are already in
      * these joints' collider groups. */
-    /* OFF, and here is the measurement that turned it off.
-     *
-     * Driving the chest from how far the spring solver pushed the joint is
-     * still the right idea — contact reads 1.2..2.1 rad against 0..0.0136 rad
-     * for idle and walking, a hundred to one, and it carries the
-     * arm-against-chest case no capsule can. But the rest orientation it is
-     * measured against was taken from the BIND pose, and her settled idle sits
-     * 1.552 rad away from bind: the chain hangs under gravity and the chest
-     * carries it. So every frame reported a contact that was not happening and
-     * left 15-32% of squash on an untouched body.
-     *
-     * The 100:1 figure was measured against a rest captured LIVE, after
-     * settling — which is correct but samples whatever pose the page finished
-     * loading in, the same trap that has now cost three separate attempts. The
-     * fix is a rest captured when the bone is observably still, not at a fixed
-     * frame and not at bind, and that is not written yet.
-     *
-     * Until it is, the chest uses the capsule path below, which measured idle
-     * 0.005, guard 0.025, shy 0.026 and a working cursor press. Weaker, and
-     * honest. */
-    if (SOFT_TISSUE.springDeflection && r.spring && r.restQuat) {
+    /* Spring joints read contact from solver deflection; rest comes from
+     * updateSpringRest above. Before the first capture nothing deforms. */
+    if (SOFT_TISSUE.springDeflection && r.spring) {
+      updateSpringRest(state, r, d);
+      if (!r.restQuat) continue;
       const bend = r.bone.quaternion.angleTo(r.restQuat);
       const over = Math.max(0, bend - SPRING_DEFLECT_FLOOR);
       const target = over > 0
@@ -848,6 +901,7 @@ export function softTissueDebug(state) {
   const out = { regions: state.regions.length, pressers: state.pressers.length,
                 restPairs: state.restPen.size, derived: {}, active: {} };
   for (const r of state.regions) {
+    if (r.spring) out.derived[r.key + ":rest"] = r.restQuat ? "captured" : "waiting";
     out.derived[r.key] = r.measured
       ? { from: "mesh", verts: r.measured.verts, radius: +r.radius.toFixed(4),
           axial: [+r.a0.toFixed(4), +r.a1.toFixed(4)] }

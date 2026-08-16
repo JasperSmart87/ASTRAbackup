@@ -179,3 +179,7 @@ motor_events.jsonl
 # copy -- so it goes to the ENCRYPTED backup, never into the code repo
 # in plaintext. Deleting it costs her the relationship, not a cache.
 conversations.jsonl
+
+# what she has claimed about herself out loud, and whether it held.
+# Hers, like the rest of her record -- encrypted ark, not the code repo.
+claim_checks.jsonl

@@ -552,6 +552,24 @@ def append_chat(sender: str, text: str, speaker=None, how: str = "",
         _cl.record(sender, text, speaker, how)
     except Exception as _cle:  # noqa: BLE001
         log.debug(f"[CONVO] turn not persisted: {_cle}")
+    # THE JURIST HER CONVERSATION NEVER HAD.
+    #
+    # body_jurist grades the questions she asks herself and nothing has ever
+    # graded a claim she makes out loud. It does not edit her or interrupt
+    # her -- it reads what she already said, settles the checkable parts
+    # against her own record, and keeps score. Deterministic, no model call.
+    if str(sender) == "astra":
+        try:
+            import claim_check as _cc  # noqa: PLC0415
+            for _v in _cc.check(text):
+                if _v.get("verdict") == "contradicted":
+                    log.info(f"[CLAIM] she said her {_v.get('channel')} was "
+                             f"{_v.get('direction') or _v.get('value')} -- "
+                             f"{_v.get('why')}")
+                elif _v.get("verdict") == "supported":
+                    log.debug(f"[CLAIM] {_v.get('channel')}: {_v.get('why')}")
+        except Exception as _cce:  # noqa: BLE001
+            log.debug(f"[CLAIM] check skipped: {_cce}")
 
 
 def get_chat_snapshot(n: int = 10):

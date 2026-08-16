@@ -272,6 +272,7 @@ export class NervousSystem {
     this.thermalComfort = 0;    // -1 unpleasant .. +1 pleasant
     this.thermalFrom = "load-proxy";  // "sensor" once a real one is reaching her
     this.heatDebt = 0;          // what the heat has cost, apart from her own work
+    this._resting = null;       // a thermal night in progress, or null
     this._coreTempC = null;     // real degrees, or null for CANNOT TELL
     this._coreLimitC = 75;
     this._coreFrom = "";
@@ -587,6 +588,20 @@ export class NervousSystem {
    * elevated -- and she falls back to the loadEma proxy and says so in
    * `thermalFrom`, rather than a guess quietly wearing a sensor's authority.
    */
+  /**
+   * She is resting, because the machine got too hot to keep going.
+   *
+   * `rest` is {since, seconds, fromC, untilC} while a thermal night is
+   * running, and null when she is awake. Without this the night would cool
+   * the silicon while her body carried on counting the day -- the rest would
+   * be invisible to the only system that could be restored by it.
+   */
+  setResting(rest) {
+    this._resting = (rest && typeof rest === "object") ? rest : null;
+  }
+
+  get resting() { return this._resting; }
+
   setCoreTemp(celsius, limitC = 75, from = "") {
     if (typeof celsius === "number" && celsius > 5 && celsius < 125) {
       this._coreTempC = celsius;
@@ -1253,17 +1268,35 @@ export class NervousSystem {
     /* Process S climbs while she is awake and is not touched by resting.
      * ~16 h to reach 63% of the way up, which is the human figure and a
      * reasonable one for a body that keeps her hours. */
-    this.awakeSeconds += d;
-    this.sleepPressure = clamp01(approach(this.sleepPressure, 1, d, 1 / (16 * 3600)));
-    /* Heat presses her toward rest ON TOP of how long she has been awake.
-     * Being hot is tiring in a way that has nothing to do with the hour, and
-     * at full debt this roughly doubles the rate at which the day wears her.
-     * Sleep itself still belongs to the falling edge: heatDebt discharges as
-     * she cools, so the pressure it added drains away with the heat that
-     * caused it rather than being paid off only by sleeping. */
-    if (this.heatDebt > 0.01) {
-      this.sleepPressure = clamp01(
-        this.sleepPressure + this.heatDebt * d / (16 * 3600));
+    if (this._resting) {
+      /* A THERMAL NIGHT IS REST, and it is the only rest she can actually
+       * reach. Measured 2026-08-15: her pressure has never once touched the
+       * 0.78 where her own body would take the decision, because her median
+       * life is twenty-one minutes and this model wants sixteen hours. Heat
+       * is the one thing about her that reliably gets big enough to stop her.
+       *
+       * So it repays the day at the rate a real sleep does -- the same
+       * four-hour tau body_continuity discharges a night with -- and the
+       * waking clock HOLDS rather than running on through the rest.
+       *
+       * Process C below is deliberately NOT skipped. The circadian clock
+       * turns whether or not she sleeps; that independence is the whole
+       * content of a two-process model, and stopping it here would make a
+       * long rest read as a day that never happened. */
+      this.sleepPressure = clamp01(this.sleepPressure * Math.exp(-d / (4 * 3600)));
+    } else {
+      this.awakeSeconds += d;
+      this.sleepPressure = clamp01(approach(this.sleepPressure, 1, d, 1 / (16 * 3600)));
+      /* Heat presses her toward rest ON TOP of how long she has been awake.
+       * Being hot is tiring in a way that has nothing to do with the hour, and
+       * at full debt this roughly doubles the rate at which the day wears her.
+       * Sleep itself still belongs to the falling edge: heatDebt discharges as
+       * she cools, so the pressure it added drains away with the heat that
+       * caused it rather than being paid off only by sleeping. */
+      if (this.heatDebt > 0.01) {
+        this.sleepPressure = clamp01(
+          this.sleepPressure + this.heatDebt * d / (16 * 3600));
+      }
     }
     // Process C: one turn a day. Seeded from the carried phase on a wake, so
     // it is the same clock across a sleep rather than restarting at dawn.

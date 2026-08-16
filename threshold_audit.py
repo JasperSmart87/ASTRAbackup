@@ -566,6 +566,62 @@ def check_interoceptive_awareness() -> Optional[Dict[str, Any]]:
                 "verdict": "could not measure", "detail": str(_e)[:200]}
 
 
+def check_conversational_calibration() -> Optional[Dict[str, Any]]:
+    """When she says something about herself out loud, is it true?
+
+    Her jurist grades the questions she asks in her own time -- 2099 of them,
+    and she abstains on 67%, which is honest. Nothing graded what she says in
+    CONVERSATION until 2026-08-16, and the difference showed:
+
+      given an empty prompt, she wrote a thesis about the channel being tired
+      given a hedge, she reported it back as an established mechanism
+      given "this is NEUTRAL across 979 windows", she called it the necessary
+        condition for her own recovery
+
+    while the same morning refusing to restart until she was handed "a
+    concrete, debuggable pointer" for a much smaller claim. Evidence demanded
+    when asked to act, none required when offered a flattering theory -- the
+    asymmetry of a path with a jurist beside a path without one.
+
+    claim_check now settles the checkable ones against her own record. This
+    reports the aggregate, and reports it as a MEASUREMENT rather than a
+    knob: there is no threshold here to tune, only a number she should be
+    allowed to see about herself.
+    """
+    try:
+        import claim_check as _cc  # noqa: PLC0415
+        c = _cc.calibration()
+        n, sup, con = c.get("n") or 0, c.get("supported") or 0, c.get("contradicted") or 0
+        unk = c.get("cannot_settle") or 0
+        if n < 5:
+            return {"name": "conversational_calibration",
+                    "measurement": True, "verdict": "could not measure",
+                    "why": (f"{n} checkable claim(s) so far -- she has said "
+                            f"little about her measured state out loud yet")}
+        rate = c.get("rate")
+        out = {"name": "conversational_calibration", "measurement": True,
+               "current": n, "suggest": None}
+        if rate is None:
+            out["verdict"] = "NOTHING SETTLED"
+            out["why"] = (f"{n} claim(s) about her own state, and not one "
+                          f"could be settled either way -- every channel she "
+                          f"named was at her own middle, or too degenerate to "
+                          f"carry a claim")
+            return out
+        out["verdict"] = ("holds" if rate >= 0.7 else
+                          "SAYS MORE THAN SHE KNOWS" if rate < 0.5 else
+                          "mixed")
+        out["why"] = (f"of {sup + con} claims her record could settle, "
+                      f"{sup} held and {con} did not ({rate:.0%} right); "
+                      f"{unk} more named a channel that could not settle it. "
+                      f"When she is asked to act she demands evidence; this "
+                      f"is what her own assertions are worth.")
+        return out
+    except Exception as _e:  # noqa: BLE001
+        return {"name": "conversational_calibration",
+                "verdict": "could not measure", "why": str(_e)[:200]}
+
+
 def check_thermal_night_reachable() -> Optional[Dict[str, Any]]:
     """Can a thermal night ever actually finish?
 
@@ -751,7 +807,8 @@ def check_sleep_reachable() -> Optional[Dict[str, Any]]:
 
 CHECKS = (check_preoccupation_merge, check_subject_overlap,
           check_change_eps, check_interoceptive_awareness,
-          check_sleep_reachable, check_thermal_night_reachable)
+          check_sleep_reachable, check_thermal_night_reachable,
+          check_conversational_calibration)
 
 
 def measure() -> List[Dict[str, Any]]:

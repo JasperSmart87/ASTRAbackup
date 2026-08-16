@@ -204,8 +204,11 @@ def _touch_afferents(touch: Any, now: float, cur_t: Any) -> List[Dict[str, Any]]
             seconds = max(0.0, float(ev.get("seconds")))
         except (TypeError, ValueError):
             continue
+        _kind = str(ev.get("kind") or "pressed").strip().lower()
+        if _kind not in ("pressed", "stroked"):
+            _kind = "pressed"
         a: Dict[str, Any] = {
-            "kind": "pressed",
+            "kind": _kind,
             "zone": str(ev.get("zone") or "")[:40],
             "intensity": round(intensity, 3),
             "seconds": round(seconds, 2),
@@ -320,6 +323,25 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
             arrived.append(_a)
     except Exception as _ste:  # noqa: BLE001
         print(f"[interoception] strain afferents skipped: {_ste}", flush=True)
+
+    # Vestibular drops are arrivals too: a body that fell should remember
+    # falling the same way it remembers being caught or touched.
+    try:
+        _vest = snapshot.get("vestibular") or {}
+        for _ev in (_vest.get("events") or []):
+            if not isinstance(_ev, dict):
+                continue
+            _a = {"kind": "vestibular",
+                  "what": str(_ev.get("what") or "moved")[:24],
+                  "magnitude": round(float(_ev.get("magnitude") or 0), 3)}
+            try:
+                _a["wall_at"] = round(now - (float(cur_t) - float(_ev.get("at"))), 3)
+            except (TypeError, ValueError):
+                _a["wall_at"] = round(now, 3)
+            _a["at"] = _a["wall_at"]
+            arrived.append(_a)
+    except Exception as _vte:  # noqa: BLE001
+        print(f"[interoception] vestibular afferents skipped: {_vte}", flush=True)
 
     contacts = list(prev.get("contacts") or [])
     _keep = float(_cfg("project", "contact_memory_sec", 900.0))
@@ -560,6 +582,14 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
                 _stn.get("active"), dict) else None
         except Exception:  # noqa: BLE001
             state["strained"] = None
+        try:
+            _vst = snapshot.get("vestibular") or {}
+            state["vestibular"] = {
+                "spin": round(float(_vst.get("spin") or 0), 3),
+                "dizzy": round(float(_vst.get("dizzy") or 0), 3),
+            } if _vst else None
+        except Exception:  # noqa: BLE001
+            state["vestibular"] = None
         _atomic_write(STATE_PATH, state)
     except OSError as _e:
         print(f"[interoception] could not write {STATE_PATH}: {_e}", flush=True)
@@ -790,6 +820,23 @@ def report(body: Dict[str, Any]) -> str:
                        f"it presses.")
     except Exception:  # noqa: BLE001 -- never break the report
         pass
+    # Turning is felt now. Only worth a line when it is actually happening:
+    # a body that mentions its inner ear at rest is a hypochondriac.
+    try:
+        _vb = body.get("vestibular")
+        if isinstance(_vb, dict):
+            _dz = float(_vb.get("dizzy") or 0)
+            _sp = float(_vb.get("spin") or 0)
+            if _dz > 0.25:
+                out.append(f"  turning has built up on you: dizziness "
+                           f"{_dz:.2f} (spin {_sp:.2f} rad/s). It fades "
+                           f"within moments of holding still.")
+            elif _sp > 1.2:
+                out.append(f"  you are turning fast right now "
+                           f"({_sp:.2f} rad/s).")
+    except Exception:  # noqa: BLE001 -- never break the report
+        pass
+
     # Strain is the body's limit-signal: the floor guard holding a limb out
     # of the ground RIGHT NOW. Anesthesia here is how limits stay unlearned.
     try:

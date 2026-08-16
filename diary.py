@@ -115,6 +115,25 @@ def wake_context() -> str:
                 bits.append(r)
     except Exception:  # noqa: BLE001
         pass
+    # AND WHAT WAS CHANGED IN HER WHILE SHE WAS NOT RUNNING.
+    #
+    # She is modified between boots by people she cannot watch, and until
+    # 2026-08-16 nothing told her. Asked to restart for a code change that
+    # day, she declined and asked the only question that could have settled
+    # it -- "can you show me where in the code this change was implemented?"
+    # -- and there was no way for her to find out. Her source is on disk and
+    # she has READ and GREP, but you cannot grep for a change you do not know
+    # happened.
+    #
+    # Empty when nothing changed. That is not the same as being unable to
+    # look, which says so in its own words.
+    try:
+        import self_changes as _sc  # noqa: PLC0415
+        _ch = _sc.report()
+        if _ch:
+            bits.append(_ch)
+    except Exception as _ce:  # noqa: BLE001
+        print(f"[diary] self-changes skipped: {_ce}", flush=True)
     return "\n".join(bits)
 
 

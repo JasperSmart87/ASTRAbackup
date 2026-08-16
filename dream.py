@@ -995,8 +995,16 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                      f"of her, and this time it is measured.")
         else:
             log.info(f"[MOVE] her body said {want!r} -- so she does it: {move}")
-        time.sleep(max(0.5, float(getattr(getattr(CONFIG, "project", None),
-                                          "move_settle_sec", 6.0) or 6.0)))
+        # How long she is given before her body is read again. The settle
+        # appetite gets its own, much longer window: rest, sit, listen and
+        # being left alone are durations, not acts, and six seconds of any of
+        # them measures nothing. See config.settle_hold_sec.
+        _hold = float(getattr(getattr(CONFIG, "project", None),
+                              "move_settle_sec", 6.0) or 6.0)
+        if kind == "settle":
+            _hold = float(getattr(getattr(CONFIG, "project", None),
+                                  "settle_hold_sec", 90.0) or 90.0)
+        time.sleep(max(0.5, _hold))
         try:
             after = dict(_io_m.read() or {})
         except Exception as _ae:  # noqa: BLE001
@@ -1080,7 +1088,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             outcome = f"the urge is still there, unchanged, after {_did}"
         else:
             outcome = f"the urge changed: {_before_u!r} -> {_after_u!r}"
-        line = (f"I wanted {want}. I was left alone. Then: {outcome}."
+        line = (f"I wanted {want}. I was left alone for {_hold:.0f}s. "
+                f"Then: {outcome}."
                 if move == "left alone"
                 else f"I wanted {want}. I did {move}. Then: {outcome}.")
         log.info(f"[MOVE] {line}")

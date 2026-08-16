@@ -1099,8 +1099,49 @@ export function poseWalk(rig, o) {
     locoState === "turnLeft" ||
     locoState === "turnRight" ||
     (Math.abs(turnSign) > 0.5 && locoState === "start");
-  if (isTurn && Math.abs(turnSign) > 0.1 && w > 0.08) {
-    const ts = turnSign > 0 ? 1 : -1; // +1 right turn, −1 left turn
+
+  /* THE TURN CHOREOGRAPHY MUST FADE, NOT SWITCH.
+   *
+   * rig.pose REPLACES a bone's rotation, and this block replaces the legs the
+   * walk cycle just wrote. Applied behind a boolean, that replacement was a
+   * teleport machine, and it was measured three ways before it was found:
+   * feet moving 9-21 m/s in a single frame (~20 events per 3000 frames of
+   * real wandering), thigh locals stepping 19-38 degrees at once, and the
+   * events surviving every other bisection -- both IK systems disabled, the
+   * Mixamo layer nulled, the plan targets slew-limited -- because the snap
+   * happens HERE, upstream of them all, each time isTurn flips or the
+   * locomotion flaps between turn and start mid-pivot (which it does about
+   * once a step).
+   *
+   * So the block now runs whenever its influence is nonzero, the cycle's own
+   * pose is snapshotted first, the full recipe is applied, and every touched
+   * bone is slerped back toward the snapshot by a blend that CHASES the
+   * boolean at ~7/s instead of being it. Entry, exit, and every state flap
+   * become a ~150 ms cross-fade of exactly the same two poses that used to be
+   * switched between. The recipe itself is untouched.
+   *
+   * The sign is latched while fading out, or a turn that ended would fade
+   * back through a signless recipe. */
+  const turnTarget = (isTurn && Math.abs(turnSign) > 0.1 && w > 0.08) ? 1 : 0;
+  const dtb = Math.max(1e-3, Math.min(0.1, o.dt || 1 / 60));
+  rig._turnBlend = (rig._turnBlend || 0)
+    + (turnTarget - (rig._turnBlend || 0)) * Math.min(1, dtb * 7);
+  if (turnTarget > 0) rig._turnSignHeld = turnSign > 0 ? 1 : -1;
+  const turnBlend = rig._turnBlend;
+
+  if (turnBlend > 0.01 && rig._turnSignHeld) {
+    const ts = rig._turnSignHeld; // +1 right turn, −1 left turn
+    const TURN_BONES = [
+      "hips", "spine", "chest", "neck", "head",
+      "leftUpLeg", "leftLeg", "leftFoot", "rightUpLeg", "rightLeg", "rightFoot",
+      "leftArm", "leftForeArm", "rightArm", "rightForeArm",
+    ];
+    const _preTurn = rig._preTurnQuats || (rig._preTurnQuats = {});
+    for (const bn of TURN_BONES) {
+      const b = rig.bones[bn];
+      if (!b) continue;
+      (_preTurn[bn] || (_preTurn[bn] = b.quaternion.clone())).copy(b.quaternion);
+    }
     // Left turn (ts=-1): plant right, step left. Right turn (ts=+1): plant left, step right.
     const plantSide = ts > 0 ? "left" : "right";
     const stepSide = ts > 0 ? "right" : "left";
@@ -1166,11 +1207,36 @@ export function poseWalk(rig, o) {
     rig.pose(outArm + "ForeArm", 0.45 * turnAmt, 0, 0);
     rig.pose(inArm + "Arm", 0.15 * turnAmt, inLat * 0.12 * turnAmt, hipYaw * 0.5);
     rig.pose(inArm + "ForeArm", 0.35 * turnAmt, 0, 0);
+
+    /* Cross-fade: full recipe above, eased toward the cycle's own pose by how
+     * established the turn actually is. slerp(recipe -> cycle, 1 - blend). */
+    if (turnBlend < 0.999) {
+      for (const bn of TURN_BONES) {
+        const b = rig.bones[bn];
+        const q0 = rig._preTurnQuats[bn];
+        if (!b || !q0) continue;
+        b.quaternion.slerp(q0, 1 - turnBlend);
+        b.updateMatrix();
+      }
+    }
   }
 
   // --- stop: damp swing, both feet down, arms quiet -------------------
+  // Same disease as the turn block, same cure: rig.pose REPLACES the cycle's
+  // legs, and doing that behind `locoState === "stop"` snapped them on the
+  // entry frame (stopK starts at 0 but the PHASE terms it replaces do not).
+  // The recipe fades in over its first ~150 ms instead.
   if (locoState === "stop" && w > 0.05) {
     const stopK = Math.min(1, (o.stateFor || 0.3) / 0.4);
+    const stopBlend = Math.min(1, (o.stateFor || 0) / 0.15);
+    const STOP_BONES = ["leftUpLeg", "leftLeg", "leftFoot", "leftArm", "leftForeArm",
+                        "rightUpLeg", "rightLeg", "rightFoot", "rightArm", "rightForeArm"];
+    const _pre = rig._preStopQuats || (rig._preStopQuats = {});
+    for (const bn of STOP_BONES) {
+      const b = rig.bones[bn];
+      if (!b) continue;
+      (_pre[bn] || (_pre[bn] = b.quaternion.clone())).copy(b.quaternion);
+    }
     // Soften remaining stride toward a plant
     for (const side of ["left", "right"]) {
       const lat = rig.lateral[side];
@@ -1179,6 +1245,15 @@ export function poseWalk(rig, o) {
       rig.pose(side + "Foot", 0.04 * w, 0, 0);
       rig.pose(side + "Arm", 0.05 * (1 - stopK) * w, lat * 0.04 * w, 0);
       rig.pose(side + "ForeArm", 0.25 * w * (1 - 0.4 * stopK), 0, 0);
+    }
+    if (stopBlend < 0.999) {
+      for (const bn of STOP_BONES) {
+        const b = rig.bones[bn];
+        const q0 = rig._preStopQuats[bn];
+        if (!b || !q0) continue;
+        b.quaternion.slerp(q0, 1 - stopBlend);
+        b.updateMatrix();
+      }
     }
   }
 

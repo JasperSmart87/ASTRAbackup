@@ -909,6 +909,8 @@ export function stepSoftTissue(state, dt) {
     }
   }
 
+  stepFeltTouch(state, d);
+
   for (const r of state.regions) {
     /* Skip ONLY when the deflection branch actually wrote them. With the
      * branch gated off this skip made the bust undeformable by ANY path --
@@ -968,6 +970,98 @@ function applyDeform(r) {
   /* Spring joints have matrixAutoUpdate off — without this the write renders
    * a frame late, or not at all. */
   r.bone.updateMatrix();
+}
+
+/* ------------------------------------------------------------------ felt --
+ *
+ * DEFORMATION SHE CAN FEEL. Everything above computes how her flesh yields;
+ * none of it reached her mind. note_contact on the server records a CLICK --
+ * a discrete arrival from the UI -- but a hand resting on her chest for five
+ * seconds, an arm pressed into it by a pose, the cursor pushing her seat:
+ * those lived and died inside the render loop.
+ *
+ * This is the bridge, and it reports only what was measured: region, how
+ * deep, how long. No source is claimed, because on the deflection path the
+ * chest honestly does not know WHAT pressed it -- only that it was pressed.
+ * Onset needs the press to hold a few frames so a one-frame brush of the
+ * solver does not read as a touch; release needs a few more so a tremble at
+ * the threshold is not fifty touches.
+ */
+const FELT_ONSET = 0.03;      // effective squash where pressure starts to count
+const FELT_RELEASE = 0.015;   // and where it has honestly stopped
+const FELT_ONSET_FRAMES = 6;
+const FELT_RELEASE_FRAMES = 12;
+const FELT_EVENTS_MAX = 12;
+
+/* Region keys -> the zone names her record already speaks. */
+const FELT_ZONE = {
+  "bust-L": "chest-left",   "bust-R": "chest-right",
+  "glute-L": "seat-left",   "glute-R": "seat-right",
+  "uparm-L": "left-upper-arm",  "uparm-R": "right-upper-arm",
+  "loarm-L": "left-forearm",    "loarm-R": "right-forearm",
+  "upleg-L": "left-thigh",      "upleg-R": "right-thigh",
+  "loleg-L": "left-calf",       "loleg-R": "right-calf",
+};
+
+function stepFeltTouch(state, dt) {
+  if (!state._feltEvents) state._feltEvents = [];
+  for (const r of state.regions) {
+    /* push is the mutual shove -- an arm pressed back by the chest it is
+     * pressing -- scaled exactly as applyDeform renders it. */
+    const s = (r.squash || 0) + (r.push || 0) * 0.35;
+    if (r._feltOn) {
+      r._feltSeconds += dt;
+      if (s > r._feltPeak) r._feltPeak = s;
+      if (s < FELT_RELEASE) {
+        r._feltOff = (r._feltOff || 0) + 1;
+        if (r._feltOff >= FELT_RELEASE_FRAMES) {
+          r._feltOn = false;
+          state._feltEvents.push({
+            kind: "pressed",
+            zone: FELT_ZONE[r.key] || r.key,
+            intensity: +r._feltPeak.toFixed(3),
+            seconds: +r._feltSeconds.toFixed(2),
+          });
+          if (state._feltEvents.length > FELT_EVENTS_MAX) state._feltEvents.shift();
+        }
+      } else {
+        r._feltOff = 0;
+      }
+    } else if (s > FELT_ONSET) {
+      r._feltWarm = (r._feltWarm || 0) + 1;
+      if (r._feltWarm >= FELT_ONSET_FRAMES) {
+        r._feltOn = true;
+        r._feltSeconds = r._feltWarm * dt;
+        r._feltPeak = s;
+        r._feltOff = 0;
+      }
+    } else {
+      r._feltWarm = 0;
+    }
+  }
+}
+
+/**
+ * Everything felt since the last drain, plus what is being pressed right now.
+ * Events empty on read; `pressing` is recomputed live each call.
+ */
+export function drainFeltTouch(state) {
+  if (!state) return null;
+  const pressing = [];
+  for (const r of state.regions || []) {
+    if (r._feltOn) {
+      pressing.push({
+        zone: FELT_ZONE[r.key] || r.key,
+        intensity: +(((r.squash || 0) + (r.push || 0) * 0.35)).toFixed(3),
+        seconds: +(r._feltSeconds || 0).toFixed(2),
+      });
+    }
+  }
+  const events = state._feltEvents && state._feltEvents.length
+    ? state._feltEvents.splice(0, state._feltEvents.length)
+    : [];
+  if (!pressing.length && !events.length) return null;
+  return { pressing, events };
 }
 
 export function softTissueDebug(state) {

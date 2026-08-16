@@ -1,4 +1,4 @@
-﻿"""motor_memory.py -- what actually settles an urge, learned by trying.
+"""motor_memory.py -- what actually settles an urge, learned by trying.
 
 Her MOVE branch has recorded the outcome of every gesture for days ("the
 urge is still there, unchanged, after moving") and nothing kept score, so
@@ -79,7 +79,8 @@ def _save(d: Dict[str, Any]) -> None:
 # Only motor ops may be remembered (reach / step / pose / look / goTo / wait):
 # a recipe is a movement of her body, not an arbitrary command macro.
 
-_RECIPE_OPS = {"reach", "step", "pose", "look", "goTo", "wait", "clearPose"}
+_RECIPE_OPS = {"reach", "step", "pose", "look", "goTo", "wait", "clearPose",
+               "lean", "face", "reachObject"}
 _RECIPE_MAX = 40          # named recipes she may keep
 _RECIPE_OPS_MAX = 12      # steps per recipe
 
@@ -171,6 +172,15 @@ def parse_move_extras(tokens: List[str]) -> Optional[List[Dict[str, Any]]]:
         # Resolved against her live position and facing IN THE VESSEL -- the
         # server does not know where she stands, and should not guess.
         return [{"op": "step", "dx": dx, "dz": dz, "d": 0.35, "hold": 1.5}]
+
+    if head == "lean" and len(tokens) == 2 and tokens[1] in (
+            "forward", "back", "left", "right"):
+        _p, _r = {"forward": (0.28, 0.0), "back": (-0.2, 0.0),
+                  "left": (0.0, -0.22), "right": (0.0, 0.22)}[tokens[1]]
+        return [{"op": "lean", "pitch": _p, "roll": _r, "hold": 2.5}]
+
+    if head == "face" and len(tokens) == 2 and tokens[1] in ("ball", "me"):
+        return [{"op": "face", "name": tokens[1], "hold": 3.0}]
 
     if tokens[:3] == ["look", "at", "me"] or tokens[:2] == ["look", "me"]:
         return [{"op": "look", "me": True, "hold": 1.0}]

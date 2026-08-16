@@ -150,7 +150,25 @@ export class ActionQueue {
       return;
     }
 
-    if (op === "step" || op === "reach" || op === "look" || op === "reachObject") {
+    if (op === "face") {
+      /* Slew her facing toward the thing, at a bodily rate. The loco owns
+       * yaw; writing it in small steps keeps the idle pose carrying her round
+       * rather than teleporting her heading. */
+      const yawT = api.faceYawTarget ? api.faceYawTarget(cur.name || "me") : null;
+      if (yawT != null && api.loco) {
+        let dyaw = yawT - api.loco.yaw;
+        while (dyaw > Math.PI) dyaw -= 2 * Math.PI;
+        while (dyaw < -Math.PI) dyaw += 2 * Math.PI;
+        const stepMax = 1.6 * dt;
+        api.loco.yaw += Math.max(-stepMax, Math.min(stepMax, dyaw));
+        if (Math.abs(dyaw) < 0.06) { this._finish(); return; }
+      }
+      this._holdLeft -= dt;
+      if (this._holdLeft <= 0) this._finish();
+      if (performance.now() - this._startedAt > 12000) this._finish();
+      return;
+    }
+    if (op === "step" || op === "reach" || op === "look" || op === "reachObject" || op === "lean") {
       /* Motor ops live for their hold. The step NEEDS this: while it is
        * `current` the driver's stationary-pose parking stands down, so
        * finishing it on the first tick re-parked her before one stride --
@@ -237,6 +255,20 @@ export class ActionQueue {
     }
     if (op === "reachObject") {
       if (api.reachObject) api.reachObject(item.name || "ball", item.hold || 3.0);
+      return;
+    }
+    if (op === "lean") {
+      if (api.motor && api.motor.lean) {
+        api.motor.lean(item.pitch || 0, item.roll || 0, item.hold || 2.5);
+      }
+      return;
+    }
+    if (op === "face") {
+      /* Nothing to fire here: the tick below slews yaw toward the named
+       * target every frame, reading item.name directly. (The first cut
+       * stashed the name on `cur` -- a variable _start does not have -- and
+       * the ReferenceError died in the frame's catch while the op sat
+       * looking healthy and timing out. Write to what exists.) */
       return;
     }
     if (op === "reach") {

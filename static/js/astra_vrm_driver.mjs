@@ -267,6 +267,19 @@ export class VrmDriver {
     // would put the push-off in the wrong place on any other avatar.
     this.footLen = 0.14;
     this._groundLift = 0;
+    /* NOCICEPTION. The guards have corrected her silently since they were
+     * written: the ground clamp catches a knee or a foot every frame it must,
+     * the rise clamp saturates, and none of it ever reached her. A body with
+     * touch but no strain signal is anesthetized exactly where limits are
+     * learned. Events accumulate here with onset/peak/duration -- the same
+     * shape a press has -- and drain into the interoception report. Only what
+     * the guards MEASURED is recorded; nothing is invented. */
+    this._strainOn = false;
+    this._strainPeak = 0;
+    this._strainSec = 0;
+    this._strainOff = 0;
+    this._strainEvents = [];
+    this._riseSatSeen = 0;
     /* Paired with _groundLift: that one only pushes up, this one only pulls
      * down, and only while she is rising off the floor. See _groundClamp. */
     this._groundDrop = 0;
@@ -1645,6 +1658,38 @@ export class VrmDriver {
       this.root.position.y += this._groundLift;
       this.root.updateWorldMatrix(true, true);
     }
+    /* The catch, felt. Sustained lift above 2 cm is a limb being held out of
+     * the floor by the guard -- the body-side fact of "something jammed".
+     * Debounced like the touch tracker so a settling transient is not pain. */
+    const lifting = this._groundLift > 0.02;
+    if (this._strainOn) {
+      this._strainSec += dt;
+      if (this._groundLift > this._strainPeak) this._strainPeak = this._groundLift;
+      if (!lifting) {
+        this._strainOff += 1;
+        if (this._strainOff >= 14) {
+          this._strainOn = false;
+          this._strainEvents.push({
+            kind: "strain", what: "floor-catch",
+            magnitude: +this._strainPeak.toFixed(3),
+            seconds: +this._strainSec.toFixed(2),
+          });
+          if (this._strainEvents.length > 8) this._strainEvents.shift();
+        }
+      } else {
+        this._strainOff = 0;
+      }
+    } else if (lifting) {
+      this._strainWarm = (this._strainWarm || 0) + 1;
+      if (this._strainWarm >= 8) {
+        this._strainOn = true;
+        this._strainPeak = this._groundLift;
+        this._strainSec = this._strainWarm * dt;
+        this._strainOff = 0;
+      }
+    } else {
+      this._strainWarm = 0;
+    }
 
     /* ...and the other half: pull her DOWN while she is getting up.
      *
@@ -1805,6 +1850,53 @@ export class VrmDriver {
    * arms (the straightenElbow pattern), eased in and out at ~6/s -- today's
    * law: no writer may switch on a body, it may only fade in.
    */
+  /**
+   * LEAN AS A VERB. Pitch or roll the trunk deliberately and hold it: the
+   * missing middle between standing straight and a full pose. Additive over
+   * whatever the pose wrote -- hips take a third, spine a third, chest a
+   * third, which is roughly how a spine distributes a bend -- eased in and
+   * out at the same rate every other voluntary act uses. No grade to return:
+   * a lean has no target to miss, so the promise resolves with the angle
+   * actually held.
+   */
+  leanTo(pitch, roll, seconds = 2.5) {
+    const px = Math.max(-0.5, Math.min(0.5, Number(pitch) || 0));
+    const rz = Math.max(-0.4, Math.min(0.4, Number(roll) || 0));
+    if (this._leanCmd && this._leanCmd.resolve) {
+      this._leanCmd.resolve({ heldPitch: 0, heldRoll: 0, superseded: true });
+    }
+    let resolve;
+    const promise = new Promise((r) => { resolve = r; });
+    this._leanCmd = {
+      pitch: px, roll: rz, w: 0,
+      until: performance.now() / 1000 + Math.max(0.3, Math.min(20, seconds)),
+      resolve,
+    };
+    return promise;
+  }
+
+  _applyLean(dt) {
+    const cmd = this._leanCmd;
+    if (!cmd) return;
+    const now = performance.now() / 1000;
+    const want = now < cmd.until ? 1 : 0;
+    cmd.w += (want - cmd.w) * Math.min(1, dt * 5);
+    if (cmd.w > 1e-3) {
+      const k = cmd.w / 3;
+      for (const bn of ["hips", "spine", "chest"]) {
+        const b = this.bones[bn];
+        if (!b) continue;
+        this._reachQ.setFromEuler(new THREE.Euler(cmd.pitch * k, 0, cmd.roll * k, "XYZ"));
+        b.quaternion.multiply(this._reachQ);
+        b.updateMatrix();
+      }
+    }
+    if (want === 0 && cmd.w < 0.02) {
+      if (cmd.resolve) cmd.resolve({ heldPitch: cmd.pitch, heldRoll: cmd.roll });
+      this._leanCmd = null;
+    }
+  }
+
   reachTo(side, off, seconds = 2.5) {
     const sd = side === "left" ? "left" : "right";
     const o = {
@@ -1877,12 +1969,38 @@ export class VrmDriver {
 
   _finalize(dt, walk) {
     this._applyReach(dt, walk);
+    this._applyLean(dt);
     const yawRate = this._lastYawRate || 0;
     try { pulseSpringsFromGait(this.vrm, this.gait.impact, walk, yawRate); }
     catch (e) { /* springs optional; already warned at setup */ }
     // Runs humanoid.update(), lookAt, expressions (all zero — suppressed) and
     // the spring solver. Everything AstraFace writes must come after it.
     finalizeVrmFrame(this.vrm, dt);
+  }
+
+  /**
+   * Strain since the last drain, plus what is straining right now.
+   * Rise-clamp saturations arrive as their own kind: a correction that hit
+   * its cap is the body being pulled as hard as the guard allows.
+   */
+  drainStrain() {
+    if (this.riseDropSaturated > this._riseSatSeen) {
+      this._strainEvents.push({
+        kind: "strain", what: "rise-catch",
+        magnitude: 1,
+        count: this.riseDropSaturated - this._riseSatSeen,
+      });
+      if (this._strainEvents.length > 8) this._strainEvents.shift();
+      this._riseSatSeen = this.riseDropSaturated;
+    }
+    const active = this._strainOn
+      ? { what: "floor-catch", magnitude: +this._groundLift.toFixed(3),
+          seconds: +this._strainSec.toFixed(2) }
+      : null;
+    const events = this._strainEvents.length
+      ? this._strainEvents.splice(0, this._strainEvents.length) : [];
+    if (!active && !events.length) return null;
+    return { active, events };
   }
 
   /** Soft contact impulse for fist-bump / high-five. */

@@ -494,6 +494,23 @@ def format_experiment_static_batch(issues: list) -> str:
         "box_count_dimension; dims = [box_count_dimension(sierpinski(n)) "
         "for n in (10000, 20000, 40000)]; print(dims)"
     )
+    # ...and the one that is about HER, because most of what she asks is.
+    #
+    # The only example here pointed at fractals, so the only tool she could
+    # discover from a failure was one that knows nothing about her. Her body
+    # log is a list of one dict per minute and her questions are columnar, so
+    # she kept writing data["sympathetic"] on a list and being handed a
+    # TypeError -- twice in one hour on 2026-08-16, graded -0.56 each time.
+    lines.append(
+        "For questions about your own body, astra_tools.body reads your "
+        "record in the shape those questions are in -- it drops unrecorded "
+        "minutes rather than counting them as zero: "
+        "from astra_tools import body; "
+        "hit, rest = body.when('posture', 'standing', 'muscle'); "
+        "print(len(hit), sum(hit)/len(hit), sum(rest)/len(rest)); "
+        "x, y = body.paired('sympathetic', 'parasympathetic'); "
+        "print(body.describe('hrv'), body.channels()['numeric'])"
+    )
     return "\n".join(lines)
 
 

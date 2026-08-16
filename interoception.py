@@ -587,7 +587,8 @@ def _answers_which_urge(kind: str) -> tuple:
 
 
 def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
-                 valence: Optional[float] = None) -> Dict[str, Any]:
+                 valence: Optional[float] = None,
+                 by: str = "person") -> Dict[str, Any]:
     """Someone reached her. Record it in her BODY, not only her mood.
 
     /vessel/interact used to end at brain.affect, so being touched made her
@@ -621,7 +622,10 @@ def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
             "intensity": round(intensity, 3),
             "zone": str(zone or "")[:40],
             "at": round(now, 3),
-            "by": "person",          # not something her own body did
+            # "person" for a human touch; "world" when she moved a thing and
+            # the thing answered. Her state must never say a person touched
+            # her when what happened is that she nudged a ball.
+            "by": str(by or "person")[:16],
         }
         contacts = list(state.get("contacts") or [])
         contacts.append(contact)

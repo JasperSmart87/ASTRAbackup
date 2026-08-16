@@ -1730,7 +1730,8 @@ def vessel_interact():
     try:
         import interoception as _io_touch  # noqa: PLC0415
         _body = _io_touch.note_contact(kind, zone=zone, intensity=intensity,
-                                       valence=valence) or {}
+                                       valence=valence,
+                                       by=str(data.get("by") or "person")) or {}
         _cs = [c for c in (_body.get("contacts") or []) if isinstance(c, dict)]
         if _cs:
             _c = _cs[-1]

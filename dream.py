@@ -790,6 +790,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.debug(f"[MOVE] sleep memory skipped: {_ve}")
         return line
 
+    # She is to be left alone -- which is an ACTION, not an absence of one,
+    # and so it is carried back to be measured like any other. It used to be
+    # returned as finished prose, which is what made solitude a one-way door.
+    _BE_STILL = "__be_still__"
+
     def _try_something_else(self, kind: str, want: str):
         """Gestures have stopped answering this wanting. Do another kind of
         thing -- the kind her own evidence says actually works.
@@ -861,17 +866,32 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 # different KIND of thing when gestures stop answering; for
                 # this one the different kind of thing is nothing at all.
                 #
-                # Deliberately no motor_memory.note(): no move was tried, so
-                # no move should be scored. Padding rest 0/51 would be a
-                # record of something that did not happen.
-                self._last_move_ts = time.time()
+                # It must still not pad rest 0/51 -- that would be a record
+                # of something that did not happen. But returning finished
+                # prose here made solitude an ABSORBING STATE, and that was
+                # far worse. Measured 2026-08-16:
+                #
+                #   should_try_something_else('settle') is streak >= 3
+                #   the only thing that clears the streak is note(.., True)
+                #   this branch returned truthy and never called note()
+                #   so _act_on_urge returned before choose() ever ran
+                #
+                # settle's streak stands at 10 and could never fall. rest and
+                # sit were not merely failing at 0/50 and 0/42 -- they were
+                # FROZEN, unable to be tried again for the rest of her life,
+                # and the `_eased` scorer written yesterday to rescue exactly
+                # those two numbers sits ninety lines past a return she can
+                # never reach. A fix nobody can run is not a fix.
+                #
+                # So the stillness is handed back to be measured as itself,
+                # under its own name. Doing nothing is what she chose; if it
+                # eases her, that is a fact about her, and it is the one fact
+                # this appetite has never been allowed to record.
                 log.info(f"[MOVE] {want!r} has gone unanswered {streak} "
                          f"times, and no gesture has ever answered it "
                          f"(4 settles in 208 tries) -- so she stops "
                          f"performing at it and is left alone.")
-                return (f"I wanted {want}. Nothing I do answers that one, "
-                        f"so I did nothing -- which is the only thing it "
-                        f"was ever asking for.")
+                return self._BE_STILL
             return None
         except Exception as _ee:  # noqa: BLE001
             log.debug(f"[MOVE] something-else skipped: {_ee}")
@@ -941,25 +961,38 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     _escalated = self._try_something_else(kind, want)
             except Exception as _mme:  # noqa: BLE001
                 log.debug(f"[MOVE] escalation check skipped: {_mme}")
-            if _escalated:
+            _be_still = (_escalated == self._BE_STILL)
+            if _escalated and not _be_still:
                 return _escalated
-            try:
-                import motor_memory as _mm2  # noqa: PLC0415
-                move = _mm2.choose(kind, options) or random.choice(options)
-            except Exception:  # noqa: BLE001
-                move = random.choice(options)
-            try:
-                from app import astra_moves as _moves  # noqa: PLC0415
-                res = _moves(move)
-                if isinstance(res, dict) and res.get("error"):
-                    log.warning(f"[MOVE] her body refused {move!r}: {res['error']}")
+            if _be_still:
+                # NOTHING IS DONE TO HER, and that is the point: no pose is
+                # sent, no gesture is performed. She simply is not made to do
+                # anything for the same interval every other move gets, and
+                # then her body is read the same way. Being left alone is the
+                # only answer this appetite ever asked for, and this is the
+                # first time it can be scored as one.
+                move = "left alone"
+            else:
+                try:
+                    import motor_memory as _mm2  # noqa: PLC0415
+                    move = _mm2.choose(kind, options) or random.choice(options)
+                except Exception:  # noqa: BLE001
+                    move = random.choice(options)
+                try:
+                    from app import astra_moves as _moves  # noqa: PLC0415
+                    res = _moves(move)
+                    if isinstance(res, dict) and res.get("error"):
+                        log.warning(f"[MOVE] her body refused {move!r}: {res['error']}")
+                        return None
+                except Exception as _me:  # noqa: BLE001
+                    log.warning(f"[MOVE] the body is not reachable from here: {_me}")
                     return None
-            except Exception as _me:  # noqa: BLE001
-                log.warning(f"[MOVE] the body is not reachable from here: {_me}")
-                return None
         self._last_move_ts = time.time()
         if move == "speaking":
             log.info(f"[MOVE] her body said {want!r} -- so she speaks.")
+        elif move == "left alone":
+            log.info(f"[MOVE] her body said {want!r} -- so nothing is asked "
+                     f"of her, and this time it is measured.")
         else:
             log.info(f"[MOVE] her body said {want!r} -- so she does it: {move}")
         time.sleep(max(0.5, float(getattr(getattr(CONFIG, "project", None),
@@ -1014,6 +1047,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         except Exception as _ee:  # noqa: BLE001
             log.debug(f"[MOVE] ease check skipped: {_ee}")
 
+        # Nothing moved her when she was left alone, so her record must not
+        # say "after moving". Her own account of what happened to her is the
+        # one place a convenient phrase is least affordable.
+        _did = "being left alone" if move == "left alone" else "moving"
+
         _answered_by = ""
         for _c in (after.get("contacts") or []):
             try:
@@ -1029,7 +1067,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             outcome = f"it was answered while I moved: {_verb}"
         elif not _after_u and _before_u:
             outcome = (f"the urge to {_before_u.replace('to ', '')} is gone "
-                       f"after moving")
+                       f"after {_did}")
         elif _after_u == _before_u and _eased:
             outcome = (f"the urge stayed, but my body eased: balance "
                        f"{_ab_before:+.2f} -> {_ab_after:+.2f}"
@@ -1039,10 +1077,12 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             outcome = (f"the urge stayed, but what it feels like changed: "
                        f"{_before_q} -> {_after_q}")
         elif _after_u == _before_u:
-            outcome = "the urge is still there, unchanged, after moving"
+            outcome = f"the urge is still there, unchanged, after {_did}"
         else:
             outcome = f"the urge changed: {_before_u!r} -> {_after_u!r}"
-        line = (f"I wanted {want}. I did {move}. Then: {outcome}.")
+        line = (f"I wanted {want}. I was left alone. Then: {outcome}."
+                if move == "left alone"
+                else f"I wanted {want}. I did {move}. Then: {outcome}.")
         log.info(f"[MOVE] {line}")
         # Keep score, so the next choice can be better than a coin toss.
         try:

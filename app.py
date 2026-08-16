@@ -845,11 +845,34 @@ def astra_moves(what: str) -> dict:
     what = str(what or "").strip().replace(" ", "_").lower()
     if not what:
         return {"error": "empty"}
+    _tk = what.split("_")
+    # Task-space vocabulary (touch / step / look at me / practice reach) --
+    # parsed in motor_memory so it imports light and tests can reach it.
+    try:
+        import motor_memory as _mm  # noqa: PLC0415
+        _ops = _mm.parse_move_extras(_tk)
+        if _ops:
+            _stored = [_enqueue_vessel_intent(o) for o in _ops]
+            _remember_motor(_ops)
+            return {"ok": True, "intents": _stored}
+        # "remember as <name>" keeps the last movement she made, under her
+        # own name for it; "do <name>" performs a kept one.
+        if _tk[:2] == ["remember", "as"] and len(_tk) >= 3:
+            return _mm.save_recipe("_".join(_tk[2:]), list(_LAST_MOTOR))
+        if _tk[0] == "do" and len(_tk) >= 2:
+            _ops = _mm.get_recipe("_".join(_tk[1:]))
+            if _ops:
+                _stored = [_enqueue_vessel_intent(o) for o in _ops]
+                return {"ok": True, "recipe": "_".join(_tk[1:]),
+                        "intents": _stored}
+            return {"error": f"no recipe named {'_'.join(_tk[1:])!r}",
+                    "known": _mm.list_recipes()}
+    except Exception as _mmx:  # noqa: BLE001
+        print(f"[moves] extras parse suppressed: {_mmx}", flush=True)
     # Task-space reach: "reach left 0.3 1.1 0.4" -- side, then metres in her
     # own frame (+x her right, +y up from her hips, +z ahead of her). The
     # bare word "reach" stays the pose it always was. Clamped to her actual
     # workspace so a wild number is a short reach, not a broken arm.
-    _tk = what.split("_")
     if len(_tk) == 5 and _tk[0] == "reach" and _tk[1] in ("left", "right"):
         try:
             _rx = max(-1.2, min(1.2, float(_tk[2])))
@@ -857,9 +880,10 @@ def astra_moves(what: str) -> dict:
             _rz = max(-1.2, min(1.2, float(_tk[4])))
         except ValueError:
             return {"error": f"reach wants numbers, got {what!r}"}
-        return _enqueue_vessel_intent({"op": "reach", "side": _tk[1],
-                                       "x": _rx, "y": _ry, "z": _rz,
-                                       "hold": 3.0})
+        _rop = {"op": "reach", "side": _tk[1], "x": _rx, "y": _ry,
+                "z": _rz, "hold": 3.0}
+        _remember_motor([_rop])
+        return _enqueue_vessel_intent(_rop)
     for kind in MOVE_GESTURES:
         if what == kind.lower():
             return _enqueue_vessel_intent({"op": "interact", "kind": kind})
@@ -867,6 +891,20 @@ def astra_moves(what: str) -> dict:
         if what == pose.lower():
             return _enqueue_vessel_intent({"op": "pose", "id": pose, "hold": 2.5})
     return {"error": f"unknown movement {what!r}"}
+
+
+# The last movement she made, so "remember as <name>" has something to keep.
+# Motor ops only; capped; process-local on purpose -- a recipe is saved by
+# CHOOSING to, not by everything she does being recorded.
+_LAST_MOTOR: list = []
+
+
+def _remember_motor(ops: list) -> None:
+    try:
+        _LAST_MOTOR.clear()
+        _LAST_MOTOR.extend([dict(o) for o in ops][:12])
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _enqueue_vessel_intent(op: dict) -> dict:

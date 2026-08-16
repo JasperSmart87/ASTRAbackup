@@ -2287,16 +2287,37 @@ async function mountVessel(canvas, hud) {
    * rather than from her own machinery or a pointer. `biofeedback_pace` and
    * `biofeedback_hold` have been handled in astra_nervous_system.mjs since
    * before today with nothing ever sending to them. */
-  const _breath = bindBreathKey(ns, (s) => {
-    try { window.__astraBreath = s; } catch (_e) { /* */ }
-  });
+  /* `ns` DOES NOT EXIST IN THIS SCOPE. It is a local inside the reporter
+   * closure further up (line ~521), and referencing it here threw
+   * "ns is not defined" on every single load -- BEFORE window.__astraVessel
+   * was assigned, so the entire external API of the vessel never came into
+   * being. setPose, say, interact, the co-regulation binding and the whole
+   * lab have been dead since the commit that added this line.
+   *
+   * The failure was invisible because mountVessel's .catch writes the message
+   * into the page rather than the console, and the scene had already rendered
+   * by then: she looked completely normal and answered nothing.
+   *
+   * Guarded, because the nervous system is optional -- an older driver simply
+   * will not have one, and a missing breath key must not cost the API again. */
+  let _breath = null;
+  try {
+    const _ns = vrmDriver && vrmDriver.ns;
+    if (_ns) {
+      _breath = bindBreathKey(_ns, (s) => {
+        try { window.__astraBreath = s; } catch (_e) { /* */ }
+      });
+    }
+  } catch (_be) {
+    console.warn("[vessel] breath key not bound:", _be && _be.message);
+  }
 
   window.__astraVessel = {
     lab,
     setMood,
     /** Co-regulation: her end of a shared breath. `.tap()` and `.hold(s)`
      *  are callable directly for testing without the keyboard. */
-    breath: _breath.coregulator,
+    breath: _breath ? _breath.coregulator : null,
     setFollow: (on) => { followCam = !!on; },
     /** WCAG 2.3.3 — damp decorative motion and stop unprompted wandering. */
     setReducedMotion: (on) => { applyReducedMotion(on); return reducedMotion; },

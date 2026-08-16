@@ -11,6 +11,15 @@ import {
 } from "/static/js/astra_footstep_gait.mjs";
 import { applyFootTargetIK, clampFootTarget } from "/static/js/astra_vrm_ik.mjs";
 import {
+  setupSoftTissue,
+  stepSoftTissue,
+} from "/static/js/astra_soft_tissue.mjs";
+
+/* Soft-tissue contact state, one per VRM. A WeakMap rather than a field on
+ * the driver because the spring step here is a free function and never sees
+ * the driver -- and because it must die with the model, not outlive it. */
+const _softTissue = new WeakMap();
+import {
   POSES,
   blendBones
 } from "/static/js/astra_vrm_poses.mjs";
@@ -897,6 +906,19 @@ function finalizeVrmFrame(vrm, dt) {
   }
   try {
     vrm.springBoneManager?.update(clamped);
+  } catch {
+  }
+  /* AFTER the spring solve, never before: it reads the positions the solver
+   * just produced and writes SCALE, a channel the solver does not touch, so
+   * the two compose instead of fighting. Springs rotate the chain aside;
+   * this is what makes contact deform rather than merely displace. */
+  try {
+    let st = _softTissue.get(vrm);
+    if (st === undefined) {
+      st = setupSoftTissue(vrm);
+      _softTissue.set(vrm, st);
+    }
+    if (st) stepSoftTissue(st, clamped);
   } catch {
   }
   // Leave autoUpdate off after walk frames so normalised humanoid does not

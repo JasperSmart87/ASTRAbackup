@@ -387,6 +387,76 @@ function attachBodyColliders(vrm) {
 }
 
 /**
+ * Take the SKULL out of the fringe.
+ *
+ * Every hair joint is given the "astra-head" group so twin-tails cannot sink
+ * through the head during turns. That is right for hair that swings AROUND
+ * the skull and wrong for the fringe, which lies flat against the brow: those
+ * roots sit INSIDE the head sphere and are shoved out of it, permanently.
+ *
+ * Measured on Astra.vrm, 2026-08-16: the head collider has radius 0.111 and
+ * the fringe roots sit 0.079-0.088 m from its centre, so 69 fringe joints were
+ * penetrating by up to 0.05 m and being pushed forward off the forehead every
+ * frame. The sphere is also applied TWICE -- once from the model's own group,
+ * once as astra-collider-head -- so the push was doubled.
+ *
+ * Live A/B with only these colliders removed from the fringe:
+ *
+ *   chain    before   after
+ *   Hair1    -0.42    -0.69       (-1.0 is straight down)
+ *   Hair2    -0.70    -0.85
+ *   Hair3    -0.92    -0.94
+ *
+ * AND WHAT NOT TO DO, because it was tried first and measured worse: softening
+ * fringe stiffness (0.65 -> 0.26) and raising gravity made Hair1 go -0.63 ->
+ * -0.42. A softer spring does not fall further when the thing holding it out
+ * is a collider -- it yields to it more easily. Removing the push is the fix;
+ * the spring was never the cause. A follow-up sweep of five stiffness/gravity
+ * pairs moved the settled result by less than 0.02 once each trial was
+ * re-settled from neutral, which is the noise floor.
+ *
+ * Chosen by GEOMETRY rather than chain name -- root forward of the head origin
+ * and at or above brow height, in head-local space -- so a differently-named
+ * model gets the same treatment.
+ */
+function unpinFringe(vrm) {
+  const mgr = vrm.springBoneManager;
+  const head = vrm.scene.getObjectByName("J_Bip_C_Head")
+    || (vrm.humanoid && vrm.humanoid.getRawBoneNode
+        && vrm.humanoid.getRawBoneNode("head"));
+  if (!mgr || !head) return 0;
+  head.updateWorldMatrix(true, false);
+  const inv = head.matrixWorld.clone().invert();
+  const v = new THREE.Vector3();
+  /* Anything at least this big is the skull or a temple, not a hair clip. */
+  const SKULL_R = 0.055;
+  let touched = 0;
+  for (const j of mgr.joints) {
+    const name = j?.bone?.name || "";
+    if (!/Hair/i.test(name) || !Array.isArray(j.colliderGroups)) continue;
+    let root = j.bone;
+    while (root.parent && /Hair/i.test(root.parent.name || "")) root = root.parent;
+    v.setFromMatrixPosition(root.matrixWorld).applyMatrix4(inv);
+    if (!(v.z > 0.06 && v.y > 0.02)) continue;      // not a fringe chain
+    const kept = [];
+    for (const g of j.colliderGroups) {
+      const cs = (g.colliders || []).filter((c) => {
+        const r = c?.shape?.radius;
+        const big = typeof r === "number" && r >= SKULL_R;
+        return !(big || /head|temple/i.test(c?.name || ""));
+      });
+      if (cs.length) kept.push({ name: g.name + "-fringe", colliders: cs });
+    }
+    if (kept.length !== j.colliderGroups.length
+        || kept.some((g, i) => g.colliders.length !== (j.colliderGroups[i]?.colliders || []).length)) {
+      touched += 1;
+    }
+    j.colliderGroups = kept;
+  }
+  return touched;
+}
+
+/**
  * Hand + forearm colliders so bust spring bones get pushed aside on contact.
  * Body colliders only keep soft tissue off the torso; arms need their own
  * collision volumes or breasts clip through hands during think / fistBump / hug.
@@ -604,6 +674,15 @@ function setupVrmSprings(vrm, feel = "natural") {
   const added = attachBodyColliders(vrm);
   notes.push(
     added > 0 ? `Added ${added} soft-tissue colliders` : "Body colliders already present / skipped"
+  );
+  /* The fringe must not be pushed off the forehead by the skull sphere it
+   * sits inside. Runs AFTER attachBodyColliders, which is what hands the
+   * head group to every hair joint in the first place. */
+  const unpinned = unpinFringe(vrm);
+  notes.push(
+    unpinned > 0
+      ? `Unpinned ${unpinned} fringe joint(s) from the skull collider`
+      : "No fringe chains found to unpin"
   );
   // Hands/forearms push bust springs aside (think, hug, fistBump, arms cross)
   const hands = attachHandCollidersForBust(vrm);

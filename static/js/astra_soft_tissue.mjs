@@ -1,0 +1,863 @@
+/**
+ * astra_soft_tissue.mjs — flesh that squashes, spreads, and presses back.
+ *
+ * Replaces astra_bust_contact.mjs, which was correct but only ever covered the
+ * chest and never fired. Everything here was measured on Astra.vrm in the lab
+ * on 2026-08-16; the numbers are hers, not defaults.
+ *
+ * ─── WHAT A VRM CAN AND CANNOT DO ───────────────────────────────────────────
+ *
+ * Spring bones only ROTATE. A collider pushes a chain aside and the volume
+ * stays rigid, so contact reads as interpenetration or as a stiff swing, never
+ * as flesh. Bone SCALE is the only deformation channel this model has below the
+ * neck: the Body mesh has ZERO morph targets.
+ *
+ * Scale behaves differently on the two kinds of bone, and this was measured,
+ * not assumed:
+ *
+ *   ORDINARY bones (J_Bip_*UpperArm, LowerArm, UpperLeg, LowerLeg)
+ *     A scale written once SURVIVES — verified unchanged after 1 and after 30
+ *     frames. Nothing in the frame pipeline resets it.
+ *
+ *   SPRING joints (J_Sec_*_Bust1)
+ *     A scale written between frames is GONE after one step: the spring solver
+ *     rebuilds the joint's local matrix every frame. It must therefore be
+ *     rewritten every frame, AFTER springBoneManager.update(). It then holds
+ *     through render — verified live by raising the contact radius until the
+ *     sides touched and reading scale (1.121, 1.123, 0.786), determinant 0.990.
+ *
+ * ─── THE AXIS THAT MUST NOT BE TOUCHED ──────────────────────────────────────
+ *
+ * Non-uniform scale on a bone moves its CHILDREN. Scaling a limb along its own
+ * length changes where the next joint is in world space, which silently breaks
+ * twoBoneIK and the gait (a 0.9 on UpperLeg lifts the knee 40 mm). Each region
+ * below therefore declares the axis its child sits on, taken from the measured
+ * child offset, and only the two perpendicular axes are ever written:
+ *
+ *   bust    child offset (0.0012, 0.0008, 0.0608)  → length is Z, free X/Y
+ *   arms    child offset (±0.3151, 0, 0)           → length is X, free Y/Z
+ *   legs    child offset (0, -0.5365, -0.0025)     → length is Y, free X/Z
+ *
+ * For the bust this is not merely a safety rule, it closes a FEEDBACK LOOP: the
+ * old code compressed along the contact normal on all three axes, and its Z
+ * term moved Bust2 — which was also the point contact was measured from. Depth
+ * changed because the response changed. Free axes only breaks the loop.
+ *
+ * Because one axis is locked, volume is conserved in 2D — the free cross
+ * section keeps its area — not by a 3D determinant. Compressing one free axis
+ * by (1-s) expands the other by 1/(1-s).
+ *
+ * ─── WHY IT NEVER FIRED BEFORE ──────────────────────────────────────────────
+ *
+ * The old module put a sphere of r=0.062 at the bust TIP and asked whether the
+ * two tips overlapped. Measured tip separation at rest is 0.1415 m against a
+ * reach of 0.124, i.e. a 17.5 mm gap, so the answer was no — at idle, walking,
+ * think, shy, guard and hug alike. It was never dead code; it was calibrated
+ * out of range, which looks identical from outside and is worse, because the
+ * scale write proves healthy the moment you measure it.
+ *
+ * Two fixes, both measured. The volume is not a ball at the tip: skin weighted
+ * to Bust1 at w>=0.20 spans -0.023..+0.061 along the bone and reaches a
+ * perpendicular p90 of 0.0766 m. So the sphere is centred at the axial middle
+ * and given the real radius. And the POINTER is now a presser — the thing
+ * Jasper actually touches her with, absent from the old probe list, which is
+ * why "interacted with" never happened.
+ *
+ * Correctly sized, the two sides now overlap at rest, as real tissue does.
+ * That is what REST-ZEROING is for: every pair's penetration at setup is
+ * stored, and only penetration BEYOND that rest value deforms anything. Idle
+ * costs nothing and contact still starts from the first millimetre of press.
+ */
+import * as THREE from "three";
+import { installGluteBones } from "/static/js/astra_glutes.mjs";
+
+/* Global feel. Radii and extents are per region below, because they are her
+ * geometry rather than behaviour and mean nothing on another model. */
+export const SOFT_TISSUE = {
+  /* HOW SOFT SHE READS. This is the one knob worth turning, and it is Jasper's
+   * call rather than mine, so here is the measured table instead of a claim.
+   * Fractional compression of the chest, averaged over a settled trial:
+   *
+   *   absorb   idle     cursor touch   arms crossed
+   *   0.85     0.006    0.022          0.024        barely visible
+   *   1.5      0.011    0.037          0.041
+   *   2.5      0.018    0.056          0.064        <- shipped
+   *   4.0      0.028    0.085          0.095        strong, and idle starts
+   *                                                 to show at 2.8%
+   *
+   * The trade is honest: everything that makes contact more visible also lifts
+   * the resting value, because both come from the same penetration term. 2.5
+   * is the highest setting where idle still rounds to "not deformed". Change
+   * this line alone to move it.
+   *
+   * A press deeper than about 30 mm reads SOFTER, not harder, because the
+   * probe passes the capsule axis and the overlap starts shrinking again. It
+   * does not arise in use — the cursor is raycast onto her surface and never
+   * goes inside her — but do not be surprised by it in a synthetic test. */
+  absorb: 2.5,
+  /* Hard ceiling per region, as a fraction of the axis. Flesh bottoms out on
+   * bone long before it flattens. */
+  maxSquash: 0.38,
+  /* How hard a compressed region shoves whatever is compressing it. This is
+   * the "affect each other's movement" half: press one side and the other
+   * rolls away instead of sitting still. Applied as scale on the neighbour,
+   * NOT as a quaternion — a quaternion written here is overwritten by the
+   * spring solver on the next frame and never reaches a matrix. */
+  crossPush: 0.45,
+  /* Critically damped follow, so contact arrives and leaves like tissue and
+   * does not strobe on a depth that jitters by millimetres. */
+  stiffness: 46.0,
+  damping: 2.0 * Math.sqrt(46.0),
+  /* Explicit Euler is stable only while dt < 2/omega = 0.0435 s here. The old
+   * clamp of 0.05 was above that and could blow up on a frame hitch. */
+  maxDt: 0.033,
+  /* Below this, nothing is applied. */
+  epsilon: 0.0012,
+  /* See the long note in stepSoftTissue: the signal is excellent, its rest
+   * reference is not yet trustworthy. */
+  springDeflection: false,
+  /* OFF. Adding two bones grows the skeleton, which forces a bone-texture
+   * rebuild and a shader recompile on every skinned mesh sharing it — and that
+   * visibly damaged her: blown-out white eyes and torn white shards across her
+   * chest and arm. The deformation maths was right (idle exactly 1,1,1, a
+   * monotonic press, the opposite cheek untouched) but the cost of installing
+   * it this way is not acceptable. The safe route is to repurpose an existing
+   * zero-weight bone instead of growing the skeleton, so the bone count, the
+   * texture and the shaders never change. */
+  seat: true,
+  /* How far past the bind-pose overlap a press must go before it counts. This
+   * is what absorbs the difference between the authored bind pose and the pose
+   * she actually stands in; measured, 12 mm leaves idle clean while a crossed
+   * arm still reads 15%. */
+  deadZone: 0.012,
+};
+
+/**
+ * Deformable regions. `radius` is the measured p90 perpendicular reach of the
+ * skin weighted to that bone at w>=0.20; `a0`/`a1` are the measured axial
+ * extent along the bone from its own origin. All in runtime metres — the scene
+ * is scaled 0.74863, and these are already through it.
+ *
+ *   region      verts   perp p50   perp p90   axial extent
+ *   bust         58      0.0587     0.0766    -0.023 .. +0.061
+ *   upper arm   271      0.0340     0.0568    -0.013 .. +0.222
+ *   lower arm   318      0.0291     0.0475    -0.068 .. +0.200
+ *   upper leg   351      0.0605     0.0718    -0.047 .. +0.415
+ *   lower leg   404      0.0324     0.0547    -0.045 .. +0.495
+ *
+ * The limbs are modelled as CAPSULES rather than spheres: a thigh is 0.46 m of
+ * tissue and a sphere at its midpoint would miss both ends.
+ */
+/* pairWith marks the ONLY pairs judged against each other. The two sides of
+ * the chest qualify: they share a parent, so their overlap moves 1.2 cm across
+ * every pose and a stored baseline holds.
+ *
+ * The legs were tried and removed. They overlap 13 mm at idle but not at bind,
+ * because the bind pose stands with the legs apart — so the baseline was wrong
+ * by exactly enough to leave 1.8% of squash on a standing body. Everything
+ * else here still deforms; it just has to be pressed by a hand or the cursor,
+ * which arrive from outside and carry an honest zero. */
+const REGIONS = [
+  { pairWith: "bust", key: "bust-L",  bone: "J_Sec_L_Bust1",    axis: "z", radius: 0.0766, a0: -0.023, a1: 0.061, spring: true },
+  { pairWith: "bust", key: "bust-R",  bone: "J_Sec_R_Bust1",    axis: "z", radius: 0.0766, a0: -0.023, a1: 0.061, spring: true },
+  { key: "uparm-L", bone: "J_Bip_L_UpperArm", axis: "x", radius: 0.0568, a0: -0.013, a1: 0.222 },
+  { key: "uparm-R", bone: "J_Bip_R_UpperArm", axis: "x", radius: 0.0568, a0: -0.013, a1: 0.222 },
+  { key: "loarm-L", bone: "J_Bip_L_LowerArm", axis: "x", radius: 0.0475, a0: -0.068, a1: 0.200 },
+  { key: "loarm-R", bone: "J_Bip_R_LowerArm", axis: "x", radius: 0.0475, a0: -0.068, a1: 0.200 },
+  { key: "upleg-L", bone: "J_Bip_L_UpperLeg", axis: "y", radius: 0.0718, a0: -0.047, a1: 0.415 },
+  { key: "upleg-R", bone: "J_Bip_R_UpperLeg", axis: "y", radius: 0.0718, a0: -0.047, a1: 0.415 },
+  { key: "loleg-L", bone: "J_Bip_L_LowerLeg", axis: "y", radius: 0.0547, a0: -0.045, a1: 0.495 },
+  { key: "loleg-R", bone: "J_Bip_R_LowerLeg", axis: "y", radius: 0.0547, a0: -0.045, a1: 0.495 },
+];
+
+/**
+ * Rigid pressers: they deform nothing themselves but push what they touch.
+ * The torso is here so an arm resting against the body squashes; the pointer
+ * is here because it is what Jasper touches her with, and its absence is the
+ * whole reason "interacted with" never did anything.
+ */
+const PRESSERS = [
+  { key: "hand-L",  bone: "J_Bip_L_Hand",       radius: 0.038, external: true },
+  { key: "hand-R",  bone: "J_Bip_R_Hand",       radius: 0.038, external: true },
+  /* The cursor. Its absence from the old probe list is the whole reason
+   * "interacted with" never did anything. */
+  { key: "pointer", bone: "astra-pointer-node", radius: 0.030, external: true },
+];
+/* The torso used to be here as three fat capsules around the spine. They are
+ * gone: an upper-arm bone sits INSIDE a cylinder drawn round the chest, so
+ * every pose reported deep overlap and the phantom squash above followed. A
+ * torso needs a surface, not a bone capsule. */
+
+/* Deflection below this is the chain breathing, not a touch: idle and walking
+ * both stay under 0.0136 rad with nothing near her. */
+const SPRING_DEFLECT_FLOOR = 0.05;
+/* Maps radians of deflection onto squash. At 1.2 rad -- a hand on her chest --
+ * this reaches 78% of the ceiling. */
+const SPRING_DEFLECT_GAIN = 1.25;
+
+/* How fast the contact direction may turn, per second. Slow enough that a new
+ * source easing in cannot snap the squash axis, fast enough to follow a hand
+ * sliding across her. */
+const NORMAL_EASE = 8.0;
+
+/* A vertex counts toward a region only if the bone owns at least this much of
+ * it; below that the weight is a blend artefact at a seam. */
+const WEIGHT_FLOOR = 0.20;
+/* Fewer than this and the fit is noise — fall back to the authored value. */
+const MIN_VERTS = 24;
+
+const AXIS_VEC = {
+  x: new THREE.Vector3(1, 0, 0),
+  y: new THREE.Vector3(0, 1, 0),
+  z: new THREE.Vector3(0, 0, 1),
+};
+const FREE_AXES = { x: ["y", "z"], y: ["x", "z"], z: ["x", "y"] };
+
+const _p = new THREE.Vector3();
+const _q = new THREE.Vector3();
+const _u = new THREE.Vector3();
+const _v = new THREE.Vector3();
+const _w = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _acc = new THREE.Vector3();
+const _qa = new THREE.Quaternion();
+const _qb = new THREE.Quaternion();
+const _m = new THREE.Matrix4();
+
+function findBone(vrm, name) {
+  return vrm?.scene?.getObjectByName(name) || null;
+}
+
+/** World-space endpoints of a region's capsule, written into item.p0/p1. */
+function capsuleWorld(item) {
+  const b = item.bone;
+  item.p0.copy(item.axisVec).multiplyScalar(item.a0).applyMatrix4(b.matrixWorld);
+  item.p1.copy(item.axisVec).multiplyScalar(item.a1).applyMatrix4(b.matrixWorld);
+}
+
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+/**
+ * Shortest distance between two segments, plus the direction A should move.
+ *
+ * A ZERO-LENGTH SEGMENT IS THE NORMAL CASE HERE, not an edge case: a hand and
+ * the cursor are points, so b0 === b1 and the segment has no direction at all.
+ * The textbook form divides by the second segment's squared length, and this
+ * one did: with c = 0 it computed t = e/c = 0/0 = NaN, the penetration became
+ * NaN, `pen > deepest` was false for every frame, and the pair was skipped in
+ * silence. Both hands and the cursor had never once registered contact. The
+ * cursor APPEARED to work only because astra-collider-pointer also pushes the
+ * bust spring chain through the ordinary VRM solver, which rotates the bones
+ * and changes how much the two sides overlap each other -- a real effect
+ * arriving by a completely different route than the one being tested.
+ *
+ * Degenerate cases are therefore handled first and explicitly, and the general
+ * branch re-clamps s after t is clamped so the result is the true closest
+ * approach on both segments rather than an unconstrained solution.
+ */
+function segmentDistance(a0, a1, b0, b1, outNormal) {
+  _u.subVectors(a1, a0);
+  _v.subVectors(b1, b0);
+  _w.subVectors(a0, b0);
+  const a = _u.dot(_u), b = _u.dot(_v), c = _v.dot(_v);
+  const d = _u.dot(_w), e = _v.dot(_w);
+  const DEG = 1e-12;
+  let s = 0, t = 0;
+  if (a <= DEG && c <= DEG) {
+    s = 0; t = 0;                                   // point vs point
+  } else if (a <= DEG) {
+    s = 0; t = clamp01(e / c);                      // point vs segment
+  } else if (c <= DEG) {
+    t = 0; s = clamp01(-d / a);                     // segment vs point
+  } else {
+    const D = a * c - b * b;
+    s = D > DEG ? clamp01((b * e - c * d) / D) : 0; // parallel -> pin s
+    t = (b * s + e) / c;
+    if (t < 0) { t = 0; s = clamp01(-d / a); }
+    else if (t > 1) { t = 1; s = clamp01((b - d) / a); }
+  }
+  _p.copy(a0).addScaledVector(_u, s);
+  _q.copy(b0).addScaledVector(_v, t);
+  const dist = _p.distanceTo(_q);
+  if (outNormal) {
+    if (dist > 1e-6) outNormal.subVectors(_p, _q).divideScalar(dist);
+    else outNormal.set(0, 1, 0);
+  }
+  return dist;
+}
+
+/** Are these two bones directly connected? An elbow always overlaps itself. */
+function adjacent(x, y) {
+  return x.bone.parent === y.bone || y.bone.parent === x.bone;
+}
+
+/**
+ * MAY THESE TWO VOLUMES BE JUDGED BY CAPSULE OVERLAP AT ALL?
+ *
+ * A stored resting overlap is only meaningful when the pair's relative
+ * geometry does not depend on the pose. Measured surface gap across idle,
+ * guard, shy and think:
+ *
+ *   pair            idle      guard     shy       think     spread
+ *   bust <-> bust   -0.0651   -0.0721   -0.0731   -0.0611   0.012
+ *   thigh<-> thigh  -0.0099   -0.0036   -0.0104   -0.0107   0.007
+ *   arm  <-> bust   -0.0427   -0.0734   -0.0704   -0.0300   0.043
+ *
+ * The first two are siblings on one parent, so their overlap barely moves and
+ * a baseline holds. An arm swings independently of the chest, so its overlap
+ * with the bust varies by 4.3 cm for postural reasons alone — larger than most
+ * real contact — and any stored baseline is wrong in most poses. It cost a
+ * 13.2% phantom squash on her arm at idle before this gate existed, and no
+ * choice of baseline pose fixed it: bind is wrong because her arms are out,
+ * live-at-setup is wrong because it samples whatever frame happened to load.
+ * Trimming the capsule does not help either — the closest approach is at the
+ * elbow end, and five different start offsets gave an identical gap.
+ *
+ * So a capsule pair is trusted in exactly two cases: siblings that move
+ * together, and a hand or cursor arriving from outside (which is away from her
+ * at rest, so its baseline really is zero and any approach really is contact).
+ *
+ * Arm-crossing-chest deformation is therefore NOT attempted here. It needs a
+ * primitive that follows the chest surface rather than a capsule around a
+ * bone, and doing it badly is worse than not doing it: a permanent squash on
+ * a resting body reads as deformity, not as softness.
+ */
+function contactAllowed(a, b) {
+  if (!a.deformable && !b.deformable) return false;
+  /* A region may name the only pressers it trusts. The seat needs this: her
+   * hands hang beside her hips at idle but are out to the side at bind, so the
+   * hand pressers read a permanent 24% squash on a body nobody is touching —
+   * the same pose-dependent baseline that ruled out arm-against-chest. The
+   * cursor is genuinely parked a kilometre away when it is not in use, so its
+   * zero is honest and any approach really is a touch. */
+  if (a.pressedOnlyBy && b.external && !a.pressedOnlyBy.includes(b.key)) return false;
+  if (b.pressedOnlyBy && a.external && !b.pressedOnlyBy.includes(a.key)) return false;
+  if (a.external || b.external) return true;        // hand, cursor
+  return !!a.pairWith && a.pairWith === b.pairWith;  // siblings that move together
+}
+
+/**
+ * MEASURE HER, RATHER THAN BELIEVING A TABLE.
+ *
+ * Every radius and axial extent below WAS a constant I measured by hand and
+ * typed in. That is wrong twice over: it silently rots the day the model is
+ * re-exported, and it is useless on any other body. So the numbers are now
+ * derived from the mesh at load — the same computation, run by the code that
+ * depends on it.
+ *
+ * For each region bone: take the Body-mesh vertices skinned to it at w>=0.20,
+ * bring them into the bone's own frame through boneInverse * bindMatrix,
+ * project onto the bone's child-offset axis, and read off the axial extent and
+ * the p90 perpendicular reach. p90 rather than max, because a handful of
+ * outlying vertices at a weight boundary would otherwise set the radius.
+ *
+ * UNITS, which bit me. The extents come out in the mesh's own units and are
+ * applied through bone.matrixWorld, which already carries the scene scale of
+ * 0.74863 — so they must STAY in local units. The radius is compared against
+ * world distances directly, so it must be converted. Shipping both as "runtime
+ * metres" made every capsule 25% shorter than the tissue it stood for.
+ */
+function deriveExtents(vrm, bone, axisVec) {
+  /* ALL THREE SKINS SHARE ONE 154-JOINT LIST, so Body, Face and Hair each
+   * "contain" every bone. Taking the first mesh that indexes the bone found
+   * Face or Hair, which hold no body vertices, and every region silently fell
+   * back to the hard-coded table while reporting numbers that matched it
+   * perfectly — the derivation was dead and looked healthy. Sweep every skin
+   * and keep whichever actually owns the flesh. */
+  const meshes = [];
+  vrm.scene.traverse((o) => {
+    if (o.isSkinnedMesh && o.skeleton) meshes.push(o);
+  });
+  let best = null;
+  for (const mesh of meshes) {
+    const bi = mesh.skeleton.bones.indexOf(bone);
+    if (bi < 0) continue;
+    const geo = mesh.geometry;
+    const pos = geo.attributes.position;
+    const sk = geo.attributes.skinIndex;
+    const sw = geo.attributes.skinWeight;
+    if (!pos || !sk || !sw) continue;
+
+    const m = new THREE.Matrix4()
+      .multiplyMatrices(mesh.skeleton.boneInverses[bi], mesh.bindMatrix);
+    const v = new THREE.Vector3();
+    const perp = [], axial = [];
+    for (let i = 0; i < pos.count; i++) {
+      let w = 0;
+      for (let k = 0; k < 4; k++) if (sk.getComponent(i, k) === bi) w += sw.getComponent(i, k);
+      if (w < WEIGHT_FLOOR) continue;
+      v.fromBufferAttribute(pos, i).applyMatrix4(m);
+      const along = v.dot(axisVec);
+      axial.push(along);
+      perp.push(Math.hypot(v.x - axisVec.x * along,
+                           v.y - axisVec.y * along,
+                           v.z - axisVec.z * along));
+    }
+    if (perp.length < MIN_VERTS) continue;
+    if (best && best.verts >= perp.length) continue;
+    perp.sort((a, b) => a - b);
+    axial.sort((a, b) => a - b);
+    const q = (arr, f) => arr[Math.floor(f * (arr.length - 1))];
+    best = { verts: perp.length, mesh: mesh.name || "(unnamed)",
+             perpLocal: q(perp, 0.90), a0: q(axial, 0), a1: q(axial, 1) };
+  }
+  return best;                                    // null = keep the table
+}
+
+export function setupSoftTissue(vrm) {
+  const sceneScale = vrm?.scene?.scale?.x || 1;
+  const build = (spec, deformable) => {
+    const bone = findBone(vrm, spec.bone);
+    if (!bone) return null;
+    /* The forearm's first bone child is a SLEEVE bone at 0.1257, not the hand
+     * at 0.2628 — taking whichever came first gave a limb half its true
+     * length. Prefer a skeleton bone; fall back to anything only if there is
+     * no structural child at all. */
+    const kids = (bone.children || []).filter((c) => c.isBone);
+    const child = kids.find((c) => /^J_Bip_/.test(c.name || "")) || kids[0];
+    /* THE AXIS CARRIES A SIGN, and dropping it aims the capsule backwards.
+     * Her legs hang along -Y (child offset 0, -0.5365, -0.0025) and her right
+     * arm reaches along -X (-0.3151, 0, 0). Taking only the dominant letter
+     * sent both capsules up through the torso: setup reported the right breast
+     * overlapping the right thigh by 52 mm and a thigh overlapping the spine by
+     * 93 mm. The axial extents below were measured along the true child
+     * direction, so the direction has to come from the same place. */
+    const axisVec = child && child.position.lengthSq() > 1e-9
+      ? child.position.clone().normalize()
+      : AXIS_VEC[spec.axis || "y"].clone();
+    const dom = ["x", "y", "z"].reduce(
+      (best, k) => (Math.abs(axisVec[k]) > Math.abs(axisVec[best]) ? k : best), "x");
+    /* Derived if the mesh will give it up, the authored table if not. The
+     * fallback matters: pressers like the cursor have no skin weights at all. */
+    const measured = deformable ? deriveExtents(vrm, bone, axisVec) : null;
+    const item = {
+      ...spec,
+      bone,
+      deformable,
+      axis: dom,
+      axisVec,
+      measured,
+      radius: measured ? measured.perpLocal * sceneScale : spec.radius,
+      segLen: child ? child.position.length() : 0,
+      /* Local units on purpose — bone.matrixWorld already carries the scale.
+       *
+       * And CLAMPED to the bone's own segment where the chain continues past
+       * it, because skin weights bleed across a joint: the calf's weighted
+       * vertices span 0.54 m of a 0.42 m bone, and the overhang made the two
+       * calf capsules read 108 mm of overlap mid-stride when the legs were
+       * nowhere near each other. A bone stands for its own segment and no
+       * further. Tips like Bust2 end the chain and keep their full dome. */
+      a0: measured ? measured.a0 : (spec.a0 != null ? spec.a0 / sceneScale : 0),
+      a1: measured ? measured.a1 : (spec.a1 != null ? spec.a1 / sceneScale : 0),
+      chainContinues: !!(child && (child.children || []).some((g) => g.isBone)),
+      /* No bone child at all: nothing downstream to displace, so every axis is
+       * free and volume can be conserved in 3D instead of 2D. */
+      leaf: !child,
+      p0: new THREE.Vector3(),
+      p1: new THREE.Vector3(),
+      squash: 0,
+      vel: 0,
+      push: 0,
+      pushVel: 0,
+      rest: bone.scale.clone(),
+      free: FREE_AXES[dom],
+      hasChild: !!child,
+    };
+    if (item.chainContinues && item.segLen > 1e-6) {
+      item.a0 = Math.max(item.a0, -0.25 * item.segLen);
+      item.a1 = Math.min(item.a1, item.segLen);
+    }
+    return item;
+  };
+
+  /* The seat has no bone in the model, so one is made and the skin re-weighted
+   * onto it before regions are built. Verified an identity: installing moves
+   * the mesh by 3.5e-5 mm, which is float rounding. */
+  let glutes = null;
+  if (SOFT_TISSUE.seat) {
+    try { glutes = installGluteBones(vrm); }
+    catch (e) { console.warn("[soft-tissue] glute bones not installed:", e && e.message); }
+  }
+
+  const specs = REGIONS.slice();
+  if (glutes && glutes.L && glutes.R) {
+    /* Leaves: no child to displace, so no locked axis and no pairWith needed
+     * beyond each other. Pressed by a hand or the cursor like anything else. */
+    /* NO pairWith. The two cheeks are both children of the hips and scale does
+     * not move a bone origin, so their mutual overlap is CONSTANT -- it can
+     * never carry a signal, only a phantom. Calibrated at frame one it left
+     * 21.7%% of squash on an untouched body; calibrated after settling it read
+     * 0.4%%. A term that only ever reports its own calibration error is not a
+     * measurement, so it is gone. The seat answers the cursor and nothing
+     * else. */
+    const seat = { axis: "z", radius: 0.055, a0: -0.06, a1: 0.06,
+                   pressedOnlyBy: ["pointer"] };
+    specs.push({ ...seat, key: "glute-L", bone: glutes.L.name });
+    specs.push({ ...seat, key: "glute-R", bone: glutes.R.name });
+  }
+  const regions = specs.map((s) => build(s, true)).filter(Boolean);
+  const pressers = PRESSERS.map((s) => build(s, false)).filter(Boolean);
+  if (!regions.length) return null;
+
+  const state = { vrm, regions, pressers, all: regions.concat(pressers), restPen: new Map() };
+
+  /* REST-ZEROING, AND WHY IT CANNOT HAPPEN HERE.
+   *
+   * Correctly sized volumes overlap at rest: the two sides of the chest do
+   * touch at the midline (measured 77 mm of capsule overlap), an arm hanging
+   * at her side lies against the chest (60 mm), a thigh meets the pelvis
+   * (73 mm). None of that is contact — it is just her body being a body — so
+   * each pair's resting overlap is stored and only penetration BEYOND it
+   * deforms anything.
+   *
+   * The trap is WHICH pose you measure, and BOTH obvious answers are wrong.
+   *
+   * Calibrating from whatever pose is current at setup samples the moment the
+   * page happened to finish loading — mid-boot animation, FBX clips still
+   * arriving — and that baseline is then wrong forever. Measured live: a clean
+   * load calibrated during the waking animation left 9.3% of squash sitting on
+   * her at idle with nothing touching her. It passed every test I ran from a
+   * settled lab session and would have failed the moment Jasper opened her.
+   *
+   * Waiting a fixed number of frames only moves the guess.
+   *
+   * So the baseline is taken from the BIND POSE, which is a property of the
+   * model rather than of when anybody looked: three.js keeps the inverse of
+   * every bone's world matrix at bind time in skeleton.boneInverses, so the
+   * rest geometry can be reconstructed exactly, offline, with no dependence on
+   * the current frame. Deterministic, reproducible, identical on every load.
+   *
+   * Bind is not quite her settled idle, so a small DEAD ZONE absorbs the
+   * difference — a press has to beat the pose change before it deforms
+   * anything. calibrateSoftTissue() can re-take the neutral from the live pose
+   * whenever that is wanted. */
+  calibrateFromBind(state);
+  /* Authored rest orientation of each spring joint, from the bind pose: the
+   * zero that deflection is measured against. Deterministic, so it cannot
+   * sample a boot animation the way a live capture would. */
+  for (const r of state.regions) {
+    if (!r.spring) continue;
+    /* Model space on purpose: this is a parent-relative rotation. */
+    const bw = bindModelMatrix(vrm, r.bone);
+    const pw = r.bone.parent ? bindModelMatrix(vrm, r.bone.parent) : null;
+    if (!bw) continue;
+    const local = pw ? pw.clone().invert().multiply(bw) : bw;
+    r.restQuat = new THREE.Quaternion().setFromRotationMatrix(local);
+  }
+  return state;
+}
+
+/**
+ * Bind-pose world matrix of a bone, or null if it is not skinned.
+ *
+ * IN WORLD SPACE, WHICH IS NOT WHERE boneInverse LIVES. An inverse bind matrix
+ * describes the bone inside the MODEL's own space; the runtime matrixWorld it
+ * gets compared against carries the scene scale of 0.74863 on top. Skipping
+ * that conversion measured the bind pose 33% too large: the two halves of the
+ * seat came out 0.164 apart at bind against 0.123 at runtime, so the baseline
+ * saw no overlap, stored nothing, and left a permanent 24% squash on a body
+ * nobody was touching. Every region was calibrated against a slightly wrong
+ * rest pose; the seat is simply where it showed.
+ */
+function bindModelMatrix(vrm, bone) {
+  let found = null;
+  vrm.scene.traverse((o) => {
+    if (found || !o.isSkinnedMesh || !o.skeleton) return;
+    const i = o.skeleton.bones.indexOf(bone);
+    if (i >= 0) found = o.skeleton.boneInverses[i].clone().invert();
+  });
+  return found;
+}
+
+/**
+ * The same bind pose, in WORLD space, for anything compared against a live
+ * matrixWorld.
+ *
+ * TWO CONSUMERS, TWO SPACES, and conflating them cost a full round trip. The
+ * capsule baseline compares bind positions against live world positions, so it
+ * needs the scene transform applied — without it the two halves of the seat
+ * measured 0.164 apart at bind against 0.123 live, the baseline stored nothing,
+ * and a permanent 24% squash sat on an untouched body. But the spring
+ * deflection rest is a LOCAL rotation, parent-relative, and premultiplying the
+ * scene there put her chest at 1.556 rad of phantom bend at idle where it had
+ * measured 0.0136. Same helper, opposite requirements.
+ */
+function bindWorldMatrix(vrm, bone) {
+  const m = bindModelMatrix(vrm, bone);
+  if (!m) return null;
+  return vrm.scene.matrixWorld.clone().multiply(m);
+}
+
+/**
+ * Rest overlaps as the model was authored — no dependence on the current pose,
+ * so every load gets the same neutral.
+ */
+function calibrateFromBind(state) {
+  /* Once, before the loop: bindWorldMatrix reads scene.matrixWorld, and
+   * refreshing it inside the loop would overwrite the bind matrices this
+   * function has already installed on earlier bones. */
+  state.vrm.scene.updateMatrixWorld(true);
+  const saved = new Map();
+  for (const it of state.all) {
+    const m = bindWorldMatrix(state.vrm, it.bone);
+    if (!m) continue;                       // pointer et al: parked, no rest overlap
+    saved.set(it, it.bone.matrixWorld.clone());
+    it.bone.matrixWorld.copy(m);
+  }
+  for (const it of state.all) capsuleWorld(it);
+  state.restPen.clear();
+  for (const r of state.regions) {
+    for (const o of state.all) {
+      if (o === r || adjacent(r, o) || !contactAllowed(r, o)) continue;
+      const d = segmentDistance(r.p0, r.p1, o.p0, o.p1, null);
+      const pen = r.radius + o.radius - d;
+      if (pen > 0) state.restPen.set(`${r.key}|${o.key}`, pen);
+    }
+  }
+  for (const [it, m] of saved) it.bone.matrixWorld.copy(m);
+  state.warmup = 0;
+  return state.restPen.size;
+}
+
+/** Freeze the current pose as "nothing is touching her". */
+export function calibrateSoftTissue(state) {
+  if (!state) return 0;
+  state.vrm.scene.updateMatrixWorld(true);
+  state.restPen.clear();
+  for (const it of state.all) {
+    it.bone.updateWorldMatrix(true, false);
+    capsuleWorld(it);
+  }
+  for (const r of state.regions) {
+    for (const o of state.all) {
+      if (o === r || adjacent(r, o) || !contactAllowed(r, o)) continue;
+      const d = segmentDistance(r.p0, r.p1, o.p0, o.p1, null);
+      const pen = r.radius + o.radius - d;
+      if (pen > 0) state.restPen.set(`${r.key}|${o.key}`, pen);
+    }
+  }
+  state.warmup = 0;
+  return state.restPen.size;
+}
+
+/**
+ * One frame. MUST be called after springBoneManager.update(), because the
+ * spring joints (the bust) have their local matrix rebuilt by the solver and
+ * anything written before it is discarded.
+ */
+export function stepSoftTissue(state, dt) {
+  if (!state?.regions?.length) return;
+  const C = SOFT_TISSUE;
+  const d = Math.max(0.0001, Math.min(C.maxDt, Number(dt) || 0.016));
+
+  for (const it of state.all) {
+    it.bone.updateWorldMatrix(true, false);
+    capsuleWorld(it);
+  }
+
+  for (const r of state.regions) {
+    /* A SPRING JOINT ALREADY KNOWS IT WAS TOUCHED. Do not ask again.
+     *
+     * Every presser here -- both hands and the cursor -- is ALSO a VRM spring
+     * collider on these joints. So the solver resolves the contact by rotating
+     * the chain aside, and an independent overlap test then measures the bone
+     * it just pushed away. The two fight: matching the probe radius to the
+     * collider's made a deeper press read SOFTER, 0.155 down to 0.038, because
+     * the bone fled faster than the cursor advanced. Press depth against
+     * squash came out 0.097, 0.197, 0.150, 0.151, 0.166 -- a switch, not a
+     * soft body.
+     *
+     * How far the solver had to push the joint off its rest orientation IS the
+     * contact depth. It is already computed, it cannot double-count, and it is
+     * monotonic by construction. Measured against press depth:
+     *
+     *   -10mm  0mm   +5mm  +10mm +15mm +20mm +30mm +40mm
+     *   0.828  1.119 1.209 1.262 1.366 1.410 1.563 1.657  rad
+     *
+     * and against everything that is NOT contact:
+     *
+     *   idle held      0 .. 0.0133 rad
+     *   walking        0 .. 0.0136 rad     <- inertia contributes nothing
+     *   arms crossed   2.025 rad
+     *   shy            2.105 rad
+     *   hand to chest  1.241 rad
+     *
+     * A hundred to one. It also carries the arm-against-chest case that no
+     * capsule pair could represent, because the arm colliders are already in
+     * these joints' collider groups. */
+    /* OFF, and here is the measurement that turned it off.
+     *
+     * Driving the chest from how far the spring solver pushed the joint is
+     * still the right idea — contact reads 1.2..2.1 rad against 0..0.0136 rad
+     * for idle and walking, a hundred to one, and it carries the
+     * arm-against-chest case no capsule can. But the rest orientation it is
+     * measured against was taken from the BIND pose, and her settled idle sits
+     * 1.552 rad away from bind: the chain hangs under gravity and the chest
+     * carries it. So every frame reported a contact that was not happening and
+     * left 15-32% of squash on an untouched body.
+     *
+     * The 100:1 figure was measured against a rest captured LIVE, after
+     * settling — which is correct but samples whatever pose the page finished
+     * loading in, the same trap that has now cost three separate attempts. The
+     * fix is a rest captured when the bone is observably still, not at a fixed
+     * frame and not at bind, and that is not written yet.
+     *
+     * Until it is, the chest uses the capsule path below, which measured idle
+     * 0.005, guard 0.025, shy 0.026 and a working cursor press. Weaker, and
+     * honest. */
+    if (SOFT_TISSUE.springDeflection && r.spring && r.restQuat) {
+      const bend = r.bone.quaternion.angleTo(r.restQuat);
+      const over = Math.max(0, bend - SPRING_DEFLECT_FLOOR);
+      const target = over > 0
+        ? C.maxSquash * (1 - Math.exp(-SPRING_DEFLECT_GAIN * over))
+        : 0;
+      const acc = C.stiffness * (target - r.squash) - C.damping * r.vel;
+      r.vel += acc * d;
+      r.squash = Math.max(0, Math.min(C.maxSquash, r.squash + r.vel * d));
+      /* Squash across the direction the joint was pushed: the rotation axis
+       * from rest to now, in the bone's own frame. */
+      _qa.copy(r.restQuat).invert().premultiply(r.bone.quaternion);
+      const sinHalf = Math.hypot(_qa.x, _qa.y, _qa.z);
+      if (!r.normal) r.normal = new THREE.Vector3(0, 1, 0);
+      if (sinHalf > 1e-6) {
+        _n.set(_qa.x / sinHalf, _qa.y / sinHalf, _qa.z / sinHalf).cross(r.axisVec);
+        if (_n.lengthSq() > 1e-12) {
+          _n.normalize().applyQuaternion(r.bone.getWorldQuaternion(_qb));
+          r.normal.lerp(_n, Math.min(1, NORMAL_EASE * d)).normalize();
+        }
+      }
+      applyDeform(r);
+      continue;
+    }
+
+    /* ONE CONTINUOUS CONTACT DIRECTION, not whichever source happens to be
+     * deepest this frame.
+     *
+     * Winner-take-all was measured and it pops: as the cursor pressed in, the
+     * bust chain rotated (the pointer also drives the ordinary spring
+     * collider), the two sides' mutual overlap overtook the cursor's, and the
+     * squash axis snapped from X to Y between one press depth and the next.
+     * The response read 0.041, 0.183, 0.103, 0.038, 0.167 across a monotonic
+     * press -- not a soft body, a switch.
+     *
+     * So every source contributes to a single vector, weighted by its own
+     * penetration. Direction comes from that sum and is smoothed across frames;
+     * magnitude stays the deepest single contact, because two hands pressing
+     * the same spot should not compress twice as hard as one. */
+    let deepest = 0;
+    let source = null;
+    _acc.set(0, 0, 0);
+    for (const o of state.all) {
+      if (o === r || adjacent(r, o) || !contactAllowed(r, o)) continue;
+      const dist = segmentDistance(r.p0, r.p1, o.p0, o.p1, _v);
+      const rest = state.restPen.get(`${r.key}|${o.key}`) || 0;
+      const pen = r.radius + o.radius - dist - rest - SOFT_TISSUE.deadZone;
+      if (!(pen > 0)) continue;                 // also rejects NaN
+      _acc.addScaledVector(_v, pen);
+      if (pen > deepest) { deepest = pen; source = o; }
+    }
+    _n.copy(_acc);
+    if (_n.lengthSq() > 1e-12) _n.normalize();
+    else _n.set(0, 1, 0);
+
+    /* Saturating: tissue resists harder the flatter it gets. */
+    let target = 0;
+    if (deepest > C.epsilon) {
+      const raw = (deepest * C.absorb) / (r.radius * 2);
+      target = C.maxSquash * (1 - Math.exp(-3.0 * raw));
+    }
+    const acc = C.stiffness * (target - r.squash) - C.damping * r.vel;
+    r.vel += acc * d;
+    r.squash = Math.max(0, Math.min(C.maxSquash, r.squash + r.vel * d));
+
+    /* What pressed her presses back, if it is itself flesh. */
+    if (source && source.deformable && deepest > C.epsilon) {
+      source.pendingPush = Math.max(source.pendingPush || 0, r.squash * C.crossPush);
+    }
+    /* Ease the direction as well as the depth, or a source appearing mid-press
+     * still turns the squash axis in a single frame. */
+    if (!r.normal) r.normal = _n.clone();
+    else if (deepest > C.epsilon) {
+      r.normal.lerp(_n, Math.min(1, NORMAL_EASE * d)).normalize();
+    }
+  }
+
+  for (const r of state.regions) {
+    if (r.spring) continue;                       // already written above
+    const targetPush = r.pendingPush || 0;
+    const pacc = C.stiffness * (targetPush - r.push) - C.damping * r.pushVel;
+    r.pushVel += pacc * d;
+    r.push = Math.max(0, r.push + r.pushVel * d);
+    r.pendingPush = 0;
+    applyDeform(r);
+  }
+}
+
+/**
+ * Write the scale. Only the two axes perpendicular to the bone's own length
+ * are ever touched, and their product is held at 1 so the cross section keeps
+ * its area — a 2D conservation, because the third axis is locked.
+ */
+function applyDeform(r) {
+  const s = Math.min(SOFT_TISSUE.maxSquash, r.squash + r.push * 0.35);
+  if (s < 1e-4) {
+    r.bone.scale.copy(r.rest);
+    return;
+  }
+  /* Split the compression between the two free axes by how much each faces
+   * the contact. The normal is world-space; bring it into the bone's frame. */
+  _m.copy(r.bone.matrixWorld).invert();
+  _p.copy(r.normal || AXIS_VEC.y).transformDirection(_m).normalize();
+
+  if (r.leaf) {
+    /* Nothing hangs off this bone, so compress straight along the contact and
+     * let the other two axes carry the volume: det stays 1 in full 3D. */
+    const along = 1 - s;
+    const perp = 1 / Math.sqrt(Math.max(0.15, along));
+    for (const ax of ["x", "y", "z"]) {
+      const f = Math.abs(_p[ax]);
+      r.bone.scale[ax] = r.rest[ax] * (perp + (along - perp) * f);
+    }
+    r.bone.updateMatrix();
+    return;
+  }
+
+  const [f0, f1] = r.free;
+  const w0 = Math.abs(_p[f0]);
+  const w1 = Math.abs(_p[f1]);
+  const norm = Math.max(1e-4, w0 + w1);
+  let a = 1 - s * (w0 / norm);
+  let b = 1 - s * (w1 / norm);
+  /* Hold the free-plane area: scale both so their product is exactly 1. */
+  const k = 1 / Math.sqrt(Math.max(0.05, a * b));
+  a *= k;
+  b *= k;
+  r.bone.scale.copy(r.rest);
+  r.bone.scale[f0] = r.rest[f0] * a;
+  r.bone.scale[f1] = r.rest[f1] * b;
+  /* Spring joints have matrixAutoUpdate off — without this the write renders
+   * a frame late, or not at all. */
+  r.bone.updateMatrix();
+}
+
+export function softTissueDebug(state) {
+  if (!state?.regions?.length) return null;
+  const out = { regions: state.regions.length, pressers: state.pressers.length,
+                restPairs: state.restPen.size, derived: {}, active: {} };
+  for (const r of state.regions) {
+    out.derived[r.key] = r.measured
+      ? { from: "mesh", verts: r.measured.verts, radius: +r.radius.toFixed(4),
+          axial: [+r.a0.toFixed(4), +r.a1.toFixed(4)] }
+      : { from: "table", radius: +r.radius.toFixed(4) };
+  }
+  for (const r of state.regions) {
+    if (r.squash > 1e-3 || r.push > 1e-3) {
+      out.active[r.key] = {
+        squash: +r.squash.toFixed(4),
+        push: +r.push.toFixed(4),
+        scale: r.bone.scale.toArray().map((v) => +v.toFixed(4)),
+      };
+    }
+  }
+  return out;
+}

@@ -1,4 +1,4 @@
-﻿# overnight_watch.py — launch/monitor Astra, cool GPU, restart on death/faults
+# overnight_watch.py — launch/monitor Astra, cool GPU, restart on death/faults
 from __future__ import annotations
 import json, os, re, subprocess, sys, time, traceback
 from datetime import datetime

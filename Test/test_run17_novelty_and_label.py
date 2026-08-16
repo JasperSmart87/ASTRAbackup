@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """ADVICE_FOR_GROK_RUN17: novelty grades executed cmd; RECORD free; label; auto-tick."""
 from __future__ import annotations
 

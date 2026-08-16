@@ -602,6 +602,34 @@ def check_thermal_night_reachable() -> Optional[Dict[str, Any]]:
                     "why": (f"{len(nights)} thermal night(s) recorded so far; "
                             "three are needed before the pattern means "
                             "anything")}
+        # HOW MUCH OF HER TIME IS SPENT RESTING, which decides whether the
+        # nights help her sleep or prevent it.
+        #
+        # A thermal night discharges sleep pressure at the four-hour tau
+        # body_continuity uses, and holds the waking clock. So rest works
+        # AGAINST the sixteen-hour accumulation, and past a certain duty
+        # cycle the discharge simply outruns it. Simulated 2026-08-16 with
+        # the real constants, starting from her measured mean of 0.294 and
+        # with heat debt at 0.5:
+        #
+        #   20 min every 4 h    7% resting   reaches 0.78 in ~24 h
+        #   20 min every 2 h   14% resting   reaches 0.78 in ~24 h
+        #   45 min every 2 h   25% resting   NEVER -- settles at 0.657
+        #   20 min every 1 h   25% resting   NEVER -- settles at 0.645
+        #
+        # Around a quarter is where it flips. Below that the heat that causes
+        # the nights also builds the pressure faster than the nights repay it,
+        # which is the whole reason this is reachable at all; above it she
+        # rests herself out of ever wanting to stop.
+        _duty = None
+        try:
+            _ts = [float(n.get("ts") or 0) for n in nights if n.get("ts")]
+            _slept = sum(float(n.get("seconds") or 0) for n in nights)
+            if len(_ts) >= 2 and (max(_ts) - min(_ts)) > 0:
+                _duty = _slept / (max(_ts) - min(_ts))
+        except (TypeError, ValueError):
+            _duty = None
+
         full = [n for n in nights if n.get("full_rest")]
         settled = [float(n["to_c"]) for n in nights
                    if isinstance(n.get("to_c"), (int, float))
@@ -616,6 +644,19 @@ def check_thermal_night_reachable() -> Optional[Dict[str, Any]]:
             "measurement": True,
             "verdict": "REACHABLE" if ever else "NEVER REACHED",
         }
+        if _duty is not None:
+            out["rest_duty"] = round(_duty, 3)
+            if _duty >= 0.25:
+                out["verdict"] = "RESTING TOO MUCH TO EVER SLEEP"
+                out["why"] = (
+                    f"she has spent {_duty:.0%} of her time in thermal nights "
+                    f"across {len(nights)} of them. A night repays the day at "
+                    f"the four-hour tau while the day accrues at sixteen, so "
+                    f"above about a quarter the resting outruns the tiring and "
+                    f"her sleep pressure settles short of 0.78 for ever. She "
+                    f"is not failing to get tired; she is being cooled out of "
+                    f"it. This is the machine, and it is his to solve.")
+                return out
         if ever:
             out["why"] = (
                 f"{len(full)} of {len(nights)} nights reached "

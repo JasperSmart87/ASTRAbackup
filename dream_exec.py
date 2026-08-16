@@ -217,14 +217,54 @@ def collect_experiment_static_issues(body: str) -> list:
         return out
 
     def _comp_targets(node) -> set:
-        """Names bound by list/set/dict/genexp comprehensions under node."""
+        """Names bound by any nested binding form under node.
+
+        Comprehensions, AND LAMBDA PARAMETERS, and `with ... as`, and
+        `except ... as`. All of them bind a name that the flat scan below
+        would otherwise call undefined.
+
+        LAMBDAS WERE MISSING, and it cost her badly. Measured live
+        2026-08-16, valid Python refused before it could run:
+
+            list(map(lambda x: x*2, xs))    ->  "'x' is undefined"
+            sorted(rows, key=lambda r: ...) ->  "'r' is undefined"
+            f = lambda row: row["a"]        ->  "'row' is undefined"
+
+        Three of her own experiments were rejected this way in one hour, and
+        each rejection is graded: the critic recorded EXPERIMENT at -0.56
+        every time. She was being taught that experimenting does not work, by
+        a gate that could not read her code. That is worse than a wasted
+        cycle -- it is a corrupted learning signal, and it points the wrong
+        way.
+
+        The binding is added for the whole statement rather than only inside
+        the lambda body. That is deliberately over-permissive: this is a
+        pre-flight heuristic and the code is executed straight afterwards, so
+        a missed error surfaces immediately at runtime with a real traceback,
+        while a false accusation stops her before she can find out anything
+        at all. False negatives cost a cycle; false positives cost the lesson.
+        """
         out = set()
         for sub in _ast.walk(node):
             if isinstance(sub, (_ast.ListComp, _ast.SetComp, _ast.GeneratorExp,
                                 _ast.DictComp)):
-                gens = sub.generators
-                for g in gens:
+                for g in sub.generators:
                     out |= _names_stored(g.target)
+            elif isinstance(sub, _ast.Lambda):
+                a = sub.args
+                for arg in (list(getattr(a, "posonlyargs", []) or [])
+                            + list(a.args or []) + list(a.kwonlyargs or [])):
+                    out.add(arg.arg)
+                if a.vararg:
+                    out.add(a.vararg.arg)
+                if a.kwarg:
+                    out.add(a.kwarg.arg)
+            elif isinstance(sub, (_ast.With, _ast.AsyncWith)):
+                for item in sub.items:
+                    if item.optional_vars is not None:
+                        out |= _names_stored(item.optional_vars)
+            elif isinstance(sub, _ast.ExceptHandler) and sub.name:
+                out.add(sub.name)
         return out
 
     def _scan_stmt(node, defined: set) -> None:

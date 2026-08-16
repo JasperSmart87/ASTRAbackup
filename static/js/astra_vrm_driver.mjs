@@ -65,7 +65,7 @@ const MIX_FADE_BONES = [
   "leftShoulder", "leftArm", "leftForeArm", "leftHand",
   "rightShoulder", "rightArm", "rightForeArm", "rightHand",
 ];
-import { setReachObserver } from "/static/js/astra_arm_kinematics.mjs";
+import { setReachObserver, aimHandToCharOffset } from "/static/js/astra_arm_kinematics.mjs";
 import { MixamoLocoLayer } from "/static/js/astra_mixamo_loco.mjs";
 import { applyFootIK, createFootPlant, stanceWeights, twoBoneIK } from "/static/js/astra_ik.mjs";
 import { GAIT, cycleFraction, stanceProgress } from "/static/js/astra_rig.mjs";
@@ -354,6 +354,9 @@ export class VrmDriver {
     this._reachScratch = new THREE.Vector3();
     this._reachLocal = new THREE.Vector3();
     this._reachQ = new THREE.Quaternion();
+    /* The one voluntary task-space command she can hold at a time. See
+     * reachTo(): a verb, not a pose. */
+    this._reachCmd = null;
 
     /* Every arm reach reports whether it landed.
      *
@@ -1782,7 +1785,98 @@ export class VrmDriver {
     this._sweepPhase = ph;
   }
 
+  /**
+   * REACH AS A VERB, NOT A POSE.
+   *
+   * Every arm motion she has ever made was picked from a menu. This is the
+   * first task-space command: put THIS hand THERE, where "there" is a point
+   * in her own character frame (metres from her hips: +x her right, +y up,
+   * +z ahead), the same frame her body schema learns its workspace in.
+   *
+   * The sensory half already existed and fires by itself: the solve runs
+   * through _observedIK, so every frame of the reach reports to _onReach --
+   * schema.noteReach learns whether that bin of space is reachable, and a
+   * miss becomes a felt reach-miss in proprioception. This function adds
+   * only the intent and the answer: the returned promise resolves with
+   * {hit, missM} measured at the moment the hold ends, the same 4 cm
+   * criterion the schema uses.
+   *
+   * It joins the frame in _finalize as a POST-PASS over the pose library's
+   * arms (the straightenElbow pattern), eased in and out at ~6/s -- today's
+   * law: no writer may switch on a body, it may only fade in.
+   */
+  reachTo(side, off, seconds = 2.5) {
+    const sd = side === "left" ? "left" : "right";
+    const o = {
+      x: Math.max(-1.2, Math.min(1.2, Number(off && off.x) || 0)),
+      y: Math.max(-0.5, Math.min(1.9, Number(off && off.y) || 0)),
+      z: Math.max(-1.2, Math.min(1.2, Number(off && off.z) || 0)),
+    };
+    if (this._reachCmd && this._reachCmd.resolve) {
+      this._reachCmd.resolve({ hit: false, missM: null, superseded: true });
+    }
+    let resolve;
+    const promise = new Promise((r) => { resolve = r; });
+    this._reachCmd = {
+      side: sd,
+      off: o,
+      /* Elbow pole: out to the side, a little forward and down, so the
+       * solve bends like an arm and not like a wing. */
+      pole: { x: sd === "right" ? 0.3 : -0.3, y: -0.05, z: 0.3 },
+      until: performance.now() / 1000 + Math.max(0.3, Math.min(20, seconds)),
+      w: 0,
+      result: null,
+      resolve,
+    };
+    return promise;
+  }
+
+  _applyReach(dt, walk) {
+    const cmd = this._reachCmd;
+    if (!cmd) return;
+    const now = performance.now() / 1000;
+    /* Grade BEFORE the fade is allowed to begin. The first cut graded on the
+     * frame after `until`, when the ease-out had already pulled the weight to
+     * ~0.9 -- so the measurement blended 10% of an idle arm into the answer
+     * and every comfortable reach read ~7 cm short. The solver's own residual
+     * is 2.1 cm; that is what she should be graded against. */
+    const grading = cmd.result === null && now >= cmd.until && cmd.w > 0.5;
+    /* Walking swings the arms; a reach mid-stride pauses rather than fights.
+     * The command keeps its clock either way. */
+    const want = (now < cmd.until || grading) && walk < 0.3 ? 1 : 0;
+    cmd.w += (want - cmd.w) * Math.min(1, dt * 6);
+    if (cmd.w > 1e-3 && this.rig) {
+      try {
+        aimHandToCharOffset(this.rig, cmd.side, cmd.off, cmd.pole,
+                            grading ? 1 : Math.min(1, cmd.w));
+      } catch (_e) { /* a reach must never break the frame */ }
+    }
+    if (grading) {
+      try {
+        const anchor = this.rig.bones.hips || this.rig.root;
+        anchor.getWorldPosition(this._reachScratch);
+        this._reachLocal.set(cmd.off.x, cmd.off.y, cmd.off.z);
+        this.rig.root.getWorldQuaternion(this._reachQ);
+        this._reachLocal.applyQuaternion(this._reachQ);
+        this._reachScratch.add(this._reachLocal);
+        const hand = this.rig.bones[cmd.side + "Hand"];
+        hand.updateWorldMatrix(true, false);
+        const hp = new THREE.Vector3();
+        hand.getWorldPosition(hp);
+        const miss = hp.distanceTo(this._reachScratch);
+        cmd.result = { hit: miss < 0.04, missM: +miss.toFixed(4) };
+      } catch (_e) {
+        cmd.result = { hit: false, missM: null };
+      }
+    }
+    if (want === 0 && cmd.w < 0.02) {
+      if (cmd.resolve) cmd.resolve(cmd.result || { hit: false, missM: null });
+      this._reachCmd = null;
+    }
+  }
+
   _finalize(dt, walk) {
+    this._applyReach(dt, walk);
     const yawRate = this._lastYawRate || 0;
     try { pulseSpringsFromGait(this.vrm, this.gait.impact, walk, yawRate); }
     catch (e) { /* springs optional; already warned at setup */ }

@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """ADVICE_FOR_GROK_RUN18: symbol near-match, novelty-claim contradiction."""
 from __future__ import annotations
 

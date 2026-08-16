@@ -1,4 +1,4 @@
-﻿"""novel_queue.py — durable next-novel EXPERIMENT plan (AASI science ladder).
+"""novel_queue.py — durable next-novel EXPERIMENT plan (AASI science ladder).
 
 Problem (live 2026-08-02 overnight):
   Novelty correctly blocks already_measured, but after sierpinski/koch/mandel

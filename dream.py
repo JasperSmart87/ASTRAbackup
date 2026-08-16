@@ -1,4 +1,4 @@
-﻿"""
+"""
 dream.py — ASTRA's Subconscious: Autonomous background processing, memory consolidation,
 and long-term project planning.
 

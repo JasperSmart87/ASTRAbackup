@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """ADVICE_FOR_GROK_RUN19: ALREADY RAN consults body signature."""
 from __future__ import annotations
 

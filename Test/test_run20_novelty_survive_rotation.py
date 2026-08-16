@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """ADVICE_FOR_GROK_RUN20: signatures survive rotation; named prior; exports."""
 from __future__ import annotations
 

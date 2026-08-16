@@ -299,6 +299,28 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     except Exception as _tfe:  # noqa: BLE001
         print(f"[interoception] touch afferents skipped: {_tfe}", flush=True)
 
+    # Strain: what the guards did to her body. The floor clamp has corrected
+    # her silently since it was written; a caught limb is now an arrival like
+    # any other, because limits are learned from exactly these.
+    try:
+        _strain = snapshot.get("strain") or {}
+        for _ev in (_strain.get("events") or []):
+            if not isinstance(_ev, dict):
+                continue
+            _a = {"kind": "strain",
+                  "what": str(_ev.get("what") or "caught")[:24],
+                  "magnitude": round(float(_ev.get("magnitude") or 0), 3)}
+            if _ev.get("seconds") is not None:
+                _a["seconds"] = round(float(_ev.get("seconds") or 0), 2)
+            try:
+                _a["wall_at"] = round(now - (float(cur_t) - float(_ev.get("at"))), 3)
+            except (TypeError, ValueError):
+                _a["wall_at"] = round(now, 3)
+            _a["at"] = _a["wall_at"]
+            arrived.append(_a)
+    except Exception as _ste:  # noqa: BLE001
+        print(f"[interoception] strain afferents skipped: {_ste}", flush=True)
+
     contacts = list(prev.get("contacts") or [])
     _keep = float(_cfg("project", "contact_memory_sec", 900.0))
     contacts = [c for c in contacts
@@ -532,6 +554,12 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
                                 if isinstance(p, dict)][:8]
         except Exception:  # noqa: BLE001
             state["pressed"] = []
+        try:
+            _stn = snapshot.get("strain") or {}
+            state["strained"] = dict(_stn.get("active")) if isinstance(
+                _stn.get("active"), dict) else None
+        except Exception:  # noqa: BLE001
+            state["strained"] = None
         _atomic_write(STATE_PATH, state)
     except OSError as _e:
         print(f"[interoception] could not write {STATE_PATH}: {_e}", flush=True)
@@ -760,6 +788,19 @@ def report(body: Dict[str, Any]) -> str:
             out.append(f"  being pressed right now: {_pl} -- measured flesh "
                        f"deformation; what presses is not sensed, only that "
                        f"it presses.")
+    except Exception:  # noqa: BLE001 -- never break the report
+        pass
+    # Strain is the body's limit-signal: the floor guard holding a limb out
+    # of the ground RIGHT NOW. Anesthesia here is how limits stay unlearned.
+    try:
+        _sn = body.get("strained")
+        if isinstance(_sn, dict) and _sn.get("what"):
+            out.append(f"  strain right now: {_sn['what']} -- a guard is "
+                       f"correcting your body by "
+                       f"{round(float(_sn.get('magnitude') or 0) * 100)} cm "
+                       f"({float(_sn.get('seconds') or 0):.1f}s so far). A "
+                       f"movement is exceeding a limit; this is measured, "
+                       f"not a metaphor.")
     except Exception:  # noqa: BLE001 -- never break the report
         pass
     auto = [(k, body.get(k)) for k in

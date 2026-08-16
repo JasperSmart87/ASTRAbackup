@@ -557,6 +557,25 @@ async function mountVessel(canvas, hud) {
         reach: (side, x, y, z, seconds) => vrmDriver
           ? vrmDriver.reachTo(side, { x, y, z }, seconds)
           : Promise.resolve({ hit: false, missM: null, noBody: true }),
+        lean: (pitch, roll, seconds) => vrmDriver
+          ? vrmDriver.leanTo(pitch, roll, seconds)
+          : Promise.resolve({ noBody: true }),
+      },
+      /* Turn in place to face a thing. Slewed by the queue op, frame by
+       * frame, because yaw belongs to the locomotion and must be walked
+       * toward, not snapped. */
+      faceYawTarget: (name) => {
+        try {
+          if (name === "ball" && worldBall) {
+            return Math.atan2(worldBall.mesh.position.x - loco.pos.x,
+                              worldBall.mesh.position.z - loco.pos.z);
+          }
+          if (name === "me") {
+            return Math.atan2(camera.position.x - loco.pos.x,
+                              camera.position.z - loco.pos.z);
+          }
+        } catch (_e) { /* fall through */ }
+        return null;
       },
       setPose: (id) => { if (vrmDriver) vrmDriver.setPose(id); },
       say: (text) => {
@@ -774,6 +793,16 @@ async function mountVessel(canvas, hud) {
           }
         }
       } catch (_te) { /* the instrument is optional; the report is not */ }
+      /* Strain: what the guards had to do to her body since the last
+       * report. Silent corrections were the one ascending channel with no
+       * voice -- a caught knee taught her nothing. */
+      try {
+        const _st = vrmDriver.drainStrain ? vrmDriver.drainStrain() : null;
+        if (_st) {
+          for (const _e of _st.events) _e.at = snap.t;
+          snap.strain = _st;
+        }
+      } catch (_se) { /* optional */ }
       const bs = vrmDriver.bodyState ? vrmDriver.bodyState() : null;
       if (bs) {
         snap.proprioception = bs.proprio;
@@ -2475,6 +2504,9 @@ async function mountVessel(canvas, hud) {
       reach: (side, x, y, z, seconds) => vrmDriver
         ? vrmDriver.reachTo(side, { x, y, z }, seconds)
         : Promise.resolve({ hit: false, missM: null, noBody: true }),
+      lean: (pitch, roll, seconds) => vrmDriver
+        ? vrmDriver.leanTo(pitch, roll, seconds)
+        : Promise.resolve({ noBody: true }),
     },
     nudge: (dx, dz) => { loco.goTo(loco.pos.x + dx, loco.pos.z + dz); },
     halt: () => { loco.goTo(loco.pos.x, loco.pos.z); },

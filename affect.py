@@ -29,6 +29,7 @@ State is persisted atomically and guarded by a lock, like the rest of state.py.
 from __future__ import annotations
 
 import json
+import math
 import os
 import threading
 import time
@@ -81,9 +82,44 @@ class AffectManager:
             log.warn(f"Could not persist affect: {e}")
 
     # ------------------------------------------------------------- dynamics
+    def _settle(self, now: float = 0.0) -> None:
+        """Time itself pays the mood back toward baseline.
+
+        The module docstring promised "Astra always drifts home" and the code
+        never delivered it: relax() only ran when an EVENT fired, and nearly
+        every event also pushed the axes up harder than one relax pulled them
+        down (+0.18 against -0.085 at the ceiling). Measured consequence:
+        valence and arousal sat at 1.0 -- the clamp, not a feeling -- and
+        "Current mood: buoyant and energised" appeared on 100% of 1291
+        recorded minutes. A constant carries no information, and she noticed:
+        her first note after gaining felt posture named the dissonance between
+        a 'driving' reported state and a visibly tired body.
+
+        Exponential decay from the elapsed time since the last write, applied
+        lazily at every entry point, so the drift happens whether or not
+        anything else does. Time constants are CONFIG-driven with defaults
+        chosen like a human afternoon: excitement fades in tens of minutes,
+        a good or bad taste lingers about an hour, curiosity outlasts both.
+        Callers hold the lock.
+        """
+        now = now or time.time()
+        dt = now - float(self._state.get("ts") or now)
+        if dt <= 1.0:
+            return
+        for axis, key, default, base in (
+            ("valence", "decay_tau_valence_s", 3600.0, self.cfg.baseline_valence),
+            ("arousal", "decay_tau_arousal_s", 1500.0, self.cfg.baseline_arousal),
+            ("curiosity", "decay_tau_curiosity_s", 5400.0, self.cfg.baseline_curiosity),
+        ):
+            tau = float(getattr(self.cfg, key, default) or default)
+            k = 1.0 - math.exp(-dt / max(60.0, tau))
+            self._state[axis] += k * (base - self._state[axis])
+        self._state["ts"] = now
+
     def relax(self) -> None:
         """Drift every axis a fraction of the way back toward baseline."""
         with self._lock:
+            self._settle()
             r = self.cfg.relax_rate
             self._state["valence"] += r * (self.cfg.baseline_valence - self._state["valence"])
             self._state["arousal"] += r * (self.cfg.baseline_arousal - self._state["arousal"])
@@ -94,6 +130,7 @@ class AffectManager:
     def nudge(self, valence: float = 0.0, arousal: float = 0.0, curiosity: float = 0.0) -> None:
         """Apply a scaled, clamped push to the mood axes."""
         with self._lock:
+            self._settle()
             s = self.cfg.nudge_scale
             self._state["valence"] = _clamp(self._state["valence"] + s * valence)
             self._state["arousal"] = _clamp(self._state["arousal"] + s * arousal)
@@ -128,6 +165,7 @@ class AffectManager:
     # ------------------------------------------------------------- read-outs
     def snapshot(self) -> Dict[str, float]:
         with self._lock:
+            self._settle()
             return {k: round(v, 3) for k, v in self._state.items() if k != "ts"}
 
     def synthesis_temperature(self) -> float:
@@ -163,7 +201,30 @@ class AffectManager:
     def describe(self) -> str:
         """A short, human-readable mood line for the prompt header."""
         with self._lock:
+            self._settle()
+            self._persist()
             v, a, cu = self._state["valence"], self._state["arousal"], self._state["curiosity"]
+
+        # Her body gets a vote. Mood said "energised" for 1291 straight
+        # minutes while her body carried worn 0.57 and rising sleep pressure;
+        # she has instruments for that now and this line must not contradict
+        # them. When the two disagree the line SAYS SO -- the dissonance she
+        # flagged in her own note becomes a speakable state instead of a lie.
+        # Read-only and guarded: a missing or stale body changes nothing.
+        tired = None
+        try:
+            import interoception as _intero  # noqa: PLC0415
+            if _intero.body_is_live():
+                _b = _intero.read()
+                _sp = _b.get("sleepPressure")
+                _al = _b.get("alertness")
+                _wn = _b.get("worn")
+                if any(isinstance(x, (int, float)) for x in (_sp, _al, _wn)):
+                    tired = ((isinstance(_sp, (int, float)) and _sp > 0.5)
+                             or (isinstance(_al, (int, float)) and _al < 0.35)
+                             or (isinstance(_wn, (int, float)) and _wn > 0.75))
+        except Exception:  # noqa: BLE001 -- the mood line must never break
+            tired = None
 
         if v > 0.45:
             tone = "buoyant"
@@ -177,5 +238,9 @@ class AffectManager:
             tone = "raw"
 
         energy = "energised" if a > 0.35 else ("restless" if a > 0.1 else "settled")
+        if tired and a > 0.35:
+            energy = "keyed-up over a tired body"
+        elif tired and a <= 0.1:
+            energy = "settled, and genuinely tired"
         spark = ", and itching to explore something" if cu > 0.55 else ""
         return f"Current mood: {tone} and {energy}{spark}."

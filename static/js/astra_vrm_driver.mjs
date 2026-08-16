@@ -56,6 +56,15 @@ import { createFootstepState } from "/static/js/astra_footstep_gait.mjs";
 import { POSES, poseFromAction } from "/static/js/astra_vrm_poses.mjs";
 import { AstraFace } from "/static/js/astra_face.mjs";
 import { Rig, poseWalk, strideLength, bodyOffset } from "/static/js/astra_rig.mjs";
+
+/* Bones cross-faded at the Mixamo <-> procedural handover. The main skeleton
+ * only -- fingers and springs are owned elsewhere. */
+const MIX_FADE_BONES = [
+  "hips", "spine", "chest", "neck", "head",
+  "leftUpLeg", "leftLeg", "leftFoot", "rightUpLeg", "rightLeg", "rightFoot",
+  "leftShoulder", "leftArm", "leftForeArm", "leftHand",
+  "rightShoulder", "rightArm", "rightForeArm", "rightHand",
+];
 import { setReachObserver } from "/static/js/astra_arm_kinematics.mjs";
 import { MixamoLocoLayer } from "/static/js/astra_mixamo_loco.mjs";
 import { applyFootIK, createFootPlant, stanceWeights, twoBoneIK } from "/static/js/astra_ik.mjs";
@@ -1140,7 +1149,32 @@ export class VrmDriver {
       }
     }
 
-    if (!mixamoOwns) {
+    /* THE CLIP AND THE PROCEDURAL WALK MUST CROSS-FADE, NOT SWAP.
+     *
+     * `mixamoOwns` is a boolean, and the body used to follow it outright:
+     * clip overlay one frame, poseWalk the next. During a pivot the
+     * locomotion flaps between turn and start about once a step, ownership
+     * flaps with it, and every flap was a single-frame whole-body swap
+     * between two poses that can be decimetres apart at the feet. Measured
+     * as the dominant share of the 9-21 m/s foot events that survived
+     * every other fix: with clips disabled the same walk produced a third
+     * as many. The clip layer's own internal fade cannot help, because it
+     * fades toward the humanoid REST pose, not toward the procedural walk
+     * that will actually own the body next.
+     *
+     * So both writers run while a handover is in flight, and the result is
+     * slerped: poseWalk first, a snapshot of what it wrote, the clip
+     * overlay on top, then each bone eased back toward the snapshot by how
+     * little the clip currently owns. The blend chases ownership at ~7/s --
+     * a ~150 ms fade for a flag that used to be a switch. */
+    const mixTarget = mixamoOwns ? 1 : 0;
+    this._mixBlend = (this._mixBlend == null ? mixTarget : this._mixBlend)
+      + (mixTarget - (this._mixBlend == null ? mixTarget : this._mixBlend))
+        * Math.min(1, dt * 7);
+    const mixBlend = this._mixBlend;
+    const handover = mixamoOwns ? mixBlend < 0.995 : mixBlend > 0.005;
+
+    if (!mixamoOwns || handover) {
       // Ensure raw path: disable auto-copy if Mixamo left it on
       if (this.vrm.humanoid) {
         try { this.vrm.humanoid.autoUpdateHumanBones = false; } catch (_) { /* */ }
@@ -1155,7 +1189,8 @@ export class VrmDriver {
         // UniVRM springs own J_Sec_* — skip Euler secondary jiggle on those bones.
         skipSecondary: true,
       });
-    } else {
+    }
+    if (mixamoOwns) {
       /* Mixamo wrote normalised bones — push to raw for floor/IK consumers.
        *
        * This used to be an inlined copy of `_overlayMixamoHumanoid`, and the
@@ -1164,13 +1199,51 @@ export class VrmDriver {
        * own copy, and nothing changed. One implementation, so the hips
        * convention is restored here too.
        */
+      let _snap = null;
+      if (handover) {
+        _snap = this._mixSnap || (this._mixSnap = {});
+        for (const bn of MIX_FADE_BONES) {
+          const b = rig.bones[bn];
+          if (!b) continue;
+          (_snap[bn] || (_snap[bn] = b.quaternion.clone())).copy(b.quaternion);
+        }
+      }
       this._overlayMixamoHumanoid();
+      if (_snap) {
+        for (const bn of MIX_FADE_BONES) {
+          const b = rig.bones[bn];
+          const q0 = _snap[bn];
+          if (!b || !q0) continue;
+          b.quaternion.slerp(q0, 1 - mixBlend);
+          b.updateMatrix();
+        }
+      }
       // Light look on top of clip
       if (look && (look.yaw || look.pitch)) {
         try {
           rig.pose("neck", look.pitch * 0.25, 0, look.yaw * 0.25);
           rig.pose("head", look.pitch * 0.45, 0, look.yaw * 0.45);
         } catch (_) { /* */ }
+      }
+    } else if (handover && this._mixSnap) {
+      /* Fading OUT: the clip no longer updates, so ease the procedural body
+       * toward the last pose the clip actually held rather than snapping off
+       * it. The stored pose is static for the ~150 ms this lasts. */
+      for (const bn of MIX_FADE_BONES) {
+        const b = rig.bones[bn];
+        const qClip = this._mixLast && this._mixLast[bn];
+        if (!b || !qClip) continue;
+        b.quaternion.slerp(qClip, mixBlend);
+        b.updateMatrix();
+      }
+    }
+    /* Remember the clip's own pose while it owns, for the fade-out above. */
+    if (mixamoOwns) {
+      const last = this._mixLast || (this._mixLast = {});
+      for (const bn of MIX_FADE_BONES) {
+        const b = rig.bones[bn];
+        if (!b) continue;
+        (last[bn] || (last[bn] = b.quaternion.clone())).copy(b.quaternion);
       }
     }
     this.root.updateMatrixWorld(true);

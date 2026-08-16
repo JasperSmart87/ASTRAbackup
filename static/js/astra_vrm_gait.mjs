@@ -833,6 +833,11 @@ function applyVrmGait(vrm, state, profile, opts) {
     try { vrm.humanoid.autoUpdateHumanBones = false; } catch { /* */ }
   }
   vrm.scene.updateWorldMatrix(true, true);
+  /* Lab tap A: thigh locals as the FK pass left them, before any IK. */
+  if (typeof window !== "undefined" && window.__gaitDebug && window.__gaitDebug.tap) {
+    const _l = raw(vrm, "leftUpperLeg"), _r = raw(vrm, "rightUpperLeg");
+    window.__gaitDebug.A = [_l && _l.quaternion.toArray(), _r && _r.quaternion.toArray()];
+  }
   if (wi > 0.04 && pose.walkBlend > 0.05) {
     const forward = new THREE.Vector3(Math.sin(opts.yaw), 0, Math.cos(opts.yaw));
     const lUp = raw(vrm, "leftUpperLeg");
@@ -854,6 +859,12 @@ function applyVrmGait(vrm, state, profile, opts) {
      * Fix: per-leg weight rises instantly (a grab must not lag a heel strike)
      * but falls through a ~120 ms low-pass, so a seam dip never reaches the
      * bone while a genuine walk-end release still fades smoothly. */
+    /* Lab bisection knob: window.__gaitDebug.forceW pins the per-leg IK
+     * weight (1 = IK owns the legs outright, 0 = pure FK). Diagnostic only --
+     * it is how the residual turn spikes were finally attributed. Unset in
+     * production and costs one property read. */
+    const _dbgW = (typeof window !== "undefined" && window.__gaitDebug)
+      ? window.__gaitDebug.forceW : void 0;
     const relax = Math.min(1, dt * 8);
     if (lUp && lLo && lFt) {
       clampFootTarget(lUp, lLo, lFt, plan.leftFoot, 0.93, floorY);
@@ -862,7 +873,8 @@ function applyVrmGait(vrm, state, profile, opts) {
         Math.max(plan.stanceL * 0.96, plan.swingL * 0.9, 0.55 * wi)
       );
       state._wLs = Math.max(wRawL, (state._wLs ?? wRawL) + (wRawL - (state._wLs ?? wRawL)) * relax);
-      applyFootTargetIK(lUp, lLo, lFt, plan.leftFoot, forward, 1, Math.min(0.98, state._wLs));
+      applyFootTargetIK(lUp, lLo, lFt, plan.leftFoot, forward, 1,
+        _dbgW !== void 0 ? _dbgW : Math.min(0.98, state._wLs));
     }
     if (rUp && rLo && rFt) {
       clampFootTarget(rUp, rLo, rFt, plan.rightFoot, 0.93, floorY);
@@ -871,13 +883,19 @@ function applyVrmGait(vrm, state, profile, opts) {
         Math.max(plan.stanceR * 0.96, plan.swingR * 0.9, 0.55 * wi)
       );
       state._wRs = Math.max(wRawR, (state._wRs ?? wRawR) + (wRawR - (state._wRs ?? wRawR)) * relax);
-      applyFootTargetIK(rUp, rLo, rFt, plan.rightFoot, forward, -1, Math.min(0.98, state._wRs));
+      applyFootTargetIK(rUp, rLo, rFt, plan.rightFoot, forward, -1,
+        _dbgW !== void 0 ? _dbgW : Math.min(0.98, state._wRs));
     }
   }
   state._ik = {
     pose: poseId,
     walk: w
   };
+  /* Lab tap B: thigh locals as applyVrmGait returns them. */
+  if (typeof window !== "undefined" && window.__gaitDebug && window.__gaitDebug.tap) {
+    const _l = raw(vrm, "leftUpperLeg"), _r = raw(vrm, "rightUpperLeg");
+    window.__gaitDebug.B = [_l && _l.quaternion.toArray(), _r && _r.quaternion.toArray()];
+  }
   if (state.poseBlend < 0.98) {
     const left = Math.max(0, state.transitionDur - state.transitionT);
     state.actionLabel = `${pose.label} \xB7 ${state.pathStage} \xB7 ${left.toFixed(1)}s`;

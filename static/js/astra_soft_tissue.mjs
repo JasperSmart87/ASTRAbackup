@@ -987,6 +987,10 @@ function applyDeform(r) {
  * solver does not read as a touch; release needs a few more so a tremble at
  * the threshold is not fifty touches.
  */
+/* Verified against her live body 2026-08-16: at idle she reads 6-19% chest
+ * contact from her own resting arms, and Jasper confirmed by eye that her
+ * arms ARE against her chest in that posture. The baseline is honest
+ * embodiment, not offset -- do not raise this floor to silence it. */
 const FELT_ONSET = 0.03;      // effective squash where pressure starts to count
 const FELT_RELEASE = 0.015;   // and where it has honestly stopped
 const FELT_ONSET_FRAMES = 6;

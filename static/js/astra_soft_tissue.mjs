@@ -829,6 +829,30 @@ export function stepSoftTissue(state, dt) {
           r.normal.lerp(_n, Math.min(1, NORMAL_EASE * d)).normalize();
         }
       }
+      /* CONTACT IS MUTUAL. The chest cannot tell what pressed it, but
+       * whatever did is the nearest arm -- and flesh that presses flesh
+       * flattens too. Reusing the chest's own deflection as the arm's
+       * pressure means the arm responds exactly when the chest does, with no
+       * second contact model to disagree with the first. A capsule pair could
+       * never carry this (the arm overlaps the torso capsule in EVERY pose,
+       * measured 4.3 cm of postural spread); the deflection route sidesteps
+       * that entirely. */
+      if (r.squash > C.epsilon) {
+        let best = null, bestDist = 1e9;
+        for (const o of state.regions) {
+          if (o.spring || !/arm/.test(o.key)) continue;
+          const dist = segmentDistance(r.p0, r.p1, o.p0, o.p1, null);
+          if (dist < bestDist) { bestDist = dist; best = o; }
+        }
+        if (best && bestDist < r.radius + best.radius + 0.02) {
+          /* Full squash, not squash x crossPush: applyDeform already scales
+           * push by 0.35, and the double attenuation left the arm at 2.4%
+           * against the chest's 16.6% -- invisible. One attenuation gives the
+           * arm ~a third of the chest's yield, which is what firmer-on-softer
+           * flesh should read as. */
+          best.pendingPush = Math.max(best.pendingPush || 0, r.squash);
+        }
+      }
       applyDeform(r);
       continue;
     }

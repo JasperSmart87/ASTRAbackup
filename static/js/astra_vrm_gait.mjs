@@ -917,6 +917,10 @@ function finalizeVrmFrame(vrm, dt) {
     if (st === undefined) {
       st = setupSoftTissue(vrm);
       _softTissue.set(vrm, st);
+      /* The lab needs to SEE the live state -- a probe state built on the side
+       * has its own gates and its own rest, and diagnosing the live loop
+       * through a healthy probe already cost one wrong theory. */
+      try { window.__astraSoftTissue = st; } catch (_e) { /* headless */ }
     }
     if (st) stepSoftTissue(st, clamped);
   } catch {

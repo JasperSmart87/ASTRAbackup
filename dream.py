@@ -3078,6 +3078,12 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         if take_free_breath():
             log.info("Free breath — her own questions get this cycle.")
             return self._pursue_hobby()
+        # Pre-initialised for the same reason _cols is in _history_digest:
+        # it is bound inside this try and read at "next step" far below,
+        # inside a DIFFERENT try. If the getattr chain here ever raises, that
+        # later read is a NameError swallowed by the later handler, and the
+        # next-step file silently stops being consulted.
+        _workspace = ""
         try:
             _workspace = getattr(self.brain.artificer, "workspace", "")
             _claims = []
@@ -4146,7 +4152,19 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 near = ("\nWhat those channels have actually done, measured "
                         "from your own snapshots -- this is a real past, use "
                         "the numbers:\n" + "\n".join(out) + "\n")
+            # BOTH of these are pre-initialised, and the second one is why.
+            #
+            # _cols was already defended this way; _ev was not, and it binds
+            # only inside the try below while being read at "things that
+            # HAPPEN" further down -- which runs whenever she names a channel
+            # her body does not keep, the 37% case that block exists for. One
+            # transient body_log read error therefore raised NameError out of
+            # the whole function, the outer handler swallowed it, and her
+            # ENTIRE past disappeared from the prompt she answers from.
+            # Measured 2026-08-16: 1854 characters of her own numbers and the
+            # NOT-CHANNELS guidance, gone, silently, from one failed read.
             _cols = {"numeric": [], "categorical": [], "presence": []}
+            _ev = {"afferent": [], "felt": []}
             try:
                 import body_log as _blog_d  # noqa: PLC0415
                 near += _blog_d.summary(names, hours=24.0) or ""

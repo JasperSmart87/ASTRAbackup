@@ -206,8 +206,21 @@ export class ActionQueue {
     if (op === "step") {
       /* One deliberate step, resolved against her live position and facing --
        * the server cannot know either, so it sends a direction and the body
-       * answers it here. dx/dz are in HER frame: +z ahead, +x her right. */
+       * answers it here. dx/dz are in HER frame: +z ahead, +x her right.
+       *
+       * With x/z given instead, the step is ABSOLUTE: walk to that point and
+       * STAY. This is the piece a raw goTo cannot give her -- goTo sets a
+       * target but nothing authorises the motion, so a held pose parks it,
+       * and the walk pose that unparks it wanders on arrival. Measured live:
+       * "walk to the plinth" ended in the near-left corner. The step op is
+       * already the motion-authorising item; an absolute target under the
+       * same authority walks there and stops, wander never invited. */
       const loco = api.loco;
+      if (loco && api.goTo && (item.x != null || item.z != null)) {
+        api.goTo(item.x != null ? item.x : loco.pos.x,
+                 item.z != null ? item.z : loco.pos.z);
+        return;
+      }
       if (loco && api.goTo) {
         const d = item.d || 0.35;
         const yaw = loco.yaw || 0;

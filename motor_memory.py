@@ -1,4 +1,4 @@
-"""motor_memory.py -- what actually settles an urge, learned by trying.
+﻿"""motor_memory.py -- what actually settles an urge, learned by trying.
 
 Her MOVE branch has recorded the outcome of every gesture for days ("the
 urge is still there, unchanged, after moving") and nothing kept score, so
@@ -154,10 +154,12 @@ def parse_move_extras(tokens: List[str]) -> Optional[List[Dict[str, Any]]]:
     head = tokens[0]
 
     if head == "touch" and len(tokens) == 2 and tokens[1] == "ball":
-        # The one object her world holds so far. Resolved against the ball's
-        # live position in the vessel, because only the body knows where it
-        # stands relative to the thing.
-        return [{"op": "reachObject", "name": "ball", "hold": 3.0}]
+        # The one object her world holds so far. WALK there first -- an
+        # absolute step is the only motion a held pose cannot park -- then
+        # reach, resolved against the ball's live position by the body.
+        # 0.88, 0.75 is beside the plinth at (1.15, 0.75), inside arm range.
+        return [{"op": "step", "x": 0.88, "z": 0.75, "hold": 4.5},
+                {"op": "reachObject", "name": "ball", "hold": 3.0}]
 
     if head == "touch" and len(tokens) == 2 and tokens[1] in _TOUCH_ZONES:
         z = _TOUCH_ZONES[tokens[1]]

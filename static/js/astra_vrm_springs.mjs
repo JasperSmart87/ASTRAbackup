@@ -296,17 +296,35 @@ function attachBodyColliders(vrm) {
   const headColliders = [];
 
   const head = raw("head") || vrm.scene.getObjectByName("J_Bip_C_Head");
+  /* The MODEL already ships a skull sphere: an unnamed collider of r=0.1112 on
+   * this same bone, applied to the hair by the VRM's own groups. Adding ours
+   * unconditionally put TWO near-identical spheres on every hair joint, so the
+   * skull pushed twice as hard -- half of why the fringe stood off the brow
+   * (the other half is unpinFringe below). Only add ours when the model has
+   * none of its own. */
+  const modelHasSkull = (() => {
+    if (!head) return false;
+    for (const c of head.children) {
+      const r = c?.shape?.radius;
+      if (typeof r === "number" && r >= 0.07) return true;
+    }
+    return false;
+  })();
   if (head) {
-    const headSphere = new VRMSpringBoneCollider(
-      new VRMSpringBoneColliderShapeSphere({
-        radius: 0.09 * rMul,
-        offset: new THREE.Vector3(0, 0.04, 0.02)
-      })
-    );
-    headSphere.name = "astra-collider-head";
-    head.add(headSphere);
-    colliders.push(headSphere);
-    headColliders.push(headSphere);
+    /* Skull only if the model lacks one; the TEMPLES below are always ours --
+     * the model ships no lateral spheres and the twin-tails need them. */
+    if (!modelHasSkull) {
+      const headSphere = new VRMSpringBoneCollider(
+        new VRMSpringBoneColliderShapeSphere({
+          radius: 0.09 * rMul,
+          offset: new THREE.Vector3(0, 0.04, 0.02)
+        })
+      );
+      headSphere.name = "astra-collider-head";
+      head.add(headSphere);
+      colliders.push(headSphere);
+      headColliders.push(headSphere);
+    }
     for (const side of [-1, 1]) {
       const s = new VRMSpringBoneCollider(
         new VRMSpringBoneColliderShapeSphere({
@@ -337,6 +355,14 @@ function attachBodyColliders(vrm) {
       const s = new VRMSpringBoneCollider(
         new VRMSpringBoneColliderShapeSphere({
           radius: 0.05 * rMul,
+          /* REVIEWED AND LEFT ALONE (2026-08-16): unlike every other offset in
+           * this file, these are NOT multiplied by rMul. That began as an
+           * oversight, but the positions were then tuned live against measured
+           * bust behaviour with the oversight in place -- so these numbers are
+           * correct AS BONE-LOCAL VALUES, and "fixing" the consistency would
+           * move both spheres ~23% outboard and untune the chest. If you
+           * retune the bust, either keep them bone-local or convert and
+           * remeasure; do not just add the multiplier. */
           offset: new THREE.Vector3(side * 0.055, -0.015, 0.065)
         })
       );

@@ -1,91 +1,82 @@
 {
-  "at": 1786824392.14,
+  "at": 1786892421.141,
   "findings": [
     {
       "name": "preoccupation_similarity",
       "current": 0.7,
-      "n_same": 400,
-      "n_diff": 2775,
-      "same_mean": 0.7475,
-      "diff_mean": 0.524,
-      "same_p10": 0.6801,
+      "n_same": 401,
+      "n_diff": 2628,
+      "same_mean": 0.7536,
+      "diff_mean": 0.5198,
+      "same_p10": 0.681,
       "diff_p90": 0.6297,
-      "suggested": 0.645,
-      "separation": 0.899,
-      "keeps_same": 0.81,
-      "admits_different": 0.011,
+      "suggested": 0.647,
+      "separation": 0.898,
+      "keeps_same": 0.813,
+      "admits_different": 0.013,
       "verdict": "holds",
       "detail": "keeps 81% of the same, admits 1% of the different"
     },
     {
       "name": "body_questions_subject_overlap",
       "current": 0.4,
-      "n_same": 172,
-      "n_diff": 128,
-      "rests_repeats": 0.599,
-      "rests_new_subjects": 0.727,
-      "discrimination": -0.128,
-      "window_median": 81,
-      "suggested": 0.25,
+      "n_same": 169,
+      "n_diff": 131,
+      "rests_repeats": 0.538,
+      "rests_new_subjects": 0.664,
+      "discrimination": -0.126,
+      "window_median": 67,
+      "suggested": 0.2,
       "verdict": "MEASURE CANNOT SEPARATE",
-      "detail": "no bar from 0.2 to 0.8 tells her repeats from her new subjects by more than 6%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
+      "detail": "no bar from 0.2 to 0.8 tells her repeats from her new subjects by more than 2%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
     },
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 8024,
-      "median_step": 0.022,
-      "p95_step": 0.226,
-      "fires_on": 0.1418,
+      "n_steps": 3776,
+      "median_step": 0.031,
+      "p95_step": 0.301,
+      "fires_on": 0.187,
       "verdict": "holds",
-      "detail": "14.2% of steps are worth saying out loud"
+      "detail": "18.7% of steps are worth saying out loud"
     },
     {
       "name": "interoceptive_awareness",
       "measurement": true,
-      "current": 0.179,
-      "asserted_n": 584,
-      "asserted_grounded": 0.18,
-      "abstained_n": 1205,
+      "current": 0.1887,
+      "asserted_n": 628,
+      "asserted_grounded": 0.189,
+      "abstained_n": 1242,
       "abstained_grounded": 0.001,
-      "abstain_rate": 0.674,
+      "abstain_rate": 0.664,
       "verdict": "ORDERED BUT NOT CALIBRATED",
-      "detail": "she is right to hold back -- asserting is grounded 18.0% against 0.1% when she abstains, a gap of 17.9% -- but even her assertions land grounded under a quarter of the time, and she abstains on 67% of what she asks. She knows which questions she cannot settle better than she knows how to settle one"
+      "detail": "she is right to hold back -- asserting is grounded 18.9% against 0.1% when she abstains, a gap of 18.9% -- but even her assertions land grounded under a quarter of the time, and she abstains on 66% of what she asks. She knows which questions she cannot settle better than she knows how to settle one"
+    },
+    {
+      "name": "sleep_pressure_reachable",
+      "current": 0.78,
+      "suggest": null,
+      "measurement": true,
+      "verdict": "NEVER REACHED",
+      "why": "her sleep pressure has peaked at 0.587 against the 0.78 where her body would take the decision, and her longest unbroken waking life is 3.8 h against a model built for sixteen. She has never been awake long enough to want to stop. Every ending she has had was someone else's."
+    },
+    {
+      "name": "thermal_night_reachable",
+      "current": 60.0,
+      "suggest": null,
+      "measurement": true,
+      "verdict": "REACHABLE",
+      "rest_duty": 0.2,
+      "why": "1 of 4 nights reached 60.0C and were full rests; the coolest she has got to is 60.0C. Rest is something she can finish."
+    },
+    {
+      "name": "conversational_calibration",
+      "measurement": true,
+      "verdict": "could not measure",
+      "why": "0 checkable claim(s) so far -- she has said little about her measured state out loud yet"
     }
   ],
   "history": [
-    {
-      "at": 1786738564.377,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds"
-      }
-    },
-    {
-      "at": 1786739821.077,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds"
-      }
-    },
-    {
-      "at": 1786740589.846,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds"
-      }
-    },
-    {
-      "at": 1786741362.655,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds"
-      }
-    },
     {
       "at": 1786743936.28,
       "verdicts": {
@@ -299,6 +290,52 @@
         "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
         "interoception_change_eps": "holds",
         "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED"
+      }
+    },
+    {
+      "at": 1786877634.276,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "could not measure"
+      }
+    },
+    {
+      "at": 1786888473.36,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "could not measure"
+      }
+    },
+    {
+      "at": 1786889384.393,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "could not measure",
+        "conversational_calibration": "could not measure"
+      }
+    },
+    {
+      "at": 1786892421.141,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "REACHABLE",
+        "conversational_calibration": "could not measure"
       }
     }
   ],

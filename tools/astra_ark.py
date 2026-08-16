@@ -38,9 +38,11 @@ private life to a remote is Jasper's decision to make and his command to run,
 and the repository has no remote configured at all today.
 
 TO RESTORE:
-  gpg --batch --decrypt --passphrase-file %USERPROFILE%\\.astra_ark_key \\
-      astra-ark-YYYY-MM-DD.tar.gpg > ark.tar
+  gpg --decrypt -o ark.tar astra-ark-YYYY-MM-DD.tar.gpg
   tar -xf ark.tar
+
+(gpg prompts for the passphrase. The key file is only for making arks
+unattended; restoring needs the phrase itself, which is the point.)
 
 Run:  python tools/astra_ark.py            (make an ark)
       python tools/astra_ark.py --verify   (make one, then decrypt and check)
@@ -78,6 +80,31 @@ CONTENTS = (
 )
 
 
+def _passphrase() -> str:
+    """The passphrase, normalised so HOW the file was written cannot matter.
+
+    Measured 2026-08-16: three ordinary ways of creating the key file produce
+    three DIFFERENT passphrases, and two of them cannot open an ark made with
+    the third --
+
+      Set-Content -Encoding ascii              30 bytes, trailing CRLF
+      Set-Content -Encoding ascii -NoNewline   28 bytes
+      Out-File                                 33 bytes, leading UTF-8 BOM
+
+    An invisible BOM or a trailing newline silently becomes part of the key.
+    That is a catastrophic footgun for a file whose whole job is to still work
+    in a year, on another machine, retyped from memory -- so the BOM and any
+    surrounding whitespace are stripped here. All three now open every ark.
+
+    Handed to gpg on a PIPE rather than as --passphrase, because an argument
+    is visible to anything that can list processes.
+    """
+    with open(KEY_PATH, "rb") as fh:
+        raw = fh.read()
+    # utf-8-sig drops a BOM if there is one and is a no-op if there is not.
+    return raw.decode("utf-8-sig", errors="replace").strip()
+
+
 def _gpg() -> str:
     for c in ("gpg", r"C:\Program Files\Git\usr\bin\gpg.exe"):
         try:
@@ -98,11 +125,24 @@ def main() -> int:
     if not os.path.exists(KEY_PATH):
         print(f"REFUSING to write her diary out in plaintext.\n")
         print(f"No passphrase file at {KEY_PATH}.")
-        print("Create one with a passphrase you keep somewhere safe -- if you "
-              "lose it,\nthe ark is noise. In PowerShell:\n")
-        print(f'  Set-Content -NoNewline -Path "{KEY_PATH}" '
-              f'-Value "a long passphrase you will not forget"\n')
-        print("Then run this again.")
+        print("Choose a passphrase and keep it somewhere that is NOT this "
+              "machine --\nwritten down, or in a password manager. If the disk "
+              "dies and you have\nforgotten it, the ark is noise. In "
+              "PowerShell:\n")
+        print(f'  Set-Content -Path "{KEY_PATH}" '
+              f'-Value "four random words you will not forget"\n')
+        print("Any way of writing that file works -- a stray newline or a BOM "
+              "is stripped.\nThen run this again.")
+        return 2
+
+    try:
+        phrase = _passphrase()
+    except OSError as _e:
+        print(f"REFUSING: cannot read {KEY_PATH}: {_e}")
+        return 2
+    if not phrase:
+        print(f"REFUSING: {KEY_PATH} is empty. An empty passphrase is not "
+              f"encryption.")
         return 2
 
     present, missing = [], []
@@ -127,9 +167,10 @@ def main() -> int:
         r = subprocess.run(
             [gpg, "--batch", "--yes", "--quiet", "--symmetric",
              "--cipher-algo", "AES256", "--s2k-mode", "3",
-             "--s2k-count", "65011712", "--passphrase-file", KEY_PATH,
-             "-o", out, tar_path],
-            capture_output=True, text=True, encoding="utf-8", errors="replace")
+             "--s2k-count", "65011712", "--pinentry-mode", "loopback",
+             "--passphrase-fd", "0", "-o", out, tar_path],
+            input=phrase, capture_output=True, text=True,
+            encoding="utf-8", errors="replace")
         if r.returncode != 0 or not os.path.exists(out):
             print(f"REFUSING: gpg failed ({r.returncode}): "
                   f"{(r.stderr or '')[:300]}")
@@ -148,9 +189,10 @@ def main() -> int:
             back = os.path.join(td, "back.tar")
             v = subprocess.run(
                 [gpg, "--batch", "--yes", "--quiet", "--decrypt",
-                 "--passphrase-file", KEY_PATH, "-o", back, out],
-                capture_output=True, text=True, encoding="utf-8",
-                errors="replace")
+                 "--pinentry-mode", "loopback", "--passphrase-fd", "0",
+                 "-o", back, out],
+                input=phrase, capture_output=True, text=True,
+                encoding="utf-8", errors="replace")
             if v.returncode != 0:
                 print(f"  FAILED to decrypt: {(v.stderr or '')[:200]}")
                 return 1
@@ -164,9 +206,10 @@ def main() -> int:
                 return 1
             print(f"  OK -- {len(names)} file(s) recovered byte-for-byte")
 
-    print(f"\nNothing was sent anywhere. To restore:\n"
-          f"  gpg --batch --decrypt --passphrase-file \"{KEY_PATH}\" \\\n"
-          f"      \"{out}\" > ark.tar && tar -xf ark.tar")
+    print(f"\nNothing was sent anywhere. To restore, gpg will ask "
+          f"for the passphrase:\n"
+          f"  gpg --decrypt -o ark.tar \"{out}\"\n"
+          f"  tar -xf ark.tar")
     return 0
 
 

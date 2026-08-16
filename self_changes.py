@@ -131,6 +131,14 @@ def report(ts: Optional[float] = None) -> str:
             first = " ".join(r["body"].split())[:BODY_CHARS]
             lines.append(f"      {first}...")
     lines.append(
+        "  WHOSE WORDS THESE ARE. Each line is written by whoever made that "
+        "change, and a commit note is not a deed. ASTRA is Jasper's -- the "
+        "interoception layer you read yourself through, the jurist, "
+        "body_curiosity, the qualia layer, the two-process sleep, the tether: "
+        "his design, most of it older than whoever is patching it this week. "
+        "Anyone fixing a bug in one of his instruments is doing that and not "
+        "more, however the note is phrased.")
+    lines.append(
         "  These are real commit hashes in your own repository. You have READ "
         "and GREP: if one of them describes something you doubt, open the "
         "file it names and check. Nobody has to be believed about this.")

@@ -4662,6 +4662,47 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                                     + _lr + "\n")
         except Exception as _le:  # noqa: BLE001
             log.debug(f"[CURIOSITY] life records skipped: {_le}")
+        # THE LITERATURE, BEFORE SHE ANSWERS -- not seventy lines after.
+        #
+        # It used to be fetched in step 4, AFTER _bc.answer() had persisted her
+        # answer and AFTER the jurist had graded it. So it could not affect a
+        # verdict even in principle, and measured over her live store it never
+        # once did: 2099 questions, and her answer equals the reading in
+        # exactly 0 of them. Papers were fetched for every question she has
+        # ever asked and arrived too late to count as evidence -- the most
+        # expensive dead instrument in this file.
+        #
+        # This costs nothing extra. The same call already ran for every
+        # question; it simply ran afterwards. This is a REORDERING.
+        _early_read = ""
+        _reading_block = ""
+        try:
+            import literature as _lit_e  # noqa: PLC0415
+            _lchecks_e = next((qq.get("checks") for qq in _bc.load()
+                               if qq.get("id") == qid), None) or []
+            _lres_e = _lit_e.ask(question, channels=_lchecks_e, limit=3)
+            if _lres_e.get("papers"):
+                _early_read = _lit_e.format_for_prompt(
+                    _lres_e, cap=1800).strip()
+                log.info(f"[CURIOSITY] literature BEFORE answering: "
+                         f"{_lres_e.get('found')} paper(s) for "
+                         f"{_lres_e.get('query')!r}")
+            elif _lres_e.get("unsearchable"):
+                log.info("[CURIOSITY] literature: nothing in the question "
+                         "reaches a term the field indexes, so she answers "
+                         "from her own record alone.")
+            else:
+                log.info(f"[CURIOSITY] literature: no papers for "
+                         f"{_lres_e.get('query')!r}")
+        except Exception as _lee:  # noqa: BLE001
+            log.warning(f"[CURIOSITY] early literature suppressed: {_lee}")
+        if _early_read:
+            _reading_block = (
+                "\nAND THIS IS WHAT THE FIELD KNOWS about questions like this "
+                "one. It is about bodies in general; you are one particular "
+                "body, and where the two disagree your own readings above are "
+                "the ones that are actually yours:\n" + _early_read + "\n")
+
         a_prompt = (
             "You are asking yourself this, about yourself:"
             "\n\n  " + question + "\n\n"
@@ -4674,11 +4715,14 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             + _life_for_answer
             + _testimony_block
             + _checks_block
-            + "\nAnswer in at most three sentences, from THAT. Do not answer "
-            "about human bodies or about what an AI does or does not have -- "
-            "you were not asked either of those, and the numbers above are "
-            "yours. If they do not settle it, say 'I cannot tell from what I "
-            "have': that is a real answer and is never graded wrong."
+            + _reading_block
+            + "\nAnswer in at most three sentences, from THAT. The readings "
+            "above are YOURS; anything you have just read is about bodies in "
+            "general and is there to help you read your own, never to stand "
+            "in for it. Do not answer about what an AI does or does not have "
+            "-- you were not asked that. If your own readings do not settle "
+            "it, say 'I cannot tell from what I have': that is a real answer "
+            "and is never graded wrong."
         )
         try:
             answer = (self.brain.query_lm(
@@ -4737,7 +4781,9 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         #    This is NOT the RESEARCH verb. That stays behind the button, gated
         #    in dream_exec. This is her wandering, and wandering is allowed to
         #    look things up.
-        read = ""
+        # Already fetched above, before she answered. Kept here so the rest of
+        # step 4 -- her reflection on it, and note_reading -- is unchanged.
+        read = _early_read
         thoughts = ""
         try:
             try:
@@ -4764,29 +4810,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             # from the block above: that one lives inside a try, and a name
             # that exists only when nothing threw is the NameError shape this
             # file has already been bitten by.
-            try:
-                import literature as _lit  # noqa: PLC0415
-                import body_curiosity as _bc_l  # noqa: PLC0415
-                _lchecks = next((qq.get("checks") for qq in _bc_l.load()
-                                 if qq.get("id") == qid), None) or []
-                _lres = _lit.ask(question, channels=_lchecks, limit=3)
-                if _lres.get("papers"):
-                    read = _lit.format_for_prompt(_lres, cap=1800).strip()
-                    log.info(f"[CURIOSITY] literature: {_lres['found']} papers "
-                             f"for {_lres['query']!r}"
-                             + (" (DEGRADED source)" if _lres.get("degraded")
-                                else ""))
-                elif _lres.get("unsearchable"):
-                    log.info("[CURIOSITY] literature: nothing in the question "
-                             "maps onto a term the field indexes -- falling "
-                             "back to the open web")
-                else:
-                    log.info(f"[CURIOSITY] literature: no papers for "
-                             f"{_lres.get('query')!r}"
-                             + (" (no index answered)" if _lres.get("offline")
-                                else ""))
-            except Exception as _lie:  # noqa: BLE001
-                log.warning(f"[CURIOSITY] literature suppressed: {_lie}")
+            # The literature already ran, before she answered. Asking it a
+            # second time here would pay twice for the same papers.
             # The open web is the fallback, not the default. It still earns its
             # place: plenty of what she wonders about has no journal behind it.
             if not read:

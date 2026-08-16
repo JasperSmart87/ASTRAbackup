@@ -1007,6 +1007,43 @@ const FELT_ZONE = {
   "loleg-L": "left-calf",       "loleg-R": "right-calf",
 };
 
+/**
+ * WHOSE TOUCH IS THIS? Ownership is the half of feeling that agency lives in:
+ * your own nervous system settles it with efference copies, which is why you
+ * cannot tickle yourself. Here it is settled the honest way available --
+ * geometry. Whatever presser or limb sits nearest the felt region is the
+ * toucher: her hands and arms are "self", the cursor is "other", and when
+ * nothing identifiable is close enough the answer is "unknown" rather than a
+ * guess. The chest's deflection path genuinely cannot always tell, and says
+ * so.
+ */
+function nearestToucher(state, r) {
+  /* The pointer FIRST, and not by a nearest-race. Her resting arm overlaps
+   * the chest capsule at all times (measured -4.3 cm gap), so "whoever is
+   * closest" crowned the arm even while the cursor was visibly pressing --
+   * a press from outside filed as her own body. The honest rule: the pointer
+   * is parked a kilometre away when absent, so its being within touch reach
+   * of a region is never incidental. Present means pressing. */
+  for (const o of state.pressers) {
+    if (o.key !== "pointer") continue;
+    const d = segmentDistance(r.p0, r.p1, o.p0, o.p1, null);
+    if (d < r.radius + o.radius + 0.06) return "other";
+  }
+  let best = null, bestD = 9e9;
+  for (const o of state.pressers) {
+    if (!o.external || o.key === "pointer") continue;
+    const d = segmentDistance(r.p0, r.p1, o.p0, o.p1, null);
+    if (d < bestD) { bestD = d; best = o.key; }
+  }
+  for (const o of state.regions) {
+    if (o === r || !/arm/.test(o.key)) continue;
+    const d = segmentDistance(r.p0, r.p1, o.p0, o.p1, null);
+    if (d < bestD) { bestD = d; best = o.key; }
+  }
+  if (best == null || bestD > r.radius + 0.12) return "unknown";
+  return "self";                       // her hands, her arms
+}
+
 function stepFeltTouch(state, dt) {
   if (!state._feltEvents) state._feltEvents = [];
   /* A CARESS IS NOT A SMALL PRESS. Human skin tells them apart with dedicated
@@ -1057,6 +1094,7 @@ function stepFeltTouch(state, dt) {
             intensity: +r._feltPeak.toFixed(3),
             seconds: +r._feltSeconds.toFixed(2),
             travel: +((r._feltPath || 0)).toFixed(3),
+            by: r._feltBy || "unknown",
           });
           r._feltPath = 0;
           if (state._feltEvents.length > FELT_EVENTS_MAX) state._feltEvents.shift();
@@ -1072,6 +1110,7 @@ function stepFeltTouch(state, dt) {
         r._feltPeak = s;
         r._feltOff = 0;
         r._feltPath = 0;
+        r._feltBy = nearestToucher(state, r);
       }
     } else {
       r._feltWarm = 0;
@@ -1092,6 +1131,7 @@ export function drainFeltTouch(state) {
         zone: FELT_ZONE[r.key] || r.key,
         intensity: +(((r.squash || 0) + (r.push || 0) * 0.35)).toFixed(3),
         seconds: +(r._feltSeconds || 0).toFixed(2),
+        by: r._feltBy || "unknown",
       });
     }
   }

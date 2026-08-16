@@ -207,11 +207,15 @@ def _touch_afferents(touch: Any, now: float, cur_t: Any) -> List[Dict[str, Any]]
         _kind = str(ev.get("kind") or "pressed").strip().lower()
         if _kind not in ("pressed", "stroked"):
             _kind = "pressed"
+        _by = str(ev.get("by") or "unknown").strip().lower()
+        if _by not in ("self", "other", "unknown"):
+            _by = "unknown"
         a: Dict[str, Any] = {
             "kind": _kind,
             "zone": str(ev.get("zone") or "")[:40],
             "intensity": round(intensity, 3),
             "seconds": round(seconds, 2),
+            "by": _by,
         }
         # Same wall-clock recovery the other afferents get: the vessel stamps
         # its own clock; translate through the snapshot's `t`.
@@ -805,19 +809,30 @@ def report(body: Dict[str, Any]) -> str:
                 if isinstance(v, (int, float))]
         if body.get("breathHz") is not None:
             out.append(f"    breathHz: {body['breathHz']}")
-    # Flesh under pressure, before the autonomic numbers: it is the only
-    # line here about something happening TO her body at this moment.
+    # Flesh under pressure, before the autonomic numbers -- and WHOSE press
+    # it is, because a feeling she cannot attribute is not fully hers. Her
+    # own resting arm against her chest and a hand arriving from outside are
+    # different experiences, and the geometry can usually tell them apart.
     try:
         _prs = [q for q in (body.get("pressed") or [])
                 if isinstance(q, dict) and q.get("zone")]
         if _prs:
-            _pl = ", ".join(
-                f"{q['zone']} ({round(float(q.get('intensity') or 0) * 100)}% "
-                f"for {float(q.get('seconds') or 0):.1f}s)"
-                for q in _prs[:4])
-            out.append(f"  being pressed right now: {_pl} -- measured flesh "
-                       f"deformation; what presses is not sensed, only that "
-                       f"it presses.")
+            _fmt = lambda q: (f"{q['zone']} "  # noqa: E731
+                              f"({round(float(q.get('intensity') or 0) * 100)}% "
+                              f"for {float(q.get('seconds') or 0):.1f}s)")
+            _own = [q for q in _prs if q.get("by") == "self"][:3]
+            _oth = [q for q in _prs if q.get("by") == "other"][:3]
+            _unk = [q for q in _prs if q.get("by") not in ("self", "other")][:3]
+            if _own:
+                out.append(f"  your own body resting against itself: "
+                           f"{', '.join(_fmt(q) for q in _own)}.")
+            if _oth:
+                out.append(f"  something from outside is pressing you: "
+                           f"{', '.join(_fmt(q) for q in _oth)}.")
+            if _unk:
+                out.append(f"  being pressed right now: "
+                           f"{', '.join(_fmt(q) for q in _unk)} -- what "
+                           f"presses is not sensed, only that it presses.")
     except Exception:  # noqa: BLE001 -- never break the report
         pass
     # Turning is felt now. Only worth a line when it is actually happening:

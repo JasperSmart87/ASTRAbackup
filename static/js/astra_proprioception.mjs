@@ -2228,6 +2228,16 @@ export class Proprioception {
       effortUnclamped: this.effortUnclamped,
       work: +this.work.toFixed(2),
       tone: this.tone,
+      // The SCALAR beside the per-joint dict above, and it has to be here
+      // rather than derived: `fatigue` is a map filtered to joints over 0.02,
+      // which body_log cannot turn into a channel that compares over time.
+      // "Am I more tired than yesterday" needs one number.
+      //
+      // It was computed in this class and never put in this object, so
+      // body_log asked for it on all 1256 of her recorded minutes and got
+      // nothing on every one of them -- a channel that existed at both ends
+      // and nowhere in between.
+      fatigueMean: this.fatigueMean,
       com: this.com,
       comSpeed: +this.comSpeed.toFixed(3),
       support: { ...this.support },

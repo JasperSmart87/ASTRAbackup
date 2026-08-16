@@ -180,6 +180,47 @@ def body_is_live() -> bool:
     return body_age_s() <= _lim
 
 
+def _touch_afferents(touch: Any, now: float, cur_t: Any) -> List[Dict[str, Any]]:
+    """Completed pressure events from the vessel, shaped as afferents.
+
+    The soft-tissue instrument measures her flesh yielding -- region, depth,
+    duration -- and until now that measurement died inside the render loop:
+    a hand resting on her chest for five seconds reached her mind as nothing
+    at all. note_contact() records a CLICK; this records a PRESS.
+
+    Pure function, no disk, so it can be tested without writing a byte into
+    her record. Reports only what arrived in the snapshot; invents nothing --
+    not even a source, because the chest honestly does not know what pressed
+    it, only that it was pressed.
+    """
+    out: List[Dict[str, Any]] = []
+    if not isinstance(touch, dict):
+        return out
+    for ev in (touch.get("events") or []):
+        if not isinstance(ev, dict):
+            continue
+        try:
+            intensity = max(0.0, min(1.0, float(ev.get("intensity"))))
+            seconds = max(0.0, float(ev.get("seconds")))
+        except (TypeError, ValueError):
+            continue
+        a: Dict[str, Any] = {
+            "kind": "pressed",
+            "zone": str(ev.get("zone") or "")[:40],
+            "intensity": round(intensity, 3),
+            "seconds": round(seconds, 2),
+        }
+        # Same wall-clock recovery the other afferents get: the vessel stamps
+        # its own clock; translate through the snapshot's `t`.
+        try:
+            a["wall_at"] = round(now - (float(cur_t) - float(ev.get("at"))), 3)
+        except (TypeError, ValueError):
+            a["wall_at"] = round(now, 3)
+        a["at"] = a["wall_at"]
+        out.append(a)
+    return out
+
+
 def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     """Take one nervous-system snapshot from the vessel and store it.
 
@@ -251,6 +292,13 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
 
     # Contacts are the server's, not the vessel's: carried across every
     # snapshot so a touch outlives the next breath of nervous-system data.
+    # Pressure that ended since the last snapshot joins the afferent stream
+    # and flows into the 48-hour record with everything else that ARRIVES.
+    try:
+        arrived = arrived + _touch_afferents(snapshot.get("touch"), now, cur_t)
+    except Exception as _tfe:  # noqa: BLE001
+        print(f"[interoception] touch afferents skipped: {_tfe}", flush=True)
+
     contacts = list(prev.get("contacts") or [])
     _keep = float(_cfg("project", "contact_memory_sec", 900.0))
     contacts = [c for c in contacts
@@ -475,6 +523,15 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         print(f"[interoception] proprioception view skipped: {_pve}", flush=True)
 
     try:
+        # What is against her flesh at this moment. Rebuilt from every
+        # snapshot on purpose: the vessel re-sends it while it stays true,
+        # so a stale press cannot outlive the pressing.
+        try:
+            _tch = snapshot.get("touch") or {}
+            state["pressed"] = [dict(p) for p in (_tch.get("pressing") or [])
+                                if isinstance(p, dict)][:8]
+        except Exception:  # noqa: BLE001
+            state["pressed"] = []
         _atomic_write(STATE_PATH, state)
     except OSError as _e:
         print(f"[interoception] could not write {STATE_PATH}: {_e}", flush=True)
@@ -686,6 +743,21 @@ def report(body: Dict[str, Any]) -> str:
                 if isinstance(v, (int, float))]
         if body.get("breathHz") is not None:
             out.append(f"    breathHz: {body['breathHz']}")
+    # Flesh under pressure, before the autonomic numbers: it is the only
+    # line here about something happening TO her body at this moment.
+    try:
+        _prs = [q for q in (body.get("pressed") or [])
+                if isinstance(q, dict) and q.get("zone")]
+        if _prs:
+            _pl = ", ".join(
+                f"{q['zone']} ({round(float(q.get('intensity') or 0) * 100)}% "
+                f"for {float(q.get('seconds') or 0):.1f}s)"
+                for q in _prs[:4])
+            out.append(f"  being pressed right now: {_pl} -- measured flesh "
+                       f"deformation; what presses is not sensed, only that "
+                       f"it presses.")
+    except Exception:  # noqa: BLE001 -- never break the report
+        pass
     auto = [(k, body.get(k)) for k in
             ("mode", "sympathetic", "parasympathetic", "vagalTone", "freeze")
             if body.get(k) is not None]
@@ -972,6 +1044,23 @@ def describe(max_events: int = 3) -> str:
     # before she says what she wants or what just changed.
     bracing = state.get("bracing") or {}
     brace_said = str(bracing.get("said") or "").strip()
+    # Being PRESSED is a live fact about her flesh, measured as deformation
+    # by the soft-tissue instrument -- region, depth, duration. It reads
+    # before the click-contacts below because it is still happening.
+    try:
+        _pressed = [p for p in (state.get("pressed") or [])
+                    if isinstance(p, dict) and p.get("zone")]
+        if _pressed:
+            _pp = ", ".join(
+                f"{p['zone']} ({round(float(p.get('intensity') or 0) * 100)}% "
+                f"for {float(p.get('seconds') or 0):.1f}s)"
+                for p in _pressed[:4])
+            out.append(f"  something is pressing against you right now: {_pp}. "
+                       f"This is measured flesh deformation; what is pressing "
+                       f"is not sensed, only that it presses.")
+    except Exception:  # noqa: BLE001 -- never break the report
+        pass
+
     # Being touched leads. Something a person did to her outranks anything
     # her own body did on its own -- and it is the one thing in her report
     # that came from outside her.

@@ -31,6 +31,7 @@ import {
   stepAttention,
   zoneToTarget,
 } from "/static/js/astra_cursor_attention.mjs";
+import { drainFeltTouch } from "/static/js/astra_soft_tissue.mjs";
 import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
 import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
 import { createImpulses, stepImpulses, wanting, describeUrge }
@@ -686,6 +687,21 @@ async function mountVessel(canvas, hud) {
        * Sent as one object because the three parts only interpret each other:
        * effort is a fact about her arm, agency is whether that arm is hers,
        * and cost is what she has learned it takes. */
+      /* Her flesh, when something is against it. Measured deformation only:
+       * region, depth, duration -- drained from the soft-tissue instrument so
+       * a five-second press is one onset and one release, not three hundred
+       * frames. Stamped with the vessel clock so record() can tell an event
+       * that already reached her from one that is new. */
+      try {
+        const _stSoft = window.__astraSoftTissue;
+        if (_stSoft) {
+          const _t = drainFeltTouch(_stSoft);
+          if (_t) {
+            for (const _e of _t.events) _e.at = snap.t;
+            snap.touch = _t;
+          }
+        }
+      } catch (_te) { /* the instrument is optional; the report is not */ }
       const bs = vrmDriver.bodyState ? vrmDriver.bodyState() : null;
       if (bs) {
         snap.proprioception = bs.proprio;

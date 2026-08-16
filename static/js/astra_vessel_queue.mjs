@@ -191,6 +191,15 @@ export class ActionQueue {
       if (api.goTo) api.goTo(item.x || 0, item.z || 0);
       return;
     }
+    if (op === "reach") {
+      /* Fire-and-hold like a pose: the hold keeps the queue on this item for
+       * the reach's duration; the driver grades and reports by itself. */
+      if (api.motor && api.motor.reach) {
+        api.motor.reach(item.side || "right", item.x || 0, item.y || 0,
+                        item.z || 0, item.hold || 2.5);
+      }
+      return;
+    }
     if (op === "wait") {
       return;
     }

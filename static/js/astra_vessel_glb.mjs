@@ -2343,6 +2343,13 @@ async function mountVessel(canvas, hud) {
      * mouse-only, which fails WCAG 2.1.1; this gives the same capability a
      * key can reach. dx/dz are metres relative to her current position.
      */
+    /* Task-space motor verbs. reach: side, then metres in HER frame
+     * (+x her right, +y up from hips, +z ahead). Resolves {hit, missM}. */
+    motor: {
+      reach: (side, x, y, z, seconds) => vrmDriver
+        ? vrmDriver.reachTo(side, { x, y, z }, seconds)
+        : Promise.resolve({ hit: false, missM: null, noBody: true }),
+    },
     nudge: (dx, dz) => { loco.goTo(loco.pos.x + dx, loco.pos.z + dz); },
     halt: () => { loco.goTo(loco.pos.x, loco.pos.z); },
     goTo,

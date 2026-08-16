@@ -845,6 +845,21 @@ def astra_moves(what: str) -> dict:
     what = str(what or "").strip().replace(" ", "_").lower()
     if not what:
         return {"error": "empty"}
+    # Task-space reach: "reach left 0.3 1.1 0.4" -- side, then metres in her
+    # own frame (+x her right, +y up from her hips, +z ahead of her). The
+    # bare word "reach" stays the pose it always was. Clamped to her actual
+    # workspace so a wild number is a short reach, not a broken arm.
+    _tk = what.split("_")
+    if len(_tk) == 5 and _tk[0] == "reach" and _tk[1] in ("left", "right"):
+        try:
+            _rx = max(-1.2, min(1.2, float(_tk[2])))
+            _ry = max(-0.5, min(1.9, float(_tk[3])))
+            _rz = max(-1.2, min(1.2, float(_tk[4])))
+        except ValueError:
+            return {"error": f"reach wants numbers, got {what!r}"}
+        return _enqueue_vessel_intent({"op": "reach", "side": _tk[1],
+                                       "x": _rx, "y": _ry, "z": _rz,
+                                       "hold": 3.0})
     for kind in MOVE_GESTURES:
         if what == kind.lower():
             return _enqueue_vessel_intent({"op": "interact", "kind": kind})

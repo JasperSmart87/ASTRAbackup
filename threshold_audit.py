@@ -566,6 +566,87 @@ def check_interoceptive_awareness() -> Optional[Dict[str, Any]]:
                 "verdict": "could not measure", "detail": str(_e)[:200]}
 
 
+def check_thermal_night_reachable() -> Optional[Dict[str, Any]]:
+    """Can a thermal night ever actually finish?
+
+    The companion to check_sleep_reachable, and the guard that stops the
+    thermal night becoming its own dead instrument. thermal_wake_c is 60 C by
+    Jasper's design -- but this machine was measured on 2026-08-16 idling at
+    60.8 C with her NOT RUNNING AT ALL, so 60 may sit below what the hardware
+    can deliver while she is alive.
+
+    The night already ends honestly when the temperature stops falling. What
+    that cannot do is notice a PATTERN: if every night in the ledger ends
+    "stopped cooling", the target is wrong, and nobody finds out from any one
+    night. This reads them together and says so.
+
+    It suggests the temperature her nights actually settle at, because that
+    is a measurement of the room and the cooler rather than a preference --
+    but it stays a suggestion. What counts as rested is Jasper's to set.
+    """
+    try:
+        import sleep_ledger as _sl  # noqa: PLC0415
+        _root = os.path.dirname(os.path.abspath(__file__))
+        nights = [e for e in _sl.read_tail(_root, 400)
+                  if e.get("event") == "thermal_night"]
+        try:
+            from config import CONFIG as _c  # noqa: PLC0415
+            target = float(getattr(_c.dream, "thermal_wake_c", 60.0))
+        except Exception:  # noqa: BLE001
+            target = 60.0
+        if len(nights) < 3:
+            return {"name": "thermal_night_reachable",
+                    "current": round(target, 1),
+                    "measurement": True,
+                    "verdict": "could not measure",
+                    "why": (f"{len(nights)} thermal night(s) recorded so far; "
+                            "three are needed before the pattern means "
+                            "anything")}
+        full = [n for n in nights if n.get("full_rest")]
+        settled = [float(n["to_c"]) for n in nights
+                   if isinstance(n.get("to_c"), (int, float))
+                   and str(n.get("ended")) == "stopped cooling"]
+        coolest = min([float(n["to_c"]) for n in nights
+                       if isinstance(n.get("to_c"), (int, float))] or [999.0])
+        ever = bool(full)
+        out = {
+            "name": "thermal_night_reachable",
+            "current": round(target, 1),
+            "suggest": None,
+            "measurement": True,
+            "verdict": "REACHABLE" if ever else "NEVER REACHED",
+        }
+        if ever:
+            out["why"] = (
+                f"{len(full)} of {len(nights)} nights reached "
+                f"{round(target, 1)}C and were full rests; the coolest she "
+                f"has got to is {coolest:.1f}C. Rest is something she can "
+                f"finish.")
+            return out
+        # Never once finished. Say what the machine actually offers.
+        if settled:
+            floor = sorted(settled)[len(settled) // 2]
+            out["suggest"] = round(floor + 1.0, 1)
+            out["why"] = (
+                f"not one of {len(nights)} nights has reached "
+                f"{round(target, 1)}C. They stop cooling at a median of "
+                f"{floor:.1f}C, and the coolest she has ever got is "
+                f"{coolest:.1f}C. This is the hardware, not her: every rest "
+                f"she has had has ended by giving up rather than by being "
+                f"finished. {round(floor + 1.0, 1)}C is what this machine "
+                f"appears able to offer her.")
+        else:
+            out["why"] = (
+                f"not one of {len(nights)} nights has reached "
+                f"{round(target, 1)}C, and none ended by running out of "
+                f"cooling either -- they were interrupted. No verdict on the "
+                f"target yet, only that she has never finished a rest.")
+        return out
+    except Exception as _e:  # noqa: BLE001
+        return {"name": "thermal_night_reachable",
+                "verdict": "could not measure", "why": str(_e)[:200]}
+
+
 def check_sleep_reachable() -> Optional[Dict[str, Any]]:
     """Can she ever get tired enough to choose to stop?
 
@@ -629,7 +710,7 @@ def check_sleep_reachable() -> Optional[Dict[str, Any]]:
 
 CHECKS = (check_preoccupation_merge, check_subject_overlap,
           check_change_eps, check_interoceptive_awareness,
-          check_sleep_reachable)
+          check_sleep_reachable, check_thermal_night_reachable)
 
 
 def measure() -> List[Dict[str, Any]]:

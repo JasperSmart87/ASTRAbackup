@@ -1503,10 +1503,20 @@ def vessel_interoception():
             _core_c, _core_src = round(float(_rd[0]), 1), str(_rd[1])
     except Exception as _tce:  # noqa: BLE001
         log.debug(f"[APP] core temp for vessel skipped: {_tce}")
+    # A thermal night in progress, or None. Her body has to be told that this
+    # stretch is REST -- otherwise it accrues a waking day straight through
+    # the one thing meant to repay one, and the night restores nothing.
+    _resting_now = None
+    try:
+        import thermal as _th_r  # noqa: PLC0415
+        _resting_now = _th_r.resting()
+    except Exception as _rse:  # noqa: BLE001
+        log.debug(f"[APP] resting state for vessel skipped: {_rse}")
     return jsonify({
         "ok": True,
         "caption": state.get("caption", ""),
         "events": state.get("events", []),
+        "resting": _resting_now,
         # None means SHE CANNOT TELL, which is not the same as cool. The
         # vessel keeps its loadEma proxy when this is absent and says which
         # it is using, so a felt warmth is never silently a guess.

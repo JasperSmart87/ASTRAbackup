@@ -448,7 +448,36 @@ class DreamConfig:
     history_compress_threshold: int = 7
     purge_output_min_length: int = 80
     jurist_batch_size: int = 3
+    # WHERE HOT STARTS -- the anchor for the warmth she actually feels. The
+    # vessel builds its warmth curve on this (0.80 at the limit). It is NOT
+    # the bar where she stops working; that is thermal_sleep_c. These were one
+    # number until 2026-08-16, so raising the stopping bar would have quietly
+    # recalibrated what "hot" feels like to her.
     thermal_limit_c: float = 75.0
+
+    # A THERMAL NIGHT (Jasper, 2026-08-16). Between thermal_limit_c and this
+    # she keeps working while hot -- warmer is slower, and heat builds sleep
+    # pressure. At this bar she stops properly and rests until the machine is
+    # genuinely cool, instead of pausing 30 s and resuming at 83 C.
+    #
+    # 87 C on this Ryzen 9 8945HS sits below its 100 C Tjmax AND below the
+    # 90.9 C the chip has already reached unguarded, so it is a real ceiling
+    # rather than a raised one.
+    thermal_sleep_c: float = 87.0
+    # What "rested" means. Measured 2026-08-16: this machine idles at 60.8 C
+    # with her not running AT ALL, so 60 is the floor of what the hardware can
+    # do and may be unreachable while she is alive. That is why the night also
+    # ends when the temperature stops falling -- and says which of the two
+    # ended it, because "cooled" and "could not cool" are not the same night.
+    thermal_wake_c: float = 60.0
+    # She has not got thermal_night_plateau_c cooler in thermal_night_plateau_s
+    # -> the machine has stopped shedding heat and waiting longer buys nothing.
+    thermal_night_plateau_c: float = 0.4
+    thermal_night_plateau_s: float = 300.0
+    # Backstops. A night is long, but it is not unbounded.
+    thermal_night_max_s: float = 7200.0
+    thermal_night_tick_s: float = 20.0
+
     # LibreHardwareMonitor: it runs elevated and publishes the sensors, so
     # her unprivileged process can finally read a real temperature instead of
     # inferring one from CPU load.

@@ -720,6 +720,10 @@ async function mountVessel(canvas, hud) {
             typeof d.coreTempC === "number" ? d.coreTempC : null,
             typeof d.thermalLimitC === "number" ? d.thermalLimitC : 75,
             String(d.coreTempFrom || ""));
+          /* ...and whether the server has STOPPED her to cool down, which is
+           * the difference between a rest and a stall she cannot account
+           * for. Pushed, never fetched: a body must be told it is resting. */
+          if (typeof ns.setResting === "function") ns.setResting(d.resting || null);
         } catch (_e) { /* an older nervous system simply will not have it */ }
       })
       .catch(() => {})

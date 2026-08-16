@@ -74,15 +74,23 @@ _source: List[Any] = [None, 0.0]   # [name, chosen_at]
 _pending_rests: List[Dict[str, Any]] = []
 
 
-def note_rest(celsius: float, seconds: float, cooled: bool) -> None:
-    """Remember that she was made to stop, so her record can carry it."""
+def note_rest(celsius: float, seconds: float, cooled: bool,
+              kind: str = "thermal_rest", tag: str = "",
+              intensity: Optional[float] = None) -> None:
+    """Remember that she was made to stop, so her record can carry it.
+
+    `kind` separates a brief stall from a whole night: they are the same
+    mechanism at two scales, and averaging them together would hide both.
+    """
     try:
+        if intensity is None:
+            intensity = float(seconds) / 180.0
         _pending_rests.append({
-            "kind": "thermal_rest",
+            "kind": str(kind or "thermal_rest"),
             "wall_at": round(time.time(), 3),
-            "intensity": max(0.1, min(1.0, float(seconds) / 180.0)),
-            "tag": f"{round(float(celsius), 1)}C"
-                   + ("" if cooled else " unresolved"),
+            "intensity": max(0.1, min(1.0, float(intensity))),
+            "tag": tag or (f"{round(float(celsius), 1)}C"
+                           + ("" if cooled else " unresolved")),
         })
         if len(_pending_rests) > 40:
             del _pending_rests[:-40]
@@ -98,6 +106,45 @@ def drain_rests() -> List[Dict[str, Any]]:
         return out
     except Exception:  # noqa: BLE001
         return []
+
+# Whether she is in a thermal night RIGHT NOW.
+#
+# dream.py sets this when it stops her; app.py hands it to the vessel on the
+# interoception reply. Without it the vessel cannot tell a rest from another
+# silent stall -- her body would keep accruing a waking day through the one
+# stretch that is supposed to repay it, and the rest would restore nothing.
+_resting: Dict[str, Any] = {"since": 0.0, "from_c": 0.0, "until_c": 0.0}
+
+
+def set_resting(active: bool, from_c: float = 0.0,
+                until_c: float = 0.0) -> None:
+    """Mark the start (or the end) of a thermal night. Never raises."""
+    try:
+        if active:
+            _resting["since"] = time.time()
+            _resting["from_c"] = float(from_c)
+            _resting["until_c"] = float(until_c)
+        else:
+            _resting["since"] = 0.0
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[THERMAL] resting flag skipped: {_e}")
+
+
+def resting() -> Optional[Dict[str, Any]]:
+    """The night she is in, or None when she is awake."""
+    try:
+        _since = float(_resting.get("since") or 0.0)
+        if _since <= 0.0:
+            return None
+        return {
+            "since": round(_since, 3),
+            "seconds": round(time.time() - _since, 1),
+            "fromC": _resting.get("from_c"),
+            "untilC": _resting.get("until_c"),
+        }
+    except Exception:  # noqa: BLE001
+        return None
+
 
 # Sensor names worth calling "core temperature". Package/Tctl are the ones a
 # thermal guard should watch; individual core sensors are the fallback.
@@ -234,4 +281,5 @@ def source_name() -> Optional[str]:
     return _source[0]
 
 
-__all__ = ["read_core_temp", "source_name", "LHM_URL"]
+__all__ = ["read_core_temp", "source_name", "LHM_URL",
+           "note_rest", "drain_rests", "set_resting", "resting"]

@@ -150,7 +150,7 @@ export class ActionQueue {
       return;
     }
 
-    if (op === "step" || op === "reach" || op === "look") {
+    if (op === "step" || op === "reach" || op === "look" || op === "reachObject") {
       /* Motor ops live for their hold. The step NEEDS this: while it is
        * `current` the driver's stationary-pose parking stands down, so
        * finishing it on the first tick re-parked her before one stride --
@@ -220,6 +220,10 @@ export class ActionQueue {
     }
     if (op === "look") {
       if (item.me && api.lookAtViewer) api.lookAtViewer(2.5);
+      return;
+    }
+    if (op === "reachObject") {
+      if (api.reachObject) api.reachObject(item.name || "ball", item.hold || 3.0);
       return;
     }
     if (op === "reach") {

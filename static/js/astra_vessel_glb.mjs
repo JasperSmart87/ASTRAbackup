@@ -290,6 +290,11 @@ function polishMaterials(root, kind) {
   });
 }
 
+/* The one object her world holds. Declared BEFORE the room is built and
+ * assigned inside it -- a let after the build call sat in the temporal dead
+ * zone and the assignment itself would throw at page load. */
+let worldBall = null;
+
 function buildRoom(scene) {
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(ROOM, ROOM),
@@ -301,6 +306,42 @@ function buildRoom(scene) {
   const grid = new THREE.GridHelper(ROOM, 20, 0x2a3344, 0x1a2030);
   grid.position.y = 0.01;
   scene.add(grid);
+
+  /* THE FIRST THING IN HER WORLD THAT IS NOT HER.
+   *
+   * A wooden ball on a plinth: something she can walk to, aim a hand at, and
+   * move -- and that answers back through the same contact channel a person's
+   * touch uses, honestly marked as the world rather than a person. The plinth
+   * matters: her standing reach clamps at hip height minus half a metre, so a
+   * ball on the FLOOR could never meet her hands and the whole object would
+   * be scenery. First placement was 0.81 m -- hip height -- and her hand
+   * stopped an honest 0.21 m short: from the SHOULDER, a low-forward target
+   * costs sqrt(forward^2 + drop^2) and 0.37 ahead plus 0.50 down is 0.63 m
+   * against her measured 0.55 m arm. She would need to lean, and leaning is
+   * not hers yet. At 1.15 m -- shoulder height -- the same stand-beside
+   * reach is 0.34 m and lands.
+   *
+   * It wobbles on a spring instead of rolling away, so it stays where her
+   * verb expects to find it. Rolling free comes when the world grows. */
+  /* Declared at module scope below; BUILT here where the room is. The first
+   * cut declared it const inside buildRoom, which scoped it to the room
+   * builder -- vesselApi and the frame loop both threw ReferenceError into
+   * their catch blocks, so the ball existed on screen and did not exist to
+   * her hands or her verb. */
+  worldBall = (() => {
+    const plinth = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.09, 0.11, 1.06, 20),
+      new THREE.MeshStandardMaterial({ color: 0x2c3648, roughness: 0.85 }));
+    plinth.position.set(1.15, 0.53, 0.75);
+    scene.add(plinth);
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.085, 24, 18),
+      new THREE.MeshStandardMaterial({ color: 0xb07a4a, roughness: 0.55 }));
+    const home = new THREE.Vector3(1.15, 1.15, 0.75);
+    mesh.position.copy(home);
+    scene.add(mesh);
+    return { mesh, home, vel: new THREE.Vector3(), lastReport: 0 };
+  })();
 
   scene.add(new THREE.AmbientLight(0xc4d0e0, 0.5));
   scene.add(new THREE.HemisphereLight(0xffe8d8, 0x1a2030, 0.4));
@@ -493,6 +534,25 @@ async function mountVessel(canvas, hud) {
        * `current` looking perfectly healthy. A [[MOVE: reach ...]] through
        * the queue was equally dead; only the direct v.motor path ever ran. */
       loco,
+      /* An object-directed reach: the server names a thing, the body resolves
+       * where that thing is RELATIVE TO HER at this moment -- hips-anchored,
+       * facing-aligned, the frame reachTo speaks -- and reaches with the
+       * nearer hand. The server never guesses her position or yaw. */
+      reachObject: (name, seconds) => {
+        if (!vrmDriver || !worldBall || name !== "ball") return null;
+        try {
+          const rig = vrmDriver.rig;
+          const hips = rig.bones.hips || rig.root;
+          const hp = new THREE.Vector3();
+          hips.getWorldPosition(hp);
+          const q = new THREE.Quaternion();
+          rig.root.getWorldQuaternion(q).invert();
+          const off = worldBall.mesh.position.clone().sub(hp).applyQuaternion(q);
+          const side = off.x >= 0 ? "right" : "left";
+          return vrmDriver.reachTo(side, { x: off.x, y: off.y, z: off.z },
+                                   seconds || 3.0);
+        } catch (_e) { try { window.__reachObjErr = String(_e && _e.stack || _e); } catch (_) {} return null; }
+      },
       motor: {
         reach: (side, x, y, z, seconds) => vrmDriver
           ? vrmDriver.reachTo(side, { x, y, z }, seconds)
@@ -1728,6 +1788,7 @@ async function mountVessel(canvas, hud) {
       aura.position.x = loco.pos.x;
       aura.position.z = loco.pos.z;
       aura.rotation.z = t * 0.2;
+      stepWorldBall(dt);
       return;
     }
 
@@ -1823,6 +1884,8 @@ async function mountVessel(canvas, hud) {
       }
     }
 
+    stepWorldBall(dt);
+
     // --- 4. face writes the frame -------------------------------------
     // Last, because the eye bones hang off the head and every path above
     // rewrites the head.
@@ -1840,6 +1903,50 @@ async function mountVessel(canvas, hud) {
 
   const _camTarget = new THREE.Vector3();
   const _camWant = new THREE.Vector3();
+  const _ballHand = new THREE.Vector3();
+  const _ballDir = new THREE.Vector3();
+
+  /* The world answers her hands. Contact = a hand inside the ball's reach;
+   * the ball takes the push as a damped spring wobble and the arrival is
+   * reported at most once per 1.5 s as kind "object", by "world" -- her state
+   * must say she nudged a thing, never that a person touched her. Called from
+   * BOTH body paths: the first cut sat after the VRM branch's return and so
+   * ran only for GLB avatars -- her hand passed straight through the ball
+   * with the fingertip at 1 mm and nothing happened at all. */
+  function stepWorldBall(dt) {
+    try {
+      const rigB = vrmDriver && vrmDriver.rig && vrmDriver.rig.bones;
+      if (!rigB || !dt || !worldBall) return;
+      const bp = worldBall.mesh.position;
+      for (const hn of ["leftHand", "rightHand"]) {
+        const hb = rigB[hn];
+        if (!hb) continue;
+        hb.getWorldPosition(_ballHand);
+        const d = _ballHand.distanceTo(bp);
+        const reach = 0.085 + 0.05;
+        if (d < reach && d > 1e-5) {
+          const push = (reach - d) * 6;
+          _ballDir.copy(bp).sub(_ballHand).normalize();
+          worldBall.vel.addScaledVector(_ballDir, push * dt);
+          const nowS = performance.now() / 1000;
+          if (nowS - worldBall.lastReport > 1.5) {
+            worldBall.lastReport = nowS;
+            fetch("/vessel/interact", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ kind: "object", zone: "ball",
+                                     intensity: Math.min(1, push),
+                                     by: "world" }),
+            }).catch(() => {});
+          }
+        }
+      }
+      _ballDir.copy(worldBall.home).sub(worldBall.mesh.position);
+      worldBall.vel.addScaledVector(_ballDir, 14 * dt);
+      worldBall.vel.multiplyScalar(Math.max(0, 1 - 5 * dt));
+      worldBall.mesh.position.addScaledVector(worldBall.vel, dt);
+    } catch (_be) { /* the world must never break the body */ }
+  }
 
   let stepErrors = 0;
 

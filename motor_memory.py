@@ -153,6 +153,12 @@ def parse_move_extras(tokens: List[str]) -> Optional[List[Dict[str, Any]]]:
         return None
     head = tokens[0]
 
+    if head == "touch" and len(tokens) == 2 and tokens[1] == "ball":
+        # The one object her world holds so far. Resolved against the ball's
+        # live position in the vessel, because only the body knows where it
+        # stands relative to the thing.
+        return [{"op": "reachObject", "name": "ball", "hold": 3.0}]
+
     if head == "touch" and len(tokens) == 2 and tokens[1] in _TOUCH_ZONES:
         z = _TOUCH_ZONES[tokens[1]]
         return [{"op": "reach", "side": z["side"], "x": z["x"], "y": z["y"],

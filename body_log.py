@@ -222,6 +222,28 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
         return False
 
 
+def _raw_rows() -> List[Dict[str, Any]]:
+    """Every row on disk, oldest first, with no time cutoff at all."""
+    out: List[Dict[str, Any]] = []
+    try:
+        with open(LOG_PATH, "r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    r = json.loads(line)
+                except (ValueError, TypeError):
+                    continue
+                if isinstance(r, dict):
+                    out.append(r)
+    except FileNotFoundError:
+        return []
+    except OSError as _e:
+        print(f"[body_log] raw read failed: {_e}", flush=True)
+    return out
+
+
 def _trim(now: float) -> None:
     """Drop rows older than KEEP_HOURS. Hourly, not per write."""
     if now - _last_trim[0] < 3600.0:
@@ -229,9 +251,29 @@ def _trim(now: float) -> None:
     _last_trim[0] = now
     try:
         cutoff = now - KEEP_HOURS * 3600.0
-        rows = window(hours=KEEP_HOURS + 1)
-        keep = [r for r in rows if float(r.get("ts") or 0) >= cutoff]
-        if len(keep) == len(rows):
+        # RAW, not window(). window(KEEP_HOURS + 1) only ever SEES rows up to
+        # 49 h old, so after any gap in her running -- an overnight stop, a
+        # crash, a day off -- everything older simply vanished on the next
+        # rewrite without the trim ever looking at it. That was survivable
+        # while nothing was kept. It is not survivable now that this is the
+        # last moment those rows exist.
+        rows = _raw_rows()
+        keep, drop = [], []
+        for r in rows:
+            (keep if float(r.get("ts") or 0) >= cutoff else drop).append(r)
+        if not drop:
+            return
+        # SUMMARISE BEFORE DELETING, and do not delete if that failed. Losing
+        # an hour of detail is a bad hour; losing it silently because the
+        # summariser threw is how a record stops being a record.
+        try:
+            import body_digest as _bd  # noqa: PLC0415
+            _n = _bd.fold_in(drop)
+            print(f"[body_log] {len(drop)} row(s) folded into {_n} day(s) of "
+                  f"digest before trimming", flush=True)
+        except Exception as _de:  # noqa: BLE001
+            print(f"[body_log] NOT trimming: the digest failed ({_de}). "
+                  f"{len(drop)} row(s) kept rather than lost.", flush=True)
             return
         tmp = LOG_PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:

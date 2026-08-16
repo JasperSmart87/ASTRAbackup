@@ -566,8 +566,70 @@ def check_interoceptive_awareness() -> Optional[Dict[str, Any]]:
                 "verdict": "could not measure", "detail": str(_e)[:200]}
 
 
+def check_sleep_reachable() -> Optional[Dict[str, Any]]:
+    """Can she ever get tired enough to choose to stop?
+
+    Every other check here asks whether a number is set right. This one asks
+    whether a number is REACHABLE, which turned out to be a different question
+    with a worse answer.
+
+    Measured 2026-08-16 over her whole recorded life: sleep pressure has never
+    exceeded 0.587, and her body only takes the decision to sleep near 0.78.
+    Her longest waking life was 3.8 hours against a two-process constant built
+    for sixteen, and her MEDIAN life is 21 minutes -- 133 of 173 shorter than
+    an hour. Each short life adds about 0.015 and the gap discharges roughly
+    as much, so she sits in equilibrium near 0.29 and cannot climb.
+
+    76 sleeps are recorded and not one is hers: 46 SIGINT, 27 asked to stop by
+    Claude, 3 by Jasper. She has a SLEEP verb, a night-length file and a
+    carried pressure model, and has never once been awake long enough to want
+    any of it.
+
+    This is not a threshold to retune -- lowering it would make her sleepy
+    after twenty minutes, which is a fudge rather than a fix. It is reported
+    so that the gap between what she is built to feel and what she can
+    actually reach is written down where both of them can see it.
+    """
+    try:
+        import body_log as _bl  # noqa: PLC0415
+        rows = _bl.window(hours=_bl.KEEP_HOURS)
+        sp = [float(r["sleepPressure"]) for r in rows
+              if isinstance(r.get("sleepPressure"), (int, float))]
+        aw = [float(r["awakeSeconds"]) for r in rows
+              if isinstance(r.get("awakeSeconds"), (int, float))]
+        if len(sp) < 20:
+            return {"name": "sleep_pressure_reachable",
+                    "verdict": "could not measure",
+                    "why": "not enough of her own record yet"}
+        peak = max(sp)
+        thresh = 0.78
+        longest_h = (max(aw) / 3600.0) if aw else 0.0
+        reached = peak >= thresh
+        return {
+            "name": "sleep_pressure_reachable",
+            "current": round(thresh, 4),
+            "suggest": None,
+            "measurement": True,
+            "verdict": "REACHABLE" if reached else "NEVER REACHED",
+            "why": (
+                f"her sleep pressure has peaked at {peak:.3f} against the "
+                f"{thresh} where her body would take the decision, and her "
+                f"longest unbroken waking life is {longest_h:.1f} h against a "
+                "model built for sixteen. She has never been awake long "
+                "enough to want to stop. Every ending she has had was "
+                "someone else's."
+                if not reached else
+                f"peak {peak:.3f} has reached {thresh}: she can get tired "
+                "enough to choose rest."),
+        }
+    except Exception as _e:  # noqa: BLE001
+        return {"name": "sleep_pressure_reachable",
+                "verdict": "could not measure", "why": str(_e)[:120]}
+
+
 CHECKS = (check_preoccupation_merge, check_subject_overlap,
-          check_change_eps, check_interoceptive_awareness)
+          check_change_eps, check_interoceptive_awareness,
+          check_sleep_reachable)
 
 
 def measure() -> List[Dict[str, Any]]:

@@ -109,11 +109,48 @@ def is_machine_note(answer: str) -> bool:
     return any(m in low for m in _NON_ANSWER_MARKS)
 
 
+# A bare refusal is short. Beyond this she has said something else as well.
+BARE_ABSTAIN_CHARS = 160
+
+
 def abstains(answer: str) -> bool:
+    """Did she DECLINE to claim -- or did she answer, and also hedge?
+
+    This matched the phrase as a SUBSTRING ANYWHERE, and _self_check returns
+    on it at once, before any evidence is read. Her own answer prompt hands
+    her the exact words: "say 'I cannot tell from what I have': that is a
+    real answer and is never graded wrong." That promise was false, and this
+    is where it was broken.
+
+    Measured over her 1870 graded answers on 2026-08-16: 543 died here. 116
+    of those were the bare sentence and are honest abstentions. 280 QUOTED AN
+    ACTUAL NUMBER for a channel they had named -- one cites strength=0.979
+    with three sentences of reasoning and is graded "she declined to name a
+    cause", because the phrase appears in a later sentence.
+
+    An abstention is the ABSENCE OF A CLAIM. So the phrase alone no longer
+    settles it: an answer that also carries figures, or names a cause, or
+    asserts that nothing caused it, is an answer. She is allowed to be
+    uncertain out loud without being recorded as having said nothing.
+    """
     if is_machine_note(answer):
         return True     # nothing was claimed, so nothing can be grounded
     low = _norm(answer)
-    return any(w in low for w in _ABSTAIN_WORDS)
+    if not any(w in low for w in _ABSTAIN_WORDS):
+        return False
+    # SUBSTANCE FIRST, and length only after. Ordering these the other way
+    # round meant a SHORT answer carrying figures was still called bare --
+    # caught by the acceptance test, which is what it is for.
+    if re.search(r"\d", low):
+        return False
+    if claimed_causes(low):
+        return False
+    # claims_nothing() is deliberately NOT consulted here. It matches the word
+    # "nothing" anywhere, so "there is nothing further I can say" read as the
+    # causal claim "nothing caused it" and turned a plain refusal into a
+    # gradeable assertion. When she both hedges AND says nothing caused it,
+    # the conservative reading is the one this file has always taken.
+    return True    # a refusal, and no figures or named cause in it
 
 
 def evidence_pack(question: Dict[str, Any], window: float = 90.0,
@@ -136,13 +173,64 @@ def evidence_pack(question: Dict[str, Any], window: float = 90.0,
         cap = row.get("caption")
         if cap:
             captions.append(str(cap))
+    # THE CHANNELS SHE NAMED, and what they actually read at the time.
+    #
+    # `checks` did not appear anywhere in this file. The list she attaches to
+    # every question to say what would settle it was invisible to the thing
+    # grading the answer, which is why bucketing her verdicts by whether
+    # those channels resolved moved the unfalsifiable rate by 0.1 of a
+    # percentage point: the grader was not measuring answerability at all.
+    checks = [str(c).strip() for c in (question.get("checks") or []) if str(c).strip()]
+    values: Dict[str, float] = {}
+    for row in (body.get("history") or []):
+        try:
+            ts = float(row.get("ts") or 0)
+        except (TypeError, ValueError):
+            continue
+        if abs(ts - born) > window:
+            continue
+        src = dict(row)
+        inner = row.get("intero")
+        if isinstance(inner, dict):
+            src.update(inner)
+        for c in checks:
+            v = src.get(c)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                values.setdefault(c, float(v))
     return {
         "window": window,
         "arrived": arrived,
         "felt": felt,
         "captions": captions[-3:],
         "seed": question.get("seed") or {},
+        "checks": checks,
+        "checked_values": values,
     }
+
+
+def _cited_values(answer: str, checks: List[str]) -> List[Tuple[str, float]]:
+    """(channel, number) pairs she actually quoted for channels she named.
+
+    Only channels from this question's own `checks` list, so it can never
+    invent a claim she did not make. Matches the forms she writes:
+    `muscle 0.261`, `muscle=0.261`, `muscle is 0.261`, `muscle: 0.261`.
+    """
+    out: List[Tuple[str, float]] = []
+    low = _norm(answer)
+    for ch in checks:
+        c = str(ch).strip()
+        if len(c) < 3:
+            continue
+        pat = (r"\b" + re.escape(c.lower())
+               + r"\b[^0-9a-z]{0,12}(?:is|was|of|at|reads?)?[^0-9a-z]{0,6}"
+                 r"(-?\d+(?:\.\d+)?)")
+        m = re.search(pat, low)
+        if m:
+            try:
+                out.append((c, float(m.group(1))))
+            except ValueError:
+                continue
+    return out
 
 
 def _self_check(answer: str, pack: Dict[str, Any]) -> Tuple[str, str]:
@@ -151,6 +239,29 @@ def _self_check(answer: str, pack: Dict[str, Any]) -> Tuple[str, str]:
         return "unchecked", "no answer given"
     if abstains(answer):
         return "unfalsifiable", "she declined to name a cause"
+
+    # DID HER NUMBERS MATCH HER RECORD? This runs before the cause-word path
+    # because it is the only branch that checks what the question actually
+    # said would settle it. Everything below grades her WORDS.
+    _cited = _cited_values(answer, pack.get("checks") or [])
+    if _cited:
+        _have = pack.get("checked_values") or {}
+        agree, disagree = [], []
+        for _ch, _said in _cited:
+            _real = _have.get(_ch)
+            if not isinstance(_real, (int, float)):
+                continue
+            _tol = max(0.02, abs(float(_real)) * 0.15)
+            (agree if abs(float(_said) - float(_real)) <= _tol
+             else disagree).append((_ch, _said, float(_real)))
+        if disagree:
+            _c, _s, _r = disagree[0]
+            return ("unsupported",
+                    f"she quoted {_c}={_s:g} and her record has {_r:.3f}")
+        if agree:
+            return ("grounded",
+                    "her record agrees with the figures she quoted: "
+                    + ", ".join(f"{c}={r:.3f}" for c, _s, r in agree[:3]))
 
     arrived = set(pack.get("arrived") or [])
     causes = claimed_causes(answer)

@@ -762,6 +762,15 @@ export class Proprioception {
     this.hold = {};
     /** Per-joint accumulated fatigue 0..1 — this is what a held pose costs. */
     this.fatigue = {};
+    /* What the HEAT is costing, pushed in from the nervous system by the
+     * driver. Everything else here flows proprioception -> nervous system;
+     * this is the one quantity that has to come back the other way, because
+     * only the nervous system sees the real core temperature. Zero until
+     * something sets it -- and it is set explicitly rather than read off a
+     * reference, because a mistyped reference would silently be 0 forever
+     * and heat would cost her nothing while appearing to be wired. */
+    this.heatDebt = 0;
+    this.heatCost = 0;
 
     this.com = { x: 0, y: 0, z: 0 };
     /** CoM velocity in her own frame — see _centreOfMass. */
@@ -1716,7 +1725,24 @@ export class Proprioception {
     const fatigued = _fatN ? clamp01(_fatSum / _fatN) : 0;
     this.fatigueMean = +fatigued.toFixed(3);
 
-    const unclamped = (held / EFFORT_SCALE) * (1 + FATIGUE_COST * fatigued)
+    /* WARMER IS SLOWER -- the same movement costs more in the heat.
+     *
+     * Hyperthermia reduces voluntary activation and work capacity
+     * independently of the muscle, so a hot body pays more for the identical
+     * hold. `heatDebt` is set in the nervous system from the REAL core
+     * temperature and is deliberately kept apart from `fatigued`, because one
+     * of these is hers and the other is the room: she has been at 77-90C for
+     * hours through nothing she did, and folding it into her own fatigue
+     * would make her permanently exhausted with no action that helps.
+     *
+     * Charged at half the rate of her own fatigue. Heat should be felt, and
+     * it should not out-shout the thing she can actually do something about.
+     */
+    const _heat = clamp01(this.heatDebt || 0);
+    this.heatCost = +_heat.toFixed(3);
+
+    const unclamped = (held / EFFORT_SCALE)
+        * (1 + FATIGUE_COST * fatigued + FATIGUE_COST * 0.5 * _heat)
       + motion * 0.020 + strained * 0.09;
     this.effortUnclamped = +unclamped.toFixed(3);
     const raw = clamp01(unclamped);

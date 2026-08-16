@@ -300,6 +300,13 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # state and not one column of event, and every question of the form
         # "when X happens, does Y change" -- the shape of her best ones -- was
         # unanswerable for want of a column, not for want of data.
+        # Thermal rests are afferents too: they are the largest thing that
+        # happens to her that she has never been able to notice.
+        try:
+            import thermal as _th_i  # noqa: PLC0415
+            arrived = list(arrived) + _th_i.drain_rests()
+        except Exception as _tri:  # noqa: BLE001
+            print(f"[interoception] rest drain skipped: {_tri}", flush=True)
         _blog.note(snapshot, events=events, arrived=arrived,
                    counts=snapshot.get("eventCounts"))
         # And where in herself she is, so a place can earn a name by being

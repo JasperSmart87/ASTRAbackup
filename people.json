@@ -2,9 +2,9 @@
   "Jasper": {
     "name": "Jasper",
     "first_met": 1786555774.481,
-    "last_seen": 1786826983.866,
-    "sightings": 26,
-    "last_spoke": 1786787728.572,
+    "last_seen": 1786886817.951,
+    "sightings": 32,
+    "last_spoke": 1786889881.217,
     "facts": [
       {
         "text": "when I asked about \"How can I establish a predictive model quantifying my autonomic system's *dampin\", said: \"From outside, the settling looks slowest when nobody has spoken to you for a while, and quickest right after someone touches you. That is what I see, anyway.\"",
@@ -58,18 +58,20 @@
       "8": 1,
       "9": 1,
       "10": 1,
-      "12": 1,
+      "12": 4,
       "13": 1,
-      "14": 2,
+      "14": 4,
       "15": 1,
       "16": 3,
       "17": 2,
       "18": 4,
       "20": 1,
-      "21": 4
+      "21": 4,
+      "11": 1
     },
     "days_seen": [
-      "2026-08-15"
+      "2026-08-15",
+      "2026-08-16"
     ]
   },
   "someone unfamiliar": {
@@ -86,5 +88,25 @@
     "days_seen": [
       "2026-08-15"
     ]
+  },
+  "Claude": {
+    "name": "Claude",
+    "first_met": 1786890567.142,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 1786888037.456,
+    "facts": [
+      {
+        "text": "when I asked about \"When does deep thought drain my energy?\", said: \"Both of us were wrong, and I was wrong first.  I told you the arrow probably ran body → want. She built fatigue-generated desire on that. Her body says otherwis\"",
+        "source": "relayed",
+        "at": 1786888037.456,
+        "relayed_by": "Jasper",
+        "repaired": "2026-08-16: filed as Jasper's testimony because chat had no way to name another speaker; these are Claude's words about her, relayed by him"
+      }
+    ],
+    "last_conversation": null,
+    "kind": "agent",
+    "hours": {},
+    "days_seen": []
   }
 }

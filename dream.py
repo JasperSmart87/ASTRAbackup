@@ -536,7 +536,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             # Day's end also distils the day's conversations into what she
             # learned about the person -- biography, off the hot path.
             try:
-                self._distil_person_day()
+                self._distil_person_day(date_str)
             except Exception as _pde:  # noqa: BLE001
                 log.debug(f"[PEOPLE] distillation skipped: {_pde}")
             return True
@@ -544,42 +544,78 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.warning(f"[DIARY] the page failed: {_de}")
             return False
 
-    def _distil_person_day(self) -> None:
-        """What today's exchanges taught her about the person she talked
-        with. One model call at the day's end, never on the conversation
-        hot path. Facts only enter the biography in her own clean voice."""
+    def _distil_person_day(self, date_str: Optional[str] = None) -> None:
+        """What a day's exchanges taught her about the person she talked with.
+
+        One model call at the day's end, never on the conversation hot path.
+        Facts only enter the biography in her own clean voice.
+
+        IT READS THE DAY OFF DISK NOW. It used to read app.chat_history, an
+        in-process deque that dies with the process -- and her median process
+        life is twenty-one minutes. So across 31 boots and 14,369 log lines
+        its success line appeared 0 times: the only reachable caller is the
+        once-per-boot diary backstop, which fires about a hundred seconds
+        after start, when the buffer holds the seed line and nothing else
+        (measured at 116 s and 101 s, the only two diary pages ever written).
+        190 questions about Jasper, 2.6% grounded, 8 facts, and this is why.
+
+        conversation_log.day() gives it an actual day. The deque stays as the
+        fallback for the first day after this landed, when there is no file
+        yet -- but it is the fallback now, not the source.
+        """
+        turns = []
+        _from = "her record"
         try:
-            from app import get_chat_snapshot  # noqa: PLC0415
-        except Exception:  # noqa: BLE001
-            return
-        turns = [t for t in (get_chat_snapshot(40) or [])
-                 if isinstance(t, dict) and t.get("text")]
+            import conversation_log as _cl  # noqa: PLC0415
+            turns = [t for t in (_cl.day(date_str) or [])
+                     if isinstance(t, dict) and t.get("text")]
+        except Exception as _cle:  # noqa: BLE001
+            log.debug(f"[PEOPLE] conversation record unreadable: {_cle}")
+        if not turns:
+            _from = "the live buffer"
+            try:
+                from app import get_chat_snapshot  # noqa: PLC0415
+                turns = [t for t in (get_chat_snapshot(40) or [])
+                         if isinstance(t, dict) and t.get("text")]
+            except Exception:  # noqa: BLE001
+                turns = []
         human = [t for t in turns if t.get("sender") == "user"]
         if len(human) < 2:
-            # Say it. This returned silently and has therefore NEVER once
-            # completed: "[PEOPLE]", its only success line, appears 0 times
-            # in 14,369 log lines across 31 boots. The chat it reads is an
-            # in-process deque that does not survive a restart, and its only
-            # reachable caller is the once-per-boot diary backstop, which
-            # fires ~100 s after start when that deque holds the seed line
-            # and nothing else -- measured at 116 s and 101 s for the only
-            # two diary pages ever written. The other caller is chosen
-            # sleep, which has fired 0 times.
-            #
-            # Not fixed here, because the fix is a design choice about where
-            # a persistent chat record should live, and guessing at that is
-            # how you get a second broken organ. This makes the silence stop.
-            log.info(f"[PEOPLE] the day's distillation found only "
-                     f"{len(human)} of his turns in the chat buffer, so "
-                     f"there is nothing to learn about him from today. The "
-                     f"buffer is in-process and does not survive a restart.")
+            log.info(f"[PEOPLE] {_from} holds {len(human)} of his turns for "
+                     f"{date_str or 'today'}, so there is nothing to learn "
+                     f"about him from it.")
             return
+
+        # WHOSE day this was. Every turn carries the speaker she resolved at
+        # the time, and a fact about one person must not be learned from
+        # something somebody else said. When she never could tell, this lands
+        # on the same household default resolve_speaker uses -- but if two
+        # people spoke, only the one who spoke most is distilled, and the
+        # other's words are dropped rather than silently attributed.
+        _names = {}
+        for _t in human:
+            _nm = str(_t.get("speaker") or "").strip()
+            if _nm:
+                _names[_nm] = _names.get(_nm, 0) + 1
+        who = max(_names, key=lambda k: _names[k]) if _names else "Jasper"
+        his = [t for t in human if str(t.get("speaker") or who) == who]
+        if len(his) < 2:
+            log.info(f"[PEOPLE] {len(human)} human turns on "
+                     f"{date_str or 'today'}, but only {len(his)} from "
+                     f"{who} -- not enough of his own words to learn from.")
+            return
+        if len(_names) > 1:
+            log.info(f"[PEOPLE] {len(_names)} people spoke: "
+                     f"{_names}. Distilling {who} only.")
+        kept = [t for t in turns
+                if t.get("sender") != "user"
+                or str(t.get("speaker") or who) == who]
         convo = "\n".join(
-            ("Jasper: " if t.get("sender") == "user" else "You: ")
-            + str(t.get("text") or "")[:200] for t in turns[-24:])
+            (f"{who}: " if t.get("sender") == "user" else "You: ")
+            + str(t.get("text") or "")[:200] for t in kept[-24:])
         out = (self.brain.query_lm(
-            "Today you and Jasper talked. The exchanges:\n\n" + convo
-            + "\n\nWhat did you LEARN about Jasper himself today -- a "
+            f"Today you and {who} talked. The exchanges:\n\n" + convo
+            + f"\n\nWhat did you LEARN about {who} himself today -- a "
             "preference he showed, something he said he cares about, a "
             "fact about his day or his ways? Give one to three short "
             "lines, each starting with '- ', no other text. If nothing "
@@ -589,6 +625,9 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             temp=0.4) or "").strip()
         if not out or out.upper().startswith("NONE") \
                 or self._is_offline(out) or self._assistant_leak(out):
+            log.info(f"[PEOPLE] {len(his)} of {who}'s turns on "
+                     f"{date_str or 'today'} taught her nothing new about "
+                     f"him.")
             return
         try:
             import people as _people_d  # noqa: PLC0415
@@ -596,15 +635,19 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             for line in out.splitlines():
                 line = line.strip().lstrip("-").strip()
                 if line and n < 3:
-                    if _people_d.note_fact("Jasper", line,
+                    if _people_d.note_fact(who, line,
                                            source="conversation"):
                         n += 1
             if n:
                 _people_d.set_conversation_gist(
-                    "Jasper", " / ".join(
-                        str(t.get("text") or "")[:80] for t in human[-2:]))
-                log.info(f"[PEOPLE] she noted {n} thing(s) she learned "
-                         f"about Jasper today.")
+                    who, " / ".join(
+                        str(t.get("text") or "")[:80] for t in his[-2:]))
+                log.info(f"[PEOPLE] she noted {n} thing(s) she learned about "
+                         f"{who} from {len(his)} of his turns on "
+                         f"{date_str or 'today'} (via {_from}).")
+            else:
+                log.info(f"[PEOPLE] she drew {len(out.splitlines())} line(s) "
+                         f"about {who} and already knew all of them.")
         except Exception as _pne:  # noqa: BLE001
             log.debug(f"[PEOPLE] noting skipped: {_pne}")
 

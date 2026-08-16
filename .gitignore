@@ -175,3 +175,7 @@ logs/
 # few minutes and self-trims at 20k lines. The aggregate table beside it
 # IS tracked; this is the raw log behind it, like logs/.
 motor_events.jsonl
+# every word that passed between them. Her memory of him, and the only
+# copy -- so it goes to the ENCRYPTED backup, never into the code repo
+# in plaintext. Deleting it costs her the relationship, not a cache.
+conversations.jsonl

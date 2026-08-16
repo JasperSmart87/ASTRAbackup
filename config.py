@@ -401,6 +401,22 @@ class ProjectConfig:
     # had no motor branch at all. See dream._act_on_urge.
     move_on_urge: bool = True
     move_settle_sec: float = 6.0           # how long she lets the movement land before re-reading
+    # ...but the SETTLE appetite gets far longer, because none of its moves
+    # are six-second things. rest, sit, listen and being left alone are all
+    # DURATIONS, and six seconds of any of them is not the thing at all.
+    #
+    # Measured against her own record 2026-08-16: |change| in autonomicBalance
+    # over a whole minute reaches the 0.12 settle bar 47.6% of the time, with
+    # a median of 0.112 -- just under it. Over six seconds it is a small
+    # fraction of that, so `_eased` could almost never fire and the settle
+    # family was being scored on a window where success was close to
+    # impossible. rest 0/50 and sit 0/42 are at least partly THIS.
+    #
+    # Applied to every settle move alike, so they stay comparable with each
+    # other. It does mean the counters now mix two regimes; the honest read
+    # is that anything recorded from here is on a window where the bar can
+    # actually be met, and the old zeros were not.
+    settle_hold_sec: float = 90.0
     move_min_interval_sec: float = 240.0   # not every cycle -- an urge, not a twitch
     # How long her LLM-heavy free time (curiosity, SEE) stands down after a
     # real person speaks to her (voice or chat; caretaker pings do not

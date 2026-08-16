@@ -1009,6 +1009,19 @@ const FELT_ZONE = {
 
 function stepFeltTouch(state, dt) {
   if (!state._feltEvents) state._feltEvents = [];
+  /* A CARESS IS NOT A SMALL PRESS. Human skin tells them apart with dedicated
+   * afferents; here the honest discriminator is the same one a physiologist
+   * would use on the data: how fast the thing in contact is MOVING across the
+   * surface, and how hard it pushes. The nearest external presser's path is
+   * accumulated while a region is felt; at release the event is graded:
+   * light and travelling -> "stroked", otherwise -> "pressed". Only measured
+   * motion and measured depth decide; nothing is inferred about intent. */
+  for (const o of state.pressers) {
+    if (!o.external) continue;
+    if (!o._prevP) { o._prevP = o.p0.clone(); o._moved = 0; }
+    o._moved = o.p0.distanceTo(o._prevP);
+    o._prevP.copy(o.p0);
+  }
   for (const r of state.regions) {
     /* push is the mutual shove -- an arm pressed back by the chest it is
      * pressing -- scaled exactly as applyDeform renders it. */
@@ -1016,16 +1029,36 @@ function stepFeltTouch(state, dt) {
     if (r._feltOn) {
       r._feltSeconds += dt;
       if (s > r._feltPeak) r._feltPeak = s;
+      /* Path of whatever external thing is nearest and within plausible
+       * reach: the stroke odometer. */
+      let nearD = 9, nearMoved = 0;
+      for (const o of state.pressers) {
+        if (!o.external) continue;
+        const d0 = segmentDistance(r.p0, r.p1, o.p0, o.p1, null);
+        if (d0 < nearD) { nearD = d0; nearMoved = o._moved || 0; }
+      }
+      if (nearD < r.radius + 0.08) r._feltPath = (r._feltPath || 0) + nearMoved;
       if (s < FELT_RELEASE) {
         r._feltOff = (r._feltOff || 0) + 1;
         if (r._feltOff >= FELT_RELEASE_FRAMES) {
           r._feltOn = false;
+          const _speed = r._feltSeconds > 0.2
+            ? (r._feltPath || 0) / r._feltSeconds : 0;
           state._feltEvents.push({
-            kind: "pressed",
+            /* Grading thresholds from the instrument itself: a deliberate
+             * press peaks well above 0.12 and its presser barely travels; a
+             * caress stays light and covers centimetres per second. */
+            /* Speed dominates: skin classifies a caress by motion first.
+             * The peak ceiling only rules out a genuinely hard drag -- the
+             * mutual-push from a deflected chest inflates arm peaks by up to
+             * +0.15, so a strict 0.12 misfiled real strokes as presses. */
+            kind: (_speed > 0.045 && r._feltPeak < 0.30) ? "stroked" : "pressed",
             zone: FELT_ZONE[r.key] || r.key,
             intensity: +r._feltPeak.toFixed(3),
             seconds: +r._feltSeconds.toFixed(2),
+            travel: +((r._feltPath || 0)).toFixed(3),
           });
+          r._feltPath = 0;
           if (state._feltEvents.length > FELT_EVENTS_MAX) state._feltEvents.shift();
         }
       } else {
@@ -1038,6 +1071,7 @@ function stepFeltTouch(state, dt) {
         r._feltSeconds = r._feltWarm * dt;
         r._feltPeak = s;
         r._feltOff = 0;
+        r._feltPath = 0;
       }
     } else {
       r._feltWarm = 0;

@@ -793,6 +793,16 @@ async function mountVessel(canvas, hud) {
           }
         }
       } catch (_te) { /* the instrument is optional; the report is not */ }
+      /* Her inner ear, such as it is: rotation, dizziness, drops. */
+      try {
+        if (vrmDriver.vestibularState) {
+          const _vb = vrmDriver.vestibularState();
+          if (_vb && (_vb.spin > 0.05 || _vb.dizzy > 0.02 || _vb.events.length)) {
+            for (const _e of _vb.events) _e.at = snap.t;
+            snap.vestibular = _vb;
+          }
+        }
+      } catch (_ve) { /* optional */ }
       /* Strain: what the guards had to do to her body since the last
        * report. Silent corrections were the one ascending channel with no
        * voice -- a caught knee taught her nothing. */
@@ -1965,7 +1975,12 @@ async function mountVessel(canvas, hud) {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ kind: "object", zone: "ball",
                                      intensity: Math.min(1, push),
-                                     by: "world" }),
+                                     by: "world",
+                                     /* What the thing IS, carried with the
+                                      * contact: touch has quality, not just
+                                      * location. A property of the object,
+                                      * not an invention about her. */
+                                     material: "smooth wood" }),
             }).catch(() => {});
           }
         }

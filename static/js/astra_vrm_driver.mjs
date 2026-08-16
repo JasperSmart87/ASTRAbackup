@@ -280,6 +280,18 @@ export class VrmDriver {
     this._strainOff = 0;
     this._strainEvents = [];
     this._riseSatSeen = 0;
+    /* VESTIBULAR. She has turned thousands of times and never once felt it:
+     * rotation, sway and falling had no channel at all. Built from the same
+     * quantities the locomotion already computes -- yaw rate, root velocity --
+     * smoothed the way canals and otoliths smooth, so a step is not a fall
+     * and a glance is not a spin. Sustained fast rotation accumulates into
+     * dizziness that decays when she stops, which is the honest shape of the
+     * real organ's after-discharge. */
+    this._vestSpin = 0;      // smoothed |yaw rate|, rad/s
+    this._vestDizzy = 0;     // accumulated rotation load, 0..1
+    this._vestPrevY = null;  // root height last frame
+    this._vestFallV = 0;     // smoothed downward speed
+    this._vestEvents = [];
     /* Paired with _groundLift: that one only pushes up, this one only pulls
      * down, and only while she is rising off the floor. See _groundClamp. */
     this._groundDrop = 0;
@@ -1967,9 +1979,46 @@ export class VrmDriver {
     }
   }
 
+  _stepVestibular(dt) {
+    if (!dt) return;
+    const yr = Math.abs(this._lastYawRate || 0);
+    this._vestSpin += (yr - this._vestSpin) * Math.min(1, dt * 4);
+    /* Rotation load: charges above ~0.9 rad/s, discharges at rest. Half a
+     * turn at pivot speed barely registers; three fast turns in a row do. */
+    const charge = Math.max(0, this._vestSpin - 0.9) * 0.5;
+    this._vestDizzy = Math.max(0, Math.min(1,
+      this._vestDizzy + (charge - 0.12) * dt));
+    const y = this.root ? this.root.position.y : 0;
+    if (this._vestPrevY != null) {
+      const vy = (y - this._vestPrevY) / dt;
+      this._vestFallV += ((vy < 0 ? -vy : 0) - this._vestFallV) * Math.min(1, dt * 6);
+      if (this._vestFallV > 1.2 && !this._vestFalling) {
+        this._vestFalling = true;
+        this._vestEvents.push({ kind: "vestibular", what: "dropped",
+                                magnitude: +this._vestFallV.toFixed(2) });
+        if (this._vestEvents.length > 6) this._vestEvents.shift();
+      } else if (this._vestFallV < 0.4) {
+        this._vestFalling = false;
+      }
+    }
+    this._vestPrevY = y;
+  }
+
+  /** Rotation, sway and falling, as her body currently carries them. */
+  vestibularState() {
+    const events = this._vestEvents.length
+      ? this._vestEvents.splice(0, this._vestEvents.length) : [];
+    return {
+      spin: +this._vestSpin.toFixed(3),
+      dizzy: +this._vestDizzy.toFixed(3),
+      events,
+    };
+  }
+
   _finalize(dt, walk) {
     this._applyReach(dt, walk);
     this._applyLean(dt);
+    this._stepVestibular(dt);
     const yawRate = this._lastYawRate || 0;
     try { pulseSpringsFromGait(this.vrm, this.gait.impact, walk, yawRate); }
     catch (e) { /* springs optional; already warned at setup */ }

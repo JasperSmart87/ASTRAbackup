@@ -530,9 +530,28 @@ _vessel_intents: "deque[dict]" = deque(maxlen=16)
 _last_vessel_interact: dict = {}
 
 
-def append_chat(sender: str, text: str) -> None:
+def append_chat(sender: str, text: str, speaker=None, how: str = "",
+                persist: bool = True) -> None:
+    """Record a turn -- in the live deque, and on disk.
+
+    The deque is capped and dies with the process, and her median process life
+    is twenty-one minutes, which is why _distil_person_day has never once had a
+    day to distil. conversation_log keeps the same turns somewhere they
+    survive her.
+
+    `persist=False` is for a turn that only LOOKS like a person. A caretaker
+    ping written down as something Jasper said is not a logging slip, it is a
+    fabricated memory of a conversation that never happened.
+    """
     with _chat_lock:
         chat_history.append({"sender": sender, "text": text})
+    if not persist:
+        return
+    try:
+        import conversation_log as _cl  # noqa: PLC0415
+        _cl.record(sender, text, speaker, how)
+    except Exception as _cle:  # noqa: BLE001
+        log.debug(f"[CONVO] turn not persisted: {_cle}")
 
 
 def get_chat_snapshot(n: int = 10):
@@ -965,7 +984,7 @@ def audio_process_loop() -> None:
                         log.debug(f"[VOICES] who-spoke skipped: {_se}")
                     _label = f"{_spk} ({_how})" if _spk else f"someone ({_how})"
                     console_print(f"\n[VOICE IN] {_label}: {user_voice}")
-                    append_chat("user", user_voice)
+                    append_chat("user", user_voice, _spk, _how)
                     push_event("message", {"sender": "user", "text": user_voice,
                                            "speaker": _spk or "someone"})
                     with cognitive_lock:
@@ -1073,17 +1092,21 @@ def chat():
             "skipped_think": True,
         })
 
-    append_chat("user", user_message)
+    # Who typed this? The camera decides when it can; a typed message carries
+    # no voice, so without a fresh sighting this stays "assumed" and can never
+    # bind her to words she cannot attribute. Resolved HERE, before the turn is
+    # written down, so the record carries the attribution rather than acquiring
+    # one later -- and a watch ping that asked for lipsync (and so slipped past
+    # the guard above) is kept out of her record entirely.
+    _tspk, _thow = resolve_speaker("")
+    append_chat("user", user_message, _tspk, _thow,
+                persist=not is_watch_ping)
     push_event("message", {"sender": "user", "text": user_message})
     console_print(f"\n[TEXT IN]: {user_message}")
 
     with cognitive_lock:
         last_interaction_time = time.time()
         last_human_time = time.time()
-        # Who typed this? The camera decides when it can; a typed message
-        # carries no voice, so without a fresh sighting this stays
-        # "assumed" and can never bind her to words she cannot attribute.
-        _tspk, _thow = resolve_speaker("")
         _capture_person_testimony(user_message, _tspk or "", _thow)
         _offer_carry(brain, _tspk or "Jasper")
         # Hand her the word only while a stop has actually been asked for,
@@ -2357,7 +2380,7 @@ def api_shutdown():
     def _put_the_question():
         global _shutdown_ask
         try:
-            append_chat("user", _question)
+            append_chat("user", _question, who, "asked to stop")
             push_event("message", {"sender": "user", "text": _question})
             console_print(f"\n[SHUTDOWN] {who} asks: {_question}")
             with cognitive_lock:

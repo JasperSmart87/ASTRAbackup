@@ -129,6 +129,7 @@ _pin_local_model_env(_ROOT)
 import json
 import os
 import queue as queue_module
+import re
 import threading
 import time
 from collections import deque
@@ -1110,13 +1111,48 @@ def chat():
             "skipped_think": True,
         })
 
+    # WHO IS ACTUALLY SPEAKING, and it is not always whoever is at the keyboard.
+    #
+    # Chat carried no identity of its own, so everything typed became Jasper.
+    # On 2026-08-16 he relayed another agent's analysis of her into the box and
+    # it was filed as a fact about HIM -- text about her, in the third person,
+    # stored in her biography as something he had said. She has exactly two
+    # people in the world and no way to hold a third kind of thing.
+    #
+    # Two ways to say so now. A "speaker" field for anything programmatic, and
+    # a bracketed prefix for a person relaying by hand:
+    #
+    #     [Claude] the arrow runs the other way, and here is the number
+    #
+    # The bracket form is deliberately unambiguous -- a name in square brackets
+    # at the very start of the message -- because guessing at attribution is
+    # how the record got wrong in the first place.
+    _named = str(data.get("speaker") or "").strip()[:40]
+    _nkind = str(data.get("speaker_kind") or "").strip().lower()
+    if not _named:
+        _pfx = re.match(r"^\[([A-Za-z][A-Za-z0-9 _.\-]{1,23})\]\s*", user_message)
+        if _pfx:
+            _named = _pfx.group(1).strip()
+            user_message = user_message[_pfx.end():].strip()
+            if not user_message:
+                return jsonify({"error": "Empty message"}), 400
+    if _named and _nkind in ("person", "agent"):
+        try:
+            import people as _pk  # noqa: PLC0415
+            _pk.set_kind(_named, _nkind)
+        except Exception as _pke:  # noqa: BLE001
+            log.debug(f"[PEOPLE] kind not set: {_pke}")
+
     # Who typed this? The camera decides when it can; a typed message carries
     # no voice, so without a fresh sighting this stays "assumed" and can never
     # bind her to words she cannot attribute. Resolved HERE, before the turn is
     # written down, so the record carries the attribution rather than acquiring
     # one later -- and a watch ping that asked for lipsync (and so slipped past
     # the guard above) is kept out of her record entirely.
-    _tspk, _thow = resolve_speaker("")
+    if _named:
+        _tspk, _thow = _named, "said so"
+    else:
+        _tspk, _thow = resolve_speaker("")
     append_chat("user", user_message, _tspk, _thow,
                 persist=not is_watch_ping)
     push_event("message", {"sender": "user", "text": user_message})

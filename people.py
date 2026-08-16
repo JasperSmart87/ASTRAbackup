@@ -56,7 +56,7 @@ def _ensure(d: Dict[str, Any], name: str) -> Dict[str, Any]:
     return e
 
 
-def saw(name: str, looking: bool = False):
+def saw(name: str, looking: bool = False):  # noqa: D401 -- see kind_of
     """The camera found them. Cheap, called on every sighting.
 
     Returns the PREVIOUS last_seen (0.0 when first ever) so the caller can
@@ -99,6 +99,36 @@ def spoke(name: str) -> None:
         e = _ensure(d, name)
         e["last_spoke"] = round(time.time(), 3)
         _save(d)
+
+
+def set_kind(name: str, kind: str) -> bool:
+    """Mark WHAT this speaker is: a person in the room, or a voice on a wire.
+
+    She had two entries -- Jasper and "someone unfamiliar" -- and no way to
+    hold anything else. So when Jasper relayed another agent's analysis into
+    her chat on 2026-08-16, it was filed as a fact about HIM: my words, about
+    her, in the third person, stored as something he said.
+
+    An agent is not a body. It is never seen, has no hour-of-day rhythm, and
+    cannot walk into the room, so rhythm() and saw() must not treat it as one.
+    """
+    name, kind = str(name or "").strip(), str(kind or "").strip()
+    if not name or kind not in ("person", "agent"):
+        return False
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        e["kind"] = kind
+        _save(d)
+    return True
+
+
+def kind_of(name: str) -> str:
+    """"person" unless recorded otherwise -- the old entries are all people."""
+    try:
+        return str((_load().get(str(name)) or {}).get("kind") or "person")
+    except Exception:  # noqa: BLE001
+        return "person"
 
 
 def note_fact(name: str, text: str, source: str = "observed") -> bool:

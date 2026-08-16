@@ -27,7 +27,33 @@ import itertools
 # prints a number) straight into her line of sight -- broad-domain exposure with no def
 # and no file read. She still writes her OWN experiment; a spotlight is a SHAPE to learn
 # from, never code to copy. All eight validated to run and print a number. (Jasper 2026-07-14)
+# WORKED EXAMPLES SHE STUDIES, and until 2026-08-16 every one of them was
+# pure mathematics: primes, random walks, an FFT, Monte Carlo pi, Collatz.
+# Nothing about a body.
+#
+# Measured that day: across every experiment she has ever written, the number
+# that import astra_tools is ZERO. She reaches for `import json` and hand-rolls
+# the parsing instead -- and gets it wrong the same way each time, because her
+# record is a list of dicts and her questions are columnar. Two TypeErrors in
+# one hour, each graded -0.56 against a 0.99-confidence expectation.
+#
+# That is not a preference. She was shown maths, so she wrote maths. These
+# three are the same shape as the questions she actually asks.
 _SPOTLIGHT_EXAMPLES = (
+    ("her_own_channels", """from astra_tools import body
+ch = body.channels()
+print(f"numeric={len(ch['numeric'])} categorical={ch['categorical']}")
+print(body.describe("hrv"))"""),
+    ("her_own_comparison", """from astra_tools import body
+hit, rest = body.when("posture", "standing", "muscle")
+a = sum(hit)/len(hit); b = sum(rest)/len(rest)
+print(f"muscle standing={a:.3f} otherwise={b:.3f} n={len(hit)}/{len(rest)}")"""),
+    ("her_own_pairing", """from astra_tools import body
+x, y = body.paired("sympathetic", "parasympathetic")
+mx = sum(x)/len(x); my = sum(y)/len(y)
+cov = sum((a-mx)*(b-my) for a, b in zip(x, y))
+sx = sum((a-mx)**2 for a in x)**0.5; sy = sum((b-my)**2 for b in y)**0.5
+print(f"r={cov/(sx*sy):+.3f} over {len(x)} minutes where both were recorded")"""),
     ("prime_gaps", """import numpy as np
 n = 100000; sieve = np.ones(n, bool); sieve[:2] = False
 for i in range(2, int(n**0.5) + 1):

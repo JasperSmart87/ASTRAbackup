@@ -111115,7 +111115,7 @@
     "subject": "Which action category, seek, shift, or reach, settles my urges most often?",
     "first_seen": 1786816398.367,
     "last_touched": 1786827337.889,
-    "last_moved": 1786827337.889,
+    "last_moved": 1786872185.484,
     "touches": 2,
     "tags": [
       "action",
@@ -111128,31 +111128,6 @@
     "movements": [
       {
         "kind": "connection",
-        "detail": "new thread #action",
-        "ts": 1786816398.367
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #category",
-        "ts": 1786816398.367
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #often",
-        "ts": 1786816398.367
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #effort",
-        "ts": 1786827337.889
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #motion",
-        "ts": 1786827337.889
-      },
-      {
-        "kind": "connection",
         "detail": "new thread #want",
         "ts": 1786827337.889
       },
@@ -111160,6 +111135,36 @@
         "kind": "verdict",
         "detail": "unsupported -> unfalsifiable",
         "ts": 1786827337.889
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge stayed, but my body eased: balance -0.10 -> +0.15, and it went from driving to worn",
+        "ts": 1786872106.389
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge stayed, but my body eased: balance -0.10 -> +0.15, and it went from driving to worn",
+        "ts": 1786872114.831
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1786872122.835
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge stayed, but my body eased: balance -0.10 -> +0.15, and it went from driving to worn",
+        "ts": 1786872169.512
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge stayed, but my body eased: balance -0.10 -> +0.15, and it went from driving to worn",
+        "ts": 1786872177.486
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after being left alone",
+        "ts": 1786872185.484
       }
     ],
     "state": "watching",

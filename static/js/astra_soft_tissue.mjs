@@ -215,6 +215,33 @@ const SPRING_CAPTURE_CLEAR = 0.02;
 const SPRING_REST_TAU = 8.0;
 /* Still-while-deflected longer than this is a posture, not a press. */
 const SPRING_REST_FORCE_FRAMES = 1800;
+/* A PRESSED chain holds its deflection; a SWINGING chain oscillates through
+ * it. Real walking swings the bust ~0.7 rad -- comfortably past the floor --
+ * and read as a 21% squash pulsing with every stride when deflection alone
+ * decided. (The earlier "walking stays under 0.0136 rad" was measured with
+ * autoWander on a parked pose: she was standing. Measure the thing itself.)
+ * So the squash target only engages once the deflection has been near-constant
+ * for SPRING_HOLD_FRAMES; a gait oscillation crosses zero velocity for a few
+ * frames at each peak and never qualifies. Cost: ~200 ms of onset latency on
+ * a real touch, under the damped follow's own settling time. */
+const SPRING_BEND_VEL_MAX = 0.6;   // rad/s, smoothed
+const SPRING_HOLD_FRAMES = 12;
+/* The velocity gate alone was not enough, and the measurement says why: gait
+ * deflection is not a swing, it is a TRAIL -- the chain leans a sustained
+ * ~0.7 rad behind a torso that is moving, which passes any per-joint stillness
+ * test and read as a 21% squash for the whole walk. What separates a trail
+ * from a press is one level up: when she walks or turns, the CHEST is moving;
+ * when she is pressed, it is not. So deflection is only trusted while the
+ * carrier bone has been effectively stationary for SPRING_CARRIER_CALM_FRAMES.
+ * Standing contacts (guard, shy, a cursor press) live inside that condition;
+ * walking and turning live outside it. */
+/* Measured: her idle sway alone reads 0.115 m/s through this EMA, and real
+ * walking reads ~1.3. The first cut of 0.15 sat almost ON the idle noise, so
+ * the gate flickered with ordinary weight shifts -- guard read 0.056 in one
+ * run and think 0.006, both from calm resets, both healthy the next run. Put
+ * thresholds in the GAP between the populations, not at the edge of one. */
+const SPRING_CARRIER_SPEED_MAX = 0.40;  // m/s, smoothed
+const SPRING_CARRIER_CALM_FRAMES = 20;
 
 /**
  * THE ONLY TRUSTWORTHY TIME TO MEASURE REST IS WHEN THE BONE SAYS SO.
@@ -724,6 +751,22 @@ export function stepSoftTissue(state, dt) {
     capsuleWorld(it);
   }
 
+  /* Is her torso itself in motion? Measured from the first spring region's
+   * parent (the upper chest). Trailing deflection during locomotion is not
+   * contact, and this is the only signal that knows the difference. */
+  {
+    const carrier = state.regions.find((r) => r.spring && r.bone.parent);
+    if (carrier) {
+      _p.setFromMatrixPosition(carrier.bone.parent.matrixWorld);
+      if (!state._carrierPrev) { state._carrierPrev = _p.clone(); state._carrierSpeed = 0; state._carrierCalm = 0; }
+      const spd = _p.distanceTo(state._carrierPrev) / d;
+      state._carrierPrev.copy(_p);
+      state._carrierSpeed = state._carrierSpeed * 0.8 + spd * 0.2;
+      state._carrierCalm = state._carrierSpeed < SPRING_CARRIER_SPEED_MAX
+        ? state._carrierCalm + 1 : 0;
+    }
+  }
+
   for (const r of state.regions) {
     /* A SPRING JOINT ALREADY KNOWS IT WAS TOUCHED. Do not ask again.
      *
@@ -760,8 +803,15 @@ export function stepSoftTissue(state, dt) {
       updateSpringRest(state, r, d);
       if (!r.restQuat) continue;
       const bend = r.bone.quaternion.angleTo(r.restQuat);
+      /* Held vs swinging: smoothed |d(bend)/dt| must stay low for a run of
+       * frames before bend counts as contact at all. */
+      const bv = (bend - (r._prevBend != null ? r._prevBend : bend)) / d;
+      r._prevBend = bend;
+      r._bendVel = (r._bendVel != null ? r._bendVel : 0) * 0.8 + Math.abs(bv) * 0.2;
+      r._held = (r._bendVel < SPRING_BEND_VEL_MAX) ? (r._held || 0) + 1 : 0;
       const over = Math.max(0, bend - SPRING_DEFLECT_FLOOR);
-      const target = over > 0
+      const target = (over > 0 && r._held >= SPRING_HOLD_FRAMES
+                      && state._carrierCalm >= SPRING_CARRIER_CALM_FRAMES)
         ? C.maxSquash * (1 - Math.exp(-SPRING_DEFLECT_GAIN * over))
         : 0;
       const acc = C.stiffness * (target - r.squash) - C.damping * r.vel;

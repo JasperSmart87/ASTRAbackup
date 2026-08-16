@@ -906,6 +906,20 @@ def report(body: Dict[str, Any]) -> str:
     except Exception as _pe:  # noqa: BLE001
         print(f"[interoception] proprioception report skipped: {_pe}", flush=True)
 
+    # --- and what her own record said back -------------------------------
+    #
+    # She claims things about her measured state out loud. Until now those
+    # were settled against her log and filed where she could never see them.
+    # Empty until she says something checkable, so this costs nothing on the
+    # days she does not.
+    try:
+        import claim_check as _cck  # noqa: PLC0415
+        _said = _cck.report()
+        if _said:
+            out.append(_said)
+    except Exception as _cke:  # noqa: BLE001
+        print(f"[interoception] claim report skipped: {_cke}", flush=True)
+
     # --- what she has learned to tell apart ------------------------------
     #
     # qualia.report() lists the places she has named and how often she has

@@ -2135,6 +2135,49 @@ export class VrmDriver {
     rightToe: { x: [-0.75, 0.85], y: [-0.20, 0.20], z: [-0.20, 0.20] },
   };
 
+  /* EVERY FINGER JOINT (Jasper, 2026-08-17: "digits only have around 90
+   * degrees of forward motion... no backward movement"). Ranges are the
+   * measured envelope of every hand shape and pose transition, shaped by
+   * anatomy on the side anatomy forbids: the curl axes keep their full
+   * authored forward range (the fist deliberately overshoots to ~140 deg
+   * because the glove mesh under-reads flex) but backward motion is capped
+   * at ~15 deg hyperextension at the knuckle and ~5 deg at the finger
+   * joints -- the half-range Jasper described. Thumbs are saddle joints and
+   * keep their measured opposition envelope. Left hands curl negative,
+   * right hands positive (mirrored rig). */
+  static FINGER_LIMITS = {
+    leftIndexProximal: { x: [-1.90, 0.17], y: [-0.25, 0.25], z: [-1.81, 0.14] },
+    leftIndexIntermediate: { x: [-2.30, 0.09], y: [-0.25, 0.29], z: [-2.19, 0.09] },
+    leftIndexDistal: { x: [-1.95, 0.09], y: [-0.25, 0.25], z: [-1.86, 0.09] },
+    leftMiddleProximal: { x: [-1.95, 0.18], y: [-0.25, 0.34], z: [-1.86, 0.14] },
+    leftMiddleIntermediate: { x: [-2.60, 0.09], y: [-0.25, 0.29], z: [-2.09, 0.09] },
+    leftMiddleDistal: { x: [-2.25, 0.09], y: [-0.25, 0.27], z: [-1.76, 0.09] },
+    leftRingProximal: { x: [-1.95, 0.22], y: [-0.25, 0.36], z: [-1.86, 0.14] },
+    leftRingIntermediate: { x: [-2.60, 0.09], y: [-0.25, 0.30], z: [-2.09, 0.09] },
+    leftRingDistal: { x: [-2.25, 0.09], y: [-0.25, 0.29], z: [-1.76, 0.09] },
+    leftLittleProximal: { x: [-1.90, 0.19], y: [-0.15, 0.36], z: [-1.81, 0.14] },
+    leftLittleIntermediate: { x: [-2.50, 0.09], y: [-0.25, 0.29], z: [-2.00, 0.09] },
+    leftLittleDistal: { x: [-2.15, 0.09], y: [-0.25, 0.27], z: [-1.66, 0.09] },
+    leftThumbMetacarpal: { x: [-2.05, 1.98], y: [-0.40, 0.95], z: [-1.13, 0.95] },
+    leftThumbProximal: { x: [-1.75, 0.93], y: [-0.51, 0.44], z: [-1.67, 0.17] },
+    leftThumbDistal: { x: [-1.60, 0.66], y: [-0.22, 1.08], z: [-1.53, 0.83] },
+    rightIndexProximal: { x: [-0.15, 1.90], y: [-0.48, 0.25], z: [-0.63, 1.81] },
+    rightIndexIntermediate: { x: [-0.09, 2.30], y: [-0.26, 0.25], z: [-0.09, 2.19] },
+    rightIndexDistal: { x: [-0.09, 1.95], y: [-0.25, 0.25], z: [-0.09, 1.86] },
+    rightMiddleProximal: { x: [-0.19, 1.95], y: [-0.35, 0.19], z: [-0.71, 1.86] },
+    rightMiddleIntermediate: { x: [-0.09, 2.60], y: [-0.25, 0.25], z: [-0.09, 2.09] },
+    rightMiddleDistal: { x: [-0.09, 2.25], y: [-0.25, 0.25], z: [-0.09, 1.76] },
+    rightRingProximal: { x: [-0.17, 1.95], y: [-0.30, 0.22], z: [-0.54, 1.86] },
+    rightRingIntermediate: { x: [-0.09, 2.60], y: [-0.25, 0.25], z: [-0.09, 2.09] },
+    rightRingDistal: { x: [-0.09, 2.25], y: [-0.25, 0.25], z: [-0.09, 1.76] },
+    rightLittleProximal: { x: [-0.22, 1.90], y: [-0.26, 0.28], z: [-0.61, 1.81] },
+    rightLittleIntermediate: { x: [-0.09, 2.50], y: [-0.25, 0.25], z: [-0.09, 2.00] },
+    rightLittleDistal: { x: [-0.09, 2.15], y: [-0.25, 0.25], z: [-0.09, 1.66] },
+    rightThumbMetacarpal: { x: [-0.10, 2.05], y: [-0.95, 0.28], z: [-1.08, 1.39] },
+    rightThumbProximal: { x: [-0.17, 1.75], y: [-0.20, 0.41], z: [-0.17, 1.67] },
+    rightThumbDistal: { x: [-0.18, 1.60], y: [-0.52, 0.29], z: [-0.57, 1.53] },
+  };
+
   /* BALL JOINTS get min/max on all three rotational DoF the wrap-proof way:
    * swing/twist. Euler min/max is meaningless on an arm (the representation
    * wraps, measured), so the bone's rotation is decomposed into TWIST about
@@ -2167,6 +2210,28 @@ export class VrmDriver {
                 quad: { nn: 2.13, np: 2.79, pn: 1.54, pp: 2.15 } },
     rightArm: { axis: [-1, 0, 0], twist: [-1.29, 3.05],
                 quad: { nn: 2.16, np: 1.57, pn: 3.05, pp: 2.18 } },
+    /* Wrists DO NOT rotate (Jasper, 2026-08-17, watching one spin): axial
+     * rotation of the hand is pronation and belongs to the FOREARM. The
+     * radiocarpal joint is an ellipsoid -- flex/extend and deviate only --
+     * so hand roll gets +-17 deg of joint play and nothing more. Swing is
+     * left to the wrist euler rows (quad: null skips the cone). This is the
+     * backstop for the class of bug found the same day: an accumulating
+     * writer integrated wrist rotation forever; the writer is fixed in
+     * astra_hand_kinematics.mjs, and this clamp makes the whole class
+     * impossible to see. */
+    /* Bounds are wider than "wrists do not rotate" suggests because euler
+     * flexion and deviation COMPOSE into apparent twist under this
+     * decomposition -- measured up to 70 deg induced on the right hand in
+     * ordinary poses with zero real axial rotation. Envelope + margin: the
+     * wall still stands far below a spin. */
+    leftHand:  { axis: [-1, 0, 0], twist: [-0.88, 0.93], quad: null },
+    rightHand: { axis: [-1, 0, 0], twist: [-0.60, 1.42], quad: null },
+    /* Forearm roll IS where pronation/supination lives, and its transition
+     * arcs legitimately sweep wide -- so the bound is a spin-catcher only:
+     * anything approaching a full turn pins at +-170 deg instead of
+     * rotating endlessly. */
+    leftForeArm:  { axis: [1, 0, 0], twist: [-2.97, 2.97], quad: null },
+    rightForeArm: { axis: [-1, 0, 0], twist: [-2.97, 2.97], quad: null },
   };
 
   _applyJointLimits() {
@@ -2202,6 +2267,31 @@ export class VrmDriver {
       if (hit) b.updateMatrix();
     }
     this._applyBallLimits();
+    this._applyFingerLimits();
+  }
+
+  _applyFingerLimits() {
+    const h = this.vrm && this.vrm.humanoid;
+    if (!h) return;
+    if (!this._fingerNodes) {
+      this._fingerNodes = {};
+      for (const name of Object.keys(this.constructor.FINGER_LIMITS)) {
+        const b = h.getRawBoneNode(name);
+        if (b) this._fingerNodes[name] = b;
+      }
+    }
+    for (const [name, lim] of Object.entries(this.constructor.FINGER_LIMITS)) {
+      const b = this._fingerNodes[name];
+      if (!b) continue;
+      const e = b.rotation;
+      let hit = false;
+      for (const ax of ["x", "y", "z"]) {
+        const r = lim[ax];
+        if (e[ax] < r[0]) { e[ax] = r[0]; hit = true; }
+        else if (e[ax] > r[1]) { e[ax] = r[1]; hit = true; }
+      }
+      if (hit) { b.quaternion.setFromEuler(e); b.updateMatrix(); }
+    }
   }
 
   _applyBallLimits() {
@@ -2230,7 +2320,7 @@ export class VrmDriver {
       _blSwing.copy(_blTwist).invert().premultiply(q);
       const sa = 2 * Math.acos(Math.min(1, Math.abs(_blSwing.w)));
       const key = (_blSwing.y >= 0 ? "p" : "n") + (_blSwing.z >= 0 ? "p" : "n");
-      const saMax = L.quad[key];
+      const saMax = L.quad ? L.quad[key] : Math.PI;
       /* Twist lives on a CIRCLE (review 2026-08-17): rightArm's ceiling
        * sits 0.09 rad from the pi seam, so a hair past it reads as a large
        * NEGATIVE angle and a linear clamp lands at the far bound -- a

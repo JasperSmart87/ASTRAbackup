@@ -250,13 +250,23 @@ function applySide(vrm, side, shape, weight, shapeName) {
   // Right hand: mirror so both fists close the same way in character space.
   const sideSign = side === "left" ? 1 : -1;
 
-  // Wrist: small additive flex/deviate after arm recipe (recipe already set base).
+  // Wrist: small additive flex/deviate after arm recipe. ADDITIVE assumed the
+  // recipe rewrites the wrist base every frame -- when no recipe does (library
+  // poses, idle), a bare += INTEGRATES: the hand rotated endlessly, one wrist
+  // increment per frame, until Jasper watched it spin (2026-08-17). The add is
+  // now delta-tracked per bone: last frame's contribution is removed before
+  // this frame's is applied, so the write is idempotent whatever the base does.
   if (shape.wrist) {
     const wr = shape.wrist;
     for (const hand of humanBones(vrm, side + "Hand")) {
-      hand.rotation.x += (wr.flex || 0) * w;
-      hand.rotation.y += (wr.twist || 0) * w * sideSign;
-      hand.rotation.z += (wr.deviate || 0) * w * sideSign;
+      const prev = hand.userData._wristAdd || { x: 0, y: 0, z: 0 };
+      const add = { x: (wr.flex || 0) * w,
+                    y: (wr.twist || 0) * w * sideSign,
+                    z: (wr.deviate || 0) * w * sideSign };
+      hand.rotation.x += add.x - prev.x;
+      hand.rotation.y += add.y - prev.y;
+      hand.rotation.z += add.z - prev.z;
+      hand.userData._wristAdd = add;
       hand.updateMatrix?.();
       if (hand.rotation) hand.quaternion.setFromEuler(hand.rotation);
     }

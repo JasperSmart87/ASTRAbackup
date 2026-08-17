@@ -100,10 +100,17 @@ export const GLUTE_REGION = {
    * the middle) and the HEM (half-faded verts at the shorts' lower edge
    * flapped outward). The steeper the membership gradient, the harder the
    * low-poly cloth tears under volume -- so every fade is now long. */
-  yLow: -0.21,      // fades into the thigh below here
-  yLowFull: -0.10,
+  yLow: -0.235,     // fades into the thigh below here -- a short, low fade
+  yLowFull: -0.155, //   so the underbutt is DEFINED rather than dissolved
   yHighFull: 0.0,   // fades into the lower back above here
   yHigh: 0.05,
+  /* the teardrop (Jasper, 2026-08-17: "missing volume at the bottom --
+   * like the chest but firmer"): membership GAINS toward the lower half of
+   * the cheek, so sculpt and swell peak where a real glute is fullest,
+   * just above the fold, instead of at the geometric middle. */
+  yBiasStart: 0.02, // bias ramps in below y = -this...
+  yBiasFull: 0.13,  // ...and is full by y = -this
+  bottomGain: 0.55,
   xCleft: 0.008,    // midline strip left to the hips: the gluteal cleft
   xFull: 0.075,
   xFadeOut: 0.11,   // the outer hip: membership starts fading here...
@@ -124,7 +131,7 @@ export const GLUTE_REGION = {
 /* 1.22 read as no change at all from the front, where Jasper actually
  * watches her (2026-08-17) -- the swell is rearward and the front view
  * forgives it. Fuller by his word. */
-export const GLUTE_VOLUME_DEFAULT = 1.5;  /* with uniform K, 1.5 renders ~1.43 on skin */
+export const GLUTE_VOLUME_DEFAULT = 1.0;  /* neutral bones; the sculpt leads */
 
 export function setGluteVolume(vrm, volume) {
   /* Each seat vert follows the glute bone only by its MOVED weight
@@ -163,7 +170,11 @@ export function setGluteVolume(vrm, volume) {
  * cached so the sculpt is idempotent and live-dialable:
  * v.flesh({ seatDepth: 0.03 }) (metres of extra cheek, roughly). The
  * bone-scale gluteVolume dial rides on top of the sculpted shape. */
-export const SEAT_DEPTH_DEFAULT = 0.025;
+/* Jasper's console log, 2026-08-17: he walked seatDepth to 0.04 (a real
+ * value) and gluteVolume to 0.4 (which clamps to the 0.8 floor) and said
+ * "about right". Defaults sit on his numbers: the sculpt carries the
+ * shape, the bones stay neutral. */
+export const SEAT_DEPTH_DEFAULT = 0.04;
 const _sculptCache = new WeakMap();
 
 export function sculptSeat(vrm, depthMeters) {
@@ -270,7 +281,8 @@ function membership(p, R) {
   const above = 1 - smoothstep(R.yHighFull, R.yHigh, p.y);
   const lateral = smoothstep(R.xCleft, R.xFull, ax)
     * (1 - smoothstep(R.xFadeOut, R.xLimit, ax));
-  return depth * below * above * lateral;
+  const teardrop = 1 + R.bottomGain * smoothstep(R.yBiasStart, R.yBiasFull, -p.y);
+  return Math.min(1.35, depth * below * above * lateral * teardrop);
 }
 
 /**
@@ -447,7 +459,7 @@ export function installGluteBones(vrm) {
       p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
       const f = membership(p, GLUTE_REGION);
       if (f <= 0) continue;
-      const give = f * K;
+      const give = Math.min(0.95, f * K);
       if (give <= 1e-5) continue;
       let freeSlot = -1, weakSlot = 0, weakW = 2;
       for (let k = 0; k < 4; k++) {

@@ -215,6 +215,20 @@ const SPRING_CAPTURE_CLEAR = 0.02;
 const SPRING_REST_TAU = 8.0;
 /* Still-while-deflected longer than this is a posture, not a press. */
 const SPRING_REST_FORCE_FRAMES = 1800;
+/* NEIGHBORHOOD stillness, for poses the strict eps can never certify.
+ * Measured in "offer" (2026-08-17): the chain hangs 1.9 rad from idle rest
+ * and breathing twitches it past SPRING_STILL_EPS every second or so --
+ * _still never exceeded 24 of the 1800 frames the force path needs, so
+ * rest adaptation was entirely DEAD in far poses and a phantom 34% squash
+ * held for the life of the pose. What certifies a held far pose is the
+ * joint staying inside a small wobble of its own one-second average:
+ * offer-held drift p99 0.033, idle 0.021. Walking measured LOWER (0.016)
+ * -- the trail is smooth -- so this test alone cannot exclude locomotion;
+ * the carrier-calm gate does that (walking chest reads ~1.3 m/s smoothed
+ * against the 0.40 max). And pressers must still be clear at creep time,
+ * so a cursor resting on her for half a minute never becomes her rest. */
+const SPRING_NEAR_EPS = 0.05;
+const SPRING_NEAR_TAU = 1.0;
 /* A PRESSED chain holds its deflection; a SWINGING chain oscillates through
  * it. Real walking swings the bust ~0.7 rad -- comfortably past the floor --
  * and read as a 21% squash pulsing with every stride when deflection alone
@@ -267,20 +281,63 @@ function updateSpringRest(state, r, dt) {
   const q = r.bone.quaternion;
   if (!r._prevQuat) {
     r._prevQuat = q.clone();
+    r._slowQuat = q.clone();
     r._still = 0;
+    r._nearStill = 0;
     return;
   }
   const delta = r._prevQuat.angleTo(q);
   r._prevQuat.copy(q);
-  if (delta > SPRING_STILL_EPS) { r._still = 0; return; }
-  r._still += 1;
-  if (r._still < SPRING_STILL_FRAMES) return;
+  if (!r._slowQuat) r._slowQuat = q.clone();
+  const drift = r._slowQuat.angleTo(q);
+  r._slowQuat.slerp(q, Math.min(1, dt / SPRING_NEAR_TAU));
+  const _calm = (state._carrierCalm || 0) > SPRING_CARRIER_CALM_FRAMES;
+  /* Bad frames DRAIN the counter rather than zeroing it: a held pose has a
+   * ~10 s fidget cycle (measured) that hard-reset the counter and turned
+   * the 30 s requirement into a lottery -- healing took minutes when it
+   * took anything. A burst of motion now costs seconds of credit, not all
+   * of it; sustained motion (walking is bad on every frame) still drains
+   * straight to zero, so nothing that moves for real can ever qualify. */
+  /* Credit is only valid WITHIN one deflection regime. Without this, the
+   * stillness earned during idle carried straight into guard -- the pose
+   * change cost only its transition frames -- and creep began eating the
+   * guard contact seconds after the arms landed (measured: genuine 0.17
+   * squash faded to 0.028 by 20 s). When the slow average itself has
+   * relocated past the deflect floor, the chain has MOVED, not fidgeted:
+   * the count starts over at the new station. */
+  if (!r._nearAnchor) r._nearAnchor = r._slowQuat.clone();
+  /* A full second of sustained carrier motion is locomotion, not a fidget:
+   * stale credit is cleared outright. Measured why the drain alone was not
+   * enough: ~5700 frames of standing credit survived ~12 s into a real
+   * walk and let forced creep pull rest toward the trail until the drain
+   * caught up -- a transient phantom window that only luck healed. */
+  r._unCalm = _calm ? 0 : (r._unCalm || 0) + 1;
+  if (r._unCalm > 60) r._nearStill = 0;
+  if (r._slowQuat.angleTo(r._nearAnchor) > SPRING_DEFLECT_FLOOR) {
+    r._nearStill = 0;
+    r._nearAnchor.copy(r._slowQuat);
+  } else {
+    r._nearStill = (drift < SPRING_NEAR_EPS && _calm)
+      ? (r._nearStill || 0) + 1
+      : Math.max(0, (r._nearStill || 0) - 8);
+  }
+  r._still = (delta <= SPRING_STILL_EPS) ? (r._still || 0) + 1 : 0;
+  /* Forced creep fires only on a CALM carrier: credit says "this has been
+   * a posture for half a minute", calm says "and it still is one now". */
+  const forced = (r._still > SPRING_REST_FORCE_FRAMES
+    || r._nearStill > SPRING_REST_FORCE_FRAMES) && _calm;
+  if (r._still < SPRING_STILL_FRAMES && !forced) return;
   for (const o of state.pressers) {
     if (!o.external) continue;
     const dist = segmentDistance(r.p0, r.p1, o.p0, o.p1, null);
     if (dist < r.radius + o.radius + SPRING_CAPTURE_CLEAR) return;
   }
-  if (!r.restQuat) { r.restQuat = q.clone(); return; }
+  if (!r.restQuat) {
+    /* First capture stays strict: rest is born only from certified
+     * stillness, never from the looser neighborhood evidence. */
+    if (r._still >= SPRING_STILL_FRAMES) r.restQuat = q.clone();
+    return;
+  }
   /* Creep adapts to POSTURES, never to touches. Without this gate a held
    * guard dragged rest toward the pressed pose at tau 8 -- 4 seconds of
    * crossed arms left a 4.5% phantom that took ~20 s to fade. So while the
@@ -290,7 +347,7 @@ function updateSpringRest(state, r, dt) {
    * differently), and rest re-converges so it does not read as a touch
    * forever. */
   const bend = q.angleTo(r.restQuat);
-  if (bend < SPRING_DEFLECT_FLOOR || r._still > SPRING_REST_FORCE_FRAMES) {
+  if (bend < SPRING_DEFLECT_FLOOR || forced) {
     r.restQuat.slerp(q, Math.min(1, dt / SPRING_REST_TAU));
   }
 }

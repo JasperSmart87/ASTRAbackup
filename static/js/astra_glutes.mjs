@@ -194,6 +194,13 @@ let DOME_POWER = 3.2;
 /* the dome's angular half-widths: wider across her than up her, so the two
  * forms spread into one mass instead of standing as two spheres */
 let DOME_SIGMA_UP = 0.80;
+/* how far the dome's axis is tilted UP off the cheek centroid, radians:
+ * the "lifted" read, rather than mass pooling at the bottom */
+let DOME_AIM = 0.40;
+export function setDomeAim(x) {
+  DOME_AIM = Math.max(-0.5, Math.min(0.8, Number(x)));
+  return DOME_AIM;
+}
 let DOME_SIGMA_SIDE = 1.05;
 export function setDomeShape(up, side) {
   if (up != null) DOME_SIGMA_UP = Math.max(0.2, Math.min(1.6, Number(up) || 0.62));
@@ -535,6 +542,24 @@ export function sculptSeat(vrm, depthMeters) {
        * shield: wider than deep, the two halves overlapping near the top
        * and parting only low. This frame lets the falloff be wide
        * laterally and softer vertically instead of round. */
+      /* WHERE THE MASS AIMS (Jasper, 2026-08-17: the diagonal he drew
+       * from the small of her back down through the seat, with "the glutes
+       * are lifted slightly"). The dome's axis pointed at the cheek's
+       * centroid, which pools the fullness low; tilting that axis UP swings
+       * the whole form higher on her and lets it sweep down and back along
+       * his line instead of hanging off the bottom. */
+      for (const key of ["L", "R"]) {
+        const cd = centerDir[key];
+        const lift = DOME_AIM;
+        if (Math.abs(lift) > 1e-4) {
+          const sideAx = new THREE.Vector3()
+            .crossVectors(cd, new THREE.Vector3(0, 1, 0));
+          if (sideAx.lengthSq() > 1e-8) {
+            sideAx.normalize();
+            cd.applyAxisAngle(sideAx, -lift).normalize();
+          }
+        }
+      }
       const frame = {};
       for (const key of ["L", "R"]) {
         const cd = centerDir[key];

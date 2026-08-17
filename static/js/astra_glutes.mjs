@@ -100,7 +100,11 @@ export const GLUTE_REGION = {
   yHigh: 0.05,
   xCleft: 0.008,    // midline strip left to the hips: the gluteal cleft
   xFull: 0.045,
-  xLimit: 0.16,
+  xFadeOut: 0.11,   // the outer hip: membership starts fading here...
+  xLimit: 0.16,     // ...and is gone by here. A hard cliff at this edge
+                    // tore the surface under volume (measured 2026-08-17:
+                    // swollen verts beside frozen ones ripped the shorts
+                    // open along the line).
 };
 
 /* THE SHAPE OF THE SEAT (Jasper, 2026-08-17, with reference art: "there's
@@ -111,10 +115,17 @@ export const GLUTE_REGION = {
  * membership-weighted so it rounds instead of ballooning. 1.0 is the
  * authored mesh; the default adds volume; the eye owns the final number:
  * v.flesh({ gluteVolume: 1.3 }). */
-export const GLUTE_VOLUME_DEFAULT = 1.22;
+/* 1.22 read as no change at all from the front, where Jasper actually
+ * watches her (2026-08-17) -- the swell is rearward and the front view
+ * forgives it. Fuller by his word. */
+export const GLUTE_VOLUME_DEFAULT = 1.5;  /* with uniform K, 1.5 renders ~1.43 on skin */
 
 export function setGluteVolume(vrm, volume) {
-  const s = Math.max(0.8, Math.min(1.8, Number(volume) || 1));
+  /* Each seat vert follows the glute bone only by its MOVED weight
+   * fraction (membership x hips share, ~0.4-0.6), so the rendered swell is
+   * roughly half the nominal scale -- 1.5 nominal reads ~1.2 on skin. The
+   * range runs high to compensate; the eye owns the number. */
+  const s = Math.max(0.8, Math.min(2.2, Number(volume) || 1));
   let n = 0;
   for (const side of ["L", "R"]) {
     const b = vrm && vrm.scene && vrm.scene.getObjectByName("J_Sec_" + side + "_Glute");
@@ -141,12 +152,14 @@ const smoothstep = (a, b, x) => {
 
 /** How much of a vertex belongs to the seat, 0..1, smooth at every boundary. */
 function membership(p, R) {
-  if (Math.abs(p.x) > R.xLimit) return 0;
+  const ax = Math.abs(p.x);
+  if (ax > R.xLimit) return 0;
   const depth = smoothstep(R.zNear, R.zFull, -p.z);
   if (depth <= 0) return 0;
   const below = smoothstep(R.yLow, R.yLowFull, p.y);
   const above = 1 - smoothstep(R.yHighFull, R.yHigh, p.y);
-  const lateral = smoothstep(R.xCleft, R.xFull, Math.abs(p.x));
+  const lateral = smoothstep(R.xCleft, R.xFull, ax)
+    * (1 - smoothstep(R.xFadeOut, R.xLimit, ax));
   return depth * below * above * lateral;
 }
 
@@ -307,34 +320,49 @@ export function installGluteBones(vrm) {
     bones[side] = bone;
   }
 
-  /* Pass 2: hand over membership x hipsWeight, into a spare influence slot.
-   * 301 of the 313 seat vertices have one free; the other 12 already carry
-   * four bones and are left untouched rather than having an influence evicted
-   * to make room. */
-  let moved = 0, noSlot = 0;
+  /* Pass 2: every seat vertex follows the glute bone by EXACTLY
+   * membership x K of its total weight, taken proportionally from all its
+   * existing influences. The first cut moved only the hips' share
+   * (membership x hipsWeight), and authored hips weights vary 0.3..1.0
+   * between neighbouring vertices -- so under a volume scale the surface
+   * swelled unevenly and TORE (measured 2026-08-17: pale shards through
+   * the shorts at 2.2x). A uniform fraction makes the displacement field
+   * as smooth as the membership falloff itself. Vertices with all four
+   * slots full have their weakest influence evicted rather than being
+   * left behind as puckers. */
+  let moved = 0, evicted = 0;
+  const K = 0.85;
   for (const { pos, sk, sw } of geoms) {
     for (let i = 0; i < pos.count; i++) {
       p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
       const f = membership(p, GLUTE_REGION);
       if (f <= 0) continue;
-      let hipsSlot = -1, freeSlot = -1, hw = 0;
+      const give = f * K;
+      if (give <= 1e-5) continue;
+      let freeSlot = -1, weakSlot = 0, weakW = 2;
       for (let k = 0; k < 4; k++) {
         const w = sw.getComponent(i, k);
-        if (w <= 1e-6) { if (freeSlot < 0) freeSlot = k; continue; }
-        if (sk.getComponent(i, k) === hipsIdx) { hipsSlot = k; hw = w; }
+        if (w <= 1e-6 && freeSlot < 0) freeSlot = k;
+        if (w < weakW) { weakW = w; weakSlot = k; }
       }
-      if (hipsSlot < 0) continue;
-      const give = hw * f;
-      if (give <= 1e-5) continue;
-      if (freeSlot < 0) { noSlot += 1; continue; }
-      sw.setComponent(i, hipsSlot, hw - give);
-      sk.setComponent(i, freeSlot, index[p.x >= 0 ? "L" : "R"]);
-      sw.setComponent(i, freeSlot, give);
+      const slot = freeSlot >= 0 ? freeSlot : weakSlot;
+      if (freeSlot < 0) evicted += 1;
+      sw.setComponent(i, slot, 0);
+      let tot = 0;
+      for (let k = 0; k < 4; k++) tot += sw.getComponent(i, k);
+      if (tot > 1e-6) {
+        const m = (1 - give) / tot;
+        for (let k = 0; k < 4; k++)
+          sw.setComponent(i, k, sw.getComponent(i, k) * m);
+      }
+      sk.setComponent(i, slot, index[p.x >= 0 ? "L" : "R"]);
+      sw.setComponent(i, slot, give);
       moved += 1;
     }
     sk.needsUpdate = true;
     sw.needsUpdate = true;
   }
+  const noSlot = evicted;
 
   /* NOTHING IS REBUILT. The bone count never changed, so the bone matrices, the
    * bone texture and every compiled shader stay as they were -- which is the

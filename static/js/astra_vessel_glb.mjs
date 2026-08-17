@@ -31,7 +31,7 @@ import {
   stepAttention,
   zoneToTarget,
 } from "/static/js/astra_cursor_attention.mjs";
-import { drainFeltTouch } from "/static/js/astra_soft_tissue.mjs";
+import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs";
 import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
 import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
 import { createImpulses, stepImpulses, wanting, describeUrge }
@@ -2631,6 +2631,9 @@ async function mountVessel(canvas, hud) {
     },
     /** Touch a body region directly: "head" | "chest" | "handL" | "handR" | "hips" | "leg" | "body" */
     touch: (zone, force) => touchZone(zone, force == null ? 0.5 : force),
+    /* Feel of the flesh, tunable by eye: v.flesh({renderDepth, bulgeGain}).
+     * Called empty it just reports the current values. */
+    flesh: (opts) => tuneSoftTissue(opts || {}),
     /** Which zone a world point lands on — for tests and tooling. */
     zoneAt: (p) => (vrmDriver ? zoneFromPoint(vrmDriver.bones, p, new THREE.Vector3()) : null),
     /** Where she thinks you are looking, and how strongly it has landed. */

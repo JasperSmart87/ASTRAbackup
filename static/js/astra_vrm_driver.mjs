@@ -2018,6 +2018,7 @@ export class VrmDriver {
   _finalize(dt, walk) {
     this._applyReach(dt, walk);
     this._applyLean(dt);
+    this._applyJointLimits();
     this._stepVestibular(dt);
     const yawRate = this._lastYawRate || 0;
     try { pulseSpringsFromGait(this.vrm, this.gait.impact, walk, yawRate); }
@@ -2025,6 +2026,48 @@ export class VrmDriver {
     // Runs humanoid.update(), lookAt, expressions (all zero — suppressed) and
     // the spring solver. Everything AstraFace writes must come after it.
     finalizeVrmFrame(this.vrm, dt);
+  }
+
+  /* ANATOMICAL RANGE LIMITS (Jasper, 2026-08-17: "the shoulders still
+   * collapse backwards; each joint needs a limited range").
+   *
+   * Stateless per-frame clamps on local euler components -- deliberately NOT
+   * a rate limiter and NOT history-based: both prior limiters corrupted held
+   * poses precisely because they kept state (the angular slew limiter, and
+   * the reference-before-face.apply() one that made every pose bow).
+   *
+   * Bounds are MEASURED, not anatomical-textbook: the envelope every library
+   * pose, a full walk, and a reach actually use (sweep 2026-08-17: no good
+   * state moves a shoulder past ~0.42 rad on any axis), mirrored across
+   * sides and widened by 0.15 rad. Every known-good state passes untouched;
+   * only excursions beyond honest use -- the backwards fold -- are cut.
+   *
+   * Extend per bone as evidence arrives. NEVER add head/neck/eyes (AstraFace
+   * owns them; a limiter fighting it collapsed head-to-hip 0.506 -> 0.391 m
+   * and turned every upright pose into a bow). Leave upper arms free: they
+   * are ball joints and the library legitimately authors x = -2.0 overhead.
+   */
+  static JOINT_LIMITS = {
+    leftShoulder:  { x: [-0.08, 0.58], y: [-0.39, 0.26], z: [-0.70, -0.02] },
+    rightShoulder: { x: [-0.08, 0.58], y: [-0.26, 0.39], z: [ 0.02,  0.70] },
+  };
+
+  _applyJointLimits() {
+    const bones = this.rig && this.rig.bones;
+    if (!bones) return;
+    for (const name of Object.keys(this.constructor.JOINT_LIMITS)) {
+      const b = bones[name];
+      if (!b) continue;
+      const lim = this.constructor.JOINT_LIMITS[name];
+      const e = b.rotation;
+      let hit = false;
+      for (const ax of ["x", "y", "z"]) {
+        const lo = lim[ax][0], hi = lim[ax][1];
+        if (e[ax] < lo) { e[ax] = lo; hit = true; }
+        else if (e[ax] > hi) { e[ax] = hi; hit = true; }
+      }
+      if (hit) b.updateMatrix();
+    }
   }
 
   /**

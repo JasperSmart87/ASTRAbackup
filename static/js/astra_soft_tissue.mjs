@@ -107,6 +107,18 @@ export const SOFT_TISSUE = {
    * skin caps it well below that. Tune live: v.flesh({renderDepth, bulgeGain}). */
   renderDepth: 0.6,
   bulgeGain: 0.5,
+  /* How much of the SOLVER's chain rotation is actually rendered while the
+   * body is calm. The spring collider is a positional constraint: a press
+   * near the joint rotates the chain up to ~80 deg -- the SENSOR is
+   * calibrated on exactly those rotations (contacts read 1.2-2.1 rad), but
+   * the EYE should see firm flesh, not a pendulum (Jasper's video,
+   * 2026-08-17: the whole breast swung aside and the shirt creased).
+   * Deflection is read for feeling FIRST, then the joint is slerped back
+   * toward rest for render only; the solver keeps its own tail state, so
+   * feeling never changes. Walking skips this -- the carrier-motion gate
+   * already knows a moving body from a pressed one, and her natural sway
+   * should render in full. */
+  springVisualDeflect: 0.30,
   /* How hard a compressed region shoves whatever is compressing it. This is
    * the "affect each other's movement" half: press one side and the other
    * rolls away instead of sitting still. Applied as scale on the neighbour,
@@ -876,6 +888,28 @@ export function stepSoftTissue(state, dt) {
       r._bendVel = (r._bendVel != null ? r._bendVel : 0) * 0.8 + Math.abs(bv) * 0.2;
       r._held = (r._bendVel < SPRING_BEND_VEL_MAX) ? (r._held || 0) + 1 : 0;
       const over = Math.max(0, bend - SPRING_DEFLECT_FLOOR);
+      /* Visual counter-rotation AFTER the sensor has read the full bend:
+       * render only a fraction of the solver's rotation -- but ONLY for an
+       * OUTSIDE press. The pointer has no rendered body, so pulling the
+       * flesh back toward rest under it looks like firmness; her own ARMS
+       * are visible, and pulling the breast back into a resting forearm
+       * would clip the meshes -- their presses render the solver's full
+       * avoidance. Eased so the onset of ownership does not snap the
+       * flesh between the two renderings. The solver rebuilds from its own
+       * tails next update, so this write is render-only and the felt
+       * instrument never sees it. */
+      if (r.restQuat) {
+        const calm = state._carrierCalm > SPRING_CARRIER_CALM_FRAMES;
+        const wantVd = (calm && r._feltOn && r._feltBy === "other")
+          ? Math.max(0, Math.min(1, C.springVisualDeflect)) : 1;
+        if (r._vdEase == null) r._vdEase = 1;
+        r._vdEase += (wantVd - r._vdEase) * Math.min(1, d * 8);
+        if (r._vdEase < 0.995) {
+          r.bone.quaternion.slerpQuaternions(r.restQuat, r.bone.quaternion,
+                                             r._vdEase);
+          r.bone.updateMatrix();
+        }
+      }
       const target = (over > 0 && r._held >= SPRING_HOLD_FRAMES
                       && state._carrierCalm >= SPRING_CARRIER_CALM_FRAMES)
         ? C.maxSquash * (1 - Math.exp(-SPRING_DEFLECT_GAIN * over))
@@ -1037,7 +1071,8 @@ function applyDeform(r) {
  * caress peak ceiling) is calibrated against it. */
 export function tuneSoftTissue(opts) {
   const out = {};
-  for (const k of ["renderDepth", "bulgeGain", "crossPush", "stiffness"]) {
+  for (const k of ["renderDepth", "bulgeGain", "crossPush", "stiffness",
+                   "springVisualDeflect"]) {
     if (opts && typeof opts[k] === "number" && isFinite(opts[k])) {
       SOFT_TISSUE[k] = opts[k];
       if (k === "stiffness") {

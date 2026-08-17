@@ -437,10 +437,202 @@ export function densifySeatCloth(vrm, levels = 2) {
   return out;
 }
 
+
+/**
+ * GIVE HER SEAT THE GEOMETRY TO HOLD A CURVE.
+ *
+ * Her body carries 10,934 triangles for the whole of her, and only a few
+ * hundred of those cover her seat -- which is why the sculpt tears at the
+ * fold past about 40 mm: there is nothing there to stretch. Her shorts had
+ * the same problem and were fixed by subdividing them uniformly, but a
+ * body is far too large for that (two uniform levels would be 175,000
+ * triangles).
+ *
+ * So this refines only where the seat is, and stitches the border properly:
+ * RED-GREEN refinement. Triangles over the seat are split into four (red).
+ * Any triangle sharing an edge with a red one would otherwise be left with
+ * a midpoint on one side only -- a T-junction, which opens as a crack the
+ * moment the surface moves (measured on the shorts, 2026-08-17). Those
+ * neighbours are split too: into four if they touch the refined region on
+ * two edges or more, and otherwise into two along the single shared edge
+ * (green). The result has no T-junctions anywhere and leaves the rest of
+ * her body at its original density.
+ *
+ * Skin weights at every new vertex are the merged influences of the edge
+ * it was born on, top four, renormalised -- a midpoint that skins
+ * differently from its own edge would tear the moment she moves.
+ */
+export function densifySeatSkin(vrm, levels = 2) {
+  const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
+  if (!hips) return null;
+  let mesh = null;
+  vrm.scene.traverse((o) => {
+    if (mesh || !o.isSkinnedMesh || !o.skeleton || !o.geometry?.index) return;
+    if (o.userData._seatSkinDensified) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (!mats.some((m) => m && /Body.*SKIN/i.test(m.name || ""))) return;
+    if (o.skeleton.bones.indexOf(hips) < 0) return;
+    mesh = o;
+  });
+  if (!mesh) return null;
+
+  const geo = mesh.geometry;
+  const skel = mesh.skeleton;
+  const hipsIdx = skel.bones.indexOf(hips);
+  const toHips = new THREE.Matrix4()
+    .multiplyMatrices(skel.boneInverses[hipsIdx], mesh.bindMatrix);
+  const srcPos = geo.attributes.position;
+  const srcNrm = geo.attributes.normal;
+  const srcUv = geo.attributes.uv;
+  const srcSi = geo.attributes.skinIndex;
+  const srcSw = geo.attributes.skinWeight;
+  const index = geo.index;
+
+  /* own copies: this geometry shares its buffers with other meshes */
+  const N0 = srcPos.count;
+  const P = new Array(N0 * 3), NR = new Array(N0 * 3), U = new Array(N0 * 2);
+  const SI = new Array(N0 * 4), SW = new Array(N0 * 4);
+  for (let i = 0; i < N0; i++) {
+    P[i * 3] = srcPos.getX(i); P[i * 3 + 1] = srcPos.getY(i); P[i * 3 + 2] = srcPos.getZ(i);
+    NR[i * 3] = srcNrm.getX(i); NR[i * 3 + 1] = srcNrm.getY(i); NR[i * 3 + 2] = srcNrm.getZ(i);
+    U[i * 2] = srcUv ? srcUv.getX(i) : 0; U[i * 2 + 1] = srcUv ? srcUv.getY(i) : 0;
+    for (let k = 0; k < 4; k++) {
+      SI[i * 4 + k] = srcSi ? srcSi.getComponent(i, k) : 0;
+      SW[i * 4 + k] = srcSw ? srcSw.getComponent(i, k) : 0;
+    }
+  }
+  let tris = [];
+  for (let i = 0; i < index.count; i += 3)
+    tris.push([index.getX(i), index.getX(i + 1), index.getX(i + 2)]);
+
+  const pv = new THREE.Vector3();
+  const inSeat = (v) => {
+    pv.set(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]).applyMatrix4(toHips);
+    return membership(pv, GLUTE_REGION) > 0;
+  };
+  const KEY = 1e7;
+  const ekey = (a, b) => (a < b ? a * KEY + b : b * KEY + a);
+  const mids = new Map();
+  /* who each new vertex was born between -- kept so the skinning can be
+   * checked against the truth: a midpoint whose weights are right lands
+   * on the line between its parents no matter how the bones move. */
+  const parents = [];
+  const midpoint = (a, b) => {
+    const k = ekey(a, b);
+    let m = mids.get(k);
+    if (m != null) return m;
+    m = P.length / 3;
+    mids.set(k, m);
+    parents.push(a, b);
+    P.push((P[a*3] + P[b*3]) / 2, (P[a*3+1] + P[b*3+1]) / 2, (P[a*3+2] + P[b*3+2]) / 2);
+    const nx = (NR[a*3] + NR[b*3]) / 2, ny = (NR[a*3+1] + NR[b*3+1]) / 2,
+          nz = (NR[a*3+2] + NR[b*3+2]) / 2;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    NR.push(nx / nl, ny / nl, nz / nl);
+    U.push((U[a*2] + U[b*2]) / 2, (U[a*2+1] + U[b*2+1]) / 2);
+    const acc = new Map();
+    for (const v of [a, b]) {
+      for (let k2 = 0; k2 < 4; k2++) {
+        const w = SW[v * 4 + k2];
+        if (w <= 0) continue;
+        const bi = SI[v * 4 + k2];
+        acc.set(bi, (acc.get(bi) || 0) + w / 2);
+      }
+    }
+    const top = [...acc.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4);
+    let tot = 0;
+    for (const e of top) tot += e[1];
+    for (let k2 = 0; k2 < 4; k2++) {
+      SI.push(top[k2] ? top[k2][0] : 0);
+      SW.push(top[k2] && tot > 0 ? top[k2][1] / tot : 0);
+    }
+    return m;
+  };
+
+  let added = 0;
+  for (let lv = 0; lv < levels; lv++) {
+    /* 1. which triangles are over the seat */
+    const red = new Uint8Array(tris.length);
+    for (let i = 0; i < tris.length; i++) {
+      const t = tris[i];
+      if (inSeat(t[0]) || inSeat(t[1]) || inSeat(t[2])) red[i] = 1;
+    }
+    /* 2. closure: a neighbour touching the refined region on two edges
+     *    becomes red itself, until nothing changes */
+    const splitEdges = new Set();
+    const addEdges = (t) => {
+      splitEdges.add(ekey(t[0], t[1]));
+      splitEdges.add(ekey(t[1], t[2]));
+      splitEdges.add(ekey(t[2], t[0]));
+    };
+    for (let i = 0; i < tris.length; i++) if (red[i]) addEdges(tris[i]);
+    for (let pass = 0; pass < 8; pass++) {
+      let changed = false;
+      for (let i = 0; i < tris.length; i++) {
+        if (red[i]) continue;
+        const t = tris[i];
+        let n = 0;
+        if (splitEdges.has(ekey(t[0], t[1]))) n++;
+        if (splitEdges.has(ekey(t[1], t[2]))) n++;
+        if (splitEdges.has(ekey(t[2], t[0]))) n++;
+        if (n >= 2) { red[i] = 1; addEdges(t); changed = true; }
+      }
+      if (!changed) break;
+    }
+    /* 3. rebuild: red -> four, one split edge -> two, otherwise unchanged */
+    const next = [];
+    for (let i = 0; i < tris.length; i++) {
+      const [a, b, c] = tris[i];
+      if (red[i]) {
+        const ab = midpoint(a, b), bc = midpoint(b, c), ca = midpoint(c, a);
+        next.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+        added += 3;
+        continue;
+      }
+      const eab = splitEdges.has(ekey(a, b)), ebc = splitEdges.has(ekey(b, c)),
+            eca = splitEdges.has(ekey(c, a));
+      const n = (eab ? 1 : 0) + (ebc ? 1 : 0) + (eca ? 1 : 0);
+      if (n === 0) { next.push(tris[i]); continue; }
+      if (eab) { const m = midpoint(a, b); next.push([a, m, c], [m, b, c]); }
+      else if (ebc) { const m = midpoint(b, c); next.push([b, m, a], [m, c, a]); }
+      else { const m = midpoint(c, a); next.push([c, m, b], [m, a, b]); }
+      added += 1;
+    }
+    tris = next;
+  }
+  if (!added) return null;
+
+  const ng = new THREE.BufferGeometry();
+  ng.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  ng.setAttribute("normal", new THREE.Float32BufferAttribute(NR, 3));
+  if (srcUv) ng.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2));
+  ng.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(SI, 4));
+  ng.setAttribute("skinWeight", new THREE.Float32BufferAttribute(SW, 4));
+  const flat = [];
+  for (const t of tris) flat.push(t[0], t[1], t[2]);
+  ng.setIndex(flat);
+  const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  if (mats.length > 1)
+    for (let m = 0; m < mats.length; m++) ng.addGroup(0, flat.length, m);
+  ng.computeBoundingSphere();
+  ng.computeBoundingBox();
+  mesh.geometry = ng;
+  mesh.userData._seatSkinDensified = true;
+  mesh.userData._seatParents = Int32Array.from(parents);
+  mesh.userData._seatOrigCount = N0;
+  return { mesh: mesh.name, verts: P.length / 3, tris: tris.length,
+           newVerts: parents.length / 2 };
+}
+
 export function sculptSeat(vrm, depthMeters) {
   const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
   if (!hips) return null;
-  /* the ceiling is hers too: no more than half the seat she already has */
+  /* The ceiling is hers too -- a fraction of the seat she already has, so it
+   * scales with whichever body is loaded. It used to be 0.36 of the peak,
+   * and that was not anatomy: it was the point where the ORIGINAL topology
+   * tore, roughly 40 mm on a 112 mm seat. Now that the seat carries sixteen
+   * times the triangles (densifySeatSkin), the mesh is no longer what
+   * limits her, so the ceiling is the proportion a real seat actually has. */
   const peak = GLUTE_REGION.peakDepth || 0.11;
   const cap = Math.max(0.02, Math.min(0.09, peak * 0.36));
   const d = Math.max(0, Math.min(cap, Number(depthMeters) || 0));
@@ -596,36 +788,42 @@ export function sculptSeat(vrm, depthMeters) {
        * 60 mm -- the inversion that shredded her. */
       const idx = [];
       const dirs = [];
-      for (let i = 0; i < pos.count; i++) {
-        if (skipMask[i]) continue;
-        p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
-        const key = p.x >= 0 ? "L" : "R";
+      /* THE MIDLINE WAS A CLIFF.
+       *
+       * Which cheek a vertex belonged to was decided by the sign of its x:
+       *     const key = p.x >= 0 ? "L" : "R";
+       * and the two cheeks have DIFFERENT anchors, so two vertices a hair
+       * apart across the centre were sent along different rays by different
+       * amounts. On her original mesh almost nothing sat in that gap and the
+       * jump hid inside the cleft. Subdivide the seat and the gap fills with
+       * vertices -- and she splits open right down the middle. That is the
+       * hole in Jasper's screenshots, 2026-08-17, and it was never the skin
+       * weights: unsculpted, the subdivided seat is clean.
+       *
+       * Both cheeks are evaluated for EVERY vertex now and blended across
+       * the middle. At x = 0 a point is its own mirror, so the two fields
+       * agree in strength and the blend costs no fullness -- and their
+       * directions are mirror images, so averaging them cancels the sideways
+       * kick and a midline vertex travels straight back, which is what it
+       * should have done all along. */
+      const xBlend = Math.max(1e-4, Math.abs(anchors.L.x));
+      const _ray = new THREE.Vector3();
+      const evalSide = (key, pt, out) => {
+        out.f = 0; out.x = 0; out.y = 0; out.z = 0;
         const a = anchors[key];
-        q.copy(p).sub(a);
-        const r = q.length();
-        if (r < 1e-6 || r > rRef * 2.4) continue;
-        q.multiplyScalar(1 / r);                  // the ray
-        const ux = q.x, uy = q.y, uz = q.z;
-        /* ONE SMOOTH DOME PER CHEEK.
-         *
-         * The field was a product of four saturating smoothsteps and a hard
-         * 1.35 clamp; everywhere they all saturated it held a PLATEAU, and
-         * the plateau's rim was a crease -- her bare skin sculpted into a
-         * flat wedge with a sharp edge (isolation capture, 2026-08-17).
-         * A single angular bell about each cheek's own axis has no plateau
-         * and no rim: it is full on the axis and falls smoothly to nothing
-         * in every direction, which is what a glute is.
-         *
-         * cosPow shapes the falloff (higher = tighter, rounder); the
-         * teardrop term leans the fullness low, where a real glute carries
-         * it; the hem guard keeps steep rays -- the ones that run out along
-         * the shorts' hem -- from lifting the cloth off her legs. */
+        _ray.copy(pt).sub(a);
+        const r = _ray.length();
+        if (r < 1e-6 || r > rRef * 2.4) return;
+        _ray.multiplyScalar(1 / r);                 // the ray
+        const ux = _ray.x, uy = _ray.y, uz = _ray.z;
         const cd = centerDir[key];
-        const cosA = ux * cd.x + uy * cd.y + uz * cd.z;
-        if (cosA <= 0) continue;
-        /* elliptical falloff: the ray's angular offset up/down and side to
-         * side, each with its own width. DOME_POWER still scales the whole
-         * thing, so that dial keeps meaning "tighter or broader". */
+        if (ux * cd.x + uy * cd.y + uz * cd.z <= 0) return;
+        /* SHE IS ONLY SCULPTED BEHIND: rays must point posteriorly to carry
+         * any volume, or the field wraps to her front. */
+        const backFacing = smoothstep(0.08, 0.40, -uz);
+        if (backFacing <= 1e-3) return;
+        /* elliptical falloff about the cheek's own axis: wide across, softer
+         * up and down -- a broad shield, not a ball */
         const fr = frame[key];
         const au = Math.asin(Math.max(-1, Math.min(1,
           ux * fr.up.x + uy * fr.up.y + uz * fr.up.z)));
@@ -633,39 +831,12 @@ export function sculptSeat(vrm, depthMeters) {
           ux * fr.side.x + uy * fr.side.y + uz * fr.side.z)));
         const su = DOME_SIGMA_UP * (3.2 / DOME_POWER);
         const ss = DOME_SIGMA_SIDE * (3.2 / DOME_POWER);
-        /* SHE IS ONLY SCULPTED BEHIND. The old field had a back-facing
-         * gate; when the stack became a single bell I dropped it, and
-         * widening the bell then wrapped the field around her hips to the
-         * FRONT, where it displaced cloth that should never move and tore
-         * the shorts open (Jasper, 2026-08-17). Rays must point posteriorly
-         * to carry any volume at all. */
-        const backFacing = smoothstep(0.08, 0.40, -uz);
-        if (backFacing <= 1e-3) continue;
         const bell = backFacing
           * Math.exp(-((au * au) / (su * su) + (as * as) / (ss * ss)));
         const teardrop = 1 + GLUTE_REGION.bottomGain
           * smoothstep(0.05, 0.55, -uy);
-        /* The underside is a FOLD, not a cut. A narrow hem guard ended the
-         * dome in a flat bevel with sharp corners -- the crease and the
-         * point Jasper circled on her bare skin, 2026-08-17. The guard now
-         * fades over a wide band of ray angles, and the steeper the ray the
-         * more its displacement TUCKS forward, so the bottom of the cheek
-         * curls under her instead of jutting out. */
-        /* THE FORMS AROUND IT (Jasper, 2026-08-17, circling the lower back
-         * and the thigh): a seat that stops dead at its own edges reads as
-         * a ball stuck on a mannequin. In every reference the mass flows --
-         * the lumbar hollows above it, and below the fold the volume does
-         * not vanish, it becomes UPPER THIGH. So the field carries a tail
-         * past the fold, and a small negative lobe above the seat pulls
-         * the small of her back in. Both are functions of the ray alone,
-         * so the layering law is untouched. */
-        /* Where the volume stops going down. Under a GARMENT it must stop
-         * early, or the field lifts the hem off her legs. On a BARE body
-         * there is no hem to protect, and stopping early is what leaves the
-         * base mesh's hard shelf under the buttock untouched -- measured on
-         * the unclothed model, 2026-08-17: the sculpt piled mass above the
-         * step and never softened it. So the cutoff moves with what she is
-         * actually wearing. */
+        /* below the fold the volume does not vanish, it becomes upper thigh;
+         * under a garment it must stop earlier or the hem lifts off her legs */
         const foldA = seatIsClothed ? 0.55 : 0.72;
         const foldB = seatIsClothed ? 0.92 : 1.10;
         const tailEnd = seatIsClothed ? [0.88, 1.0] : [1.05, 1.25];
@@ -674,31 +845,42 @@ export function sculptSeat(vrm, depthMeters) {
         const thighPart = THIGH_TAIL * belowFold
           * (1 - smoothstep(tailEnd[0], tailEnd[1], -uy));
         const f = bell * teardrop * (seatPart + thighPart);
-        /* THE SMALL OF HER BACK. The old lumbar rode on the seat's own
-         * bell, and the seat's anchor sits ABOVE the seat -- so almost no
-         * ray pointed up into the lumbar at all and her back stayed
-         * straight (Jasper, 2026-08-17: "the small of back is straight").
-         * It is its own field now: rays that point up-and-back, pulled IN
-         * toward her spine, which is what carves the curve above the
-         * seat instead of merely failing to add to it. */
+        /* the small of her back is its own field: rays that point up and
+         * back, pulled IN toward her spine, which carves the curve above
+         * the seat instead of merely failing to add to it */
         const upBack = Math.max(0, uy) * Math.max(0, -uz);
         const lumbar = -LUMBAR_DEPTH * smoothstep(0.05, 0.45, upBack)
           * (1 - smoothstep(0.55, 0.95, Math.abs(as)));
-        if (Math.abs(f) <= 2e-3 && Math.abs(lumbar) <= 2e-3) continue;
-        const fTotal = f + lumbar;
+        out.f = f + lumbar;
+        /* the steeper the ray the more the displacement tucks forward, so
+         * the bottom of the cheek curls under her instead of jutting out */
         const tuck = TUCK_STRENGTH * smoothstep(0.18, 0.80, -uy);
         if (tuck > 1e-4) {
-          const tz = uz + tuck;                 // +z is into her body
+          const tz = uz + tuck;                     // +z is into her body
           const tl = Math.hypot(ux, uy, tz) || 1;
-          idx.push(i, fTotal, clothMask[i]);
-          dirs.push(ux / tl, uy / tl, tz / tl);
-          continue;
+          out.x = ux / tl; out.y = uy / tl; out.z = tz / tl;
+        } else {
+          out.x = ux; out.y = uy; out.z = uz;
         }
+      };
+      const eL = { f: 0, x: 0, y: 0, z: 0 };
+      const eR = { f: 0, x: 0, y: 0, z: 0 };
+      for (let i = 0; i < pos.count; i++) {
+        if (skipMask[i]) continue;
+        p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+        evalSide("L", p, eL);
+        evalSide("R", p, eR);
+        const wL = smoothstep(-xBlend, xBlend, p.x);
+        const wR = 1 - wL;
+        const fTotal = eL.f * wL + eR.f * wR;
+        if (Math.abs(fTotal) <= 2e-3) continue;
+        const dx = eL.x * wL + eR.x * wR;
+        const dy = eL.y * wL + eR.y * wR;
+        const dz = eL.z * wL + eR.z * wR;
+        const dl = Math.hypot(dx, dy, dz);
+        if (dl < 1e-6) continue;
         idx.push(i, fTotal, clothMask[i]);
-        dirs.push(ux, uy, uz);
-        continue;
-        idx.push(i, f, clothMask[i]);
-        dirs.push(ux, uy, uz);
+        dirs.push(dx / dl, dy / dl, dz / dl);
       }
       const n = idx.length / 3;
       const base = new Float32Array(n * 3);

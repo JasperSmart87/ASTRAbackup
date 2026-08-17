@@ -658,12 +658,13 @@ export function setupSoftTissue(vrm) {
   if (SOFT_TISSUE.seat) {
     try {
       glutes = installGluteBones(vrm);
-      if (glutes) {
-        setGluteVolume(vrm, GLUTE_VOLUME_DEFAULT);
-        /* the garment gets the geometry to curve BEFORE anything sculpts it */
-        densifySeatCloth(vrm, 2);
-        sculptSeat(vrm, SEAT_DEPTH_DEFAULT);
-      }
+      if (glutes) setGluteVolume(vrm, GLUTE_VOLUME_DEFAULT);
+      /* The SHAPE of her seat does not depend on borrowing bones -- it is
+       * written into the vertices. Tying it to the install meant a model
+       * with no spare bone had no seat at all (measured 2026-08-17 on the
+       * unclothed model). Sculpt regardless; the bones only add press. */
+      densifySeatCloth(vrm, 2);
+      sculptSeat(vrm, SEAT_DEPTH_DEFAULT);
     }
     catch (e) { console.warn("[soft-tissue] glute bones not installed:", e && e.message); }
   }

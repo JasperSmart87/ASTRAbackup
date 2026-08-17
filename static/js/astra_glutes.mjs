@@ -100,8 +100,11 @@ export const GLUTE_REGION = {
    * the middle) and the HEM (half-faded verts at the shorts' lower edge
    * flapped outward). The steeper the membership gradient, the harder the
    * low-poly cloth tears under volume -- so every fade is now long. */
-  yLow: -0.235,     // fades into the thigh below here -- a short, low fade
-  yLowFull: -0.155, //   so the underbutt is DEFINED rather than dissolved
+  yLow: -0.19,      // the sculpt ENDS above the shorts' hem line: sculpted
+  yLowFull: -0.13,  //   skin that outruns the garment's coverage shows as
+                    //   ragged bare patches through the hem (measured from
+                    //   the true rear at 0.04) -- the volume stays inside
+                    //   the cloth, and the teardrop keeps the mass low
   yHighFull: 0.0,   // fades into the lower back above here
   yHigh: 0.05,
   /* the teardrop (Jasper, 2026-08-17: "missing volume at the bottom --
@@ -110,7 +113,7 @@ export const GLUTE_REGION = {
    * just above the fold, instead of at the geometric middle. */
   yBiasStart: 0.02, // bias ramps in below y = -this...
   yBiasFull: 0.13,  // ...and is full by y = -this
-  bottomGain: 0.55,
+  bottomGain: 0.42,
   xCleft: 0.008,    // midline strip left to the hips: the gluteal cleft
   xFull: 0.075,
   xFadeOut: 0.11,   // the outer hip: membership starts fading here...
@@ -244,6 +247,23 @@ export function sculptSeat(vrm, depthMeters) {
         const side = p.x >= 0 ? c.L : c.R;
         dir.set(p.x - side.x, p.y - side.y, p.z - side.z);
         if (dir.lengthSq() < 1e-8) dir.set(0, 0, -1);
+        dir.normalize();
+        /* The shape language, from Jasper's reference (2026-08-17):
+         * - a seat swells back, out and DOWN -- never up. The raw radial
+         *   direction gave upper verts an upward component and a point
+         *   protruded at the top of the seat; clamped away.
+         * - the two cheeks CROWD the anchored cleft strip: verts near the
+         *   midline gain an inward push, so the forms converge and a
+         *   natural centerline appears instead of two separate bulges. */
+        dir.y = Math.min(dir.y, 0.12);
+        /* The crowd toward the midline lives MID-CHEEK only, and gently:
+         * at 0.45 strength reaching the hem it crushed the shorts' sparse
+         * lower triangles into shreds (measured from the true rear at
+         * 0.05). The centerline the reference shows is a mid-height
+         * feature; the hem moves purely radially. */
+        const inner = (1 - smoothstep(GLUTE_REGION.xFull, 0.12, Math.abs(p.x)))
+          * (1 - smoothstep(0.10, 0.15, -p.y));
+        dir.x += -Math.sign(p.x) * 0.25 * inner;
         dir.normalize().applyMatrix3(fromHipsRot).normalize();
         dirs[off] = dir.x; dirs[off + 1] = dir.y; dirs[off + 2] = dir.z;
       }

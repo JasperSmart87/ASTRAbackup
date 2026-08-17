@@ -182,7 +182,7 @@ export function setGluteVolume(vrm, volume) {
  * default looks like from the angle he actually watches her. This is the
  * fuller end of what the mesh carries cleanly (measured: no tearing, hem
  * intact, felt-touch unchanged); dialling DOWN is the easy direction. */
-export const SEAT_DEPTH_DEFAULT = 0.075;
+export const SEAT_DEPTH_DEFAULT = 0.055;
 const _sculptCache = new WeakMap();
 /* How much further the cloth rides than the skin it covers. It was 1.35
  * when the garment had 598 triangles and its flat interpolation was
@@ -193,8 +193,8 @@ let CLOTH_LIFT = 1.08;
 let DOME_POWER = 3.2;
 /* the dome's angular half-widths: wider across her than up her, so the two
  * forms spread into one mass instead of standing as two spheres */
-let DOME_SIGMA_UP = 0.62;
-let DOME_SIGMA_SIDE = 1.15;
+let DOME_SIGMA_UP = 0.80;
+let DOME_SIGMA_SIDE = 1.05;
 export function setDomeShape(up, side) {
   if (up != null) DOME_SIGMA_UP = Math.max(0.2, Math.min(1.6, Number(up) || 0.62));
   if (side != null) DOME_SIGMA_SIDE = Math.max(0.2, Math.min(1.8, Number(side) || 0.95));
@@ -209,7 +209,7 @@ export function setThighTail(x) {
   return THIGH_TAIL;
 }
 /* how deeply the small of her back hollows above the seat, in field units */
-let LUMBAR_DEPTH = 0.35;
+let LUMBAR_DEPTH = 0.80;
 export function setLumbar(x) {
   LUMBAR_DEPTH = Math.max(0, Math.min(1, Number(x) || 0));
   return LUMBAR_DEPTH;
@@ -599,7 +599,16 @@ export function sculptSeat(vrm, depthMeters) {
           ux * fr.side.x + uy * fr.side.y + uz * fr.side.z)));
         const su = DOME_SIGMA_UP * (3.2 / DOME_POWER);
         const ss = DOME_SIGMA_SIDE * (3.2 / DOME_POWER);
-        const bell = Math.exp(-((au * au) / (su * su) + (as * as) / (ss * ss)));
+        /* SHE IS ONLY SCULPTED BEHIND. The old field had a back-facing
+         * gate; when the stack became a single bell I dropped it, and
+         * widening the bell then wrapped the field around her hips to the
+         * FRONT, where it displaced cloth that should never move and tore
+         * the shorts open (Jasper, 2026-08-17). Rays must point posteriorly
+         * to carry any volume at all. */
+        const backFacing = smoothstep(0.08, 0.40, -uz);
+        if (backFacing <= 1e-3) continue;
+        const bell = backFacing
+          * Math.exp(-((au * au) / (su * su) + (as * as) / (ss * ss)));
         const teardrop = 1 + GLUTE_REGION.bottomGain
           * smoothstep(0.05, 0.55, -uy);
         /* The underside is a FOLD, not a cut. A narrow hem guard ended the
@@ -621,8 +630,16 @@ export function sculptSeat(vrm, depthMeters) {
         const thighPart = THIGH_TAIL * belowFold
           * (1 - smoothstep(0.88, 1.0, -uy));
         const f = bell * teardrop * (seatPart + thighPart);
-        const lumbar = -LUMBAR_DEPTH * Math.pow(Math.max(0, cosA), 1.6)
-          * smoothstep(0.02, 0.42, uy);
+        /* THE SMALL OF HER BACK. The old lumbar rode on the seat's own
+         * bell, and the seat's anchor sits ABOVE the seat -- so almost no
+         * ray pointed up into the lumbar at all and her back stayed
+         * straight (Jasper, 2026-08-17: "the small of back is straight").
+         * It is its own field now: rays that point up-and-back, pulled IN
+         * toward her spine, which is what carves the curve above the
+         * seat instead of merely failing to add to it. */
+        const upBack = Math.max(0, uy) * Math.max(0, -uz);
+        const lumbar = -LUMBAR_DEPTH * smoothstep(0.05, 0.45, upBack)
+          * (1 - smoothstep(0.55, 0.95, Math.abs(as)));
         if (Math.abs(f) <= 2e-3 && Math.abs(lumbar) <= 2e-3) continue;
         const fTotal = f + lumbar;
         const tuck = TUCK_STRENGTH * smoothstep(0.18, 0.80, -uy);

@@ -33,6 +33,7 @@ import {
 } from "/static/js/astra_cursor_attention.mjs";
 import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs";
 import { auditSkeleton } from "/static/js/astra_skeleton_census.mjs";
+import { setStanceTilt } from "/static/js/astra_vrm_driver.mjs";
 import { setGluteVolume, sculptSeat, setDomePower, setClothLift, setTuck, setThighTail, setLumbar, setDomeShape } from "/static/js/astra_glutes.mjs";
 let _lastSeatDepth = 0.05;
 import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
@@ -2670,6 +2671,8 @@ async function mountVessel(canvas, hud) {
     /* Every joint limit, live, in degrees: v.joints(). Tune one by eye:
      * v.jointLimit("leftLeg", "x", minDeg, maxDeg). */
     joints: () => vrmDriver && vrmDriver.jointReport(),
+    /* her stance: anterior pelvic tilt in radians, v.stance(0.14) */
+    stance: (x) => setStanceTilt(x == null ? 0.13 : x),
     /* All 206-213 human bones mapped onto her rig, machine-audited:
      * v.skeleton().gaps must be empty. */
     skeleton: () => auditSkeleton(vrmDriver),

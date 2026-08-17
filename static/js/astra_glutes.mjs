@@ -488,6 +488,7 @@ export function sculptSeat(vrm, depthMeters) {
        * what real cloth does over a full seat. */
       const clothMask = new Uint8Array(pos.count);
       const skipMask = new Uint8Array(pos.count);
+      let seatIsClothed = false;
       for (const g of (shared.get(pos) || [])) {
         const gm = meshes.find((m) => m.geometry === g);
         const mats = gm && (Array.isArray(gm.material) ? gm.material : [gm.material]);
@@ -497,7 +498,7 @@ export function sculptSeat(vrm, depthMeters) {
         for (let i = 0; i < g.index.count; i++) {
           const vi = g.index.getX(i);
           if (isHanging) skipMask[vi] = 1;        // her top hangs; it stays
-          else if (isCloth) clothMask[vi] = 1;
+          else if (isCloth) { clothMask[vi] = 1; seatIsClothed = true; }
         }
       }
       /* ---- the anchor: one per cheek, ABOVE and IN FRONT of the seat ----
@@ -650,10 +651,20 @@ export function sculptSeat(vrm, depthMeters) {
          * past the fold, and a small negative lobe above the seat pulls
          * the small of her back in. Both are functions of the ray alone,
          * so the layering law is untouched. */
-        const belowFold = smoothstep(0.55, 0.92, -uy);
+        /* Where the volume stops going down. Under a GARMENT it must stop
+         * early, or the field lifts the hem off her legs. On a BARE body
+         * there is no hem to protect, and stopping early is what leaves the
+         * base mesh's hard shelf under the buttock untouched -- measured on
+         * the unclothed model, 2026-08-17: the sculpt piled mass above the
+         * step and never softened it. So the cutoff moves with what she is
+         * actually wearing. */
+        const foldA = seatIsClothed ? 0.55 : 0.72;
+        const foldB = seatIsClothed ? 0.92 : 1.10;
+        const tailEnd = seatIsClothed ? [0.88, 1.0] : [1.05, 1.25];
+        const belowFold = smoothstep(foldA, foldB, -uy);
         const seatPart = 1 - belowFold;
         const thighPart = THIGH_TAIL * belowFold
-          * (1 - smoothstep(0.88, 1.0, -uy));
+          * (1 - smoothstep(tailEnd[0], tailEnd[1], -uy));
         const f = bell * teardrop * (seatPart + thighPart);
         /* THE SMALL OF HER BACK. The old lumbar rode on the seat's own
          * bell, and the seat's anchor sits ABOVE the seat -- so almost no
@@ -845,17 +856,33 @@ export function installGluteBones(vrm) {
       }
     }
   }
+  /* ANY INERT LEAF WILL DO.
+   *
+   * The donors were hard-coded to the sleeve tips of one outfit, so the
+   * day Jasper loaded a model with no clothes the seat silently did not
+   * install at all -- no glute bones, no felt seat (measured 2026-08-17).
+   * The requirement was never "a sleeve": it is a bone that carries no
+   * flesh and ends its chain, so borrowing it moves nothing. Those are
+   * searched for by PROPERTY now, with the old sleeve names merely tried
+   * first. Bust bones are excluded by name because they are the one
+   * secondary chain this body genuinely uses. */
+  const takenDonors = new Set();
   const donorFor = (side) => {
-    const names = ["J_Sec_" + side + "_LowerSleeve_end_01",
-                   "J_Sec_" + side + "_TipSleeve_end_01"];
-    for (const nm of names) {
+    const preferred = ["J_Sec_" + side + "_LowerSleeve_end_01",
+                       "J_Sec_" + side + "_TipSleeve_end_01"];
+    const usable = (b, idx) => idx >= 0 && !takenDonors.has(idx)
+      && !(carried.get(idx) > 0)                      // carries no flesh
+      && !b.children.some((c) => c.isBone)            // ends its chain
+      && !/Bust/i.test(b.name);
+    for (const nm of preferred) {
       const b = vrm.scene.getObjectByName(nm);
       if (!b) continue;
       const idx = skel.bones.indexOf(b);
-      if (idx < 0) continue;
-      if (carried.get(idx) > 0) continue;                  // carries flesh
-      if (b.children.some((c) => c.isBone)) continue;      // not a leaf
-      return { bone: b, index: idx };
+      if (usable(b, idx)) { takenDonors.add(idx); return { bone: b, index: idx }; }
+    }
+    for (let idx = 0; idx < skel.bones.length; idx++) {
+      const b = skel.bones[idx];
+      if (b && usable(b, idx)) { takenDonors.add(idx); return { bone: b, index: idx }; }
     }
     return null;
   };

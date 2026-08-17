@@ -68,6 +68,18 @@ const MIX_FADE_BONES = [
 import { setReachObserver, aimHandToCharOffset } from "/static/js/astra_arm_kinematics.mjs";
 import { MixamoLocoLayer } from "/static/js/astra_mixamo_loco.mjs";
 import { applyFootIK, createFootPlant, stanceWeights, twoBoneIK } from "/static/js/astra_ik.mjs";
+
+/* scratch for the ball-joint limit decomposition -- per-frame, never kept */
+const _blQ = new THREE.Quaternion();
+const _wrapPi = (a) => {
+  a = a % (2 * Math.PI);
+  if (a > Math.PI) a -= 2 * Math.PI;
+  else if (a < -Math.PI) a += 2 * Math.PI;
+  return a;
+};
+const _blTwist = new THREE.Quaternion();
+const _blSwing = new THREE.Quaternion();
+const _blAxis = new THREE.Vector3();
 import { GAIT, cycleFraction, stanceProgress } from "/static/js/astra_rig.mjs";
 import { RestlessSleep } from "/static/js/astra_sleep.mjs";
 import { createL2State, stepL2, applyL2Body, applyL2Head } from "/static/js/astra_anim_l2.mjs";
@@ -800,6 +812,11 @@ export class VrmDriver {
     // Floor safety only — no angular slew limiter (it permanently folded
     // every held pose; see comment above SLEW note).
     this._wristGuard();
+    /* Joint range limits run AFTER every rotation writer -- including the
+     * wrist guard's IK, which rewrites shoulders and elbows and previously
+     * ran unclamped -- and BEFORE the floor guards, which must keep the
+     * last word (the ordering law this file has already paid for twice). */
+    this._applyJointLimits();
     this._floorGuard(this.bodyMode === "walk" ? Math.max(0.01, this.rig.ankleRestY || 0.04) : 0.02);
     // `clamped`, not raw dt: this is the only per-frame consumer in update()
     // that was handed the unclamped value, and it uses it as a smoothing rate
@@ -2018,7 +2035,6 @@ export class VrmDriver {
   _finalize(dt, walk) {
     this._applyReach(dt, walk);
     this._applyLean(dt);
-    this._applyJointLimits();
     this._stepVestibular(dt);
     const yawRate = this._lastYawRate || 0;
     try { pulseSpringsFromGait(this.vrm, this.gait.impact, walk, yawRate); }
@@ -2119,6 +2135,40 @@ export class VrmDriver {
     rightToe: { x: [-0.75, 0.85], y: [-0.20, 0.20], z: [-0.20, 0.20] },
   };
 
+  /* BALL JOINTS get min/max on all three rotational DoF the wrap-proof way:
+   * swing/twist. Euler min/max is meaningless on an arm (the representation
+   * wraps, measured), so the bone's rotation is decomposed into TWIST about
+   * its own long axis (roll, a signed [min,max]) and SWING away from bind
+   * (pitch/yaw, a cone with a separate maximum per direction quadrant).
+   * Numbers are the measured envelope of every good state -- all 27 poses,
+   * walking with pivots, four reaches -- plus ~15 deg margin (sweep
+   * 2026-08-17, swing quadrants keyed by the sign of the local y/z swing
+   * components). Hands are NOT here: their twist measured wrap-ambiguous
+   * (lives near +-180), and the wrist euler rows already bound their fold.
+   */
+  static BALL_LIMITS = {
+    /* Shoulders (glenohumeral): TWIST (roll) as a signed range, SWING
+     * (pitch/yaw) as a cone with one maximum per direction quadrant.
+     *
+     * Three lessons are baked into these numbers, each paid for with a
+     * failed verification run:
+     *  1. the envelope must be measured by THE SAME decomposition that
+     *     judges it (a sign-convention mismatch fired 322 clamps on good
+     *     states);
+     *  2. the envelope must include TRANSITIONS -- pose blends legitimately
+     *     swing the arms through arcs no settled pose uses (the settled
+     *     table fired 316 times purely mid-blend);
+     *  3. forearms are NOT here at all: their transition arcs sweep close
+     *     to the whole sphere (twist to the wrap, swing to 168 deg), so a
+     *     swing/twist bound tight enough to mean anything fights her own
+     *     motion. Elbows stay protected by their euler hinge rows above.
+     * Transition-inclusive envelope + ~12 deg margin, sweep 2026-08-17. */
+    leftArm:  { axis: [1, 0, 0], twist: [-2.76, 0.89],
+                quad: { nn: 2.13, np: 2.79, pn: 1.54, pp: 2.15 } },
+    rightArm: { axis: [-1, 0, 0], twist: [-1.29, 3.05],
+                quad: { nn: 2.16, np: 1.57, pn: 3.05, pp: 2.18 } },
+  };
+
   _applyJointLimits() {
     const bones = this.rig && this.rig.bones;
     if (!bones) return;
@@ -2151,6 +2201,105 @@ export class VrmDriver {
       }
       if (hit) b.updateMatrix();
     }
+    this._applyBallLimits();
+  }
+
+  _applyBallLimits() {
+    const bones = this.rig && this.rig.bones;
+    if (!bones) return;
+    const BL = this.constructor.BALL_LIMITS;
+    for (const name of Object.keys(BL)) {
+      const b = bones[name];
+      if (!b) continue;
+      const L = BL[name];
+      const q = _blQ.copy(b.quaternion);
+      if (q.w < 0) { q.x = -q.x; q.y = -q.y; q.z = -q.z; q.w = -q.w; }
+      _blAxis.set(L.axis[0], L.axis[1], L.axis[2]);
+      const d = q.x * _blAxis.x + q.y * _blAxis.y + q.z * _blAxis.z;
+      _blTwist.set(_blAxis.x * d, _blAxis.y * d, _blAxis.z * d, q.w);
+      const tlen = Math.sqrt(_blTwist.x * _blTwist.x + _blTwist.y * _blTwist.y
+        + _blTwist.z * _blTwist.z + _blTwist.w * _blTwist.w);
+      if (tlen < 1e-6) { _blTwist.set(0, 0, 0, 1); }
+      else {
+        _blTwist.x /= tlen; _blTwist.y /= tlen;
+        _blTwist.z /= tlen; _blTwist.w /= tlen;
+      }
+      let tw = 2 * Math.atan2(d, q.w);
+      if (tw > Math.PI) tw -= 2 * Math.PI;
+      else if (tw < -Math.PI) tw += 2 * Math.PI;
+      _blSwing.copy(_blTwist).invert().premultiply(q);
+      const sa = 2 * Math.acos(Math.min(1, Math.abs(_blSwing.w)));
+      const key = (_blSwing.y >= 0 ? "p" : "n") + (_blSwing.z >= 0 ? "p" : "n");
+      const saMax = L.quad[key];
+      /* Twist lives on a CIRCLE (review 2026-08-17): rightArm's ceiling
+       * sits 0.09 rad from the pi seam, so a hair past it reads as a large
+       * NEGATIVE angle and a linear clamp lands at the far bound -- a
+       * 14 deg violation amplified into a 97 deg snap. Out-of-range twist
+       * clamps to whichever bound is nearer measured around the circle. */
+      let twC = tw;
+      if (tw < L.twist[0] || tw > L.twist[1]) {
+        const dLo = Math.abs(_wrapPi(tw - L.twist[0]));
+        const dHi = Math.abs(_wrapPi(tw - L.twist[1]));
+        twC = dLo < dHi ? L.twist[0] : L.twist[1];
+      }
+      const saC = Math.min(saMax, sa);
+      if (Math.abs(twC - tw) < 1e-4 && Math.abs(saC - sa) < 1e-4) continue;
+      /* Rebuild q = swing * twist with the clamped angles, same axes. */
+      const sx = _blSwing.x, sy = _blSwing.y, sz = _blSwing.z;
+      const sn = Math.sqrt(sx * sx + sy * sy + sz * sz);
+      if (sn < 1e-6 || saC < 1e-6) { _blSwing.set(0, 0, 0, 1); }
+      else {
+        const sh = Math.sin(saC / 2) / sn;
+        _blSwing.set(sx * sh, sy * sh, sz * sh, Math.cos(saC / 2));
+      }
+      const th = twC / 2;
+      _blTwist.set(_blAxis.x * Math.sin(th), _blAxis.y * Math.sin(th),
+                   _blAxis.z * Math.sin(th), Math.cos(th));
+      b.quaternion.copy(_blSwing).multiply(_blTwist);
+      b.updateMatrix();
+      this._jlBallHits = (this._jlBallHits || 0) + 1;
+    }
+  }
+
+  /** Every limited joint, live, in degrees: current value, min, max --
+   * pitch/roll/yaw as the euler rows, twist range + swing cone for the
+   * ball joints. Read in the console as v.joints(). */
+  jointReport() {
+    const R = 57.2958;
+    const out = { euler: {}, ball: {}, ballClampsSoFar: this._jlBallHits || 0 };
+    const bones = this.rig && this.rig.bones;
+    if (!bones) return out;
+    for (const [name, lim] of Object.entries(this.constructor.JOINT_LIMITS)) {
+      const b = bones[name];
+      if (!b) continue;
+      const row = {};
+      for (const ax of ["x", "y", "z"]) {
+        const r = lim[ax];
+        row[ax] = r
+          ? { now: Math.round(b.rotation[ax] * R),
+              min: Math.round(r[0] * R), max: Math.round(r[1] * R) }
+          : "free";
+      }
+      out.euler[name] = row;
+    }
+    for (const [name, L] of Object.entries(this.constructor.BALL_LIMITS)) {
+      out.ball[name] = {
+        twistMinMaxDeg: [Math.round(L.twist[0] * R), Math.round(L.twist[1] * R)],
+        swingConeDeg: Object.fromEntries(Object.entries(L.quad)
+          .map(([k, v]) => [k, Math.round(v * R)])),
+      };
+    }
+    return out;
+  }
+
+  /** Live limit tuning by eye: v.jointLimit("leftLeg", "x", minDeg, maxDeg). */
+  setJointLimit(bone, axis, minDeg, maxDeg) {
+    const lim = this.constructor.JOINT_LIMITS[bone];
+    if (!lim || !["x", "y", "z"].includes(axis)) return "unknown bone or axis";
+    const keep = lim[axis] && lim[axis][2];
+    lim[axis] = [minDeg / 57.2958, maxDeg / 57.2958];
+    if (keep) lim[axis].push(keep);
+    return this.jointReport().euler[bone];
   }
 
   /**

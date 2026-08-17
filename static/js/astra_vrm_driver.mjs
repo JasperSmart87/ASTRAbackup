@@ -70,6 +70,49 @@ import { MixamoLocoLayer } from "/static/js/astra_mixamo_loco.mjs";
 import { applyFootIK, createFootPlant, stanceWeights, twoBoneIK } from "/static/js/astra_ik.mjs";
 
 /* scratch for the ball-joint limit decomposition -- per-frame, never kept */
+const _sepA = new THREE.Vector3();
+const _sepB = new THREE.Vector3();
+const _sepDir = new THREE.Vector3();
+const _sepArm = new THREE.Vector3();
+const _sepAxis = new THREE.Vector3();
+const _sepQ = new THREE.Quaternion();
+const _SEP_IDENT = new THREE.Quaternion();
+const _SEP_AXV = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+const _sepP0 = new THREE.Vector3();
+const _sepP1 = new THREE.Vector3();
+const _sepP2 = new THREE.Vector3();
+const _sepP3 = new THREE.Vector3();
+/** A region's capsule from its bone's CURRENT matrix -- the soft-tissue
+ * module's own capsules are captured before this solver's corrections are
+ * applied, so measuring from them can never see a correction land. */
+function sepCapsule(r, outP0, outP1) {
+  r.bone.updateWorldMatrix(true, false);
+  const ax = _SEP_AXV[r.axis] || _SEP_AXV.y;
+  outP0.set(ax[0] * r.a0, ax[1] * r.a0, ax[2] * r.a0)
+    .applyMatrix4(r.bone.matrixWorld);
+  outP1.set(ax[0] * r.a1, ax[1] * r.a1, ax[2] * r.a1)
+    .applyMatrix4(r.bone.matrixWorld);
+}
+/** Closest points between two segments (a0-a1, b0-b1); writes into outA/outB. */
+function closestSegSeg(a0, a1, b0, b1, outA, outB) {
+  const dax = a1.x - a0.x, day = a1.y - a0.y, daz = a1.z - a0.z;
+  const dbx = b1.x - b0.x, dby = b1.y - b0.y, dbz = b1.z - b0.z;
+  const rx = a0.x - b0.x, ry = a0.y - b0.y, rz = a0.z - b0.z;
+  const A = dax * dax + day * day + daz * daz;
+  const B = dax * dbx + day * dby + daz * dbz;
+  const C = dbx * dbx + dby * dby + dbz * dbz;
+  const D = dax * rx + day * ry + daz * rz;
+  const E = dbx * rx + dby * ry + dbz * rz;
+  const den = A * C - B * B;
+  let t = den > 1e-9 ? (B * E - C * D) / den : 0;
+  t = Math.max(0, Math.min(1, t));
+  let u = C > 1e-9 ? (B * t + E) / C : 0;
+  u = Math.max(0, Math.min(1, u));
+  t = A > 1e-9 ? Math.max(0, Math.min(1, (B * u - D) / A)) : 0;
+  outA.set(a0.x + dax * t, a0.y + day * t, a0.z + daz * t);
+  outB.set(b0.x + dbx * u, b0.y + dby * u, b0.z + dbz * u);
+}
+
 const _blQ = new THREE.Quaternion();
 const _wrapPi = (a) => {
   a = a % (2 * Math.PI);
@@ -812,10 +855,10 @@ export class VrmDriver {
     // Floor safety only — no angular slew limiter (it permanently folded
     // every held pose; see comment above SLEW note).
     this._wristGuard();
-    /* Joint range limits run AFTER every rotation writer -- including the
-     * wrist guard's IK, which rewrites shoulders and elbows and previously
-     * ran unclamped -- and BEFORE the floor guards, which must keep the
-     * last word (the ordering law this file has already paid for twice). */
+    /* Separation first (skin may not pass through skin), then anatomy
+     * (joint limits get the last word over the separation's corrections),
+     * then the floor guards last of all -- the ordering law. */
+    this._applySeparation(clamped);
     this._applyJointLimits();
     this._floorGuard(this.bodyMode === "walk" ? Math.max(0.01, this.rig.ankleRestY || 0.04) : 0.02);
     // `clamped`, not raw dt: this is the only per-frame consumer in update()
@@ -2268,6 +2311,139 @@ export class VrmDriver {
     }
     this._applyBallLimits();
     this._applyFingerLimits();
+  }
+
+  /* SKIN NEVER PASSES THROUGH SKIN (Jasper, 2026-08-17: "they never touch
+   * -- in real life there is the smallest gap between the two surfaces at
+   * all times; that is why we use pressure and deformation for touch").
+   *
+   * The rule, in his physics: two surfaces may press flesh-deep into each
+   * other -- that is what the deformation and felt-touch systems render and
+   * report -- but NEVER deeper. Enforcement starts where the combined
+   * compression would exceed what flesh can give (compressCap of the summed
+   * radii beyond the calibrated bind-pose overlap), and resolves by easing
+   * the more mobile limb's root joint away in small per-frame steps -- the
+   * two-writer law: nothing snaps, corrections converge over frames and
+   * anatomy (_applyJointLimits, which runs after) keeps the last word.
+   *
+   * Pairs are MEASURED, not assumed: the fold pairs (thigh-into-seat when
+   * she sits, calf-under-thigh when she kneels) legitimately co-locate
+   * their capsules because flesh folds, and enforcing separation there
+   * would lift her out of her own sit -- they stay exempt, still felt
+   * through deformation. The enforced set is the family the eye catches
+   * clipping: arms through each other, arms through the chest, hands and
+   * forearms through the thighs, thigh through thigh.
+   */
+  static SEPARATION = {
+    gap: 0.004,
+    compressCap: 0.55,
+    maxStepRad: 0.035,
+    /* entries marked g:1 stand down in GROUND poses: a lying body drapes
+     * its forearm onto its own thigh and a sitting one folds leg to leg --
+     * legitimate flesh-press the fold exemption already covers, and a
+     * correction there fights the floor guard over the same limb. */
+    pairs: [
+      ["uparm-L", "uparm-R"], ["loarm-L", "loarm-R"],
+      ["uparm-L", "loarm-R"], ["uparm-R", "loarm-L"],
+      ["bust-L", "uparm-L"], ["bust-L", "uparm-R"],
+      ["bust-L", "loarm-L"], ["bust-L", "loarm-R"],
+      ["bust-R", "uparm-L"], ["bust-R", "uparm-R"],
+      ["bust-R", "loarm-L"], ["bust-R", "loarm-R"],
+      ["upleg-L", "upleg-R", 1], ["loleg-L", "loleg-R", 1],
+      ["loarm-L", "upleg-L", 1], ["loarm-L", "upleg-R", 1],
+      ["loarm-R", "upleg-L", 1], ["loarm-R", "upleg-R", 1],
+    ],
+    /* which joint steers each capsule out of a collision; bust has none --
+     * the chest anchors, the limb yields. */
+    ctrl: {
+      "uparm-L": "leftArm", "uparm-R": "rightArm",
+      "loarm-L": "leftArm", "loarm-R": "rightArm",
+      "upleg-L": "leftUpLeg", "upleg-R": "rightUpLeg",
+      "loleg-L": "leftUpLeg", "loleg-R": "rightUpLeg",
+    },
+  };
+
+  _applySeparation(dt) {
+    const st = (typeof window !== "undefined") && window.__astraSoftTissue;
+    if (!st || !st.regions || !st.restPen) return;
+    const S = this.constructor.SEPARATION;
+    if (!this._sepRegions || this._sepRegions._n !== st.regions.length) {
+      this._sepRegions = { _n: st.regions.length };
+      for (const r of st.regions) this._sepRegions[r.key] = r;
+    }
+    /* Pose writers are ABSOLUTE: they re-assert the crossing pose every
+     * frame, so a per-frame nudge can never win (measured: 47 mm of excess
+     * survived 2830 nudges). The correction is therefore a PERSISTENT
+     * offset per joint -- the reach post-pass pattern -- applied on top of
+     * whatever the pose wrote this frame, grown while skin exceeds
+     * flesh-depth, decayed to nothing when clear so the pose reclaims its
+     * exact authored shape. */
+    if (!this._sepCorr) this._sepCorr = {};
+    const grow = S.maxStepRad * Math.min(2, dt * 60);
+    const decay = Math.min(1, dt * 3);
+    // 1: apply the standing corrections after this frame's pose writes
+    for (const [name, corr] of Object.entries(this._sepCorr)) {
+      const joint = this.rig.bones[name];
+      if (!joint || corr.w > 0.99999) continue;
+      joint.quaternion.premultiply(corr).normalize();
+      joint.updateMatrix();
+      joint.updateWorldMatrix(false, true);
+    }
+    // 2: measure what remains and grow / decay each joint's correction
+    const wanted = {};
+    const poseId = this.gait && this.gait.poseId;
+    const grounded = poseId === "sit" || poseId === "kneel"
+      || poseId === "lay" || poseId === "sleep";
+    for (const [ka, kb, gExempt] of S.pairs) {
+      if (grounded && gExempt) continue;
+      const a = this._sepRegions[ka], b = this._sepRegions[kb];
+      if (!a || !b || !a.p0 || !b.p0) continue;
+      sepCapsule(a, _sepP0, _sepP1);
+      sepCapsule(b, _sepP2, _sepP3);
+      closestSegSeg(_sepP0, _sepP1, _sepP2, _sepP3, _sepA, _sepB);
+      const d = _sepA.distanceTo(_sepB);
+      const rest = st.restPen.get(ka + "|" + kb)
+        || st.restPen.get(kb + "|" + ka) || 0;
+      const sumR = a.radius + b.radius;
+      const minD = sumR - rest - S.compressCap * sumR + S.gap;
+      const excess = minD - d;
+      if (excess <= 0.001) continue;
+      _sepDir.copy(_sepB).sub(_sepA);
+      if (_sepDir.lengthSq() < 1e-10) continue;
+      _sepDir.normalize();
+      for (const [region, sign, contact] of [[a, -1, _sepA], [b, 1, _sepB]]) {
+        const jointName = S.ctrl[region.key];
+        if (!jointName) continue;
+        const joint = this.rig.bones[jointName];
+        if (!joint) continue;
+        joint.getWorldPosition(_sepArm);
+        _sepArm.subVectors(contact, _sepArm);
+        const lever = _sepArm.length();
+        if (lever < 0.05) continue;
+        const angle = Math.min(grow, (excess * 0.5) / lever);
+        _sepAxis.crossVectors(_sepArm, _sepDir);
+        if (_sepAxis.lengthSq() < 1e-10) continue;
+        _sepAxis.normalize();
+        const parent = joint.parent;
+        if (parent) {
+          parent.updateWorldMatrix(true, false);
+          _sepQ.setFromRotationMatrix(parent.matrixWorld).invert();
+          _sepAxis.applyQuaternion(_sepQ);
+        }
+        _sepQ.setFromAxisAngle(_sepAxis, angle * sign);
+        let corr = this._sepCorr[jointName];
+        if (!corr) corr = this._sepCorr[jointName] = new THREE.Quaternion();
+        corr.premultiply(_sepQ);
+        /* runaway guard: a correction may never exceed ~0.6 rad */
+        if (corr.w < 0.955) corr.slerp(_SEP_IDENT, 0.05);
+        wanted[jointName] = true;
+        this._sepHits = (this._sepHits || 0) + 1;
+      }
+    }
+    // 3: corrections for joints with no remaining contact fade home
+    for (const [name, corr] of Object.entries(this._sepCorr)) {
+      if (!wanted[name]) corr.slerp(_SEP_IDENT, decay);
+    }
   }
 
   _applyFingerLimits() {

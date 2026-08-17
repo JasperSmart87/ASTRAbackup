@@ -32,6 +32,7 @@ import {
   zoneToTarget,
 } from "/static/js/astra_cursor_attention.mjs";
 import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs";
+import { auditSkeleton } from "/static/js/astra_skeleton_census.mjs";
 import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
 import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
 import { createImpulses, stepImpulses, wanting, describeUrge }
@@ -2637,6 +2638,9 @@ async function mountVessel(canvas, hud) {
     /* Every joint limit, live, in degrees: v.joints(). Tune one by eye:
      * v.jointLimit("leftLeg", "x", minDeg, maxDeg). */
     joints: () => vrmDriver && vrmDriver.jointReport(),
+    /* All 206-213 human bones mapped onto her rig, machine-audited:
+     * v.skeleton().gaps must be empty. */
+    skeleton: () => auditSkeleton(vrmDriver),
     jointLimit: (b, a, lo, hi) => vrmDriver && vrmDriver.setJointLimit(b, a, lo, hi),
     /** Which zone a world point lands on — for tests and tooling. */
     zoneAt: (p) => (vrmDriver ? zoneFromPoint(vrmDriver.bones, p, new THREE.Vector3()) : null),

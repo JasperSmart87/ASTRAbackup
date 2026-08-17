@@ -86,13 +86,22 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
                     _pending_events.append(str(_e))
             for _a in (arrived or []):
                 if isinstance(_a, dict) and _a.get("kind"):
-                    _pending_arrived.append({
+                    _row = {
                         "kind": str(_a.get("kind")),
                         "at": _a.get("wall_at"),
                         "intensity": _a.get("intensity"),
                         "tag": (str(_a.get("tag"))[:24]
                                 if _a.get("tag") else None),
-                    })
+                    }
+                    # The prediction half of a touch survives into the
+                    # durable record: a foreseen press is stored at its
+                    # attenuated (felt) intensity, and without these fields
+                    # it would be indistinguishable from a genuinely light
+                    # unforeseen one.
+                    for _kf in ("by", "expected", "surprise"):
+                        if _a.get(_kf) is not None:
+                            _row[_kf] = _a.get(_kf)
+                    _pending_arrived.append(_row)
             for _k, _v in (counts or {}).items():
                 try:
                     _pending_counts[str(_k)] = (

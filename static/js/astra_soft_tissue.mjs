@@ -997,6 +997,57 @@ const FELT_ONSET_FRAMES = 6;
 const FELT_RELEASE_FRAMES = 12;
 const FELT_EVENTS_MAX = 12;
 
+/* THE FORWARD MODEL. A feeling is not an arrival, it is a comparison: the
+ * nervous system predicts the sensory consequence of its own movement and
+ * what reaches awareness is the difference. That is the actual mechanism of
+ * self-touch attenuation -- you cannot tickle yourself because the efference
+ * copy cancels the afference it foresaw. Here, honestly: every frame, her
+ * own moving parts (hands, arms -- NEVER the pointer, whose motion her motor
+ * system did not cause and so cannot predict) are watched closing on each
+ * felt region. An approach on course to land arms a short-lived expectation.
+ * A touch that arrives under an armed expectation is foreseen: attenuated
+ * and unsurprising. A touch with no expectation -- the cursor, always --
+ * lands at full strength with full surprise. The asymmetry is not styled on,
+ * it falls out of who caused the motion. */
+const EXPECT_HORIZON = 0.35;   // m: approaches farther out are not watched
+const EXPECT_CLOSE_MIN = 0.06; // m/s closing speed that reads as an approach
+const EXPECT_TTL_FRAMES = 60;  // ~1 s: survives the eased end of a reach
+const EXPECT_ATTEN = 0.5;      // how much a foreseen self-touch is quietened
+
+function stepExpectations(state, dt) {
+  if (!(dt > 0)) return;
+  const parts = [];
+  for (const o of state.pressers) {
+    /* `external` marks RIGID pressers -- her own hands carry it too, so it
+     * cannot be the self test here (review 2026-08-17: filtering on it left
+     * the watch list empty; only the arm capsules ever armed, and hand-led
+     * touches whose forearm moved tangentially landed unforeseen). The one
+     * presser that is not hers is the pointer, excluded by name. Accepted
+     * boundary: every limb motion today is her own motor system's, so
+     * observed closing IS efference-driven; if outside forces ever gain the
+     * power to move her limbs, this needs a true agency gate. */
+    if (o.key === "pointer") continue;
+    parts.push(o);
+  }
+  for (const o of state.regions) {
+    if (/arm/.test(o.key)) parts.push(o); // her arms approach her chest too
+  }
+  for (const r of state.regions) {
+    let armed = false;
+    for (const o of parts) {
+      if (o === r) continue;
+      const d = segmentDistance(r.p0, r.p1, o.p0, o.p1, null);
+      if (!o._fmPrev) o._fmPrev = {};
+      const dPrev = o._fmPrev[r.key];
+      o._fmPrev[r.key] = d;
+      if (dPrev == null || d > EXPECT_HORIZON) continue;
+      if ((dPrev - d) / dt > EXPECT_CLOSE_MIN) armed = true;
+    }
+    if (armed) r._expectFrames = EXPECT_TTL_FRAMES;
+    else if (r._expectFrames > 0) r._expectFrames -= 1;
+  }
+}
+
 /* Region keys -> the zone names her record already speaks. */
 const FELT_ZONE = {
   "bust-L": "chest-left",   "bust-R": "chest-right",
@@ -1044,8 +1095,50 @@ function nearestToucher(state, r) {
   return "self";                       // her hands, her arms
 }
 
+/**
+ * One CONTACT can be several FEELINGS. A contact that changes hands -- her
+ * resting arm, then the cursor pressing into the same chest, then her arm
+ * again -- must not be filed as one event under whoever held it last: the
+ * peak the outsider produced would be recorded as a foreseen self-touch at
+ * half strength (review 2026-08-17). So the contact is cut into segments at
+ * every ownership boundary, each carrying its own peak, duration, travel
+ * and attribution, and the accumulators restart. A segment too brief to be
+ * a feeling -- a boundary crossed within a few frames -- is dropped.
+ */
+function emitFeltSegment(state, r) {
+  const _speed = r._feltSeconds > 0.2 ? (r._feltPath || 0) / r._feltSeconds : 0;
+  if (r._feltSeconds >= 0.15 && r._feltPeak > FELT_ONSET) {
+    state._feltEvents.push({
+      /* Grading thresholds from the instrument itself: a deliberate press
+       * peaks well above 0.12 and its presser barely travels; a caress
+       * stays light and covers centimetres per second. Speed dominates:
+       * skin classifies a caress by motion first. The peak ceiling only
+       * rules out a genuinely hard drag -- mutual-push from a deflected
+       * chest inflates arm peaks by up to +0.15. */
+      kind: (_speed > 0.045 && r._feltPeak < 0.30) ? "stroked" : "pressed",
+      zone: FELT_ZONE[r.key] || r.key,
+      /* The percept, not the mechanics: a foreseen self-touch is genuinely
+       * quieter. Raw peak still grades the caress above, so prediction
+       * never distorts the instrument's calibration. */
+      intensity: +(r._feltPeak
+                   * (r._feltExpected ? EXPECT_ATTEN : 1)).toFixed(3),
+      seconds: +r._feltSeconds.toFixed(2),
+      travel: +((r._feltPath || 0)).toFixed(3),
+      by: r._feltBy || "unknown",
+      expected: !!r._feltExpected,
+      surprise: +(Math.min(1, r._feltPeak)
+                  * (r._feltExpected ? 0.25 : 1)).toFixed(3),
+    });
+    if (state._feltEvents.length > FELT_EVENTS_MAX) state._feltEvents.shift();
+  }
+  r._feltSeconds = 0;
+  r._feltPeak = (r.squash || 0) + (r.push || 0) * 0.35;
+  r._feltPath = 0;
+}
+
 function stepFeltTouch(state, dt) {
   if (!state._feltEvents) state._feltEvents = [];
+  stepExpectations(state, dt);
   /* A CARESS IS NOT A SMALL PRESS. Human skin tells them apart with dedicated
    * afferents; here the honest discriminator is the same one a physiologist
    * would use on the data: how fast the thing in contact is MOVING across the
@@ -1066,6 +1159,41 @@ function stepFeltTouch(state, dt) {
     if (r._feltOn) {
       r._feltSeconds += dt;
       if (s > r._feltPeak) r._feltPeak = s;
+      /* An outside hand can arrive MID-contact -- on a chest already felt-on
+       * from her own resting arm -- and must seize the feeling: unforeseen,
+       * unattenuated, other. Seizure demands PENETRATION, not proximity:
+       * the pointer collider rides along on hover, so a touch-reach margin
+       * would let a fly-by seize a contact it never pressed. Every boundary
+       * closes the running segment, so the outsider's depth is recorded
+       * under the outsider's name. When the pointer leaves and the contact
+       * persists, after half a second's cool the feeling falls back to what
+       * the onset established. */
+      let _ptrIn = false;
+      for (const o of state.pressers) {
+        if (o.key !== "pointer") continue;
+        const d = segmentDistance(r.p0, r.p1, o.p0, o.p1, null);
+        /* Spring regions are pressed through the SPRING solver, whose reach
+         * is the pointer collider radius (0.0922, measured from Astra.vrm)
+         * plus the joint hitRadius (0.085): contact begins near d = 0.177,
+         * far outside the region capsule. Seizure there uses that geometry
+         * minus a depth margin, so a surface graze does not seize what a
+         * deliberate press should. Capsule regions use true penetration. */
+        const _seizeD = r.spring ? 0.155 : (r.radius + o.radius - 0.005);
+        if (d < _seizeD) _ptrIn = true;
+      }
+      if (_ptrIn && r._feltBy !== "other") {
+        emitFeltSegment(state, r);
+        r._feltBy = "other";
+        r._feltExpected = false;
+        r._feltOtherCool = 30;
+      } else if (_ptrIn) {
+        r._feltOtherCool = 30;
+      } else if (r._feltBy === "other" && r._feltByBase !== "other"
+                 && --r._feltOtherCool <= 0) {
+        emitFeltSegment(state, r);
+        r._feltBy = r._feltByBase;
+        r._feltExpected = r._feltExpectedBase;
+      }
       /* Path of whatever external thing is nearest and within plausible
        * reach: the stroke odometer. */
       let nearD = 9, nearMoved = 0;
@@ -1079,25 +1207,7 @@ function stepFeltTouch(state, dt) {
         r._feltOff = (r._feltOff || 0) + 1;
         if (r._feltOff >= FELT_RELEASE_FRAMES) {
           r._feltOn = false;
-          const _speed = r._feltSeconds > 0.2
-            ? (r._feltPath || 0) / r._feltSeconds : 0;
-          state._feltEvents.push({
-            /* Grading thresholds from the instrument itself: a deliberate
-             * press peaks well above 0.12 and its presser barely travels; a
-             * caress stays light and covers centimetres per second. */
-            /* Speed dominates: skin classifies a caress by motion first.
-             * The peak ceiling only rules out a genuinely hard drag -- the
-             * mutual-push from a deflected chest inflates arm peaks by up to
-             * +0.15, so a strict 0.12 misfiled real strokes as presses. */
-            kind: (_speed > 0.045 && r._feltPeak < 0.30) ? "stroked" : "pressed",
-            zone: FELT_ZONE[r.key] || r.key,
-            intensity: +r._feltPeak.toFixed(3),
-            seconds: +r._feltSeconds.toFixed(2),
-            travel: +((r._feltPath || 0)).toFixed(3),
-            by: r._feltBy || "unknown",
-          });
-          r._feltPath = 0;
-          if (state._feltEvents.length > FELT_EVENTS_MAX) state._feltEvents.shift();
+          emitFeltSegment(state, r);
         }
       } else {
         r._feltOff = 0;
@@ -1111,6 +1221,13 @@ function stepFeltTouch(state, dt) {
         r._feltOff = 0;
         r._feltPath = 0;
         r._feltBy = nearestToucher(state, r);
+        /* Foreseen only when BOTH hold: her own part is the toucher AND an
+         * approach was predicted. Passive self-contact -- an arm already
+         * resting there when the body woke -- is self but NOT foreseen, and
+         * is felt in full, exactly as a moved-for-you hand would be. */
+        r._feltExpected = r._feltBy === "self" && (r._expectFrames || 0) > 0;
+        r._feltByBase = r._feltBy;
+        r._feltExpectedBase = r._feltExpected;
       }
     } else {
       r._feltWarm = 0;
@@ -1129,9 +1246,11 @@ export function drainFeltTouch(state) {
     if (r._feltOn) {
       pressing.push({
         zone: FELT_ZONE[r.key] || r.key,
-        intensity: +(((r.squash || 0) + (r.push || 0) * 0.35)).toFixed(3),
+        intensity: +((((r.squash || 0) + (r.push || 0) * 0.35))
+                     * (r._feltExpected ? EXPECT_ATTEN : 1)).toFixed(3),
         seconds: +(r._feltSeconds || 0).toFixed(2),
         by: r._feltBy || "unknown",
+        expected: !!r._feltExpected,
       });
     }
   }

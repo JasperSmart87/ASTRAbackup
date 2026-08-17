@@ -69,7 +69,13 @@
  * costs nothing and contact still starts from the first millimetre of press.
  */
 import * as THREE from "three";
-import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat, densifySeatCloth, deriveGluteRegion, SEAT_DEPTH_FRACTION } from "/static/js/astra_glutes.mjs";
+import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat, densifySeatCloth, deriveGluteRegion, SEAT_DEPTH_FRACTION, densifySeatSkin } from "/static/js/astra_glutes.mjs";
+
+/* OFF for her. The lab can turn it on with ?densify=1 to work on the
+ * skinning without ever changing what she boots into. */
+const ASTRA_DENSIFY_SEAT_SKIN =
+  typeof location !== "undefined" &&
+  /[?&]densify=1/.test(location.search || "");
 
 /* Global feel. Radii and extents are per region below, because they are her
  * geometry rather than behaviour and mean nothing on another model. */
@@ -669,6 +675,18 @@ export function setupSoftTissue(vrm) {
        * written into the vertices. Tying it to the install meant a model
        * with no spare bone had no seat at all (measured 2026-08-17 on the
        * unclothed model). Sculpt regardless; the bones only add press. */
+      /* HER SKIN IS NOT SUBDIVIDED RIGHT NOW -- and this is why.
+       * densifySeatSkin() splits the seat 1->16 so it can hold a deeper
+       * curve, and standing still it measured and looked perfect. Posed
+       * and MOVING it tore her open: holes through the hip and the
+       * gluteal fold, 2026-08-17, Jasper's screenshots. Every new vertex
+       * is born on an edge and inherits merged skin weights, and where
+       * bone influence changes fastest -- exactly the hip crease and the
+       * fold -- that merge does not hold when the joint rotates.
+       * The function stays; the call does not, until the skinning is
+       * right and the proof is a moving body, not a still one. */
+      const dens = ASTRA_DENSIFY_SEAT_SKIN ? densifySeatSkin(vrm, 2) : null;
+      if (dens) console.info("[glutes] seat skin densified:", dens.tris, "tris");
       densifySeatCloth(vrm, 2);
       /* proportional to the seat she actually has */
       sculptSeat(vrm, (derived && derived.peakDepth

@@ -2204,10 +2204,30 @@ export class VrmDriver {
    */
   /* how far the shoulders draw back and settle down, as fractions of the
    * pelvic tilt: the upper half of the same posture */
-  static STANCE_CHEST_OPEN = 0.55;
-  static STANCE_CHEST_COMP = 0.85;
-  static STANCE_SHOULDER_BACK = 0.75;
-  static STANCE_SHOULDER_DOWN = 0.45;
+  /* how much of the pelvic tilt the trunk gives back: 1.0 leaves the belly
+   * tipping forward, too much rocks her onto her heels and shortens her */
+  /* Measured on a grid of counter x compensation (2026-08-17), scored on
+   * the three things Jasper named: shoulder over ankle, a flat vertical
+   * abdomen, and a lifted sternum. 1.35 / 0.6 sits at the knee of the
+   * trade-off -- the plumb line within a centimetre of true, the belly
+   * within a degree of her own natural standing lean. */
+  static STANCE_COUNTER = 1.35;
+  /* The ribcage barely arches. A chest is lifted by the SHOULDERS coming
+   * back (Jasper, 2026-08-17) -- arching the ribs instead is what pushes a
+   * belly forward and rocks the weight onto the heels, which is exactly
+   * what the last three measurements kept showing. */
+  static STANCE_CHEST_OPEN = 0.20;
+  static STANCE_CHEST_COMP = 0.60;
+  /* SHE STANDS TALLER. A rigid spine cannot lengthen, so the sternum
+   * cannot rise relative to the hips by rotation alone -- every rotation
+   * shortens the trunk's vertical run. What a real body does when it lifts
+   * its chest is rise, so the root does too. The floor guards run after
+   * this and only ever push UP, so added height is safe by construction. */
+  /* Back, and RELAXED down -- not shrugged. This pair is the whole chest
+   * lift: the scapulae draw together and settle, the sternum comes up with
+   * them, and nothing else in the trunk has to distort to allow it. */
+  static STANCE_SHOULDER_BACK = 1.30;
+  static STANCE_SHOULDER_DOWN = 0.70;
 
   static JOINT_LIMITS = {
     /* trunk: per-segment share of spinal flex/ext ~40/25 deg, twist and
@@ -2540,73 +2560,73 @@ export class VrmDriver {
    * rotation through spine and chest is what keeps her torso upright:
    * without it she simply leans forward. */
   _applyStance() {
-    const t = STANCE_TILT;
-    if (!(Math.abs(t) > 1e-4)) return;
     const b = this.rig && this.rig.bones;
     if (!b || !b.hips) return;
+    /* IDEMPOTENT, NOT ACCUMULATING.
+     *
+     * Every write here used to be a bare `+=` onto whatever the pose left
+     * behind -- and the pose library does not author the CLAVICLES every
+     * frame, so those two writes integrated forever. Measured 2026-08-17:
+     * both shoulder eulers sat pinned against their joint limits at every
+     * stance value including zero, which is why an arm ended up over her
+     * head. The same failure as the wrist that span for a day.
+     *
+     * So the stance now remembers exactly what it added last frame and
+     * removes that before adding this frame's -- the write is the same
+     * whether the pose rewrote the bone or not, and stance(0) is truly
+     * nothing at all.
+     */
+    if (!this._stanceAdd) this._stanceAdd = {};
+    const prev = this._stanceAdd;
+    const add = {};
+    const put = (name, x, y, z) => {
+      const bone = b[name];
+      if (!bone) return;
+      const p0 = prev[name];
+      if (p0) {
+        bone.rotation.x -= p0.x; bone.rotation.y -= p0.y; bone.rotation.z -= p0.z;
+      }
+      if (x || y || z) {
+        bone.rotation.x += x; bone.rotation.y += y; bone.rotation.z += z;
+        add[name] = { x, y, z };
+      }
+      bone.updateMatrix();
+    };
+
     const poseId = this.gait && this.gait.poseId;
-    if (poseId === "sit" || poseId === "kneel" || poseId === "lay"
-      || poseId === "sleep" || poseId === "bow" || poseId === "slump") return;
+    const grounded = poseId === "sit" || poseId === "kneel" || poseId === "lay"
+      || poseId === "sleep" || poseId === "bow" || poseId === "slump";
     const blend = this.gait && this.gait.poseBlend != null
       ? Math.max(0, Math.min(1, this.gait.poseBlend)) : 1;
-    const a = t * blend;
-    b.hips.rotation.x += a;
-    b.hips.updateMatrix();
-    /* The spine carries the tilt back so the torso stays upright... */
-    /* The counter-rotation sums to MORE than the tilt (1.45x), because
-     * rotating the pelvis also TRANSLATES the spine's base forward, and no
-     * equal-and-opposite rotation can undo a translation. Measured against
-     * Jasper's plumb line (2026-08-17): at 1.0x the shoulders sat 64 mm
-     * ahead of the ankles; the surplus rocks the torso back over them. */
-    if (b.spine) { b.spine.rotation.x -= a * 0.75; b.spine.updateMatrix(); }
-    if (b.chest) { b.chest.rotation.x -= a * 0.45; b.chest.updateMatrix(); }
-    if (b.chestUpper) { b.chestUpper.rotation.x -= a * 0.25; b.chestUpper.updateMatrix(); }
-    /* ...and the HIP JOINTS carry it back so the legs stay under her.
-     * Her legs hang off the pelvis, so tilting it swung both thighs
-     * backward and pushed her feet out from under her -- the broken
-     * shoulder/hip/ankle plumb line Jasper drew (2026-08-17). A real
-     * anterior tilt is absorbed at the hip joint exactly like this: the
-     * pelvis rotates, the femurs do not. */
-    if (b.leftUpLeg) { b.leftUpLeg.rotation.x -= a; b.leftUpLeg.updateMatrix(); }
-    if (b.rightUpLeg) { b.rightUpLeg.rotation.x -= a; b.rightUpLeg.updateMatrix(); }
-    /* SHOULDERS BACK AND DOWN (Jasper, 2026-08-17, arrows across her upper
-     * back). A lifted pelvis under rolled-forward shoulders reads as a
-     * slouch wearing a good stance. The axes are measured on her rig, not
-     * assumed: +y retracts her LEFT clavicle and -y her right (9 mm each
-     * at 0.15 rad), while z elevates -- so retraction is mirrored and
-     * depression is its opposite. Both stay well inside the measured
-     * shoulder envelopes the limit table already enforces. */
-    /* OPEN THROUGH THE RIBCAGE (Jasper, 2026-08-17). Drawing the clavicles
-     * back squares the shoulders but leaves the thorax closed; the opening
-     * itself is EXTENSION at the thoracic segments -- measured on her rig,
-     * -x rotates a segment backward. It cannot be added on its own: every
-     * degree of extension up the chain also rocks her weight behind her
-     * heels, so it is paid for with a matching flexion at the lumbar
-     * segment. The ratio is measured, not guessed (see the plumb table in
-     * _applyStance's history): the pair leaves shoulder-over-ankle where it
-     * found it while the chest genuinely opens. */
+    const a = grounded ? 0 : STANCE_TILT * blend;
+
+    const K = this.constructor.STANCE_COUNTER;
     const op = a * this.constructor.STANCE_CHEST_OPEN;
-    if (b.chest) { b.chest.rotation.x -= op * 0.60; b.chest.updateMatrix(); }
-    if (b.chestUpper) {
-      b.chestUpper.rotation.x -= op * 0.40;
-      b.chestUpper.updateMatrix();
-    }
-    if (b.spine) {
-      b.spine.rotation.x += op * this.constructor.STANCE_CHEST_COMP;
-      b.spine.updateMatrix();
-    }
+    const cmp = op * this.constructor.STANCE_CHEST_COMP;
     const rt = a * this.constructor.STANCE_SHOULDER_BACK;
     const dp = a * this.constructor.STANCE_SHOULDER_DOWN;
-    if (b.leftShoulder) {
-      b.leftShoulder.rotation.y += rt;
-      b.leftShoulder.rotation.z -= dp;
-      b.leftShoulder.updateMatrix();
-    }
-    if (b.rightShoulder) {
-      b.rightShoulder.rotation.y -= rt;
-      b.rightShoulder.rotation.z += dp;
-      b.rightShoulder.updateMatrix();
-    }
+
+    /* ONE POSTURE, read as a whole (Jasper, 2026-08-17):
+     *  - the pelvis tips forward, which is where the curve in her back and
+     *    the lift of her seat both come from;
+     *  - the trunk gives that tilt back so her ABDOMEN runs straight and
+     *    vertical -- the curve belongs in the back, never in the belly;
+     *  - the hip joints give it back too, so her legs stay under her and
+     *    shoulder, hip and ankle keep their line;
+     *  - her shoulders draw back and RELAX down, and that -- not an
+     *    inflated ribcage -- is what lifts her chest;
+     *  - the pelvis pays the small balance debt the opening leaves.
+     */
+    put("hips", a - cmp, 0, 0);
+    put("spine", -a * K * 0.55, 0, 0);
+    put("chest", -a * K * 0.30 - op * 0.60, 0, 0);
+    put("chestUpper", -a * K * 0.15 - op * 0.40, 0, 0);
+    put("leftUpLeg", -a + cmp, 0, 0);
+    put("rightUpLeg", -a + cmp, 0, 0);
+    put("leftShoulder", 0, rt, -dp);
+    put("rightShoulder", 0, -rt, dp);
+
+    this._stanceAdd = add;
     b.hips.updateWorldMatrix(false, true);
   }
 

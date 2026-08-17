@@ -2223,11 +2223,15 @@ export class VrmDriver {
    * shortens the trunk's vertical run. What a real body does when it lifts
    * its chest is rise, so the root does too. The floor guards run after
    * this and only ever push UP, so added height is safe by construction. */
-  /* Back, and RELAXED down -- not shrugged. This pair is the whole chest
-   * lift: the scapulae draw together and settle, the sternum comes up with
-   * them, and nothing else in the trunk has to distort to allow it. */
-  static STANCE_SHOULDER_BACK = 1.30;
-  static STANCE_SHOULDER_DOWN = 0.70;
+  /* Back, and very slightly UP -- because "relaxed" is not "drooping".
+   * Pulling the clavicles down read as sloped shoulders from the front,
+   * which is what Jasper saw: measured, the trapezius line ran 32.4 deg at
+   * rest and 40.1 deg with the old depression, sagging 11 mm and narrowing
+   * 8 mm. A small negative value squares the line instead (29.8 deg, only
+   * 4 mm higher -- level, not shrugged), and retraction itself barely
+   * touches the slope, so it stays modest. */
+  static STANCE_SHOULDER_BACK = 1.00;
+  static STANCE_SHOULDER_DOWN = -0.30;
 
   static JOINT_LIMITS = {
     /* trunk: per-segment share of spinal flex/ext ~40/25 deg, twist and

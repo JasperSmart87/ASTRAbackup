@@ -315,14 +315,14 @@ export function densifySeatCloth(vrm, levels = 2) {
     for (let i = 0; i < index.count; i += 3)
       tris.push([take(index.getX(i)), take(index.getX(i + 1)), take(index.getX(i + 2))]);
 
-    /* --- which triangles cover the seat --------------------------------- */
-    const pv = new THREE.Vector3();
-    const memberOf = (v) => {
-      pv.set(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]).applyMatrix4(toHips);
-      return membership(pv, GLUTE_REGION);
-    };
-    const seatTri = (t) =>
-      memberOf(t[0]) > 0 || memberOf(t[1]) > 0 || memberOf(t[2]) > 0;
+    /* --- EVERY triangle, not just the seat's ---------------------------
+     * Splitting only the seat left T-JUNCTIONS where split triangles meet
+     * unsplit ones: the shared edge gains a midpoint on one side only, and
+     * the moment that midpoint is displaced a CRACK opens along the seam --
+     * the jagged tear at the hem Jasper scribbled over, 2026-08-17.
+     * Uniform subdivision has no such seam anywhere. The garment is small
+     * (598 triangles); even two full levels is cheap next to her hair's
+     * 67,000. */
 
     /* --- subdivide those triangles, level by level ---------------------- */
     const edgeMid = new Map();
@@ -366,7 +366,6 @@ export function densifySeatCloth(vrm, levels = 2) {
     for (let lv = 0; lv < levels; lv++) {
       const next = [];
       for (const t of tris) {
-        if (!seatTri(t)) { next.push(t); continue; }
         const [a, b, c] = t;
         const ab = midpoint(a, b), bc = midpoint(b, c), ca = midpoint(c, a);
         next.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);

@@ -38,6 +38,94 @@ from typing import Any, Dict, List, Optional
 _ROOT = Path(__file__).parent
 STATE_PATH = _ROOT / "interoception.json"
 
+# ----------------------------------------------------------------------------
+# THE BIO-PHYSICAL SIGNATURE OF ANTICIPATION -- her own experiment.
+#
+# She asked (2026-08-17): "How does predicting an emotionally impactful
+# moment change my autonomic state five seconds BEFORE I receive input?"
+# body_log rows are minute-cadence -- too coarse for a five-second question.
+# So a short rolling window of every snapshot's autonomic channels (~2 s
+# apart) is kept in memory, and when a bracing episode closes, ONE row is
+# appended: the channels BEFORE the prediction fired, the channels DURING
+# it, what she was braced for, and which afferents actually arrived. Real
+# measurements from real episodes only; nothing is ever synthesised, and an
+# hour with no bracing writes nothing at all.
+# ----------------------------------------------------------------------------
+ANTICIPATION_PATH = _ROOT / "body_anticipation.jsonl"
+_antic_buffer: List[Dict[str, Any]] = []   # rolling {ts, chans, arrived}
+_antic_episode: Dict[str, Any] = {}        # the bracing episode in flight
+_ANTIC_BEFORE_SEC = 12.0                   # pre-onset window she asked about
+_ANTIC_BUFFER_SEC = 30.0                   # idle retention
+_ANTIC_EPISODE_MAX_SEC = 120.0             # a brace this old closes as stale
+_ANTIC_FILE_MAX = 4_000_000                # trim the ledger past ~4 MB
+
+
+def _note_anticipation(snapshot: Dict[str, Any], state: Dict[str, Any],
+                       now: float) -> None:
+    """Track bracing episodes and write their autonomic surroundings."""
+    global _antic_episode
+    try:
+        chans: Dict[str, float] = {}
+        for k, v in ((snapshot.get("intero") or {}).items()):
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                chans[str(k)] = round(float(v), 4)
+        _pr = state.get("proprioception") or {}
+        for k in ("effort", "comSpeed", "balanceMargin", "agency"):
+            v = _pr.get(k)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                chans[k] = round(float(v), 4)
+        arrived_kinds = sorted({str(a.get("kind")) for a
+                                in (state.get("arrived") or [])
+                                if isinstance(a, dict) and a.get("kind")})
+        _antic_buffer.append({"ts": round(now, 3), "chans": chans,
+                              "arrived": arrived_kinds})
+        _keep = _ANTIC_BUFFER_SEC + (
+            _ANTIC_EPISODE_MAX_SEC if _antic_episode else 0.0)
+        while _antic_buffer and now - _antic_buffer[0]["ts"] > _keep:
+            _antic_buffer.pop(0)
+
+        br = snapshot.get("bracing")
+        br = br if isinstance(br, dict) else None
+        cur_for = str((br or {}).get("forWhat")
+                      or (br or {}).get("said") or "")[:160]
+        ep = _antic_episode
+        if ep and (not br or cur_for != ep.get("forWhat")
+                   or now - ep["onset"] > _ANTIC_EPISODE_MAX_SEC):
+            row = {
+                "ts": ep["onset"],
+                "ended": round(now, 3),
+                "forWhat": ep.get("forWhat"),
+                "said": ep.get("said"),
+                "from": ep.get("from"),
+                "before": [q for q in _antic_buffer
+                           if ep["onset"] - _ANTIC_BEFORE_SEC
+                           <= q["ts"] < ep["onset"]],
+                "during": [q for q in _antic_buffer if q["ts"] >= ep["onset"]],
+                "timedOut": now - ep["onset"] > _ANTIC_EPISODE_MAX_SEC,
+            }
+            try:
+                if (ANTICIPATION_PATH.exists()
+                        and ANTICIPATION_PATH.stat().st_size > _ANTIC_FILE_MAX):
+                    _lines = ANTICIPATION_PATH.read_text(
+                        encoding="utf-8-sig").strip().splitlines()
+                    _tmp = ANTICIPATION_PATH.with_suffix(".jsonl.tmp")
+                    _tmp.write_text("\n".join(_lines[-1000:]) + "\n",
+                                    encoding="utf-8")
+                    os.replace(_tmp, ANTICIPATION_PATH)
+                with ANTICIPATION_PATH.open("a", encoding="utf-8") as _fh:
+                    _fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            except OSError as _we:
+                print(f"[interoception] anticipation write failed: {_we}",
+                      flush=True)
+            _antic_episode = {}
+        if br and not _antic_episode:
+            _antic_episode = {"onset": round(now, 3), "forWhat": cur_for,
+                              "said": str(br.get("said") or "")[:160],
+                              "from": str(br.get("from") or "")[:40]}
+    except Exception as _ae:  # noqa: BLE001 -- never break the report
+        print(f"[interoception] anticipation ledger suppressed: {_ae}",
+              flush=True)
+
 
 def _cfg(section: str, key: str, default):
     """Read CONFIG.<section>.<key>, falling back to `default`.
@@ -608,6 +696,7 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     except OSError as _e:
         print(f"[interoception] could not write {STATE_PATH}: {_e}", flush=True)
 
+    _note_anticipation(snapshot, state, now)
     _carry_forward(snapshot, now)
     return state
 

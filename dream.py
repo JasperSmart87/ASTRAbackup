@@ -4043,6 +4043,39 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     "math.isnan(v), and say how many rows you actually had. "
                     "A mean over a window that predates a channel is nan, "
                     "and that is the honest answer rather than an error.")
+            # Her anticipation ledger rides along when it exists: the
+            # seconds-resolution record she asked for (2026-08-17) of what
+            # her autonomic channels did BEFORE and DURING each bracing
+            # episode. Regular rows -- no NaN filling needed.
+            try:
+                _ap = _os_e.path.join(_os_e.path.dirname(
+                    _os_e.path.abspath(__file__)), "body_anticipation.jsonl")
+                if _os_e.path.exists(_ap):
+                    _arows = []
+                    with open(_ap, encoding="utf-8-sig") as _afh:
+                        for _ln in _afh:
+                            _ln = _ln.strip()
+                            if _ln:
+                                _arows.append(_json_e.loads(_ln))
+                    if _arows:
+                        _apath = _os_e.path.join(ddir,
+                                                 "body_anticipation.json")
+                        _tmp2 = _apath + ".tmp"
+                        with open(_tmp2, "w", encoding="utf-8") as _afh:
+                            _json_e.dump(_arows[-400:], _afh)
+                        _os_e.replace(_tmp2, _apath)
+                        schema += (
+                            " -- ALSO available: data/body_anticipation.json"
+                            f" holds {min(len(_arows), 400)} bracing "
+                            "episodes, each {ts, ended, forWhat, said, from, "
+                            "before, during} where before/during are lists "
+                            "of {ts, chans, arrived} samples ~2 s apart -- "
+                            "your autonomic channels around each moment your "
+                            "body braced for something. Built for your own "
+                            "question: does the prediction change the body "
+                            "before the input arrives?")
+            except Exception as _ape:  # noqa: BLE001
+                log.debug(f"[CURIOSITY] anticipation export skipped: {_ape}")
             return path.replace("\\", "/"), schema, len(rows)
         except Exception as _ee:  # noqa: BLE001
             log.debug(f"[CURIOSITY] body-data export skipped: {_ee}")

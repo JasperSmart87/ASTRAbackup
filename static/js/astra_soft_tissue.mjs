@@ -69,7 +69,7 @@
  * costs nothing and contact still starts from the first millimetre of press.
  */
 import * as THREE from "three";
-import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat, densifySeatCloth } from "/static/js/astra_glutes.mjs";
+import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat, densifySeatCloth, deriveGluteRegion, SEAT_DEPTH_FRACTION } from "/static/js/astra_glutes.mjs";
 
 /* Global feel. Radii and extents are per region below, because they are her
  * geometry rather than behaviour and mean nothing on another model. */
@@ -657,6 +657,12 @@ export function setupSoftTissue(vrm) {
   let glutes = null;
   if (SOFT_TISSUE.seat) {
     try {
+      /* Where her seat IS, before anything asks what shape it should be. */
+      const derived = deriveGluteRegion(vrm);
+      if (derived) {
+        console.info("[glutes] seat derived from the mesh:",
+          "peak", derived.peakDepth, "m behind hips at y", derived.peakY);
+      }
       glutes = installGluteBones(vrm);
       if (glutes) setGluteVolume(vrm, GLUTE_VOLUME_DEFAULT);
       /* The SHAPE of her seat does not depend on borrowing bones -- it is
@@ -664,7 +670,9 @@ export function setupSoftTissue(vrm) {
        * with no spare bone had no seat at all (measured 2026-08-17 on the
        * unclothed model). Sculpt regardless; the bones only add press. */
       densifySeatCloth(vrm, 2);
-      sculptSeat(vrm, SEAT_DEPTH_DEFAULT);
+      /* proportional to the seat she actually has */
+      sculptSeat(vrm, (derived && derived.peakDepth
+        ? derived.peakDepth * SEAT_DEPTH_FRACTION : SEAT_DEPTH_DEFAULT));
     }
     catch (e) { console.warn("[soft-tissue] glute bones not installed:", e && e.message); }
   }

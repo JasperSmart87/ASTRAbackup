@@ -182,6 +182,11 @@ export function setGluteVolume(vrm, volume) {
  * default looks like from the angle he actually watches her. This is the
  * fuller end of what the mesh carries cleanly (measured: no tearing, hem
  * intact, felt-touch unchanged); dialling DOWN is the easy direction. */
+/* Depth as a SHARE of her own measured seat, so the same setting travels
+ * between bodies: an absolute 75 mm is modest on one and impossible on
+ * another (measured 2026-08-17 -- it tore the unclothed model open, whose
+ * whole seat is 112 mm deep). */
+export const SEAT_DEPTH_FRACTION = 0.30;
 export const SEAT_DEPTH_DEFAULT = 0.055;
 const _sculptCache = new WeakMap();
 /* How much further the cloth rides than the skin it covers. It was 1.35
@@ -435,7 +440,10 @@ export function densifySeatCloth(vrm, levels = 2) {
 export function sculptSeat(vrm, depthMeters) {
   const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
   if (!hips) return null;
-  const d = Math.max(0, Math.min(0.09, Number(depthMeters) || 0));
+  /* the ceiling is hers too: no more than half the seat she already has */
+  const peak = GLUTE_REGION.peakDepth || 0.11;
+  const cap = Math.max(0.02, Math.min(0.09, peak * 0.36));
+  const d = Math.max(0, Math.min(cap, Number(depthMeters) || 0));
   const meshes = [];
   vrm.scene.traverse((o) => {
     if (o.isSkinnedMesh && o.skeleton && o.skeleton.bones.indexOf(hips) >= 0) meshes.push(o);
@@ -738,6 +746,123 @@ export function sculptSeat(vrm, depthMeters) {
     for (const g of geos) g.computeBoundingSphere?.();
   }
   return { sculpted: moved, depthMeters: d };
+}
+
+
+/**
+ * WHERE HER SEAT ACTUALLY IS -- measured, not typed in.
+ *
+ * Every bound in GLUTE_REGION was a number I read off ONE body and wrote
+ * down. Swap the model -- which Jasper did, to an unclothed one with a
+ * different mesh entirely -- and those numbers describe someone else. The
+ * soft-tissue radii solved this long ago by deriving themselves from the
+ * skin at load; the seat should never have been different.
+ *
+ * The derivation follows the surface itself. In hips-local space, walk up
+ * her back in thin horizontal bands and ask, in each, how far the skin
+ * reaches BEHIND the hip origin. That profile has one clear maximum -- the
+ * fullest part of the buttock -- and the region is written relative to it:
+ * the band where the profile is still most of its peak is the seat proper,
+ * the depth thresholds come from the peak depth, and the lateral bounds
+ * come from how wide the skin is at that height. Nothing is assumed about
+ * scale, proportion, or which model is loaded.
+ */
+export function deriveGluteRegion(vrm) {
+  const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
+  if (!hips) return null;
+  let mesh = null;
+  vrm.scene.traverse((o) => {
+    if (mesh || !o.isSkinnedMesh || !o.skeleton) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (!mats.some((m) => m && /Body.*SKIN/i.test(m.name || ""))) return;
+    if (o.skeleton.bones.indexOf(hips) < 0) return;
+    mesh = o;
+  });
+  if (!mesh) return null;
+  const skel = mesh.skeleton;
+  const hipsIdx = skel.bones.indexOf(hips);
+  const toHips = new THREE.Matrix4()
+    .multiplyMatrices(skel.boneInverses[hipsIdx], mesh.bindMatrix);
+  const pos = mesh.geometry.attributes.position;
+  const p = new THREE.Vector3();
+
+  /* 1. the posterior profile: deepest skin behind the hips, per 4 mm band */
+  /* Bands of 8 mm, and the band's depth is the SECOND deepest vertex in it,
+   * not the deepest. Measured why (2026-08-17): her back carries only four
+   * to ten vertices per band, so a single stray one -- a seam, a UV split,
+   * an arm brushing the window -- moved the answer by centimetres and put
+   * the "peak" of her seat above her hip bone. Taking the runner-up costs
+   * nothing on a smooth surface and ignores exactly one outlier. */
+  const BAND = 0.008, LOW = -0.36, HIGH = 0.22;
+  const nb = Math.ceil((HIGH - LOW) / BAND);
+  const d1 = new Float32Array(nb);           // deepest
+  const depth = new Float32Array(nb);        // runner-up: what we trust
+  const width = new Float32Array(nb);
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+    if (p.y < LOW || p.y >= HIGH) continue;
+    if (Math.abs(p.x) > 0.16) continue;        // arms and hands are not her seat
+    const d = -p.z;
+    if (d <= 0) continue;
+    const b = Math.floor((p.y - LOW) / BAND);
+    if (d > d1[b]) { depth[b] = d1[b]; d1[b] = d; }
+    else if (d > depth[b]) depth[b] = d;
+    const ax = Math.abs(p.x);
+    if (d > 0.02 && ax > width[b]) width[b] = ax;
+  }
+  /* smooth the profile: a single stray vertex is not an anatomy */
+  const sm = new Float32Array(nb);
+  for (let b = 0; b < nb; b++) {
+    let a = 0, n = 0;
+    for (let k = -3; k <= 3; k++) {
+      const j = b + k;
+      if (j < 0 || j >= nb) continue;
+      a += depth[j]; n++;
+    }
+    sm[b] = n ? a / n : 0;
+  }
+  /* 2. the peak: the fullest part of the seat */
+  let peakB = -1, peak = 0;
+  for (let b = 0; b < nb; b++) {
+    const y = LOW + b * BAND;
+    /* the seat lives around the hip bone: above her waist is back, far
+     * below is thigh, and neither is what this is measuring */
+    if (y > 0.09 || y < -0.16) continue;
+    if (sm[b] > peak) { peak = sm[b]; peakB = b; }
+  }
+  if (peakB < 0 || peak < 0.02) return null;
+  const yAt = (b) => LOW + b * BAND;
+  /* 3. walk out from the peak to where the form gives way */
+  const walk = (dir, frac) => {
+    let b = peakB;
+    while (b + dir >= 0 && b + dir < nb && sm[b + dir] > peak * frac) b += dir;
+    return yAt(b);
+  };
+  const yHighFull = walk(+1, 0.80);
+  const yHigh = walk(+1, 0.45);
+  const yLowFull = walk(-1, 0.80);
+  const yLow = walk(-1, 0.35);
+  const halfWidth = width[peakB] || 0.11;
+  const R = {
+    zNear: +(peak * 0.30).toFixed(4),
+    zFull: +(peak * 0.72).toFixed(4),
+    yLow: +Math.min(yLow, yLowFull - 0.02).toFixed(4),
+    yLowFull: +yLowFull.toFixed(4),
+    yHighFull: +yHighFull.toFixed(4),
+    yHigh: +Math.max(yHigh, yHighFull + 0.02).toFixed(4),
+    xCleft: +(halfWidth * 0.07).toFixed(4),
+    xFull: +(halfWidth * 0.60).toFixed(4),
+    xFadeOut: +(halfWidth * 0.92).toFixed(4),
+    xLimit: +(halfWidth * 1.30).toFixed(4),
+    yBiasStart: +Math.abs(yAt(peakB) * 0.25).toFixed(4),
+    yBiasFull: +Math.abs(yLowFull * 0.95).toFixed(4),
+    bottomGain: GLUTE_REGION.bottomGain,
+    peakDepth: +peak.toFixed(4),
+    peakY: +yAt(peakB).toFixed(4),
+    derived: true,
+  };
+  for (const k of Object.keys(R)) GLUTE_REGION[k] = R[k];
+  return R;
 }
 
 const smoothstep = (a, b, x) => {

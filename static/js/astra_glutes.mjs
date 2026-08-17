@@ -186,6 +186,12 @@ const _sculptCache = new WeakMap();
 let CLOTH_LIFT = 1.08;
 /* how tightly the dome hugs its axis: 2 is a broad swell, 6 a tight ball */
 let DOME_POWER = 3.2;
+/* how strongly the underside curls in under her, forming the fold */
+let TUCK_STRENGTH = 0.55;
+export function setTuck(x) {
+  TUCK_STRENGTH = Math.max(0, Math.min(1.2, Number(x) || 0));
+  return TUCK_STRENGTH;
+}
 export function setDomePower(x) {
   DOME_POWER = Math.max(1, Math.min(10, Number(x) || 3.2));
   return DOME_POWER;
@@ -544,9 +550,23 @@ export function sculptSeat(vrm, depthMeters) {
         const bell = Math.pow(cosA, DOME_POWER);
         const teardrop = 1 + GLUTE_REGION.bottomGain
           * smoothstep(0.05, 0.55, -uy);
-        const hemGuard = 1 - smoothstep(0.66, 0.88, -uy);
+        /* The underside is a FOLD, not a cut. A narrow hem guard ended the
+         * dome in a flat bevel with sharp corners -- the crease and the
+         * point Jasper circled on her bare skin, 2026-08-17. The guard now
+         * fades over a wide band of ray angles, and the steeper the ray the
+         * more its displacement TUCKS forward, so the bottom of the cheek
+         * curls under her instead of jutting out. */
+        const hemGuard = 1 - smoothstep(0.58, 0.99, -uy);
         const f = bell * teardrop * hemGuard;
         if (f <= 2e-3) continue;
+        const tuck = TUCK_STRENGTH * smoothstep(0.18, 0.80, -uy);
+        if (tuck > 1e-4) {
+          const tz = uz + tuck;                 // +z is into her body
+          const tl = Math.hypot(ux, uy, tz) || 1;
+          idx.push(i, f, clothMask[i]);
+          dirs.push(ux / tl, uy / tl, tz / tl);
+          continue;
+        }
         idx.push(i, f, clothMask[i]);
         dirs.push(ux, uy, uz);
       }

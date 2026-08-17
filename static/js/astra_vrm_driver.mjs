@@ -77,6 +77,12 @@ const _sepArm = new THREE.Vector3();
 const _sepAxis = new THREE.Vector3();
 const _sepQ = new THREE.Quaternion();
 const _SEP_IDENT = new THREE.Quaternion();
+/* anterior pelvic tilt, radians. Tunable by eye: v.stance(0.14) */
+let STANCE_TILT = 0.16;
+export function setStanceTilt(x) {
+  STANCE_TILT = Math.max(-0.1, Math.min(0.35, Number(x)));
+  return STANCE_TILT;
+}
 const _SEP_AXV = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 const _sepP0 = new THREE.Vector3();
 const _sepP1 = new THREE.Vector3();
@@ -880,6 +886,7 @@ export class VrmDriver {
     /* Separation first (skin may not pass through skin), then anatomy
      * (joint limits get the last word over the separation's corrections),
      * then the floor guards last of all -- the ordering law. */
+    this._applyStance();
     this._applySeparation(clamped);
     this._applyJointLimits();
     this._floorGuard(this.bodyMode === "walk" ? Math.max(0.01, this.rig.ankleRestY || 0.04) : 0.02);
@@ -2507,6 +2514,41 @@ export class VrmDriver {
     for (const [name, corr] of Object.entries(this._sepCorr)) {
       if (!wanted[name]) corr.slerp(_SEP_IDENT, decay);
     }
+  }
+
+  /* HER STANCE (Jasper, 2026-08-17: "the small of back is straight, the
+   * posture is all wrong").
+   *
+   * No amount of sculpting fixes this, and I spent several rounds proving
+   * it: her authored skeleton stands with a FLAT lumbar and a neutral
+   * pelvis, so volume added behind reads as a ball stuck on a plank
+   * instead of the S-curve every reference has. The curve is a POSTURE,
+   * not a shape -- the pelvis tips forward (anterior tilt), the lumbar
+   * extends to carry the torso back over the hips, and the seat lifts as
+   * a consequence.
+   *
+   * Applied as an additive bias on top of whatever the pose wrote, in the
+   * same post-pass slot the reach and lean corrections use, and rolled off
+   * in ground poses where a tilted pelvis is meaningless. The counter-
+   * rotation through spine and chest is what keeps her torso upright:
+   * without it she simply leans forward. */
+  _applyStance() {
+    const t = STANCE_TILT;
+    if (!(Math.abs(t) > 1e-4)) return;
+    const b = this.rig && this.rig.bones;
+    if (!b || !b.hips) return;
+    const poseId = this.gait && this.gait.poseId;
+    if (poseId === "sit" || poseId === "kneel" || poseId === "lay"
+      || poseId === "sleep" || poseId === "bow" || poseId === "slump") return;
+    const blend = this.gait && this.gait.poseBlend != null
+      ? Math.max(0, Math.min(1, this.gait.poseBlend)) : 1;
+    const a = t * blend;
+    b.hips.rotation.x += a;
+    b.hips.updateMatrix();
+    if (b.spine) { b.spine.rotation.x -= a * 0.55; b.spine.updateMatrix(); }
+    if (b.chest) { b.chest.rotation.x -= a * 0.30; b.chest.updateMatrix(); }
+    if (b.chestUpper) { b.chestUpper.rotation.x -= a * 0.15; b.chestUpper.updateMatrix(); }
+    b.hips.updateWorldMatrix(false, true);
   }
 
   _applyFingerLimits() {

@@ -193,8 +193,14 @@ const GROUND_POSES = new Set(["sit", "lay", "sleep", "kneel"]);
 // whole body when a knee/hip sample went under during the crouch.
 const GROUND_LIFT_MAX = 0.04;
 
-/** ...and while a transition is still blending, where a brief lift is cheap. */
-const GROUND_LIFT_TRANSIENT = 0.12;
+/** ...and while a transition is still blending, where a brief lift is cheap.
+ *
+ * 0.26, not 0.12: an ordered-pair sweep of the ground poses (2026-08-17)
+ * found 29 transitions putting a bone through the floor, the worst a knee
+ * 0.177 m under it on lay -> sleep. The old cap was smaller than the
+ * excursion it existed to cover, so the guard bound and the limb stayed
+ * buried. It is still transient -- the settled cap is untouched at 0.04. */
+const GROUND_LIFT_TRANSIENT = 0.26;
 
 /**
  * Most the root may be LOWERED while she is getting up off the floor, metres.
@@ -222,6 +228,22 @@ const GROUND_CLAMP_BONES = [
 /** Floor sits: only feet — knees/hips are *supposed* to be low. */
 const GROUND_CLAMP_FEET_ONLY = [
   "leftToe", "rightToe", "leftFoot", "rightFoot",
+];
+/**
+ * Floor poses WHILE STILL BLENDING. Mid-blend geometry is not a pose at
+ * all: the two poses' root heights and joint angles interpolate
+ * independently, and a knee can swing a long way under the boards on the
+ * way (measured lay -> sleep: 0.177 m). So during a transition the guard
+ * also watches the legs, the toes and the head.
+ *
+ * HIPS AND HANDS ARE DELIBERATELY ABSENT. They are legitimately low in a
+ * settled sit or lay, and using them as offenders is exactly what
+ * levitated a correct sit (recording 1104). The rule this keeps: watch
+ * what should never be under the floor, never what is meant to be near it.
+ */
+const GROUND_CLAMP_TRANSIENT = [
+  "leftToe", "rightToe", "leftFoot", "rightFoot",
+  "leftLeg", "rightLeg", "head", "neck",
 ];
 
 /**
@@ -1712,7 +1734,10 @@ export class VrmDriver {
       || poseId === "lay" || poseId === "sleep";
     // Floor poses: only lift for buried FEET. Using hips/knees/head as
     // offenders levitates a correct sit (recording 1104: sit floating).
-    const keys = floorSit ? GROUND_CLAMP_FEET_ONLY : GROUND_CLAMP_BONES;
+    const settlingNow = this.gait.poseBlend < 0.995;
+    const keys = floorSit
+      ? (settlingNow ? GROUND_CLAMP_TRANSIENT : GROUND_CLAMP_FEET_ONLY)
+      : GROUND_CLAMP_BONES;
     let deepest = 0;
     for (const k of keys) {
       const b = this.bones[k];
@@ -1720,12 +1745,24 @@ export class VrmDriver {
       b.getWorldPosition(this._gA);
       if (this._gA.y < deepest) deepest = this._gA.y;
     }
-    const settling = this.gait.poseBlend < 0.995;
+    const settling = settlingNow;
     const cap = floorSit
-      ? (settling ? 0.08 : 0.03)
+      ? (settling ? GROUND_LIFT_TRANSIENT : 0.03)
       : (settling ? GROUND_LIFT_TRANSIENT : GROUND_LIFT_MAX);
     const want = deepest < -0.005 ? Math.min(-deepest, cap) : 0;
-    this._groundLift += (want - this._groundLift) * Math.min(1, dt * 9);
+    /* Fast in, slow out. The lift was symmetric at dt*9 -- about fifteen
+     * frames to reach its target -- and a transition's dip is over before
+     * that: the guard was still on its way up while the limb was already
+     * through the floor (measured 2026-08-17). Rising quickly costs
+     * nothing (the correction is bounded by `cap` and by the frame's own
+     * geometry); falling slowly is what keeps it from buzzing, and that
+     * side is unchanged. */
+    /* The attack is IMMEDIATE, not merely quick: a floor is a hard
+     * constraint, and any lag at all leaves a limb through it for those
+     * frames. Release stays slow, which is what actually prevents the
+     * buzzing the original comment warned about. */
+    const liftRate = want > this._groundLift ? 1 : dt * 9;
+    this._groundLift += (want - this._groundLift) * Math.min(1, liftRate);
     if (this._groundLift > 1e-4) {
       this.root.position.y += this._groundLift;
       this.root.updateWorldMatrix(true, true);
@@ -1863,6 +1900,32 @@ export class VrmDriver {
      *
      * Clamping to `drop` keeps the smoothing where it helps (easing in at the
      * start) and makes it inert exactly where it hurt. */
+    /* THE RISE MAY NOT BURY HER.
+     *
+     * This correction decides how far to pull the root down from the FEET
+     * alone -- and mid-rise the feet ride high while the head is still
+     * near the floor, so planting the feet drove her head and neck
+     * straight through the boards (ordered-pair sweep 2026-08-17:
+     * sleep -> think, neck at -0.181 m; a stale-state run reached -0.55).
+     * The pull is therefore also bounded by whatever is LOWEST on her:
+     * it may close the gap under her feet, never further than the floor
+     * under anything else. Hips and hands are excluded for the same reason
+     * the floor guard excludes them -- they are legitimately low in a rise
+     * out of a sit, and treating them as offenders would stall the whole
+     * correction. */
+    /* EVERY bone bounds the pull, hips and hands included. Limiting a
+     * downward correction can never levitate her -- the levitation lesson
+     * belongs to the LIFT path -- so there is no reason to leave any part
+     * of her unprotected here. Measured with hips excluded: lay -> walk
+     * put them 0.155 m under. */
+    let headroom = Infinity;
+    for (const k of GROUND_CLAMP_BONES) {
+      const b = this.bones[k];
+      if (!b) continue;
+      b.getWorldPosition(this._gB);
+      if (this._gB.y < headroom) headroom = this._gB.y;
+    }
+    if (isFinite(headroom)) drop = Math.min(drop, Math.max(0, headroom));
     const applied = Math.max(0, Math.min(this._groundDrop, drop));
     if (applied > 1e-4) {
       this.root.position.y -= applied;

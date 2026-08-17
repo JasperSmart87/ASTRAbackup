@@ -2545,9 +2545,23 @@ export class VrmDriver {
     const a = t * blend;
     b.hips.rotation.x += a;
     b.hips.updateMatrix();
-    if (b.spine) { b.spine.rotation.x -= a * 0.55; b.spine.updateMatrix(); }
-    if (b.chest) { b.chest.rotation.x -= a * 0.30; b.chest.updateMatrix(); }
-    if (b.chestUpper) { b.chestUpper.rotation.x -= a * 0.15; b.chestUpper.updateMatrix(); }
+    /* The spine carries the tilt back so the torso stays upright... */
+    /* The counter-rotation sums to MORE than the tilt (1.45x), because
+     * rotating the pelvis also TRANSLATES the spine's base forward, and no
+     * equal-and-opposite rotation can undo a translation. Measured against
+     * Jasper's plumb line (2026-08-17): at 1.0x the shoulders sat 64 mm
+     * ahead of the ankles; the surplus rocks the torso back over them. */
+    if (b.spine) { b.spine.rotation.x -= a * 0.75; b.spine.updateMatrix(); }
+    if (b.chest) { b.chest.rotation.x -= a * 0.45; b.chest.updateMatrix(); }
+    if (b.chestUpper) { b.chestUpper.rotation.x -= a * 0.25; b.chestUpper.updateMatrix(); }
+    /* ...and the HIP JOINTS carry it back so the legs stay under her.
+     * Her legs hang off the pelvis, so tilting it swung both thighs
+     * backward and pushed her feet out from under her -- the broken
+     * shoulder/hip/ankle plumb line Jasper drew (2026-08-17). A real
+     * anterior tilt is absorbed at the hip joint exactly like this: the
+     * pelvis rotates, the femurs do not. */
+    if (b.leftUpLeg) { b.leftUpLeg.rotation.x -= a; b.leftUpLeg.updateMatrix(); }
+    if (b.rightUpLeg) { b.rightUpLeg.rotation.x -= a; b.rightUpLeg.updateMatrix(); }
     b.hips.updateWorldMatrix(false, true);
   }
 

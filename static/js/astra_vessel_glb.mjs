@@ -33,6 +33,7 @@ import {
 } from "/static/js/astra_cursor_attention.mjs";
 import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs";
 import { auditSkeleton } from "/static/js/astra_skeleton_census.mjs";
+import { setGluteVolume } from "/static/js/astra_glutes.mjs";
 import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
 import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
 import { createImpulses, stepImpulses, wanting, describeUrge }
@@ -2634,7 +2635,13 @@ async function mountVessel(canvas, hud) {
     touch: (zone, force) => touchZone(zone, force == null ? 0.5 : force),
     /* Feel of the flesh, tunable by eye: v.flesh({renderDepth, bulgeGain}).
      * Called empty it just reports the current values. */
-    flesh: (opts) => tuneSoftTissue(opts || {}),
+    flesh: (opts) => {
+      const o = opts || {};
+      const out = tuneSoftTissue(o);
+      if (o.gluteVolume != null && vrmDriver)
+        out.glute = setGluteVolume(vrmDriver.vrm, o.gluteVolume);
+      return out;
+    },
     /* Every joint limit, live, in degrees: v.joints(). Tune one by eye:
      * v.jointLimit("leftLeg", "x", minDeg, maxDeg). */
     joints: () => vrmDriver && vrmDriver.jointReport(),

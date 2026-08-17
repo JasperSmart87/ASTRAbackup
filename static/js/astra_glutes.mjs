@@ -103,6 +103,36 @@ export const GLUTE_REGION = {
   xLimit: 0.16,
 };
 
+/* THE SHAPE OF THE SEAT (Jasper, 2026-08-17, with reference art: "there's
+ * actual volume and curve to the form"). The glute bones sit at the meat of
+ * each cheek with 198 of the 206 seat vertices following them -- flesh AND
+ * the shorts, which live in the same merged geometry -- so a rest scale on
+ * these bones swells the whole form outward from the cheek's own centre,
+ * membership-weighted so it rounds instead of ballooning. 1.0 is the
+ * authored mesh; the default adds volume; the eye owns the final number:
+ * v.flesh({ gluteVolume: 1.3 }). */
+export const GLUTE_VOLUME_DEFAULT = 1.22;
+
+export function setGluteVolume(vrm, volume) {
+  const s = Math.max(0.8, Math.min(1.8, Number(volume) || 1));
+  let n = 0;
+  for (const side of ["L", "R"]) {
+    const b = vrm && vrm.scene && vrm.scene.getObjectByName("J_Sec_" + side + "_Glute");
+    if (!b) continue;
+    b.scale.set(s, s, s);
+    b.updateMatrix();
+    n++;
+    /* the soft-tissue instrument's rest must agree, or a volume change
+     * reads as a permanent press */
+    const st = (typeof window !== "undefined") && window.__astraSoftTissue;
+    if (st && st.regions) {
+      const r = st.regions.find((x) => x.key === "glute-" + side);
+      if (r && r.rest) r.rest.set(s, s, s);
+    }
+  }
+  return { applied: n, volume: s };
+}
+
 const smoothstep = (a, b, x) => {
   if (b === a) return x < a ? 0 : 1;
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));

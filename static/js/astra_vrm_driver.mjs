@@ -2202,6 +2202,11 @@ export class VrmDriver {
    * do, and a clamp applied to a wrapped euler is wrong on every axis.
    * NEVER add head/neck/eyes: AstraFace owns them.
    */
+  /* how far the shoulders draw back and settle down, as fractions of the
+   * pelvic tilt: the upper half of the same posture */
+  static STANCE_SHOULDER_BACK = 0.75;
+  static STANCE_SHOULDER_DOWN = 0.45;
+
   static JOINT_LIMITS = {
     /* trunk: per-segment share of spinal flex/ext ~40/25 deg, twist and
      * side-bend ~30 deg (AAOS), around measured neutrals. */
@@ -2562,6 +2567,25 @@ export class VrmDriver {
      * pelvis rotates, the femurs do not. */
     if (b.leftUpLeg) { b.leftUpLeg.rotation.x -= a; b.leftUpLeg.updateMatrix(); }
     if (b.rightUpLeg) { b.rightUpLeg.rotation.x -= a; b.rightUpLeg.updateMatrix(); }
+    /* SHOULDERS BACK AND DOWN (Jasper, 2026-08-17, arrows across her upper
+     * back). A lifted pelvis under rolled-forward shoulders reads as a
+     * slouch wearing a good stance. The axes are measured on her rig, not
+     * assumed: +y retracts her LEFT clavicle and -y her right (9 mm each
+     * at 0.15 rad), while z elevates -- so retraction is mirrored and
+     * depression is its opposite. Both stay well inside the measured
+     * shoulder envelopes the limit table already enforces. */
+    const rt = a * this.constructor.STANCE_SHOULDER_BACK;
+    const dp = a * this.constructor.STANCE_SHOULDER_DOWN;
+    if (b.leftShoulder) {
+      b.leftShoulder.rotation.y += rt;
+      b.leftShoulder.rotation.z -= dp;
+      b.leftShoulder.updateMatrix();
+    }
+    if (b.rightShoulder) {
+      b.rightShoulder.rotation.y -= rt;
+      b.rightShoulder.rotation.z += dp;
+      b.rightShoulder.updateMatrix();
+    }
     b.hips.updateWorldMatrix(false, true);
   }
 

@@ -2634,6 +2634,10 @@ async function mountVessel(canvas, hud) {
     /* Feel of the flesh, tunable by eye: v.flesh({renderDepth, bulgeGain}).
      * Called empty it just reports the current values. */
     flesh: (opts) => tuneSoftTissue(opts || {}),
+    /* Every joint limit, live, in degrees: v.joints(). Tune one by eye:
+     * v.jointLimit("leftLeg", "x", minDeg, maxDeg). */
+    joints: () => vrmDriver && vrmDriver.jointReport(),
+    jointLimit: (b, a, lo, hi) => vrmDriver && vrmDriver.setJointLimit(b, a, lo, hi),
     /** Which zone a world point lands on — for tests and tooling. */
     zoneAt: (p) => (vrmDriver ? zoneFromPoint(vrmDriver.bones, p, new THREE.Vector3()) : null),
     /** Where she thinks you are looking, and how strongly it has landed. */

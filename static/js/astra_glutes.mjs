@@ -154,6 +154,106 @@ export function setGluteVolume(vrm, volume) {
   return { applied: n, volume: s };
 }
 
+/* A TRUE SCULPT, NO BLENDER (Jasper, 2026-08-17: lost at Blender's front
+ * door -- rightly, since stock Blender cannot even import a VRM without a
+ * community add-on). Volume the bone-scale dial cannot reach lives in the
+ * VERTEX POSITIONS, so this writes them: every seat vertex is displaced
+ * along its own normal by membership x depth, skin and shorts together --
+ * no weights involved, so nothing can tear, and the original positions are
+ * cached so the sculpt is idempotent and live-dialable:
+ * v.flesh({ seatDepth: 0.03 }) (metres of extra cheek, roughly). The
+ * bone-scale gluteVolume dial rides on top of the sculpted shape. */
+export const SEAT_DEPTH_DEFAULT = 0.025;
+const _sculptCache = new WeakMap();
+
+export function sculptSeat(vrm, depthMeters) {
+  const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
+  if (!hips) return null;
+  const d = Math.max(0, Math.min(0.06, Number(depthMeters) || 0));
+  const meshes = [];
+  vrm.scene.traverse((o) => {
+    if (o.isSkinnedMesh && o.skeleton && o.skeleton.bones.indexOf(hips) >= 0) meshes.push(o);
+  });
+  if (!meshes.length) return null;
+  const skel = meshes[0].skeleton;
+  const hipsIdx = skel.bones.indexOf(hips);
+  const toHips = new THREE.Matrix4()
+    .multiplyMatrices(skel.boneInverses[hipsIdx], meshes[0].bindMatrix);
+  /* mesh units: world metres arrive via the scene scale in the matrices */
+  const sceneScale = 0.74863;
+  const dLocal = d / sceneScale;
+  const p = new THREE.Vector3();
+  const dir = new THREE.Vector3();
+  const fromHipsRot = new THREE.Matrix3().setFromMatrix4(
+    toHips.clone().invert());
+  const seen = new Set();
+  let moved = 0;
+  for (const mesh of meshes) {
+    const geo = mesh.geometry;
+    const pos = geo?.attributes?.position;
+    if (!pos || seen.has(pos)) continue;
+    seen.add(pos);
+    let cache = _sculptCache.get(pos);
+    if (!cache) {
+      /* First touch: remember the authored seat AND a COMMON displacement
+       * direction per vertex -- radial from its cheek's centre, not the
+       * vertex normal. Normals diverge where cloth meets skin (waistband,
+       * hem), and displacing along them let the skin outrun the shorts and
+       * poke through at 5 cm (measured). Radial-from-the-cheek moves the
+       * skin and the cloth above it identically, so layering survives any
+       * depth. Every later call rebuilds from this cache rather than
+       * compounding. */
+      const idx = [];
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+        const f = membership(p, GLUTE_REGION);
+        if (f > 0) idx.push(i, f);
+      }
+      const n = idx.length / 2;
+      const base = new Float32Array(n * 3);
+      const dirs = new Float32Array(n * 3);
+      /* cheek centres in hips-local, membership-weighted */
+      const c = { L: { w: 0, x: 0, y: 0, z: 0 }, R: { w: 0, x: 0, y: 0, z: 0 } };
+      for (let k = 0; k < idx.length; k += 2) {
+        const i = idx[k], f = idx[k + 1];
+        p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+        const side = p.x >= 0 ? c.L : c.R;
+        side.w += f; side.x += p.x * f; side.y += p.y * f; side.z += p.z * f;
+      }
+      for (const side of [c.L, c.R]) {
+        if (side.w > 0) { side.x /= side.w; side.y /= side.w; side.z /= side.w; }
+      }
+      for (let k = 0; k < idx.length; k += 2) {
+        const i = idx[k];
+        const off = (k / 2) * 3;
+        base[off] = pos.getX(i);
+        base[off + 1] = pos.getY(i);
+        base[off + 2] = pos.getZ(i);
+        p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+        const side = p.x >= 0 ? c.L : c.R;
+        dir.set(p.x - side.x, p.y - side.y, p.z - side.z);
+        if (dir.lengthSq() < 1e-8) dir.set(0, 0, -1);
+        dir.normalize().applyMatrix3(fromHipsRot).normalize();
+        dirs[off] = dir.x; dirs[off + 1] = dir.y; dirs[off + 2] = dir.z;
+      }
+      cache = { idx, base, dirs };
+      _sculptCache.set(pos, cache);
+    }
+    for (let k = 0; k < cache.idx.length; k += 2) {
+      const i = cache.idx[k], f = cache.idx[k + 1];
+      const off = (k / 2) * 3;
+      pos.setXYZ(i,
+        cache.base[off] + cache.dirs[off] * f * dLocal,
+        cache.base[off + 1] + cache.dirs[off + 1] * f * dLocal,
+        cache.base[off + 2] + cache.dirs[off + 2] * f * dLocal);
+      moved += 1;
+    }
+    pos.needsUpdate = true;
+    geo.computeBoundingSphere?.();
+  }
+  return { sculpted: moved, depthMeters: d };
+}
+
 const smoothstep = (a, b, x) => {
   if (b === a) return x < a ? 0 : 1;
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));

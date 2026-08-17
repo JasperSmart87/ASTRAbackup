@@ -33,7 +33,7 @@ import {
 } from "/static/js/astra_cursor_attention.mjs";
 import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs";
 import { auditSkeleton } from "/static/js/astra_skeleton_census.mjs";
-import { setGluteVolume } from "/static/js/astra_glutes.mjs";
+import { setGluteVolume, sculptSeat } from "/static/js/astra_glutes.mjs";
 import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
 import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
 import { createImpulses, stepImpulses, wanting, describeUrge }
@@ -2640,6 +2640,8 @@ async function mountVessel(canvas, hud) {
       const out = tuneSoftTissue(o);
       if (o.gluteVolume != null && vrmDriver)
         out.glute = setGluteVolume(vrmDriver.vrm, o.gluteVolume);
+      if (o.seatDepth != null && vrmDriver)
+        out.seat = sculptSeat(vrmDriver.vrm, o.seatDepth);
       return out;
     },
     /* Every joint limit, live, in degrees: v.joints(). Tune one by eye:

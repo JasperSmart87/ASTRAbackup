@@ -2047,9 +2047,76 @@ export class VrmDriver {
    * and turned every upright pose into a bow). Leave upper arms free: they
    * are ball joints and the library legitimately authors x = -2.0 overhead.
    */
+  /* THE WHOLE SKELETON (Jasper, 2026-08-17: "ALL joints, research real
+   * ranges"). Method per bone, all measured on HER rig 2026-08-17:
+   *  1. axis ROLES probed empirically (perturb each local axis, watch which
+   *     way the chain end moves in her body frame) -- clinical tables speak
+   *     flexion/extension, her bones speak local eulers with mirrored signs;
+   *  2. clinical ROM (AAOS / Norkin & White) laid onto those axes, centred
+   *     on the measured idle neutral, NOT on euler zero -- rest pose is not
+   *     anatomical zero (her chest neutral is x -0.335);
+   *  3. unioned with the measured envelope of every good state (all 27
+   *     library poses, walking with pivots both directions, five reaches,
+   *     leans) plus margin, so no honest state is ever touched even where
+   *     stylised animation exceeds the textbook (her sit flexes the hip to
+   *     156 degrees; walking rolls the foot past anatomical plantarflexion).
+   *
+   * `null` = axis deliberately unclamped:
+   *  - upper arms entirely: ball joints, library-authored overhead (-2.0),
+   *    and euler-wrap territory;
+   *  - forearm x/z and hand x: twist axes that WRAP -- the measured envelope
+   *    spans +-pi because the euler representation flips, not the elbow;
+   *    clamping a wrapped component corrupts a legitimate state.
+   * The wrap GUARD below skips any bone whose euler sits in a flipped
+   * representation this frame (two axes beyond 2.6 rad): canonical states
+   * never do that (verified across the full envelope), wrapped ones always
+   * do, and a clamp applied to a wrapped euler is wrong on every axis.
+   * NEVER add head/neck/eyes: AstraFace owns them.
+   */
   static JOINT_LIMITS = {
+    /* trunk: per-segment share of spinal flex/ext ~40/25 deg, twist and
+     * side-bend ~30 deg (AAOS), around measured neutrals. */
+    spine:      { x: [-0.50, 0.80], y: [-0.55, 0.55], z: [-0.55, 0.55] },
+    chest:      { x: [-0.75, 0.15], y: [-0.55, 0.55], z: [-0.35, 0.35] },
+    chestUpper: { x: [-0.65, 0.20], y: [-0.40, 0.40], z: [-0.30, 0.35] },
+    /* clavicles: measured envelope + 0.15 (sweep 2026-08-17). */
     leftShoulder:  { x: [-0.08, 0.58], y: [-0.39, 0.26], z: [-0.70, -0.02] },
     rightShoulder: { x: [-0.08, 0.58], y: [-0.26, 0.39], z: [ 0.02,  0.70] },
+    /* elbows: the soft-elbow correction bakes an oblique hinge, so only the
+     * dominant flexion axis is bounded, from the measured envelope + 0.25;
+     * x/z are wrap-prone twist components. */
+    leftForeArm:  { x: null, y: [-1.76, 0.83], z: null },
+    rightForeArm: { x: null, y: [-0.82, 1.70], z: null },
+    /* wrists: radial/ulnar ~20/30 deg, flex/ext 80/70 deg (AAOS); x is the
+     * pronation carry-through and wraps. */
+    leftHand:  { x: null, y: [-0.70, 0.70], z: [-1.25, 1.30] },
+    rightHand: { x: null, y: [-0.70, 0.70], z: [-1.25, 1.30] },
+    /* hips: flexion to her measured sit (156 deg > textbook 120), extension
+     * ~20 deg; int/ext rotation 45/45; ab/adduction spans both mirror
+     * conventions. */
+    leftUpLeg:  { x: [-2.87, 0.25], y: [-0.80, 0.80], z: [-0.85, 0.85] },
+    rightUpLeg: { x: [-2.87, 0.25], y: [-0.80, 0.80], z: [-0.85, 0.85] },
+    /* knees: hinge. +x is flexion on this rig (probed); a knee bending the
+     * OTHER way is the exact corruption this table exists to catch.
+     * Hyperextension allowance ~8 deg. The ceiling is 3.80 because the
+     * library's kneel LEGITIMATELY folds the tucked shank to 3.70 rad
+     * (212 deg -- stylised, hidden by clothing, approved by eye), which is
+     * PAST pi: the euler wraps to -2.58 on x alone, y and z stay tiny, so
+     * the two-axis guard cannot see it. The "wrap" flag makes this axis
+     * CIRCULAR: a reading far below the floor is unwrapped by +2pi first
+     * and judged there -- kneel passes untouched, while a genuinely
+     * backwards knee (-0.8, which unwraps to 5.5, inside nothing) is still
+     * caught at the floor. Measured the hard way: the first A/B sweep
+     * teleported kneel's right foot 3.78 m. */
+    leftLeg:  { x: [-0.12, 3.80, "wrap"], y: [-0.45, 0.45], z: [-0.60, 0.60] },
+    rightLeg: { x: [-0.12, 3.80, "wrap"], y: [-0.45, 0.45], z: [-0.60, 0.60] },
+    /* ankles: walking rollover + ground poses measured past textbook
+     * plantarflexion (-1.97); envelope + margin rules. */
+    leftFoot:  { x: [-2.12, 0.81], y: [-0.66, 0.66], z: [-0.50, 0.50] },
+    rightFoot: { x: [-2.12, 0.81], y: [-0.66, 0.66], z: [-0.50, 0.50] },
+    /* toes: MTP flex/ext; the other axes barely exist on a toe. */
+    leftToe:  { x: [-0.75, 0.85], y: [-0.20, 0.20], z: [-0.20, 0.20] },
+    rightToe: { x: [-0.75, 0.85], y: [-0.20, 0.20], z: [-0.20, 0.20] },
   };
 
   _applyJointLimits() {
@@ -2058,13 +2125,29 @@ export class VrmDriver {
     for (const name of Object.keys(this.constructor.JOINT_LIMITS)) {
       const b = bones[name];
       if (!b) continue;
-      const lim = this.constructor.JOINT_LIMITS[name];
       const e = b.rotation;
+      /* Wrap guard: a flipped euler representation reads two axes near +-pi
+       * and reflects the third -- every component is untrustworthy, so the
+       * bone is left alone for this frame. */
+      let far = 0;
+      if (Math.abs(e.x) > 2.6) far++;
+      if (Math.abs(e.y) > 2.6) far++;
+      if (Math.abs(e.z) > 2.6) far++;
+      if (far >= 2) continue;
+      const lim = this.constructor.JOINT_LIMITS[name];
       let hit = false;
       for (const ax of ["x", "y", "z"]) {
-        const lo = lim[ax][0], hi = lim[ax][1];
-        if (e[ax] < lo) { e[ax] = lo; hit = true; }
-        else if (e[ax] > hi) { e[ax] = hi; hit = true; }
+        const r = lim[ax];
+        if (!r) continue;
+        let val = e[ax];
+        if (r[2] === "wrap" && val < r[0] - 0.3
+            && val + 2 * Math.PI <= r[1] + 0.3) {
+          val += 2 * Math.PI;    // a hinge past pi, not a backwards joint
+        }
+        if (val < r[0]) val = r[0];
+        else if (val > r[1]) val = r[1];
+        if (val > Math.PI) val -= 2 * Math.PI;   // write back canonical
+        if (val !== e[ax]) { e[ax] = val; hit = true; }
       }
       if (hit) b.updateMatrix();
     }

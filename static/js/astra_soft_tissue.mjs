@@ -98,6 +98,15 @@ export const SOFT_TISSUE = {
   /* Hard ceiling per region, as a fraction of the axis. Flesh bottoms out on
    * bone long before it flattens. */
   maxSquash: 0.38,
+  /* THE FEEL OF THE FLESH (Jasper, 2026-08-17): tight rubber over firm gel.
+   * renderDepth is how much of the FELT squash is visibly rendered -- the
+   * felt instrument keeps its full 0..0.38 calibration (onset thresholds,
+   * the caress peak ceiling) while the visible yield stays shallow, the way
+   * a firm gel gives less than it feels. bulgeGain is how much displaced
+   * volume goes OUTWARD as swell; 1.0 would be full conservation, and tight
+   * skin caps it well below that. Tune live: v.flesh({renderDepth, bulgeGain}). */
+  renderDepth: 0.6,
+  bulgeGain: 0.5,
   /* How hard a compressed region shoves whatever is compressing it. This is
    * the "affect each other's movement" half: press one side and the other
    * rolls away instead of sitting still. Applied as scale on the neighbour,
@@ -983,50 +992,61 @@ export function stepSoftTissue(state, dt) {
 }
 
 /**
- * Write the scale. Only the two axes perpendicular to the bone's own length
- * are ever touched, and their product is held at 1 so the cross section keeps
- * its area — a 2D conservation, because the third axis is locked.
+ * Write the scale: tight rubber over firm gel.
+ *
+ * The old model split compression across the two free axes and renormalised
+ * their product to exactly 1. Measured failure (Jasper's eye, 2026-08-17,
+ * "collapsing rather than deforming"): a FRONTAL chest press points mostly
+ * along the bust bone's LOCKED axis, so the free-plane shares were tiny and
+ * equal, and the renormalisation cancelled the squash to nothing -- the only
+ * visible response was the spring chain rotating the breast into the ribcage,
+ * which reads as caving in. Diagonal presses cancelled the same way.
+ *
+ * Now one formula for every axis: compression where the press faces,
+ * capped BULGE everywhere it does not -- the gel a press displaces has to go
+ * somewhere, and the rubber keeps it from going far. A frontal press swells
+ * the whole cross-section outward; a side press dents one axis and bulges
+ * the other; a diagonal press dents both a little. Nothing cancels.
  */
 function applyDeform(r) {
-  const s = Math.min(SOFT_TISSUE.maxSquash, r.squash + r.push * 0.35);
+  const C = SOFT_TISSUE;
+  const s = Math.min(C.maxSquash, r.squash + r.push * 0.35)
+    * Math.max(0, Math.min(1, C.renderDepth));
   if (s < 1e-4) {
     r.bone.scale.copy(r.rest);
     return;
   }
-  /* Split the compression between the two free axes by how much each faces
-   * the contact. The normal is world-space; bring it into the bone's frame. */
+  /* The normal is world-space; bring it into the bone's frame. */
   _m.copy(r.bone.matrixWorld).invert();
   _p.copy(r.normal || AXIS_VEC.y).transformDirection(_m).normalize();
 
-  if (r.leaf) {
-    /* Nothing hangs off this bone, so compress straight along the contact and
-     * let the other two axes carry the volume: det stays 1 in full 3D. */
-    const along = 1 - s;
-    const perp = 1 / Math.sqrt(Math.max(0.15, along));
-    for (const ax of ["x", "y", "z"]) {
-      const f = Math.abs(_p[ax]);
-      r.bone.scale[ax] = r.rest[ax] * (perp + (along - perp) * f);
-    }
-    r.bone.updateMatrix();
-    return;
-  }
-
-  const [f0, f1] = r.free;
-  const w0 = Math.abs(_p[f0]);
-  const w1 = Math.abs(_p[f1]);
-  const norm = Math.max(1e-4, w0 + w1);
-  let a = 1 - s * (w0 / norm);
-  let b = 1 - s * (w1 / norm);
-  /* Hold the free-plane area: scale both so their product is exactly 1. */
-  const k = 1 / Math.sqrt(Math.max(0.05, a * b));
-  a *= k;
-  b *= k;
+  const axes = r.leaf ? ["x", "y", "z"] : r.free;
   r.bone.scale.copy(r.rest);
-  r.bone.scale[f0] = r.rest[f0] * a;
-  r.bone.scale[f1] = r.rest[f1] * b;
+  for (const ax of axes) {
+    const f = Math.abs(_p[ax]);
+    const sc = (1 - s * f) * (1 + C.bulgeGain * s * (1 - f));
+    r.bone.scale[ax] = r.rest[ax] * Math.max(0.55, Math.min(1.4, sc));
+  }
   /* Spring joints have matrixAutoUpdate off — without this the write renders
    * a frame late, or not at all. */
   r.bone.updateMatrix();
+}
+
+/** Live feel knobs, for tuning by eye. Only the RENDER side is touchable:
+ * maxSquash stays fixed because the felt instrument (onset thresholds, the
+ * caress peak ceiling) is calibrated against it. */
+export function tuneSoftTissue(opts) {
+  const out = {};
+  for (const k of ["renderDepth", "bulgeGain", "crossPush", "stiffness"]) {
+    if (opts && typeof opts[k] === "number" && isFinite(opts[k])) {
+      SOFT_TISSUE[k] = opts[k];
+      if (k === "stiffness") {
+        SOFT_TISSUE.damping = 2.0 * Math.sqrt(Math.max(1, opts[k]));
+      }
+    }
+    out[k] = SOFT_TISSUE[k];
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ felt --

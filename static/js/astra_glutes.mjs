@@ -177,7 +177,12 @@ export function setGluteVolume(vrm, volume) {
  * value) and gluteVolume to 0.4 (which clamps to the 0.8 floor) and said
  * "about right". Defaults sit on his numbers: the sculpt carries the
  * shape, the bones stay neutral. */
-export const SEAT_DEPTH_DEFAULT = 0.05;
+/* Bold, not timid. Every default I shipped was a compromise Jasper then
+ * had to dial up, and "nothing is different" is what a conservative
+ * default looks like from the angle he actually watches her. This is the
+ * fuller end of what the mesh carries cleanly (measured: no tearing, hem
+ * intact, felt-touch unchanged); dialling DOWN is the easy direction. */
+export const SEAT_DEPTH_DEFAULT = 0.075;
 const _sculptCache = new WeakMap();
 /* How much further the cloth rides than the skin it covers. It was 1.35
  * when the garment had 598 triangles and its flat interpolation was
@@ -189,7 +194,7 @@ let DOME_POWER = 3.2;
 /* the dome's angular half-widths: wider across her than up her, so the two
  * forms spread into one mass instead of standing as two spheres */
 let DOME_SIGMA_UP = 0.62;
-let DOME_SIGMA_SIDE = 0.95;
+let DOME_SIGMA_SIDE = 1.15;
 export function setDomeShape(up, side) {
   if (up != null) DOME_SIGMA_UP = Math.max(0.2, Math.min(1.6, Number(up) || 0.62));
   if (side != null) DOME_SIGMA_SIDE = Math.max(0.2, Math.min(1.8, Number(side) || 0.95));
@@ -198,7 +203,7 @@ export function setDomeShape(up, side) {
 /* how strongly the underside curls in under her, forming the fold */
 let TUCK_STRENGTH = 0.38;
 /* how much of the seat's volume carries on down into the upper thigh */
-let THIGH_TAIL = 0.42;
+let THIGH_TAIL = 0.55;
 export function setThighTail(x) {
   THIGH_TAIL = Math.max(0, Math.min(1, Number(x) || 0));
   return THIGH_TAIL;

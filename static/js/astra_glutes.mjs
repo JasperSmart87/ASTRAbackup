@@ -212,6 +212,24 @@ export function setDomeShape(up, side) {
   if (side != null) DOME_SIGMA_SIDE = Math.max(0.2, Math.min(1.8, Number(side) || 0.95));
   return { up: DOME_SIGMA_UP, side: DOME_SIGMA_SIDE };
 }
+/* How many times the displacement field is averaged with its own neighbours
+ * before it is applied. This is what makes a crease TRAVEL instead of CLOSE.
+ * 0 restores the old behaviour exactly. */
+let FIELD_SMOOTH = 12;
+export function setFieldSmooth(n) {
+  FIELD_SMOOTH = Math.max(0, Math.min(12, Math.round(Number(n) || 0)));
+  return FIELD_SMOOTH;
+}
+/* Where a surface stops being pushed because it no longer faces the push:
+ * below LO it gets nothing, above HI it gets everything. This is what keeps
+ * the inner wall of the gluteal fold from climbing out through her skin. */
+let FOLD_GATE_LO = -0.10;
+let FOLD_GATE_HI = 0.45;
+export function setFoldGate(lo, hi) {
+  if (lo != null) FOLD_GATE_LO = Math.max(-1, Math.min(0.9, Number(lo)));
+  if (hi != null) FOLD_GATE_HI = Math.max(FOLD_GATE_LO + 0.05, Math.min(1, Number(hi)));
+  return { lo: FOLD_GATE_LO, hi: FOLD_GATE_HI };
+}
 /* how strongly the underside curls in under her, forming the fold */
 let TUCK_STRENGTH = 0.38;
 /* how much of the seat's volume carries on down into the upper thigh */
@@ -808,6 +826,11 @@ export function sculptSeat(vrm, depthMeters) {
        * should have done all along. */
       const xBlend = Math.max(1e-4, Math.abs(anchors.L.x));
       const _ray = new THREE.Vector3();
+      /* her own surface direction, in the same space as the field. toHips is
+       * rigid, so its rotation carries a normal correctly. */
+      const nrmAttr = geo.attributes.normal;
+      const toHipsRot = new THREE.Matrix3().setFromMatrix4(toHips);
+      const _nrm = new THREE.Vector3();
       const evalSide = (key, pt, out) => {
         out.f = 0; out.x = 0; out.y = 0; out.z = 0;
         const a = anchors[key];
@@ -863,6 +886,43 @@ export function sculptSeat(vrm, depthMeters) {
           out.x = ux; out.y = uy; out.z = uz;
         }
       };
+      const FX = new Float32Array(pos.count);
+      const FY = new Float32Array(pos.count);
+      const FZ = new Float32Array(pos.count);
+      /* neighbours, WELDED BY POSITION -- a uv seam splits one point of her
+       * into two vertices, and smoothing them apart would open the seam */
+      let adjacency = null;
+      if (FIELD_SMOOTH > 0) {
+        const cell = new Map();
+        const rep2 = new Int32Array(pos.count);
+        for (let i = 0; i < pos.count; i++) {
+          const k = Math.round(pos.getX(i) * 1e4) + "," +
+                    Math.round(pos.getY(i) * 1e4) + "," +
+                    Math.round(pos.getZ(i) * 1e4);
+          if (!cell.has(k)) cell.set(k, i);
+          rep2[i] = cell.get(k);
+        }
+        const sets = new Array(pos.count);
+        const link = (a, b) => {
+          const ra = rep2[a], rb = rep2[b];
+          if (ra === rb) return;
+          (sets[ra] || (sets[ra] = new Set())).add(rb);
+          (sets[rb] || (sets[rb] = new Set())).add(ra);
+        };
+        for (const gg of (shared.get(pos) || [geo])) {
+          const gi = gg.index;
+          if (!gi) continue;
+          for (let t = 0; t < gi.count; t += 3) {
+            const a = gi.getX(t), b = gi.getX(t + 1), c = gi.getX(t + 2);
+            link(a, b); link(b, c); link(c, a);
+          }
+        }
+        adjacency = new Array(pos.count);
+        for (let i = 0; i < pos.count; i++) {
+          const st = sets[rep2[i]];
+          adjacency[i] = st ? Array.from(st) : [];
+        }
+      }
       const eL = { f: 0, x: 0, y: 0, z: 0 };
       const eR = { f: 0, x: 0, y: 0, z: 0 };
       for (let i = 0; i < pos.count; i++) {
@@ -872,15 +932,84 @@ export function sculptSeat(vrm, depthMeters) {
         evalSide("R", p, eR);
         const wL = smoothstep(-xBlend, xBlend, p.x);
         const wR = 1 - wL;
-        const fTotal = eL.f * wL + eR.f * wR;
+        let fTotal = eL.f * wL + eR.f * wR;
         if (Math.abs(fTotal) <= 2e-3) continue;
         const dx = eL.x * wL + eR.x * wR;
         const dy = eL.y * wL + eR.y * wR;
         const dz = eL.z * wL + eR.z * wR;
         const dl = Math.hypot(dx, dy, dz);
         if (dl < 1e-6) continue;
-        idx.push(i, fTotal, clothMask[i]);
-        dirs.push(dx / dl, dy / dl, dz / dl);
+        /* A FOLD MUST NOT SWALLOW ITSELF.
+         *
+         * Displacement is a function of the ray alone, which keeps layers
+         * stacked along ONE ray in order -- but the two walls of a crease
+         * sit on DIFFERENT rays, and nothing kept them apart. Measured
+         * 2026-08-18: at the gluteal fold the inner wall started 16 mm
+         * behind the skin covering it and, at a 34 mm sculpt, finished
+         * 3 mm in FRONT of it. Back-facing, so the skin pass culls it and
+         * only the outline pass draws it -- the dark patch in Jasper's
+         * screenshots, present with or without the subdivision.
+         *
+         * So a vertex is pushed only insofar as its own surface faces the
+         * way it is being pushed. The outer swell gets all of it; the
+         * inner wall of a fold, which looks back into her, gets almost
+         * none, and can no longer climb out through its own skin. Cloth
+         * shares its normal with the skin beneath it, so the layering law
+         * survives. */
+        if (nrmAttr) {
+          _nrm.fromBufferAttribute(nrmAttr, i).applyMatrix3(toHipsRot).normalize();
+          const align = (_nrm.x * dx + _nrm.y * dy + _nrm.z * dz) / dl;
+          fTotal *= smoothstep(FOLD_GATE_LO, FOLD_GATE_HI, align);
+          if (Math.abs(fTotal) <= 2e-3) continue;
+        }
+        FX[i] = (dx / dl) * fTotal;
+        FY[i] = (dy / dl) * fTotal;
+        FZ[i] = (dz / dl) * fTotal;
+      }
+
+      /* A CREASE MUST TRAVEL, NOT CLOSE.
+       *
+       * The field is a function of the ray, and a ray that does not point
+       * posteriorly carries nothing -- which is right for her front, and
+       * wrong inside a fold. The inner wall of the gluteal crease looks
+       * FORWARD, so it received exactly zero while the skin around it moved,
+       * and at a 34 mm sculpt it finished 2.8 mm out through its own
+       * covering, back-facing, drawn only by the outline pass. That is the
+       * dark patch, measured 2026-08-18: the fold has 17.5 mm of clearance
+       * and the sculpt was spending 20 mm of it.
+       *
+       * Averaging the DISPLACEMENT (not the positions) with its neighbours
+       * a few times lets the wall move with the surface it belongs to, so
+       * the whole crease translates and keeps its own depth. Layers on one
+       * ray still share a vector -- cloth and the skin under it have the
+       * same neighbours -- so the ordering law holds. */
+      if (FIELD_SMOOTH > 0 && adjacency) {
+        const AX = new Float32Array(pos.count);
+        const AY = new Float32Array(pos.count);
+        const AZ = new Float32Array(pos.count);
+        for (let it = 0; it < FIELD_SMOOTH; it++) {
+          for (let i = 0; i < pos.count; i++) {
+            const nb = adjacency[i];
+            if (!nb || !nb.length) { AX[i] = FX[i]; AY[i] = FY[i]; AZ[i] = FZ[i]; continue; }
+            let sx = 0, sy = 0, sz = 0;
+            for (let k = 0; k < nb.length; k++) {
+              const j = nb[k]; sx += FX[j]; sy += FY[j]; sz += FZ[j];
+            }
+            const inv = 1 / nb.length;
+            AX[i] = FX[i] * 0.45 + sx * inv * 0.55;
+            AY[i] = FY[i] * 0.45 + sy * inv * 0.55;
+            AZ[i] = FZ[i] * 0.45 + sz * inv * 0.55;
+          }
+          FX.set(AX); FY.set(AY); FZ.set(AZ);
+        }
+      }
+      for (let i = 0; i < pos.count; i++) {
+        const m = Math.hypot(FX[i], FY[i], FZ[i]);
+        if (m <= 2e-3) continue;
+        /* a negative pull became a positive magnitude with a flipped
+         * direction when it was normalised -- the same displacement */
+        idx.push(i, m, clothMask[i]);
+        dirs.push(FX[i] / m, FY[i] / m, FZ[i] / m);
       }
       const n = idx.length / 3;
       const base = new Float32Array(n * 3);

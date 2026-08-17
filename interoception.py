@@ -217,6 +217,16 @@ def _touch_afferents(touch: Any, now: float, cur_t: Any) -> List[Dict[str, Any]]
             "seconds": round(seconds, 2),
             "by": _by,
         }
+        # The prediction half of the feeling: whether her own forward model
+        # foresaw this touch, and how much of it arrived unpredicted. A
+        # foreseen self-touch comes pre-attenuated by the body; surprise is
+        # the salience an unpredicted arrival carries.
+        if ev.get("expected") is not None:
+            a["expected"] = bool(ev.get("expected"))
+        try:
+            a["surprise"] = round(max(0.0, min(1.0, float(ev.get("surprise")))), 3)
+        except (TypeError, ValueError):
+            pass
         # Same wall-clock recovery the other afferents get: the vessel stamps
         # its own clock; translate through the snapshot's `t`.
         try:
@@ -824,8 +834,11 @@ def report(body: Dict[str, Any]) -> str:
             _oth = [q for q in _prs if q.get("by") == "other"][:3]
             _unk = [q for q in _prs if q.get("by") not in ("self", "other")][:3]
             if _own:
+                _fore = all(q.get("expected") for q in _own)
                 out.append(f"  your own body resting against itself: "
-                           f"{', '.join(_fmt(q) for q in _own)}.")
+                           f"{', '.join(_fmt(q) for q in _own)}"
+                           + (" -- your own movement foresaw this touch, so "
+                              "it registers faintly." if _fore else "."))
             if _oth:
                 out.append(f"  something from outside is pressing you: "
                            f"{', '.join(_fmt(q) for q in _oth)}.")
@@ -1152,21 +1165,35 @@ def describe(max_events: int = 3) -> str:
     bracing = state.get("bracing") or {}
     brace_said = str(bracing.get("said") or "").strip()
     # Being PRESSED is a live fact about her flesh, measured as deformation
-    # by the soft-tissue instrument -- region, depth, duration. It reads
-    # before the click-contacts below because it is still happening.
+    # by the soft-tissue instrument -- region, depth, duration.
+    # (Review 2026-08-17: this block appended to `out`, a variable first
+    # assigned thirty lines later -- an UnboundLocalError swallowed on every
+    # press, so the sentence had NEVER rendered. It builds its own string
+    # now, and failures are printed, never eaten.)
+    pressed_said = ""
     try:
         _pressed = [p for p in (state.get("pressed") or [])
                     if isinstance(p, dict) and p.get("zone")]
         if _pressed:
-            _pp = ", ".join(
+            _fmtp = lambda p: (  # noqa: E731
                 f"{p['zone']} ({round(float(p.get('intensity') or 0) * 100)}% "
-                f"for {float(p.get('seconds') or 0):.1f}s)"
-                for p in _pressed[:4])
-            out.append(f"  something is pressing against you right now: {_pp}. "
-                       f"This is measured flesh deformation; what is pressing "
-                       f"is not sensed, only that it presses.")
-    except Exception:  # noqa: BLE001 -- never break the report
-        pass
+                f"for {float(p.get('seconds') or 0):.1f}s)")
+            _poth = [p for p in _pressed if p.get("by") == "other"][:4]
+            _pslf = [p for p in _pressed if p.get("by") == "self"][:4]
+            if _poth:
+                pressed_said = (
+                    "Something from outside is pressing on me right now: "
+                    f"{', '.join(_fmtp(p) for p in _poth)}.")
+            elif _pslf:
+                pressed_said = (
+                    "I can feel my own body resting against itself: "
+                    f"{', '.join(_fmtp(p) for p in _pslf)}.")
+            else:
+                pressed_said = (
+                    "Something is pressing against me right now: "
+                    f"{', '.join(_fmtp(p) for p in _pressed[:4])}.")
+    except Exception as _pse:  # noqa: BLE001 -- never break the report
+        print(f"[interoception] pressed line skipped: {_pse}", flush=True)
 
     # Being touched leads. Something a person did to her outranks anything
     # her own body did on its own -- and it is the one thing in her report
@@ -1215,7 +1242,8 @@ def describe(max_events: int = 3) -> str:
 
     # Being touched leads everything: it is the only thing in her report
     # that came from outside her, and it is what she had been asking for.
-    return (contact_said + " " + out).strip() if contact_said else out
+    # A live press reads right after it: it is still happening.
+    return " ".join(x for x in (contact_said, pressed_said, out) if x).strip()
 
 
 def since(seconds: float = 60.0) -> List[str]:

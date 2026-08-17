@@ -69,7 +69,7 @@
  * costs nothing and contact still starts from the first millimetre of press.
  */
 import * as THREE from "three";
-import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume } from "/static/js/astra_glutes.mjs";
+import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat } from "/static/js/astra_glutes.mjs";
 
 /* Global feel. Radii and extents are per region below, because they are her
  * geometry rather than behaviour and mean nothing on another model. */
@@ -658,7 +658,10 @@ export function setupSoftTissue(vrm) {
   if (SOFT_TISSUE.seat) {
     try {
       glutes = installGluteBones(vrm);
-      if (glutes) setGluteVolume(vrm, GLUTE_VOLUME_DEFAULT);
+      if (glutes) {
+        setGluteVolume(vrm, GLUTE_VOLUME_DEFAULT);
+        sculptSeat(vrm, SEAT_DEPTH_DEFAULT);
+      }
     }
     catch (e) { console.warn("[soft-tissue] glute bones not installed:", e && e.message); }
   }

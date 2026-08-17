@@ -188,6 +188,18 @@ let CLOTH_LIFT = 1.08;
 let DOME_POWER = 3.2;
 /* how strongly the underside curls in under her, forming the fold */
 let TUCK_STRENGTH = 0.55;
+/* how much of the seat's volume carries on down into the upper thigh */
+let THIGH_TAIL = 0.42;
+export function setThighTail(x) {
+  THIGH_TAIL = Math.max(0, Math.min(1, Number(x) || 0));
+  return THIGH_TAIL;
+}
+/* how deeply the small of her back hollows above the seat, in field units */
+let LUMBAR_DEPTH = 0.35;
+export function setLumbar(x) {
+  LUMBAR_DEPTH = Math.max(0, Math.min(1, Number(x) || 0));
+  return LUMBAR_DEPTH;
+}
 export function setTuck(x) {
   TUCK_STRENGTH = Math.max(0, Math.min(1.2, Number(x) || 0));
   return TUCK_STRENGTH;
@@ -555,17 +567,34 @@ export function sculptSeat(vrm, depthMeters) {
          * fades over a wide band of ray angles, and the steeper the ray the
          * more its displacement TUCKS forward, so the bottom of the cheek
          * curls under her instead of jutting out. */
-        const hemGuard = 1 - smoothstep(0.58, 0.99, -uy);
-        const f = bell * teardrop * hemGuard;
-        if (f <= 2e-3) continue;
+        /* THE FORMS AROUND IT (Jasper, 2026-08-17, circling the lower back
+         * and the thigh): a seat that stops dead at its own edges reads as
+         * a ball stuck on a mannequin. In every reference the mass flows --
+         * the lumbar hollows above it, and below the fold the volume does
+         * not vanish, it becomes UPPER THIGH. So the field carries a tail
+         * past the fold, and a small negative lobe above the seat pulls
+         * the small of her back in. Both are functions of the ray alone,
+         * so the layering law is untouched. */
+        const belowFold = smoothstep(0.55, 0.92, -uy);
+        const seatPart = 1 - belowFold;
+        const thighPart = THIGH_TAIL * belowFold
+          * (1 - smoothstep(0.88, 1.0, -uy));
+        const f = bell * teardrop * (seatPart + thighPart);
+        const lumbar = -LUMBAR_DEPTH * Math.pow(Math.max(0, cosA), 1.6)
+          * smoothstep(0.02, 0.42, uy);
+        if (Math.abs(f) <= 2e-3 && Math.abs(lumbar) <= 2e-3) continue;
+        const fTotal = f + lumbar;
         const tuck = TUCK_STRENGTH * smoothstep(0.18, 0.80, -uy);
         if (tuck > 1e-4) {
           const tz = uz + tuck;                 // +z is into her body
           const tl = Math.hypot(ux, uy, tz) || 1;
-          idx.push(i, f, clothMask[i]);
+          idx.push(i, fTotal, clothMask[i]);
           dirs.push(ux / tl, uy / tl, tz / tl);
           continue;
         }
+        idx.push(i, fTotal, clothMask[i]);
+        dirs.push(ux, uy, uz);
+        continue;
         idx.push(i, f, clothMask[i]);
         dirs.push(ux, uy, uz);
       }

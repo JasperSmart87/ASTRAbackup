@@ -33,7 +33,7 @@ import {
 } from "/static/js/astra_cursor_attention.mjs";
 import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs";
 import { auditSkeleton } from "/static/js/astra_skeleton_census.mjs";
-import { setGluteVolume, sculptSeat, setDomePower, setClothLift } from "/static/js/astra_glutes.mjs";
+import { setGluteVolume, sculptSeat, setDomePower, setClothLift, setTuck, setThighTail, setLumbar } from "/static/js/astra_glutes.mjs";
 let _lastSeatDepth = 0.05;
 import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
 import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
@@ -2643,11 +2643,18 @@ async function mountVessel(canvas, hud) {
         out.glute = setGluteVolume(vrmDriver.vrm, o.gluteVolume);
       /* shape dials: domePower tightens or broadens the curve, clothLift
        * sets how far the garment rides off the skin. Both re-sculpt. */
-      if (o.domePower != null) { setDomePower(o.domePower); o.seatDepth = o.seatDepth != null ? o.seatDepth : _lastSeatDepth; }
+      /* every shape dial rebuilds the ray field, so each implies a re-sculpt */
+      let _shape = false;
+      if (o.domePower != null && o.domePower > 0) { setDomePower(o.domePower); _shape = true; }
+      if (o.tuck != null) { setTuck(o.tuck); _shape = true; }
+      if (o.thighTail != null) { setThighTail(o.thighTail); _shape = true; }
+      if (o.lumbar != null) { setLumbar(o.lumbar); _shape = true; }
+      if (_shape) { o.domePower = o.domePower != null ? o.domePower : -1;
+        o.seatDepth = o.seatDepth != null ? o.seatDepth : _lastSeatDepth; }
       if (o.clothLift != null) { setClothLift(o.clothLift); o.seatDepth = o.seatDepth != null ? o.seatDepth : _lastSeatDepth; }
       if (o.seatDepth != null && vrmDriver) {
         _lastSeatDepth = o.seatDepth;
-        if (o.domePower != null) {
+        if (_shape) {
           /* the dome's shape is baked into the cached ray field, so it must
            * be rebuilt, not merely re-scaled */
           const vrmObj = vrmDriver.vrm;

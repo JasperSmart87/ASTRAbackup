@@ -94,12 +94,18 @@ import * as THREE from "three";
 export const GLUTE_REGION = {
   zNear: 0.02,      // the seat begins this far behind the hips origin
   zFull: 0.07,      // and is fully claimed by this depth
-  yLow: -0.18,      // fades into the thigh below here
-  yLowFull: -0.14,
+  /* WIDE fades on every boundary. Jasper's live captures at 1.8+ tore the
+   * shorts along the two gradients that were still steep: the CLEFT (the
+   * anchored midline strip beside fully swollen cheeks split the seam up
+   * the middle) and the HEM (half-faded verts at the shorts' lower edge
+   * flapped outward). The steeper the membership gradient, the harder the
+   * low-poly cloth tears under volume -- so every fade is now long. */
+  yLow: -0.21,      // fades into the thigh below here
+  yLowFull: -0.10,
   yHighFull: 0.0,   // fades into the lower back above here
   yHigh: 0.05,
   xCleft: 0.008,    // midline strip left to the hips: the gluteal cleft
-  xFull: 0.045,
+  xFull: 0.075,
   xFadeOut: 0.11,   // the outer hip: membership starts fading here...
   xLimit: 0.16,     // ...and is gone by here. A hard cliff at this edge
                     // tore the surface under volume (measured 2026-08-17:
@@ -125,7 +131,11 @@ export function setGluteVolume(vrm, volume) {
    * fraction (membership x hips share, ~0.4-0.6), so the rendered swell is
    * roughly half the nominal scale -- 1.5 nominal reads ~1.2 on skin. The
    * range runs high to compensate; the eye owns the number. */
-  const s = Math.max(0.8, Math.min(2.2, Number(volume) || 1));
+  /* Ceiling 1.9: the shorts are low-poly, and past this the cloth tears no
+   * matter how soft the gradients are. Reference-level volume beyond it is
+   * a MESH job (a sculpt in Blender/VRoid), not a runtime one -- said
+   * honestly rather than shredding her. */
+  const s = Math.max(0.8, Math.min(1.9, Number(volume) || 1));
   let n = 0;
   for (const side of ["L", "R"]) {
     const b = vrm && vrm.scene && vrm.scene.getObjectByName("J_Sec_" + side + "_Glute");

@@ -186,8 +186,17 @@ const _sculptCache = new WeakMap();
 let CLOTH_LIFT = 1.08;
 /* how tightly the dome hugs its axis: 2 is a broad swell, 6 a tight ball */
 let DOME_POWER = 3.2;
+/* the dome's angular half-widths: wider across her than up her, so the two
+ * forms spread into one mass instead of standing as two spheres */
+let DOME_SIGMA_UP = 0.62;
+let DOME_SIGMA_SIDE = 0.95;
+export function setDomeShape(up, side) {
+  if (up != null) DOME_SIGMA_UP = Math.max(0.2, Math.min(1.6, Number(up) || 0.62));
+  if (side != null) DOME_SIGMA_SIDE = Math.max(0.2, Math.min(1.8, Number(side) || 0.95));
+  return { up: DOME_SIGMA_UP, side: DOME_SIGMA_SIDE };
+}
 /* how strongly the underside curls in under her, forming the fold */
-let TUCK_STRENGTH = 0.55;
+let TUCK_STRENGTH = 0.38;
 /* how much of the seat's volume carries on down into the upper thigh */
 let THIGH_TAIL = 0.42;
 export function setThighTail(x) {
@@ -514,6 +523,23 @@ export function sculptSeat(vrm, depthMeters) {
         centerDir[key] = new THREE.Vector3(
           a.x / a.w - an.x, a.y / a.w - an.y, a.z / a.w - an.z).normalize();
       }
+      /* A local frame per cheek: the dome's own up and side. An isotropic
+       * cos^n dome is a SPHERE, and two spheres side by side read exactly
+       * as Jasper drew them (2026-08-17) -- two balls with a canyon
+       * between, because nothing fills the middle. A real seat is a broad
+       * shield: wider than deep, the two halves overlapping near the top
+       * and parting only low. This frame lets the falloff be wide
+       * laterally and softer vertically instead of round. */
+      const frame = {};
+      for (const key of ["L", "R"]) {
+        const cd = centerDir[key];
+        const up = new THREE.Vector3(0, 1, 0);
+        up.addScaledVector(cd, -up.dot(cd));
+        if (up.lengthSq() < 1e-6) up.set(0, 1, 0);
+        up.normalize();
+        const side = new THREE.Vector3().crossVectors(cd, up).normalize();
+        frame[key] = { up, side };
+      }
       let rSum = 0, rN = 0;
       for (let i = 0; i < pos.count; i++) {
         p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
@@ -558,7 +584,17 @@ export function sculptSeat(vrm, depthMeters) {
         const cd = centerDir[key];
         const cosA = ux * cd.x + uy * cd.y + uz * cd.z;
         if (cosA <= 0) continue;
-        const bell = Math.pow(cosA, DOME_POWER);
+        /* elliptical falloff: the ray's angular offset up/down and side to
+         * side, each with its own width. DOME_POWER still scales the whole
+         * thing, so that dial keeps meaning "tighter or broader". */
+        const fr = frame[key];
+        const au = Math.asin(Math.max(-1, Math.min(1,
+          ux * fr.up.x + uy * fr.up.y + uz * fr.up.z)));
+        const as = Math.asin(Math.max(-1, Math.min(1,
+          ux * fr.side.x + uy * fr.side.y + uz * fr.side.z)));
+        const su = DOME_SIGMA_UP * (3.2 / DOME_POWER);
+        const ss = DOME_SIGMA_SIDE * (3.2 / DOME_POWER);
+        const bell = Math.exp(-((au * au) / (su * su) + (as * as) / (ss * ss)));
         const teardrop = 1 + GLUTE_REGION.bottomGain
           * smoothstep(0.05, 0.55, -uy);
         /* The underside is a FOLD, not a cut. A narrow hem guard ended the

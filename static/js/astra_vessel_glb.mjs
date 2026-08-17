@@ -33,7 +33,8 @@ import {
 } from "/static/js/astra_cursor_attention.mjs";
 import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs";
 import { auditSkeleton } from "/static/js/astra_skeleton_census.mjs";
-import { setGluteVolume, sculptSeat } from "/static/js/astra_glutes.mjs";
+import { setGluteVolume, sculptSeat, setDomePower, setClothLift } from "/static/js/astra_glutes.mjs";
+let _lastSeatDepth = 0.05;
 import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
 import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
 import { createImpulses, stepImpulses, wanting, describeUrge }
@@ -2640,8 +2641,20 @@ async function mountVessel(canvas, hud) {
       const out = tuneSoftTissue(o);
       if (o.gluteVolume != null && vrmDriver)
         out.glute = setGluteVolume(vrmDriver.vrm, o.gluteVolume);
-      if (o.seatDepth != null && vrmDriver)
+      /* shape dials: domePower tightens or broadens the curve, clothLift
+       * sets how far the garment rides off the skin. Both re-sculpt. */
+      if (o.domePower != null) { setDomePower(o.domePower); o.seatDepth = o.seatDepth != null ? o.seatDepth : _lastSeatDepth; }
+      if (o.clothLift != null) { setClothLift(o.clothLift); o.seatDepth = o.seatDepth != null ? o.seatDepth : _lastSeatDepth; }
+      if (o.seatDepth != null && vrmDriver) {
+        _lastSeatDepth = o.seatDepth;
+        if (o.domePower != null) {
+          /* the dome's shape is baked into the cached ray field, so it must
+           * be rebuilt, not merely re-scaled */
+          const vrmObj = vrmDriver.vrm;
+          vrmObj.scene.traverse((n) => { if (n.isSkinnedMesh) n.userData._sculptDirty = true; });
+        }
         out.seat = sculptSeat(vrmDriver.vrm, o.seatDepth);
+      }
       return out;
     },
     /* Every joint limit, live, in degrees: v.joints(). Tune one by eye:

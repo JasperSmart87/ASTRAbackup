@@ -177,13 +177,227 @@ export function setGluteVolume(vrm, volume) {
  * value) and gluteVolume to 0.4 (which clamps to the 0.8 floor) and said
  * "about right". Defaults sit on his numbers: the sculpt carries the
  * shape, the bones stay neutral. */
-export const SEAT_DEPTH_DEFAULT = 0.04;
+export const SEAT_DEPTH_DEFAULT = 0.05;
 const _sculptCache = new WeakMap();
+/* How much further the cloth rides than the skin it covers. It was 1.35
+ * when the garment had 598 triangles and its flat interpolation was
+ * pierced by the skin's curve; with the seat densified 6x, the cloth
+ * follows the curve itself and only needs the thickness of cloth. */
+let CLOTH_LIFT = 1.08;
+/* how tightly the dome hugs its axis: 2 is a broad swell, 6 a tight ball */
+let DOME_POWER = 3.2;
+export function setDomePower(x) {
+  DOME_POWER = Math.max(1, Math.min(10, Number(x) || 3.2));
+  return DOME_POWER;
+}
+export function setClothLift(x) {
+  CLOTH_LIFT = Math.max(1, Math.min(2.5, Number(x) || 1));
+  return CLOTH_LIFT;
+}
+
+/* NORMALS AFTER A SCULPT (measured 2026-08-17: black shards all over the
+ * seat). VRM's MToon draws its outline as an inverted hull expanded along
+ * each vertex NORMAL, so a moved vertex with a stale normal pushes its
+ * outline straight through the surface. Worse, her skin and both garments
+ * SHARE one position buffer with separate index sets, so no single
+ * geometry.computeVertexNormals() is correct -- it would rebuild normals
+ * from one surface's triangles and wreck the others. This accumulates face
+ * normals from EVERY geometry sharing the buffer, then normalises once. */
+function recomputeSharedNormals(pos, geos, touched, original) {
+  const nrm = geos[0].attributes.normal;
+  if (!nrm) return 0;
+  const N = pos.count;
+  /* Authored normals are restored everywhere first: VRoid ships custom
+   * smoothing that a blind recompute flattens, and only the sculpted
+   * neighbourhood has any right to change. */
+  if (original) for (let i = 0; i < N * 3; i++) nrm.array[i] = original[i];
+  const acc = new Float32Array(N * 3);
+  const pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3();
+  const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+  let tris = 0;
+  for (const geo of geos) {
+    const index = geo.index;
+    if (!index) continue;
+    for (let i = 0; i < index.count; i += 3) {
+      const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+      pA.fromBufferAttribute(pos, a);
+      pB.fromBufferAttribute(pos, b);
+      pC.fromBufferAttribute(pos, c);
+      cb.subVectors(pC, pB); ab.subVectors(pA, pB);
+      cb.cross(ab);
+      acc[a * 3] += cb.x; acc[a * 3 + 1] += cb.y; acc[a * 3 + 2] += cb.z;
+      acc[b * 3] += cb.x; acc[b * 3 + 1] += cb.y; acc[b * 3 + 2] += cb.z;
+      acc[c * 3] += cb.x; acc[c * 3 + 1] += cb.y; acc[c * 3 + 2] += cb.z;
+      tris += 1;
+    }
+  }
+  for (let i = 0; i < N; i++) {
+    if (touched && !touched[i]) continue;
+    const x = acc[i * 3], y = acc[i * 3 + 1], z = acc[i * 3 + 2];
+    const l = Math.sqrt(x * x + y * y + z * z);
+    if (l > 1e-9) nrm.setXYZ(i, x / l, y / l, z / l);
+  }
+  nrm.needsUpdate = true;
+  return tris;
+}
+
+
+/* GIVE THE GARMENT ENOUGH GEOMETRY TO CURVE.
+ *
+ * Her shorts cover the seat with 598 triangles; the skin beneath them uses
+ * 5446 vertices. No displacement field can make that cloth look round --
+ * measured 2026-08-17: a smooth bulge on dense skin pushes through the flat
+ * interpolation of a sparse cloth triangle as black starbursts, and lifting
+ * the cloth clear of it only turns the seat boxy. So the cloth is SUBDIVIDED
+ * where it covers the seat: every seat triangle is split 1 -> 16, with
+ * position, normal, uv and skin weights interpolated at each new vertex.
+ *
+ * This is the Blender job, done in code at load: the file on disk is never
+ * touched, the bone count never changes, and every downstream system
+ * re-measures her at load anyway.
+ */
+export function densifySeatCloth(vrm, levels = 2) {
+  const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
+  if (!hips) return null;
+  const targets = [];
+  vrm.scene.traverse((o) => {
+    if (!o.isSkinnedMesh || !o.geometry || !o.geometry.index) return;
+    if (o.userData._seatDensified) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (!mats.some((m) => m && /CLOTH/i.test(m.name || ""))) return;
+    /* A HANGING garment is not seat cloth. Her top's hem falls across the
+     * upper seat, and inflating it with the glutes put a shelf on her back
+     * (side capture, 2026-08-17). Only the fitted layer takes the shape. */
+    if (mats.some((m) => m && /Tops/i.test(m.name || ""))) return;
+    if (!o.skeleton || o.skeleton.bones.indexOf(hips) < 0) return;
+    targets.push(o);
+  });
+  if (!targets.length) return null;
+
+  const out = [];
+  for (const mesh of targets) {
+    const geo = mesh.geometry;
+    const skel = mesh.skeleton;
+    const hipsIdx = skel.bones.indexOf(hips);
+    const toHips = new THREE.Matrix4()
+      .multiplyMatrices(skel.boneInverses[hipsIdx], mesh.bindMatrix);
+    const srcPos = geo.attributes.position;
+    const srcNrm = geo.attributes.normal;
+    const srcUv = geo.attributes.uv;
+    const srcSi = geo.attributes.skinIndex;
+    const srcSw = geo.attributes.skinWeight;
+    const index = geo.index;
+
+    /* --- compact to the vertices this garment actually uses ------------- */
+    const remap = new Map();
+    const P = [], N = [], U = [], SI = [], SW = [];
+    const take = (i) => {
+      let n = remap.get(i);
+      if (n != null) return n;
+      n = P.length / 3;
+      remap.set(i, n);
+      P.push(srcPos.getX(i), srcPos.getY(i), srcPos.getZ(i));
+      N.push(srcNrm.getX(i), srcNrm.getY(i), srcNrm.getZ(i));
+      U.push(srcUv ? srcUv.getX(i) : 0, srcUv ? srcUv.getY(i) : 0);
+      for (let k = 0; k < 4; k++) {
+        SI.push(srcSi ? srcSi.getComponent(i, k) : 0);
+        SW.push(srcSw ? srcSw.getComponent(i, k) : 0);
+      }
+      return n;
+    };
+    let tris = [];
+    for (let i = 0; i < index.count; i += 3)
+      tris.push([take(index.getX(i)), take(index.getX(i + 1)), take(index.getX(i + 2))]);
+
+    /* --- which triangles cover the seat --------------------------------- */
+    const pv = new THREE.Vector3();
+    const memberOf = (v) => {
+      pv.set(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]).applyMatrix4(toHips);
+      return membership(pv, GLUTE_REGION);
+    };
+    const seatTri = (t) =>
+      memberOf(t[0]) > 0 || memberOf(t[1]) > 0 || memberOf(t[2]) > 0;
+
+    /* --- subdivide those triangles, level by level ---------------------- */
+    const edgeMid = new Map();
+    const midpoint = (a, b) => {
+      const key = a < b ? a * 1e6 + b : b * 1e6 + a;
+      let m = edgeMid.get(key);
+      if (m != null) return m;
+      m = P.length / 3;
+      edgeMid.set(key, m);
+      P.push((P[a * 3] + P[b * 3]) / 2,
+             (P[a * 3 + 1] + P[b * 3 + 1]) / 2,
+             (P[a * 3 + 2] + P[b * 3 + 2]) / 2);
+      const nx = (N[a * 3] + N[b * 3]) / 2,
+            ny = (N[a * 3 + 1] + N[b * 3 + 1]) / 2,
+            nz = (N[a * 3 + 2] + N[b * 3 + 2]) / 2;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      N.push(nx / nl, ny / nl, nz / nl);
+      U.push((U[a * 2] + U[b * 2]) / 2, (U[a * 2 + 1] + U[b * 2 + 1]) / 2);
+      /* skin weights: merge both vertices' influence maps, keep the four
+       * strongest, renormalise -- a midpoint that skins differently from
+       * its own edge would tear when she moves */
+      const acc = new Map();
+      for (const v of [a, b]) {
+        for (let k = 0; k < 4; k++) {
+          const w = SW[v * 4 + k];
+          if (w <= 0) continue;
+          const bi = SI[v * 4 + k];
+          acc.set(bi, (acc.get(bi) || 0) + w / 2);
+        }
+      }
+      const top = [...acc.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4);
+      let tot = 0;
+      for (const e of top) tot += e[1];
+      for (let k = 0; k < 4; k++) {
+        SI.push(top[k] ? top[k][0] : 0);
+        SW.push(top[k] && tot > 0 ? top[k][1] / tot : 0);
+      }
+      return m;
+    };
+    let added = 0;
+    for (let lv = 0; lv < levels; lv++) {
+      const next = [];
+      for (const t of tris) {
+        if (!seatTri(t)) { next.push(t); continue; }
+        const [a, b, c] = t;
+        const ab = midpoint(a, b), bc = midpoint(b, c), ca = midpoint(c, a);
+        next.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+        added += 3;
+      }
+      tris = next;
+    }
+    if (!added) continue;
+
+    /* --- install the new geometry -------------------------------------- */
+    const ng = new THREE.BufferGeometry();
+    ng.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+    ng.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));
+    if (srcUv) ng.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2));
+    ng.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(SI, 4));
+    ng.setAttribute("skinWeight", new THREE.Float32BufferAttribute(SW, 4));
+    const flat = [];
+    for (const t of tris) flat.push(t[0], t[1], t[2]);
+    ng.setIndex(flat);
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    if (mats.length > 1) {
+      /* the base pass and MToon's outline hull both draw the whole range */
+      for (let m = 0; m < mats.length; m++) ng.addGroup(0, flat.length, m);
+    }
+    ng.computeBoundingSphere();
+    ng.computeBoundingBox();
+    mesh.geometry = ng;
+    mesh.userData._seatDensified = true;
+    out.push({ mesh: mesh.name, tris: tris.length, verts: P.length / 3 });
+  }
+  return out;
+}
 
 export function sculptSeat(vrm, depthMeters) {
   const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
   if (!hips) return null;
-  const d = Math.max(0, Math.min(0.06, Number(depthMeters) || 0));
+  const d = Math.max(0, Math.min(0.09, Number(depthMeters) || 0));
   const meshes = [];
   vrm.scene.traverse((o) => {
     if (o.isSkinnedMesh && o.skeleton && o.skeleton.bones.indexOf(hips) >= 0) meshes.push(o);
@@ -193,94 +407,193 @@ export function sculptSeat(vrm, depthMeters) {
   const hipsIdx = skel.bones.indexOf(hips);
   const toHips = new THREE.Matrix4()
     .multiplyMatrices(skel.boneInverses[hipsIdx], meshes[0].bindMatrix);
-  /* mesh units: world metres arrive via the scene scale in the matrices */
+  const fromHips = toHips.clone().invert();
   const sceneScale = 0.74863;
   const dLocal = d / sceneScale;
   const p = new THREE.Vector3();
-  const dir = new THREE.Vector3();
-  const fromHipsRot = new THREE.Matrix3().setFromMatrix4(
-    toHips.clone().invert());
+  const q = new THREE.Vector3();
+  /* every geometry that shares each position buffer, so normals can be
+   * rebuilt from all of the surfaces that ride on it */
+  const shared = new Map();
+  for (const mesh of meshes) {
+    const g = mesh.geometry, ps = g?.attributes?.position;
+    if (!ps) continue;
+    if (!shared.has(ps)) shared.set(ps, []);
+    shared.get(ps).push(g);
+  }
   const seen = new Set();
   let moved = 0;
+
   for (const mesh of meshes) {
     const geo = mesh.geometry;
     const pos = geo?.attributes?.position;
     if (!pos || seen.has(pos)) continue;
     seen.add(pos);
     let cache = _sculptCache.get(pos);
+    /* a shape dial changed: the ray field itself must be rebuilt, so the
+     * cache is dropped after restoring the authored positions */
+    if (cache && mesh.userData._sculptDirty) {
+      for (let k = 0; k < cache.idx.length; k += 3) {
+        const i = cache.idx[k], off = (k / 3) * 3;
+        pos.setXYZ(i, cache.base[off], cache.base[off + 1], cache.base[off + 2]);
+      }
+      _sculptCache.delete(pos);
+      cache = null;
+      mesh.userData._sculptDirty = false;
+    }
     if (!cache) {
-      /* First touch: remember the authored seat AND a COMMON displacement
-       * direction per vertex -- radial from its cheek's centre, not the
-       * vertex normal. Normals diverge where cloth meets skin (waistband,
-       * hem), and displacing along them let the skin outrun the shorts and
-       * poke through at 5 cm (measured). Radial-from-the-cheek moves the
-       * skin and the cloth above it identically, so layering survives any
-       * depth. Every later call rebuilds from this cache rather than
-       * compounding. */
-      const idx = [];
+      /* WHO IS CLOTH. Her skin carries 5446 vertices under the seat; the
+       * shorts carry 376. A smooth bulge on dense skin pokes straight
+       * through the FLAT interpolation of a sparse cloth triangle -- the
+       * black starbursts, measured 2026-08-17. Cloth therefore rides
+       * proportionally further out than the skin it covers, which is also
+       * what real cloth does over a full seat. */
+      const clothMask = new Uint8Array(pos.count);
+      const skipMask = new Uint8Array(pos.count);
+      for (const g of (shared.get(pos) || [])) {
+        const gm = meshes.find((m) => m.geometry === g);
+        const mats = gm && (Array.isArray(gm.material) ? gm.material : [gm.material]);
+        if (!mats || !g.index) continue;
+        const isCloth = mats.some((m) => m && /CLOTH/i.test(m.name || ""));
+        const isHanging = mats.some((m) => m && /Tops/i.test(m.name || ""));
+        for (let i = 0; i < g.index.count; i++) {
+          const vi = g.index.getX(i);
+          if (isHanging) skipMask[vi] = 1;        // her top hangs; it stays
+          else if (isCloth) clothMask[vi] = 1;
+        }
+      }
+      /* ---- the anchor: one per cheek, ABOVE and IN FRONT of the seat ----
+       * Every seat vertex therefore lies on a ray pointing backward and
+       * downward from its anchor, which is the direction a real glute
+       * swells (the top-of-seat spike came from rays that pointed UP).   */
+      const c = { L: { w: 0, x: 0, y: 0, z: 0 }, R: { w: 0, x: 0, y: 0, z: 0 } };
       for (let i = 0; i < pos.count; i++) {
         p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
-        const f = membership(p, GLUTE_REGION);
-        if (f > 0) idx.push(i, f);
-      }
-      const n = idx.length / 2;
-      const base = new Float32Array(n * 3);
-      const dirs = new Float32Array(n * 3);
-      /* cheek centres in hips-local, membership-weighted */
-      const c = { L: { w: 0, x: 0, y: 0, z: 0 }, R: { w: 0, x: 0, y: 0, z: 0 } };
-      for (let k = 0; k < idx.length; k += 2) {
-        const i = idx[k], f = idx[k + 1];
-        p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+        const f0 = membership(p, GLUTE_REGION);
+        if (f0 <= 0) continue;
         const side = p.x >= 0 ? c.L : c.R;
-        side.w += f; side.x += p.x * f; side.y += p.y * f; side.z += p.z * f;
+        side.w += f0; side.x += p.x * f0; side.y += p.y * f0; side.z += p.z * f0;
       }
-      for (const side of [c.L, c.R]) {
-        if (side.w > 0) { side.x /= side.w; side.y /= side.w; side.z /= side.w; }
+      if (c.L.w <= 0 || c.R.w <= 0) { _sculptCache.set(pos, { idx: [] }); continue; }
+      const anchors = {};
+      for (const key of ["L", "R"]) {
+        const a = c[key];
+        anchors[key] = new THREE.Vector3(
+          (a.x / a.w) * 0.5,                      // toward the midline
+          GLUTE_REGION.yHighFull + 0.015,         // above the whole seat
+          0.03);                                  // inside the pelvis, in front
       }
-      for (let k = 0; k < idx.length; k += 2) {
-        const i = idx[k];
-        const off = (k / 2) * 3;
+      /* ---- an ANGULAR field --------------------------------------------
+       * Membership is evaluated on a reference sphere around the anchor,
+       * so it depends only on the DIRECTION of a vertex, never on its
+       * distance. Two vertices on the same ray -- skin, and the cloth 2 mm
+       * outside it -- therefore scale by exactly the same factor, and the
+       * cloth can never be overtaken. That is the whole fix for the
+       * shredding: not tuning, but an order-preserving field.            */
+      /* the ray that points at the meat of each cheek: the dome's axis */
+      const centerDir = {};
+      for (const key of ["L", "R"]) {
+        const a = c[key], an = anchors[key];
+        centerDir[key] = new THREE.Vector3(
+          a.x / a.w - an.x, a.y / a.w - an.y, a.z / a.w - an.z).normalize();
+      }
+      let rSum = 0, rN = 0;
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+        if (membership(p, GLUTE_REGION) <= 0) continue;
+        rSum += p.distanceTo(anchors[p.x >= 0 ? "L" : "R"]); rN += 1;
+      }
+      const rRef = rN ? rSum / rN : 0.12;
+      /* Per vertex: the RAY it sits on (unit direction from its anchor) and
+       * the strength of the field on that ray. Both are functions of the ray
+       * ALONE -- never of distance -- so every layer stacked along one ray
+       * moves by the same vector and their order and spacing survive exactly.
+       * Measured why: a star-scale (displacement proportional to radius)
+       * moved the far hem 167 mm for a 80 mm ask and flared the shorts into
+       * a skirt, while skin and cloth on the same ray moved 120 mm and
+       * 60 mm -- the inversion that shredded her. */
+      const idx = [];
+      const dirs = [];
+      for (let i = 0; i < pos.count; i++) {
+        if (skipMask[i]) continue;
+        p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+        const key = p.x >= 0 ? "L" : "R";
+        const a = anchors[key];
+        q.copy(p).sub(a);
+        const r = q.length();
+        if (r < 1e-6 || r > rRef * 2.4) continue;
+        q.multiplyScalar(1 / r);                  // the ray
+        const ux = q.x, uy = q.y, uz = q.z;
+        /* ONE SMOOTH DOME PER CHEEK.
+         *
+         * The field was a product of four saturating smoothsteps and a hard
+         * 1.35 clamp; everywhere they all saturated it held a PLATEAU, and
+         * the plateau's rim was a crease -- her bare skin sculpted into a
+         * flat wedge with a sharp edge (isolation capture, 2026-08-17).
+         * A single angular bell about each cheek's own axis has no plateau
+         * and no rim: it is full on the axis and falls smoothly to nothing
+         * in every direction, which is what a glute is.
+         *
+         * cosPow shapes the falloff (higher = tighter, rounder); the
+         * teardrop term leans the fullness low, where a real glute carries
+         * it; the hem guard keeps steep rays -- the ones that run out along
+         * the shorts' hem -- from lifting the cloth off her legs. */
+        const cd = centerDir[key];
+        const cosA = ux * cd.x + uy * cd.y + uz * cd.z;
+        if (cosA <= 0) continue;
+        const bell = Math.pow(cosA, DOME_POWER);
+        const teardrop = 1 + GLUTE_REGION.bottomGain
+          * smoothstep(0.05, 0.55, -uy);
+        const hemGuard = 1 - smoothstep(0.66, 0.88, -uy);
+        const f = bell * teardrop * hemGuard;
+        if (f <= 2e-3) continue;
+        idx.push(i, f, clothMask[i]);
+        dirs.push(ux, uy, uz);
+      }
+      const n = idx.length / 3;
+      const base = new Float32Array(n * 3);
+      for (let k = 0; k < idx.length; k += 3) {
+        const i = idx[k], off = (k / 3) * 3;
         base[off] = pos.getX(i);
         base[off + 1] = pos.getY(i);
         base[off + 2] = pos.getZ(i);
-        p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
-        const side = p.x >= 0 ? c.L : c.R;
-        dir.set(p.x - side.x, p.y - side.y, p.z - side.z);
-        if (dir.lengthSq() < 1e-8) dir.set(0, 0, -1);
-        dir.normalize();
-        /* The shape language, from Jasper's reference (2026-08-17):
-         * - a seat swells back, out and DOWN -- never up. The raw radial
-         *   direction gave upper verts an upward component and a point
-         *   protruded at the top of the seat; clamped away.
-         * - the two cheeks CROWD the anchored cleft strip: verts near the
-         *   midline gain an inward push, so the forms converge and a
-         *   natural centerline appears instead of two separate bulges. */
-        dir.y = Math.min(dir.y, 0.12);
-        /* The crowd toward the midline lives MID-CHEEK only, and gently:
-         * at 0.45 strength reaching the hem it crushed the shorts' sparse
-         * lower triangles into shreds (measured from the true rear at
-         * 0.05). The centerline the reference shows is a mid-height
-         * feature; the hem moves purely radially. */
-        const inner = (1 - smoothstep(GLUTE_REGION.xFull, 0.12, Math.abs(p.x)))
-          * (1 - smoothstep(0.10, 0.15, -p.y));
-        dir.x += -Math.sign(p.x) * 0.25 * inner;
-        dir.normalize().applyMatrix3(fromHipsRot).normalize();
-        dirs[off] = dir.x; dirs[off + 1] = dir.y; dirs[off + 2] = dir.z;
       }
-      cache = { idx, base, dirs };
+      const nrm0 = geo.attributes.normal
+        ? Float32Array.from(geo.attributes.normal.array) : null;
+      cache = { idx, base, dirs: new Float32Array(dirs), anchors, rRef, nrm0 };
       _sculptCache.set(pos, cache);
     }
-    for (let k = 0; k < cache.idx.length; k += 2) {
+    if (!cache.idx.length) continue;
+    for (let k = 0; k < cache.idx.length; k += 3) {
       const i = cache.idx[k], f = cache.idx[k + 1];
-      const off = (k / 2) * 3;
-      pos.setXYZ(i,
-        cache.base[off] + cache.dirs[off] * f * dLocal,
-        cache.base[off + 1] + cache.dirs[off + 1] * f * dLocal,
-        cache.base[off + 2] + cache.dirs[off + 2] * f * dLocal);
+      const lift = cache.idx[k + 2] ? CLOTH_LIFT : 1;
+      const off = (k / 3) * 3;
+      p.set(cache.base[off], cache.base[off + 1], cache.base[off + 2])
+        .applyMatrix4(toHips);
+      q.set(cache.dirs[off], cache.dirs[off + 1], cache.dirs[off + 2])
+        .multiplyScalar(f * dLocal * lift).add(p).applyMatrix4(fromHips);
+      pos.setXYZ(i, q.x, q.y, q.z);
       moved += 1;
     }
     pos.needsUpdate = true;
-    geo.computeBoundingSphere?.();
+    const geos = shared.get(pos) || [geo];
+    /* the moved verts, and one ring of neighbours so the seam stays smooth */
+    const touched = new Uint8Array(pos.count);
+    for (let k = 0; k < cache.idx.length; k += 3) touched[cache.idx[k]] = 1;
+    for (const g of geos) {
+      const index = g.index;
+      if (!index) continue;
+      for (let i = 0; i < index.count; i += 3) {
+        const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+        if (touched[a] === 1 || touched[b] === 1 || touched[c] === 1) {
+          if (!touched[a]) touched[a] = 2;
+          if (!touched[b]) touched[b] = 2;
+          if (!touched[c]) touched[c] = 2;
+        }
+      }
+    }
+    recomputeSharedNormals(pos, geos, touched, cache.nrm0);
+    for (const g of geos) g.computeBoundingSphere?.();
   }
   return { sculpted: moved, depthMeters: d };
 }

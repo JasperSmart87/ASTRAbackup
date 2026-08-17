@@ -69,7 +69,7 @@
  * costs nothing and contact still starts from the first millimetre of press.
  */
 import * as THREE from "three";
-import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat } from "/static/js/astra_glutes.mjs";
+import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat, densifySeatCloth } from "/static/js/astra_glutes.mjs";
 
 /* Global feel. Radii and extents are per region below, because they are her
  * geometry rather than behaviour and mean nothing on another model. */
@@ -660,6 +660,8 @@ export function setupSoftTissue(vrm) {
       glutes = installGluteBones(vrm);
       if (glutes) {
         setGluteVolume(vrm, GLUTE_VOLUME_DEFAULT);
+        /* the garment gets the geometry to curve BEFORE anything sculpts it */
+        densifySeatCloth(vrm, 2);
         sculptSeat(vrm, SEAT_DEPTH_DEFAULT);
       }
     }

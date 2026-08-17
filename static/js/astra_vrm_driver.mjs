@@ -2204,6 +2204,8 @@ export class VrmDriver {
    */
   /* how far the shoulders draw back and settle down, as fractions of the
    * pelvic tilt: the upper half of the same posture */
+  static STANCE_CHEST_OPEN = 0.55;
+  static STANCE_CHEST_COMP = 0.85;
   static STANCE_SHOULDER_BACK = 0.75;
   static STANCE_SHOULDER_DOWN = 0.45;
 
@@ -2574,6 +2576,25 @@ export class VrmDriver {
      * at 0.15 rad), while z elevates -- so retraction is mirrored and
      * depression is its opposite. Both stay well inside the measured
      * shoulder envelopes the limit table already enforces. */
+    /* OPEN THROUGH THE RIBCAGE (Jasper, 2026-08-17). Drawing the clavicles
+     * back squares the shoulders but leaves the thorax closed; the opening
+     * itself is EXTENSION at the thoracic segments -- measured on her rig,
+     * -x rotates a segment backward. It cannot be added on its own: every
+     * degree of extension up the chain also rocks her weight behind her
+     * heels, so it is paid for with a matching flexion at the lumbar
+     * segment. The ratio is measured, not guessed (see the plumb table in
+     * _applyStance's history): the pair leaves shoulder-over-ankle where it
+     * found it while the chest genuinely opens. */
+    const op = a * this.constructor.STANCE_CHEST_OPEN;
+    if (b.chest) { b.chest.rotation.x -= op * 0.60; b.chest.updateMatrix(); }
+    if (b.chestUpper) {
+      b.chestUpper.rotation.x -= op * 0.40;
+      b.chestUpper.updateMatrix();
+    }
+    if (b.spine) {
+      b.spine.rotation.x += op * this.constructor.STANCE_CHEST_COMP;
+      b.spine.updateMatrix();
+    }
     const rt = a * this.constructor.STANCE_SHOULDER_BACK;
     const dp = a * this.constructor.STANCE_SHOULDER_DOWN;
     if (b.leftShoulder) {

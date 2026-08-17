@@ -485,7 +485,12 @@ class DreamConfig:
     # do and may be unreachable while she is alive. That is why the night also
     # ends when the temperature stops falling -- and says which of the two
     # ended it, because "cooled" and "could not cool" are not the same night.
-    thermal_wake_c: float = 60.0
+    # Raised to 65 (Jasper, 2026-08-17) after a full night of evidence: eight
+    # thermal nights stalled at 74-76 C and only one ever touched 60, so
+    # nearly every night ended as "could not cool". 65 is a bar the machine
+    # can actually reach with her resting, which makes "cooled" a real
+    # outcome instead of a theoretical one.
+    thermal_wake_c: float = 65.0
     # She has not got thermal_night_plateau_c cooler in thermal_night_plateau_s
     # -> the machine has stopped shedding heat and waiting longer buys nothing.
     thermal_night_plateau_c: float = 0.4

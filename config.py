@@ -230,6 +230,10 @@ class ProjectConfig:
     friction_mint_min_days: float = 1.0
     friction_synthesis_chars: int = 900
     friction_max_retries: int = 2
+    # How many times I try a step that will not parse before I set
+    # the whole paradox down. Without it, one item I cannot work
+    # blocks every item behind it and burns a call each cycle.
+    friction_max_attempts: int = 4
     hobby_streak_cap: int = 6
     # A project only takes her autonomous cycles if it originates from a user
     # directive. Off restores the old behavior: any active project grinds.

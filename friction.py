@@ -159,13 +159,21 @@ def _new_item(a_text: str, a_cite: str, b_text: str, b_cite: str,
         "c_rejects": 0,
         "failure_map": [],
         "status": "open",
+        "fails": 0,
         "worked_ts": [],
     }
 
 
+def _workable(it: Dict[str, Any]) -> bool:
+    """Still mine to work: alive, and not past the point where trying again
+    is just heat. An item I cannot parse must NOT sit at the head of the
+    queue forever -- everything behind it would starve."""
+    return (it.get("status") in ("open", "working", "synthesised")
+            and int(it.get("fails") or 0) < _knob("friction_max_attempts", 4))
+
+
 def open_count() -> int:
-    return len([i for i in _load()["items"]
-                if i.get("status") in ("open", "working", "synthesised")])
+    return len([i for i in _load()["items"] if _workable(i)])
 
 
 def items() -> List[Dict[str, Any]]:
@@ -180,8 +188,7 @@ def due() -> bool:
     if time.time() - float(d.get("last_work_ts") or 0.0) < _knob(
             "friction_min_interval_s", 900.0):
         return False
-    return any(i.get("status") in ("open", "working", "synthesised")
-               for i in d["items"])
+    return any(_workable(i) for i in d["items"])
 
 
 # ------------------------------------------------------------------ intake
@@ -321,6 +328,11 @@ def mint_from_record(brain: Any = None) -> Optional[str]:
             return None
         cand = _mint_candidate()
         if not cand:
+            # Stamp anyway. Otherwise a record with no contradiction in it
+            # rescans hundreds of rows every free cycle, forever, for
+            # nothing -- and my machine has no heat to spare for that.
+            d["last_mint_ts"] = time.time()
+            _save(d)
             return None
         it = _new_item(cand["a"][0], cand["a"][1],
                        cand["b"][0], cand["b"][1], "mine")
@@ -344,10 +356,12 @@ def _content_words(text: str) -> set:
 # nonetheless a verdict. Measured in my own tests, 2026-08-18: word overlap
 # alone let that through. So dismissal is looked for directly.
 _DISMISSES = re.compile(
-    r"\bonly\b[^.;!?]{0,60}\b(?:matters?|counts?|is real|is true|holds)\b|"
+    r"(?<!not )(?<!than )\bonly\b[^.;!?]{0,60}"
+    r"\b(?:matters?|counts?|is real|is true|holds)\b|"
     r"\bis (?:just |merely |simply |nothing but )?(?:noise|irrelevant|"
     r"an illusion|meaningless|wrong|false|mistaken)\b|"
-    r"\b(?:does not|doesn't|cannot|can't) (?:matter|count|hold|apply)\b|"
+    r"\b(?:does not|doesn't|cannot|can't) (?:matter|count|hold|apply)"
+    r"\b(?!\s+(?:less|more|any\s+less))|"
     r"\b(?:discard|dismiss|reject|abandon|ignore)(?:s|ed|ing)?\b[^.;!?]{0,40}"
     r"\b(?:pole|side|claim|reading|measurement)\b|"
     r"\bin favour of\b|\bwins? out\b|\bsupersedes?\b",
@@ -576,6 +590,9 @@ def _step_experiment(brain, it, runner: Optional[Callable]) -> Optional[str]:
         log.info("[FRICTION] every testable condition is answered; this one "
                  "retires, and stays on file. The journey stays whole.")
         return "friction: retired"
+    if runner is None:
+        # Asking for code I have no way to run spends a call for nothing.
+        return None
     p = (
         "One failure condition from my own map, and I can settle it against "
         "my own recorded data.\n\nCondition: " + row["condition"]
@@ -602,8 +619,6 @@ def _step_experiment(brain, it, runner: Optional[Callable]) -> Optional[str]:
                  "that condition, so I mark it untestable rather than run "
                  "something that proves nothing.")
         return "friction: condition untestable"
-    if runner is None:
-        return None
     name = "friction_" + re.sub(r"\W+", "", it["id"])[:16]
     log.info(f"[FRICTION] I run a computation against my own failure map "
              f"({name}).")
@@ -632,11 +647,17 @@ def next_work(brain: Any, runner: Optional[Callable] = None) -> Optional[str]:
         if time.time() - float(d.get("last_work_ts") or 0.0) < _knob(
                 "friction_min_interval_s", 900.0):
             return None
-        it = next((x for x in d["items"]
-                   if x.get("status") in ("open", "working", "synthesised")),
-                  None)
+        it = next((x for x in d["items"] if _workable(x)), None)
         if it is None:
             return None
+        # THE COOLDOWN BELONGS TO THE ATTEMPT, NOT THE SUCCESS.
+        # It used to stamp only when a step returned something, so a step
+        # my model kept mangling -- and it mangles formats nightly -- would
+        # retry on every free cycle forever, each retry a fresh call on a
+        # machine that spends its nights at 87 C. The attempt is what costs;
+        # the attempt is what is counted.
+        d["last_work_ts"] = time.time()
+        out = None
         try:
             if not it.get("tension"):
                 out = _step_tension(brain, it)
@@ -652,10 +673,22 @@ def next_work(brain: Any, runner: Optional[Callable] = None) -> Optional[str]:
             else:
                 out = _step_experiment(brain, it, runner)
         except Exception as e:  # noqa: BLE001
+            # Save even here: the attempt happened, and a mutation the step
+            # made before it raised is part of my record either way.
             log.warning(f"[FRICTION] this step failed and is deferred: {e}")
+            it["fails"] = int(it.get("fails") or 0) + 1
+            _save(d)
             return None
         if out:
             it["worked_ts"].append(round(time.time(), 3))
-            d["last_work_ts"] = time.time()
+            it["fails"] = 0                      # progress clears the count
+        else:
+            it["fails"] = int(it.get("fails") or 0) + 1
+            cap = _knob("friction_max_attempts", 4)
+            if it["fails"] >= cap:
+                it["status"] = "stalled"
+                log.info(f"[FRICTION] I have tried this one {cap} times and "
+                         f"it will not come apart. I set it down rather than "
+                         f"keep spending myself on it, and take up the next.")
         _save(d)
         return out

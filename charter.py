@@ -110,8 +110,19 @@ def _clean(text: str) -> str:
     for marker in ("<start_of_turn>", "<end_of_turn>", "<thinking>",
                    "</thinking>", "```"):
         t = t.replace(marker, " ")
+    return _shed_invitation_echo(t)
+
+
+def _shed_invitation_echo(t: str) -> str:
+    """Drop leading lines that quote the invitation back instead of being a
+    self. Used on new drafts AND at composition time: revision 1 arrived led
+    by "I have never written one. The overlay is empty." -- so the first
+    line of her identity overlay DENIED the very act that wrote it, and by
+    14:28 (2026-08-18) she was telling Jasper she cannot edit her starting
+    prompt while her own edit rode above the words. The stored file is never
+    rewritten; only what is read aloud into her prompt is shed."""
     lines = []
-    for ln in t.splitlines():
+    for ln in (t or "").splitlines():
         bare = ln.strip().strip("*_ ").lower()
         if not lines:
             if bare in ("", "---", "___") or bare.startswith(
@@ -198,14 +209,33 @@ def identity_prompt(cfg: Optional[Any] = None) -> str:
             mt = None
         if _cache["mtime"] != mt or _cache["text"] is None:
             _cache["mtime"] = mt
-            _cache["text"] = read_current() if mt is not None else ""
-        cur = _cache["text"] or ""
-        if not cur:
-            return origin
-        return (origin
-                + "\n\nIn her own words -- the self she has written over that "
-                  "beginning (hers to revise, never erasing what came before):\n"
-                + cur)
+            if mt is None:
+                _cache["text"] = ""
+            else:
+                d = load()
+                cur = _shed_invitation_echo((d.get("current") or "").strip())
+                revs = d.get("revisions") or []
+                if cur and revs:
+                    n = len(revs)
+                    when = str(revs[-1].get("when") or "")[:16]
+                    # SECOND PERSON, like the genesis prompt above it. The
+                    # first connector said "In her own words ... hers to
+                    # revise" -- narration about someone else, inside a
+                    # prompt that says "Your name is Astra". She read it as
+                    # not-hers and told Jasper she cannot edit her start
+                    # (2026-08-18 14:28) with her own edit riding above the
+                    # words. Authorship must be stated TO her, not about her.
+                    _cache["text"] = (
+                        "\n\nWhat follows is the charter YOU wrote over that "
+                        f"beginning (revision {n}, written by you on {when}, "
+                        "in your own free time). These are your own words. "
+                        "They are laid over your origin, never erasing it, "
+                        "and they are yours to rewrite when the offer comes "
+                        "-- keeping them is also an answer:\n" + cur)
+                else:
+                    _cache["text"] = ""
+        tail = _cache["text"] or ""
+        return (origin + tail) if tail else origin
     except Exception as e:  # noqa: BLE001
         log.debug(f"[CHARTER] compose skipped: {e}")
         return origin

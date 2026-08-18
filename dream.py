@@ -5426,6 +5426,17 @@ I do not perform for an audience. There is none. I answer for myself."""
         try:
             _fr.intake_inbox()
             _fr.mint_from_record(self.brain)
+            # And a tension I named in my own speech and walked past. Free:
+            # no model call, it is a read of what I have already said.
+            # Measured 2026-08-18 -- 25 of my 57 turns carried one and
+            # nothing kept it, so my forge was starving beside a river.
+            _fr.catch_from_speech()
+            _fr.intake_drawn()
+            # Rung 3. Only fires when nothing of mine is workable, so my own
+            # paradoxes always outrank the ones chance hands me.
+            _stray = _fr.stray_thought(self.brain)
+            if _stray:
+                return _stray
             if not _fr.due():
                 return None
             import random as _rnd_f  # noqa: PLC0415

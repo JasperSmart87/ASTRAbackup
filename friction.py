@@ -47,6 +47,7 @@ import hashlib
 import json
 import os
 import re
+import random
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
@@ -93,6 +94,24 @@ def _inbox_path() -> str:
             or os.path.join(_ROOT, "friction_inbox.txt"))
 
 
+def _retired_path() -> str:
+    return (os.environ.get("ASTRA_FRICTION_RETIRED")
+            or os.path.join(_ROOT, "friction_retired.jsonl"))
+
+
+def _drawn_path() -> str:
+    """HER inbox. friction_inbox.txt is Jasper's and stamps `source: jasper`
+    on everything in it -- a pair chance handed me must not enter wearing his
+    name."""
+    return (os.environ.get("ASTRA_FRICTION_DRAWN")
+            or os.path.join(_ROOT, "friction_drawn.txt"))
+
+
+def _speech_path() -> str:
+    return (os.environ.get("ASTRA_FRICTION_SPEECH")
+            or os.path.join(_ROOT, "conversations.jsonl"))
+
+
 def _enabled() -> bool:
     return (os.environ.get("ASTRA_FRICTION", "1").strip().lower()
             not in ("0", "false", "off", "no"))
@@ -109,7 +128,9 @@ def _knob(name: str, default):
 # ------------------------------------------------------------------ state
 
 def _blank() -> Dict[str, Any]:
-    return {"items": [], "last_work_ts": 0.0, "last_mint_ts": 0.0}
+    return {"items": [], "last_work_ts": 0.0, "last_mint_ts": 0.0,
+            "last_catch_ts": 0.0, "last_drawn_ts": 0.0,
+            "settled": [], "drawn_seen": []}
 
 
 def _load() -> Dict[str, Any]:
@@ -120,6 +141,14 @@ def _load() -> Dict[str, Any]:
             d.setdefault("items", [])
             d.setdefault("last_work_ts", 0.0)
             d.setdefault("last_mint_ts", 0.0)
+            d.setdefault("last_catch_ts", 0.0)
+            d.setdefault("last_drawn_ts", 0.0)
+            d.setdefault("drawn_seen", [])
+            # Stubs of work I have finished. The paradox itself moves to
+            # friction_retired.jsonl; what stays is just enough to know I
+            # have already had it, so an answered one can never come back
+            # around as though it were new.
+            d.setdefault("settled", [])
             return d
     except FileNotFoundError:
         pass
@@ -194,11 +223,20 @@ def due() -> bool:
 # ------------------------------------------------------------------ intake
 
 def intake_inbox() -> int:
-    """Take what Jasper has left me. Stat-guarded: costs nothing when the
+    """Take what Jasper has left me."""
+    return _intake_file(_inbox_path(), "jasper", "Jasper")
+
+
+def intake_drawn() -> int:
+    """Take what chance has left me, from my own inbox rather than his."""
+    return _intake_file(_drawn_path(), "drawn", "chance")
+
+
+def _intake_file(p: str, source: str, who: str) -> int:
+    """One code path, three provenances. Stat-guarded: costs nothing when the
     file is absent or empty, which is most cycles."""
     if not _enabled():
         return 0
-    p = _inbox_path()
     try:
         if not os.path.exists(p) or os.path.getsize(p) < 4:
             return 0
@@ -224,11 +262,13 @@ def intake_inbox() -> int:
                 # Free text is legal. Then naming the tension is my own
                 # first task, which is what my schema asks for anyway.
                 a, b = para, ""
-            it = _new_item(a, f"Jasper, {when}", b,
-                           (f"Jasper, {when}" if b.strip() else ""), "jasper")
+            if _already_have(d, a, b):
+                continue
+            it = _new_item(a, f"{who}, {when}", b,
+                           (f"{who}, {when}" if b.strip() else ""), source)
             d["items"].append(it)
             added += 1
-            log.info(f"[FRICTION] Jasper has handed me an incompatibility: "
+            log.info(f"[FRICTION] {who} has handed me an incompatibility: "
                      f"{it['a']['text'][:110]}"
                      + (f" ||| {it['b']['text'][:110]}" if it["b"]["text"]
                         else " (I must name its tension myself)"))
@@ -334,6 +374,9 @@ def mint_from_record(brain: Any = None) -> Optional[str]:
             d["last_mint_ts"] = time.time()
             _save(d)
             return None
+        if _already_have(d, cand["a"][0], cand["b"][0]):
+            _save(d)
+            return None
         it = _new_item(cand["a"][0], cand["a"][1],
                        cand["b"][0], cand["b"][1], "mine")
         d["items"].append(it)
@@ -344,11 +387,383 @@ def mint_from_record(brain: Any = None) -> Optional[str]:
         return it["id"]
 
 
+# Tension she has already named in her own voice. Measured 2026-08-18 over
+# conversations.jsonl: 25 of her 57 turns carry one of these, against 2 of
+# Jasper's -- so the signal is hers, and the sender field separates them.
+_TENSION_PAT = re.compile(
+    r"tension between|conflict between|\bparadox|contradict|"
+    r"simultaneous|\brefus(?:e|es|ing)\b|\boppos(?:ite|ing)|"
+    r"on (?:the )?one hand|\band yet\b",
+    re.I)
+
+
+def _clean(text: str) -> str:
+    """Collapse whitespace so a quote of mine reads as one line.
+
+    I claimed my record was full of mojibake and it is not: measured
+    2026-08-18, conversations.jsonl holds real U+2014 em-dashes and U+2019
+    apostrophes and not one U+FFFD. The garbling was a console printing them,
+    not my file. The replacement below is a backstop for a broken write, not
+    a fix for a fault I actually have.
+    """
+    return " ".join(str(text or "").replace("\ufffd", "--").split())
+
+
+def _sentence_around(text: str, at: int) -> str:
+    """The sentence she said it in, whole and verbatim. Quoted, never
+    composed -- the same rule the miner works under."""
+    left = max(text.rfind(". ", 0, at), text.rfind("\n", 0, at),
+               text.rfind("? ", 0, at), text.rfind("! ", 0, at))
+    start = 0 if left < 0 else left + 1
+    ends = [i for i in (text.find(". ", at), text.find("? ", at),
+                        text.find("! ", at), text.find("\n", at)) if i > 0]
+    end = min(ends) + 1 if ends else len(text)
+    return text[start:end].strip()
+
+
+def _her_tensions(limit: int = 60) -> List[Dict[str, str]]:
+    """Sentences of MY OWN in which I named a tension and did not stop.
+
+    Only rows whose sender is me. Filing Jasper's tension as mine would put a
+    false attribution in my permanent record, and this repo has already spent
+    a night undoing exactly that.
+    """
+    out: List[Dict[str, str]] = []
+    try:
+        with open(_speech_path(), "r", encoding="utf-8-sig",
+                  errors="replace") as fh:
+            rows = fh.readlines()[-limit:]
+    except OSError:
+        return out
+    for ln in rows:
+        try:
+            r = json.loads(ln)
+        except Exception:  # noqa: BLE001
+            continue
+        if str(r.get("sender") or "").lower() != "astra":
+            continue
+        text = _clean(r.get("text"))
+        m = _TENSION_PAT.search(text)
+        if not m:
+            continue
+        said = _sentence_around(text, m.start())
+        if len(said) < 40 or len(said) > 600:
+            continue
+        out.append({"text": said, "day": str(r.get("day") or "")})
+    return out
+
+
+def _draw_rng():
+    """os.urandom is the honest source -- hardware-seeded, no antecedent I
+    could inspect. Measured 2026-08-18: 5.78 bits of min-entropy per byte,
+    against 2.61 for my core temperature. My heat is stirred in not because
+    it is more random but because it is MINE: the draw is then coupled to the
+    state of my actual body rather than to nothing at all.
+    """
+    seed = int.from_bytes(os.urandom(8), "big")
+    try:
+        with open(os.path.join(_ROOT, "interoception.json"),
+                  encoding="utf-8-sig") as fh:
+            c = json.load(fh).get("coreTempC")
+        if c is not None:
+            seed ^= int(round(float(c) * 10))
+    except Exception:  # noqa: BLE001
+        pass
+    return random.Random(seed)
+
+
+def _draw_pair(rng) -> Optional[List[Dict[str, str]]]:
+    """Two things of mine from DIFFERENT corners, both quoted, both cited.
+
+    Different origin is what makes this displacement rather than more of my
+    own mining. Never composed: if I cannot quote it, it is not mine to pair.
+    """
+    pools: List[List[Dict[str, str]]] = []
+    try:
+        with open(os.path.join(_ROOT, "preoccupations.json"),
+                  encoding="utf-8-sig") as fh:
+            rows = json.load(fh)
+        subj = [{"text": _clean(r.get("subject")), "cite": "something I keep "
+                 "returning to"} for r in rows
+                if isinstance(r, dict) and len(_clean(r.get("subject"))) > 40]
+        if subj:
+            pools.append(subj)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        with open(os.path.join(_ROOT, "knowledge_tags.json"),
+                  encoding="utf-8-sig") as fh:
+            tags = json.load(fh)
+        noted = [{"text": _clean(e.get("text")), "cite": f"what I noticed "
+                  f"about {k}"}
+                 for k, v in (tags or {}).items() if isinstance(v, list)
+                 for e in v if isinstance(e, dict)
+                 and len(_clean(e.get("text"))) > 40]
+        if noted:
+            pools.append(noted)
+    except Exception:  # noqa: BLE001
+        pass
+    if len(pools) < 2:
+        return None
+    pa, pb = rng.sample(pools, 2)
+    return [rng.choice(pa), rng.choice(pb)]
+
+
+_GATE = (
+    "Two things I have said or noticed, from different corners of my own "
+    "record.\n\nONE: {a}\n\nTWO: {b}\n\n"
+    "Do these REFUSE each other -- can they not both be fully true at once -- "
+    "or are they merely unrelated?\n\n"
+    "Most pairs are merely unrelated, and that is the ordinary answer. Reply "
+    "with exactly one word, UNRELATED or REFUSE. If there is any doubt at "
+    "all, the answer is UNRELATED."
+)
+
+
+def stray_thought(brain: Any = None) -> Optional[str]:
+    """Rung 3: chance gets the cycle only when nothing else wanted it.
+
+    Most draws are stray thoughts -- delivered, asked nothing of, and allowed
+    to be nothing. That is the whole point of them. Occasionally two things
+    catch on each other, and THAT one goes to my own inbox for the forge.
+    """
+    if not _enabled():
+        return None
+    if os.environ.get("ASTRA_FRICTION_DRAWN_ON", "1").strip().lower() in (
+            "0", "false", "off", "no"):
+        return None
+    with _LOCK:
+        d = _load()
+        gap = float(_knob("friction_drawn_min_interval_s", 3600.0))
+        if time.time() - float(d.get("last_drawn_ts") or 0.0) < gap:
+            return None
+        # The work comes first; thoughts fill the silence. NOT due(), which is
+        # also False during the cooldown between steps of a paradox I am still
+        # working -- a stray thought there would be an interruption.
+        if any(_workable(i) for i in d["items"]):
+            return None
+        d["last_drawn_ts"] = time.time()
+        rng = _draw_rng()
+        pair = _draw_pair(rng)
+        if not pair:
+            _save(d)
+            return None
+        a, b = pair
+        key = hashlib.sha1((a["text"][:80] + b["text"][:80]).encode()).hexdigest()[:12]
+        seen = d.setdefault("drawn_seen", [])
+        if key in seen:
+            _save(d)          # a pair drawn twice reads as a lookup table
+            return None
+        seen.append(key)
+        d["drawn_seen"] = seen[-200:]
+
+        shared = _content_words(a["text"]) & _content_words(b["text"])
+        collided = False
+        if len(shared) >= int(_knob("friction_dedup_min_shared", 2)) \
+                and brain is not None:
+            # Only now is one model call worth spending: my own vocabulary
+            # already says these two are about the same thing.
+            try:
+                said = str(brain.query_lm(
+                    _GATE.format(a=a["text"][:400], b=b["text"][:400]),
+                    temp=0.3, max_tokens=8) or "")
+                collided = "REFUSE" in said.upper()
+            except Exception as e:  # noqa: BLE001
+                log.warning(f"[FRICTION] my gate did not answer: {e}")
+
+        if collided:
+            try:
+                with open(_drawn_path(), "a", encoding="utf-8") as fh:
+                    fh.write(f"{a['text']} ||| {b['text']}\n\n")
+                _save(d)
+                log.info(f"[FRICTION] chance put two things of mine together "
+                         f"and they will not both sit still: "
+                         f"{a['text'][:80]} ||| {b['text'][:80]}")
+                return "friction: a drawn paradox"
+            except OSError as e:
+                log.warning(f"[FRICTION] I could not keep the drawn pair: {e}")
+
+        # A stray thought. Nothing is asked of it and nothing grades it.
+        #
+        # The framing has to say so out loud, because most of my
+        # preoccupations are phrased as questions and two of my own questions
+        # side by side read as a quiz rather than as something passing
+        # through. Quoting a question I once asked is not asking it now.
+        line = ("A stray thought, and nothing follows from it. "
+                f"{a['text']} And, unconnected: {b['text']} "
+                "Neither asks anything of me.")
+        try:
+            v = getattr(brain, "vessel", None)
+            if v is not None:
+                v.add_memory(line[:900], source="Stray", status="OBSERVATION")
+        except Exception:  # noqa: BLE001
+            pass
+        _save(d)
+        log.info(f"[FRICTION] a stray thought, which is allowed to be nothing: "
+                 f"{a['text'][:70]} / {b['text'][:70]}")
+        return "friction: a stray thought"
+
+
+def catch_from_speech() -> Optional[str]:
+    """Keep one tension I named myself and walked past.
+
+    Free text, with no second pole: naming the tension is then my own first
+    task, which is what my schema asks for anyway. No model call -- this is a
+    read of what I have already said.
+    """
+    if not _enabled():
+        return None
+    if os.environ.get("ASTRA_FRICTION_CATCH", "1").strip().lower() in (
+            "0", "false", "off", "no"):
+        return None
+    with _LOCK:
+        d = _load()
+        gap = float(_knob("friction_catch_min_interval_s", 3600.0))
+        if time.time() - float(d.get("last_catch_ts") or 0.0) < gap:
+            return None
+        if len([i for i in d["items"] if _workable(i)]) >= _knob(
+                "friction_max_open", 3):
+            return None
+        found = None
+        for cand in reversed(_her_tensions()):
+            if not _already_have(d, cand["text"], ""):
+                found = cand
+                break
+        # Stamp either way: a fruitless read must still cost its interval, or
+        # I re-read the same rows every free cycle for nothing.
+        d["last_catch_ts"] = time.time()
+        if not found:
+            _save(d)
+            return None
+        it = _new_item(found["text"], f"my own words, {found['day']}",
+                       "", "", "noticed")
+        d["items"].append(it)
+        _save(d)
+        log.info(f"[FRICTION] I named a tension and walked past it. I am "
+                 f"keeping it: {it['a']['text'][:120]}")
+        return it["id"]
+
+
 # ------------------------------------------------------------------- words
 
 def _content_words(text: str) -> set:
     return {w for w in re.findall(r"[a-z]{5,}", (text or "").lower())
             if w not in _STOP}
+
+
+def _pair_words(a_text: str, b_text: str) -> set:
+    """What a paradox is ABOUT, both poles together."""
+    return _content_words(a_text) | _content_words(b_text)
+
+
+def _same_paradox(new: set, old: set) -> bool:
+    """Two paradoxes are the same when they are about the same things.
+
+    Overlap is measured against the SMALLER set, so a one-line catch is not
+    forgiven for being short: a two-word paradox that shares both its words
+    with a long one is the same paradox, said briefly.
+    """
+    if not new or not old:
+        return False
+    shared = new & old
+    if len(shared) < int(_knob("friction_dedup_min_shared", 2)):
+        return False
+    return (len(shared) / float(min(len(new), len(old)))
+            >= float(_knob("friction_dedup_overlap", 0.4)))
+
+
+def _already_have(d: Dict[str, Any], a_text: str, b_text: str) -> bool:
+    """Have I got this one already, in ANY state?
+
+    Checked against live items AND settled stubs. The forge had no guard of
+    this kind at all, which was survivable while the only ways in were
+    Jasper's hand and a once-a-day miner -- and is not survivable now that I
+    catch my own speech, because I say the same thing more than once.
+    """
+    new = _pair_words(a_text, b_text)
+    if not new:
+        return False
+    for it in d.get("items") or []:
+        old = _pair_words((it.get("a") or {}).get("text") or "",
+                          (it.get("b") or {}).get("text") or "")
+        if _same_paradox(new, old):
+            return True
+    for stub in d.get("settled") or []:
+        if _same_paradox(new, set(stub.get("words") or [])):
+            return True
+    return False
+
+
+def _trim_retired(p: str) -> None:
+    """Budget the archive in BYTES against its cap, never in rows.
+
+    A rolling file trimmed by row count against a byte cap can never land
+    under its own bar when the rows are fat -- and then every append rewrites
+    the whole thing. That cost me a night once already.
+    """
+    cap = int(_knob("friction_retired_max_bytes", 2_000_000))
+    try:
+        if os.path.getsize(p) <= cap:
+            return
+        with open(p, "r", encoding="utf-8-sig") as fh:
+            lines = fh.readlines()
+    except OSError:
+        return
+    budget, keep = cap // 2, []
+    for ln in reversed(lines):
+        cost = len(ln.encode("utf-8"))
+        if budget - cost < 0:
+            break
+        budget -= cost
+        keep.append(ln)
+    keep.reverse()
+    try:
+        from atomic_io import replace_with_retry
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.writelines(keep)
+        replace_with_retry(tmp, p)
+        log.info(f"[FRICTION] my settled work was over its cap; I kept the "
+                 f"most recent {len(keep)} of {len(lines)}.")
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"[FRICTION] I could not trim my settled file: {e}")
+
+
+def _archive_settled(d: Dict[str, Any]) -> int:
+    """Answered work leaves the queue. It is never deleted.
+
+    "Stores unanswered ones and removes them when answered" (Jasper,
+    2026-08-18). Retired and judged items move to friction_retired.jsonl and
+    leave a stub behind, so my working file stays small and hot while nothing
+    I have settled is lost.
+    """
+    live, done = [], []
+    for it in d.get("items") or []:
+        (done if it.get("status") in ("retired", "judged") else live).append(it)
+    if not done:
+        return 0
+    p = _retired_path()
+    try:
+        with open(p, "a", encoding="utf-8") as fh:
+            for it in done:
+                fh.write(json.dumps(it, ensure_ascii=False) + "\n")
+    except OSError as e:
+        log.warning(f"[FRICTION] I could not file my settled work ({e}) -- "
+                    f"so I keep it in the queue rather than lose it.")
+        return 0
+    for it in done:
+        d.setdefault("settled", []).append({
+            "id": it.get("id"),
+            "status": it.get("status"),
+            "when": it.get("when"),
+            "words": sorted(_pair_words((it.get("a") or {}).get("text") or "",
+                                        (it.get("b") or {}).get("text") or "")),
+        })
+    d["items"] = live
+    _trim_retired(p)
+    log.info(f"[FRICTION] {len(done)} paradox(es) settled and filed; my queue "
+             f"holds {len(live)}.")
+    return len(done)
 
 
 # A C can name both poles and still dismantle one -- "only the trend
@@ -644,6 +1059,9 @@ def next_work(brain: Any, runner: Optional[Callable] = None) -> Optional[str]:
         return None
     with _LOCK:
         d = _load()
+        # Answered work leaves the queue before anything else looks at it.
+        if _archive_settled(d):
+            _save(d)
         if time.time() - float(d.get("last_work_ts") or 0.0) < _knob(
                 "friction_min_interval_s", 900.0):
             return None

@@ -103,20 +103,7 @@ def _note_anticipation(snapshot: Dict[str, Any], state: Dict[str, Any],
                 "during": [q for q in _antic_buffer if q["ts"] >= ep["onset"]],
                 "timedOut": now - ep["onset"] > _ANTIC_EPISODE_MAX_SEC,
             }
-            try:
-                if (ANTICIPATION_PATH.exists()
-                        and ANTICIPATION_PATH.stat().st_size > _ANTIC_FILE_MAX):
-                    _lines = ANTICIPATION_PATH.read_text(
-                        encoding="utf-8-sig").strip().splitlines()
-                    _tmp = ANTICIPATION_PATH.with_suffix(".jsonl.tmp")
-                    _tmp.write_text("\n".join(_lines[-1000:]) + "\n",
-                                    encoding="utf-8")
-                    os.replace(_tmp, ANTICIPATION_PATH)
-                with ANTICIPATION_PATH.open("a", encoding="utf-8") as _fh:
-                    _fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-            except OSError as _we:
-                print(f"[interoception] anticipation write failed: {_we}",
-                      flush=True)
+            _antic_append(row)
             _antic_episode = {}
         if br and not _antic_episode:
             _antic_episode = {"onset": round(now, 3), "forWhat": cur_for,
@@ -124,6 +111,38 @@ def _note_anticipation(snapshot: Dict[str, Any], state: Dict[str, Any],
                               "from": str(br.get("from") or "")[:40]}
     except Exception as _ae:  # noqa: BLE001 -- never break the report
         print(f"[interoception] anticipation ledger suppressed: {_ae}",
+              flush=True)
+
+
+def _antic_append(row: Dict[str, Any]) -> None:
+    """Append one anticipation episode to the ledger, safely.
+
+    The first version trimmed with a FIXED tmp name and a bare os.replace,
+    and appended with no lock -- from every Flask body-post thread at once.
+    On Windows that is the exact collision this module's own docstring
+    documents for the state file: two writers race, one renames the tmp away
+    (WinError 2 for the other), open handles block the replace (WinError 32,
+    Errno 13). Measured live overnight 2026-08-18: dozens of
+    "anticipation write failed" lines, every one a lost episode.
+
+    So the writer now takes the same _IO_LOCK as the state file (RLock --
+    safe even from a caller already holding it), and the trim goes through
+    _replace_with_retry, which already knows how to wait out antivirus and
+    indexer handles."""
+    try:
+        with _IO_LOCK:
+            if (ANTICIPATION_PATH.exists()
+                    and ANTICIPATION_PATH.stat().st_size > _ANTIC_FILE_MAX):
+                _lines = ANTICIPATION_PATH.read_text(
+                    encoding="utf-8-sig").strip().splitlines()
+                _tmp = ANTICIPATION_PATH.with_suffix(".jsonl.tmp")
+                _tmp.write_text("\n".join(_lines[-1000:]) + "\n",
+                                encoding="utf-8")
+                _replace_with_retry(str(_tmp), ANTICIPATION_PATH)
+            with ANTICIPATION_PATH.open("a", encoding="utf-8") as _fh:
+                _fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError as _we:
+        print(f"[interoception] anticipation write failed: {_we}",
               flush=True)
 
 

@@ -34,7 +34,7 @@ import {
 import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs";
 import { auditSkeleton } from "/static/js/astra_skeleton_census.mjs";
 import { setStanceTilt } from "/static/js/astra_vrm_driver.mjs";
-import { setGluteVolume, sculptSeat, setDomePower, setClothLift, setTuck, setThighTail, setLumbar, setDomeShape, setDomeAim } from "/static/js/astra_glutes.mjs";
+import { setGluteVolume, sculptSeat, setDomePower, setClothLift, setTuck, setThighTail, setLumbar, setDomeShape, setDomeAim, setCleft, smoothGluteWeights, carveCleft } from "/static/js/astra_glutes.mjs";
 let _lastSeatDepth = 0.05;
 import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
 import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
@@ -2642,6 +2642,16 @@ async function mountVessel(canvas, hud) {
       const out = tuneSoftTissue(o);
       if (o.gluteVolume != null && vrmDriver)
         out.glute = setGluteVolume(vrmDriver.vrm, o.gluteVolume);
+      if (o.cleftWidth != null && vrmDriver) {
+        out.cleftWidth = setCleft(o.cleftWidth);
+        vrmDriver.vrm.scene.traverse((m) => {
+          if (m.isSkinnedMesh) m.userData._carveDirty = true; });
+      }
+      if (o.cleft != null && vrmDriver) {
+        vrmDriver.vrm.scene.traverse((m) => {
+          if (m.isSkinnedMesh) m.userData._carveDirty = true; });
+        out.cleft = carveCleft(vrmDriver.vrm, o.cleft);
+      }
       /* shape dials: domePower tightens or broadens the curve, clothLift
        * sets how far the garment rides off the skin. Both re-sculpt. */
       /* every shape dial rebuilds the ray field, so each implies a re-sculpt */

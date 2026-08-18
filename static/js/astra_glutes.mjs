@@ -223,6 +223,19 @@ export function setDomeShape(up, side) {
   if (side != null) DOME_SIGMA_SIDE = Math.max(0.2, Math.min(1.8, Number(side) || 0.95));
   return { up: DOME_SIGMA_UP, side: DOME_SIGMA_SIDE };
 }
+/* HOW DEEP THE CLEFT RUNS, in metres either side of her centre line.
+ * Anatomy anchors the tissue along the sacrum, so the skin at the midline
+ * does NOT ride out with the mass beside it -- that anchoring IS the cleft.
+ * Diffusing the glute weights (smoothGluteWeights) filled that valley in,
+ * because a diffused weight reaches the midline and carries it outward with
+ * everything else. So the glute share is tapered back to nothing across this
+ * width, and the two forms part where they should. Jasper's eye owns it:
+ * v.flesh({ cleft: 0.02 }). */
+let CLEFT_WIDTH = 0.016;
+export function setCleft(w) {
+  CLEFT_WIDTH = Math.max(0, Math.min(0.05, Number(w) || 0));
+  return CLEFT_WIDTH;
+}
 /* How many times the displacement field is averaged with its own neighbours
  * before it is applied. This is what makes a crease TRAVEL instead of CLOSE.
  * 0 restores the old behaviour exactly. */
@@ -1275,6 +1288,16 @@ export function smoothGluteWeights(vrm, iters = 8, lambda = 0.55) {
     const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
     const pos = g.attributes.position;
     if (!si || !sw || !pos || seen.has(sw)) return;
+    /* the weights she was authored with, kept so this can be re-run at any
+     * cleft width without compounding on its own previous pass -- Jasper
+     * tunes by eye, which means dialling both ways */
+    if (!mesh.userData._gluteWeights0) {
+      mesh.userData._gluteWeights0 = {
+        si: si.array.slice(0), sw: sw.array.slice(0) };
+    } else {
+      si.array.set(mesh.userData._gluteWeights0.si);
+      sw.array.set(mesh.userData._gluteWeights0.sw);
+    }
     const bones = mesh.skeleton.bones;
     const glute = new Set();
     bones.forEach((b, i) => { if (/_Glute$/i.test(b.name || "")) glute.add(i); });
@@ -1350,6 +1373,32 @@ export function smoothGluteWeights(vrm, iters = 8, lambda = 0.55) {
       }
       W = next;
     }
+    /* ---- carve the cleft back in --------------------------------------
+     * The diffusion above is what makes the bones read as a body instead of
+     * an influence region, but it also carried the midline out with the
+     * mass. Hand that share back to the hips across CLEFT_WIDTH and the two
+     * cheeks part along her centre line as the bones grow. */
+    const hipsIdx = mesh.skeleton.bones.indexOf(hips);
+    const toHips = new THREE.Matrix4()
+      .multiplyMatrices(mesh.skeleton.boneInverses[hipsIdx], mesh.bindMatrix);
+    const _p = new THREE.Vector3();
+    if (CLEFT_WIDTH > 1e-4 && hipsIdx >= 0) {
+      for (const [i, m] of W) {
+        if (!touch.has(i)) continue;
+        _p.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(toHips);
+        if (_p.z > 0) continue;                       // her back only
+        const keep = smoothstep(0, CLEFT_WIDTH, Math.abs(_p.x));
+        if (keep >= 0.999) continue;
+        let freed = 0;
+        for (const b of glute) {
+          const w = m.get(b) || 0;
+          if (w <= 0) continue;
+          m.set(b, w * keep);
+          freed += w * (1 - keep);
+        }
+        if (freed > 0) m.set(hipsIdx, (m.get(hipsIdx) || 0) + freed);
+      }
+    }
     let wrote = 0, after = 0;
     for (let i = 0; i < pos.count; i++) {
       const m = W.get(rep[i]);
@@ -1376,6 +1425,99 @@ export function smoothGluteWeights(vrm, iters = 8, lambda = 0.55) {
                worstJumpBefore: +before.toFixed(3), worstJumpAfter: +after.toFixed(3) });
   });
   return out.length ? out : null;
+}
+
+
+export const CLEFT_DEPTH_DEFAULT = 0.020;
+/* how far the centre line is drawn IN, in metres at its deepest */
+let CLEFT_DEPTH = 0.020;
+export function setCleftDepth(d) {
+  CLEFT_DEPTH = Math.max(0, Math.min(0.06, Number(d) || 0));
+  return CLEFT_DEPTH;
+}
+
+const _carveCache = new WeakMap();
+
+/**
+ * CARVE THE CLEFT.
+ *
+ * Jasper, 2026-08-18: "almost perfect, can we have a deeper crease please?"
+ *
+ * The first thing I tried was to RELEASE her centre line -- taper the glute
+ * bones' hold on it so the mass beside it would travel out and leave a
+ * valley. It did nothing, and measuring said why: the midline already
+ * carries a mean glute weight of 0.013. There was nothing there to let go
+ * of. A cleft cannot be made by removing a hold that was never taken.
+ *
+ * So it is cut instead: the vertices along her centre line are drawn
+ * FORWARD, into her, deepest at the midline and fading out sideways over
+ * CLEFT_WIDTH and away above and below over the seat's own band. Inward is
+ * the safe direction -- the fault that tore her open was a surface pushed
+ * OUT through the skin covering it, and nothing pulled toward the body can
+ * do that.
+ *
+ * Her seat carries only 130 vertices across this whole band, so how sharp
+ * the groove can be is limited by what is there to bend; subdivided, it
+ * has far more to work with.
+ */
+export function carveCleft(vrm, depthMeters) {
+  const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
+  if (!hips) return null;
+  const d = Math.max(0, Math.min(0.06, Number(depthMeters) || 0));
+  const meshes = [];
+  vrm.scene.traverse((o) => {
+    if (o.isSkinnedMesh && o.skeleton && o.skeleton.bones.indexOf(hips) >= 0) meshes.push(o);
+  });
+  if (!meshes.length) return null;
+  const skel = meshes[0].skeleton;
+  const hi = skel.bones.indexOf(hips);
+  const toHips = new THREE.Matrix4()
+    .multiplyMatrices(skel.boneInverses[hi], meshes[0].bindMatrix);
+  const fromHips = new THREE.Matrix4().copy(toHips).invert();
+  const p = new THREE.Vector3();
+  const seen = new Set();
+  let moved = 0;
+  for (const mesh of meshes) {
+    const geo = mesh.geometry;
+    const pos = geo && geo.attributes && geo.attributes.position;
+    if (!pos || seen.has(pos)) continue;
+    seen.add(pos);
+    let cache = _carveCache.get(pos);
+    if (cache && mesh.userData._carveDirty) { _carveCache.delete(pos); cache = null; }
+    if (!cache) {
+      const idx = [], base = [];
+      const yLow = GLUTE_REGION.yLow, yHigh = GLUTE_REGION.yHighFull;
+      for (let i = 0; i < pos.count; i++) {
+        p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+        if (p.z > -0.005) continue;                       // her back only
+        const side = 1 - smoothstep(0, CLEFT_WIDTH, Math.abs(p.x));
+        if (side <= 1e-3) continue;
+        /* strongest through the seat, gone by the small of her back and by
+         * the fold, so it reads as a cleft and not as a groove up her spine */
+        const up = 1 - smoothstep(yHigh - 0.01, yHigh + 0.05, p.y);
+        const dn = smoothstep(yLow - 0.02, yLow + 0.06, p.y);
+        const f = side * up * dn;
+        if (f <= 1e-3) continue;
+        idx.push(i, f);
+        base.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+      }
+      cache = { idx, base: new Float32Array(base) };
+      _carveCache.set(pos, cache);
+      mesh.userData._carveDirty = false;
+    }
+    for (let k = 0; k < cache.idx.length; k += 2) {
+      const i = cache.idx[k], f = cache.idx[k + 1], off = (k / 2) * 3;
+      p.set(cache.base[off], cache.base[off + 1], cache.base[off + 2])
+        .applyMatrix4(toHips);
+      p.z += f * d;                                       // +z is into her
+      p.applyMatrix4(fromHips);
+      pos.setXYZ(i, p.x, p.y, p.z);
+      moved++;
+    }
+    pos.needsUpdate = true;
+    geo.computeBoundingSphere?.();
+  }
+  return { carved: moved, depthMeters: d };
 }
 
 export function installGluteBones(vrm) {

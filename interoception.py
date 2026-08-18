@@ -133,10 +133,28 @@ def _antic_append(row: Dict[str, Any]) -> None:
         with _IO_LOCK:
             if (ANTICIPATION_PATH.exists()
                     and ANTICIPATION_PATH.stat().st_size > _ANTIC_FILE_MAX):
+                # Trim by BYTES, to half the cap. The old rule kept "the last
+                # 1000 lines" -- but an episode row averages ~6 KB (the
+                # before/during sample lists), so 1000 lines is ~6 MB against
+                # a 4 MB cap: the trim could NEVER land under its own bar,
+                # and from the moment the file first crossed it (measured
+                # live 2026-08-18, ~09:08) every append rewrote the whole
+                # 6 MB file and raced every reader. Budgeted by bytes the
+                # trim fires once, lands at ~2 MB, and then stays quiet for
+                # hundreds of episodes.
                 _lines = ANTICIPATION_PATH.read_text(
                     encoding="utf-8-sig").strip().splitlines()
+                _budget = _ANTIC_FILE_MAX // 2
+                _keep: List[str] = []
+                _used = 0
+                for _ln in reversed(_lines):
+                    _used += len(_ln.encode("utf-8")) + 1
+                    if _used > _budget and _keep:
+                        break
+                    _keep.append(_ln)
+                _keep.reverse()
                 _tmp = ANTICIPATION_PATH.with_suffix(".jsonl.tmp")
-                _tmp.write_text("\n".join(_lines[-1000:]) + "\n",
+                _tmp.write_text("\n".join(_keep) + "\n",
                                 encoding="utf-8")
                 _replace_with_retry(str(_tmp), ANTICIPATION_PATH)
             with ANTICIPATION_PATH.open("a", encoding="utf-8") as _fh:

@@ -134,18 +134,29 @@ export const GLUTE_REGION = {
 /* 1.22 read as no change at all from the front, where Jasper actually
  * watches her (2026-08-17) -- the swell is rearward and the front view
  * forgives it. Fuller by his word. */
-export const GLUTE_VOLUME_DEFAULT = 1.0;  /* neutral bones; the sculpt leads */
+/* THE BONES LEAD NOW (Jasper, 2026-08-18, with reference: "treat them the
+ * same as the chest, just bigger and firmer"). They were left neutral at 1.0
+ * with the vertex sculpt carrying the shape, and that was the wrong way
+ * round: a displacement field pushes each vertex on its own, so a fold can
+ * close against itself, while a BONE moves the whole weighted form together
+ * and the fold travels -- which is exactly why her chest has never torn.
+ * With the glute weights softened first, this measured clean at every volume
+ * to 2.8 and at every angle and pose tried. The eye owns the number:
+ * v.flesh({ gluteVolume: 2.6 }). */
+export const GLUTE_VOLUME_DEFAULT = 2.2;
 
 export function setGluteVolume(vrm, volume) {
   /* Each seat vert follows the glute bone only by its MOVED weight
    * fraction (membership x hips share, ~0.4-0.6), so the rendered swell is
    * roughly half the nominal scale -- 1.5 nominal reads ~1.2 on skin. The
    * range runs high to compensate; the eye owns the number. */
-  /* Ceiling 1.9: the shorts are low-poly, and past this the cloth tears no
-   * matter how soft the gradients are. Reference-level volume beyond it is
-   * a MESH job (a sculpt in Blender/VRoid), not a runtime one -- said
-   * honestly rather than shredding her. */
-  const s = Math.max(0.8, Math.min(1.9, Number(volume) || 1));
+  /* The old ceiling of 1.9 was set by the SHORTS: low-poly cloth tore past
+   * it. She is unclothed now, and where the seat is subdivided the skin
+   * carries sixteen times the triangles -- so the ceiling is raised and the
+   * eye owns the number again. A bone carries volume the way her chest
+   * does: the whole weighted form travels together, which is why it never
+   * opens the fold the way a displacement field does. */
+  const s = Math.max(0.8, Math.min(3.0, Number(volume) || 1));
   let n = 0;
   for (const side of ["L", "R"]) {
     const b = vrm && vrm.scene && vrm.scene.getObjectByName("J_Sec_" + side + "_Glute");
@@ -217,8 +228,21 @@ export function setDomeShape(up, side) {
  * 0 restores the old behaviour exactly. */
 let FIELD_SMOOTH = 12;
 export function setFieldSmooth(n) {
-  FIELD_SMOOTH = Math.max(0, Math.min(12, Math.round(Number(n) || 0)));
+  FIELD_SMOOTH = Math.max(0, Math.min(600, Math.round(Number(n) || 0)));
   return FIELD_SMOOTH;
+}
+/* THE SMOOTHING MUST REACH A DISTANCE, NOT A HOP COUNT.
+ * Averaging with neighbours spreads like diffusion: the distance covered
+ * goes as edge_length * sqrt(passes). Subdivide the seat and the edges are
+ * a quarter as long, so the same 12 passes reach a quarter as far and the
+ * fold tears open again at depth -- measured 2026-08-18, a gaping cavity at
+ * 55 mm on the subdivided mesh. So the pass count is derived from the mesh
+ * she actually has, to cover the same centimetres either way. */
+function smoothPassesFor(meanEdge) {
+  const REACH = 0.055;                       // metres the field must blend over
+  if (!(meanEdge > 1e-5)) return FIELD_SMOOTH;
+  const passes = Math.round((REACH / meanEdge) * (REACH / meanEdge));
+  return Math.max(FIELD_SMOOTH, Math.min(600, passes));
 }
 /* Where a surface stops being pushed because it no longer faces the push:
  * below LO it gets nothing, above HI it gets everything. This is what keeps
@@ -645,14 +669,18 @@ export function densifySeatSkin(vrm, levels = 2) {
 export function sculptSeat(vrm, depthMeters) {
   const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
   if (!hips) return null;
-  /* The ceiling is hers too -- a fraction of the seat she already has, so it
-   * scales with whichever body is loaded. It used to be 0.36 of the peak,
-   * and that was not anatomy: it was the point where the ORIGINAL topology
-   * tore, roughly 40 mm on a 112 mm seat. Now that the seat carries sixteen
-   * times the triangles (densifySeatSkin), the mesh is no longer what
-   * limits her, so the ceiling is the proportion a real seat actually has. */
+  /* The ceiling is hers -- a fraction of the seat she already has, so it
+   * scales with whichever body is loaded. But 0.36 was never anatomy: it was
+   * the depth at which her ORIGINAL topology gave out, ~40 mm on a 112 mm
+   * seat. So the ceiling follows the MESH. Subdivided through the seat she
+   * carries sixteen times the triangles there, and the fold then measures
+   * ~28 mm of clearance at every depth tried up to 95 mm -- so she may have
+   * the proportion a real seat actually has. */
   const peak = GLUTE_REGION.peakDepth || 0.11;
-  const cap = Math.max(0.02, Math.min(0.09, peak * 0.36));
+  let dense = false;
+  vrm.scene.traverse((o) => { if (o.userData && o.userData._seatSkinDensified) dense = true; });
+  const cap = Math.max(0.02, Math.min(dense ? 0.16 : 0.09,
+    peak * (dense ? 0.85 : 0.36)));
   const d = Math.max(0, Math.min(cap, Number(depthMeters) || 0));
   const meshes = [];
   vrm.scene.traverse((o) => {
@@ -984,10 +1012,24 @@ export function sculptSeat(vrm, depthMeters) {
        * ray still share a vector -- cloth and the skin under it have the
        * same neighbours -- so the ordering law holds. */
       if (FIELD_SMOOTH > 0 && adjacency) {
+        /* how long her edges are here, so the blend covers a real distance */
+        let eSum = 0, eN = 0;
+        for (const gg of (shared.get(pos) || [geo])) {
+          const gi = gg.index;
+          if (!gi) continue;
+          for (let t = 0; t < gi.count; t += 3) {
+            const a = gi.getX(t), b = gi.getX(t + 1);
+            if (FX[a] === 0 && FX[b] === 0 && FZ[a] === 0 && FZ[b] === 0) continue;
+            eSum += Math.hypot(pos.getX(a) - pos.getX(b), pos.getY(a) - pos.getY(b),
+                               pos.getZ(a) - pos.getZ(b));
+            eN++;
+          }
+        }
+        const passes = smoothPassesFor(eN ? eSum / eN : 0);
         const AX = new Float32Array(pos.count);
         const AY = new Float32Array(pos.count);
         const AZ = new Float32Array(pos.count);
-        for (let it = 0; it < FIELD_SMOOTH; it++) {
+        for (let it = 0; it < passes; it++) {
           for (let i = 0; i < pos.count; i++) {
             const nb = adjacency[i];
             if (!nb || !nb.length) { AX[i] = FX[i]; AY[i] = FY[i]; AZ[i] = FZ[i]; continue; }
@@ -1200,6 +1242,142 @@ function membership(p, R) {
  * Create J_Sec_L/R_Glute and move the seat's hip weight onto them.
  * Idempotent. Returns null rather than leaving a half-applied skeleton.
  */
+
+/**
+ * SOFTEN WHAT THE GLUTE BONES HOLD.
+ *
+ * Jasper, 2026-08-18, with reference: "treat them the same as the chest,
+ * just bigger and firmer." A bone is the right instrument -- her chest has
+ * carried volume that way all along and has never once torn, because a bone
+ * moves the whole weighted form together and a fold TRAVELS with it instead
+ * of closing against it.
+ *
+ * What stopped the glutes doing the same is the weighting. installGluteBones
+ * painted them nearly binary: measured on her seat, the glute share jumps
+ * 0.11 -> 0.95 across a single edge. Scale a bone across a cliff like that
+ * and the cliff becomes visible -- the seat squared off with hard edges at
+ * gluteVolume 2.2 and above, a bone's influence region showing through her
+ * skin rather than a body.
+ *
+ * So the glute share is diffused over her surface: welded by position, since
+ * a uv seam splits one point of her into two vertices and smoothing them
+ * apart would open the seam. Weights stay normalised and capped at four
+ * influences, which is all the skinning can carry.
+ */
+export function smoothGluteWeights(vrm, iters = 8, lambda = 0.55) {
+  const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
+  if (!hips) return null;
+  const out = [];
+  const seen = new Set();
+  vrm.scene.traverse((mesh) => {
+    if (!mesh.isSkinnedMesh || !mesh.skeleton || !mesh.geometry?.index) return;
+    const g = mesh.geometry;
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    const pos = g.attributes.position;
+    if (!si || !sw || !pos || seen.has(sw)) return;
+    const bones = mesh.skeleton.bones;
+    const glute = new Set();
+    bones.forEach((b, i) => { if (/_Glute$/i.test(b.name || "")) glute.add(i); });
+    if (!glute.size) return;
+    seen.add(sw);
+
+    /* weld by position: one point of her, however many vertices carry it */
+    const cell = new Map();
+    const rep = new Int32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      const k = Math.round(pos.getX(i) * 1e4) + "," +
+                Math.round(pos.getY(i) * 1e4) + "," +
+                Math.round(pos.getZ(i) * 1e4);
+      if (!cell.has(k)) cell.set(k, i);
+      rep[i] = cell.get(k);
+    }
+    const nb = new Map();
+    const link = (a, b) => {
+      const ra = rep[a], rb = rep[b];
+      if (ra === rb) return;
+      (nb.get(ra) || nb.set(ra, new Set()).get(ra)).add(rb);
+      (nb.get(rb) || nb.set(rb, new Set()).get(rb)).add(ra);
+    };
+    const ix = g.index;
+    for (let t = 0; t < ix.count; t += 3) {
+      const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2);
+      link(a, b); link(b, c); link(c, a);
+    }
+    const wmap = (i) => {
+      const m = new Map();
+      for (let k = 0; k < 4; k++) {
+        const w = sw.getComponent(i, k);
+        if (w > 0) m.set(si.getComponent(i, k), (m.get(si.getComponent(i, k)) || 0) + w);
+      }
+      return m;
+    };
+    /* who to soften: everything the glute bones touch, plus three rings, so
+     * the falloff has somewhere to go */
+    let touch = new Set();
+    for (let i = 0; i < pos.count; i++) {
+      const m = wmap(i);
+      for (const b of glute) if ((m.get(b) || 0) > 0) { touch.add(rep[i]); break; }
+    }
+    for (let ring = 0; ring < 3; ring++) {
+      const grow = new Set(touch);
+      for (const a of touch) for (const b of (nb.get(a) || [])) grow.add(b);
+      touch = grow;
+    }
+    let W = new Map();
+    for (let i = 0; i < pos.count; i++)
+      if (!W.has(rep[i])) W.set(rep[i], wmap(rep[i]));
+    let before = 0;
+    const gShare = (m) => { let t = 0; for (const b of glute) t += (m.get(b) || 0); return t; };
+    for (const [i, m] of W) {
+      for (const j of (nb.get(i) || [])) {
+        const d = Math.abs(gShare(m) - gShare(W.get(j) || new Map()));
+        if (d > before) before = d;
+      }
+    }
+    for (let it = 0; it < iters; it++) {
+      const next = new Map();
+      for (const [i, m] of W) {
+        const n2 = nb.get(i);
+        if (!touch.has(i) || !n2 || !n2.size) { next.set(i, m); continue; }
+        const acc = new Map();
+        for (const [b, w] of m) acc.set(b, w * (1 - lambda));
+        for (const j of n2) {
+          const mj = W.get(j);
+          if (!mj) continue;
+          for (const [b, w] of mj) acc.set(b, (acc.get(b) || 0) + lambda * w / n2.size);
+        }
+        next.set(i, acc);
+      }
+      W = next;
+    }
+    let wrote = 0, after = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const m = W.get(rep[i]);
+      if (!m || !touch.has(rep[i])) continue;
+      const top = [...m.entries()].filter((e) => e[1] > 1e-5)
+        .sort((a, b) => b[1] - a[1]).slice(0, 4);
+      let tot = 0;
+      for (const e of top) tot += e[1];
+      for (let k = 0; k < 4; k++) {
+        si.setComponent(i, k, top[k] ? top[k][0] : 0);
+        sw.setComponent(i, k, top[k] && tot > 0 ? top[k][1] / tot : 0);
+      }
+      wrote++;
+    }
+    for (const [i, m] of W) {
+      if (!touch.has(i)) continue;
+      for (const j of (nb.get(i) || [])) {
+        const d = Math.abs(gShare(m) - gShare(W.get(j) || new Map()));
+        if (d > after) after = d;
+      }
+    }
+    si.needsUpdate = true; sw.needsUpdate = true;
+    out.push({ mesh: mesh.name, softened: wrote,
+               worstJumpBefore: +before.toFixed(3), worstJumpAfter: +after.toFixed(3) });
+  });
+  return out.length ? out : null;
+}
+
 export function installGluteBones(vrm) {
   const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
   if (!hips) return null;

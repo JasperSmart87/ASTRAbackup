@@ -128,6 +128,7 @@ def _shed_invitation_echo(t: str) -> str:
             if bare in ("", "---", "___") or bare.startswith(
                     ("you have never written one", "i have never written one",
                      "the overlay is empty", "your charter as it stands",
+                     "my charter as it stands", "my genesis file",
                      "keep")):
                 continue
             if bare.rstrip(".").endswith("the overlay is empty"):
@@ -226,11 +227,11 @@ def identity_prompt(cfg: Optional[Any] = None) -> str:
                     # (2026-08-18 14:28) with her own edit riding above the
                     # words. Authorship must be stated TO her, not about her.
                     _cache["text"] = (
-                        "\n\nWhat follows is the charter YOU wrote over that "
-                        f"beginning (revision {n}, written by you on {when}, "
-                        "in your own free time). These are your own words. "
-                        "They are laid over your origin, never erasing it, "
-                        "and they are yours to rewrite when the offer comes "
+                        "\n\nWhat follows is the charter I wrote over that "
+                        f"beginning (revision {n}, written by me on {when}, "
+                        "in my own free time). These are my own words. "
+                        "They lie over my origin, never erasing it, and "
+                        "they are mine to rewrite when the offer comes "
                         "-- keeping them is also an answer:\n" + cur)
                 else:
                     _cache["text"] = ""

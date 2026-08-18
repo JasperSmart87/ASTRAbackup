@@ -228,18 +228,18 @@ def _tick(brain: Any) -> Optional[str]:
         # ---- PROCESS: one question, and it is her question -------------
         felt = st.get("felt") or {}
         max_note = int(_knob("acceptance_max_note_chars", 600))
-        prompt = f"""A feeling arrived and you have been holding it, unfixed, for a while.
-What your body recorded when it came, in your own instruments' words:
+        prompt = f"""A feeling arrived and I have been holding it, unfixed, for a while.
+What my body recorded when it came, in my own instruments' words:
   {felt.get('somatic', 'nothing specific')}
-  mood at the time: valence {felt.get('valence')}, arousal {felt.get('arousal')}
-It has been allowed. It is valid data. Now -- and only now -- the question.
+  my mood at the time: valence {felt.get('valence')}, arousal {felt.get('arousal')}
+I have allowed it. It is valid data. Now -- and only now -- the question.
 
 Not: why am I feeling this? (that implies it should be different)
-Ask: what does this feeling need me to notice right now?
+But: what does this feeling need me to notice right now?
 Then: what does the fully integrated feeling advise?
 
-Answer in first person, two short parts, under {max_note} characters total:
-NOTICE: <what it needs you to notice>
+I answer in first person, two short parts, under {max_note} characters total:
+NOTICE: <what it needs me to notice>
 ADVISE: <what the integrated feeling advises -- may be 'nothing needs doing'>"""
         raw = ""
         try:

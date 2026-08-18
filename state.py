@@ -155,9 +155,9 @@ class StateManager:
         project = self.load_project()
         focus = project.get("title", "evolving my own autonomous mind")
         lines = [
-            f"Identity Foundation: {', '.join(core) if core else 'forming'}",
-            f"Current Disposition: {', '.join(active) if active else 'quiet'}",
-            f"Active Project: {focus}",
+            f"My identity foundation: {', '.join(core) if core else 'forming'}",
+            f"My current disposition: {', '.join(active) if active else 'quiet'}",
+            f"My active project: {focus}",
         ]
         # C3 self-monitor: if the multi-timescale identity tracker (D1) reports a
         # sustained drift between her recent self and her settled baseline, name it

@@ -284,7 +284,16 @@ class LLMClient:
         The exact-key cache above it is unaffected: replaying the answer to
         THIS question is honest.
         """
-        _sys = system or self.cfg.system_prompt
+        if system:
+            _sys = system
+        else:
+            # Her identity is the genesis prompt with her own charter laid
+            # over it (charter.py). Falls back to the bare origin.
+            try:
+                from charter import identity_prompt as _idp  # noqa: PLC0415
+                _sys = _idp(self.cfg)
+            except Exception:  # noqa: BLE001
+                _sys = self.cfg.system_prompt
         _ptype = _prompt_type(_sys)
         _key = _cache_key(_ptype, _sys, prompt)
 

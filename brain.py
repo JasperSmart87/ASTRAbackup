@@ -269,6 +269,15 @@ class Brain:
         # --- Synthesis, coloured by current mood. ---
         recent_insight = self.vessel.get_random_insight()
         mood_line = self.affect.describe() if self.affect else ""
+        # A feeling being held, or one felt all the way through, speaks
+        # here too (acceptance.py). Empty when quiet.
+        try:
+            from acceptance import prompt_line as _acc_line  # noqa: PLC0415
+            _al = _acc_line()
+            if _al:
+                mood_line = (mood_line + "\n        " + _al) if mood_line else _al
+        except Exception:  # noqa: BLE001
+            pass
         # --- and what her body is actually doing ---------------------------
         #
         # mood_line was the whole of it: three numbers out of affect.json. Her

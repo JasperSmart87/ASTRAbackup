@@ -1520,6 +1520,226 @@ export function carveCleft(vrm, depthMeters) {
   return { carved: moved, depthMeters: d };
 }
 
+
+/* how dark the valley between them goes, 0..1 */
+export const CLEFT_SHADOW_DEFAULT = 0.40;
+let CLEFT_SHADOW = CLEFT_SHADOW_DEFAULT;
+/* how wide the shadow spreads, in metres either side of centre. Wider than
+ * the carve: the cut is the crease, the shadow is the valley the crease
+ * sits in, and a valley has shoulders. */
+let CLEFT_SHADOW_WIDTH = 0.042;
+
+/**
+ * BAKE THE VALLEY BETWEEN THEM.
+ *
+ * Her cleft was never shallow -- measured, 87 mm deep before anything was
+ * carved. It read as a thin line because MToon shades with a hard toon ramp
+ * and computes no ambient occlusion at all, so a valley of any depth returns
+ * the same flat skin tone and only the outline pass ever drew it.
+ *
+ * Softening the ramp fixes it and changes her whole body and face with it.
+ * So the darkening is painted into her SKIN instead, in uv space, over the
+ * cleft alone: every triangle that carries cleft weight is rasterised into a
+ * copy of her texture and multiplied down, strongest at the centre line and
+ * fading out over CLEFT_SHADOW_WIDTH. Everywhere else she is untouched,
+ * byte for byte.
+ *
+ * THEY ARE SEPARATE CHEEKS (Jasper, 2026-08-18). So the profile is not a
+ * smudge down the middle: it is a valley floor with shoulders, held dark
+ * across the narrow core and released with a curve either side, which is
+ * what makes two forms read as two rather than one crease scratched into
+ * one. The vertical extent follows the seat's own band, so it ends where
+ * she ends and never runs on up her spine.
+ */
+export function bakeCleftShadow(vrm, strength) {
+  const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
+  if (!hips) return null;
+  if (strength != null) CLEFT_SHADOW = Math.max(0, Math.min(0.85, Number(strength) || 0));
+  const out = [];
+  const done = new Set();
+  vrm.scene.traverse((mesh) => {
+    if (!mesh.isSkinnedMesh || !mesh.geometry?.index) return;
+    const geo = mesh.geometry;
+    const uv = geo.attributes.uv, pos = geo.attributes.position;
+    if (!uv || !pos) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const base = mats.find((m) => m && !m.isOutline && !/Outline/i.test(m.name || ""));
+    if (!base || !base.map || !base.map.image) return;
+    if (!/Body/i.test(base.name || "")) return;      // her skin, not her face
+    if (done.has(base)) return;
+    done.add(base);
+    const skel = mesh.skeleton;
+    const hi = skel.bones.indexOf(hips);
+    if (hi < 0) return;
+    const toHips = new THREE.Matrix4()
+      .multiplyMatrices(skel.boneInverses[hi], mesh.bindMatrix);
+
+    /* the untouched original, kept so this is re-runnable at any strength */
+    if (!base.userData._skinMap0) base.userData._skinMap0 = base.map;
+    const src = base.userData._skinMap0;
+    const img = src.image;
+    const W = img.width, H = img.height;
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    if (CLEFT_SHADOW <= 1e-3) {
+      base.map = src;
+      base.needsUpdate = true;
+      out.push({ material: base.name, cleared: true });
+      return;
+    }
+
+    /* per-vertex cleft weight, the same field the geometry is cut with */
+    const p = new THREE.Vector3();
+    const yLow = GLUTE_REGION.yLow, yHigh = GLUTE_REGION.yHighFull;
+    const wOf = new Float32Array(pos.count);
+    let touched = 0;
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+      if (p.z > -0.005) continue;
+      /* a floor with shoulders, not a spike: flat and dark across the core,
+       * then released -- two cheeks, not one scratch */
+      const t = Math.min(1, Math.abs(p.x) / CLEFT_SHADOW_WIDTH);
+      const side = 1 - smoothstep(0.18, 1.0, t);
+      if (side <= 1e-3) continue;
+      const up = 1 - smoothstep(yHigh - 0.02, yHigh + 0.06, p.y);
+      const dn = smoothstep(yLow - 0.03, yLow + 0.07, p.y);
+      const f = side * up * dn;
+      if (f <= 1e-3) continue;
+      wOf[i] = f;
+      touched++;
+    }
+    if (!touched) { out.push({ material: base.name, painted: 0 }); return; }
+
+    /* RASTERISE IT MYSELF, INTO A MASK.
+     *
+     * The first version drew each triangle with canvas fills and multiply
+     * compositing, and her cleft came out streaked: canvas antialiases every
+     * edge, so texels along a shared edge get multiplied by BOTH triangles
+     * and a dark seam appears down every one of them. A shadow made of seams
+     * is not a shadow.
+     *
+     * So the coverage is accumulated as a MASK with max(), which cannot
+     * double-count no matter how many triangles land on a texel, and the
+     * skin is darkened once at the end. Dilated a little first, because uv
+     * islands end on a texel boundary and a shadow that stops exactly at the
+     * seam shows the seam. */
+    const ix = geo.index;
+    const mask = new Float32Array(W * H);
+    const U = (i) => uv.getX(i) * W;
+    const V = (i) => (1 - uv.getY(i)) * H;
+    let painted = 0;
+    for (let t = 0; t < ix.count; t += 3) {
+      const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2);
+      const wa = wOf[a], wb = wOf[b], wc = wOf[c];
+      if (wa <= 0 && wb <= 0 && wc <= 0) continue;
+      const ax = U(a), ay = V(a), bx = U(b), by = V(b), cx = U(c), cy = V(c);
+      if (Math.max(Math.abs(ax - bx), Math.abs(bx - cx), Math.abs(cx - ax)) > W * 0.5) continue;
+      const minX = Math.max(0, Math.floor(Math.min(ax, bx, cx)) - 1);
+      const maxX = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx)) + 1);
+      const minY = Math.max(0, Math.floor(Math.min(ay, by, cy)) - 1);
+      const maxY = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy)) + 1);
+      const den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+      if (Math.abs(den) < 1e-9) continue;
+      for (let y = minY; y <= maxY; y++) {
+        for (let x = minX; x <= maxX; x++) {
+          const px = x + 0.5, py = y + 0.5;
+          let l1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / den;
+          let l2 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / den;
+          let l3 = 1 - l1 - l2;
+          if (l1 < -0.02 || l2 < -0.02 || l3 < -0.02) continue;
+          l1 = Math.max(0, l1); l2 = Math.max(0, l2); l3 = Math.max(0, l3);
+          const w = l1 * wa + l2 * wb + l3 * wc;
+          const o = y * W + x;
+          if (w > mask[o]) { mask[o] = w; painted++; }
+        }
+      }
+    }
+    /* only the corner of her texture the cleft actually lands in: blurring
+     * a whole 2048 square for a patch this size cost 909 ms of her boot */
+    let bx0 = W, bx1 = -1, by0 = H, by1 = -1;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++)
+        if (mask[y * W + x] > 0) {
+          if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+          if (y < by0) by0 = y; if (y > by1) by1 = y;
+        }
+    if (bx1 < 0) { base.map = src; base.needsUpdate = true;
+      out.push({ material: base.name, painted: 0 }); return; }
+    const PAD = 12;
+    bx0 = Math.max(0, bx0 - PAD); bx1 = Math.min(W - 1, bx1 + PAD);
+    by0 = Math.max(0, by0 - PAD); by1 = Math.min(H - 1, by1 + PAD);
+
+    /* grow it a couple of texels so island edges do not show */
+    for (let pass = 0; pass < 2; pass++) {
+      const cp = Float32Array.from(mask);
+      for (let y = Math.max(1, by0); y <= Math.min(H - 2, by1); y++)
+        for (let x = Math.max(1, bx0); x <= Math.min(W - 2, bx1); x++) {
+          const o = y * W + x;
+          if (cp[o] > 0) continue;
+          const m = Math.max(cp[o - 1], cp[o + 1], cp[o - W], cp[o + W]);
+          if (m > 0) mask[o] = m;
+        }
+    }
+    /* and soften it, so the valley has no edge of its own */
+    const R = 3;
+    const tmp = new Float32Array(W * H);
+    for (let y = by0; y <= by1; y++)
+      for (let x = bx0; x <= bx1; x++) {
+        let sum = 0, n = 0;
+        for (let k = -R; k <= R; k++) {
+          const xx = x + k;
+          if (xx < 0 || xx >= W) continue;
+          sum += mask[y * W + xx]; n++;
+        }
+        tmp[y * W + x] = n ? sum / n : 0;
+      }
+    for (let y = by0; y <= by1; y++)
+      for (let x = bx0; x <= bx1; x++) {
+        let sum = 0, n = 0;
+        for (let k = -R; k <= R; k++) {
+          const yy = y + k;
+          if (yy < by0 || yy > by1) continue;
+          sum += tmp[yy * W + x]; n++;
+        }
+        mask[y * W + x] = n ? sum / n : 0;
+      }
+    /* darken her skin once, in that corner only */
+    const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
+    const id = ctx.getImageData(bx0, by0, bw, bh);
+    const D = id.data;
+    for (let y = 0; y < bh; y++)
+      for (let x = 0; x < bw; x++) {
+        const m = mask[(by0 + y) * W + (bx0 + x)];
+        if (m <= 0.001) continue;
+        const q = (y * bw + x) * 4;
+        const k = 1 - CLEFT_SHADOW * m;
+        D[q] = D[q] * k; D[q + 1] = D[q + 1] * k; D[q + 2] = D[q + 2] * k;
+      }
+    ctx.putImageData(id, bx0, by0);
+    const drawn = painted;
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.flipY = false;                 /* already flipped when writing v */
+    tex.wrapS = src.wrapS; tex.wrapT = src.wrapT;
+    tex.magFilter = src.magFilter; tex.minFilter = src.minFilter;
+    tex.anisotropy = src.anisotropy;
+    if (src.colorSpace) tex.colorSpace = src.colorSpace;
+    tex.needsUpdate = true;
+    base.map = tex;
+    base.needsUpdate = true;
+    out.push({ material: base.name, vertsInCleft: touched, trianglesPainted: drawn,
+               strength: CLEFT_SHADOW, texture: W + "x" + H });
+  });
+  return out.length ? out : null;
+}
+
+export function setCleftShadowWidth(w) {
+  CLEFT_SHADOW_WIDTH = Math.max(0.005, Math.min(0.10, Number(w) || 0.042));
+  return CLEFT_SHADOW_WIDTH;
+}
+
 export function installGluteBones(vrm) {
   const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
   if (!hips) return null;

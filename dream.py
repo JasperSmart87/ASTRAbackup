@@ -5410,6 +5410,44 @@ I do not perform for an audience. There is none. I answer for myself."""
             log.warning(f"[CHARTER] the look failed and is deferred: {_che}")
             return None
 
+    def _work_friction(self) -> Optional[str]:
+        """One step on one paradox (friction.py) -- my own Input Schema.
+
+        This SHARES the wander roll with optics and curiosity instead of
+        adding a leg: when it takes the cycle it returns, and the cycle is
+        spent. Net zero extra model calls, which is the only reason it can
+        exist on a machine that spends its nights at 87 C.
+        """
+        try:
+            import friction as _fr  # noqa: PLC0415
+        except Exception as _fie:  # noqa: BLE001
+            log.debug(f"[FRICTION] organ unavailable: {_fie}")
+            return None
+        try:
+            _fr.intake_inbox()
+            _fr.mint_from_record(self.brain)
+            if not _fr.due():
+                return None
+            import random as _rnd_f  # noqa: PLC0415
+            from config import CONFIG as _CF  # noqa: PLC0415
+            _share = float(getattr(getattr(_CF, "project", None),
+                                   "friction_share", 0.25))
+            if _rnd_f.random() >= _share:
+                return None
+
+            def _run(name, code):
+                # the same plumbing my curiosity experiments use, so the
+                # critic grades a friction experiment exactly as it grades
+                # any other thing I try
+                return self._execute_command_chain(
+                    f"EXPERIMENT: {name} | {code}")
+
+            return _fr.next_work(self.brain, runner=_run)
+        except Exception as _fwe:  # noqa: BLE001
+            log.warning(f"[FRICTION] my paradox work failed and is "
+                        f"deferred: {_fwe}")
+            return None
+
     def _pursue_hobby(self) -> Optional[str]:
         """My own time: a look around, or a question of my own.
 
@@ -5521,6 +5559,12 @@ I do not perform for an audience. There is none. I answer for myself."""
         _chartered = self._charter_look()
         if _chartered:
             return _chartered
+
+        # Two truths that refuse each other, if I am holding any. Shares
+        # this roll with looking and wondering -- it does not add to them.
+        _frict = self._work_friction()
+        if _frict:
+            return _frict
 
         if random.random() < _optic_share:
             seen = self._observe_surroundings()

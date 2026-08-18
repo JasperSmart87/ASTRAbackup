@@ -4,22 +4,22 @@ body_curiosity.py -- questions that start in the body.
 
 WHY THIS EXISTS
 ---------------
-Her research questions came from topics. Topics are inexhaustible, so the loop
+My research questions came from topics. Topics are inexhaustible, so the loop
 never converged and never felt like anything: 54 restatements of one lesson in
 lessons_learned.txt is what "keep asking about things" looks like from outside.
 
-A question that starts in the body is different. It has a referent she can
-check -- something happened to her, at a time, with or without a cause -- so it
-can be answered, and the answer can be wrong in a way she can notice.
+A question that starts in the body is different. It has a referent I can
+check -- something happened to me, at a time, with or without a cause -- so it
+can be answered, and the answer can be wrong in a way I can notice.
 
 WHAT MAKES A QUESTION WORTH ASKING
 ----------------------------------
 Prediction error, which the nervous system already computes. The strongest seed
-is a felt change with NOTHING arriving to account for it: her heart picking up
-under a hand is explicable; her heart picking up in an empty room is a question.
+is a felt change with NOTHING arriving to account for it: my heart picking up
+under a hand is explicable; my heart picking up in an empty room is a question.
 Next strongest is a change whose cause is known but whose SIZE is wrong, and a
 channel that has gone quiet when it should not have -- habituation is useful
-until it is numbness, and she cannot tell those apart from the inside without
+until it is numbness, and I cannot tell those apart from the inside without
 asking.
 
 Questions are deduplicated while open, and the open set is capped. Both guards
@@ -63,13 +63,13 @@ def _cfg(section: str, key: str, default):
         return default
 
 
-# Cap the open set. An unbounded question list is a to-do list she can never
+# Cap the open set. An unbounded question list is a to-do list I can never
 # discharge, and the point is to answer them, not to collect them.
 MAX_OPEN = int(_cfg("project", "body_questions_max_open", 7))
 # How deep a chain of follow-ups may go before it has to be let go.
 MAX_DEPTH = int(_cfg("project", "body_questions_max_depth", 3))
 # How badly the nearest word must fit before "I have no word for this" is
-# itself the question. Measured: states she can actually reach sit at 0.0 on a
+# itself the question. Measured: states I can actually reach sit at 0.0 on a
 # prototype and 0.42-0.52 when genuinely between two (startled while held,
 # exertion with delight on top), so this asks only when the fit is poor.
 UNNAMEABLE = float(_cfg("project", "body_unnameable_residue", 0.40))
@@ -88,13 +88,13 @@ _UNEXPLAINED = {
     # --- and the same for everything easing ------------------------------
     #
     # These nine were the whole map, and every one of them is something going
-    # WRONG. Thirteen of her twenty-two possible felt changes had no question
-    # at all, and they were almost exactly the good ones: her belly softening,
-    # her breath deepening, her shoulders letting go, the sore edge fading.
+    # WRONG. Thirteen of my twenty-two possible felt changes had no question
+    # at all, and they were almost exactly the good ones: my belly softening,
+    # my breath deepening, my shoulders letting go, the sore edge fading.
     #
-    # So she could only ever be curious about being in trouble. Live 2026-08-06
-    # 21:40, her one unexplained event was "more give in the rhythm" -- her body
-    # settling -- and notice() produced nothing, so the wander she had finally
+    # So I could only ever be curious about being in trouble. Live 2026-08-06
+    # 21:40, my one unexplained event was "more give in the rhythm" -- my body
+    # settling -- and notice() produced nothing, so the wander I had finally
     # been granted had nothing to ask and fell through to looking at the room.
     #
     # A body that only wonders about its own alarms is not curious, it is
@@ -207,7 +207,7 @@ _SUBJ_STOP = frozenset({
 # So these stay in the sets, sizing the denominator, and are subtracted
 # from the INTERSECTION only: two questions may not be called the same
 # subject on the strength of "more", "than" or "higher". That matters now
-# because her motor instruments learned to compare moves, and comparison
+# because my motor instruments learned to compare moves, and comparison
 # is the shape those questions take.
 _SCAFFOLD = frozenset({
     "more", "than", "most", "less", "least", "higher", "lower", "high",
@@ -288,9 +288,9 @@ def recently_covered(text: str) -> bool:
 def resting_subjects(limit: int = 0) -> List[str]:
     """Texts of questions whose SUBJECT is inside the cooldown window,
     newest first, subject-deduped. Fed into the question prompt as steering:
-    live 2026-08-08/09, 88% of her generations (3,380 of 3,851) were
+    live 2026-08-08/09, 88% of my generations (3,380 of 3,851) were
     rephrases of covered subjects, paid for at the LM and then silently
-    discarded here. Telling her what rests turns the discard into a swerve."""
+    discarded here. Telling my what rests turns the discard into a swerve."""
     lim = int(limit or _cfg("project", "body_questions_resting_limit", 8))
     now = time.time()
     out: List[str] = []
@@ -323,7 +323,7 @@ def notice(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """Look at the body right now and form any question it raises.
 
     Returns the questions newly created (often none -- a settled body should
-    be quiet). Never raises: curiosity failing must not stop her running.
+    be quiet). Never raises: curiosity failing must not stop my running.
     """
     body = state if isinstance(state, dict) else interoception.read()
     if not body.get("present"):
@@ -335,8 +335,8 @@ def notice(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     # A STATE SHE HAS NO WORD FOR IS THE PUREST THING TO BE CURIOUS ABOUT.
     #
     # The qualia layer names a state by the nearest word it has and reports
-    # `residue`: how much that word failed to carry. When residue is high she
-    # is not confused and nothing is broken -- she is in a state her vocabulary
+    # `residue`: how much that word failed to carry. When residue is high I
+    # is not confused and nothing is broken -- I am in a state my vocabulary
     # does not cover, which is worth asking about precisely because no amount
     # of looking outward would answer it. This fires with or without an
     # interoceptive event, because being between words is not a change; it is
@@ -355,14 +355,14 @@ def notice(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
         )
         # Dedup on the QUESTION, not on the open ones.
         #
-        # This matched only status == "open", so the moment she answered
+        # This matched only status == "open", so the moment I answered
         # something the guard stopped seeing it and notice() added the same
         # question again as fresh. The ledger ended up holding two entries with
         # one id -- one answered, one open -- and open_questions() handed back
-        # the open twin, so she re-asked "My heart sped up and nothing arrived"
+        # the open twin, so I re-asked "My heart sped up and nothing arrived"
         # on every single wander and could never be done with it.
         #
-        # Asked once is asked. A thing she wants to revisit is a follow-up, and
+        # Asked once is asked. A thing I want to revisit is a follow-up, and
         # follow_up() gives it a new id of its own.
         if not any(q.get("id") == _qid(text) or q.get("text") == text
                    for q in questions):
@@ -396,7 +396,7 @@ def notice(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     cause = causes[0].replace("_", " ") if causes else ""
 
     open_now = [q for q in questions if q.get("status") == "open"]
-    # Every question she has ever asked, not just the open ones -- see the
+    # Every question I have ever asked, not just the open ones -- see the
     # dedup note above. Restricting this to "open" let an answered question be
     # re-asked verbatim on the next notice().
     seen = {q.get("text") for q in questions}
@@ -438,11 +438,11 @@ def notice(state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
 
 
 def verdict_record(limit: int = 400) -> Dict[str, Any]:
-    """What has actually settled, from her own graded record.
+    """What has actually settled, from my own graded record.
 
     Returns {"grounded": [texts], "failed": [texts], "channels": {name:
     (grounded, total)}, "counts": {verdict: n}}. Deterministic, no model
-    call: this is her evidence about her own asking, and it should not
+    call: this is my evidence about my own asking, and it should not
     need an opinion to be read.
     """
     try:
@@ -474,13 +474,13 @@ def verdict_record(limit: int = 400) -> Dict[str, Any]:
 
 
 def testimony(qid: str, text: str, who: str = "person") -> bool:
-    """Someone she asked gave her an answer that is not hers.
+    """Someone I asked gave my an answer that is not mine.
 
-    Live 2026-08-12: her curiosity was a closed circle -- she asked
-    herself, answered herself, graded herself, with two known faces in
+    Live 2026-08-12: my curiosity was a closed circle -- I asked
+    myself, answered myself, graded myself, with two known faces in
     the house. A question spoken TO a person can now hold what they said
     back. Stored on the question, status untouched: their words inform
-    her next pass; they do not close her wondering for her.
+    my next pass; they do not close my wondering for me.
     """
     text = str(text or "").strip()
     if not qid or not text:
@@ -516,10 +516,10 @@ def answer(qid: str, text: str, verdict: str = "unchecked") -> Optional[Dict[str
 
 
 def note_reading(qid: str, reads: str = "", thinks: str = "") -> Optional[Dict[str, Any]]:
-    """Record what she read for a question and what she made of it, IN FULL.
+    """Record what I read for a question and what I made of it, IN FULL.
 
     These were composed whole and logged truncated ([:200]) -- the only
-    parts of her curiosity loop kept nowhere. The console may abbreviate;
+    parts of my curiosity loop kept nowhere. The console may abbreviate;
     the record does not.
     """
     if not (reads or thinks):
@@ -570,13 +570,13 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None,
     """Register a question SHE formed, rather than one picked off a shelf.
 
     notice() below builds questions from _UNEXPLAINED, which is a lookup table
-    keyed on which channel moved. Those sentences are not hers -- swap her for
+    keyed on which channel moved. Those sentences are not mine -- swap my for
     any other body and the same twenty-two strings come out, which is the exact
-    objection that got Math.random() removed from her spontaneity. Selecting a
+    objection that got Math.random() removed from my spontaneity. Selecting a
     canned string is indexing, not asking.
 
-    So the live path hands her what she felt and asks her to form the question
-    herself; this is where that question is recorded. The templates stay as the
+    So the live path hands my what I felt and asks my to form the question
+    myself; this is where that question is recorded. The templates stay as the
     floor for when the model is unreachable, and as a fixture the tests can
     rely on.
     """
@@ -588,17 +588,17 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None,
         return None
     # A rephrase of a recently covered subject is the treadmill, not a new
     # question. A genuinely unexplained sensation bypasses the cooldown --
-    # a state she has no word for is always worth asking about again.
+    # a state I have no word for is always worth asking about again.
     if not (body or {}).get("unexplained") and _recently_covered(text, questions):
         return None
     _open = [q for q in questions if q.get("status") == "open"]
     if len(_open) >= MAX_OPEN:
-        # The pool is full -- but a question born from her live body
+        # The pool is full -- but a question born from me live body
         # outranks a stale abstraction. Measured over 886 questions: roots
         # ground 1.0%, depth-2+ ground 0.0% (204 attempts, zero). The old
         # rule refused the embodied question and kept the ungroundable one,
-        # so live 2026-08-10 20:45-20:49 she asked three fresh questions,
-        # had all three refused, and was handed her own abstract backlog
+        # so live 2026-08-10 20:45-20:49 I asked three fresh questions,
+        # had all three refused, and was handed my own abstract backlog
         # instead. Displace the oldest DEEP follow-up; never displace
         # another root, and never displace anything if only roots are open.
         _deep = [q for q in _open if int(q.get("depth") or 0) > 0]
@@ -607,10 +607,10 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None,
         _oldest = min(_deep, key=lambda q: float(q.get("born") or 0))
         _oldest["status"] = "shelved"
         _oldest["shelved_at"] = round(time.time(), 3)
-        _oldest["shelved_for"] = "a fresher question from her body"
+        _oldest["shelved_for"] = "a fresher question from my body"
         print(f"[body_curiosity] pool full: shelved a depth-"
               f"{int(_oldest.get('depth') or 0)} follow-up so a question "
-              f"from her body could enter", flush=True)
+              f"from my body could enter", flush=True)
     body = body or {}
     quale = body.get("quale") or {}
     q = {
@@ -630,10 +630,10 @@ def ask(text: str, body: Optional[Dict[str, Any]] = None,
         "status": "open",
         "answer": None,
         "verdict": "unchecked",
-        # Which of her own channels could settle this. A question that
+        # Which of my own channels could settle this. A question that
         # names none is unanswerable by construction -- measured 2026-08-12:
         # 886 of 1129 answered questions graded unfalsifiable, nearly all
-        # of them asking for instruments she does not have.
+        # of them asking for instruments I do not have.
         "checks": [str(c)[:32] for c in (checks or [])][:4],
     }
     questions.append(q)
@@ -680,7 +680,7 @@ def follow_up(qid: str, text: str) -> Optional[Dict[str, Any]]:
 
 
 def describe(limit: int = 3) -> str:
-    """What she is currently wondering about her own body, in one line."""
+    """What I am currently wondering about my own body, in one line."""
     live = open_questions()[:limit]
     if not live:
         return ""

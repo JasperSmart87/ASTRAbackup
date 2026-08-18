@@ -144,14 +144,14 @@ def classify_outcome(
         # success always starts "SUCCESS: EXPERIMENT '...' ran (saved as ...)".
         #
         # The summary feeds format_outcome_for_prompt -> the GROUND-TRUTH VERDICT
-        # the architect is told to trust over her own impression (dream.py Run 39).
+        # the architect is told to trust over my own impression (dream.py Run 39).
         # _short() keeps only the first ~200 chars, which for the success message
         # is ALL "ran (saved as ...)/RESULT_REF/Use RECORD" boilerplate -- the
         # actual printed output sits AFTER the first newline and was truncated
-        # away. She then read a "success" verdict that showed NO output and
+        # away. I then read a "success" verdict that showed NO output and
         # narrated 0.78-scoring runs as "produced no measurable output" (live
         # 2026-07-21 22:59-23:29), looping RESEARCH against a false premise. Lead
-        # the summary with the real OUTPUT so the verdict shows what she COMPUTED
+        # the summary with the real OUTPUT so the verdict shows what I COMPUTED
         # (or says plainly that nothing was printed). Label/success/step unchanged.
         _tail = text.split("\n", 1)
         _run_out = _tail[1].strip() if len(_tail) > 1 else ""

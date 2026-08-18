@@ -5,16 +5,16 @@ The self-knowledge gap is the discrepancy between:
   • Persona's LLM-judged trait scores ("I claim to be X")
   • Mirror's action-stream Beta posteriors ("I actually do Y")
 
-When these diverge, ASTRA does not know herself well — her narrative is
-misaligned with her behaviour.  This module computes a per-cluster gap,
+When these diverge, ASTRA does not know myself well — my narrative is
+misaligned with my behaviour.  This module computes a per-cluster gap,
 surfaces it for the dashboard, and produces two downstream signals:
 
   1. self_trust_modifier  — fed into TrustGate so high-gap periods reduce
-     the self_trust component (she should trust her own self-assessment less
-     when it consistently diverges from what she does).
+     the self_trust component (I should trust my own self-assessment less
+     when it consistently diverges from what I do).
 
   2. gap_exploration_nudge — fed into omega.py exploration_pressure as a
-     fourth tributary: not knowing yourself → try new things to find out.
+     fourth tributary: not knowing myself → try new things to find out.
 
 Neither signal disrupts existing logic; both degrade to 0.0 if Mirror or
 Persona data is absent.
@@ -152,7 +152,7 @@ class SelfKnowledgeGap:
 
     def direction_bias(self) -> Optional[str]:
         """
-        'over_claims'  — persona consistently above mirror (she thinks more of herself)
+        'over_claims'  — persona consistently above mirror (I think more of myself)
         'under_claims' — persona consistently below mirror
         'balanced'     — mixed
         None           — not enough settled clusters
@@ -171,7 +171,7 @@ class SelfKnowledgeGap:
     def self_trust_modifier(self) -> float:
         """
         A scalar in [0, 1] to multiply against the self_trust component in TrustGate.
-        Large mean_gap → reduced modifier (her self-assessment is unreliable).
+        Large mean_gap → reduced modifier (my self-assessment is unreliable).
         No data → 1.0 (neutral, don't disturb existing logic).
 
         Mapping:  gap 0.0 → modifier 1.0
@@ -188,7 +188,7 @@ class SelfKnowledgeGap:
     def gap_exploration_nudge(self, lo: float = 0.0, hi: float = 0.06) -> float:
         """
         Additive nudge to omega.py exploration_pressure.
-        High self-knowledge gap → nudge up (try new behaviours to discover yourself).
+        High self-knowledge gap → nudge up (try new behaviours to discover myself).
         """
         gap = self.mean_gap()
         if gap is None:

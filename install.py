@@ -46,11 +46,11 @@ CORE_DEPS = [
 ]
 RESEARCH_DEPS = [
     "numpy",            # the Architect's maths
-    "scipy",            # distances / stats / signal — heavily used in her experiments
-    "scikit-learn",     # manifold + clustering for her TDA / embedding work (import: sklearn)
+    "scipy",            # distances / stats / signal — heavily used in my experiments
+    "scikit-learn",     # manifold + clustering for my TDA / embedding work (import: sklearn)
     "sympy",            # symbolic computation / proofs
     "matplotlib",       # headless plotting (saved to disk, never shown)
-    "ripser",           # persistent homology (Vietoris-Rips) — her recurring TDA tool
+    "ripser",           # persistent homology (Vietoris-Rips) — my recurring TDA tool
 ]
 VOICE_DEPS = [
     "faster-whisper",   # the Ears: speech-to-text
@@ -158,10 +158,10 @@ def check_llm():
     info(f"Probing {host}:{port} (LM Studio / OpenAI-compatible server)…")
     try:
         with socket.create_connection((host, port), timeout=3):
-            ok(f"Something is listening on {host}:{port}. Make sure your model is loaded.")
+            ok(f"Something is listening on {host}:{port}. Make sure my model is loaded.")
     except OSError:
         warn(f"Nothing is listening on {host}:{port}.")
-        warn("Start LM Studio (or your local server), load the model, and enable its API "
+        warn("Start LM Studio (or my local server), load the model, and enable its API "
              "before running app.py. Override the URL with the ASTRA_LLM_URL env var.")
 
 
@@ -259,7 +259,7 @@ def main():
     print("\n  Then open:")
     print("      http://127.0.0.1:5000           (chat + live state)")
     print("      http://127.0.0.1:5000/omega/glassmind   (the Glass Mind)")
-    print("\n  Reminder: LM Studio must be running with your model loaded.\n")
+    print("\n  Reminder: LM Studio must be running with my model loaded.\n")
 
 
 if __name__ == "__main__":

@@ -244,7 +244,7 @@ class SourceLedger:
 class BeliefBook:
     """
     The calibrated ledger. Drop-in companion to the Vessel: key beliefs by the same id
-    you store the memory under, and you gain a graded confidence the vector store can't.
+    I store the memory under, and I gain a graded confidence the vector store can't.
     """
 
     def __init__(self, cfg: Optional[CalibrationConfig] = None,

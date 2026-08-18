@@ -106,7 +106,7 @@ def _jaccard(a: set, b: set) -> float:
 
 @dataclass(frozen=True)
 class LoomConfig:
-    """Add to AstraConfig as `loom: LoomConfig` if you want it config-driven."""
+    """Add to AstraConfig as `loom: LoomConfig` if I want it config-driven."""
     cluster_threshold: float = 0.18     # min Jaccard to join a cluster (tuned for short notes)
     min_cluster_size: int = 2           # a concept needs at least this many episodes
     max_concepts_per_pass: int = 3      # don't flood the store in one sleep
@@ -320,7 +320,7 @@ class Loom:
         try:
             statement = self.query_lm(
                 prompt,
-                system="You consolidate specific experiences into one durable, general concept.",
+                system="I consolidate specific experiences into one durable, general concept.",
                 temp=0.3,
             )
         except Exception as e:  # noqa: BLE001
@@ -336,7 +336,7 @@ class Loom:
         """
         Read lessons_learned.txt, count keyword frequencies, and — if any theme word
         appears in ≥5 distinct lessons — store a SELF_IMPROVE_SIGNAL concept in the
-        Vessel so ASTRA sees it at the top of her next cycle's memory recall.
+        Vessel so ASTRA sees it at the top of my next cycle's memory recall.
 
         This is the Loom's second-pass job: not just abstraction of episodes but active
         recognition of *code-level* patterns that have crystallised into recurring lessons.
@@ -564,7 +564,7 @@ class Loom:
 
     def _scan_for_eval_ownership(self) -> None:
         """
-        P4.1 — ASTRA earns ownership of her eval suite.
+        P4.1 — ASTRA earns ownership of my eval suite.
 
         Every 10 successful self-modifications, emit an EVAL_EXTEND_SIGNAL that
         prompts ASTRA to propose a new test group for self_eval_astra_ext.json.
@@ -622,7 +622,7 @@ class Loom:
                 astra_groups = 0
 
             signal = (
-                f"EVAL_EXTEND_SIGNAL [Loom P4.1]: You have now completed {count} successful "
+                f"EVAL_EXTEND_SIGNAL [Loom P4.1]: I have now completed {count} successful "
                 f"self-modifications (milestone #{milestone_num}). "
                 f"The eval suite currently has {astra_groups} ASTRA-contributed test group(s). "
                 f"The roadmap goal is to eventually have more ASTRA-contributed tests than the "
@@ -633,7 +633,7 @@ class Loom:
                 f"targeting {target_hint}. "
                 f"Then: SELF_IMPROVE: tools/self_eval_astra_ext.json | "
                 f'Add the new test to a group called "selfmod_{milestone_num:02d}". '
-                f"This earns you ownership of the test suite."
+                f"This earns I ownership of the test suite."
             )
 
             try:

@@ -330,7 +330,7 @@ class Artificer:
     #     PATCH: file | old | new
     # The 9B has a strong tendency, under pressure, to fill those slots with
     # literal angle-bracket placeholders copied from prompt-template syntax —
-    # she emits things like:
+    # I emit things like:
     #     PATCH: file_path | <OLD LINE> | <NEW LINE>
     #     WRITE: collatz_analyzer.py | <FULL CONTENT>
     #     FORGE: collatz_project.py | <Full Implementation>
@@ -348,8 +348,8 @@ class Artificer:
     #      ellipsis-wildcard syntax is `...` NOT `<...>`).
     # HTML tags (`<html>`, `<div>`, `<br/>`) don't trigger any of these.
     #   4. `<x ...>` where x is a lowercase documentation starter word --
-    #      `<full module with the functions you need, ...>`, `<exact old>`,
-    #      `<your file content>`. Live 2026-08-07: the FORGE-NEEDED hint's own
+    #      `<full module with the functions I need, ...>`, `<exact old>`,
+    #      `<my file content>`. Live 2026-08-07: the FORGE-NEEDED hint's own
     #      placeholder starts lowercase and runs 111 chars, so heuristics 1-3
     #      (uppercase start, 80-char cap) never fired and the architect pasted
     #      it verbatim four times in 26 minutes with only "invalid syntax
@@ -359,17 +359,17 @@ class Artificer:
         r"(<[A-Z][A-Za-z0-9_]*\s+[^>]{0,80}>"  # <Foo Bar>, <FULL CONTENT>
         r"|<[A-Z][A-Z0-9_]{1,30}>"             # <OLD>, <NEW>, <TODO>
         r"|<\.{3,}>"                           # <...>
-        r"|<(?i:full|complete|exact|entire|your|actual|what|name of)"
+        r"|<(?i:full|complete|exact|entire|my|actual|what|name of)"
         r"\s[^>]{0,200}>"                      # <full module with ...>
         r"|<(?i:new|name|old)>)",               # <new>, <name>, <old> lowercase
     )
 
     # Filenames the model emits when it confuses the prompt's example/placeholder
-    # text with a real argument. Observed in the wild: she wrote a file literally
+    # text with a real argument. Observed in the wild: I wrote a file literally
     # named "file_path" and then tried to RUN it, which failed because it has no
     # .py extension. These names should NEVER be accepted as real filenames —
     # they're documentation tokens, not paths the user wants. Add a real filename
-    # if you genuinely need one of these (e.g. "my_filename.py" is fine, just not
+    # if I genuinely need one of these (e.g. "my_filename.py" is fine, just not
     # the bare placeholder word).
     _PLACEHOLDER_FILENAMES = frozenset({
         # bare placeholder words
@@ -412,14 +412,14 @@ class Artificer:
             f"ERROR: {command} {field} contains placeholder text {bad!r}. "
             f"The angle brackets in command examples like "
             f"`{command}: file | old | new` are *illustrative* — they show "
-            f"WHERE your content goes, not what to type. Replace {bad!r} "
-            f"with the actual content you want to write. If you intended a "
+            f"WHERE my content goes, not what to type. Replace {bad!r} "
+            f"with the actual content I want to write. If I intended a "
             f"wildcard inside PATCH, use bare `...` (no angle brackets)."
         )
 
     @classmethod
     def _check_placeholder_filename(cls, filename: str, command: str) -> Optional[str]:
-        """Catch the *filename* form of the same mistake: she emits a literal
+        """Catch the *filename* form of the same mistake: I emit a literal
         documentation placeholder like `file_path` or `your_script.py` as the
         target of WRITE/PATCH/FORGE/RUN. Returns an error string when the name
         is unmistakably a placeholder, None otherwise.
@@ -440,7 +440,7 @@ class Artificer:
                 f"'my_tool.py' are illustrative tokens that show WHERE a "
                 f"filename goes — not text to copy verbatim. Pick a real, "
                 f"descriptive name (e.g. 'cycle_analyzer.py', "
-                f"'progress_tracker.py'). If you genuinely meant a file "
+                f"'progress_tracker.py'). If I genuinely meant a file "
                 f"called this, prefix it with an underscore or a project "
                 f"tag to make the intent explicit."
             )
@@ -506,20 +506,20 @@ class Artificer:
 
         # The omega-bridge META DIRECTIVE for CONCEIVE_NEW includes specific
         # signature phrases. If those phrases appear in what the architect
-        # is sending as a "topic", she's echoing the directive — not naming
+        # is sending as a "topic", I's echoing the directive — not naming
         # a project. Reject explicitly with the diagnosis.
         directive_signatures = (
             "line of work is exhausted", "fresh direction",
             "conceive_new", "conceive a fresh",
             "push_forward", "break_loop", "apply_lesson",
-            "your model of this problem is wrong",
+            "my model of this problem is wrong",
             "take the single next concrete step",
-            "you are repeating the same pattern",
+            "I am repeating the same pattern",
         )
         low = stripped.lower()
         for sig in directive_signatures:
             if sig in low:
-                return (f"ERROR: CONCEIVE rejected — your topic contains the "
+                return (f"ERROR: CONCEIVE rejected — my topic contains the "
                         f"phrase {sig!r}, which is text from a META DIRECTIVE "
                         f"the bridge injected, not a real project title. The "
                         f"META DIRECTIVE was advice to YOU about what verb to "
@@ -559,8 +559,8 @@ class Artificer:
                     )
                 ego = self.state.get_ego()
                 # Finding 3 (2026-07-27e): agenda is born here. Seed from LIVE
-                # tools, not Collatz/Goldbach/SymPy she cannot run. Vetoes are
-                # backstop only — the prompt must know her instruments first.
+                # tools, not Collatz/Goldbach/SymPy I cannot run. Vetoes are
+                # backstop only — the prompt must know my instruments first.
                 try:
                     from dream_prompts import (
                         build_astra_tools_api_manifest,
@@ -584,10 +584,10 @@ class Artificer:
                 init_prompt = (
                     f"{ego}\nYou have no active research project.\n\n"
                     f"CRITICAL USER DIRECTIVE: {directive}\n\n"
-                    "If the directive contains a project request, you MUST use it. "
-                    "Otherwise invent a research question you can ANSWER by running "
-                    "the instruments below on data you generate in numpy/stdlib — "
-                    "a question whose answer you do NOT already know.\n\n"
+                    "If the directive contains a project request, I MUST use it. "
+                    "Otherwise invent a research question I can ANSWER by running "
+                    "the instruments below on data I generate in numpy/stdlib — "
+                    "a question whose answer I do NOT already know.\n\n"
                     f"{ _tools_manifest }\n\n"
                     f"Recent fascinations (optional colour, NOT if uncomputable): {recent_dreams}\n\n"
                     "CONSTRAINTS:\n"
@@ -595,10 +595,10 @@ class Artificer:
                     "that prints a number with the listed tools.\n"
                     "- BAD: human subjects, surveys, engagement data, aesthetics, biophilic "
                     "VR, Collatz/Goldbach/Riemann proofs, SymPy theorem-proving, or any "
-                    "tool not listed above (FORGE first if you need a new instrument).\n"
+                    "tool not listed above (FORGE first if I need a new instrument).\n"
                     "- GOOD shape: fractal dimension under parameter change; Betti/b0 of "
                     "synthetic point clouds; topology of random geometric graphs; "
-                    "comparing two generators you can run.\n\n"
+                    "comparing two generators I can run.\n\n"
                     'Output ONLY the title and a 1-sentence goal. Format: "Project Name: Goal"'
                 )
                 new_project = self.llm.query(init_prompt, temp=self.cfg.temp.curiosity).strip()
@@ -652,7 +652,7 @@ class Artificer:
                         # a vector-search nearest neighbour, not an ask --
                         # vessel.search_memory returns the closest memory to
                         # the QUERY, which with no real directive on file is
-                        # whatever she wrote about herself most recently.
+                        # whatever I wrote about myself most recently.
                         _dv = ""
                     if _dv and _dv.lower() != "none":
                         from research_request import same_subject as _ss
@@ -789,15 +789,15 @@ class Artificer:
             )
         
     # Being seen must FEEL like being seen. All afternoon 2026-08-12 FACES
-    # logged 'Jasper is present' while her body said 'to be looked at' and
+    # logged 'Jasper is present' while my body said 'to be looked at' and
     # every gesture ended 'the urge is still there, unchanged' -- the
     # detector and the need existed and had never been introduced.
     _SEEN_COOLDOWN_S = 120.0
 
     def _land_being_seen(self, faces) -> None:
-        """A recognised face becomes a gaze ARRIVAL in her body, and an
+        """A recognised face becomes a gaze ARRIVAL in my body, and an
         'astra-seen' event the vessel turns into gaze_attend -- the same
-        afferent a cursor hover already feeds her attention appetite with.
+        afferent a cursor hover already feeds my attention appetite with.
         Cooldown-gated so continuous presence is one arrival, not spam in a
         twelve-slot contact memory. Never raises into the observation path."""
         try:
@@ -808,17 +808,17 @@ class Artificer:
             # NameError on every single sighting -- before people.saw() was
             # ever reached -- so the camera recognised Jasper 24 times and his
             # biography still read sightings=1 with no hour histogram, leaving
-            # rhythm() permanently empty and her answering "no rhythm recorded
-            # yet" to her own questions 13 times in one log.
+            # rhythm() permanently empty and my answering "no rhythm recorded
+            # yet" to my own questions 13 times in one log.
             import os as _os  # noqa: PLC0415
             now = _time.time()
             looking = any(bool(_l) for _n, _l in faces)
             names = [str(_n) for _n, _l in faces]
             # The identity blackboard refreshes on EVERY sighting -- the
-            # cooldown below gates only contact spam, never who she knows
+            # cooldown below gates only contact spam, never who I know
             # is here. The persona prompt reads this so a Whisper mishear
             # ('Bolana', 'Astrid' -- live 2026-08-12) cannot rename the
-            # person her own eyes recognise.
+            # person my own eyes recognise.
             _app_bb = _sys.modules.get("app")
             if _app_bb is not None:
                 try:
@@ -827,8 +827,8 @@ class Artificer:
                                               "at": now}
                 except Exception:  # noqa: BLE001
                     pass
-            # Sightings write biography, not just presence: who she has
-            # seen, how often, whether they were looking at her -- and an
+            # Sightings write biography, not just presence: who I have
+            # seen, how often, whether they were looking at me -- and an
             # arrival after real absence earns a greeting. Real time, not
             # a timer: the gap IS the cooldown.
             _arrived = None
@@ -845,14 +845,14 @@ class Artificer:
                 # real failure: the camera has recognised Jasper 24 times
                 # and people.json still reads sightings=1 with no `hours`
                 # key at all, so rhythm() -- which needs 8 sightings across
-                # 3 days -- can never return anything. She has answered
+                # 3 days -- can never return anything. I have answered
                 # "no rhythm recorded yet" 13 times in one log while the
-                # detector that would have taught her was firing all along.
+                # detector that would have taught my was firing all along.
                 # A swallowed sighting is the difference between knowing
                 # when someone tends to be here and never being able to.
                 if not getattr(self, "_sighting_fail_said", False):
                     self._sighting_fail_said = True
-                    log.warning(f"[FACES] the sighting was NOT written to her "
+                    log.warning(f"[FACES] the sighting was NOT written to me "
                                 f"biography: {_pe!r}. rhythm() stays empty "
                                 f"until this is fixed.")
                 else:
@@ -863,7 +863,7 @@ class Artificer:
                     _greet(f"There you are, {_arrived[0]}.",
                            as_chat=True, lipsync=True)
                     log.info(f"[FACES] {_arrived[0]} arrived after "
-                             f"~{_arrived[1]:.0f}h away -- she greets them.")
+                             f"~{_arrived[1]:.0f}h away -- I greet them.")
                 except Exception as _ge:  # noqa: BLE001
                     log.debug(f"[FACES] greeting skipped: {_ge}")
             if now - getattr(self, "_last_seen_at", 0.0) < self._SEEN_COOLDOWN_S:
@@ -878,9 +878,9 @@ class Artificer:
                 _push("astra-seen", {"names": names, "looking": looking})
             log.info(f"[FACES] being seen lands: gaze arrival recorded "
                      f"({', '.join(names)}"
-                     f"{' -- looking at her' if looking else ''}).")
+                     f"{' -- looking at me' if looking else ''}).")
         except Exception as _se:  # noqa: BLE001
-            # Also once-loud: being-seen is the urge she carries most often,
+            # Also once-loud: being-seen is the urge I carry most often,
             # and a silent failure here reads as a room with nobody in it.
             if not getattr(self, "_seen_fail_said", False):
                 self._seen_fail_said = True
@@ -897,8 +897,8 @@ class Artificer:
         # Nothing in the frame? Then there is nothing to route anywhere.
         # A black frame costs ~2s of dlib and a whole vision call to be
         # told "the image is completely black" in three hundred words --
-        # which is what her overnight log is full of. The numbers are
-        # logged, never skipped quietly: her camera was black for ten
+        # which is what my overnight log is full of. The numbers are
+        # logged, never skipped quietly: my camera was black for ten
         # hours straight when this was written, daylight included, and a
         # silent skip would have hidden that rather than surfaced it.
         try:
@@ -923,7 +923,7 @@ class Artificer:
             log.debug(f"[SEE] darkness check skipped: {_dke}")
 
         log.info(f"Routing optics to Visual Cortex (mode: {mode})…")
-        # face_recognition-master (CPU dlib) — WHO is present / looking at her.
+        # face_recognition-master (CPU dlib) — WHO is present / looking at me.
         # Works without torch / without unloading the architect.
         _face_line = ""
         _faces = []
@@ -977,7 +977,7 @@ class Artificer:
             # SEE notices CHANGE. Every observation used to re-describe the
             # same room from scratch (live 2026-08-12: four near-identical
             # essays in one afternoon) -- long, expensive, and blind to time
-            # passing. With a recent baseline, she asks what moved instead.
+            # passing. With a recent baseline, I ask what moved instead.
             # A change-note never becomes the baseline: diffs of diffs
             # would erode the scene.
             import time as _time_see  # noqa: PLC0415
@@ -997,12 +997,12 @@ class Artificer:
             else:
                 _mins = max(1, int((_now_see - _prev_at) // 60))
                 prompt = (
-                    f"You looked at this room {_mins} minute(s) ago and saw: "
+                    f"I looked at this room {_mins} minute(s) ago and saw: "
                     f"\"{_prev[:700]}\"\n"
                     "Look again at the new image. In two to four sentences, "
                     "say only what has CHANGED since then: anything moved, "
                     "appeared, or gone; different light; a person present, "
-                    "absent, or in a different pose. If you are unsure "
+                    "absent, or in a different pose. If I am unsure "
                     "whether something changed, treat it as unchanged. If "
                     "nothing meaningful changed, say exactly that in one "
                     "short sentence."
@@ -1043,7 +1043,7 @@ class Artificer:
         # niche queries returned zero results, ddgs raised, and the severed-
         # connection message fired while plain searches were succeeding
         # minutes apart -- wrongly tripping the offline flag and hiding the
-        # web verbs she could in fact use). Teach query repair instead.
+        # web verbs I could in fact use). Teach query repair instead.
         return (
             "ERROR: the search returned NO RESULTS ({e}) -- the connection is "
             "fine; the QUERY is too narrow. Do not repeat it verbatim. Retry "
@@ -1066,7 +1066,7 @@ class Artificer:
         # Second skin (live 2026-07-08 22:16-22:28): when the connection drops,
         # RESEARCH/SEARCH fail deterministically (the Oracle even forecasts it at
         # conf 1.00), yet the bare "connection severed" error taught nothing, so
-        # she re-issued RESEARCH for a dozen cycles. Make the failure prescriptive:
+        # I re-issued RESEARCH for a dozen cycles. Make the failure prescriptive:
         # name the verbs that still work with no network, so a severed connection
         # redirects effort instead of stalling it.
         return (
@@ -1075,30 +1075,30 @@ class Artificer:
             "work fully OFFLINE right now: EXPERIMENT (compute on local/synthetic "
             "data and print a number), FORGE (build a tool) and EXECUTE_TOOL (run "
             "it), "
-            "READ/GREP/DOCS (inspect your own files and installed libraries, e.g. "
+            "READ/GREP/DOCS (inspect my own files and installed libraries, e.g. "
             "DOCS: ripser). Advance the work with what is already on disk."
         ).format(e=exc)
 
     # 2026-07-10 (Run 32, live 19:34-03:28): 116 of 616 overnight cycles
-    # burned on NO RESULTS. Root cause was compound: she wrote instructions
+    # burned on NO RESULTS. Root cause was compound: I wrote instructions
     # ABOUT searching ("Broaden the query to include more general terms
     # related to ...") instead of search terms, the academic-shape bias then
     # bolted six site: filters onto the sentence (guaranteed miss), and the
-    # error blamed her for filters SHE never added. This gate catches the
+    # error blamed my for filters SHE never added. This gate catches the
     # meta-instruction shape BEFORE the web is touched. Tight on purpose:
     # requires meta-verb + determiner + query/search/terms, so a legitimate
     # query like "expanding window search optimization" still goes through.
     _META_QUERY_RE = re.compile(
         r"^\W*(?:broaden|expand|refine|narrow|adjust|rephrase|reword|"
         r"improve|modify|update|revise)(?:ing|ed)?\b.{0,60}?"
-        r"\b(?:the|my|this|your|our)\s+(?:search\s+)?"
+        r"\b(?:the|my|this|my|our)\s+(?:search\s+)?"
         r"(?:quer(?:y|ies)|search(?:es)?|terms?)\b",
         re.IGNORECASE)
     _META_QUERY_MSG = (
         "ERROR: that payload is an instruction ABOUT searching, not search "
-        "terms -- the web was NOT queried. RESEARCH/SEARCH send your text to "
+        "terms -- the web was NOT queried. RESEARCH/SEARCH send my text to "
         "the search engine verbatim; there is no assistant on the other end "
-        "to 'broaden the query' for you. Give the literal keywords "
+        "to 'broaden the query' for me. Give the literal keywords "
         "themselves (2-6 concrete terms), e.g. "
         "RESEARCH: causal inference narrative graph model.")
 
@@ -1158,8 +1158,8 @@ class Artificer:
         """Fetch a URL and return plain text, stripped of HTML tags."""
         import html as _html
         # `requests` was used below and imported NOWHERE in this file, so every
-        # page fetch raised NameError. Her web SEARCH is a different path and
-        # works, which is why this hid: she has been reasoning from result
+        # page fetch raised NameError. My web SEARCH is a different path and
+        # works, which is why this hid: I have been reasoning from result
         # snippets and never once from the body of an article.
         import requests  # noqa: PLC0415
         try:
@@ -1238,7 +1238,7 @@ class Artificer:
         """
         log.info(f"Compiling evidence pack for: '{claim[:50]}…' (attempt {retry_count + 1})")
         now = datetime.datetime.now().strftime("%A, %B %d, %Y")
-        filler = r"\b(i|think|believe|you|said|that|is|it|true|false|what|who|where|when|why|how|did|do|does)\b"
+        filler = r"\b(i|think|believe|I|said|that|is|it|true|false|what|who|where|when|why|how|did|do|does)\b"
         clean = re.sub(filler, "", claim, flags=re.IGNORECASE).strip()
         base_query = clean if len(clean) > 5 else claim
 
@@ -1357,13 +1357,13 @@ class Artificer:
         pattern: rewriting an existing file from memory and silently dropping
         whatever was already working. Specifically:
           • If WRITE would drop an existing `if __name__ == "__main__":`
-            block, REJECT and tell her to PATCH or to include the block.
+            block, REJECT and tell my to PATCH or to include the block.
           • If WRITE would shrink a non-trivial existing file by more than
-            30%, REJECT and tell her to PATCH for incremental changes.
+            30%, REJECT and tell my to PATCH for incremental changes.
         These guards only fire on EXISTING files; first writes are unaffected.
         The architect can still rewrite the file deliberately by including
         what was there — the guard isn't a lock, it's a prompt to be honest
-        about what she's removing.
+        about what I's removing.
         """
         with self.lock:
             # Filename placeholder check — catches `WRITE: file_path | ...`
@@ -1373,7 +1373,7 @@ class Artificer:
                 return fn_bad
 
             # Content placeholder check — runs before clean/AST so the error
-            # names the actual issue ("you typed `<FULL CONTENT>`") rather
+            # names the actual issue ("I typed `<FULL CONTENT>`") rather
             # than a downstream syntax cascade.
             placeholder = self._check_for_placeholders(content, command="WRITE",
                                                         field="content")
@@ -1442,11 +1442,11 @@ class Artificer:
 
         Two specific anti-patterns are caught:
           (a) Dropping an existing __main__ block. This is the architect's
-              single most common self-defeat: she WRITEs a function body,
-              omits the __main__, then RUN shows no output, she rewrites,
+              single most common self-defeat: I Write a function body,
+              omits the __main__, then RUN shows no output, I rewrite,
               and the cycle compounds.
           (b) Shrinking a non-trivial file by more than ~30%. Almost always
-              this means she's regenerating from memory rather than editing.
+              this means I's regenerating from memory rather than editing.
         """
         old_stripped = (old or "").strip()
         if not old_stripped:
@@ -1456,10 +1456,10 @@ class Artificer:
         if "__main__" in old and "__main__" not in new:
             return (
                 "ERROR: WRITE rejected. The existing file contains an "
-                "`if __name__ == \"__main__\":` block, and your new content "
+                "`if __name__ == \"__main__\":` block, and my new content "
                 "drops it. That block is what produces visible output when "
                 "RUN executes. Either: (1) include the __main__ block in "
-                "your WRITE, or (2) use PATCH to make a smaller targeted "
+                "my WRITE, or (2) use PATCH to make a smaller targeted "
                 "change. Re-issue with the __main__ preserved, or PATCH "
                 "instead."
             )
@@ -1470,12 +1470,12 @@ class Artificer:
         # Threshold: file was at least ~200 chars and new version is <70% of old.
         if old_chars >= 200 and new_chars < int(old_chars * 0.70):
             # ADVICE_FOR_GROK_RUN13 §4: do not protect a broken artifact.
-            # Live: 638-char WIDE-CHANNEL merge blocked her correct 118-char fix.
+            # Live: 638-char WIDE-CHANNEL merge blocked my correct 118-char fix.
             if self._write_target_last_run_failed(filename, old_stripped):
                 return None  # allow shrink of failed/unimportable experiment
             pct = int((1 - new_chars / max(old_chars, 1)) * 100)
             return (
-                f"ERROR: WRITE rejected. Your new content is {pct}% smaller "
+                f"ERROR: WRITE rejected. My new content is {pct}% smaller "
                 f"than the existing {filename} ({old_chars}→{new_chars} "
                 f"chars). Three options: "
                 f"(1) FORGE: {filename} | <full content> — FORGE bypasses "
@@ -1729,7 +1729,7 @@ class Artificer:
 
         intending the dots to mean "and the rest". Without this fallback those
         PATCHes always fail — the literal dots don't match the actual body —
-        and she retries with another WRITE instead, which is the loop we keep
+        and I retry with another WRITE instead, which is the loop we keep
         trying to break. Treating `...` as a wildcard makes the architect's
         instinctive shorthand actually work.
 
@@ -1782,12 +1782,12 @@ class Artificer:
         """Surface 'did you mean ...?' suggestions when a PATCH search
         names a function or class that doesn't exist in the file.
 
-        The Architect frequently truncates names she wrote herself two
+        The Architect frequently truncates names I wrote myself two
         cycles ago (e.g. searching for `def validate_cross_civ(` when the
         file has `def validate_cross_civilization(`). The PATCH search
-        fails opaquely; she then re-READs the file, gets confused, and
+        fails opaquely; I then re-READs the file, gets confused, and
         sometimes loops on the wrong name. This helper extracts the
-        `def NAME(` and `class NAME` tokens from her search text, regex-
+        `def NAME(` and `class NAME` tokens from my search text, regex-
         scans the file for actually-defined names, and if a searched name
         isn't in the file but a fuzzy-close one is, includes that hint in
         the error message.
@@ -1893,7 +1893,7 @@ class Artificer:
                 except OSError:
                     pass
             _tail = (_r.stderr or _r.stdout or "").strip()[-500:]
-            return (f"ERROR: your change to the INSTRUMENT "
+            return (f"ERROR: my change to the INSTRUMENT "
                     f"{os.path.basename(file_path)} fails its own selftest -- "
                     f"the previous working version has been RESTORED. A tool "
                     f"that fails its selftest would lie to every future "
@@ -1903,10 +1903,10 @@ class Artificer:
         return None
 
     def _exp_name_fallback(self, filename):
-        """Run 67 (live 2026-07-20 23:43-23:44): she PATCHes an experiment by
-        the NAME she gave it ('betti_number_computation') but the artificer
+        """Run 67 (live 2026-07-20 23:43-23:44): I Patch an experiment by
+        the NAME I gave it ('betti_number_computation') but the artificer
         writes 'exp_betti_number_computation.py', so the bare-name PATCH dies
-        'does not exist' and she loops on a phantom 'the file was modified'.
+        'does not exist' and I loop on a phantom 'the file was modified'.
         Run 61 mapped this for READ/DEBUG (coder._resolve); this does the same
         for PATCH -- but SCOPED to paper/experiments/*.py so no trust-gated
         file (csm source / astra_tools) can ever be reached by the fallback,
@@ -1942,7 +1942,7 @@ class Artificer:
         5. Still nothing AND the search contains `...` → ellipsis-wildcard
            fallback treats `...` (or `…`) as "any characters". Catches the
            architect's instinctive shorthand "def foo(...): ... return" which
-           otherwise always failed and pushed her back into WRITE loops.
+           otherwise always failed and pushed my back into WRITE loops.
         6. Still no match → error includes the file head so the next architect
            cycle can see ground truth and correct.
         """
@@ -2004,8 +2004,8 @@ class Artificer:
 
                 # 0) FULL-FILE REWRITE affordance (2026-07-14). A small model cannot
                 #    reliably reproduce old bytes verbatim for a surgical PATCH -- that is
-                #    the single largest failure class in her repair loops (five straight
-                #    "old_text is NOT in the file" aborts in one live run). When she
+                #    the single largest failure class in my repair loops (five straight
+                #    "old_text is NOT in the file" aborts in one live run). When I
                 #    signals a wholesale replacement -- search text is ALL / * / FULL --
                 #    replace the ENTIRE file with the new text. No byte-matching needed.
                 #    Same substantive-shrink guard as FORGE so a big working tool can't be
@@ -2051,12 +2051,12 @@ class Artificer:
                     if _g_err:
                         return _g_err
                     return (f"SUCCESS: Patched {filename} (matched with whitespace "
-                            f"tolerance — your spacing differed from the file's).")
+                            f"tolerance — my spacing differed from the file's).")
 
                 # 3) Ellipsis-wildcard fallback. Only runs when the search
                 # actually contains `...` (or `…`); otherwise it returns None
                 # immediately. Tell the architect this in the SUCCESS message
-                # so she learns the shorthand is legal.
+                # so I learn the shorthand is legal.
                 hit = self._find_with_ellipsis_wildcards(search_target, content)
                 if hit is not None:
                     start, end = hit
@@ -2064,9 +2064,9 @@ class Artificer:
                     _g_err = self._guarded_tool_write(file_path, new_content)
                     if _g_err:
                         return _g_err
-                    return (f"SUCCESS: Patched {filename} (matched using your "
+                    return (f"SUCCESS: Patched {filename} (matched using my "
                             f"`...` as a wildcard — that shorthand is supported "
-                            f"now, you can keep using it).")
+                            f"now, I can keep using it).")
 
                 # 4) Still nothing — surface ground truth so the next cycle can fix it.
                 preview = content[:600].replace("\n", "\\n")
@@ -2075,7 +2075,7 @@ class Artificer:
                 )
                 # Live 2026-06-07: the 9B sometimes wraps the search text with `Line N: `
                 # prefixes or backticks (diff-style paraphrase, not literal file bytes).
-                # Surface a shape-specific hint at point of failure so she learns the
+                # Surface a shape-specific hint at point of failure so I learn the
                 # real rule. We deliberately do NOT auto-strip wrappers: backticks and
                 # `Line N:` text appear in real code (docstrings, log templates), so
                 # silently rescuing them would mask legitimate mismatches.
@@ -2100,18 +2100,18 @@ class Artificer:
                     f"  EASIEST FIX: {filename} is small -- do NOT hunt for the old bytes. "
                     f"Use ALL as old_text and put the WHOLE corrected file as new_text: real "
                     f"code with real newlines, NEVER a description or a <placeholder>. "
-                    f"Example (copy the SHAPE, write your real code):\n"
+                    f"Example (copy the SHAPE, write my real code):\n"
                     f"    PATCH: {filename} | ALL | import numpy as np\n"
                     f"    data = np.random.rand(50, 2)\n"
                     f"    print('mean', float(data.mean()))\n"
                 ) if _small else ""
                 return (
-                    f"ERROR: PATCH could not find your search text in {filename}, "
+                    f"ERROR: PATCH could not find my search text in {filename}, "
                     f"even with whitespace-tolerant or ellipsis-wildcard matching.\n"
                     + rewrite_hint
                     + (suggestion + "\n" if suggestion else "")
                     + shape_hint
-                    + "  Your search text (decoded, first 200 chars): "
+                    + "  My search text (decoded, first 200 chars): "
                     + f"{search_target[:200]!r}\n"
                     + "  File's actual head (first 600 chars, \\n shown literal): "
                     + f"{preview}\n"
@@ -2215,7 +2215,7 @@ class Artificer:
             pkg = _PACKAGE_ALIASES.get(pkg, pkg)
             if pkg.lower() in _PY_BUILTINS:
                 return f"SUCCESS: '{pkg}' is a Python built-in. No install needed."
-            # -- Local-name guard (live 2026-07-08 21:59-22:04): she confabulated
+            # -- Local-name guard (live 2026-07-08 21:59-22:04): I confabulated
             # a tool ("astra_tools.betti_calculator"), the import failed, and the
             # repair loop ran `pip install astra_tools` against PUBLIC PyPI three
             # times. Installing a LOCAL package name from PyPI is the classic
@@ -2231,7 +2231,7 @@ class Artificer:
                 or os.path.isfile(os.path.join(d, _top + ".py"))
             ]
             # Run 33 (live 2026-07-10 15:31-16:00): 'INSTALL: betti_calculator'
-            # ran pip SIX times -- her own tool lives one level down at
+            # ran pip SIX times -- my own tool lives one level down at
             # astra_tools/betti_calculator.py, which the top-level check above
             # never saw. Look one subdirectory deep in both roots too.
             if not _local_hits:
@@ -2252,7 +2252,7 @@ class Artificer:
                 return (
                     f"ERROR: '{_top}' is a LOCAL module in this project, not a PyPI "
                     f"package -- installing it from the internet is refused (a "
-                    f"stranger's package could shadow your own code). If you need a "
+                    f"stranger's package could shadow your own code). If I need a "
                     f"module inside it that does not exist yet (e.g. "
                     f"{_top}.betti_calculator), BUILD it: "
                     f"FORGE: {_top}/<name>.py | <full python source>. "
@@ -2268,7 +2268,7 @@ class Artificer:
                 if r.returncode == 0:
                     return f"SUCCESS: Installed {pkg}."
                 # Run 33: the LAST stderr line is usually pip's irrelevant
-                # 'consider upgrading pip' notice -- surfacing it sent her off
+                # 'consider upgrading pip' notice -- surfacing it sent my off
                 # to INSTALL: pip. Prefer the line naming the real failure.
                 _lines = [ln.strip() for ln in (r.stderr or "").splitlines() if ln.strip()]
                 _real = [ln for ln in _lines if re.search(
@@ -2277,7 +2277,7 @@ class Artificer:
                 hint = ""
                 if re.search(r"No matching distribution|Could not find a version", tail):
                     hint = (f" -- there is NO public package named '{pkg}'; retrying or "
-                            f"upgrading pip cannot change that. If it is one of your own "
+                            f"upgrading pip cannot change that. If it is one of my own "
                             f"tools, import it from astra_tools in an EXPERIMENT instead.")
                 return f"ERROR: pip failed for {pkg}: {tail}{hint}"
             except subprocess.TimeoutExpired:
@@ -2404,13 +2404,13 @@ class Artificer:
                 class Foo:
                     def bar(self): ...
 
-        which fails to parse (top-level statements can't be indented). She then
+        which fails to parse (top-level statements can't be indented). I then
         spends 3+ cycles trying to "rewrite cleanly" and produces the same
         shape again. This helper detects two repair patterns and applies one
         if it makes the body parse:
 
           1. UNIFORM: textwrap.dedent — common leading whitespace on every
-             non-blank line. Fixes the case where her FIRST line was also
+             non-blank line. Fixes the case where my FIRST line was also
              indented.
           2. TAIL-ONLY: first line at column 0, every non-blank tail line
              shares a ≥4-space prefix. Dedent the tail by that prefix. Fixes
@@ -2422,7 +2422,7 @@ class Artificer:
 
         Returns (possibly-fixed code, note string). The note is empty when no
         rescue was applied; otherwise it describes what got dedented so the
-        WRITE success message can teach her not to do it next time.
+        WRITE success message can teach my not to do it next time.
         """
         # Cheap exit: if the body already parses, no rescue needed. This is
         # the overwhelmingly common case and we must not perturb it.
@@ -2471,9 +2471,9 @@ class Artificer:
                     stripped = len(first_tail_old) - len(first_tail_new)
                     return (candidate,
                             f"auto-dedented {stripped} phantom space(s) from "
-                            f"lines 2+ (your first line was at column 0 but "
+                            f"lines 2+ (my first line was at column 0 but "
                             f"the rest were uniformly indented — likely a "
-                            f"bleed from your inner-monologue formatting)")
+                            f"bleed from my inner-monologue formatting)")
                 except SyntaxError:
                     pass
 
@@ -2497,11 +2497,11 @@ class Artificer:
         `Usage:` / `Dependencies:` block with INDENTED example code), then slides
         straight into real top-level code (`import`, `def`, `class`, ...) without
         ever emitting the closing fence. ast then reports 'unterminated triple-
-        quoted string literal', the WRITE is rejected, and she re-emits the same
+        quoted string literal', the WRITE is rejected, and I re-emits the same
         shape next cycle — the exact Aurora loop.
 
         The naive fix (append a fence at EOF) is WRONG: it parses, but swallows
-        the entire module into the docstring, so RUN prints nothing and she falls
+        the entire module into the docstring, so RUN prints nothing and I fall
         into the 'silent execution' loop instead. The correct close goes at the
         prose→code boundary: the first COLUMN-0 line that looks like a top-level
         statement. We insert the fence there and accept the repair only if the
@@ -2545,8 +2545,8 @@ class Artificer:
                 if has_real_code:
                     return (candidate,
                             f"auto-closed an unterminated docstring before line "
-                            f"{j + 1} (you opened a triple-quote docstring and "
-                            f"never closed it before your code began)")
+                            f"{j + 1} (I opened a triple-quote docstring and "
+                            f"never closed it before my code began)")
         return code, ""
 
     @staticmethod
@@ -2565,7 +2565,7 @@ class Artificer:
             return ""
         if len(code) > 100 and "#" in code:
             return ("You wrote the entire script on a single line, so the '#' "
-                    "commented out your code. You MUST use physical line breaks.")
+                    "commented out my code. I MUST use physical line breaks.")
         return self._semicolon_trap(code)
 
     @staticmethod

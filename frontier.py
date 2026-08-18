@@ -404,7 +404,7 @@ class FrontierGroup:
             )
             raw = client.query(
                 prompt,
-                system="You are naming a psychological trait cluster for an AI's self-model. Be precise.",
+                system="I am naming a psychological trait cluster for an AI's self-model. Be precise.",
                 temp=0.4,
             )
             name = (raw or "").strip().strip('"').strip("'").splitlines()[0][:40].strip()

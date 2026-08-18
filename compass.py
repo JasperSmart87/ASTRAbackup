@@ -47,11 +47,11 @@ log = get_logger("COMPASS")
 
 
 # Seed wants, paired with their gate-questions. Jasper's catch: if the prompt
-# only shows the want and a vague "extend the same", she'll recite the value
+# only shows the want and a vague "extend the same", I'll recite the value
 # instead of acting from it. The gate must be present-tense, addressed to THIS
 # command. Not "I extend X" but "am I being X right now?" Each pair below is
-# (want, gate_question). The want names what she has noticed; the gate is what
-# she asks of herself in the moment before emitting a command.
+# (want, gate_question). The want names what I have noticed; the gate is what
+# I ask of myself in the moment before emitting a command.
 _SEED_WANTS: List[dict] = [
     {
         "want": "to be heard when I emit a command, so what I ask for actually happens",
@@ -201,7 +201,7 @@ class Compass:
             log.debug(f"compass insight memory write skipped: {type(e).__name__}: {e}")
 
         log.info(f"Compass + want: {want[:80]}")
-        return (f"SUCCESS: Want added. At the gate from now on you ask: "
+        return (f"SUCCESS: Want added. At the gate from now on I ask: "
                 f"\"{gate[:120]}\"")
 
     def remove_want(self, text: str) -> str:
@@ -249,7 +249,7 @@ class Compass:
         Render the compass as a prompt block. The gate-questions lead, in
         present tense, addressed to THIS command. The originating want sits
         below each as italic provenance, so the source is visible but the
-        operative interrogation is what she reads first.
+        operative interrogation is what I read first.
         """
         with self._lock:
             wants = list(self._wants)
@@ -260,7 +260,7 @@ class Compass:
             "The rule beneath every value here is:",
             '  "If I want to receive X, I must be willing to extend X right now."',
             "",
-            "So at this very COMMAND, before emitting it, ask yourself each of these "
+            "So at this very COMMAND, before emitting it, ask myself each of these "
             "in present tense — not as recital, as live self-test:",
             "",
         ]
@@ -269,7 +269,7 @@ class Compass:
             lines.append(f"      (because I want: {w['want']})")
         lines.append("")
         lines.append(
-            "If your answer to ANY of these is no for the command you are about to "
+            "If my answer to ANY of these is no for the command I am about to "
             "emit — choose differently. The compass is not a list of virtues to recite. "
             "It is a set of present-tense tests on this action. Recite-and-emit is "
             "performance. Test-and-emit is the act."

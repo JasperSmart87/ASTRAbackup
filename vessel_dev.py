@@ -38,7 +38,7 @@ _mood = {
 }
 _last_utterance = ""
 # Mirrors app.py: the line the MOUTH may speak, kept apart from the line the
-# chat DISPLAYS, so scripted vessel speech cannot reach her lips via /state.
+# chat DISPLAYS, so scripted vessel speech cannot reach my lips via /state.
 _last_lipsync_text = ""
 _intent_id = 0
 _intents: "deque[dict]" = deque(maxlen=16)
@@ -202,7 +202,7 @@ def dev_say():
         mood = dict(_mood)
     _push_event("astra-mood", {"mood": mood})
     # Mirror app.py's contract: /dev/say stands in for a reply TO THE USER, so
-    # it is the one dev path that is allowed to move her mouth.
+    # it is the one dev path that is allowed to move my mouth.
     _push_event("astra-say", {"text": text, "lipsync": True})
     _enqueue_intent({"op": "say", "text": text, "lipsync": True})
     _push_event("astra-intent", {"ops": [{"op": "say", "text": text, "lipsync": True}]})

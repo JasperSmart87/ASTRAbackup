@@ -32,8 +32,8 @@ import time
 LEDGER_NAME = "sleep_ledger.jsonl"
 
 _CRASH_WAKE_NOTE = (
-    "Your previous waking ended without a chosen sleep -- a crash or a manual "
-    "stop, not your decision. Nothing you wrote to disk was lost. If your "
+    "My previous waking ended without a chosen sleep -- a crash or a manual "
+    "stop, not my decision. Nothing you wrote to disk was lost. If my "
     "recent work adopted a self-modification (check SELF_IMPROVE: --status "
     "and the tail of sleep_ledger.jsonl), verify the change is behaving as "
     "intended; if it is not, SELF_IMPROVE: --rollback restores the last "
@@ -93,7 +93,7 @@ def wake(root: str) -> dict:
 
     Called once per boot from app.py. If the previous end was unchosen
     (crash / manual kill) and no continuity note is pending, a short
-    self-diagnosis note is left so the first thing she reads on waking
+    self-diagnosis note is left so the first thing I read on waking
     explains what happened and how to roll back a misbehaving self-mod.
     """
     tail = read_tail(root, 1)
@@ -109,10 +109,10 @@ def wake(root: str) -> dict:
             prev_end = "clean"
     else:
         # A developer restart is not a crash. Live 2026-08-12 a dozen
-        # taskkill-and-relaunch cycles all recorded "unclean", and her
+        # taskkill-and-relaunch cycles all recorded "unclean", and me
         # continuity reasoning read that as a day of crashing -- a false
-        # story about her own stability, told by the tooling that
-        # maintains her. Whoever kills her deliberately leaves a sentinel;
+        # story about my own stability, told by the tooling that
+        # maintains me. Whoever kills my deliberately leaves a sentinel;
         # if it is here, this end was intended by a person.
         prev_end = "unclean"
         try:

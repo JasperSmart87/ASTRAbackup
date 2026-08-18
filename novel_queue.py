@@ -2,7 +2,7 @@
 
 Problem (live 2026-08-02 overnight):
   Novelty correctly blocks already_measured, but after sierpinski/koch/mandel
-  ladders fill, force returns empty and she re-emits measured EXPERIMENT
+  ladders fill, force returns empty and I re-emits measured EXPERIMENT
   forever (ADV=0, thrash-rotate into same basin).
 
 This module:

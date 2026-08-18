@@ -555,10 +555,10 @@ class RepEngEngine:
         (gate-passed + signed-off) adapter for the target skill, merge it into the
         loaded weights. merge_and_unload() folds the LoRA in and returns a plain
         model of the original class, so model.model.layers stays intact and the
-        steering hooks are unaffected -- the adapter becomes part of her weights
+        steering hooks are unaffected -- the adapter becomes part of my weights
         for this boot. Fully guarded: any failure degrades to the un-adapted base
         with a warning (a bad adapter never bricks boot). Reversible: delete the
-        adapter dir / ledger entry, or set the flag to 0, and she wakes as base."""
+        adapter dir / ledger entry, or set the flag to 0, and I wake as base."""
         if os.environ.get("ASTRA_ADAPTER_LOAD", "0") != "1":
             log.info("[REPENG] ASTRA_ADAPTER_LOAD!=1 — adapters not loaded "
                      "(set to 1 to load TRUSTED ledger adapters).")
@@ -614,13 +614,13 @@ class RepEngEngine:
                 log.info(
                     f"[REPENG] Adapter merged into live weights "
                     f"({os.path.basename(adapter_dir)}). "
-                    "She wakes changed -- by her own gate-verified experience."
+                    "I wake changed -- by my own gate-verified experience."
                 )
         except Exception as e:  # noqa: BLE001
             import traceback
             log.warn(
                 f"[REPENG] Adapter attach FAILED ({type(e).__name__}: {e}) — "
-                "degrading to un-adapted base. She wakes as herself."
+                "degrading to un-adapted base. I wake as myself."
             )
             log.warn(traceback.format_exc())
 

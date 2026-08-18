@@ -58,7 +58,7 @@ SELF_TRUST_FALLBACK = 0.7
 SELF_SURPRISE_WINDOW = 20
 
 # Variance above which self-trust collapses toward 0 (high surprise variance
-# = she's being yanked around between sessions).
+# = I's being yanked around between sessions).
 HIGH_VARIANCE_CEILING = 0.08
 
 # Variance below which self-trust approaches 1 (surprise is settling).

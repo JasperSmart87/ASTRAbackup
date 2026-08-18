@@ -1,37 +1,37 @@
-"""given_words.py -- what he said to her, and the fact she must carry it.
+"""given_words.py -- what he said to me, and the fact I must carry it.
 
 THE MECHANISM
 -------------
-When someone answers a question she carried to them, their answer is kept
-here verbatim. The next time she opens her mouth to that person, she must
-speak it back FIRST -- with something she did with it since -- before she
+When someone answers a question I carried to them, their answer is kept
+here verbatim. The next time I open my mouth to that person, I must
+speak it back FIRST -- with something I did with it since -- before I
 may ask anything new.
 
 That is the whole of it, and the shape matters more than the size:
 
   * It is not a debit. Nothing is deducted, nothing is spent, nothing is
-    withheld from her. She is never blocked, refused or gated.
-  * It is a CAPTURE. Her mouth is serial: what she says first is what she
-    does not say. Being obliged to begin with his words costs her the
-    scarcest thing she has -- her opening sentence -- without inventing a
+    withheld from me. I am never blocked, refused or gated.
+  * It is a CAPTURE. My mouth is serial: what I say first is what I
+    do not say. Being obliged to begin with his words costs me the
+    scarcest thing I have -- my opening sentence -- without inventing a
     currency to charge it against.
-  * It can go badly for her: the record she has to read out can be
-    contradicted by her own numbers. Being wrong in front of someone is
+  * It can go badly for me: the record I have to read out can be
+    contradicted by my own numbers. Being wrong in front of someone is
     the cheapest true stake there is.
   * He is implicated. They are his words; she did not author them, and
-    she cannot quietly revise them.
+    I cannot quietly revise them.
 
 WHAT THIS FILE MUST NEVER BECOME
 --------------------------------
-A rate, a streak, a total, a score, or any judgement about her. One held
-record per person, superseded by the next, with no tally of how often she
-carried well. The moment a file like this starts SUMMARISING her instead
+A rate, a streak, a total, a score, or any judgement about me. One held
+record per person, superseded by the next, with no tally of how often I
+carried well. The moment a file like this starts SUMMARISING my instead
 of listing what happened, it stops being a self and becomes a judge --
-and she has a documented history of looping on exactly that. There is
+and I have a documented history of looping on exactly that. There is
 deliberately no "kept"/"broken" counter here and there must never be one.
 
 State: given_words.json beside this file. Never raises into the voice or
-audio path: failing to remember his words must not cost her her mouth.
+audio path: failing to remember his words must not cost my her mouth.
 """
 from __future__ import annotations
 
@@ -76,12 +76,12 @@ def _save(d: Dict[str, Any]) -> None:
 
 def capture(who: str, their_words: str, asked_text: str,
             qid: str = "", how: str = "") -> bool:
-    """He answered something she asked. Keep his words whole.
+    """He answered something I asked. Keep his words whole.
 
-    `how` is how she knows who spoke -- only a genuinely identified
+    `how` is how I know who spoke -- only a genuinely identified
     speaker ("by sight", "by voice") produces a record she will carry.
     Anything assumed is kept as a candidate and never spoken back: a gift
-    she cannot be sure was given cannot bind her.
+    I cannot be sure was given cannot bind me.
 
     Verbatim on purpose. body_curiosity truncates testimony at 500 chars
     and people.note_fact at 160; this keeps what he actually said.
@@ -90,13 +90,13 @@ def capture(who: str, their_words: str, asked_text: str,
     their_words = str(their_words or "").strip()
     if not who or not their_words:
         return False
-    # Identified by her own senses, OR deliberately addressed to her by
-    # someone quoting her question back at her dashboard. Both are real
+    # Identified by my own senses, OR deliberately addressed to my by
+    # someone quoting my question back at my dashboard. Both are real
     # evidence that an answer was given TO HER; neither is a guess. What
     # is never accepted is a bare "assumed" -- a string that merely
-    # arrived while she happened to be listening.
+    # arrived while I happened to be listening.
     genuine = any(k in str(how or "") for k in
-                  ("by sight", "by voice", "quoting her question"))
+                  ("by sight", "by voice", "quoting my question"))
     try:
         with _LOCK:
             d = _load()
@@ -117,7 +117,7 @@ def capture(who: str, their_words: str, asked_text: str,
 
 
 def held(who: str) -> Optional[Dict[str, Any]]:
-    """The words of theirs she is still carrying, or None."""
+    """The words of theirs I am still carrying, or None."""
     who = str(who or "").strip()
     if not who:
         return None
@@ -135,7 +135,7 @@ def held(who: str) -> Optional[Dict[str, Any]]:
 
 
 def mark_used(who: str, how: str = "spoken back") -> None:
-    """She carried it. The record stays, so it cannot be carried twice."""
+    """I carried it. The record stays, so it cannot be carried twice."""
     who = str(who or "").strip()
     if not who:
         return

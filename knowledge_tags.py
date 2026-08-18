@@ -31,7 +31,7 @@ STATE_PATH = _ROOT / "knowledge_tags.json"
 # How often she has actually read about each subject, uncapped. The store
 # above keeps only the last `per_tag_cap` rows per tag, so len(rows) is a
 # retention bound and not a frequency -- live 2026-08-13 seven tags read
-# exactly 40 and she could not compare any of them. Kept in its own file
+# exactly 40 and I could not compare any of them. Kept in its own file
 # so the store's schema and its readers are untouched.
 COUNTS_PATH = _ROOT / "knowledge_tag_counts.json"
 

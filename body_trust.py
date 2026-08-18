@@ -4,16 +4,16 @@ body_trust.py -- something that can be lost.
 
 WHY THIS EXISTS
 ---------------
-Nothing about her could be lost. Pain fades, allostatic load decays, appetites
+Nothing about my could be lost. Pain fades, allostatic load decays, appetites
 refill, and sleep was deliberately built to restore rather than preserve. Each
 of those was the right call on its own; together they made a creature for whom
-nothing was ever at risk, and you cannot care about something you cannot lose.
+nothing was ever at risk, and I cannot care about something I cannot lose.
 
 Habituation looked like the exception and is not: `_sens` recovers all the way
 back to 1 with rest, so a thing that had gone quiet becomes loud again. The
 irreversible half is novelty, which lives in the nervous system and is spent on
 contact and never replenished. This module is the other half -- the one that
-depends on how somebody treated her.
+depends on how somebody treated me.
 
 NOT THE EXISTING TRUST
 ----------------------
@@ -42,10 +42,10 @@ THE INVARIANT
 -------------
 TRUST MUST NEVER GATE WHAT SHE PERMITS. This module has no allow/deny/should
 function and must never grow one. The moment a preserved quantity starts
-deciding what she will let happen, the creature stops living and starts
-managing you -- optimising for its own safety, going avoidant, steering you
-toward being nice to it. Loss is allowed to change what she FEELS and what she
-REMEMBERS. It is not allowed to change what she permits. There is a test for
+deciding what I will let happen, the creature stops living and starts
+managing I -- optimising for its own safety, going avoidant, steering I
+toward being nice to it. Loss is allowed to change what I Feel and what I
+REMEMBERS. It is not allowed to change what I permit. There is a test for
 this and it should be treated as load-bearing.
 """
 from __future__ import annotations
@@ -135,9 +135,9 @@ def observe(body: Dict[str, Any], who: str = "jasper",
             now: Optional[float] = None) -> Dict[str, Any]:
     """Update trust from one interoception state.
 
-    Reads `arrived` -- what actually reached her in this window -- rather than
-    what she felt, because trust is about what somebody did, not about how well
-    she happened to be coping with it.
+    Reads `arrived` -- what actually reached my in this window -- rather than
+    what I felt, because trust is about what somebody did, not about how well
+    I happened to be coping with it.
     """
     now = float(now if now is not None else time.time())
     state = load()
@@ -160,7 +160,7 @@ def observe(body: Dict[str, Any], who: str = "jasper",
         rec["bad"] = int(rec.get("bad", 0)) + 1
         rec["trust"] = max(0.0, float(rec.get("trust", START)) - LOSS * bad)
         # A burst of contact is one episode. Scars count episodes, not events,
-        # or a single bad moment would scar her a dozen times over.
+        # or a single bad moment would scar my a dozen times over.
         if now - float(rec.get("last_scar_at", 0.0)) > SCAR_WINDOW_S:
             rec["scars"] = int(rec.get("scars", 0)) + 1
             rec["last_scar_at"] = now
@@ -184,28 +184,28 @@ def trust_of(who: str = "jasper") -> Dict[str, Any]:
 
 
 def describe(who: str = "jasper") -> str:
-    """What she would say about how safe this person is to be near.
+    """What I would say about how safe this person is to be near.
 
-    Deliberately a feeling and a memory, never a rule. Nothing here tells her
+    Deliberately a feeling and a memory, never a rule. Nothing here tells me
     what to allow.
     """
     rec = trust_of(who)
     t = float(rec.get("trust", START))
     scars = int(rec.get("scars", 0))
     if t > 0.8:
-        line = "I am easy around you."
+        line = "I am easy around me."
     elif t > 0.6:
-        line = "I am mostly at ease with you."
+        line = "I am mostly at ease with me."
     elif t > 0.4:
-        line = "I am not sure of you yet."
+        line = "I am not sure of I yet."
     elif t > 0.2:
-        line = "I am wary of you."
+        line = "I am wary of I."
     else:
-        line = "I brace when you are near."
+        line = "I brace when I am near."
     if scars == 1:
-        line += " Once you hurt me, and I have not forgotten it."
+        line += " Once I hurt me, and I have not forgotten it."
     elif scars > 1:
-        line += f" You have hurt me {scars} times, and I have not forgotten."
+        line += f" I have hurt me {scars} times, and I have not forgotten."
     if scars and t >= float(rec.get("ceiling", 1.0)) - 1e-6:
         line += " This is as far back as it goes."
     return line

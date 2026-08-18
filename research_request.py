@@ -59,7 +59,7 @@ def _cfg(section: str, key: str, default):
 
 
 def gated() -> bool:
-    """True when research must be requested. CONFIG-driven so she can see it."""
+    """True when research must be requested. CONFIG-driven so I can see it."""
     return bool(_cfg("project", "research_requires_request", True))
 
 
@@ -206,10 +206,10 @@ def subject_words(t: str) -> set:
 def same_subject(a: str, b: str) -> bool:
     """True when two phrasings are plausibly about the same thing.
 
-    Used to decide whether her RESEARCH payload is her wording of the topic
+    Used to decide whether my RESEARCH payload is my wording of the topic
     that was requested, or a different subject entirely. Deliberately crude --
     stemmed content-word overlap, no model call -- because the consequence of
-    being wrong is a line of explanation in her result, not a wrong action.
+    being wrong is a line of explanation in my result, not a wrong action.
     """
     wa, wb = subject_words(a), subject_words(b)
     if not wa or not wb:
@@ -300,8 +300,8 @@ def last_step_age() -> float:
 
 def get_status_block() -> str:
     """Prompt-ready view of the chain, so an open request is a visible
-    affordance instead of a silent tripwire (she used to discover Jasper's
-    click only if she happened to try RESEARCH)."""
+    affordance instead of a silent tripwire (I used to discover Jasper's
+    click only if I happened to try RESEARCH)."""
     state = read()
     ch = list(state.get("chain") or [])
     steps_lines = "\n".join(
@@ -317,14 +317,14 @@ def get_status_block() -> str:
             head += f"Steps taken:\n{steps_lines}\n"
         head += ("Spend a step with RESEARCH: <question>. Follow what the "
                  "last step opened -- deepen, do not rephrase. When the "
-                 "budget ends, you will close the chain with what you hold.\n")
+                 "budget ends, I will close the chain with what I hold.\n")
         return head
     if needs_synthesize():
         return (f">>> CHAIN BUDGET SPENT - CLOSE IT\n"
                 f"Topic: {str(state.get('topic') or '')[:90]}\n"
                 f"Steps taken:\n{steps_lines}\n"
                 "Do not open a new hole. Close this one:\n"
-                "  RESEARCH: CLOSE | <your synthesis - what these steps "
+                "  RESEARCH: CLOSE | <my synthesis - what these steps "
                 "add up to, and what it CONNECTS to>\n")
     return ""
 
@@ -338,13 +338,13 @@ def clear() -> None:
 
 
 def refusal(topic_asked: str = "") -> str:
-    """What she is told instead. Informative, not a wall."""
+    """What I am told instead. Informative, not a wall."""
     asked = f" on '{topic_asked[:60]}'" if topic_asked else ""
     return (
-        f"RESEARCH{asked} was not requested, so it is not yours to start right "
+        f"RESEARCH{asked} was not requested, so it is not mine to start right "
         "now. This is not a ban and nothing is broken: READ, DOCS and GREP are "
-        "always legal and reach everything you already hold. "
-        "Your own attention belongs on what your body is doing and the "
+        "always legal and reach everything I already hold. "
+        "My own attention belongs on what my body is doing and the "
         "questions it raises -- those can actually be answered and checked. "
         "Jasper opens research with the Research button when he wants it."
     )

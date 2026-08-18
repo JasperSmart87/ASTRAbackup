@@ -9,7 +9,7 @@ Astra already learns at several layers:
   • The calibration layer maintains Beta posteriors on beliefs.
   • The persona layer slowly shifts traits in response to interaction texture.
 
-But the *natural-language* lessons her Architect prompt actually retrieves come
+But the *natural-language* lessons my Architect prompt actually retrieves come
 from one file: `lessons_learned.txt`. That file is read by dream.py's
 `_get_relevant_lessons()` and the top three relevant lines are injected verbatim
 into every cycle's prompt. The mechanism exists — the channel works — what's
@@ -35,13 +35,13 @@ Deduplication is token-overlap based (Jaccard), so we don't fill the file with
 restatements. The file is capped at config.project.lessons_cap entries; we evict
 the oldest, lowest-uniqueness lines when the cap is hit.
 
-The Curator is *additive*. The model is still free to ENSHRINE on her own;
-this module just makes sure that even if she never does, lessons accumulate
-from her actual experience anyway. Combined with the variety-override path in
+The Curator is *additive*. The model is still free to ENSHRINE on my own;
+this module just makes sure that even if I never does, lessons accumulate
+from my actual experience anyway. Combined with the variety-override path in
 omega_bridge (which retrieves the most relevant lesson at stuck-time), this
 closes the autonomous-learning loop you wanted: she gets stuck → relevant prior
-lesson gets injected into her next prompt → next cycle has more information than
-the last → over time, her behaviour shifts.
+lesson gets injected into my next prompt → next cycle has more information than
+the last → over time, my behaviour shifts.
 """
 
 from __future__ import annotations
@@ -150,7 +150,7 @@ class Curator:
         self._cycles_since_write += 1
         if self._cycles_since_write < self.min_cycles_between_writes:
             return None
-        # Run 47 (live 2026-07-13 16:13): the Curator wrote "When you
+        # Run 47 (live 2026-07-13 16:13): the Curator wrote "When I
         # encounter a logic loop..." on a +0.03-advantage cycle that the
         # coping gate correctly blocked ONE LINE LATER -- an ungated side
         # door into the same superstition vector Phase 3 closed. Same rule
@@ -281,7 +281,7 @@ class Curator:
     def _recent_loom_concept(self) -> Optional[str]:
         """
         Return the most recent Loom-distilled concept that's actually relevant
-        to her current project — not whatever random dream-fascination happened
+        to my current project — not whatever random dream-fascination happened
         to be freshest. We require some token overlap between the concept text
         and the project title; otherwise concepts about, say, "floating point
         precision in BLAS" get promoted as lessons for a calculator project,
@@ -359,7 +359,7 @@ class Curator:
             "pattern": (
                 "An autonomous AI agent named Astra has hit the same failure pattern "
                 "three times in recent cycles:\n\n{evidence}\n\n"
-                "Distil this into ONE concrete, actionable lesson she can apply next "
+                "Distil this into ONE concrete, actionable lesson I can apply next "
                 "time this situation arises. Be specific. State it as a single "
                 "imperative sentence (e.g. 'When X happens, do Y, not Z.'). Do NOT "
                 "include any preamble, just the lesson sentence."
@@ -368,21 +368,21 @@ class Curator:
                 "An autonomous AI agent named Astra just succeeded at a task after "
                 "two failures. Here is the chain:\n\n{evidence}\n\n"
                 "What is the lesson — what worked the third time that wasn't tried "
-                "before? Output ONE imperative sentence she can use next time the same "
+                "before? Output ONE imperative sentence I can use next time the same "
                 "trap appears. No preamble, just the lesson sentence."
             ),
             "concept": (
                 "Astra's consolidation pass distilled this concept from a cluster of "
-                "her recent experiences:\n\n{evidence}\n\n"
-                "Re-state it as a single ACTIONABLE imperative sentence she can apply "
-                "going forward (e.g. 'When you encounter X, do Y.'). No preamble, "
+                "my recent experiences:\n\n{evidence}\n\n"
+                "Re-state it as a single ACTIONABLE imperative sentence I can apply "
+                "going forward (e.g. 'When I encounter X, do Y.'). No preamble, "
                 "just the lesson."
             ),
             "bandit": (
                 "Astra's policy bandit has strong evidence about which intervention "
                 "works in a given cognitive situation:\n\n{evidence}\n\n"
-                "Express this learned policy as ONE imperative lesson sentence she can "
-                "consult in plain text (e.g. 'When you are stuck and confused, X usually "
+                "Express this learned policy as ONE imperative lesson sentence I can "
+                "consult in plain text (e.g. 'When I am stuck and confused, X usually "
                 "works.'). No preamble, just the lesson."
             ),
         }
@@ -390,7 +390,7 @@ class Curator:
         try:
             raw = self.llm.query(
                 prompt,
-                system="You compress an agent's experience into one durable, actionable lesson sentence.",
+                system="I compress an agent's experience into one durable, actionable lesson sentence.",
                 temp=0.3,
             )
         except Exception as e:  # noqa: BLE001

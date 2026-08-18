@@ -79,7 +79,7 @@ def _key_of(concept: str) -> str:
 # over an elegant abstraction") -- not a research TOPIC or the lump of tokens a project
 # title happened to start with. This gate is used by the reflective value-formation path
 # (omega_bridge._reflect_and_record_value) to REJECT anything that reads like a topic or a
-# question, so she is forced to name the value rather than lift-and-shift a title.
+# question, so I am forced to name the value rather than lift-and-shift a title.
 _TOPIC_STARTS = (
     "how ", "what ", "why ", "when ", "where ", "which ", "who ", "whom ", "if ",
     "given ", "considering ", "suppose ", "assuming ", "does ", "do ", "can ",
@@ -92,7 +92,7 @@ def looks_like_principle(label: str) -> bool:
     """True if `label` reads like a portable principle rather than a topic/question.
 
     Terse + declarative + not first-person-plural research framing. This is the
-    'did she do the hard work?' check: a topic or a raw title fails it."""
+    'did I do the hard work?' check: a topic or a raw title fails it."""
     s = (label or "").strip()
     if not s:
         return False
@@ -356,7 +356,7 @@ class ValueEmergenceEngine:
         """How strongly `concept` engages an already-formed value, in [0,1]: token-overlap
         (Jaccard) with each live value, scaled by that value's strength. 0 until values
         have actually formed, so the feedback edges that ride on this stay silent until
-        she has become something. Pure read; no mutation."""
+        I have become something. Pure read; no mutation."""
         key = _key_of(concept)
         if not key:
             return 0.0

@@ -70,7 +70,7 @@ except Exception:  # noqa: BLE001
 
 
 def known_people() -> Set[str]:
-    """The people she actually knows, from her own file -- not a word list."""
+    """The people I actually knows, from my own file -- not a word list."""
     try:
         import people as _p  # noqa: PLC0415
         return {str(n).strip().lower() for n in (_p.known_names() or [])
@@ -95,7 +95,7 @@ def classify(question: str, checks: Optional[List[str]] = None,
 
     Returns {"instrument": "testimony"|"self", "person": str, "why": str}.
 
-    "self" is not a claim that her record CAN settle it -- nothing in her
+    "self" is not a claim that my record CAN settle it -- nothing in me
     store supports such a claim, and saying otherwise would be inventing a
     confidence the measurement does not license. It means only: no person is
     named, so there is nobody to ask.
@@ -112,8 +112,8 @@ def classify(question: str, checks: Optional[List[str]] = None,
             out["instrument"] = "testimony"
             out["person"] = person
             out["why"] = (
-                f"it is about {person}, and questions naming someone she "
-                f"knows abstain at 95.2% against a base of 82.1% -- her "
+                f"it is about {person}, and questions naming someone I "
+                f"knows abstain at 95.2% against a base of 82.1% -- me "
                 f"record cannot answer for another person's insides")
         else:
             out["why"] = "no person is named, so there is nobody to ask"

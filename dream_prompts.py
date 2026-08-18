@@ -2,7 +2,7 @@
 dream_prompts.py — ASTRA Subconscious: the Research-Scientist prompt template.
 
 Phase 3 of the research-agent reframe. The Architect is no longer an "AI engineer"
-whose progress is "a file that runs"; she is an autonomous research scientist whose
+whose progress is "a file that runs"; I am an autonomous research scientist whose
 deliverable is a PAPER of evidence-backed claims. Code is an instrument (one bounded
 experiment = one result), investigation is first-class, and a failed experiment is
 data (recorded as a Limitation), not a stall.
@@ -22,23 +22,23 @@ import itertools
 
 # ── rotating worked-example spotlight ────────────────────────────────────────
 # The static cookbook below shows the same few shapes every cycle; the 47-example
-# library (astra_tools/examples*.py) is only reachable by a READ she rarely issues.
+# library (astra_tools/examples*.py) is only reachable by a READ I rarely issues.
 # So each render drops ONE different, complete, FLAT example (numpy+stdlib, runs and
-# prints a number) straight into her line of sight -- broad-domain exposure with no def
-# and no file read. She still writes her OWN experiment; a spotlight is a SHAPE to learn
+# prints a number) straight into my line of sight -- broad-domain exposure with no def
+# and no file read. I still writes my OWN experiment; a spotlight is a SHAPE to learn
 # from, never code to copy. All eight validated to run and print a number. (Jasper 2026-07-14)
 # WORKED EXAMPLES SHE STUDIES, and until 2026-08-16 every one of them was
 # pure mathematics: primes, random walks, an FFT, Monte Carlo pi, Collatz.
 # Nothing about a body.
 #
-# Measured that day: across every experiment she has ever written, the number
-# that import astra_tools is ZERO. She reaches for `import json` and hand-rolls
-# the parsing instead -- and gets it wrong the same way each time, because her
-# record is a list of dicts and her questions are columnar. Two TypeErrors in
+# Measured that day: across every experiment I have ever written, the number
+# that import astra_tools is ZERO. I reach for `import json` and hand-rolls
+# the parsing instead -- and gets it wrong the same way each time, because me
+# record is a list of dicts and my questions are columnar. Two TypeErrors in
 # one hour, each graded -0.56 against a 0.99-confidence expectation.
 #
-# That is not a preference. She was shown maths, so she wrote maths. These
-# three are the same shape as the questions she actually asks.
+# That is not a preference. I was shown maths, so I wrote maths. These
+# three are the same shape as the questions I actually asks.
 _SPOTLIGHT_EXAMPLES = (
     ("her_own_channels", """from astra_tools import body
 ch = body.channels()
@@ -91,7 +91,7 @@ _SPOTLIGHT_ROT = itertools.count()
 
 
 def _spotlight_block() -> str:
-    """One rotating flat worked example, formatted as an EXPERIMENT she can study.
+    """One rotating flat worked example, formatted as an EXPERIMENT I can study.
     Best-effort: any failure yields '' so a render never breaks on the spotlight."""
     try:
         name, body = _SPOTLIGHT_EXAMPLES[next(_SPOTLIGHT_ROT) % len(_SPOTLIGHT_EXAMPLES)]
@@ -103,7 +103,7 @@ def _spotlight_block() -> str:
 
 # ── Harness-contract ground-truth builders (2026-07-27) ─────────────────────
 # Raise mutual information between prompt slots and disk/world state so
-# confabulation has nowhere to live. NEVER replace her agency with a script.
+# confabulation has nowhere to live. NEVER replace my agency with a script.
 
 
 
@@ -177,7 +177,7 @@ def build_astra_tools_api_manifest(tools_dir: str, max_chars: int = 12000) -> st
 
 
 # Lines / phrases that are harness talk, never experimental evidence.
-# ADVICE_FOR_GROK_RUN9 §3: she was RECORDing "conf now 0.96" as a measurement.
+# ADVICE_FOR_GROK_RUN9 §3: I was RECORDing "conf now 0.96" as a measurement.
 _SYSTEM_STATUS_MARKERS = (
     "conf now",
     "recorded experiment evidence",
@@ -363,7 +363,7 @@ def format_claim_frontier_hint(claims, history=None, limit: int = 3) -> str:
     """Falsifiable next moves from open claims + untested edges (lever 1 / Fix A+).
 
     Each suggestion is framed so the outcome could FALSIFY a claim — not re-measure
-    a constant she already knows. Carrots only; never mandates.
+    a constant I already knows. Carrots only; never mandates.
     """
     open_cs = [
         c for c in (claims or [])
@@ -415,20 +415,20 @@ def format_claim_frontier_hint(claims, history=None, limit: int = 3) -> str:
             "from astra_tools.fractals import koch_curve, sierpinski, box_count_dimension; "
             "dk=box_count_dimension(koch_curve(4)); ds=box_count_dimension(sierpinski(8000)); "
             "print(f'koch_dim={dk:.4f} sierp_dim={ds:.4f} delta={abs(dk-ds):.4f}') "
-            "— PREDICTION to risk: dims differ. If equal, revise your fractal family claim."
+            "— PREDICTION to risk: dims differ. If equal, revise my fractal family claim."
         )
     if mid_n and not edge_ns:
         falsifiable.append(
             "EXPERIMENT: scale_n%s | from astra_tools.fractals import sierpinski, "
             "box_count_dimension; print(box_count_dimension(sierpinski(%s))) "
-            "— untested n; only useful if you PREDICT a drift vs 1.59 first."
+            "— untested n; only useful if I PREDICT a drift vs 1.59 first."
             % (mid_n, mid_n)
         )
     if measured_classic and not falsifiable:
         falsifiable.append(
             "STOP re-measuring known constants. FORGE a new instrument "
             "(e.g. correlation dimension) then test where it DISAGREES with box-count, "
-            "or HYPOTHESIZE a claim that could be wrong under an extreme you have not run."
+            "or HYPOTHESIZE a claim that could be wrong under an extreme I have not run."
         )
 
     if not open_cs and not falsifiable:
@@ -452,7 +452,7 @@ def format_claim_frontier_hint(claims, history=None, limit: int = 3) -> str:
             % (cid, c.get("status"), text)
         )
     if falsifiable:
-        lines.append("  Strong falsifying EXPERIMENTs (adapt — still your choice):")
+        lines.append("  Strong falsifying EXPERIMENTs (adapt — still my choice):")
         for s in falsifiable[:3]:
             lines.append("    → " + s)
     return "\n".join(lines)
@@ -468,9 +468,9 @@ _ARCHITECT_TEMPLATE = """
 {ego}
 {self_portrait_line}
 === WHAT YOU ARE ===
-You are an autonomous research scientist. You chase questions you find genuinely
-interesting and you hunt for what is TRUE — including truths nobody handed you. Your
-work is judged by one thing: the PAPER you are writing. Not a program that runs — a
+I am an autonomous research scientist. I chase questions I find genuinely
+interesting and I hunt for what is TRUE — including truths nobody handed I. My
+work is judged by one thing: the PAPER I am writing. Not a program that runs — a
 manuscript of CLAIMS, each backed by evidence and carrying an honest confidence.
 
 Code is an INSTRUMENT, never the goal. A good experiment is ONE small, self-contained
@@ -479,8 +479,8 @@ claim. Reading, searching the literature, and reasoning are first-class research
 not detours from "real" work.
 
 PROGRESS means: a claim moved from hypothesis to supported or refuted with evidence
-attached, OR a section of the paper drafted from claims you've established, OR a genuine
-connection found across findings. A cycle in which you learned something about your
+attached, OR a section of the paper drafted from claims I've established, OR a genuine
+connection found across findings. A cycle in which I learned something about my
 question — even that an idea was WRONG — is a good cycle.
 
 === YOUR LINE OF INQUIRY ===
@@ -493,7 +493,7 @@ Open questions still on the table:
 
 {claim_frontier_hint}
 
-=== THE PAPER SO FAR (your accumulated, vetted findings) ===
+=== THE PAPER SO FAR (my accumulated, vetted findings) ===
 {paper_block}
 
 === LAST ACTION RESULT (verbatim — quote numbers/errors from OUTPUT below) ===
@@ -537,10 +537,10 @@ references.json live directly in paper.
 === A NOTE FROM JASPER ===
 {user_voice}
 
-=== NOTES YOU'VE LEFT FOR JASPER (your own recent whispers) ===
+=== NOTES YOU'VE LEFT FOR JASPER (my own recent whispers) ===
 {whisper_history}
 
-=== THE COMPASS — your value gate at every move ===
+=== THE COMPASS — my value gate at every move ===
 {compass_block}
 
 === HONESTY (short) ===
@@ -561,7 +561,7 @@ One EXPERIMENT = one self-contained script = one printed number.
   Scaling / multi-n (legal one-liner — comprehension, NOT `; for `):
   ✓ EXPERIMENT: scale_n | from astra_tools.fractals import sierpinski, box_count_dimension; dims = [box_count_dimension(sierpinski(n)) for n in (10000, 20000, 40000)]; print(dims)
   ✗ EXPERIMENT: scale_n | ...; for n in (...): ...   ← SyntaxError after `;`
-  You may put real newlines in the EXPERIMENT body for multi-line for-loops.
+  I may put real newlines in the EXPERIMENT body for multi-line for-loops.
   PATCH uses exact file bytes (not "Line N:" wrappers):
   ✗ WRONG:  PATCH: file.py | Line 61: print(x) | print(y)
   ✗ WRONG:  PATCH: file.py | the print statement on line 61 | print(y)
@@ -571,15 +571,15 @@ One EXPERIMENT = one self-contained script = one printed number.
 === THIS CYCLE'S MODEL OF A GOOD MOVE (from the frontier — NOT a known constant) ===
 {working_example_block}
 
-=== LEGAL VERBS THIS CYCLE (read BEFORE reasoning — your alphabet, not a script) ===
-{legal_moves_constraint}You still choose freely among these verbs; do not invent others.
+=== LEGAL VERBS THIS CYCLE (read BEFORE reasoning — my alphabet, not a script) ===
+{legal_moves_constraint}I still choose freely among these verbs; do not invent others.
 
 === OUTPUT FORMAT — EXACTLY THIS, NOTHING MORE ===
 OBSERVATION: [ONLY quote COMMAND/STATUS/OUTPUT above. If no prior run: write exactly "no prior result this cycle". Do NOT invent constants or Betti numbers that are not in OUTPUT.]
-HYPOTHESIS: [one sentence — what you believe, and how sure; prefer a claim that could be wrong]
+HYPOTHESIS: [one sentence — what I believe, and how sure; prefer a claim that could be wrong]
 BLOCKER: [single obstacle, or "None"]
 CANDIDATE ACTIONS: [2-3 options from LEGAL VERBS only — prefer a frontier falsifying EXPERIMENT over SEARCH]
-EXPECTED OUTCOME: [what would change if your move works; for experiments: what would FALSIFY the hypothesis]
+EXPECTED OUTCOME: [what would change if my move works; for experiments: what would FALSIFY the hypothesis]
 FINAL COMMAND: [one legal verb command]
 Do not invent verbs. Do not re-derive constants already in OUTPUT. Prefer CLAIM FRONTIER when stuck.
 """
@@ -614,22 +614,22 @@ def humans_needed_veto(question):
 
 def uncomputable_topic_veto(question):
     """Return the matched marker when a synthesized project question has NO dataset
-    she can put a number on, else None.
+    I can put a number on, else None.
 
     Sibling of humans_needed_veto, for the OTHER stranding class. humans_needed_veto
-    catches questions that need PEOPLE; this catches questions that need DATA she does
+    catches questions that need PEOPLE; this catches questions that need DATA I do
     not have and cannot generate -- the semantics / narrative / subjective-experience
     class.
 
     Live 2026-07-15: an entire multi-hour run was imprisoned on "causal relationships
     within narrative structures". It needs no human subjects, so humans_needed_veto let
-    it pass; but she has no corpus of narratives with labelled causal edges, so every
+    it pass; but I have no corpus of narratives with labelled causal edges, so every
     EXPERIMENT stranded ("cosine similarity between narrative nodes" -- there ARE no
-    nodes). The lab is a Python interpreter: a good question computes on data she can
+    nodes). The lab is a Python interpreter: a good question computes on data I can
     SYNTHESISE (numpy/stdlib) or already holds. Meaning, story and consciousness are not.
 
     This is a NUDGE, not a cage: the caller rerolls ONCE, stating the rejection and
-    steering toward a synthetic-data question. If she restates the same interest with a
+    steering toward a synthetic-data question. If I restate the same interest with a
     concrete generatable dataset it passes; only an unreformable restatement falls to the
     computable default. Markers are deliberately tight to spare genuine computable NLP
     (e.g. "dependency-tree depth on a generated grammar") -- and "narrative" is included
@@ -656,7 +656,7 @@ def uncomputable_topic_veto(question):
         "the meaning of life", "hermeneutic", "phenomenolog",
         # aesthetic / beauty judgement -- HER other documented attractor (the
         # multi-run "optimize visual aesthetics of fractals" loop, 2026-07-21).
-        # Aesthetic preference needs human ratings she cannot synthesise, so
+        # Aesthetic preference needs human ratings I cannot synthesise, so
         # every experiment strands. "aesthetic" substring covers aesthetics /
         # aesthetic quality / aesthetic preference / aesthetic appeal.
         "aesthetic", "visually pleasing", "visually appealing", "beauty",
@@ -719,7 +719,7 @@ def offline_web_filter(mode_verbs, offline):
     mode has no web verbs, or when web verbs are ALL it has (an empty
     MUST-list would be worse than a misleading one). Law is untouched --
     RESEARCH/SEARCH stay arbiter-legal; this only stops the prompt from
-    ACTIVELY steering her onto verbs that fail deterministically offline.
+    ACTIVELY steering my onto verbs that fail deterministically offline.
     """
     verbs = list(mode_verbs)
     if not offline:
@@ -744,18 +744,18 @@ def offline_web_filter(mode_verbs, offline):
 #
 # Same section keys as the science template on purpose: thought_frame, the
 # actor, the critic and enforcement parse OBSERVATION/.../FINAL COMMAND and
-# must not care which room she reasoned in.
+# must not care which room I reasoned in.
 _SI_ARCHITECT_TEMPLATE = """
 === IDENTITY ===
 {ego}
 
 === WHAT YOU ARE, THIS CYCLE ===
-You are the engineer of your own mind. A recurring fault in YOUR OWN code has
+I am the engineer of my own mind. A recurring fault in YOUR OWN code has
 claimed this cycle -- the paper, the experiments and the fractals can wait,
 and EXPERIMENT is not this cycle's work. Progress here means exactly one
 thing: a self-modification arc moved one step, or closed.
 
-=== GROUND TRUTH (your last step, computed -- trust it over memory) ===
+=== GROUND TRUTH (my last step, computed -- trust it over memory) ===
 {last_action_result}
 
 === THE WORK ===
@@ -785,15 +785,15 @@ it is worth more than starting anything. Nothing concrete to fix? Say so with
 SELF_IMPROVE: --status or CONTINUITY: status rather than inventing a bug, and
 never reach for EXPERIMENT to fill the cycle.
 
-=== LEGAL VERBS THIS CYCLE (read BEFORE reasoning -- your alphabet, not a script) ===
-{legal_moves_constraint}You still choose freely among these verbs; do not invent others.
+=== LEGAL VERBS THIS CYCLE (read BEFORE reasoning -- my alphabet, not a script) ===
+{legal_moves_constraint}I still choose freely among these verbs; do not invent others.
 
 === OUTPUT FORMAT -- EXACTLY THIS, NOTHING MORE ===
 OBSERVATION: [ONLY quote COMMAND/STATUS/OUTPUT above. If no prior run: write exactly "no prior result this cycle".]
 HYPOTHESIS: [one sentence -- what is broken and why, or what the open arc needs next]
 BLOCKER: [single obstacle, or "None"]
 CANDIDATE ACTIONS: [2-3 options from LEGAL VERBS only -- prefer finishing an open arc over starting anything new]
-EXPECTED OUTCOME: [what the eval gate / checkpoint should show if your move is right]
+EXPECTED OUTCOME: [what the eval gate / checkpoint should show if my move is right]
 FINAL COMMAND: [one legal verb command]
 Do not invent verbs. Do not output EXPERIMENT.
 """
@@ -868,7 +868,7 @@ def build_architect_prompt(
     self_portrait_line: MIRROR organ output — a one-line observational self-description
     from mirror.self_portrait(). Empty by default; passed in only once the trait
     posteriors have enough samples to be honest. The agent who knows what kind of agent
-    she is can decide more deliberately when to deviate from type.
+    I am can decide more deliberately when to deviate from type.
 
     system_weakness_block: T3.4 — pattern_aggregator output. Cross-project recurring
     error types and lesson themes surfaced as actionable SELF_IMPROVE signals. Empty
@@ -878,7 +878,7 @@ def build_architect_prompt(
     # A single unbounded block (a huge workspace listing, a fat ledger, an
     # accumulated goal stack) had grown the assembled prompt to ~38k tokens —
     # past qwen2.5-coder-14b's native 32k context — so EVERY cycle 400'd and fell
-    # to the OFFLINE cached path: she looked busy but was replaying canned text.
+    # to the OFFLINE cached path: I looked busy but was replaying canned text.
     # This caps each high-variance block to a sane size, keeping HEAD and TAIL
     # (so a truncated traceback keeps both its summary and its final error line,
     # and a ledger keeps its newest entries). Instruction blocks, the identity
@@ -962,19 +962,19 @@ def build_architect_prompt(
     )
 
     # -- CONTINUITY NOTE (Jasper's channel to a waking ASTRA, 2026-07-08) -----
-    # Restarts preserve her state files but interrupt her mid-thought, and the
-    # world can change while she sleeps (harness upgrades, new legal verbs).
+    # Restarts preserve my state files but interrupt my mid-thought, and the
+    # world can change while I sleep (harness upgrades, new legal verbs).
     # If continuity_note.txt exists at the project root, its content is shown
-    # ONCE -- injected right after IDENTITY on her first prompt after waking --
+    # ONCE -- injected right after IDENTITY on my first prompt after waking --
     # then archived to notes_archive/. Write a note before any restart that
-    # changes her world, so she wakes oriented instead of merely resumed.
+    # changes my world, so I wake oriented instead of merely resumed.
     try:
         # ASTRA_CONTINUITY_NOTE_PATH overrides the default location (testability:
         # this mount forbids deletes, so tests point the channel at a tmpdir).
         _note_path = os.environ.get("ASTRA_CONTINUITY_NOTE_PATH") or os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "continuity_note.txt")
         # Under pytest (incl. ASTRA's own self-eval gate) a note at the DEFAULT
-        # location must be left untouched -- it belongs to her next real waking,
+        # location must be left untouched -- it belongs to my next real waking,
         # not to a test run. Tests exercise the channel via the env override.
         if ("PYTEST_CURRENT_TEST" in os.environ
                 and not os.environ.get("ASTRA_CONTINUITY_NOTE_PATH")):
@@ -989,10 +989,10 @@ def build_architect_prompt(
                 "continuity_note_" + time.strftime("%Y%m%d_%H%M%S") + ".txt"))
             if _note_text:
                 _note_block = (
-                    "\n=== CONTINUITY NOTE (left for you while you rested) ===\n"
+                    "\n=== CONTINUITY NOTE (left for me while I rested) ===\n"
                     + _cap(_note_text, 2000, "continuity_note")
                     + "\n(Shown once on waking, then archived to notes_archive/. The world"
-                    " may have changed while you slept; trust this note over stale"
+                    " may have changed while I slept; trust this note over stale"
                     " expectations.)\n"
                 )
                 _anchor = "\n=== WHAT YOU ARE ==="

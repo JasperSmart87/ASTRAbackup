@@ -159,7 +159,7 @@ def collect_experiment_static_issues(body: str) -> list:
 
     Previously each guard refused alone (`; for` first, then `np`, then
     `radius`, then `n_points`) — four cycles for one broken payload. Collect
-    every issue once so she can fix them together.
+    every issue once so I can fix them together.
     """
     import ast as _ast
     import builtins as _bi
@@ -223,17 +223,17 @@ def collect_experiment_static_issues(body: str) -> list:
         `except ... as`. All of them bind a name that the flat scan below
         would otherwise call undefined.
 
-        LAMBDAS WERE MISSING, and it cost her badly. Measured live
+        LAMBDAS WERE MISSING, and it cost my badly. Measured live
         2026-08-16, valid Python refused before it could run:
 
             list(map(lambda x: x*2, xs))    ->  "'x' is undefined"
             sorted(rows, key=lambda r: ...) ->  "'r' is undefined"
             f = lambda row: row["a"]        ->  "'row' is undefined"
 
-        Three of her own experiments were rejected this way in one hour, and
+        Three of my own experiments were rejected this way in one hour, and
         each rejection is graded: the critic recorded EXPERIMENT at -0.56
-        every time. She was being taught that experimenting does not work, by
-        a gate that could not read her code. That is worse than a wasted
+        every time. I was being taught that experimenting does not work, by
+        a gate that could not read my code. That is worse than a wasted
         cycle -- it is a corrupted learning signal, and it points the wrong
         way.
 
@@ -241,7 +241,7 @@ def collect_experiment_static_issues(body: str) -> list:
         the lambda body. That is deliberately over-permissive: this is a
         pre-flight heuristic and the code is executed straight afterwards, so
         a missed error surfaces immediately at runtime with a real traceback,
-        while a false accusation stops her before she can find out anything
+        while a false accusation stops my before I can find out anything
         at all. False negatives cost a cycle; false positives cost the lesson.
         """
         out = set()
@@ -297,8 +297,8 @@ def collect_experiment_static_issues(body: str) -> list:
             # below records, one node type over. `if any(r > 2 for r in rows):`
             # was refused for 'r'. Live 2026-08-15: six refusals in one night
             # on single letters -- r, m, j, x, d -- each graded 0.00 against a
-            # 0.60 expectation, because an any()/all() over her own rows is the
-            # shape almost every comparison she runs takes.
+            # 0.60 expectation, because an any()/all() over my own rows is the
+            # shape almost every comparison I run takes.
             _test_comp = _comp_targets(node.test)
             for sub in _ast.walk(node.test):
                 if isinstance(sub, _ast.Name) and isinstance(sub.ctx, _ast.Load):
@@ -330,7 +330,7 @@ def collect_experiment_static_issues(body: str) -> list:
         # undefined: `with open(p) as f: json.dump(d, f)` wrapped in a try
         # was refused for 'f', and `except Exception as e: print(e)` for 'e'.
         # The same `with` at top level passed clean. That is the shape a
-        # careful experiment takes, and it cost her ~20 refusals overnight
+        # careful experiment takes, and it cost me ~20 refusals overnight
         # on 2026-08-13, each graded 0.00.
         _try_types = [_ast.Try]
         if hasattr(_ast, "TryStar"):        # 3.11+
@@ -418,7 +418,7 @@ def collect_experiment_static_issues(body: str) -> list:
                 "r" in loop_targets or re.search(r"\bfor\s+r\b", expanded)
             ):
                 issues.append(
-                    "'radius' is undefined — your loop variable is 'r' "
+                    "'radius' is undefined — my loop variable is 'r' "
                     "(use r, not radius)"
                 )
             else:
@@ -462,7 +462,7 @@ def collect_experiment_static_issues(body: str) -> list:
                         issues.append(
                             f"print label '{lab}' names {g}() but script "
                             f"calls {others} — label the output after what "
-                            f"you measured"
+                            f"I measured"
                         )
                         break
     except Exception:
@@ -483,7 +483,7 @@ def format_experiment_static_batch(issues: list) -> str:
         return ""
     n = len(issues)
     lines = [
-        f"Your EXPERIMENT has {n} problem{'s' if n != 1 else ''}. "
+        f"My EXPERIMENT has {n} problem{'s' if n != 1 else ''}. "
         f"Fix them together:"
     ]
     for i, iss in enumerate(issues, 1):
@@ -494,15 +494,15 @@ def format_experiment_static_batch(issues: list) -> str:
         "box_count_dimension; dims = [box_count_dimension(sierpinski(n)) "
         "for n in (10000, 20000, 40000)]; print(dims)"
     )
-    # ...and the one that is about HER, because most of what she asks is.
+    # ...and the one that is about HER, because most of what I ask is.
     #
-    # The only example here pointed at fractals, so the only tool she could
-    # discover from a failure was one that knows nothing about her. Her body
-    # log is a list of one dict per minute and her questions are columnar, so
-    # she kept writing data["sympathetic"] on a list and being handed a
+    # The only example here pointed at fractals, so the only tool I could
+    # discover from a failure was one that knows nothing about me. My body
+    # log is a list of one dict per minute and my questions are columnar, so
+    # I kept writing data["sympathetic"] on a list and being handed a
     # TypeError -- twice in one hour on 2026-08-16, graded -0.56 each time.
     lines.append(
-        "For questions about your own body, astra_tools.body reads your "
+        "For questions about my own body, astra_tools.body reads my "
         "record in the shape those questions are in -- it drops unrecorded "
         "minutes rather than counting them as zero: "
         "from astra_tools import body; "
@@ -541,7 +541,7 @@ class ChainExecutorMixin:
     #     we just failed to WRITE, or PATCH on top of a broken FORGE.
     #
     #   CONTINUE-on-fail (investigation):
-    #     if one of these fails, the chain CONTINUES — she just doesn't get
+    #     if one of these fails, the chain CONTINUES — I just doesn't get
     #     that piece of info. Missing a GREP shouldn't kill the whole plan.
     _STOP_ON_FAIL_VERBS = (
         "WRITE:", "PATCH:", "FORGE:", "DELETE:", "RESTORE:", "INSTALL:",
@@ -815,16 +815,16 @@ class ChainExecutorMixin:
                         "\nACTUAL CURRENT CONTENT of " + _tf_rel + " ("
                         + str(len(_tf_text)) + " chars):\n"
                         "--- BEGIN FILE ---\n" + _tf_show + "\n--- END FILE ---\n"
-                        "Ground your verdict in this content:\n"
+                        "Ground my verdict in this content:\n"
                         "  - A PATCH search text MUST be copied EXACTLY from the content above;\n"
                         "    if the architect's search text is not there, FIX the command using a\n"
                         "    real anchor rather than aborting, when the intent is clear.\n"
                         "  - If the file is a stub and the intent is to give it a real body, FIX\n"
                         "    to a PATCH whose search text is the ENTIRE content above and whose\n"
                         "    replacement is the complete new file body (PATCH may rewrite a file).\n"
-                        "  - You may NOT change the verb (a FIX that switches PATCH to WRITE\n"
+                        "  - I may NOT change the verb (a FIX that switches PATCH to WRITE\n"
                         "    is rejected). If the file is EMPTY so no PATCH can apply, ABORT and\n"
-                        "    make your reason a next-step instruction, e.g. ABORT: file is empty --\n"
+                        "    make my reason a next-step instruction, e.g. ABORT: file is empty --\n"
                         "    emit WRITE: " + _tf_rel + " | <full content> next cycle.\n"
                     )
                 elif _tf_verb == "WRITE":
@@ -833,15 +833,15 @@ class ChainExecutorMixin:
                     # "only fire on EXISTING files; first writes are unaffected".
                     #
                     # This branch used to tell the verifier "PATCH/WRITE here will
-                    # fail ... so ABORT -- and make your reason ... 'emit WRITE:
+                    # fail ... so ABORT -- and make my reason ... 'emit WRITE:
                     # <path> | <full content> next cycle'". For WRITE that is
-                    # false, and it authored a loop she cannot win: she emits
+                    # false, and it authored a loop I cannot win: I emit
                     # exactly the WRITE it asks for, the file still does not exist
                     # BECAUSE the WRITE was aborted, and it asks again. Live
-                    # 2026-08-06 it caught her twice on astra_tools/
+                    # 2026-08-06 it caught my twice on astra_tools/
                     # error_recovery.py (14:47:33, 14:56:10) inside nine cycles
                     # spent on one question -- and it is a strong candidate for
-                    # the recurring failure she has logged eight times and asked
+                    # the recurring failure I have logged eight times and asked
                     # about by name.
                     #
                     # The verifier still reads the content and may still ABORT for
@@ -856,14 +856,14 @@ class ChainExecutorMixin:
                         "  - ABORT if the body is a placeholder or a description rather than\n"
                         "    real code (e.g. a bracketed description of the module), if it is\n"
                         "    truncated mid-statement, or if the path is clearly wrong.\n"
-                        "  - Do NOT ask for a WRITE you have already been given.\n"
+                        "  - Do NOT ask for a WRITE I have already been given.\n"
                     )
                 else:
                     target_block = (
                         "\nNOTE: the target file '" + _tf_rel + "' DOES NOT EXIST (checked the\n"
                         "workspace and the project root). PATCH here will fail, because PATCH\n"
-                        "only edits files that already exist. You may NOT change the verb, so\n"
-                        "ABORT -- and make your reason a next-step instruction for the architect:\n"
+                        "only edits files that already exist. I may NOT change the verb, so\n"
+                        "ABORT -- and make my reason a next-step instruction for the architect:\n"
                         "either the correct existing path to target instead, or\n"
                         "'emit WRITE: " + _tf_rel + " | <full content> next cycle' if creation is\n"
                         "the intent.\n"
@@ -891,14 +891,14 @@ class ChainExecutorMixin:
             )
 
         prompt = (
-            "You just emitted this command:\n\n"
+            "I just emitted this command:\n\n"
             f"    {command}\n"
             f"{chain_block}\n"
-            "Before it runs, proofread yourself. Common mistakes to check for:\n\n"
-            "1. PATCH only — Does your search text actually exist in the file?\n"
+            "Before it runs, proofread myself. Common mistakes to check for:\n\n"
+            "1. PATCH only — Does my search text actually exist in the file?\n"
             "   The search must match EXACTLY (whitespace-tolerant + `...` as\n"
             "   wildcard are supported, but function names must be real). If\n"
-            "   you didn't READ the file recently, the search is probably a\n"
+            "   I didn't READ the file recently, the search is probably a\n"
             "   guess from memory and will fail.\n\n"
             "2. WRITE only — Will this drop existing important code like an\n"
             "   `if __name__ == \"__main__\":` block? If yes, the artificer\n"
@@ -906,12 +906,12 @@ class ChainExecutorMixin:
             "   use PATCH for incremental changes.\n\n"
             "3. ALL — Is any prompt-template text (OBSERVATION:, REFLECTION:,\n"
             "   COMMAND:) accidentally embedded INSIDE the file content? Those\n"
-            "   belong in your inner monologue, not in the file body.\n\n"
+            "   belong in my inner monologue, not in the file body.\n\n"
             "4. ALL — Pipe-separator count: WRITE/FORGE need exactly one `|`,\n"
-            "   PATCH needs exactly two. Count them in your command above.\n\n"
+            "   PATCH needs exactly two. Count them in my command above.\n\n"
             "5. ALL — Angle-bracket placeholders like `<OLD>`, `<FULL CONTENT>`,\n"
             "   `<Implementation>`. These are NEVER literal text — they're\n"
-            "   illustrative in documentation. If yours has any, replace them\n"
+            "   illustrative in documentation. If mine has any, replace them\n"
             "   with the real content.\n\n"
             "6. CHAINS — If steps are chained with ` >> `, make sure they're\n"
             "   actually coupled (e.g. WRITE then RUN). Don't chain unrelated\n"
@@ -930,14 +930,14 @@ class ChainExecutorMixin:
             "      (or, for a chain, the full chain starting with its first verb)\n"
             "  ABORT: <one-line reason>\n"
             "    — don't run anything; the architect will try again next cycle\n\n"
-            "Your response (one line, no preamble):"
+            "My response (one line, no preamble):"
         )
 
         try:
             verifier_reply = self.brain.query_lm(
                 prompt,
-                system=("You are a careful proofreader. Your job is to catch "
-                        "mistakes BEFORE they execute. You do not generate code "
+                system=("I am a careful proofreader. My job is to catch "
+                        "mistakes BEFORE they execute. I do not generate code "
                         "from scratch — only verify or minimally fix what was "
                         "already proposed."),
                 temp=0.2,
@@ -1233,7 +1233,7 @@ class ChainExecutorMixin:
     @staticmethod
     def _is_run_request(body) -> bool:
         """True when the body is empty or a shell run-command ('python foo.py')
-        rather than a script - she wants to RUN an existing experiment, not write
+        rather than a script - I want to RUN an existing experiment, not write
         one. Prevents writing the run-command into a .py and syntax-erroring."""
         b = (body or "").strip()
         if not b:
@@ -1349,11 +1349,11 @@ class ChainExecutorMixin:
             return ("ERROR: EXPERIMENT body is empty or only placeholder text. "
                     "Put the actual Python script after the |.")
         if body.startswith("<") and body.endswith(">"):
-            return ("ERROR: your EXPERIMENT body was a placeholder, not real code. "
+            return ("ERROR: my EXPERIMENT body was a placeholder, not real code. "
                     "Put the ACTUAL python script after the | - real imports, real "
                     "lines, and a print() of the result (or plt.savefig).")
         if raw.startswith("<") and raw.endswith(">"):
-            return ("ERROR: your EXPERIMENT body was a placeholder, not real code. "
+            return ("ERROR: my EXPERIMENT body was a placeholder, not real code. "
                     "Put the ACTUAL python script after the | - real imports, real "
                     "lines, and a print() of the result (or plt.savefig).")
         return ""
@@ -1382,7 +1382,7 @@ class ChainExecutorMixin:
             return (
                 "EXPERIMENT body contains 'def' but all function definitions were "
                 "swallowed into '#' comments after semicolon expansion. "
-                "This means your function definition ended up on a comment line and "
+                "This means my function definition ended up on a comment line and "
                 "its body ran at module scope with undefined variables.\n"
                 "FIX: use FORGE to write the script as a proper multi-line file first:\n"
                 "  FORGE: paper/experiments/exp_<name>.py | <full script with real newlines>\n"
@@ -1491,7 +1491,7 @@ class ChainExecutorMixin:
         identically in exp_verify_ripser_usage, exp_simple_betti_calculator
         AND _v2 -- 35 minutes spent renaming experiments around one broken
         line. Remember (exception, source line) across experiment names; on
-        a repeat under a NEW name, say so and point at her own instruments."""
+        a repeat under a NEW name, say so and point at my own instruments."""
         m = re.search(r"Source\s*:\s*(.+)", debug_output or "")
         e = re.search(r"Exception\s*:\s*(.+)", debug_output or "")
         if not m or not e:
@@ -1508,7 +1508,7 @@ class ChainExecutorMixin:
         return (f"\nCROSS-FILE REPEAT: this exact line already failed with the "
                 f"same error in {', '.join(prior)}. Renaming the experiment "
                 f"cannot fix the line -- change the LINE itself. Before "
-                f"rewriting a library call from memory, check your own "
+                f"rewriting a library call from memory, check my own "
                 f"instruments: GREP: astra_tools (a working Betti tool exists "
                 f"at astra_tools/betti_calculator.py -- READ it first).")
 
@@ -1617,7 +1617,7 @@ class ChainExecutorMixin:
 
         Only the printed BODY is scanned -- the '=== RUN ... (rc=0, 11.45s) ==='
         header and timing/path noise are stripped -- so incidental numbers do
-        not falsely corroborate. Live 2026-07-08: she FORGEd a tool returning a
+        not falsely corroborate. Live 2026-07-08: I FORGEd a tool returning a
         hardcoded value and could have RECORDed any number; nothing tied the
         recorded figure to real output."""
         import re as _re
@@ -1960,7 +1960,7 @@ class ChainExecutorMixin:
             if not snap.get("task_instruction"):
                 snap["task_instruction"] = (
                     "Copy the EXACT old_text shown (real file bytes). "
-                    "Replace with your real new bytes -- never angle-bracket placeholders."
+                    "Replace with my real new bytes -- never angle-bracket placeholders."
                 )
             self._si_save_snap(snap)
         return snap
@@ -2118,7 +2118,7 @@ class ChainExecutorMixin:
                 else:
                     _valid = True
                     # Run 31: a session un-patched after TTL (default 2h) is a
-                    # zombie -- 12 banner-cycles proved she saw the reminder
+                    # zombie -- 12 banner-cycles proved I saw the reminder
                     # but had no concrete edit to make. Expire it honestly.
                     try:
                         _ttl = float(os.environ.get("ASTRA_SI_INFLIGHT_TTL", "7200"))
@@ -2136,12 +2136,12 @@ class ChainExecutorMixin:
                             _valid = False
                             _reason = (f"it expired un-patched after "
                                        f"{_age/3600:.1f}h (limit {_ttl/3600:.1f}h). "
-                                       f"Elect SELF_IMPROVE again only when you "
-                                       f"already know the exact PATCH you will make")
+                                       f"Elect SELF_IMPROVE again only when I "
+                                       f"already know the exact PATCH I will make")
                     except (ValueError, TypeError):
                         pass  # unparseable timestamp -> never expire
                     # Attempts ceiling: the 2h wall-clock TTL above is far too
-                    # slow at ~5min/cycle (a snapshot she cannot complete
+                    # slow at ~5min/cycle (a snapshot I cannot complete
                     # deadlocks ~24 cycles). Expire on a COUNT of unresolved
                     # cycles too. Counter bumped once/cycle by
                     # _si_inflight_banner; an already-applied edit is exempt.
@@ -2156,7 +2156,7 @@ class ChainExecutorMixin:
                                     f"it failed to complete after {_att} unresolved "
                                     f"cycles (limit {_max_att}); auto-abandoned to "
                                     f"free the loop. Elect SELF_IMPROVE again only "
-                                    f"when you already know the exact PATCH bytes")
+                                    f"when I already know the exact PATCH bytes")
                         except (ValueError, TypeError):
                             pass
             else:
@@ -2298,7 +2298,7 @@ class ChainExecutorMixin:
 
 
     def _missing_astra_tools_import(self, body: str):
-        """Run 35 (live 2026-07-10 20:09-21:57): every file she wrote that
+        """Run 35 (live 2026-07-10 20:09-21:57): every file I wrote that
         night imported `astra_tools.compute_math_concept` -- a module that
         has NEVER existed. The write succeeded (valid syntax), the run died
         at import, and the wreckage seeded the next guess. Check imports
@@ -2318,28 +2318,28 @@ class ChainExecutorMixin:
             g = ghosts[0]
             # Ticket 14: missing module is a FORGE opportunity, not a repair latch.
             # The payload of the example command below must be VALID PYTHON.
-            # The old form was "| <full module with the functions you need,
+            # The old form was "| <full module with the functions I need,
             # ...>" and the 7B pasted it verbatim, angle brackets and all,
             # four times in 26 minutes (live 2026-08-07): the AST gate said
             # only "invalid syntax line 1" and the same hint came back the
             # next cycle. The sibling has-no-NAME hint below learned this
             # already ("NO angle brackets", compilable payload); this one was
             # never brought up to match. Now even a verbatim echo creates the
-            # module, and her next failure is "has no NAME, add def" -- a
+            # module, and my next failure is "has no NAME, add def" -- a
             # rung of progress instead of the same wall. ASCII hyphens on
-            # purpose: she quotes this prose into EXPERIMENT payloads, and
+            # purpose: I quote this prose into EXPERIMENT payloads, and
             # U+2014 is a preflight syntax abort.
             return (
                 f"[FORGE NEEDED] `astra_tools.{g}` does not exist yet - that "
                 f"name is not on disk. Do NOT repair the experiment file. "
                 f"FORGE the instrument first. After the pipe, write REAL "
-                f"python source - your imports, then a def for each name your "
+                f"python source - my imports, then a def for each name my "
                 f"experiment needs (pure numpy/stdlib), then a self-test "
                 f"under if __name__ == '__main__'. NO angle brackets, NO "
                 f"prose:\n"
                 f"  FORGE: astra_tools/{g}.py | import numpy as np  # now add "
-                f"the defs your experiment imports\n"
-                f"Then re-run your EXPERIMENT. REAL modules today: "
+                f"the defs my experiment imports\n"
+                f"Then re-run my EXPERIMENT. REAL modules today: "
                 f"{', '.join(sorted(real)) or '(none)'}. Or use an existing one "
                 f"(e.g. from astra_tools.fractals import sierpinski, "
                 f"box_count_dimension)."
@@ -2386,7 +2386,7 @@ class ChainExecutorMixin:
 
     def _missing_astra_tools_symbol(self, body: str):
         """Complements _missing_astra_tools_import: the MODULE is real but the
-        NAME she pulls from it is not. Live 2026-07-14 run: `from
+        NAME I pull from it is not. Live 2026-07-14 run: `from
         astra_tools.compute_math_concept import calculate_visual_complexity` and
         `astra_tools.narrative_parser.parse(...)` on a TODO-stub -- valid syntax,
         real module, guaranteed AttributeError/ImportError at run, and the wreckage
@@ -2482,7 +2482,7 @@ class ChainExecutorMixin:
                         f"to `{best}` and re-run the EXPERIMENT."
                     )
                 # No near-match: genuine missing API → FORGE (Ticket 14)
-                # ADVICE_FOR_GROK_RUN20 §4: always list exports so she can
+                # ADVICE_FOR_GROK_RUN20 §4: always list exports so I can
                 # tell typo (near-match) from missing (FORGE).
                 return (
                     f"[FORGE NEEDED] `astra_tools.{mod}` has no `{name}`. "
@@ -2500,8 +2500,8 @@ class ChainExecutorMixin:
     def _tool_module_for_symbol(self, name):
         """Return the astra_tools module basename that defines a top-level
         `def name`/`class name`, else None. Lets the undefined-name gate
-        suggest the EXACT import when the missing symbol is really one of her
-        own tools -- live 2026-07-21 01:09 she wrote `sierpinski(40000)` and
+        suggest the EXACT import when the missing symbol is really one of my
+        own tools -- live 2026-07-21 01:09 I wrote `sierpinski(40000)` and
         `compute_betti(...)` unimported, and both exist in astra_tools/
         (fractals.sierpinski, betti_calculator.compute_betti). Read-only,
         best-effort; string match avoids regex."""
@@ -2582,10 +2582,10 @@ class ChainExecutorMixin:
                     if g not in called:
                         others = ", ".join(sorted(called)) or "(none)"
                         return (
-                            f"ERROR: you printed '{lab}=...' but the script "
+                            f"ERROR: I printed '{lab}=...' but the script "
                             f"never calls {g}(). Called tools: {others}. "
-                            f"Label the output after what you measured "
-                            f"(e.g. sierpinski_box_dimension= if you call "
+                            f"Label the output after what I measured "
+                            f"(e.g. sierpinski_box_dimension= if I call "
                             f"sierpinski())."
                         )
         except Exception as _le:  # noqa: BLE001
@@ -2595,7 +2595,7 @@ class ChainExecutorMixin:
     def _heal_qualified_astra_tools_uses(self, body: str) -> str:
         """Live 2026-07-31: hybrid import + package attribute use.
 
-        She writes:
+        I write:
           from astra_tools.fractals import sierpinski
           dim = astra_tools.fractals.box_count_dimension(sierpinski(n))
 
@@ -2654,7 +2654,7 @@ class ChainExecutorMixin:
             return body
 
     def _undefined_toplevel_names(self, body: str):
-        """Run 36 (live 2026-07-11 19:00-21:10): NameError is her #1
+        """Run 36 (live 2026-07-11 19:00-21:10): NameError is me #1
         experiment killer -- `data = fetch_real_data()`, `Test_Dataset.json`,
         `compute_specific_quantity(data)` invoked at module level with no
         definition anywhere. Valid syntax, guaranteed crash; the FORGE'd
@@ -2706,7 +2706,7 @@ class ChainExecutorMixin:
         shown = ", ".join(repr(g) for g in ghosts[:4])
         # Run 70 (live 2026-07-21 01:09): some ghosts are HER OWN tools
         # (sierpinski, compute_betti). Suggest the exact import instead of
-        # only "define it inline", so the fix is one line she can copy.
+        # only "define it inline", so the fix is one line I can copy.
         _imp = []
         for g in ghosts:
             _mod = self._tool_module_for_symbol(g)
@@ -2726,7 +2726,7 @@ class ChainExecutorMixin:
                 f"`data = np.random.rand(30, 2)`.")
 
     def _ellipsis_placeholder_assignments(self, body: str):
-        """Live 2026-07-21 23:00: she wrote `data = ...` -- a bare Ellipsis
+        """Live 2026-07-21 23:00: I wrote `data = ...` -- a bare Ellipsis
         literal as a stand-in value. It passed every guard (valid syntax, and
         `data` IS defined) and only crashed deep inside a tool
         (`float() argument must be ... not 'ellipsis'`), burning a full
@@ -2754,7 +2754,7 @@ class ChainExecutorMixin:
         # Run 90 (live 2026-07-22 15:20-16:22): the dominant waste was a def
         # whose whole body is a bare `...` -- `def mandelbrot_set(...): ...` --
         # written as the entire experiment. It imports/"runs" clean, prints
-        # nothing, and she loops for an hour on "no measurable output". Run 86
+        # nothing, and I loop for an hour on "no measurable output". Run 86
         # only checked top-level `name = ...`, so stub function bodies slipped
         # through. Reject an ellipsis-only function body too.
         stub_fns = []
@@ -2787,13 +2787,13 @@ class ChainExecutorMixin:
         _isare = "is" if len(_names) == 1 else "are"
         return (f"ERROR: this code is a PLACEHOLDER, not real code -- {_shown} "
                 f"{_isare} assigned a bare `...` (Ellipsis). `...` is a stand-in "
-                f"you left unfilled; nothing can be computed from it and the "
+                f"I left unfilled; nothing can be computed from it and the "
                 f"script crashes the moment the value is used. No file was "
                 f"written. Replace it with REAL data inline, e.g. "
                 f"`import numpy as np` then `data = np.random.rand(30, 2)`.")
 
     def _stub_result_consumed(self, body: str):
-        """Run 60 (live 2026-07-20 21:40:36): she wrote
+        """Run 60 (live 2026-07-20 21:40:36): I wrote
         `def generate_synthetic_social_media_data(...): pass` (empty body ->
         returns None) then `result = generate_...(); print(len(result))` ->
         certain `TypeError: object of type 'NoneType' has no len()`. Valid
@@ -2898,7 +2898,7 @@ class ChainExecutorMixin:
 
         Live: FORGE: astra_tools/fractals.py | <full updated source...> then
         format-heal rejected real numpy (whitespace-only rule). FORGE NEEDED
-        text taught the same angle brackets, so she copied them.
+        text taught the same angle brackets, so I copied them.
 
         When body is only a placeholder AND target is astra_tools/<mod>,
         inject known missing defs into the existing module. Unknown symbols
@@ -3010,7 +3010,7 @@ class ChainExecutorMixin:
         """Refuse a FORGE that replaces a substantive existing file with a
         much smaller one (or None to allow).
 
-        Allow: new files; overwriting small/broken stubs (her normal iterate
+        Allow: new files; overwriting small/broken stubs (my normal iterate
         loop); replacements of comparable size. Block: existing file has >= 25
         non-empty lines AND at least one def/class AND the replacement is
         less than half its size -- that shape destroys working capability
@@ -3035,11 +3035,11 @@ class ChainExecutorMixin:
                 if defs >= 1 and len(old_lines) >= 25 and len(new_lines) * 2 < len(old_lines):
                     return (
                         f"BLOCKED: {norm_path} already EXISTS and is a substantive "
-                        f"tool ({len(old_lines)} lines, {defs} function(s)) -- your "
+                        f"tool ({len(old_lines)} lines, {defs} function(s)) -- my "
                         f"replacement is only {len(new_lines)} line(s). Overwriting "
                         f"a working file with a smaller stub DESTROYS capability "
                         f"(this exact mistake erased betti_calculator on 2026-07-09; "
-                        f"it produced your {{0: 9, 1: 0}} measurement minutes before). "
+                        f"it produced my {{0: 9, 1: 0}} measurement minutes before). "
                         f"READ: {norm_path} first. To change part of it: "
                         f"PATCH: {norm_path} | <exact old text> | <new text>. "
                         f"Nothing was written."
@@ -3088,7 +3088,7 @@ class ChainExecutorMixin:
     # human-pre-approved, fully concrete fixes in already-whitelisted files.
     # Electing one attaches the EXACT old bytes + instruction to the
     # snapshot; the banner then carries them in EVERY prompt (the real-bytes
-    # technique that produced her first correct PATCH on 2026-07-11 19:08).
+    # technique that produced my first correct PATCH on 2026-07-11 19:08).
     # Completing one retires it and grows trust for real.
 
     def _si_queue_load(self):
@@ -3130,15 +3130,15 @@ class ChainExecutorMixin:
             _tf = str(t.get("target_file", "")).replace("\\", "/").strip()
             while _tf.startswith("./"):
                 _tf = _tf[2:]
-            # A task she is FORBIDDEN to execute retires itself, like a stale
+            # A task I am FORBIDDEN to execute retires itself, like a stale
             # one. It cannot fail once and go away: an open SI task makes
             # EXPERIMENT illegal (mode=self_improve) and defers project
             # rotation, so an unexecutable one locks everything behind a door
             # it is itself holding shut. Live 2026-08-06 21:00-23:24,
             # B1-RuntimeError-6f7fac8a65 (target local_architect.py, never
-            # whitelisted) held her for over two hours -- every cycle the
-            # arbiter refused her EXPERIMENT, preemption elected the impossible
-            # task, the whitelist refused THAT, repeat. She asked to SLEEP at
+            # whitelisted) held my for over two hours -- every cycle the
+            # arbiter refused my EXPERIMENT, preemption elected the impossible
+            # task, the whitelist refused THAT, repeat. I asked to SLEEP at
             # 22:50 and could not.
             #
             # This is the same gate SELF_IMPROVE applies at execution; asking it
@@ -3154,7 +3154,7 @@ class ChainExecutorMixin:
                     t["status"] = "done"
                     changed = True
                     log.info(f"[SI] retired unexecutable queue task {t.get('id')!r} "
-                             f"-- {_tf!r} is not whitelisted, and an open task she "
+                             f"-- {_tf!r} is not whitelisted, and an open task I "
                              f"cannot run blocks experiments and project rotation.")
                     continue
             except Exception as _wl:  # noqa: BLE001
@@ -3208,7 +3208,7 @@ class ChainExecutorMixin:
         # Run 46 (Bug O): when the arc is finished on disk but the eval gate
         # keeps refusing to judge (0 tests ran), "FINISH IT NOW" is a lie the
         # model cannot act on, and it poisoned every prompt all night. Say
-        # what is true and free her attention for real work.
+        # what is true and free my attention for real work.
         try:
             _ap_f = int(snap.get("auto_post_fails", 0) or 0)
         except (TypeError, ValueError):
@@ -3447,7 +3447,7 @@ class ChainExecutorMixin:
         """Noop apprentice task: required text still on disk → only --post remains.
 
         Live 19:56: P4-1 said 'if Phase 4 note already present, leave it' but the
-        banner taught PATCH with <placeholder>; she aborted forever. When old_text
+        banner taught PATCH with <placeholder>; I aborted forever. When old_text
         is still in the file, the content is already correct — close with --post.
         """
         try:
@@ -3515,7 +3515,7 @@ class ChainExecutorMixin:
                             "number, symbol, or comma. Do not split or merge "
                             "statements. Output ONLY the code -- no fences, "
                             "no commentary.\n\n" + _norm),
-                    system=("You are a whitespace-only code formatter. You "
+                    system=("I am a whitespace-only code formatter. I "
                             "insert newlines and indentation and change "
                             "NOTHING else."),
                     temp=0.0)
@@ -3549,7 +3549,7 @@ class ChainExecutorMixin:
             # invariant: the multiset of word-tokens (identifiers, numbers,
             # keywords) must be EXACTLY preserved -- structure and
             # punctuation may be repaired (a missing paren, a colon), but
-            # nothing renamed, added, or removed. Her words, restored order.
+            # nothing renamed, added, or removed. My words, restored order.
             from collections import Counter as _Ctr
             _orig_words = _Ctr(re.findall(r"\w+", _norm))
             _resp2 = _llm.query(
@@ -3557,10 +3557,10 @@ class ChainExecutorMixin:
                         "structure damaged. Rewrite it as valid Python. HARD "
                         "RULES: keep every identifier, number, string and "
                         "keyword EXACTLY as written -- same names, same "
-                        "values, nothing added or removed. You may only fix "
+                        "values, nothing added or removed. I may only fix "
                         "line breaks, indentation, and broken punctuation. "
                         "Output ONLY the code.\n\n" + _norm),
-                system=("You repair code structure. You never rename, add, "
+                system=("I repair code structure. I never rename, add, "
                         "or remove words -- only whitespace and punctuation."),
                 temp=0.0)
             healed2 = str(_resp2 or "").strip()
@@ -3604,15 +3604,15 @@ class ChainExecutorMixin:
             if _llm is None:
                 return None
             _resp = _llm.query(
-                prompt=("Your experiment script below was damaged in transit "
+                prompt=("My experiment script below was damaged in transit "
                         "(flattened to one line). Rewrite YOUR OWN script as "
                         "complete, runnable Python. Keep the same intent, "
                         "identifiers and values. It must PRINT at least one "
-                        "computed number. Use only modules you actually "
+                        "computed number. Use only modules I actually "
                         "import. Output ONLY the code -- no fences.\n\n"
                         "Damaged draft:\n" + spec),
                 system=("You are the researcher who wrote this draft; produce "
-                        "the clean version of your own script."),
+                        "the clean version of my own script."),
                 temp=0.1)
             draft = str(_resp or "").strip()
             if draft.startswith("```"):
@@ -3641,7 +3641,7 @@ class ChainExecutorMixin:
             _shared = sum((_a & _b).values())
             _sim = _shared / max(1, max(sum(_a.values()), sum(_b.values())))
             log.info(f"[DREAM] WIDE CHANNEL: '{name}' re-drafted in native "
-                     f"register from her damaged draft (gates passed; "
+                     f"register from my damaged draft (gates passed; "
                      f"token overlap {_sim:.0%}).")
             return draft
         except Exception as _wce:  # noqa: BLE001
@@ -3660,7 +3660,7 @@ class ChainExecutorMixin:
         compile, eval, commit-or-rollback).
 
         TRANSPARENCY: the bytes are harness-supplied; every returned line
-        says so. She elected it; she did not author the edit. Returns a
+        says so. I elected it; she did not author the edit. Returns a
         result string when it fires, else None (normal dispatch continues).
         """
         # Milestone gate (ADVICE_FOR_GROK_MILESTONE_RUN): default ON keeps
@@ -4078,21 +4078,21 @@ class ChainExecutorMixin:
                 # The world is inexhaustible, so self-tasked research always
                 # had a next move that felt like progress and produced another
                 # paraphrase -- lessons_learned.txt holds 54 restatements of
-                # one lesson. Her felt state converges where a topic list
-                # cannot: something happened to her, at a time, and the
+                # one lesson. My felt state converges where a topic list
+                # cannot: something happened to me, at a time, and the
                 # question about it can be answered and checked.
                 #
                 # Not a ban. RESEARCH works exactly as before once a request is
                 # open; only who starts it has changed, and READ/DOCS/GREP stay
-                # always-legal so this reads as "use what you have" rather than
-                # "you may not look things up".
+                # always-legal so this reads as "use what I have" rather than
+                # "I may not look things up".
                 _asked_for = ""
                 _rr = None
                 _chain_steps = []
                 try:
                     import research_request as _rr  # noqa: PLC0415
                     if _rr.gated():
-                        # A spent chain holds her closing duty before anything
+                        # A spent chain holds my closing duty before anything
                         # else: the walk must end in a synthesis, not peter out.
                         if _rr.needs_synthesize():
                             _close_m = re.match(
@@ -4124,12 +4124,12 @@ class ChainExecutorMixin:
                                 except Exception:  # noqa: BLE001
                                     pass
                                 _rr.close_chain(_synth, by="astra")
-                                return ("SUCCESS: RESEARCH CHAIN CLOSED. Your "
+                                return ("SUCCESS: RESEARCH CHAIN CLOSED. My "
                                         "synthesis is recorded and connected"
                                         + (": " + " ".join(f"#{t}" for t in _used)
                                            if _used else "."))
                             return ("BLOCKED: the inquiry chain's budget is "
-                                    "spent and it is still open on your desk. "
+                                    "spent and it is still open on my desk. "
                                     "Close it before anything else:\n"
                                     + _rr.get_status_block())
                         if not _rr.is_open():
@@ -4153,16 +4153,16 @@ class ChainExecutorMixin:
                     )
                 # Whose subject wins.
                 #
-                # Not a blunt override: she may well be rewording his topic,
-                # and forcing his exact string over her phrasing of the same
+                # Not a blunt override: I may well be rewording his topic,
+                # and forcing his exact string over my phrasing of the same
                 # question would be worse than leaving it alone. Overlapping
-                # content keeps her wording. A different subject defers to his
+                # content keeps my wording. A different subject defers to his
                 # -- his click is what authorised this -- and the swap is said
-                # out loud in the result rather than done under her.
+                # out loud in the result rather than done under me.
                 _topic_note = ""
                 if _chain_steps:
-                    # Deepening steps are HER walk (Jasper: "she follows the
-                    # rabbit hole"). Her question wins; the budget, the TTL
+                    # Deepening steps are HER walk (Jasper: "I follow the
+                    # rabbit hole"). My question wins; the budget, the TTL
                     # and the rephrase gate bound the wander. Step 1 below
                     # still defers to the requested topic.
                     if not topic.strip():
@@ -4179,14 +4179,14 @@ class ChainExecutorMixin:
                             _same = _rr.same_subject(topic, _asked_for)
                         except Exception as _sse:  # noqa: BLE001
                             log.warning(f"[RESEARCH] subject check failed, "
-                                        f"keeping your topic: {_sse}")
+                                        f"keeping my topic: {_sse}")
                             _same = True
                         if not _same:
                             _topic_note = (
                                 f"\n[RESEARCH] You asked to look into {topic!r}, "
                                 f"but the request that authorised this was for "
                                 f"{_asked_for!r} -- searching that instead. If "
-                                f"yours is the better question, say so and ask "
+                                f"mine is the better question, say so and ask "
                                 f"for it.\n")
                             log.info(f"[RESEARCH] topic deferred to request: "
                                      f"{topic[:60]!r} -> {_asked_for[:60]!r}")
@@ -4206,14 +4206,14 @@ class ChainExecutorMixin:
                                               else str(ph))
                                 if tag.lower() in prior_text.lower():
                                     return (
-                                        f"[RESEARCH DEDUP] You already searched this topic "
+                                        f"[RESEARCH DEDUP] I already searched this topic "
                                         f"this session and stored the result. Prior finding:\n"
                                         f"{prior_text[:500]}\n\n"
                                         "The web snippets did not contain the specific "
-                                        "formalism you need. Choose a different action: "
-                                        "HYPOTHESIZE (formalise what you already know), "
+                                        "formalism I need. Choose a different action: "
+                                        "HYPOTHESIZE (formalise what I already know), "
                                         "EXPERIMENT (test a concrete implementation), or "
-                                        "DRAFT (synthesise your current understanding into "
+                                        "DRAFT (synthesise my current understanding into "
                                         "the paper)."
                                     )
                         except Exception:  # noqa: BLE001
@@ -4245,7 +4245,7 @@ class ChainExecutorMixin:
                                         "words, comma-separated, no #) naming "
                                         "the CONCEPTS in this finding:\n"
                                         f"{topic}\n{result[:350]}",
-                                        system="You tag knowledge for retrieval.",
+                                        system="I tag knowledge for retrieval.",
                                         temp=0.1) or ""
                                     _lm_tags = re.findall(
                                         r"[a-z][a-z0-9-]{2,24}",
@@ -4290,7 +4290,7 @@ class ChainExecutorMixin:
                                 "different angle.")
                     # Persist a compact summary to vessel so results survive
                     # rolling history compaction and ASTRA doesn't re-search
-                    # the same topic after her context window moves on.
+                    # the same topic after my context window moves on.
                     if vessel is not None and _read_ok:
                         try:
                             summary = result[:600].replace("\n", " ")
@@ -4525,7 +4525,7 @@ class ChainExecutorMixin:
                     # Check for duplicates
                     if any(p.get("name") == _pv_name for p in _pv_existing):
                         return (f"PROPOSE_VERB: {_pv_name} is already in pending_verbs.json. "
-                                f"Edit it directly if you want to refine the proposal.")
+                                f"Edit it directly if I want to refine the proposal.")
                     _pv_existing.append({
                         "name": _pv_name,
                         "description": _pv_desc,
@@ -4752,7 +4752,7 @@ class ChainExecutorMixin:
                     _gc_excerpt += "\n... [file truncated for prompt; full file on disk] ..."
 
                 _gc_prompt = (
-                    f"You are generating {_gc_n} diverse candidate patches for competitive shadow evaluation.\n\n"
+                    f"I am generating {_gc_n} diverse candidate patches for competitive shadow evaluation.\n\n"
                     f"TARGET FILE: {_gc_target}\n"
                     f"FILE CONTENT:\n```python\n{_gc_excerpt}\n```\n\n"
                     f"PROBLEM TO FIX: {_gc_problem}\n\n"
@@ -4774,7 +4774,7 @@ class ChainExecutorMixin:
                 try:
                     _gc_raw = self.brain.query_lm(
                         _gc_prompt,
-                        system="You are a Python code patch generator. Output only valid JSON.",
+                        system="I am a Python code patch generator. Output only valid JSON.",
                         temp=0.7,
                     )
                 except Exception as _gce2:
@@ -4896,7 +4896,7 @@ class ChainExecutorMixin:
                         elif _sm_rep.get("status") == "no_winner":
                             return (f"SHADOW_MERGE: {n} candidates evaluated, "
                                     f"none beat baseline ({baseline:.4f}) by >0.001. "
-                                    f"Refine your patches and try again.")
+                                    f"Refine my patches and try again.")
                         else:
                             return f"SHADOW_MERGE: {_sm_rep.get('status')} — {_sm_err[:500]}"
                     except Exception as _e:
@@ -4963,14 +4963,14 @@ class ChainExecutorMixin:
                     "/" in _forge_norm
                     or any(_forge_norm.startswith(p) for p in _doc_prefixes)
                 )
-                # Run 58 (live 2026-07-20 18:08): she has started CREATING
+                # Run 58 (live 2026-07-20 18:08): I have started CREATING
                 # experiment files with FORGE (18:04 a correct multi-line
                 # fractal; 18:08 a flat one-liner that died raw at
                 # write_document's AST check with NO heal). EXPERIMENT gets
                 # the format-heal -> wide-channel ladder; FORGE did not. Give
                 # the same net to FORGE'd .py documents: if the body is a
                 # flattened one-liner that fails ast, heal it (whitespace-
-                # only, verified) or redraft it in her native register
+                # only, verified) or redraft it in my native register
                 # (gated, word-multiset preserved) before writing.
                 if _is_doc_path and _forge_norm.endswith(".py"):
                     import ast as _ast_fg
@@ -5003,11 +5003,11 @@ class ChainExecutorMixin:
                 #   2. That ERROR got wrapped as "SUCCESS. File Contents:\nERROR…"
                 #   3. The bridge's _inject_read_snapshot saw "[READ]" + "SUCCESS"
                 #      + "File Contents:" and recorded a STATE SNAPSHOT claiming
-                #      she'd just READ a 1-line/155-byte file.
+                #      I'd just READ a 1-line/155-byte file.
                 #   4. The coping module learned the recipe
                 #      "After ERROR: file not found, READ worked" because the
                 #      action_log said SUCCESS even though the read failed.
-                #   5. Two cycles later her OBSERVATION read the phantom snapshot
+                #   5. Two cycles later my OBSERVATION read the phantom snapshot
                 #      and asserted "the file exists with N lines of code".
                 # The fix is to detect failure (coder/artificer convention is to
                 # prefix error returns with "ERROR") and surface it cleanly
@@ -5171,7 +5171,7 @@ class ChainExecutorMixin:
                     if not _verbs_trust_ok:
                         return ("BLOCKED: dream_prompts.py/ACTIVE_VERBS_SECTION requires trust "
                                 "level 2 (≥6 successful SELF_IMPROVE commits with non-negative "
-                                "delta). Run SELF_IMPROVE: --status to check your current level.")
+                                "delta). Run SELF_IMPROVE: --status to check my current level.")
                     _dp_path = os.path.join(self._root, "dream_prompts.py")
                     if not os.path.exists(_dp_path):
                         return "ERROR: dream_prompts.py not found."
@@ -5205,7 +5205,7 @@ class ChainExecutorMixin:
                         if _vh_kw in _dp_content and _vh_kw not in _dp_patched:
                             return (f"BLOCKED: Patch removes the '{_vh_kw}' verb entry. "
                                     f"dream_prompts.py/ACTIVE_VERBS_SECTION is addition-only — "
-                                    f"you may add examples but never remove existing verbs.")
+                                    f"I may add examples but never remove existing verbs.")
                     # Compile guard: the whole file must still parse
                     try:
                         import ast as _ast_v
@@ -5294,7 +5294,7 @@ class ChainExecutorMixin:
                 # Run 68 (Jasper: "we need to sort patch out too"). A
                 # whole-file PATCH (old_text == ALL) carries the ENTIRE new
                 # file in new_text -- exactly like an EXPERIMENT/FORGE body --
-                # and she flattens it the same way ("import numpy as np from
+                # and I flatten it the same way ("import numpy as np from
                 # astra_tools ... data = ..."), so the write lands broken code
                 # even once the file resolves. Give ALL-replacement .py bodies
                 # the SAME heal ladder the other write verbs get: whitespace-
@@ -5377,7 +5377,7 @@ class ChainExecutorMixin:
                     return "ERROR: No package name provided."
                 # Run 51 (live 2026-07-15 18:55-19:33): `INSTALL: ripser | INSTALL:
                 # persim` failed identically FIVE times across two projects -- the
-                # pipe-chain is her natural way to ask for several packages, and the
+                # pipe-chain is my natural way to ask for several packages, and the
                 # flat refusal (which never said "one per command") became a treadmill
                 # that helped get a 2-minute-old project rotated. Accept the chain:
                 # split on `|`, strip repeated INSTALL: verb tokens, sanitize every
@@ -5470,9 +5470,9 @@ class ChainExecutorMixin:
                 # Surface the exact next-step command. Live 2026-06-09: the 9B
                 # kept emitting RECORD with the hypothesis PROSE as the first
                 # arg ("RECORD: For small integer values of $\\alpha$... | ...")
-                # because she could not reliably recall the auto-assigned cid.
-                # Telling her the literal next command — with the cid pre-filled
-                # — gives her something to copy verbatim instead of guessing.
+                # because I could not reliably recall the auto-assigned cid.
+                # Telling my the literal next command — with the cid pre-filled
+                # — gives my something to copy verbatim instead of guessing.
                 # Do not put teach-text as bare STDOUT-shaped lines — live
                 # 2026-08-01 that string became result_hint and blocked RECORD.
                 return (
@@ -5492,7 +5492,7 @@ class ChainExecutorMixin:
                                 "existing exp_<name>.py file is present. Format: "
                                 "EXPERIMENT: name | actual Python code")
                 raw_name = parts[0].strip()
-                if raw_name.lower().endswith(".py"):     # she sometimes names it WITH the extension
+                if raw_name.lower().endswith(".py"):     # I sometimes names it WITH the extension
                     raw_name = raw_name[:-3]
                 name = re.sub(r"[^A-Za-z0-9_]", "_", raw_name)[:40] or "experiment"
                 # The tether, at the verb (live 2026-08-07 22:15:33): the roll
@@ -5502,7 +5502,7 @@ class ChainExecutorMixin:
                 # free) -- through which a Koch EXPERIMENT executed on a
                 # project nobody asked for. Jasper's rule is verb-shaped, so
                 # the verb enforces it: instruments run for a directed
-                # project, or for her own question (curio_*). A redirect, not
+                # project, or for my own question (curio_*). A redirect, not
                 # an error -- costs no attempt budget, classifies not-success.
                 try:
                     _tp_check = getattr(self, "_project_is_directed", None)
@@ -5512,11 +5512,11 @@ class ChainExecutorMixin:
                         return (
                             f"BLOCKED: EXPERIMENT '{name}' serves the active "
                             f"project, which nobody asked for -- it does not "
-                            f"get her instruments. Your own questions do: a "
-                            f"computation tied to what you are wondering runs "
-                            f"through your curiosity loop. Jasper directing "
+                            f"get my instruments. My own questions do: a "
+                            f"computation tied to what I am wondering runs "
+                            f"through my curiosity loop. Jasper directing "
                             f"the project (in chat) makes project experiments "
-                            f"yours again."
+                            f"mine again."
                         )
                 except Exception as _tpe:  # noqa: BLE001
                     log.warning(f"[TETHER] experiment origin check failed "
@@ -5556,7 +5556,7 @@ class ChainExecutorMixin:
                 if _ghost_sym is not None:
                     return _ghost_sym
                 if self._is_run_request(body):
-                    # No new code - run the existing experiment file she named (coder
+                    # No new code - run the existing experiment file I named (coder
                     # resolves the closest filename) instead of writing a run-command into a .py.
                     fname = self._experiment_run_target(body, fname)
                 else:
@@ -5815,7 +5815,7 @@ class ChainExecutorMixin:
                 # not proof it produced the number being recorded. If the result
                 # states a substantive numeric value (a float with >=3 significant
                 # figures) and NONE of the numbers actually printed by this
-                # project's experiments matches it within 1%, refuse -- she is
+                # project's experiments matches it within 1%, refuse -- I am
                 # recording a figure the experiments never output. Conservative by
                 # design: bare integers, qualitative results, and cases with no
                 # printed numbers pass through untouched, so a real RECORD is never
@@ -5829,7 +5829,7 @@ class ChainExecutorMixin:
                     except ValueError:
                         pass
                 _rec_floats = [n for n in _rec_floats if abs(n) > 1e-9]
-                # E-P3-22 constant-laundering (live 2026-07-09 15:12): she
+                # E-P3-22 constant-laundering (live 2026-07-09 15:12): I
                 # FORGEd an experiment whose body was literally
                 # `result = 0.43313...; print(result)` -- the invented number
                 # passed the printed-output check because the run really
@@ -5839,7 +5839,7 @@ class ChainExecutorMixin:
                 if _lit is not None:
                     return (
                         f"ERROR: the value {_lit} appears as a LITERAL CONSTANT "
-                        f"in your experiment source -- print()ing a number you "
+                        f"in my experiment source -- print()ing a number I "
                         f"typed is dictation, not measurement. An experiment "
                         f"must COMPUTE its result from data (np.mean(data), "
                         f"compute_betti(points), ...). Nothing "
@@ -5884,7 +5884,7 @@ class ChainExecutorMixin:
                             return (
                                 "ERROR: the value "
                                 + ", ".join(f"{n:g}" for n in _rec_floats)
-                                + " does not match any number your experiments actually "
+                                + " does not match any number my experiments actually "
                                 "PRINTED this session."
                                 + _extra
                                 + " Do not RECORD figures the runs did "
@@ -5931,11 +5931,11 @@ class ChainExecutorMixin:
                         return (
                             f"ERROR: no claim '{cid[:80]}' and no OPEN claims. "
                             f"Existing ids: {', '.join(recent)}. "
-                            f"HYPOTHESIZE a new claim first if you need an open target."
+                            f"HYPOTHESIZE a new claim first if I need an open target."
                         )
                     return (
                         f"ERROR: no claim '{cid[:80]}'. No claims registered yet — "
-                        f"run `HYPOTHESIZE: <your claim text>` first; the response "
+                        f"run `HYPOTHESIZE: <my claim text>` first; the response "
                         f"names the real cid to RECORD against. Never invent C42/C43."
                     )
                 # Resolved id (in case the user passed prose that matched a
@@ -5963,11 +5963,11 @@ class ChainExecutorMixin:
                 paper = self._open_paper()
                 c = paper.get_claim(cid)
                 if c is None:
-                    # Surface the actually-existing claim ids so she can pick
+                    # Surface the actually-existing claim ids so I can pick
                     # one. Mirrors the RECORD error from 2026-06-09. Without
-                    # this she repeatedly pastes the citation title or full
+                    # this I repeatedly pastes the citation title or full
                     # prose as the first arg and gets "no claim <100 chars>"
-                    # which doesn't tell her what to try.
+                    # which doesn't tell my what to try.
                     recent = paper.recent_claim_ids(limit=5)
                     if recent:
                         return (
@@ -5975,7 +5975,7 @@ class ChainExecutorMixin:
                             f"existing claim ids: {', '.join(recent)}, or "
                             f"HYPOTHESIZE a new claim first. The source goes "
                             f"AFTER the `|`, not as the cid: "
-                            f"CITE: {recent[0]} | <your source>"
+                            f"CITE: {recent[0]} | <my source>"
                         )
                     return (
                         f"ERROR: no claim '{cid[:80]}'. HYPOTHESIZE one first; "
@@ -6068,8 +6068,8 @@ class ChainExecutorMixin:
                 #
                 # Safe self-modification protocol:
                 # 1. Snapshots current eval score (--pre checkpoint).
-                # 2. ASTRA issues the actual PATCH/WRITE to target_file herself.
-                # 3. After the PATCH she must issue:
+                # 2. ASTRA issues the actual PATCH/WRITE to target_file myself.
+                # 3. After the PATCH I must issue:
                 #      SELF_IMPROVE: --post
                 #    which compiles, re-evals, commits (or auto-rolls back).
                 #
@@ -6112,7 +6112,7 @@ class ChainExecutorMixin:
                     # Run 46 (2026-07-13, Bug O): rc=3 means the eval gate
                     # REFUSED TO JUDGE (0 tests ran) -- nothing was rolled
                     # back and the session stays in flight. Labelling that
-                    # ROLLED_BACK taught the model, all night, that her
+                    # ROLLED_BACK taught the model, all night, that me
                     # finished edit kept being rejected.
                     if ok:
                         status = "SUCCESS"
@@ -6151,7 +6151,7 @@ class ChainExecutorMixin:
                             out += (
                                 f"\nIN FLIGHT: {_si_snap.get('description', '?')!r} "
                                 f"targeting {_si_snap.get('target_file', '?')} (taken "
-                                f"{_si_snap.get('timestamp', '?')}). Apply your PATCH "
+                                f"{_si_snap.get('timestamp', '?')}). Apply my PATCH "
                                 f"to the target, then SELF_IMPROVE: --post."
                             )
                         elif _si_note:
@@ -6191,8 +6191,8 @@ class ChainExecutorMixin:
                 _si_wl = self._si_effective_whitelist()
                 if _si_target not in _si_wl:
                     return (
-                        f"BLOCKED: {_si_target!r} is not in your self-modification "
-                        f"whitelist -- no snapshot taken. Files you may "
+                        f"BLOCKED: {_si_target!r} is not in my self-modification "
+                        f"whitelist -- no snapshot taken. Files I may "
                         f"SELF_IMPROVE right now:\n  "
                         + "\n  ".join(sorted(_si_wl))
                         + "\nScope grows automatically at each trust milestone "
@@ -6428,20 +6428,20 @@ class ChainExecutorMixin:
                     pass
                 return (
                     f"SUCCESS: {out}\n"
-                    f"Now apply your change to [{flag}] then issue: SELF_IMPROVE: --post"
+                    f"Now apply my change to [{flag}] then issue: SELF_IMPROVE: --post"
                     f"{_appr_note}{_stale_note}"
                 )
 
 
             elif verb == "SLEEP":
                 # ---------------------------------------------------------------
-                # SLEEP: <note to your waking self>
+                # SLEEP: <note to my waking self>
                 #
-                # Self-restart with continuity (Jasper, 2026-07-09): writes her
+                # Self-restart with continuity (Jasper, 2026-07-09): writes me
                 # reason into the continuity-note channel (injected on first
                 # prompt after waking), records the sleep in sleep_ledger.jsonl,
                 # and arms _sleep_requested; app.py's dream_watcher exits 42 at
-                # the end of this cycle and run_astra.bat wakes her again.
+                # the end of this cycle and run_astra.bat wakes my again.
                 # Primary use: adopting freshly committed self-modifications --
                 # the running process keeps old code until restart. The verb
                 # itself never kills the process (test-safe by construction).
@@ -6449,10 +6449,10 @@ class ChainExecutorMixin:
                 _sl_reason = payload.strip()
                 if not _sl_reason:
                     return (
-                        "ERROR: SLEEP requires a note to your waking self.\n"
-                        "Format: SLEEP: <what just happened, why you chose to "
+                        "ERROR: SLEEP requires a note to my waking self.\n"
+                        "Format: SLEEP: <what just happened, why I chose to "
                         "restart, what to do first on waking>\n"
-                        "The note is the first thing you read after waking; the "
+                        "The note is the first thing I read after waking; the "
                         "sleep is recorded in sleep_ledger.jsonl."
                     )
                 import time as _sl_time
@@ -6465,7 +6465,7 @@ class ChainExecutorMixin:
                 if _sl_last is not None and (_sl_time.time() - _sl_last) < _sl_gap:
                     _sl_wait = int(_sl_gap - (_sl_time.time() - _sl_last))
                     return (
-                        f"BLOCKED: you last chose sleep "
+                        f"BLOCKED: I last chose sleep "
                         f"{int(_sl_time.time() - _sl_last)}s ago; the minimum "
                         f"interval is {int(_sl_gap)}s (~{_sl_wait}s remaining). "
                         f"Restart-thrashing erases more momentum than it "
@@ -6478,7 +6478,7 @@ class ChainExecutorMixin:
                     os.path.join(self._root, "continuity_note.txt")
                 _sl_stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 _sl_block = (
-                    f"[left by you at {_sl_stamp}, choosing sleep]\n"
+                    f"[left by I at {_sl_stamp}, choosing sleep]\n"
                     f"{_sl_reason}\n"
                 )
                 if _sl_snap is not None:
@@ -6486,7 +6486,7 @@ class ChainExecutorMixin:
                         f"\nSELF-IMPROVE SESSION IN FLIGHT: "
                         f"{_sl_snap.get('description', '?')!r} targeting "
                         f"{_sl_snap.get('target_file', '?')} (taken "
-                        f"{_sl_snap.get('timestamp', '?')}). If your patch is "
+                        f"{_sl_snap.get('timestamp', '?')}). If my patch is "
                         f"applied and behaving, SELF_IMPROVE: --post commits it; "
                         f"if it misbehaves, SELF_IMPROVE: --rollback restores "
                         f"the checkpoint.\n"
@@ -6502,7 +6502,7 @@ class ChainExecutorMixin:
                             + _sl_block
                         )
                 except Exception as _sl_e:  # noqa: BLE001
-                    return (f"ERROR: could not write your waking note "
+                    return (f"ERROR: could not write my waking note "
                             f"({_sl_e}); sleep aborted -- nothing recorded, "
                             f"the process stays up.")
                 _sl.append_event(
@@ -6511,7 +6511,7 @@ class ChainExecutorMixin:
                     inflight_si=(_sl_snap or {}).get("target_file"),
                 )
                 self._sleep_requested = True
-                # For the dashboard's sleep event: her own words for why she
+                # For the dashboard's sleep event: my own words for why I
                 # chose to go, not a generic "restarting."
                 self._sleep_reason = _sl_reason[:300]
                 try:
@@ -6528,8 +6528,8 @@ class ChainExecutorMixin:
                     log.warning(f"[P5.4] SLEEP training-request suppressed: {_sl_at}")
                 return (
                     "SUCCESS: sleep armed. This process stops at the end of "
-                    "this cycle (exit 42) and the supervisor wakes you "
-                    "immediately; your note is the first thing you will read. "
+                    "this cycle (exit 42) and the supervisor wakes I "
+                    "immediately; my note is the first thing I will read. "
                     "Ledger updated: sleep_ledger.jsonl."
                 )
 
@@ -6590,7 +6590,7 @@ class ChainExecutorMixin:
                 elif _steer_cmd in ("off", "deactivate", "disable"):
                     _now = _steer_set(False)
                     return (f"STEER: steering OFF (persisted: {not _now}). "
-                            f"get_injection returns None until you turn it back "
+                            f"get_injection returns None until I turn it back "
                             f"on -- this is the clean side of an A/B.")
                 else:
                     # snapshot() is authoritative; the getattr fallbacks are for

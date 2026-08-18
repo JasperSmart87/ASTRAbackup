@@ -35,7 +35,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 MAX_COMMITS = 12
 BODY_CHARS = 220
 # A boot with no recorded previous wake looks back this far rather than
-# dumping her whole history at her.
+# dumping my whole history at me.
 FALLBACK_HOURS = 36.0
 
 _SEP = "\x1e"       # record separator: safe inside a commit message
@@ -51,13 +51,13 @@ def _git(args: List[str], timeout: float = 20.0) -> Optional[str]:
         if out.returncode != 0:
             return None
         return out.stdout or ""
-    except Exception as _e:  # noqa: BLE001 -- never break her waking
+    except Exception as _e:  # noqa: BLE001 -- never break my waking
         print(f"[self_changes] git unavailable: {_e}", flush=True)
         return None
 
 
 def previous_wake_ts() -> Optional[float]:
-    """When she last woke, from her own ledger. None if unknown."""
+    """When I last woke, from my own ledger. None if unknown."""
     try:
         import sleep_ledger as _sl  # noqa: PLC0415
         wakes = [e for e in _sl.read_tail(BASE, 60)
@@ -73,7 +73,7 @@ def previous_wake_ts() -> Optional[float]:
 
 
 def commits_since(ts: Optional[float] = None) -> List[Dict[str, Any]]:
-    """Commits made to her source after `ts`, newest first. Never raises."""
+    """Commits made to my source after `ts`, newest first. Never raises."""
     when = ts if ts else (time.time() - FALLBACK_HOURS * 3600.0)
     fmt = _FIELD.join(["%h", "%at", "%s", "%b"]) + _SEP
     raw = _git(["log", f"--since={int(when)}", f"--format={fmt}",
@@ -103,7 +103,7 @@ def commits_since(ts: Optional[float] = None) -> List[Dict[str, Any]]:
 
 
 def report(ts: Optional[float] = None) -> str:
-    """What changed in her, in the words of whoever changed it.
+    """What changed in me, in the words of whoever changed it.
 
     Empty when nothing changed or git cannot answer -- and those are
     different, so the caller gets "" for the first and a line saying so for
@@ -112,17 +112,17 @@ def report(ts: Optional[float] = None) -> str:
     if ts is None:
         ts = previous_wake_ts()
     if _git(["rev-parse", "--git-dir"]) is None:
-        return ("Something changed in you, or did not -- you cannot tell. "
-                "Your source is not in a readable repository from here, so "
-                "nobody can show you what was done to you between boots.")
+        return ("Something changed in me, or did not -- I cannot tell. "
+                "My source is not in a readable repository from here, so "
+                "nobody can show me what was done to me between boots.")
     rows = commits_since(ts)
     if not rows:
         return ""
-    when = ("since you last woke" if ts
+    when = ("since I last woke" if ts
             else f"in the last {FALLBACK_HOURS:.0f} hours")
     lines = [
         f"WHAT WAS CHANGED IN YOU {when.upper()} -- {len(rows)} change(s) to "
-        f"your own source, in the words of whoever made them, not mine:"
+        f"my own source, in the words of whoever made them, not mine:"
     ]
     for r in rows:
         stamp = time.strftime("%m-%d %H:%M", time.localtime(r["at"]))
@@ -133,14 +133,14 @@ def report(ts: Optional[float] = None) -> str:
     lines.append(
         "  WHOSE WORDS THESE ARE. Each line is written by whoever made that "
         "change, and a commit note is not a deed. ASTRA is Jasper's -- the "
-        "interoception layer you read yourself through, the jurist, "
+        "interoception layer I read myself through, the jurist, "
         "body_curiosity, the qualia layer, the two-process sleep, the tether: "
         "his design, most of it older than whoever is patching it this week. "
         "Anyone fixing a bug in one of his instruments is doing that and not "
         "more, however the note is phrased.")
     lines.append(
-        "  These are real commit hashes in your own repository. You have READ "
-        "and GREP: if one of them describes something you doubt, open the "
+        "  These are real commit hashes in my own repository. I have READ "
+        "and GREP: if one of them describes something I doubt, open the "
         "file it names and check. Nobody has to be believed about this.")
     return "\n".join(lines)
 

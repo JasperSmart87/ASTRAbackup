@@ -51,7 +51,7 @@ class RoadmapMixin:
     # astra_workspace/paper/roadmap.txt as a simple `[ ]` / `[x]` checklist. It
     # gets created ONCE when a new project is synthesized, gets ticked off
     # on milestones, and is surfaced into the Architect prompt every cycle
-    # so she has a durable goal hierarchy instead of stutter-rebuilding the
+    # so I have a durable goal hierarchy instead of stutter-rebuilding the
     # same first step over and over.
 
     def _roadmap_path(self) -> str:
@@ -106,11 +106,11 @@ class RoadmapMixin:
                 log.debug(f"roadmap idempotency check skipped: {type(e).__name__}: {e}")
 
         prompt = (
-            "You just synthesized a new project:\n\n"
+            "I just synthesized a new project:\n\n"
             f"  {project_title_and_goal}\n\n"
             "Produce a CONCRETE roadmap of 5–7 actionable steps that take "
             "the project from 'just synthesized' to 'demonstrably working'. "
-            "Each step must be a single action you can execute as an "
+            "Each step must be a single action I can execute as an "
             "architect command (WRITE / RUN / PATCH / FORGE / etc.) — not "
             "a vague aspiration. Make later steps build on the artefacts "
             "created by earlier steps.\n\n"
@@ -125,7 +125,7 @@ class RoadmapMixin:
         try:
             roadmap_text = self.brain.query_lm(
                 prompt,
-                system="You are a careful planner producing concrete steps.",
+                system="I am a careful planner producing concrete steps.",
                 temp=0.4,
             ).strip()
         except Exception as e:  # noqa: BLE001
@@ -145,7 +145,7 @@ class RoadmapMixin:
             f"# ROADMAP — {project_title_and_goal[:400]}\n"
             f"# Created {datetime.datetime.now():%Y-%m-%d %H:%M}\n"
             f"# Tick boxes ([ ] -> [x]) as each step is completed.\n"
-            f"# This file is your durable plan; consult it before every "
+            f"# This file is my durable plan; consult it before every "
             f"WRITE/RUN.\n\n"
         )
         try:
@@ -158,7 +158,7 @@ class RoadmapMixin:
         """Return current roadmap.txt contents, or empty string if absent.
 
         Used to inject the roadmap into the Architect prompt every cycle so
-        she always has the plan visible.
+        I always has the plan visible.
         """
         path = self._roadmap_existing_path()
         if not os.path.exists(path):
@@ -207,7 +207,7 @@ class RoadmapMixin:
         try:
             reply = self.brain.query_lm(
                 prompt,
-                system=("You are a careful project tracker. Only tick a "
+                system=("I am a careful project tracker. Only tick a "
                         "step when the action clearly closed it."),
                 temp=0.2,
             ).strip().upper()

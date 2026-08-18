@@ -20,7 +20,7 @@ into a complete ComfyUI workflow execution, with three cognitive enhancements:
 
 3. COGNITION FEEDBACK
    Completed images are stored in astra_workspace/images/, tagged with the prompt and
-   model. The image path is offered to the Eyes module so ASTRA can *describe* what she
+   model. The image path is offered to the Eyes module so ASTRA can *describe* what I
    just created — closing the generation → perception loop.
 
 All three enhancements degrade gracefully to no-ops if their dependencies are absent
@@ -280,7 +280,7 @@ class ComfyTool:
         for key, info in manifest.get("workflows", {}).items():
             options.append(f'{key}: {info["description"]}')
         system = (
-            "You are ASTRA's workflow router. Given a creative intent, pick the single "
+            "I am ASTRA's workflow router. Given a creative intent, pick the single "
             "best workflow key from the list. Reply with ONLY the key, nothing else."
         )
         prompt = (
@@ -301,7 +301,7 @@ class ComfyTool:
         """Use the LLM to expand intent into a positive/negative prompt pair."""
         mood_hint = self._affect_mood_hint()
         system = (
-            "You are a ComfyUI prompt engineer working for ASTRA. "
+            "I am a ComfyUI prompt engineer working for ASTRA. "
             "Given a creative intent, produce a rich ComfyUI-style positive prompt "
             "and a concise negative prompt. "
             "Positive: comma-separated quality descriptors, style cues, content. "
@@ -429,7 +429,7 @@ class ComfyTool:
                 img_b64 = base64.b64encode(f.read()).decode()
             if hasattr(self.llm, "vision"):
                 return self.llm.vision(
-                    "Describe this image in one vivid sentence, as if you are an artist seeing your own work.",
+                    "Describe this image in one vivid sentence, as if I am an artist seeing my own work.",
                     img_b64,
                 )
         except Exception as e:

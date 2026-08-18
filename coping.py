@@ -7,20 +7,20 @@ What this adds that lessons/bandit/concepts didn't
 * The efficacy bandit  maps (situation, arm) → preference Beta posteriors.
 * The Loom             distills clusters of episodes into abstract concepts.
 * COPING STRATEGIES    are something different: concrete, pattern-matched
-  recipes of the form "when you see THIS specific failure shape, try THIS
+  recipes of the form "when I see THIS specific failure shape, try THIS
   concrete action." They are the kind of knowledge a human builds up after
   a few hundred hours of practice — "RUN timeout? Probably an infinite loop;
-  LINT first." They live as readable text Astra sees in her prompt, with
-  success/fail counts so she can trust the strategies that have actually
-  worked for her.
+  LINT first." They live as readable text Astra sees in my prompt, with
+  success/fail counts so I can trust the strategies that have actually
+  worked for me.
 
 Seeded core strategies cover the traps you've watched her fall into:
   1. RUN timeout
   2. WRITE rejected by AST
-  3. Repeated-READ loop on a file she just read
+  3. Repeated-READ loop on a file I just read
   4. RUN returned rc=0 with no STDOUT
   5. Step number not advancing across many cycles
-  6. CRITICAL OVERRIDE violation (she emitted the banned verb anyway)
+  6. CRITICAL OVERRIDE violation (I emitted the banned verb anyway)
   7. PYTHONing a FORGEd tool by full path instead of basename
 
 New strategies get learned automatically when a SUCCESS follows two or more
@@ -68,8 +68,8 @@ class CopingStrategy:
 
     `context_at_birth` is the environment snapshot captured at the moment this
     strategy was first born — what Astra's mood was, which traits were active,
-    which project step she was on, the wallclock + time-of-day, and (if eyes
-    were available) a short caption of what she could see. This lets future
+    which project step I was on, the wallclock + time-of-day, and (if eyes
+    were available) a short caption of what I could see. This lets future
     recall feel less like "rule X applies here" and more like "I remember the
     moment I learned this — I was here, in this state, looking at this, and
     what worked was Y." Seeded strategies have this empty (`{}`); only
@@ -119,7 +119,7 @@ class CopingStrategy:
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Seeded core strategies — the recipes Astra starts with on day one. These
-# directly target the failure modes Jasper has watched her hit repeatedly.
+# directly target the failure modes Jasper has watched my hit repeatedly.
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _seed_core() -> List[CopingStrategy]:
@@ -132,7 +132,7 @@ def _seed_core() -> List[CopingStrategy]:
                 "RUN timed out — the script is blocking. Most likely cause: an "
                 "infinite loop, an unguarded input() call, or a long network call. "
                 "Do NOT just rerun. Action: LINT the file (it flags top-level "
-                "input() calls), then PATCH out whatever is blocking. If you can't "
+                "input() calls), then PATCH out whatever is blocking. If I can't "
                 "see what blocks, WRITE a smaller test script with just one print() "
                 "to isolate."
             ),
@@ -143,23 +143,23 @@ def _seed_core() -> List[CopingStrategy]:
             name="WRITE rejected with syntax error",
             problem_pattern=r"(AST compilation failed|invalid syntax|File write rejected)",
             action_hint=(
-                "Your WRITE was rejected because the code didn't parse. The "
+                "My WRITE was rejected because the code didn't parse. The "
                 "common cause: you wrote it as one long string with embedded "
-                "\\n that didn't decode, or you forgot a comma in a tuple, or a "
+                "\\n that didn't decode, or I forgot a comma in a tuple, or a "
                 "parenthesis never closed. Action: use PATCH to make a smaller, "
-                "more targeted change — PATCH only touches the few lines you "
-                "specify. If you must rewrite the whole file, write each function "
+                "more targeted change — PATCH only touches the few lines I "
+                "specify. If I must rewrite the whole file, write each function "
                 "as a separate logical block with REAL newlines between them."
             ),
             source="seeded",
         ),
         CopingStrategy(
             id="seed_repeated_read",
-            name="Reading a file you just read",
+            name="Reading a file I just read",
             problem_pattern=r"(Step \d+ \[READ\]: READ:\s*\S+).*\1",
             action_hint=(
-                "You're READing the same file you already READ this step. The "
-                "content hasn't changed. Stop reading it — your context already "
+                "I'm READing the same file I already READ this step. The "
+                "content hasn't changed. Stop reading it — my context already "
                 "contains it. Action: pick the SMALLEST concrete WRITE or PATCH "
                 "that advances the project. Even adding a single print() counts "
                 "as progress."
@@ -171,11 +171,11 @@ def _seed_core() -> List[CopingStrategy]:
             name="RUN succeeded with no STDOUT",
             problem_pattern=r"(no output|ran cleanly but printed nothing)",
             action_hint=(
-                "Your script ran to completion (rc=0) but printed nothing. That "
+                "My script ran to completion (rc=0) but printed nothing. That "
                 "means functions were defined but never called. Action: WRITE "
                 "or PATCH an `if __name__ == \"__main__\":` block at the bottom "
-                "that calls your main function with sample inputs and prints the "
-                "results. Then RUN again — you should see real output."
+                "that calls my main function with sample inputs and prints the "
+                "results. Then RUN again — I should see real output."
             ),
             source="seeded",
         ),
@@ -184,7 +184,7 @@ def _seed_core() -> List[CopingStrategy]:
             name="Step number not advancing",
             problem_pattern=r"\[COGNITIVE RESET\]|\[CRITICAL OVERRIDE\].*FORBIDDEN",
             action_hint=(
-                "You've been on the same step for many cycles. The bandit is "
+                "I've been on the same step for many cycles. The bandit is "
                 "voting BREAK_LOOP because nothing is changing. Stop investigating, "
                 "stop planning. Action: pick ONE concrete file change — WRITE a "
                 "single new function, or PATCH a single line — and submit it. "
@@ -198,11 +198,11 @@ def _seed_core() -> List[CopingStrategy]:
             name="Emitting a forbidden verb after override",
             problem_pattern=r"\[REJECTED\].*forbidden|emitted .+ which is forbidden",
             action_hint=(
-                "You emitted a command the bridge has explicitly forbidden this "
+                "I emitted a command the bridge has explicitly forbidden this "
                 "cycle. The bridge has now auto-substituted it. To avoid another "
                 "rejection: look at the most recent CRITICAL OVERRIDE entry — it "
-                "lists the alternative verbs you ARE allowed. Pick the first one "
-                "that matches your goal and use that. Investigation isn't the "
+                "lists the alternative verbs I AM allowed. Pick the first one "
+                "that matches my goal and use that. Investigation isn't the "
                 "answer when investigation is what's banned."
             ),
             source="seeded",
@@ -225,7 +225,7 @@ def _seed_core() -> List[CopingStrategy]:
             name="Repeated READ/DEBUG without action",
             problem_pattern=r"(READ:|DEBUG:).*(READ:|DEBUG:)",
             action_hint=(
-                "You are stuck in a read-debug loop. Stop investigating. "
+                "I am stuck in a read-debug loop. Stop investigating. "
                 "Make one concrete WRITE or PATCH right now — even a tiny fix counts as progress."
             ),
             source="seeded",
@@ -237,7 +237,7 @@ def _seed_core() -> List[CopingStrategy]:
             action_hint=(
                 "You wrote incomplete code with pass/TODO/... This creates a loop. "
                 "Always write complete, runnable functions with proper main block. "
-                "If unsure, make your best full implementation instead of skeleton."
+                "If unsure, make my best full implementation instead of skeleton."
             ),
             source="seeded",
 ),
@@ -285,7 +285,7 @@ class CopingStrategies:
         self.cfg = cfg
         # Optional environment-snapshot accessors. These let auto-learned
         # strategies record what Astra was feeling / which traits were active /
-        # what her camera could see at the moment a pattern proved itself.
+        # what my camera could see at the moment a pattern proved itself.
         # All three are optional — if absent, the corresponding fields are
         # simply omitted from the snapshot.
         self.affect = affect
@@ -372,7 +372,7 @@ class CopingStrategies:
         """Render strategies as a prompt-ready text block.
 
         If a strategy carries a `context_at_birth` snapshot (auto-learned
-        strategies do; seeded ones don't), include a short "you learned this
+        strategies do; seeded ones don't), include a short "I learned this
         when…" line so recall feels grounded in the moment it was earned,
         not abstract.
         """
@@ -385,7 +385,7 @@ class CopingStrategies:
             lines.append(f"  • {s.name}  (trust {trust_pct}%)\n     {s.action_hint}")
             ctx = s.context_summary()
             if ctx:
-                lines.append(f"     (you learned this when: {ctx})")
+                lines.append(f"     (I learned this when: {ctx})")
         return "\n".join(lines)
 
     # ──────────────────────────────────────────────────── auto-learning
@@ -480,7 +480,7 @@ class CopingStrategies:
             # on file were post-hoc superstitions, dominated by "After
             # <error>, RESEARCH worked" -- information gathering never
             # mechanically resolves an error, and these entries re-taught
-            # her treadmills as solutions on every retrieval.
+            # my treadmills as solutions on every retrieval.
             "RESEARCH",
             # Run 42 (2026-07-12): same superstition vector via cognition
             # verbs -- "HYPOTHESIZE worked" (live 13:57), plus every other
@@ -522,8 +522,8 @@ class CopingStrategies:
             problem_pattern=re.escape(signature),
             action_hint=(
                 f"This shape of failure ({signature[:80]}…) was last "
-                f"resolved by emitting a {success_verb} command. When you see "
-                f"this pattern again, try {success_verb} as your first move "
+                f"resolved by emitting a {success_verb} command. When I see "
+                f"this pattern again, try {success_verb} as my first move "
                 f"instead of investigating further."
             ),
             source="learned",

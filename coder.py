@@ -1,17 +1,17 @@
 """
 coder.py — Astra's coding cortex.  ★ PROFICIENT SOFTWARE ENGINEERING ★
 
-The Artificer is her hands; this is her programming intellect — what a competent
+The Artificer is my hands; this is my programming intellect — what a competent
 engineer does *between* typing and shipping. Built on top of the Artificer for
 low-level operations (subprocess, files), this module owns the higher-level
 cognition that the v3 architecture didn't yet have:
 
-  READ_CODE   — full file content (no 2KB cap), multi-root search across her
+  READ_CODE   — full file content (no 2KB cap), multi-root search across me
                 source / workspace / tools / archives, fuzzy filename matching,
                 line numbers in output.
   WRITE_CODE  — write with AST + style scan + structured diff against the prior
-                version so she sees exactly what changed.
-  GREP        — regex search across her code surface (one call replaces 20 READs).
+                version so I see exactly what changed.
+  GREP        — regex search across my code surface (one call replaces 20 READs).
   LINT        — syntax check + unused-import detection + common-pitfall scan.
   RUN         — execute with FULL output capture: stdout, stderr, return code,
                 wall time. The v2 PYTHON handler returned "ran silently" on
@@ -20,7 +20,7 @@ cognition that the v3 architecture didn't yet have:
   DEBUG       — run, and on failure produce a structured traceback report:
                 exception type, message, file, function, line, the line text.
                 Removes the cognitive burden of parsing tracebacks line by line.
-  TEST        — pytest runner if her project has tests.
+  TEST        — pytest runner if my project has tests.
   DOCS        — Python stdlib documentation lookup via pydoc (deterministic,
                 offline, no web noise).
   RESEARCH    — web search biased toward Python docs and high-quality code
@@ -59,14 +59,14 @@ log = get_logger("CODER")
 # Earlier versions had `""` as the first root, meaning READ would find
 # `csm/brain.py`, `csm/dream.py`, `csm/artificer.py` etc. before the
 # workspace copy. That caused a deeply confusing failure mode: when the
-# autonomous Architect invented a project file named `brain.py`, her WRITE
-# went to `astra_workspace/brain.py` (correct sandbox) but her subsequent
+# autonomous Architect invented a project file named `brain.py`, me WRITE
+# went to `astra_workspace/brain.py` (correct sandbox) but my subsequent
 # READ resolved to `csm/brain.py` (the real cognitive-architecture module).
-# She'd read her own source code, write OBSERVATIONs about its real
+# I'd read my own source code, write OBSERVATIONs about its real
 # features ("579 lines, Brain class with dependency injection, watcher
-# routing, affect-modulated synthesis…"), and never see the file she
-# actually wrote. The two halves of her tool surface had asymmetric
-# sandboxes and the asymmetry destroyed her mental model.
+# routing, affect-modulated synthesis…"), and never see the file I
+# actually wrote. The two halves of my tool surface had asymmetric
+# sandboxes and the asymmetry destroyed my mental model.
 #
 # By dropping csm/ from the read roots, READ is now symmetric with WRITE:
 # both operate strictly inside astra_workspace / astra_tools / astra_archives.
@@ -83,11 +83,11 @@ _READ_ROOTS = (
 _FORBIDDEN_BASENAMES = {
     "traits.json", "beliefs.json", "oracle_state.json", "efficacy_policy.json",
     "reasoner_memory.json", "affect.json", "project.json",
-    # private files and venv stuff — never useful as code to read for her
+    # private files and venv stuff — never useful as code to read for me
 }
 _FORBIDDEN_DIRS = {".venv", "venv", "myenv", "site-packages", "node_modules",
                    "_vendor", "__pycache__", ".git", "astra_memories",
-                   "Backup", "astra_release", "astra_comfy"}  # venv/vendored libs + stale forks: never her code surface
+                   "Backup", "astra_release", "astra_comfy"}  # venv/vendored libs + stale forks: never my code surface
 
 _TEXT_EXTS = (".py", ".txt", ".md", ".json", ".cfg", ".ini", ".toml", ".yml",
               ".yaml", ".csv", ".html", ".js", ".css")
@@ -106,7 +106,7 @@ class Coder:
     # =================================================================== READ
     def read_code(self, target: str) -> str:
         """
-        Full-file read across her code surface. Returns content with line numbers
+        Full-file read across my code surface. Returns content with line numbers
         and a header line. If the file isn't found, suggests fuzzy near-misses.
         """
         # Inventory: READ: astra_tools (or astra_tools/) lists the toolkit so
@@ -188,7 +188,7 @@ class Coder:
 
     # ==================================================================== GREP
     def grep(self, pattern: str, glob_filter: str = "*.py", limit: int = 50) -> str:
-        """Case-insensitive regex search across her readable surface."""
+        """Case-insensitive regex search across my readable surface."""
         try:
             compiled = re.compile(pattern, re.IGNORECASE)
         except re.error as e:
@@ -298,11 +298,11 @@ class Coder:
 
         On Windows, Python child processes default to the system codepage
         (cp1252) for stdout/stderr text encoding. When the Architect emits a
-        script with `print('π ∞ φ')` or any non-ASCII character — which she
-        does ALL THE TIME for math/physics topics — the print() call inside
+        script with `print('π ∞ φ')` or any non-ASCII character — which I
+        do ALL THE TIME for math/physics topics — the print() call inside
         the child crashes with `UnicodeEncodeError: 'charmap' codec can't
         encode character`. The crash shows up as a Traceback in the RUN
-        output, the Architect reads "the file failed", and she spends 3-5
+        output, the Architect reads "the file failed", and I spend 3-5
         cycles rewriting the file with ASCII placeholders.
 
         Setting BOTH of these in the child env fixes the class:
@@ -318,14 +318,14 @@ class Coder:
             "PYTHONIOENCODING": "utf-8",
             "PYTHONUTF8": "1",
         }
-        # --- and the project root, or her own tools do not exist to her ------
+        # --- and the project root, or my own tools do not exist to me ------
         #
         # This put ONLY the workspace on PYTHONPATH. astra_tools/ lives at the
         # project root, so every experiment doing `from astra_tools.fractals
         # import ...` died with ModuleNotFoundError -- while the failure
         # message helpfully listed the modules that were right there and
         # unreachable ("REAL modules today: __init__, betti_calculator,
-        # examples, fractals, topology"). Live 2026-08-06 she burned two
+        # examples, fractals, topology"). Live 2026-08-06 I burned two
         # consecutive cycles on it, and the repair path tried to `pip install
         # astra_tools` from PyPI, which the local-name guard then had to refuse.
         #
@@ -336,7 +336,7 @@ class Coder:
         # here raised NameError inside the try that wraps subprocess.run,
         # so it surfaced as "RUN <file> failed to launch: name 'self' is
         # not defined" and every RUN/DEBUG/TEST/DOCS child died before it
-        # started. Caught live 2026-08-06 in her own dream cycle.
+        # started. Caught live 2026-08-06 in my own dream cycle.
         roots = [r for r in (workspace, _BASE_DIR) if r]
         existing = env.get("PYTHONPATH", "")
         if existing:
@@ -409,7 +409,7 @@ class Coder:
             )
         if not out and not err:
             parts.append("(no output — the script ran cleanly but printed nothing. "
-                         "If you wanted to see results, add print() statements.)")
+                         "If I wanted to see results, add print() statements.)")
         return "\n".join(parts)
 
     @staticmethod
@@ -638,7 +638,7 @@ class Coder:
         # The test for "is this a paper question" is literature.translate()
         # itself rather than a second keyword regex: _ACADEMIC_SHAPE_RE knows
         # about manifolds and morphisms and has never heard of vagal tone or
-        # interoception, which is most of what she wonders about, and a regex
+        # interoception, which is most of what I wonder about, and a regex
         # kept in step with a term map by hand is a regex that falls behind.
         if not self._PYTHON_SHAPE_RE.search(q):
             try:
@@ -664,8 +664,8 @@ class Coder:
         log.info(f"Research query: {q}")
         out = self.artificer.web_research(biased, limit=limit)
         # 2026-07-10 (Run 32): if OUR domain bias found nothing, retry the
-        # query verbatim before reporting failure -- the old error told her
-        # to "drop the site: filters" that this method, not she, had added.
+        # query verbatim before reporting failure -- the old error told me
+        # to "drop the site: filters" that this method, not I, had added.
         if biased != q and self._no_hits(out):
             log.info("Research bias found nothing - retrying verbatim.")
             retry = self.artificer.web_research(q, limit=limit)
@@ -859,10 +859,10 @@ class Coder:
                 if rel == f"paper/experiments/{base}":
                     return os.path.abspath(preferred)
 
-        # Run 61 (live 2026-07-20 21:31-21:38): she names an experiment
+        # Run 61 (live 2026-07-20 21:31-21:38): I name an experiment
         # 'reduce_point_count' but the artificer writes it to disk as
-        # 'exp_reduce_point_count.py'; her later DEBUG/READ then misses
-        # because she never learns about the exp_ rename. LAST RESORT ONLY --
+        # 'exp_reduce_point_count.py'; my later DEBUG/READ then misses
+        # because I never learns about the exp_ rename. LAST RESORT ONLY --
         # runs after every verbatim and basename attempt has failed, so a
         # real file always resolves first -- map a bare experiment name to
         # its exp_-prefixed file WHEN THAT FILE EXISTS. Never invents a path.
@@ -900,8 +900,8 @@ class Coder:
     # Names of the cognitive-architecture modules (the files inside csm/).
     # If the Architect tries to READ one of these, the resolver returns None
     # because csm/ is NOT in _READ_ROOTS — but the error message has to
-    # explain why so she doesn't conclude "the file is missing" and try to
-    # WRITE her own version (which is exactly how she got into the
+    # explain why so I don't conclude "the file is missing" and try to
+    # WRITE my own version (which is exactly how I got into the
     # brain.py confabulation loop in the previous trace).
     _COGNITIVE_ARCH_NAMES = frozenset({
         "brain.py", "dream.py", "artificer.py", "coder.py", "app.py",
@@ -916,9 +916,9 @@ class Coder:
     def _near_miss_suggestion(self, target: str) -> str:
         """When a path doesn't resolve, suggest the closest filenames we do have.
 
-        Special-cases the cognitive-architecture filenames: if she's trying
+        Special-cases the cognitive-architecture filenames: if I's trying
         to read brain.py / dream.py / artificer.py etc., the answer isn't
-        "did you mean foo.py" — it's "those are reserved names for her own
+        "did you mean foo.py" — it's "those are reserved names for my own
         source code, pick a project-specific filename instead."
         """
         target_base = os.path.basename(target.strip().strip("'\""))
@@ -928,12 +928,12 @@ class Coder:
             return (
                 f"ERROR: '{target}' is the name of one of Astra's own "
                 f"cognitive-architecture modules (the code that runs HER). "
-                f"READ is sandboxed to her workspace / tools / archives — it "
-                f"cannot reach her source. If you meant a project file, "
+                f"READ is sandboxed to my workspace / tools / archives — it "
+                f"cannot reach my source. If you meant a project file, "
                 f"choose a project-specific name (NOT '{target_base}'). If "
-                f"you've already WRITTEN a project file by that name, the "
+                f"I've already WRITTEN a project file by that name, the "
                 f"sandbox guard prevents the resolver from finding it; "
-                f"rename your file to something distinct from the system "
+                f"rename my file to something distinct from the system "
                 f"module (e.g. '{target_base.replace('.py', '_demo.py')}' or "
                 f"'{target_base.replace('.py', '_v1.py')}'), re-WRITE, and "
                 f"READ that instead."
@@ -955,23 +955,23 @@ class Coder:
                         break
             # Detect archive-only matches: if every suggestion lives under
             # paper_archive/, the file is retired.  Steer ASTRA away from
-            # reading archive paths — she must FORGE a fresh experiment instead.
+            # reading archive paths — I must FORGE a fresh experiment instead.
             all_archive = all("paper_archive" in s.replace("\\", "/") for s in sugg)
             if all_archive:
                 _hint = target_base.replace(".py", "_v2.py")
                 return (
-                    f"ERROR: '{target}' not found in her active code surface. "
+                    f"ERROR: '{target}' not found in my active code surface. "
                     f"Archive-only matches found: {' | '.join(sugg)}. "
                     f"CRITICAL: Do NOT read from paper_archive — those files belong "
                     f"to finished past projects and CANNOT be run here. "
-                    f"You must FORGE a new experiment with a UNIQUE name (e.g. "
+                    f"I must FORGE a new experiment with a UNIQUE name (e.g. "
                     f"'{_hint}') in paper/experiments/."
                 )
-            return (f"ERROR: '{target}' not found in her code surface "
+            return (f"ERROR: '{target}' not found in my code surface "
                     f"(workspace / tools / archives). "
                     f"Closest matches: {' | '.join(sugg)}")
         return (f"ERROR: '{target}' not found in Astra's code surface "
-                f"(searched: workspace, tools, archives -- her own source "
+                f"(searched: workspace, tools, archives -- my own source "
                 f"code is intentionally out of reach).")
 
 

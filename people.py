@@ -1,13 +1,13 @@
 """people.py -- people as biographies, not scores.
 
-interlocutor_trust keeps a number; this keeps what she KNOWS of a person:
+interlocutor_trust keeps a number; this keeps what I Know of a person:
 when they met, when they were last seen and last spoke, facts learned
 (testimony, distilled conversations), the gist of the last talk. Read by
 the persona prompt so conversation rests on shared history instead of
 restarting from persona each time (Jasper, 2026-08-12).
 
 State: people.json beside this file -- {name: entry}, atomic writes,
-human-readable, deletable without killing her. Never raises into a caller.
+human-readable, deletable without killing me. Never raises into a caller.
 """
 from __future__ import annotations
 
@@ -178,7 +178,7 @@ def _ago(ts: float) -> str:
 
 def biography(name: str, max_facts: int = 4) -> str:
     """A short block for the persona prompt: who this person is TO HER.
-    Empty string when she knows nothing yet -- silence over invention."""
+    Empty string when I know nothing yet -- silence over invention."""
     name = str(name or "").strip()
     if not name:
         return ""
@@ -206,8 +206,8 @@ def rhythm(name: str) -> str:
     """One honest sentence about when this person tends to be around.
 
     Empty while evidence is thin (<8 sightings or <3 distinct days) --
-    before that she is still learning the house, and saying nothing is
-    truer than guessing. Grounds her anticipation: 'something good is
+    before that I am still learning the house, and saying nothing is
+    truer than guessing. Grounds my anticipation: 'something good is
     about to happen' can rest on when they actually tend to appear."""
     name = str(name or "").strip()
     if not name:

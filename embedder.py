@@ -13,7 +13,7 @@ deterministic hash-based stub if no embedding model is available there.
 
 Two strategies, in priority order:
 
-  1. LM STUDIO EMBEDDINGS.  If you've loaded an embedding model in LM Studio (e.g.
+  1. LM STUDIO EMBEDDINGS.  If I've loaded an embedding model in LM Studio (e.g.
      `nomic-embed-text-v1.5`, `bge-small-en-v1.5`, etc.), we call `/v1/embeddings`.
      Real semantic quality, fully local.
 
@@ -21,8 +21,8 @@ Two strategies, in priority order:
      call fails), we fall back to a stable 384-dim vector derived from SHA-256. This
      gives Astra a working memory store immediately — exact-ID lookups, metadata
      filters and recency scans all work — but degrades semantic search to "memories
-     with identical text". A clear log line tells you when the fallback is active so
-     you know to load an embedding model when you want full semantic recall back.
+     with identical text". A clear log line tells me when the fallback is active so
+     I know to load an embedding model when I want full semantic recall back.
 
 The first .__call__ probes LM Studio once. After that the strategy is fixed for the
 lifetime of the process — no per-call overhead from the probe.
@@ -149,12 +149,12 @@ class LocalEmbedder:
     # (collection.query / get_context_box), separately from the batched
     # `__call__` used during writes. The contract there is:
     #     embed_query(input=[query_text]) -> List[List[float]]
-    # i.e. you get a *list* of texts in and must return a *list of vectors*
+    # i.e. I get a *list* of texts in and must return a *list of vectors*
     # out — same shape as __call__. LangChain, on the other hand, calls it as
     #     embed_query(text: str) -> List[float]
     # and expects a single flat vector back. Returning the wrong shape to
     # ChromaDB causes it to iterate the flat vector treating each float as a
-    # vector, and you get: "'float' object cannot be converted to 'Sequence'".
+    # vector, and I get: "'float' object cannot be converted to 'Sequence'".
     # So we dispatch on input type: list in → list of vectors out (chromadb),
     # string in → single vector out (langchain).
     def embed_query(self, *args, **kwargs):

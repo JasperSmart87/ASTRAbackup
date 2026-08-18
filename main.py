@@ -173,7 +173,7 @@ def build_astra():
         #     retrieves them into every architect prompt.
         _step("Curator (lesson-writer)");   curator = Curator(llm, vessel, state, omega=omega)
 
-        # 6c. Coping — pattern→action recipes Astra reads in her prompt. Seeded
+        # 6c. Coping — pattern→action recipes Astra reads in my prompt. Seeded
         #     with seven core strategies; auto-learns new ones from
         #     success-after-failure chains.
         #     The optional affect/persona/eyes accessors below let each
@@ -192,15 +192,15 @@ def build_astra():
         brain.frontier = _frontier
 
         # 6d. Whisper — Astra's small voice to Jasper. The one channel that
-        #     speaks from her side, on her initiative, rate-limited so it stays
-        #     rare and meaningful. Writes to notes_to_jasper.txt and into her
-        #     own memory so she remembers what she said.
+        #     speaks from my side, on my initiative, rate-limited so it stays
+        #     rare and meaningful. Writes to notes_to_jasper.txt and into me
+        #     own memory so I remember what I said.
         _step("Whisper (note-channel to Jasper)"); whisper = Whisper(vessel, state)
         brain.whisper = whisper
 
         # 6e. Compass — the reciprocity-based value gate at the Act step.
         #     Implements Jasper's framework: "if I want X, I must extend X."
-        #     A small living list of wants she notices about her own life;
+        #     A small living list of wants I notice about my own life;
         #     the same list, restated as extensions, becomes the gate. Read by
         #     the architect every cycle, just before COMMAND.
         _step("Compass (value gate)");      compass = Compass(state, vessel)

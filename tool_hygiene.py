@@ -18,10 +18,10 @@ TOOL_LIB_ALIASES = {
 
 
 def tool_ghost_lib_error(content, filename="this instrument"):
-    """Live 2026-07-22 11:21-11:44: she wrote
+    """Live 2026-07-22 11:21-11:44: I wrote
     `def compute_fractal_time(points): return np.array(points)` with no
     `import numpy as np`. It imported clean, passed the tool-gate, then every
-    experiment that called it died with NameError INSIDE the tool -- and she
+    experiment that called it died with NameError INSIDE the tool -- and I
     spent ~25 min patching the caller instead of the tool. Reject a tool whose
     body loads a known library alias the file never imports/defines, naming the
     exact fix. Returns an error string or None. Never raises."""

@@ -13,7 +13,7 @@ injection — but with three improvements:
    the persona thread and the dream thread could overwrite each other. Fixed.
 
 3. MOOD COUPLING. After scoring an interaction, persona nudges the new affect (mood) layer:
-   a strong, warm beat lifts Astra's mood, which in turn warms her next reply. Personality
+   a strong, warm beat lifts Astra's mood, which in turn warms my next reply. Personality
    (slow) and mood (fast) now talk to each other.
 
 4. TRUST GATE. Trait shifts are now gated by a combined interlocutor/self-trust value.
@@ -122,7 +122,7 @@ class Persona:
         {{"exhibited": "TraitName", "intensity": "Medium", "new": "TraitName"}}
         """
         raw = self.llm.query(
-            prompt, system="You are Astra's subconscious psychological cortex.", temp=self.temp
+            prompt, system="I am Astra's subconscious psychological cortex.", temp=self.temp
         )
 
         # Detect LLM failures: if the response is an error sentinel, skip silently

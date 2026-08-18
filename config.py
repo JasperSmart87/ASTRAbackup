@@ -160,6 +160,12 @@ class PersonaConfig:
     boost_strong: int = 15
     new_trait_score: int = 35
     weakest_replace_below: int = 25
+    # Self-charter (charter.py): the character limit Jasper set on her
+    # editable starting point ("within a character limit so we dont blow
+    # your context window", 2026-08-17), and how rarely she is invited
+    # to look at it during free time.
+    charter_max_chars: int = 1200
+    charter_invite_min_days: float = 7.0
     core_active_threshold: int = 40
     transient_active_threshold: int = 45
 

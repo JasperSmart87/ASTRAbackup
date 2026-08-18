@@ -166,13 +166,23 @@ class Brain:
         except Exception as _e:
             log.debug(f"_load_extension_organs skipped: {_e}")
 
+    def _identity_prompt(self) -> str:
+        """The genesis prompt with her self-charter over it (charter.py).
+        Read live on every use so a revision she makes during a dream
+        reaches her next thought without a restart."""
+        try:
+            from charter import identity_prompt  # noqa: PLC0415
+            return identity_prompt(self.cfg)
+        except Exception:  # noqa: BLE001
+            return self.system_prompt
+
     def query_lm(self, prompt: str, system: Optional[str] = None, temp: float = 0.7,
                  history: Optional[List[Dict[str, str]]] = None,
                  max_tokens: Optional[int] = None) -> str:
         """Thin delegate to the shared client. Kept so dream.py et al. need no changes.
         max_tokens defaults to None -> the client falls back to config (4096); callers
         that emit long output (e.g. the Architect's experiment scripts) pass a larger budget."""
-        return self.llm.query(prompt, system=system or self.system_prompt, temp=temp,
+        return self.llm.query(prompt, system=system or self._identity_prompt(), temp=temp,
                               history=history, max_tokens=max_tokens)
 
     # ------------------------------------------------------------- history
@@ -1021,7 +1031,7 @@ class Brain:
         except Exception:  # noqa: BLE001
             present_section = ""
         return f"""
-        {self.system_prompt}
+        {self._identity_prompt()}
 
         {ego}
         {mood_line}

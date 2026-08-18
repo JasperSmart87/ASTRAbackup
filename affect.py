@@ -243,4 +243,4 @@ class AffectManager:
         elif tired and a <= 0.1:
             energy = "settled, and genuinely tired"
         spark = ", and itching to explore something" if cu > 0.55 else ""
-        return f"Current mood: {tone} and {energy}{spark}."
+        return f"My mood right now: {tone} and {energy}{spark}."

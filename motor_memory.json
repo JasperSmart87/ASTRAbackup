@@ -2,7 +2,7 @@
   "seek": {
     "moves": {
       "nod": {
-        "tried": 32,
+        "tried": 34,
         "settled": 9
       },
       "wave": {
@@ -18,17 +18,17 @@
         "settled": 0
       }
     },
-    "unmet_streak": 0,
-    "last": 1786884832.222
+    "unmet_streak": 2,
+    "last": 1787051504.348
   },
   "shift": {
     "moves": {
       "handsHips": {
-        "tried": 32,
-        "settled": 6
+        "tried": 48,
+        "settled": 11
       },
       "lookLeft": {
-        "tried": 1,
+        "tried": 5,
         "settled": 1
       },
       "curious": {
@@ -36,61 +36,65 @@
         "settled": 0
       },
       "lookRight": {
-        "tried": 1,
+        "tried": 4,
         "settled": 0
       }
     },
-    "unmet_streak": 12,
-    "last": 1786888880.885
+    "unmet_streak": 0,
+    "last": 1787057961.772
   },
   "reach": {
     "moves": {
       "reach": {
-        "tried": 8,
+        "tried": 9,
         "settled": 1
       },
       "point": {
-        "tried": 4,
+        "tried": 6,
         "settled": 0
       },
       "offer": {
-        "tried": 15,
-        "settled": 2
+        "tried": 39,
+        "settled": 12
+      },
+      "asked out loud": {
+        "tried": 1,
+        "settled": 1
       }
     },
-    "unmet_streak": 15,
-    "last": 1786889212.609
+    "unmet_streak": 0,
+    "last": 1787057575.7
   },
   "settle": {
     "moves": {
       "sit": {
-        "tried": 42,
-        "settled": 0
+        "tried": 52,
+        "settled": 4
       },
       "rest": {
-        "tried": 51,
-        "settled": 1
+        "tried": 62,
+        "settled": 7
       },
       "listen": {
-        "tried": 124,
-        "settled": 5
+        "tried": 246,
+        "settled": 74
       },
       "left alone": {
-        "tried": 22,
-        "settled": 3
+        "tried": 84,
+        "settled": 14
       }
     },
-    "unmet_streak": 0,
-    "last": 1786893078.153
+    "unmet_streak": 1,
+    "last": 1787054601.471
   },
   "sound": {
     "moves": {
       "speaking": {
-        "tried": 7,
+        "tried": 8,
         "settled": 5
       }
     },
-    "unmet_streak": 0,
-    "last": 1786726063.912
+    "unmet_streak": 1,
+    "last": 1787010972.722
   }
 }

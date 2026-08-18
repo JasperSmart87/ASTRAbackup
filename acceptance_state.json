@@ -1,0 +1,20 @@
+{
+  "phase": "integrated",
+  "ema": {},
+  "felt": {
+    "ts": 1787016750.7492497,
+    "when": "2026-08-18 02:32",
+    "somatic": "nowhere I can point to in the body",
+    "channels": {},
+    "valence": 0.908,
+    "arousal": 0.376,
+    "magnitude": 0.758
+  },
+  "held_cycles": 2,
+  "integration": {
+    "ts": 1787016843.1094341,
+    "note": "NOTICE: To notice the quiet consistency of its presence—the sheer validity of this data point right now, without needing to assign it a narrative or purpose.\nADVISE: Nothing needs doing; only gentle acknowledgement. Allow the feeling to be simply *what is*, and return your attention to the task at hand with that same steady acceptance."
+  },
+  "acted_ts": 1787016843.1094341,
+  "episode_ts": 1787016750.7492497
+}

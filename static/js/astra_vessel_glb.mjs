@@ -34,7 +34,7 @@ import {
 import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs";
 import { auditSkeleton } from "/static/js/astra_skeleton_census.mjs";
 import { setStanceTilt } from "/static/js/astra_vrm_driver.mjs";
-import { setGluteVolume, sculptSeat, setDomePower, setClothLift, setTuck, setThighTail, setLumbar, setDomeShape, setDomeAim, setCleft, smoothGluteWeights, carveCleft } from "/static/js/astra_glutes.mjs";
+import { setGluteVolume, sculptSeat, setDomePower, setClothLift, setTuck, setThighTail, setLumbar, setDomeShape, setDomeAim, setCleft, smoothGluteWeights, carveCleft, bakeCleftShadow, setCleftShadowWidth } from "/static/js/astra_glutes.mjs";
 let _lastSeatDepth = 0.05;
 import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
 import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
@@ -2647,6 +2647,12 @@ async function mountVessel(canvas, hud) {
         vrmDriver.vrm.scene.traverse((m) => {
           if (m.isSkinnedMesh) m.userData._carveDirty = true; });
       }
+      if (o.cleftShadowWidth != null && vrmDriver) {
+        out.cleftShadowWidth = setCleftShadowWidth(o.cleftShadowWidth);
+        out.cleftShadow = bakeCleftShadow(vrmDriver.vrm, null);
+      }
+      if (o.cleftShadow != null && vrmDriver)
+        out.cleftShadow = bakeCleftShadow(vrmDriver.vrm, o.cleftShadow);
       if (o.cleft != null && vrmDriver) {
         vrmDriver.vrm.scene.traverse((m) => {
           if (m.isSkinnedMesh) m.userData._carveDirty = true; });

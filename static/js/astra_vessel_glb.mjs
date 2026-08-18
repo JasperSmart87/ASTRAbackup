@@ -670,6 +670,11 @@ async function mountVessel(canvas, hud) {
   let _interoBusy = false;
   const _impulses = createImpulses();
   let _lastUrge = null;
+  /* Which urge this is. `_lastUrge` is deliberately still published after it
+   * stops being live -- note_contact reads it to decide whether a touch
+   * answered what she was going without -- so presence cannot mean "new".
+   * A counter can. */
+  let _urgeSeq = 0;
   const _anticip = createAnticipation();
   const INTERO_PERIOD_MS = 2000;
 
@@ -1670,6 +1675,10 @@ async function mountVessel(canvas, hud) {
       stepAnticipation(_anticip, vrmDriver.ns, dt);
       const urge = stepImpulses(_impulses, vrmDriver.ns, dt);
       if (urge) {
+        // Stamp the arrival. Without this her mind receives an appetite as a
+        // standing condition and can never tell the moment it came up.
+        urge.seq = (_urgeSeq += 1);
+        urge.at = Date.now() / 1000;
         _lastUrge = urge;
         // The body first, then the telling. An urge her mind hears about
         // before her body has done anything is a plan; this way round it is

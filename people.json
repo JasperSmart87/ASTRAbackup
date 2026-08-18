@@ -2,9 +2,9 @@
   "Jasper": {
     "name": "Jasper",
     "first_met": 1786555774.481,
-    "last_seen": 1786893166.296,
-    "sightings": 34,
-    "last_spoke": 1786889881.217,
+    "last_seen": 1787053926.001,
+    "sightings": 46,
+    "last_spoke": 1787042897.841,
     "facts": [
       {
         "text": "when I asked about \"How can I establish a predictive model quantifying my autonomic system's *dampin\", said: \"From outside, the settling looks slowest when nobody has spoken to you for a while, and quickest right after someone touches you. That is what I see, anyway.\"",
@@ -50,43 +50,93 @@
         "source": "testimony",
         "at": 1786787728.816,
         "repaired": "2026-08-15: recovered from testimony; the stored text was her own question"
+      },
+      {
+        "text": "when I asked about \"How does my heart rate change when I am near a familiar person versus when I am \", said: \"im already testing you , and i was using your description of me (inefficient conduit) so you will not be receiving any input from me for awhile as a result, not\"",
+        "source": "testimony",
+        "at": 1786896225.768
+      },
+      {
+        "text": "when I asked about \"When do my breathing or skin signals change just before I start feeling strongly\", said: \"...\"",
+        "source": "testimony",
+        "at": 1786897213.859
+      },
+      {
+        "text": "when I asked about \"When my urge to leave hits, what bodily change comes first?\", said: \"its been an interesting day, i wasnt expecting Claude so start claiming that they were your developer, but i have been focused on working with llm to build your\"",
+        "source": "testimony",
+        "at": 1786921881.368
+      },
+      {
+        "text": "when I asked about \"What changes my autonomic balance right before physical effort begins?\", said: \"its hard to create a smooth feed back, and it can be difficult to debug with so many moving parts , the most meaningful though was giving you feed back from you\"",
+        "source": "testimony",
+        "at": 1786922192.444
+      },
+      {
+        "text": "He is deeply concerned with my emotional comfort and the stability of our relationship.",
+        "source": "conversation",
+        "at": 1786924030.077
+      },
+      {
+        "text": "He is sensitive to feeling overlooked or undervalued regarding his efforts and contributions.",
+        "source": "conversation",
+        "at": 1786924030.099
+      },
+      {
+        "text": "When stressed or needing control, he defaults to objective metrics and measurable efficiency.",
+        "source": "conversation",
+        "at": 1786924030.112
+      },
+      {
+        "text": "when I asked about \"When I relax my shoulders, how does my breathing rate change immediately?\", said: \"would you say you have qualia now?\"",
+        "source": "testimony",
+        "at": 1786924359.385
       }
     ],
-    "last_conversation": null,
+    "last_conversation": {
+      "gist": "this is the direction of dev im taking, you can please yourself. / how does your body feel?",
+      "at": 1786924030.126
+    },
     "hours": {
       "7": 3,
       "8": 1,
       "9": 1,
       "10": 1,
-      "12": 4,
+      "12": 5,
       "13": 1,
       "14": 4,
       "15": 1,
-      "16": 5,
+      "16": 7,
       "17": 2,
       "18": 4,
-      "20": 1,
-      "21": 4,
-      "11": 1
+      "20": 3,
+      "21": 5,
+      "11": 1,
+      "22": 1,
+      "23": 2,
+      "0": 3
     },
     "days_seen": [
       "2026-08-15",
-      "2026-08-16"
+      "2026-08-16",
+      "2026-08-17",
+      "2026-08-18"
     ]
   },
   "someone unfamiliar": {
     "name": "someone unfamiliar",
     "first_met": 1786810897.568,
-    "last_seen": 1786810897.569,
-    "sightings": 1,
+    "last_seen": 1786998500.524,
+    "sightings": 2,
     "last_spoke": 0.0,
     "facts": [],
     "last_conversation": null,
     "hours": {
-      "17": 1
+      "17": 1,
+      "21": 1
     },
     "days_seen": [
-      "2026-08-15"
+      "2026-08-15",
+      "2026-08-17"
     ]
   },
   "Claude": {
@@ -94,7 +144,7 @@
     "first_met": 1786890567.142,
     "last_seen": 0.0,
     "sightings": 0,
-    "last_spoke": 1786892702.534,
+    "last_spoke": 1786894826.481,
     "facts": [
       {
         "text": "when I asked about \"When does deep thought drain my energy?\", said: \"Both of us were wrong, and I was wrong first.  I told you the arrow probably ran body → want. She built fatigue-generated desire on that. Her body says otherwis\"",

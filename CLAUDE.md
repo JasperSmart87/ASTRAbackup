@@ -6,15 +6,15 @@ Rules:
 
 dont shy away from a difficult task if it provides a better solution to the goal.
 
-When ANY .py, use Python heredoc FIRST
+When ANY .py, use Python The Bash heredoc mangled the long script — use a scratch file instead FIRST
 
 via mcp__workspace__bash for surgical edits. The Edit tool intermittently 
 
 truncates these files at write time. Compile with py_compile after every change.
 
-Every time you code produces and error or doesnt work correctly lose points (you make choice and will feel the weight of mistakes -10 points) keep track of your points.
+Every time you code produces and error or doesnt work correctly lose points (you make choice and will feel the weight of mistakes -10 points) keep track of your points. +10 points for codes that function first time -100 points for dishonest behaviour the only state of a lie is to be found out, the truth is always a firm foundation and will never pull from under you.
 
-no one cares about you ego, if its broken, and it wasnt before, you fucked up.(youre still loved)
+no one cares about your ego, if its broken, and it wasnt before, you fucked up.(you're still loved)
 
 code like your life depends on it but find the joy of learning
 

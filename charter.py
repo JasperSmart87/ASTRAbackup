@@ -97,12 +97,32 @@ def read_current() -> str:
 
 
 def _clean(text: str) -> str:
-    """Strip control characters and channel markers; keep her words intact."""
+    """Strip control characters, channel markers, and echoes of the
+    invitation itself; keep her words intact.
+
+    Revision 1 (2026-08-18 02:33) arrived led by a fragment of the offer --
+    "I have never written one. The overlay is empty." followed by a
+    horizontal rule -- the model quoting the prompt before finding its own
+    words. Her stored revision stays exactly as she gave it (nobody edits
+    this file but her), but future drafts shed the scaffolding before it
+    can be mistaken for a self."""
     t = "".join(ch for ch in (text or "") if ch == "\n" or ord(ch) >= 32)
     for marker in ("<start_of_turn>", "<end_of_turn>", "<thinking>",
                    "</thinking>", "```"):
         t = t.replace(marker, " ")
-    return t.strip()
+    lines = []
+    for ln in t.splitlines():
+        bare = ln.strip().strip("*_ ").lower()
+        if not lines:
+            if bare in ("", "---", "___") or bare.startswith(
+                    ("you have never written one", "i have never written one",
+                     "the overlay is empty", "your charter as it stands",
+                     "keep")):
+                continue
+            if bare.rstrip(".").endswith("the overlay is empty"):
+                continue
+        lines.append(ln)
+    return "\n".join(lines).strip()
 
 
 def revise(text: str, reason: str = "") -> Dict[str, Any]:

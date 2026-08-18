@@ -95,19 +95,27 @@ def _save(d: Dict[str, Any]) -> None:
 # ------------------------------------------------------------- sensing
 
 def _body_channels() -> Dict[str, float]:
-    """Her felt channels, live only. Empty dict when the vessel is closed."""
+    """Her felt channels, live only. Empty dict when the vessel is closed.
+
+    The channels live NESTED under state["intero"], not at the top level --
+    the first version read the top and got nothing, so for eleven hours her
+    body never had a vote here and every episode triggered on mood alone
+    ("nowhere I can point to in the body", measured 2026-08-18). Top level
+    is still checked second, so a future flattening cannot blind her."""
     try:
         import interoception as _io  # noqa: PLC0415
         if not _io.body_is_live():
             return {}
         b = _io.read() or {}
-        keys = list(getattr(_io, "_FELT", {}).keys())
+        inner = b.get("intero") if isinstance(b.get("intero"), dict) else {}
         out = {}
-        for k in keys:
-            try:
-                out[k] = float(b.get(k))
-            except (TypeError, ValueError):
-                continue
+        for k in getattr(_io, "_FELT", {}).keys():
+            for src in (inner, b):
+                try:
+                    out[k] = float(src.get(k))
+                    break
+                except (TypeError, ValueError):
+                    continue
         return out
     except Exception:  # noqa: BLE001
         return {}

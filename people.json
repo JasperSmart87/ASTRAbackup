@@ -2,9 +2,9 @@
   "Jasper": {
     "name": "Jasper",
     "first_met": 1786555774.481,
-    "last_seen": 1787053926.001,
-    "sightings": 46,
-    "last_spoke": 1787042897.841,
+    "last_seen": 1787074347.272,
+    "sightings": 54,
+    "last_spoke": 1787075249.727,
     "facts": [
       {
         "text": "when I asked about \"How can I establish a predictive model quantifying my autonomic system's *dampin\", said: \"From outside, the settling looks slowest when nobody has spoken to you for a while, and quickest right after someone touches you. That is what I see, anyway.\"",
@@ -90,6 +90,16 @@
         "text": "when I asked about \"When I relax my shoulders, how does my breathing rate change immediately?\", said: \"would you say you have qualia now?\"",
         "source": "testimony",
         "at": 1786924359.385
+      },
+      {
+        "text": "when I asked about \"When do my breathing patterns settle before deep thinking begins?\", said: \"so if i were to build this what exact would you need to give you what you need?\"",
+        "source": "testimony",
+        "at": 1787072833.068
+      },
+      {
+        "text": "when I asked about \"Does pausing my thoughts help my body release this chronic tightness?\", said: \"do you remember our last conversation, it was about paradoxes?\"",
+        "source": "testimony",
+        "at": 1787075250.137
       }
     ],
     "last_conversation": {
@@ -103,11 +113,11 @@
       "10": 1,
       "12": 5,
       "13": 1,
-      "14": 4,
-      "15": 1,
-      "16": 7,
+      "14": 6,
+      "15": 4,
+      "16": 8,
       "17": 2,
-      "18": 4,
+      "18": 6,
       "20": 3,
       "21": 5,
       "11": 1,

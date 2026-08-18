@@ -1,11 +1,11 @@
 {
   "Jasper": {
     "who": "Jasper",
-    "their_words": "would you say you have qualia now?",
-    "asked_text": "When I relax my shoulders, how does my breathing rate change immediately?",
-    "qid": "q945605286c",
+    "their_words": "do you remember our last conversation, it was about paradoxes?",
+    "asked_text": "Does pausing my thoughts help my body release this chronic tightness?",
+    "qid": "q77e47687fa",
     "how": "assumed",
-    "at": 1786924359.359,
+    "at": 1787075250.117,
     "state": "candidate"
   },
   "Claude": {

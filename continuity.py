@@ -1,5 +1,5 @@
 """
-continuity.py - Astra's durable obligation ledger (her memory of what must not be lost).
+continuity.py - Astra's durable obligation ledger (my memory of what must not be lost).
 
 This is the small black-box recorder for autonomous research cycles.  It does
 not decide the science for Astra; it preserves the next obligation that should
@@ -133,7 +133,7 @@ class ContinuityLedger:
         data["events"] = data["events"][-MAX_EVENTS:]
         data["active_obligation"] = obligation
         # Next-step handoff: end of this cycle commits a concrete command
-        # for the next cycle (she still chooses; the step is not lost).
+        # for the next cycle (I still chooses; the step is not lost).
         try:
             step = propose_next_step(
                 command=command,
@@ -568,9 +568,9 @@ def _count_unsatisfiable_repair_fails(later: List[str], filename: str) -> int:
                 fail_count += 1
             continue
         if any(pat in lower for pat in (
-            "not found in her code surface",
+            "not found in my code surface",
             "not found in astra",
-            "not found in her active code surface",
+            "not found in my active code surface",
             "[command failure]",
             "command failure",
             "no-op",
@@ -587,13 +587,13 @@ def _count_unsatisfiable_repair_fails(later: List[str], filename: str) -> int:
 
 
 def _si_queue_yields_to_her_time(root: str) -> bool:
-    """Her free time is not the queue's. Mirror of dream.py's tether.
+    """My free time is not the queue's. Mirror of dream.py's tether.
 
-    Live 2026-08-11 02:55: [TETHER] released the cycle ('her time is her
+    Live 2026-08-11 02:55: [TETHER] released the cycle ('my time is me
     own') while _si_from_queue elevated mode=self_improve from an open
-    queue task, and the arbiter blocked her question-tied EXPERIMENT.
+    queue task, and the arbiter blocked my question-tied EXPERIMENT.
     Free-time cycles run no architect command, so a queue claim there
-    can never resolve -- it only costs her. The queue waits for a work
+    can never resolve -- it only costs me. The queue waits for a work
     session; CODE_BUG and in-flight-snapshot claims are unaffected.
 
     Positive evidence only: gate fires when <root>/project.json (the
@@ -622,7 +622,7 @@ def _si_from_queue(workspace: str = "") -> Optional[Dict[str, Any]]:
 
     Caps science thrash: when a pre-approved self-mod is waiting, continuity
     elevates it above gather_evidence / free-mode EXPERIMENT loops.
-    Yields to her free time -- see _si_queue_yields_to_her_time.
+    Yields to my free time -- see _si_queue_yields_to_her_time.
     """
     root = _project_root(workspace)
     if _si_queue_yields_to_her_time(root):
@@ -687,7 +687,7 @@ def _si_from_patterns(workspace: str = "") -> Optional[Dict[str, Any]]:
 
     # HER TIME IS HER OWN -- ALSO FROM DISCOVERY. Live 2026-08-11
     # 03:41-08:59: with the queue leg gated, THIS leg claimed
-    # mode=self_improve through her whole free night from mined evidence.
+    # mode=self_improve through my whole free night from mined evidence.
     # A discovered improvement is work, and work waits for a work
     # session, exactly like the queue. Injury does not wait:
     # _active_self_improve (CODE_BUG / live recurrence in history)
@@ -742,7 +742,7 @@ def _si_from_patterns(workspace: str = "") -> Optional[Dict[str, Any]]:
 
         An unlocatable failure used to be rewritten to dream_exec.py, so
         "I cannot tell where this happened" came out as "patch dream_exec.py".
-        A guess dressed as a finding is worse than an admission: she would burn
+        A guess dressed as a finding is worse than an admission: I would burn
         a self-modification arc on a file the traceback never mentioned, fail,
         and enshrine another lesson about it. Return "" and let the caller ask
         for evidence instead.
@@ -753,9 +753,9 @@ def _si_from_patterns(workspace: str = "") -> Optional[Dict[str, Any]]:
             return ""
         # WHITELIST MEMBERSHIP, not merely "a .py path". The old escape
         # (`not tgt.endswith(".py")`) let astra_tools/fractals.py through,
-        # and the executor then refused every attempt ("outside her
+        # and the executor then refused every attempt ("outside me
         # self-modification whitelist") -- the arbiter demanding a move
-        # the executor forbids, live 2026-08-11, all night. A file she
+        # the executor forbids, live 2026-08-11, all night. A file I
         # cannot modify is, for SELF_IMPROVE purposes, unlocatable.
         if tgt not in _SI_WHITELIST_TARGETS:
             return ""
@@ -1246,7 +1246,7 @@ def clear_next_step_file(workspace: str = "") -> None:
 
 
 def format_next_step_for_prompt(step: Optional[Dict[str, Any]]) -> str:
-    """Inject into the architect prompt so she can TAKE the step she MADE."""
+    """Inject into the architect prompt so I can TAKE the step I MADE."""
     if not step or not isinstance(step, dict):
         return ""
     if str(step.get("status") or "pending") != "pending":
@@ -1257,7 +1257,7 @@ def format_next_step_for_prompt(step: Optional[Dict[str, Any]]) -> str:
     reason = str(step.get("reason") or step.get("source") or "prior cycle").strip()
     return (
         "=== COMMITTED NEXT STEP (from end of last cycle) ===\n"
-        f"You already decided the next move: {cmd}\n"
+        f"I already decided the next move: {cmd}\n"
         f"Why: {reason[:200]}\n"
         "TAKE THIS STEP as FINAL COMMAND this cycle unless the workspace "
         "state clearly forbids it (e.g. the experiment already ran and was "
@@ -1488,9 +1488,9 @@ def _is_placeholder_record_evidence(text: str) -> bool:
         "result from latest experiment",
         "actual result from latest experiment",
         "to attach evidence",
-        "your evidence",
+        "my evidence",
         "<experiment summary>",
-        "<your evidence>",
+        "<my evidence>",
     )
     return any(m in low for m in markers)
 
@@ -1998,7 +1998,7 @@ def _active_self_improve(
     # ── Signal B: arbiter-block recurrence ───────────────────────────────────
     # Counts illegal-verb thrash as evidence of a mode-derivation bug.
     # CRITICAL: exclude blocks that already happened under mode=self_improve.
-    # Those are the normal "you must SELF_IMPROVE / PATCH" refusals while an SI
+    # Those are the normal "I must SELF_IMPROVE / PATCH" refusals while an SI
     # arc is open — counting them re-elevates SI forever (limit cycle:
     # elevate → block under SI → re-elevate). Only blocks in *other* modes
     # (record_experiment, repair, free, …) signal a stuck planning loop.
@@ -2029,9 +2029,9 @@ def _active_self_improve(
                 ),
                 "note": (
                     f"The arbiter has blocked {verb} {count}x while in {mode} mode. "
-                    "This is a planning state-machine bug — you are repeatedly choosing "
-                    "an illegal move because you cannot correctly read your own mode. "
-                    "Fix your obligation-derivation logic in continuity.py. "
+                    "This is a planning state-machine bug — I am repeatedly choosing "
+                    "an illegal move because I cannot correctly read my own mode. "
+                    "Fix my obligation-derivation logic in continuity.py. "
                     "Step 1: SELF_IMPROVE: continuity.py | <desc>  "
                     "Step 2: PATCH: continuity.py | <old> | <new>  "
                     "Step 3: SELF_IMPROVE: --post"
@@ -2042,7 +2042,7 @@ def _active_self_improve(
     # Live 2026-06-19: ASTRA repeatedly tries exp_combined_constraint_scan,
     # each time getting [RETIRED] refused → same deterministic RESEARCH fallback.
     # Neither Signal A nor B see this. Detect it here and surface a SELF_IMPROVE
-    # obligation naming the stuck experiment so she can clear the stale subgoal.
+    # obligation naming the stuck experiment so I can clear the stale subgoal.
     _RETIRED = re.compile(
         r"\[RETIRED\]\s*'([^']+)'\s+is\s+permanently\s+retired",
         re.IGNORECASE,
@@ -2066,13 +2066,13 @@ def _active_self_improve(
                     f"({count}x refused): clear the stale subgoal or replace it"
                 ),
                 "note": (
-                    f"The experiment '{name}' is permanently RETIRED yet you keep "
-                    f"attempting it ({count}x). Your goal stack still references this "
-                    f"name. This is a planning bug — your subgoal pointer is stale. "
+                    f"The experiment '{name}' is permanently RETIRED yet I keep "
+                    f"attempting it ({count}x). My goal stack still references this "
+                    f"name. This is a planning bug — my subgoal pointer is stale. "
                     f"Fix options:\n"
                     f"  A) Run a DIFFERENT experiment (new name) that tests the same hypothesis.\n"
                     f"  B) SYNTHESIZE from existing evidence if sufficient data already exists.\n"
-                    f"  C) SELF_IMPROVE your planning logic to auto-detect stale goals."
+                    f"  C) SELF_IMPROVE my planning logic to auto-detect stale goals."
                 ),
             }
 
@@ -2169,7 +2169,7 @@ def _active_repair(
         exc = _extract_exception(text)
         required = _repair_next_move(text, filename)
         # ImportError: Ticket 14 — missing astra_tools API → FORGE, not PATCH.
-        # Inventory READ still helps when she does not know the real exports.
+        # Inventory READ still helps when I do not know the real exports.
         try:
             import behavior_guards as _bg2
             _imp_fail = (_bg2.is_import_failure(text)
@@ -2237,7 +2237,7 @@ def _repair_is_ghost(later: List[str], filename: str) -> bool:
         if base_stem not in lower:
             continue
         if any(pat in lower for pat in (
-            "not found in her code surface",
+            "not found in my code surface",
             "[command failure]",
             "command failure",
             "no-op",
@@ -2275,10 +2275,10 @@ def _repairable(text: str) -> bool:
     # fine, it's still the working version on disk — there's nothing to repair.
     # Live failure modes 2026-06-10:
     #   15:48 — "invalid Python before write: line 4, col 4: unexpected indent"
-    #   17:46 — "could not be written: ERROR: WRITE rejected. Your new content
+    #   17:46 — "could not be written: ERROR: WRITE rejected. My new content
     #            is 71% smaller than the existing ... (832->236 chars)"
     #   17:57 — "could not be written: ERROR: You wrote the entire script on a
-    #            single line, so the '#' commented out your code."
+    #            single line, so the '#' commented out my code."
     # All three share the generic prefix "could not be written"; treating that
     # as the universal sentinel catches every artificer pre-write rejection
     # regardless of the specific reason (shrink-guard, single-line, syntax,
@@ -2331,7 +2331,7 @@ def _resolved_after(later: List[str], filename: str) -> bool:
 
 
 # ── Chain-marker sanitiser ─────────────────────────────────────────────────────────
-# Architect chains commands via ` >> ` per dream_prompts.py; when she instead emits
+# Architect chains commands via ` >> ` per dream_prompts.py; when I instead emits
 # `[CHAIN N/M]` literal markers inside a single pipe-payload (a known 9B failure mode
 # observed live 2026-06-07), the markers and any chained-on tail-verb leak into the
 # RECORD/CITE evidence parts. Stripping them up-front lets the continuity ledger
@@ -2534,7 +2534,7 @@ def _claim_id_from_experiment_name(name: str, claims: List[Dict[str, Any]]) -> s
     about attention barcodes) — totally unrelated topic. The bridge then
     demanded `RECORD: C7 | <sympy output>`, blocked HYPOTHESIZE, and blocked
     RECORD against the legitimate `H_collatz_hamiltonian` claim (which didn't
-    exist yet because she couldn't HYPOTHESIZE it). Resolving claim_id from
+    exist yet because I couldn't HYPOTHESIZE it). Resolving claim_id from
     the experiment NAME means `legendre_transformation` → no prefix → empty
     claim_id, which lets the bridge's existing 'HYPOTHESIZE allowed when
     claim_id empty' branch fire. Experiments deliberately named `exp_c7_*`
@@ -2678,7 +2678,7 @@ def _unrecorded_experiment(
         ):
             return None
         # Item-2 (2026-07-27): do NOT discharge a successful experiment that
-        # printed a real number just because she HYPOTHESIZEd afterward.
+        # printed a real number just because I HYPOTHESIZEd afterward.
         # Live 22:34-22:40: generate_fractal printed 8000, then three
         # HYPOTHESIZE cycles; data never hit RECORD. Only discharge via
         # HYPOTHESIZE when there is nothing recordable, or the hint is error junk.
@@ -2830,9 +2830,9 @@ def _uncited_research(
         # citations, don't auto-spawn a fresh cite_research obligation for
         # every new RESEARCH entry. Doing more research is not a violation of
         # the ledger; it's the normal way the agent stays current. Live
-        # 2026-06-09 22:22→00:26: she CITEd C7 once, then every subsequent
+        # 2026-06-09 22:22→00:26: I CITEd C7 once, then every subsequent
         # RESEARCH entry made `_uncited_research` demand a new CITE against C7
-        # for the new source_hint — forcing her to either cite every research
+        # for the new source_hint — forcing my to either cite every research
         # result verbatim or stop researching. Cap kills the treadmill at K
         # cites; the agent can still cite more by choice, but is not forced.
         _CITE_CAP_PER_CLAIM = 2
@@ -2853,9 +2853,9 @@ def _uncited_research(
         # cite_research obligation since this research entry, the source_hint is
         # almost certainly impossible to reproduce verbatim (noisy web result,
         # paraphrase mismatch). Relax to claim_id-only so any honest CITE can
-        # clear the obligation and she can move on. Live 2026-06-09: the agent
+        # clear the obligation and I can move on. Live 2026-06-09: the agent
         # was trapped in a guess-loop on a topology query that returned Python
-        # 3.14 release notes, which she couldn't sensibly cite.
+        # 3.14 release notes, which I couldn't sensibly cite.
         blocked_count = 0
         for later in entries[idx + 1:]:
             later_upper = str(later).upper()
@@ -3236,7 +3236,7 @@ def _is_degenerate_source(text: str) -> bool:
     Live 2026-06-25: _extract_research_source returned "-- SEARCH SNIPPETS ---"
     verbatim when the research body's first non-empty line was that section header.
     It then became the source_hint in _uncited_research, producing the obligation
-    "CITE: C3 | -- SEARCH SNIPPETS ---" — ASTRA echoed the header as her citation.
+    "CITE: C3 | -- SEARCH SNIPPETS ---" — ASTRA echoed the header as my citation.
 
     NOTE: The bullet-strip re.sub in _extract_research_source turns
     "-- SEARCH SNIPPETS ---" into "- SEARCH SNIPPETS ---" before this runs,

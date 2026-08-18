@@ -265,7 +265,7 @@ class Omega:
             prediction = Prediction(context_key=cycle_id, expectation="(no forecast)", confidence=0.5)
 
         # MIRROR: commit a self-prediction BEFORE the action runs. Sibling discipline to
-        # the Oracle: the agent must predict what she will do, not just what will happen.
+        # the Oracle: the agent must predict what I will do, not just what will happen.
         self_pred = None
         if self.mirror is not None and not idle:
             try:
@@ -287,7 +287,7 @@ class Omega:
     # ── HOOK A (part 1.5): grade a real outcome from an autonomous path ───────────
     def grade_autonomous(self, outcome_text: str) -> Optional[float]:
         """Grade a command outcome from an autonomous (non-Architect) path --
-        her curiosity EXPERIMENTs. The critic committed a per-command
+        my curiosity EXPERIMENTs. The critic committed a per-command
         forecast via note_command when the command executed; resolving it
         here is what feeds coping's advantage gate. The oracle is NOT
         reconciled: its forecast (if any) was about an Architect command
@@ -373,10 +373,10 @@ class Omega:
             log.warn(f"efficacy.update failed: {e}")
             base = 0.5
 
-        # MIRROR: reconcile the self-prediction against what she actually did. Updates
+        # MIRROR: reconcile the self-prediction against what I actually did. Updates
         # the count-based action posterior + behavioral tendencies as a side effect.
         # Reward is the REAL base (the same signal values reinforce on), not the
-        # value-shaped effective reward — the self-model learns about the world she
+        # value-shaped effective reward — the self-model learns about the world I
         # actually faces, not the policy's view of it.
         if self.mirror is not None and getattr(handle, "self_prediction", None) is not None:
             try:
@@ -424,10 +424,10 @@ class Omega:
 
     # ── HOOK B helper — salience for a memory about to be written ──────────────────
     def reinforce_self_trust(self, stable: bool) -> None:
-        """EDGE 3: once her identity has settled, she earns the right to trust her own
+        """EDGE 3: once my identity has settled, I earn the right to trust my own
         findings a little more - nudge the 'self' source class upward. Called on the
         consolidation cadence, floored by the SourceLedger so it can never crowd out
-        reality; a no-op while she is still drifting."""
+        reality; a no-op while I am still drifting."""
         if not stable or getattr(self, "source_ledger", None) is None:
             return
         try:
@@ -494,8 +494,8 @@ class Omega:
                 p = p + self._SELF_EXPLORATION_GAIN * max(0.0, min(1.0, self_surprise))
         except Exception:  # noqa: BLE001
             pass  # graceful — never let the dial fail the cognitive loop
-        # IDENTITY DRIFT: third tributary — how far her recent self has pulled from
-        # her settled baseline, gated by self-trust (high surprise variance = erratic
+        # IDENTITY DRIFT: third tributary — how far my recent self has pulled from
+        # my settled baseline, gated by self-trust (high surprise variance = erratic
         # = drift suppressed; converging surprise = intentional evolution = drift allowed).
         try:
             import json as _json, os as _os
@@ -522,8 +522,8 @@ class Omega:
         except Exception:  # noqa: BLE001
             pass  # graceful — identity drift is enrichment, not spine
         # PHASE C: fourth tributary — self-knowledge gap (Persona × Mirror divergence).
-        # When Astra's LLM-assessed traits don't match what her action stream shows,
-        # she doesn't know herself well → explore more to find out who she actually is.
+        # When Astra's LLM-assessed traits don't match what my action stream shows,
+        # I don't know myself well → explore more to find out who I actually is.
         try:
             from self_knowledge import SelfKnowledgeGap as _SKG
             import json as _json2, os as _os2

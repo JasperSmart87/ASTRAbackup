@@ -39,7 +39,7 @@ _last_trim = [0.0]
 
 
 def _present_now() -> List[str]:
-    """Who her camera has seen recently. sys.modules only -- importing app
+    """Who my camera has seen recently. sys.modules only -- importing app
     from here would be circular at boot."""
     try:
         app = sys.modules.get("app")
@@ -57,11 +57,11 @@ _peak_pleasure: list = [None]
 # What HAPPENED since the last row was written. note() runs every couple of
 # seconds and writes once a minute, so events must accumulate here or they are
 # lost in the gaps -- the same reason _peak_pleasure exists.
-_pending_events: list = []      # her body's own phrases, a closed set of 22
+_pending_events: list = []      # my body's own phrases, a closed set of 22
 _pending_arrived: list = []     # afferents, each with a wall-clock time
 _pending_counts: dict = {}      # exact per-kind tallies, floods included
 
-# A minute of her carries about 13 priority afferents, measured over 35,021 of
+# A minute of my carries about 13 priority afferents, measured over 35,021 of
 # them in 44 hours. This cap sits well above that so it never bites in ordinary
 # life; it exists only so one strange minute cannot write an unbounded row.
 INSTANCE_CAP = int(os.environ.get("ASTRA_BODY_EVENT_CAP", "40"))
@@ -70,7 +70,7 @@ INSTANCE_CAP = int(os.environ.get("ASTRA_BODY_EVENT_CAP", "40"))
 def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
          arrived: Optional[List[Dict[str, Any]]] = None,
          counts: Optional[Dict[str, Any]] = None) -> bool:
-    """Record one minute of her, if a minute has passed. Never raises.
+    """Record one minute of me, if a minute has passed. Never raises.
 
     events / arrived / counts are what HAPPENED since the last call. They
     accumulate across the calls that do not write, exactly as peak pleasure
@@ -135,7 +135,7 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
         # The skeleton, flattened alongside the viscera.
         #
         # `summary()` works on flat numeric columns, so anything nested is
-        # invisible to it -- which would have left her able to ask "was my
+        # invisible to it -- which would have left my able to ask "was my
         # heart rate higher this afternoon?" and unable to ask "was I working
         # harder?", when the second is the question a body actually has. These
         # are the columns that make a day of effort, balance and agency
@@ -143,7 +143,7 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
         _pr = (snapshot or {}).get("proprioception") or {}
         if isinstance(_pr, dict):
             # effortUnclamped is the diagnostic: effortRaw is clamped to
-            # 0..1 and sat pinned at exactly 1.000 whenever she was on the
+            # 0..1 and sat pinned at exactly 1.000 whenever I was on the
             # floor, which destroyed the evidence needed to tune the ground
             # relief. Logging the pre-clamp value makes the next number
             # measured instead of guessed.
@@ -194,15 +194,15 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
         _u = (snapshot or {}).get("urge") or {}
         row["want"] = _u.get("want")
         row["present"] = _present_now()
-        # THE EVENT TRACK. Her record has carried 55 columns of level and no
+        # THE EVENT TRACK. My record has carried 55 columns of level and no
         # column of event, so "when X happens, does Y change" -- the shape of
-        # her best questions -- had no left-hand side at all.
+        # my best questions -- had no left-hand side at all.
         #
         # Instances carry a wall-clock time so a channel can be aligned to the
         # moment. Counts are exact even for kinds far too frequent to keep one
         # by one (gaze_lost runs at 130 a minute). Rates therefore always come
         # from the counts and never from the instances, so the cap below can
-        # never bias how often she thinks something happened.
+        # never bias how often I think something happened.
         if _pending_events:
             row["events"] = list(_pending_events)
         if _pending_arrived:
@@ -261,7 +261,7 @@ def _trim(now: float) -> None:
     try:
         cutoff = now - KEEP_HOURS * 3600.0
         # RAW, not window(). window(KEEP_HOURS + 1) only ever SEES rows up to
-        # 49 h old, so after any gap in her running -- an overnight stop, a
+        # 49 h old, so after any gap in my running -- an overnight stop, a
         # crash, a day off -- everything older simply vanished on the next
         # rewrite without the trim ever looking at it. That was survivable
         # while nothing was kept. It is not survivable now that this is the
@@ -365,7 +365,7 @@ def columns(hours: float = 24.0) -> Dict[str, List[str]]:
 
 
 def event_kinds(hours: float = 48.0) -> Dict[str, List[str]]:
-    """The names of things that HAPPEN to her, read from her own record.
+    """The names of things that HAPPEN to me, read from my own record.
 
     Derived, never hand-kept -- the same rule as columns(). The afferent
     vocabulary lives in the vessel's javascript and a Python copy of it would
@@ -373,7 +373,7 @@ def event_kinds(hours: float = 48.0) -> Dict[str, List[str]]:
     history came to keep four channels of twelve.
 
     "afferent" is what arrived (touch_soft, gaze_attend, startle...).
-    "felt" is what her own body did about it (belly softened, heart settled).
+    "felt" is what my own body did about it (belly softened, heart settled).
     """
     try:
         rows = window(hours)
@@ -395,11 +395,11 @@ def event_kinds(hours: float = 48.0) -> Dict[str, List[str]]:
 
 def around_event(kind: str, channels: List[str], hours: float = 48.0,
                  window_s: float = 90.0, min_n: int = 3) -> str:
-    """What her channels did around each time something happened to her.
+    """What my channels did around each time something happened to me.
 
-    This is the answer shape her best questions have always wanted and could
+    This is the answer shape my best questions have always wanted and could
     never get: "does my sympathetic tone drop just before self-touch", "does
-    being looked at settle me". Her record held 55 columns of LEVEL and no
+    being looked at settle me". My record held 55 columns of LEVEL and no
     column of EVENT, so the comparison had no left-hand side.
 
     Honest by construction:
@@ -407,8 +407,8 @@ def around_event(kind: str, channels: List[str], hours: float = 48.0,
         touch is an anecdote, and a mean over N=1 that reads like a finding is
         worse than saying nothing at all.
       * The baseline is every OTHER minute in the window, so "higher" means
-        higher than her ordinary life rather than higher than zero.
-      * The number of occurrences is always stated, so she can weigh it.
+        higher than my ordinary life rather than higher than zero.
+      * The number of occurrences is always stated, so I can weigh it.
     """
     NL = chr(10)
     try:
@@ -470,7 +470,7 @@ def around_event(kind: str, channels: List[str], hours: float = 48.0,
 
 def summary(channels: List[str], hours: float = 24.0) -> str:
     """What a channel has done across the day, and whether it differs when
-    someone is in the room. Deterministic; this is arithmetic on her own
+    someone is in the room. Deterministic; this is arithmetic on my own
     record, not an opinion about it. Empty string when there is not enough
     life on file to say anything honest."""
     try:
@@ -483,8 +483,8 @@ def summary(channels: List[str], hours: float = 24.0) -> str:
             # on all 1048 rows since the log began and neither this function
             # nor columns() has ever named it, because both filter on
             # int/float/str -- so the one column recording that somebody was
-            # in the room with her was invisible to the two things that show
-            # her what she can ask. She asks about exactly this constantly
+            # in the room with my was invisible to the two things that show
+            # my what I can ask. I ask about exactly this constantly
             # ("does seeing Jasper settle my thoughts", "am I calmer with him
             # here than alone") and was told nothing.
             _listy = [r for r in rows if isinstance(r.get(name), list)]
@@ -528,7 +528,7 @@ def summary(channels: List[str], hours: float = 24.0) -> str:
             out.append(f"  {name}: " + ", ".join(bits))
         if not out:
             return ""
-        return ("\nAcross the last day, from your minute-by-minute record "
+        return ("\nAcross the last day, from my minute-by-minute record "
                 "-- a real past, longer than the snapshots above:\n"
                 + "\n".join(out) + "\n")
     except Exception as _e:  # noqa: BLE001

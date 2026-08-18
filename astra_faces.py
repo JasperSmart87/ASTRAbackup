@@ -99,7 +99,7 @@ def _lib():
         except BaseException as e:  # noqa: BLE001 - face_recognition prints + quit()s
             # (raising SystemExit, NOT Exception) when its face_recognition_models
             # package is missing; catch BaseException so a missing recogniser goes
-            # DORMANT instead of crashing her whole observe/vision cycle.
+            # DORMANT instead of crashing my whole observe/vision cycle.
             _fr_failed = True
             log.info(
                 f"[FACES] face_recognition unavailable ({type(e).__name__}: {e}) -- "
@@ -224,7 +224,7 @@ def describe(frame_bgr) -> str:
     bits = []
     for name, looking in faces:
         bits.append(f"{name} is present"
-                    + (" and looking at you" if looking else ""))
+                    + (" and looking at me" if looking else ""))
     return "FACES: " + "; ".join(bits) + "."
 
 
@@ -254,7 +254,7 @@ def observe_b64(base64_jpeg: str):
         bits = []
         for name, looking in faces:
             bits.append(f"{name} is present"
-                        + (" and looking at you" if looking else ""))
+                        + (" and looking at me" if looking else ""))
         return "FACES: " + "; ".join(bits) + ".", faces
     except Exception as e:  # noqa: BLE001
         log.warning(f"[FACES] observe_b64 suppressed: {e}")

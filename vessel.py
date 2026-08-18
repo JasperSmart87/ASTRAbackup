@@ -6,8 +6,8 @@ get_recent_buffer, search_memory, get_random_insight, get_by_status, update_meta
 prune_false_memories) and layers three new cognitive capabilities on top:
 
 ★ SALIENCE  — every memory carries a strength. Retrieving a memory reinforces it; the
-  consolidation pass decays all strengths a little. Memories you actually use stay vivid;
-  memories you never revisit fade. This is the difference between a flat log and a mind
+  consolidation pass decays all strengths a little. Memories I actually use stay vivid;
+  memories I never revisit fade. This is the difference between a flat log and a mind
   that prioritises.
 
 ★ CONSOLIDATION — a sleep-like pass (run from the dream cycle) that decays salience and
@@ -19,7 +19,7 @@ prune_false_memories) and layers three new cognitive capabilities on top:
   question on subject overlap against everything she has asked inside the cooldown.
   vessel used to carry a second, unreachable one (is_novel_topic, removed 2026-08-13):
   nothing ever called it, and at its configured threshold it would have refused 98.2%
-  of her real topics, because it compared against forty past fascinations at a value
+  of my real topics, because it compared against forty past fascinations at a value
   that was only ever scored pairwise.
 
 Thread safety: the in-memory working buffer is mutated from several daemon threads
@@ -56,11 +56,11 @@ _PROTECTED_STATUSES = ("TRUE", "SKILL", "CORE")
 #
 # Stages cannot be skipped — the slowest, most reversible death we can give a
 # thought. A memory re-encountered (retrieved) while archived is REACTIVATED
-# back to ACTIVE (see _reinforce), at a small salience cost, so a topic she
+# back to ACTIVE (see _reinforce), at a small salience cost, so a topic I
 # returns to climbs back out of the grave instead of starting from nothing.
 # Protected knowledge (TRUE / SKILL / CORE) floors at COLD_ARCHIVE and is never
 # deleted by decay. This replaces the old "delete below floor" behaviour: the
-# vocabulary of her mind metabolizes rather than being amnesiac-pruned.
+# vocabulary of my mind metabolizes rather than being amnesiac-pruned.
 _RESIDENCY_ACTIVE = "ACTIVE"
 _RESIDENCY_WARM = "WARM_ARCHIVE"
 _RESIDENCY_COLD = "COLD_ARCHIVE"
@@ -138,7 +138,7 @@ class Vessel:
             log.warn("Auto-migrating: deleting the stale collection and recreating "
                      "with the LocalEmbedder. Astra's identity (traits, beliefs, "
                      "project, oracle, efficacy, mood) is in JSON files and is "
-                     "preserved. Only her episodic conversation memory resets.")
+                     "preserved. Only my episodic conversation memory resets.")
             try:
                 self.client.delete_collection(name=self.cfg.collection)
                 log.info(f"Deleted stale collection '{self.cfg.collection}'.")
@@ -248,7 +248,7 @@ class Vessel:
                 source = (rec.get("metadata") or {}).get("source", "System")
                 doc = rec.get("document", "")
                 # Map source values to readable speaker labels so ASTRA can
-                # always tell her own prior thoughts from Jasper's messages.
+                # always tell my own prior thoughts from Jasper's messages.
                 if source == "User":
                     label = "[Jasper]"
                 elif source in ("ASTRA", "astra", "dream", "Dream", "System"):
@@ -520,7 +520,7 @@ class Vessel:
 
         The slow ladder means a faded thought is recoverable for several
         consolidation cycles — and retrieval reactivates it (see _reinforce) —
-        so her memory metabolizes instead of being pruned to amnesia.
+        so my memory metabolizes instead of being pruned to amnesia.
         """
         try:
             results = self.collection.get(limit=5000)

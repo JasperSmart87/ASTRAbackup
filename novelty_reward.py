@@ -17,11 +17,11 @@ import hashlib
 import re
 from typing import Iterable, List, Optional, Sequence, Set, Tuple
 
-# Near-zero: "a result she already possesses earns ~0"
+# Near-zero: "a result I already possesses earns ~0"
 KNOWN_RESULT_REWARD = 0.05
 STALE_RESEARCH_REWARD = 0.08
 
-# Signature tokens that dominate her perseveration loop
+# Signature tokens that dominate my perseveration loop
 _CANONICAL_KNOWN = (
     # box-count / fractal dim of classic Sierpinski
     (re.compile(r"box[_\s-]?dim(?:ension)?\s*[=:]\s*1\.5[89]\d*", re.I),
@@ -51,7 +51,7 @@ _SIZE_RE = re.compile(r"\b(\d{1,6})\b")  # include order=3..6 single digits
 
 
 def extract_known_tags(text: str) -> Set[str]:
-    """Canonical tags for results she has re-derived forever."""
+    """Canonical tags for results I have re-derived forever."""
     s = str(text or "")
     tags: Set[str] = set()
     for pat, tag in _CANONICAL_KNOWN:

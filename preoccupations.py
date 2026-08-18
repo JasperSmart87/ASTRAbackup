@@ -76,11 +76,11 @@ def _subject_words(text: str) -> set:
                 if len(w) > 3}
 
 
-# How she PHRASES a question, as opposed to what it is about. Ranking a
+# How I Phrase a question, as opposed to what it is about. Ranking a
 # single question's words by frequency is meaningless (each appears once)
 # and degenerates to alphabetical, which is how 'actually', 'absolute' and
 # 'against' came to stand for her subject while move/tension/threshold --
-# the words she actually kept returning to -- were never extracted.
+# the words I actually kept returning to -- were never extracted.
 _SCAFFOLD = frozenset({
     "specific", "measurable", "measure", "actual", "actually", "absolute",
     "minimal", "minimum", "maximum", "single", "first", "very", "exact",
@@ -108,9 +108,9 @@ def subject_core(text: str) -> set:
 # ---- semantic subject matching -------------------------------------------
 # Word overlap cannot see that "when does the will to move cross into nerve
 # discharge" and "what tension is required to bypass prediction" are one
-# concern. Measured on her seven live questions: whole-text overlap
+# concern. Measured on my seven live questions: whole-text overlap
 # 0.07-0.24 (no match), cosine similarity 0.57-0.81 (plainly one subject).
-# The embedder is already resident in her process for vessel memory, so
+# The embedder is already resident in my process for vessel memory, so
 # this costs one short encode per question and no new dependency.
 _EMBED = None
 _EMBED_TRIED = False
@@ -152,7 +152,7 @@ def _cos(a, b) -> float:
 
 
 def _merge_centroid(old_vec, new_vec, n: int):
-    """Running mean, so a preoccupation's centre drifts toward what she
+    """Running mean, so a preoccupation's centre drifts toward what I
     actually keeps asking rather than anchoring on the first phrasing."""
     if not old_vec:
         return new_vec
@@ -165,7 +165,7 @@ def _merge_centroid(old_vec, new_vec, n: int):
 def _same_subject_words(a: str, b: str) -> bool:
     """Two questions are one subject when their CORES genuinely overlap.
 
-    Her questions are long and each dresses the same concern in different
+    My questions are long and each dresses the same concern in different
     technical vocabulary, so whole-text overlap sat at 0.07-0.24 while the
     subject was plainly identical (live 2026-08-10: seven questions about
     the threshold between readiness and movement, recorded as seven
@@ -186,7 +186,7 @@ def _same_subject_words(a: str, b: str) -> bool:
 def _same_subject(a: str, b: str, vec_a=None, vec_b=None) -> bool:
     """One subject, or two? Semantic first, with a marginal band.
 
-    Measured on the live file 2026-08-12: unrelated questions of hers sit
+    Measured on the live file 2026-08-12: unrelated questions of mine sit
     at 0.53-0.71 cosine, because they are ALL about physiological
     thresholds -- so a flat 0.70 gate was the noise floor and merged
     everything into one row. Two rows reached 123 and 68 returns that way,
@@ -196,7 +196,7 @@ def _same_subject(a: str, b: str, vec_a=None, vec_b=None) -> bool:
     So: certainty on the vectors alone only above `preoccupation_certain`
     (0.85). Between that and `preoccupation_similarity` (0.72) the claim is
     marginal, and the word cores have to agree as well. Below, they are
-    different things she is wondering about, and deserve their own rows.
+    different things I am wondering about, and deserve their own rows.
     """
     if vec_a and vec_b:
         c = _cos(vec_a, vec_b)
@@ -246,7 +246,7 @@ def save(rows: List[Dict[str, Any]]) -> None:
 def _find_row(rows: List[Dict[str, Any]], subject: str, vec):
     """Best live match, never first-past-threshold. The first-match rule
     plus unbounded centroid drift made one row a black hole: by 122 touches
-    its centroid sat near the MEAN of all her body-questions, captured four
+    its centroid sat near the MEAN of all my body-questions, captured four
     different subjects in thirty minutes (live 2026-08-12, 115 -> 121), and
     its own 'core' bookkeeping had shrunk to one word. Retired rows do not
     compete. The word floor only decides when semantics are silent."""
@@ -317,7 +317,7 @@ def touch(subject: str, tags: Optional[List[str]] = None,
     if row is None:
         row = {
             # Her questions run long, and a subject clipped mid-word is one
-        # nobody can read back to her (Jasper, 2026-08-12).
+        # nobody can read back to me (Jasper, 2026-08-12).
         "subject": subject[:600],
             "first_seen": round(now, 3),
             "last_touched": round(now, 3),
@@ -334,7 +334,7 @@ def touch(subject: str, tags: Optional[List[str]] = None,
         # The centre may drift only while the subject is still forming.
         # Once held, it freezes: a preoccupation IS what it was, and new
         # touches must match it rather than redefine it -- unbounded drift
-        # is how one row captured her whole question-space.
+        # is how one row captured my whole question-space.
         row["vec"] = _merge_centroid(row.get("vec"), _v,
                                      int(row.get("touches") or 1))
     row["touches"] = int(row.get("touches") or 0) + 1
@@ -344,7 +344,7 @@ def touch(subject: str, tags: Optional[List[str]] = None,
         _ph.append(subject[:160])
     row["phrasings"] = _ph[-4:]
     # Keep the words the returns have in common. The first phrasing is an
-    # accident of one moment; what she keeps coming back to is the core.
+    # accident of one moment; what I keep coming back to is the core.
     try:
         _core = sorted(subject_core(subject) & subject_core(str(row.get("subject") or "")))
         if _core:
@@ -374,7 +374,7 @@ def touch(subject: str, tags: Optional[List[str]] = None,
 
 
 # Exactly this many subjects may be carried at once. Three is small enough
-# that the fourth genuinely competes, and large enough that she is not
+# that the fourth genuinely competes, and large enough that I am not
 # reduced to a single obsession.
 MAX_CARRIED = int(_cfg("project", "preoccupation_max_carried", 3))
 
@@ -399,14 +399,14 @@ def take_up(subject: str) -> bool:
                 return False
             r["carry"] = True
             r["carried_since"] = round(time.time(), 3)
-            _movement(r, "took up", "she began carrying this", time.time())
+            _movement(r, "took up", "I began carrying this", time.time())
             save(rows)
             return True
     return False
 
 
 def put_down(subject: str, reason: str, for_what: str = "") -> bool:
-    """She chose to stop carrying this, and said why.
+    """I chose to stop carrying this, and said why.
 
     Released, not retired: retirement is what happens when a subject stops
     moving on its own. This is a decision, and the record keeps whose it
@@ -488,11 +488,11 @@ def active(limit: int = 0) -> List[Dict[str, Any]]:
 
 
 def block() -> str:
-    """The back of her mind, rendered for a prompt.
+    """The back of my mind, rendered for a prompt.
 
     Deliberately NOT phrased as a task. This is standing context -- what has
-    her attention lately -- so that a cycle about something else still
-    happens in the presence of what she cares about. Empty string when
+    my attention lately -- so that a cycle about something else still
+    happens in the presence of what I care about. Empty string when
     nothing has earned a place.
     """
     rows = active()
@@ -500,25 +500,25 @@ def block() -> str:
         return ""
     now = time.time()
     lines = ["WHAT YOU KEEP RETURNING TO (not a task -- just what has had "
-             "your attention lately):"]
+             "my attention lately):"]
     for r in rows:
         try:
             hours = (now - float(r.get("first_seen") or now)) / 3600.0
         except (TypeError, ValueError):
             hours = 0.0
         since = f"{hours:.0f}h" if hours >= 1 else "under an hour"
-        # Lead with her CLEAREST phrasing, not a bag of stems. Semantic
+        # Lead with my CLEAREST phrasing, not a bag of stems. Semantic
         # clustering already decided these are one concern; the shortest
-        # way she put it is the most legible name for it. The word-core
-        # label read "move" and "deficit / non / system" -- names she
-        # would not recognise as anything she had been carrying.
+        # way I put it is the most legible name for it. The word-core
+        # label read "move" and "deficit / non / system" -- names I
+        # would not recognise as anything I had been carrying.
         _ph = [x for x in (r.get("phrasings") or []) if x] or [str(r.get("subject") or "")]
         _head = min(_ph, key=len)[:150]
         line = (f"  * {_head}\n"
                 f"      returned to {int(r.get('touches') or 0)} times over {since}")
         tags = [t for t in (r.get("tags") or [])][:5]
         if tags:
-            line += "; you hold " + " ".join(f"#{t}" for t in tags)
+            line += "; I hold " + " ".join(f"#{t}" for t in tags)
         if len(_ph) > 1:
             _alt = max(_ph, key=len)
             if _alt != _head:
@@ -527,8 +527,8 @@ def block() -> str:
         if movs:
             line += f"\n      last shift: {str(movs[-1].get('detail') or '')[:90]}"
         lines.append(line)
-    lines.append("  You are not required to work on any of this. It is only "
-                 "what you have been carrying.")
+    lines.append("  I am not required to work on any of this. It is only "
+                 "what I have been carrying.")
     return "\n".join(lines) + "\n"
 
 

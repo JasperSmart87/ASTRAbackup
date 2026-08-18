@@ -2,7 +2,7 @@
 goal_mode.py - deterministic goal-mode scaffold for Astra's research loop.
 
 The dream prompt can ask Astra to behave like a continuous, self-led research
-agent, but prompts alone are fragile. This module gives her a durable local
+agent, but prompts alone are fragile. This module gives my a durable local
 agenda and a runnable workspace script that can inspect the paper ledger and
 print the next legal research move.
 """

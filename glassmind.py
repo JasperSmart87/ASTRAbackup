@@ -7,7 +7,7 @@ module exposes it over the existing Flask dashboard as two tiny, read-only JSON 
 and serves the companion panel (glassmind.html).
 
 It is deliberately decoupled: it takes a *callable* that returns the live Subconscious (or
-its .omega), so it neither imports dream.py nor holds a stale reference. Wire it in your
+its .omega), so it neither imports dream.py nor holds a stale reference. Wire it in my
 app factory with one line:
 
     from glassmind import init_glassmind

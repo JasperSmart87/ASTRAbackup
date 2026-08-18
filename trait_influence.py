@@ -230,7 +230,7 @@ class TraitInfluence:
                                lo: float = 0.0, hi: float = 0.08) -> float:
         """
         Nudge novelty-injection probability by frontier influence.
-        High frontier scalar → more willingness to accept new traits (she's developing
+        High frontier scalar → more willingness to accept new traits (I's developing
         things that don't fit existing maps — lean into the exploration).
         lo + frac*(hi-lo) pattern; nudge is additive on base_prob.
         """

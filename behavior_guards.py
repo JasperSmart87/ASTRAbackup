@@ -102,14 +102,14 @@ def is_timeout_failure(text: str) -> bool:
 def is_missing_code_surface(text: str) -> bool:
     """True when the failure is 'file not in live workspace' (often archive-only).
 
-    Live thrash: ERROR variants include 'active code surface', 'her code surface',
+    Live thrash: ERROR variants include 'active code surface', 'my code surface',
     and \"Astra's code surface\" — all must match so phantom DEBUG targets never
     become REPAIR TARGET.
     """
     u = str(text or "").upper()
     if "ARCHIVE-ONLY MATCHES" in u:
         return True
-    # Any "not found … code surface" phrasing (active / her / Astra's)
+    # Any "not found … code surface" phrasing (active / me / Astra's)
     if "NOT FOUND" in u and "CODE SURFACE" in u:
         return True
     if "NOT FOUND IN ASTRA" in u and "CODE SURFACE" in u:
@@ -464,7 +464,7 @@ def repair_latch_refusal(
             return (
                 f"[REPAIR INVENTORY] ImportError repair for '{fname}'. "
                 f"Do NOT PATCH or EXPERIMENT yet. Required this cycle: {req}  "
-                f"then GREP: def | astra_tools. Only after inventory may you "
+                f"then GREP: def | astra_tools. Only after inventory may I "
                 f"PATCH: {fname} with symbols that actually exist. "
                 f"SELF_IMPROVE is still legal if a queue/in-flight arc is open."
             ), n, req
@@ -703,9 +703,9 @@ def roadmap_drift_update(
         first = steps[0]
         cite = (
             f"ROADMAP DRIFT ({n} cycles): open step still unchecked — "
-            f"'{first[:160]}'. Cite this step in your next move "
+            f"'{first[:160]}'. Cite this step in my next move "
             f"(WRITE/EXPERIMENT/RESEARCH that advances it) or SLEEP. "
-            f"Continuity must not lock you on off-roadmap topology thrash."
+            f"Continuity must not lock I on off-roadmap topology thrash."
         )
     if n >= ROADMAP_DRIFT_CLEAR_AFTER:
         clear = True

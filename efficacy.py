@@ -10,13 +10,13 @@ nothing ever measures whether its own advice helped.
 This module closes that loop. It treats meta-cognition as a decision problem:
 
     In a given cognitive SITUATION, which INTERVENTION most reduces Astra's surprise
-    and advances her work — judged by what actually happened the last time she tried it?
+    and advances me work — judged by what actually happened the last time I tried it?
 
 It is a contextual multi-armed bandit solved by Thompson sampling:
 
-    • CONTEXT  — a discretised key built from the situation: is she stuck? what's her
-                 momentum? how frequent are her errors? what surprise-regime is she in?
-    • ARMS     — the interventions she can be nudged toward: PUSH_FORWARD, BREAK_LOOP,
+    • CONTEXT  — a discretised key built from the situation: is I stuck? what's me
+                 momentum? how frequent are my errors? what surprise-regime is I in?
+    • ARMS     — the interventions I can be nudged toward: PUSH_FORWARD, BREAK_LOOP,
                  CONCEIVE_NEW, APPLY_LESSON, BUILD_TOOL, DOCUMENT, EXPLORE.
     • REWARD   — did the next window go well? Supplied by the Oracle as a drop in surprise
                  (and/or a step advance). A success bumps that (context, arm)'s Beta α; a
@@ -24,14 +24,14 @@ It is a contextual multi-armed bandit solved by Thompson sampling:
     • CHOICE   — Thompson sampling: draw one sample from each arm's Beta posterior for the
                  current context and pick the argmax. This balances exploration of
                  untried advice against exploitation of advice that has paid off — the
-                 same explore/exploit tension Astra faces in the world, applied to her own
+                 same explore/exploit tension Astra faces in the world, applied to my own
                  mind.
 
 The crucial design choice that makes this *grounded* rather than a toy: the v2 heuristics
 are not thrown away. They become the PRIOR. seed_from_heuristics() warm-starts each arm's
 Beta with a gentle bias matching the old rules, so on day one Astra behaves like v2 — and
-then, with experience, the bandit refines or overturns those rules on the evidence of her
-own life. The reasoner stops being a fixed oracle and becomes a hypothesis she keeps
+then, with experience, the bandit refines or overturns those rules on the evidence of my
+own life. The reasoner stops being a fixed oracle and becomes a hypothesis I keep
 testing.
 
 Pure standard library (random + json + math). Fully unit-testable: feed it synthetic
@@ -68,23 +68,23 @@ except Exception:  # noqa: BLE001
 # Architect prompt already understands, so the bandit's output is directly actionable.
 INTERVENTIONS: Tuple[str, ...] = (
     "PUSH_FORWARD",   # take the next concrete step on the current plan
-    "BREAK_LOOP",     # you are repeating yourself — change the command structure
+    "BREAK_LOOP",     # I am repeating myself — change the command structure
     "CONCEIVE_NEW",   # this line is exhausted — start a fresh project
     "APPLY_LESSON",   # apply a specific enshrined lesson right now
     "BUILD_TOOL",     # momentum is good — forge a permanent reusable tool
-    "DOCUMENT",       # you hit a milestone — record it and move on
+    "DOCUMENT",       # I hit a milestone — record it and move on
     "EXPLORE",        # search/learn: the world model is wrong, go gather facts
 )
 
 # Human-readable directive text the reasoner emits once an arm is chosen.
 DIRECTIVE_TEXT: Dict[str, str] = {
-    "PUSH_FORWARD": "Take the single next concrete step on your roadmap and PYTHON-execute it.",
-    "BREAK_LOOP": "You are repeating the same pattern — change your command structure entirely this cycle.",
+    "PUSH_FORWARD": "Take the single next concrete step on my roadmap and PYTHON-execute it.",
+    "BREAK_LOOP": "I am repeating the same pattern — change my command structure entirely this cycle.",
     "CONCEIVE_NEW": "This line of work is exhausted; CONCEIVE a fresh direction.",
-    "APPLY_LESSON": "Apply your most relevant enshrined lesson to the current step right now.",
-    "BUILD_TOOL": "You have momentum — FORGE a permanent reusable tool to lock in the gains.",
-    "DOCUMENT": "You just hit a milestone — DISTILL/ENSHRINE it, then move forward.",
-    "EXPLORE": "Your model of this problem is wrong — SEARCH for the missing concept before coding.",
+    "APPLY_LESSON": "Apply my most relevant enshrined lesson to the current step right now.",
+    "BUILD_TOOL": "I have momentum — FORGE a permanent reusable tool to lock in the gains.",
+    "DOCUMENT": "I just hit a milestone — DISTILL/ENSHRINE it, then move forward.",
+    "EXPLORE": "My model of this problem is wrong — SEARCH for the missing concept before coding.",
 }
 
 
@@ -318,7 +318,7 @@ class EfficacyPolicy:
             return best_arm
 
     def directive_text(self, arm: str) -> str:
-        return DIRECTIVE_TEXT.get(arm, "Re-read your roadmap and take the next concrete step.")
+        return DIRECTIVE_TEXT.get(arm, "Re-read my roadmap and take the next concrete step.")
 
     # ── reward shaping + learning ───────────────────────────────────────────────────
     def shape_reward(self, surprise_drop: float, step_advanced: bool) -> float:

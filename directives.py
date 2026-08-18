@@ -16,7 +16,7 @@ A directive auto-completes when:
   - its SENTINEL_FILE comes into existence
   A .done file is then written so the sentinel is not re-checked each cycle.
 
-ASTRA can also complete a directive herself by writing its .done file:
+ASTRA can also complete a directive myself by writing its .done file:
   FORGE: directives/my_directive.txt.done | completed
 
 Jasper writes directives by dropping .txt files in the directives/ folder.
@@ -226,12 +226,12 @@ def write_capability_gap(
     if failure_mode == "trivial":
         body = f"""CAPABILITY GAP DETECTED — '{experiment_name}' produced no measurable output.
 
-Your experiment ran but contained no numeric computation, no data loading, and no file output.
+My experiment ran but contained no numeric computation, no data loading, and no file output.
 A script that only imports libraries and prints a status line cannot serve as evidence.
 
 TO FIX THIS EXPERIMENT:
 1. READ: paper/experiments/{experiment_name}
-2. Identify what quantity you intended to measure (entropy, curvature, Betti number, etc.)
+2. Identify what quantity I intended to measure (entropy, curvature, Betti number, etc.)
 3. Find or build a tool in astra_tools/ that computes that quantity from real data
 4. PATCH the experiment to actually call that computation and save results
 5. EXPERIMENT: {experiment_name}
@@ -244,8 +244,8 @@ FORGE and EXECUTE_TOOL are always legal in any mode."""
     elif failure_mode == "hardcoded":
         body = f"""CAPABILITY GAP DETECTED — '{experiment_name}' used hardcoded literal data.
 
-Your experiment used a small hand-typed list of numbers as its dataset rather than
-measuring or loading real data. Hand-picked numbers only confirm what you typed.
+My experiment used a small hand-typed list of numbers as its dataset rather than
+measuring or loading real data. Hand-picked numbers only confirm what I typed.
 
 TO FIX:
 1. READ: paper/experiments/{experiment_name}
@@ -263,7 +263,7 @@ Reasons flagged: {'; '.join(reasons)}"""
     elif failure_mode == "pure_arithmetic":
         body = f"""CAPABILITY GAP DETECTED — '{experiment_name}' is pure calculator arithmetic.
 
-Your script computed a result from hardcoded scalar constants (e.g. baseline=0.75,
+My script computed a result from hardcoded scalar constants (e.g. baseline=0.75,
 optimized=0.52). Running it a thousand times will always return the same number.
 This is a spreadsheet formula masquerading as an experiment.
 
@@ -286,16 +286,16 @@ FORGE and EXECUTE_TOOL are always legal in any mode."""
     elif failure_mode == "random_matrix":
         body = f"""CAPABILITY GAP DETECTED — '{experiment_name}' measures random matrix properties.
 
-Your experiment generated synthetic random data (np.random.randn) as a stand-in for
+My experiment generated synthetic random data (np.random.randn) as a stand-in for
 real embeddings, then computed linear-algebra metrics (SVD, det, eig) on it.
-The results follow random matrix theory — they say nothing about your actual domain.
+The results follow random matrix theory — they say nothing about my actual domain.
 
 Reasons flagged: {'; '.join(reasons)}
 
 THE FIX: replace np.random.randn with REAL embeddings from the model.
 
 ripser is already installed. betti_calculator.py is ready in astra_tools/.
-The embedder is available — you have used it before (LM Studio nomic-embed-text).
+The embedder is available — I have used it before (LM Studio nomic-embed-text).
 
 TO BUILD REAL CAPABILITY:
 1. READ: paper/experiments/{experiment_name}
@@ -306,11 +306,11 @@ TO BUILD REAL CAPABILITY:
       # astra_tools is 3 levels up from paper/experiments/
       sys.path.insert(0, os.path.abspath(os.path.join(os.getcwd(), '../astra_tools')))
       from betti_calculator import compute_betti_from_embeddings
-      # Load real text from your paper or conversation history:
+      # Load real text from my paper or conversation history:
       texts = [
           "Structural coherence requires topological consistency.",
           "Semantic drift increases when curvature exceeds threshold tau.",
-          # ... add 20-30 relevant sentences from your paper/claims
+          # ... add 20-30 relevant sentences from my paper/claims
       ]
       # Use the LM Studio embedder via HTTP:
       import requests
@@ -323,7 +323,7 @@ TO BUILD REAL CAPABILITY:
       print(f"Real Betti numbers: b0={{result['betti0']}}, b1={{result['betti1']}}")
       print(f"Method: {{result['method']}}")
 4. EXPERIMENT: {experiment_name}_real
-5. If the topology is interesting, HYPOTHESIZE what the Betti numbers reveal about your domain
+5. If the topology is interesting, HYPOTHESIZE what the Betti numbers reveal about my domain
 
 FORGE and EXECUTE_TOOL are always legal in any mode."""
         gap_label = "random-matrix"
@@ -333,19 +333,19 @@ FORGE and EXECUTE_TOOL are always legal in any mode."""
         if _ripser_installed:
             body = f"""CAPABILITY GAP DETECTED — '{experiment_name}' simulates its own assumption.
 
-Your experiment generates data using the exact mathematical relationship it then
-"measures" — so the result can only ever confirm what you typed in.
+My experiment generates data using the exact mathematical relationship it then
+"measures" — so the result can only ever confirm what I typed in.
 
 Reasons flagged: {'; '.join(reasons)}
 
 GOOD NEWS: ripser is already installed and betti_calculator.py is ready.
-You do NOT need to install anything — you need to use REAL DATA.
+I do NOT need to install anything — I need to use REAL DATA.
 
 TO FIX:
 1. READ: paper/experiments/{experiment_name}
 2. Replace any np.random placeholder or closed-form expression with a real call:
       from betti_calculator import compute_betti
-      # Feed a real point cloud (e.g. from your embedding history):
+      # Feed a real point cloud (e.g. from my embedding history):
       betti = compute_betti(real_point_cloud)
       T_inv = 1.0 / (betti['betti0'] + 1e-6)
 3. To get real point clouds: embed text using the LM Studio API, or load saved
@@ -357,12 +357,12 @@ FORGE and EXECUTE_TOOL and INSTALL are always legal in any mode."""
         else:
             body = f"""CAPABILITY GAP DETECTED — '{experiment_name}' simulates its own assumption.
 
-Your experiment generates data using the exact mathematical relationship it then
-"measures" — so the result can only ever confirm what you typed in.
+My experiment generates data using the exact mathematical relationship it then
+"measures" — so the result can only ever confirm what I typed in.
 
 Reasons flagged: {'; '.join(reasons)}
 
-THE ROOT CAUSE: you are missing a real measurement tool. Your topology/homology
+THE ROOT CAUSE: I am missing a real measurement tool. My topology/homology
 metrics are currently placeholder values (np.random, closed-form expressions).
 
 TO BUILD REAL CAPABILITY:

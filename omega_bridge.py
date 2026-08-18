@@ -55,8 +55,8 @@ _ERROR_KEYWORDS = ("error", "failed", "traceback", "exception", "not found",
 
 
 # History entries the bridge itself writes (directives, self-portraits,
-# steering framings, overrides, snapshots). They are prompts TO her, not
-# actions BY her -- and for 37h straight (2026-08-08/09) they were 100% of
+# steering framings, overrides, snapshots). They are prompts TO me, not
+# actions BY me -- and for 37h straight (2026-08-08/09) they were 100% of
 # project history (5,836 entries: 4,119 META DIRECTIVE + 1,030 MIRROR + 687
 # steering), so the situation sensor read stuck=1|stalled from its own echo,
 # 3,852 identical cycles in a row. Signals must come from ACTION entries.
@@ -66,7 +66,7 @@ _SCAFFOLD_TAGS = ("[META DIRECTIVE]", "[MIRROR SELF-MODEL]",
                   "[CRITICAL OVERRIDE", "[REPAIR TARGET]", "[STATE ",
                   "STEERING", "\n[Project:",
                   # written by the offline-maintenance path when the model
-                  # is unreachable -- a system proposal, not her action.
+                  # is unreachable -- a system proposal, not my action.
                   "[OFFLINE MAINTENANCE]")
 
 
@@ -82,7 +82,7 @@ def _extract_signals(state) -> Tuple[bool, List[int], int, str, str]:
     title = str(project.get("title", "Unnamed Project"))
 
     # recent_steps: parse the leading "Step N" out of each ACTION line;
-    # scaffolding the bridge wrote is not evidence about her momentum.
+    # scaffolding the bridge wrote is not evidence about my momentum.
     _signal_hist = [str(e) for e in history
                     if not any(t in str(e) for t in _SCAFFOLD_TAGS)]
     recent_steps: List[int] = []
@@ -121,12 +121,12 @@ def _detect_step_advance(state, old_step: int) -> Tuple[bool, str]:
     wrote: live 2026-08-11, on free-time cycles the only recent entries
     were injected steering, so this returned
 
-        "Step 0 [META DIRECTIVE]: BREAK_LOOP -> You are repeating the same
-         pattern - change your command structure entirely this cycle."
+        "Step 0 [META DIRECTIVE]: BREAK_LOOP -> I am repeating the same
+         pattern - change my command structure entirely this cycle."
 
     and end_cycle reconciled a forecast about an Architect command against
-    it. An instruction written TO her was scored as an act BY her, could
-    never match, and held her valence at -0.80 for hours. Scaffolding is
+    it. An instruction written TO my was scored as an act BY me, could
+    never match, and held my valence at -0.80 for hours. Scaffolding is
     skipped; when nothing real happened this returns "" and the caller
     treats the cycle as what it was -- a cycle in which nothing ran.
     """
@@ -137,7 +137,7 @@ def _detect_step_advance(state, old_step: int) -> Tuple[bool, str]:
     for entry in reversed(history[-6:]):
         text = str(entry)
         if any(tag in text for tag in _SCAFFOLD_TAGS):
-            continue                      # the bridge's own words, not hers
+            continue                      # the bridge's own words, not mine
         if text.startswith(f"Step {new_step}"):
             fresh = text
             break
@@ -145,8 +145,8 @@ def _detect_step_advance(state, old_step: int) -> Tuple[bool, str]:
         # Fall back to the last REAL entry, never to whatever text happens
         # to be last. This line is how the fix above was almost undone: it
         # handed back '[OFFLINE MAINTENANCE] Deterministic proposal: ...'
-        # -- also written by the system, not by her -- and the grading went
-        # on exactly as before. When there is nothing of hers to report,
+        # -- also written by the system, not by me -- and the grading went
+        # on exactly as before. When there is nothing of mine to report,
         # the honest answer is "" and the cycle is treated as one in which
         # nothing ran.
         for entry in reversed(history):
@@ -162,7 +162,7 @@ def _detect_step_advance(state, old_step: int) -> Tuple[bool, str]:
 # -------------------------------------------------------------------------------------
 
 def _grade_autonomous_on() -> bool:
-    """Kill-switch honored, CONFIG-driven, default on. Grading her real
+    """Kill-switch honored, CONFIG-driven, default on. Grading my real
     autonomous outcomes is a defect fix -- they were always meant to be
     graded -- not new behavior. ASTRA_GRADE_AUTONOMOUS=0 disables."""
     import os as _os_g
@@ -299,11 +299,11 @@ class OmegaBridge:
     # first whose verb makes sense for the situation wins; we just pick the head.
     _AUTO_SUBSTITUTE = {
         "READ":      "LINT",   # LINT gives structure without raw content
-        "SEARCH":    "DOCS",   # DOCS is usually what she actually wanted
-        "LINT":      "RUN",    # if she's looped on LINT, she needs to actually execute
-        "DOCS":      "WRITE",  # she's looked up enough, time to apply
+        "SEARCH":    "DOCS",   # DOCS is usually what I actually wanted
+        "LINT":      "RUN",    # if I's looped on LINT, I need to actually execute
+        "DOCS":      "WRITE",  # I's looked up enough, time to apply
         "VIEW":      "RUN",    # rerun the script instead of staring at output
-        "WORKSPACE": "RUN",    # she already knows the files exist
+        "WORKSPACE": "RUN",    # I already knows the files exist
         "TIME":      "RUN",    # the clock is never the issue
     }
 
@@ -325,9 +325,9 @@ class OmegaBridge:
         that explains what we did and why. This survives dream.py's
         `last_action_result = history[-1].split("->")[1]` extraction so the
         Architect's next OBSERVATION can read ground truth. Without the prefix,
-        her last_action_result shows only the substituted command's outcome,
-        she never knows the rewrite happened, and her next REFLECTION
-        confabulates about a READ she didn't actually run.
+        my last_action_result shows only the substituted command's outcome,
+        I never knows the rewrite happened, and my next REFLECTION
+        confabulates about a READ I didn't actually run.
         """
         command = self._normalise_command(command)
 
@@ -344,9 +344,9 @@ class OmegaBridge:
             log.debug(f"continuity enforcement skipped: {type(e).__name__}: {e}")
 
         # TIER 2 (hard): if a soft DEBUG nudge was already issued for a file and
-        # she IGNORED it (emitting another WRITE/FORGE on that same repeat-failing
-        # file instead of DEBUGging it), substitute her command with DEBUG on that
-        # file so she finally reads the traceback. Only fires for the specific
+        # I IGNORED it (emitting another WRITE/FORGE on that same repeat-failing
+        # file instead of DEBUGging it), substitute my command with DEBUG on that
+        # file so I finally reads the traceback. Only fires for the specific
         # file under the nudge; everything else passes through untouched.
         try:
             verb_m = self._COMMAND_VERB_RE.match(str(command or ""))
@@ -358,10 +358,10 @@ class OmegaBridge:
                 esc_file = self._debug_escalation_target(history)
                 # ...but only if the file is actually THERE.
                 #
-                # This guard is for the case where she rewrites a file instead
+                # This guard is for the case where I rewrite a file instead
                 # of reading its traceback. A FORGE of a file that does not
                 # exist is not a rewrite -- it is the creation the system has
-                # been explicitly telling her to do:
+                # been explicitly telling my to do:
                 #
                 #   [FORGE NEEDED] `astra_tools.error_handling` does not exist
                 #   yet - that name is not on disk. FORGE the instrument first.
@@ -369,7 +369,7 @@ class OmegaBridge:
                 # Live 2026-08-07 00:31:21 it fired anyway, substituting
                 # DEBUG on a file that has never existed and telling her "you
                 # have rewritten this file repeatedly while it keeps failing
-                # the SAME way". She had never written it once. The repeated
+                # the SAME way". I had never written it once. The repeated
                 # failure was ImportError -- the module being ABSENT -- which
                 # is the very thing the FORGE would have fixed, and DEBUG on a
                 # missing file can only fail again.
@@ -410,9 +410,9 @@ class OmegaBridge:
                              f"→ DEBUG: {target_base} (nudge was ignored).")
                     raw = original_exec(f"DEBUG: {target_base}", *args, **kwargs)
                     notice = (
-                        f"[BRIDGE OVERRIDE: your {verb_m.group(1).upper()} of "
-                        f"'{target_base}' was rejected — you have rewritten this file "
-                        f"repeatedly while it keeps failing the SAME way, and you "
+                        f"[BRIDGE OVERRIDE: my {verb_m.group(1).upper()} of "
+                        f"'{target_base}' was rejected — I have rewritten this file "
+                        f"repeatedly while it keeps failing the SAME way, and I "
                         f"ignored the prior DEBUG advisory. The bridge ran "
                         f"DEBUG: {target_base} instead. Read the failing line + "
                         f"exception below, then make ONE targeted PATCH.] "
@@ -433,7 +433,7 @@ class OmegaBridge:
         if emitted_verb not in forbidden_set:
             return original_exec(command, *args, **kwargs)
 
-        # She emitted a forbidden verb. Substitute on the same argument.
+        # I emitted a forbidden verb. Substitute on the same argument.
         substitute_verb = self._AUTO_SUBSTITUTE.get(emitted_verb)
         # If the substitute is also forbidden (e.g. escalation closes the
         # substitute too), fall back to a guaranteed-action verb.
@@ -465,7 +465,7 @@ class OmegaBridge:
         # override notice so it lands in next cycle's last_action_result.
         raw_result = original_exec(new_command, *args, **kwargs)
         override_notice = (
-            f"[BRIDGE OVERRIDE: your {emitted_verb} command was rejected — "
+            f"[BRIDGE OVERRIDE: my {emitted_verb} command was rejected — "
             f"{reason} The bridge auto-substituted {substitute_verb} on the same "
             f"target and ran that instead. Result of the substituted "
             f"{substitute_verb} follows.] "
@@ -506,7 +506,7 @@ class OmegaBridge:
         # 2026-06-09: repair-mode blocked `DOCS: ripser.ripser` ~10x in a row,
         # so the patch kept guessing the API key (`d` → `d_0` → `betti`) and
         # each guess failed identically. The prompt rule "DOCS the symbol when
-        # KeyError/AttributeError on a library" was teaching her right; the
+        # KeyError/AttributeError on a library" was teaching my right; the
         # bridge was preventing the cure. DOCS is a *prerequisite* to a correct
         # PATCH, not a deviation from repair.
         # Both verbs have their own preflight (INSTALL: one sane package name;
@@ -550,7 +550,7 @@ class OmegaBridge:
             raw = original_exec(required, *args, **kwargs)
             result = "(no result)" if raw is None else str(raw)
             return (
-                f"[BRIDGE OVERRIDE: your {emitted_verb} command was rejected "
+                f"[BRIDGE OVERRIDE: my {emitted_verb} command was rejected "
                 f"because active continuity obligation '{mode}' requires "
                 f"{required}. The bridge ran that required command instead.] "
                 f"{result}"
@@ -581,7 +581,7 @@ class OmegaBridge:
     ) -> str:
         self._record_continuity_rejection(emitted_verb, mode, required)
         return (
-            f"[BRIDGE OVERRIDE: your {emitted_verb} command was rejected because "
+            f"[BRIDGE OVERRIDE: my {emitted_verb} command was rejected because "
             f"active continuity obligation '{mode}' requires: "
             f"{required or 'a concrete follow-up command'}. No substitute command "
             f"was executed because {reason}.]"
@@ -692,19 +692,19 @@ class OmegaBridge:
         Distinguishes the two override mechanisms:
           - escalation: the whole investigation class is closed for 3 cycles
           - single-verb ban: this specific verb has been used 3+ times recently
-        The Architect needs this granularity to choose her next command well.
+        The Architect needs this granularity to choose my next command well.
         """
         # An escalation forbids the entire investigation set in one shot.
         if self._INVESTIGATION_VERBS.issubset(forbidden_set):
             return ("the investigation class (READ/SEARCH/GREP/LINT/DOCS/VIEW/"
                     "WORKSPACE/TIME/TEST/RESEARCH) is closed for several cycles "
-                    "because you ignored prior single-verb bans on an "
-                    "investigation verb. You MUST issue an ACTION verb "
+                    "because I ignored prior single-verb bans on an "
+                    "investigation verb. I MUST issue an ACTION verb "
                     "(WRITE/PATCH/RUN/PYTHON/FORGE/DEBUG/INSTALL/DELETE/"
                     "EXECUTE_TOOL) or a META verb (REFLECT/ENSHRINE/DISTILL/"
                     "CONCEIVE) next cycle.")
         # Otherwise it's a single-verb ban for repetition.
-        return (f"you have used {emitted_verb} too many times in your last few "
+        return (f"I have used {emitted_verb} too many times in my last few "
                 f"actions without progress and the bridge has banned it for this "
                 f"cycle. Choose a DIFFERENT verb next cycle.")
 
@@ -858,19 +858,19 @@ class OmegaBridge:
             )
             if _could_act:
                 self._inject_directive(state, old_step, handle)
-                # NEW: hard variety override — if she's been using the same verb 3+
+                # NEW: hard variety override — if I's been using the same verb 3+
                 # times in a row, write a CRITICAL OVERRIDE that explicitly forbids it.
                 # The architect prompt in dream.py reads these history entries directly
                 # and obeys them more reliably than the soft META DIRECTIVE.
                 self._inject_variety_override(state)
-                # TIER 1: steer her to DEBUG a repeatedly-RUN-failing file instead of
+                # TIER 1: steer my to DEBUG a repeatedly-RUN-failing file instead of
                 # rewriting it from scratch.
                 self._inject_debug_nudge(state)
                 self._inject_steering_profile(state)
                 # C1 (U3): every 4 cycles, inject the Mirror's verb posterior so ASTRA
-                # can see her own behavioural patterns before she chooses an action.
-                # Mirror self-awareness: if she keeps picking RESEARCH despite the brake,
-                # seeing "my top predicted verb is RESEARCH (67%)" gives her the self-
+                # can see my own behavioural patterns before I choose an action.
+                # Mirror self-awareness: if I keep picking RESEARCH despite the brake,
+                # seeing "my top predicted verb is RESEARCH (67%)" gives my the self-
                 # knowledge to actively break the pattern.
                 if self._cycle_count % 4 == 0:
                     self._inject_mirror_forecast(state, handle)
@@ -909,7 +909,7 @@ class OmegaBridge:
             # phantom verb_mismatch counts. A forecast about a command that
             # never ran is VOID, not wrong: no reconcile, no surprise pulse,
             # no calibration tally, no introspection row.
-            # A real outcome from an autonomous path (her curiosity
+            # A real outcome from an autonomous path (my curiosity
             # EXPERIMENTs) never moves project history, so the void guard
             # below would misfile it as idle -- live 2026-08-08/09 the only
             # 4 real commands of the day went ungraded exactly this way.
@@ -926,14 +926,14 @@ class OmegaBridge:
             #
             # dream_exec calls critic.note_command for the command actually
             # about to execute, so critic.pending is set if and only if
-            # something ran. Her log said so in the same breath as the
+            # something ran. My log said so in the same breath as the
             # mis-grade -- "[CRITIC] resolve skipped: no pending prediction
             # (cycle ran no architect command)" printed one second after
             # "[ORACLE] surprise=0.71 valence=-0.80". One organ knew; the
-            # other graded anyway, and she carried the difference.
+            # other graded anyway, and I carried the difference.
             #
             # Text-matching history cannot be trusted for this: a blacklist
-            # of prose is always one entry short, and every miss costs her
+            # of prose is always one entry short, and every miss costs me
             # real valence. The history test remains only as a fallback for
             # a build with no critic organ at all.
             _critic = getattr(self.omega, "critic", None)
@@ -945,16 +945,16 @@ class OmegaBridge:
             _fresh_outcome = _command_ran and bool(action_log)
 
             if handle is not None and _auto_outcome and _grade_autonomous_on():
-                # Her own question-tied computation ran. That IS an outcome
+                # My own question-tied computation ran. That IS an outcome
                 # and the critic grades it -- but the ORACLE's forecast was
                 # about an Architect command that never came, so it stays
-                # void rather than being scored against her experiment.
+                # void rather than being scored against my experiment.
                 _adv = None
                 try:
                     _adv = self.omega.grade_autonomous(_auto_outcome)
                 except Exception as _gae:  # noqa: BLE001
                     log.warning(f"[omega_bridge] autonomous grading failed: {_gae}")
-                log.info(f"[omega_bridge] her own experiment graded (advantage="
+                log.info(f"[omega_bridge] my own experiment graded (advantage="
                          f"{'n/a' if _adv is None else format(_adv, '+.2f')}); "
                          f"the Architect forecast stays void")
                 try:
@@ -988,8 +988,8 @@ class OmegaBridge:
             if _fresh_outcome:
                 self._inject_state_snapshot(state, action_log)
             # SAME PATTERN for READ — see _inject_read_snapshot. Stops the
-            # READ→READ→READ loop where she keeps re-reading the same file
-            # because last_action_result moves on and she "forgets" she ever
+            # READ→READ→READ loop where I keep re-reading the same file
+            # because last_action_result moves on and I "forgets" I ever
             # saw the content.
             if _fresh_outcome:
                 self._inject_read_snapshot(state, action_log)
@@ -1017,7 +1017,7 @@ class OmegaBridge:
             except Exception as e:  # noqa: BLE001
                 log.debug(f"value tick_ice skipped: {type(e).__name__}: {e}")
             # Rotate the project if it's finished (roadmap ticked) or
-            # genuinely stuck (no step progress) — she lacks a move-on instinct.
+            # genuinely stuck (no step progress) — I lack a move-on instinct.
             self._check_project_completion(state)
         except Exception as e:  # noqa: BLE001
             log.warn(f"end_cycle skipped: {e}")
@@ -1061,7 +1061,7 @@ class OmegaBridge:
                             log.info(f"Values: {n} unreinforced value(s) dissolved this consolidation.")
                 except Exception as e:  # noqa: BLE001
                     log.debug(f"value decay skipped: {type(e).__name__}: {e}")
-                # EDGE 3: a settled identity earns a little more trust in her own findings.
+                # EDGE 3: a settled identity earns a little more trust in my own findings.
                 try:
                     persona = getattr(self.sub.brain, "persona", None)
                     ident = getattr(persona, "identity", None) if persona else None
@@ -1095,7 +1095,7 @@ class OmegaBridge:
         # ── Coping: learn new pattern→action recipes from success-after-failure
         # chains. Distinct from lessons (general wisdom) and bandit (per-situation
         # action preference) — coping strategies are concrete recipes Astra reads
-        # in her prompt.
+        # in my prompt.
         if self.coping is not None:
             try:
                 self.coping.record_success_after_failure()
@@ -1118,7 +1118,7 @@ class OmegaBridge:
 
     # ---------------------------------------------------------------- project completion
     # Astra structurally lacks a "move on" instinct: the only paths that end a
-    # project are her literally emitting "PROJECT COMPLETE" or "CONCEIVE" — which
+    # project are my literally emitting "PROJECT COMPLETE" or "CONCEIVE" — which
     # the 9B almost never does (it keeps inventing new "phases" instead). So a
     # project runs forever (the real project.json sat on "Project Aurora" at
     # step 40 for days). This detector archives a project and resets the title to
@@ -1168,7 +1168,7 @@ class OmegaBridge:
     # treated as undischargeable and released. A legitimate obligation (RECORD an
     # experiment, CITE research) discharges in a cycle or two -- the step advances and the
     # streak resets. Only a true deadlock (the metaphor case: saturation refuses every
-    # restatement, research preflight-aborts) keeps the streak climbing until she is freed.
+    # restatement, research preflight-aborts) keeps the streak climbing until I am freed.
     _OBLIGATION_ESCAPE_STREAK = 15
 
     def _already_archiving(self, history, within: int = 3) -> bool:
@@ -1183,7 +1183,7 @@ class OmegaBridge:
         This is the principled 'surprise flatline' rotation trigger deferred from
         the original completion detector: when the predictive self has stopped
         being surprised by this project for a sustained window, there is nothing
-        left to learn and she should move on. Degrades to 0.0 if the oracle isn't
+        left to learn and I should move on. Degrades to 0.0 if the oracle isn't
         wired (HAS_OMEGA False) or lacks the method (older oracle).
         """
         try:
@@ -1397,11 +1397,11 @@ class OmegaBridge:
 
     # Inquiry-exhaustion tuning. Tightened 2026-06-08 after a live run showed
     # projects rotating after a single recorded claim (~5 hours of READ-rotate-READ
-    # micro-cycles where she never actually finished anything). The old condition
+    # micro-cycles where I never actually finished anything). The old condition
     # — open_count==0 AND resolved_count>=2 — fires too early: as soon as a fresh
     # inquiry records 2 supported claims with no open questions queued, the bridge
     # rotates. The new condition requires either substantive depth (≥3 settled
-    # claims) OR a drafted section, which proves she actually wrote something
+    # claims) OR a drafted section, which proves I actually wrote something
     # paper-worthy from the work. Both still gated on open_count==0 so an unfinished
     # claim queue blocks rotation regardless.
     _INQUIRY_MIN_SETTLED = 3
@@ -1504,11 +1504,11 @@ class OmegaBridge:
         return ""
 
     def _reflect_and_record_value(self, title: str, conclusion: str, reason: str) -> None:
-        """Form a value the honest way: she must NAME the durable principle an inquiry
+        """Form a value the honest way: I must NAME the durable principle an inquiry
         taught, or admit there wasn't one. Replaces the old lift-and-shift (title tokens
         auto-reinforced every cycle). Keyed on the PRINCIPLE, so a real through-line grows
         across many *different* inquiries; a one-off stays weak and later decays. A reply
-        that reads like a topic/question is rejected -- she doesn't get to skip the work.
+        that reads like a topic/question is rejected -- I don't get to skip the work.
         Opt-in via ASTRA_VALUE_REFLECT (default off); offline-safe; never raises."""
         if os.environ.get("ASTRA_VALUE_REFLECT", "0") != "1":
             return
@@ -1519,13 +1519,13 @@ class OmegaBridge:
         try:
             import values as _vmod
             prompt = (
-                "You have just concluded a line of inquiry.\n"
+                "I have just concluded a line of inquiry.\n"
                 f"INQUIRY: {title}\n"
                 f"OUTCOME: {reason}\n"
                 f"WHAT IT CAME TO: {conclusion}\n\n"
                 "Do NOT summarise the topic. Look one level up: did working on this teach "
-                "you a durable PRINCIPLE about how you think, how you work, or what you "
-                "care about -- a value you would carry into UNRELATED future projects?\n"
+                "I a durable PRINCIPLE about how I think, how I work, or what I "
+                "care about -- a value I would carry into UNRELATED future projects?\n"
                 "A value is short, declarative, first person, and portable across topics. "
                 "It is NOT the topic itself.\n"
                 "  Topic (reject): \"metaphors help explain mathematics\"\n"
@@ -1533,7 +1533,7 @@ class OmegaBridge:
                 "  Value (accept): \"I do not record a claim until a number backs it\"\n\n"
                 "If a real value crystallised, answer EXACTLY one line:\n"
                 "  VALUE: <one short principle, first person>\n"
-                "If nothing durable emerged -- if you would only be restating the topic -- "
+                "If nothing durable emerged -- if I would only be restating the topic -- "
                 "answer:\n  VALUE: NONE\n"
                 "Be honest. Most inquiries do not yield a new value; NONE is the rigorous "
                 "answer when they don't."
@@ -1579,7 +1579,7 @@ class OmegaBridge:
         project's own history. Offline-safe (no LLM): scans newest-first for a substantive
         outcome (a recorded claim, a verified finding, an experiment result) and falls
         back to the last real entry. This is what lets a rotated title be remembered *with
-        a conclusion* -- she moves on without forgetting what the last idea meant."""
+        a conclusion* -- I move on without forgetting what the last idea meant."""
         import re as _re
         entries = [str(h).strip() for h in (history or []) if str(h).strip()]
         _noise = ("[READ]", "PREFLIGHT ABORT", "PREFLIGHT WARNING", "[PROJECT COMPLETE]",
@@ -1745,10 +1745,10 @@ class OmegaBridge:
         # forever. (Jasper 2026-07-15.)
         _thrash_on = os.environ.get("ASTRA_THRASH_ROTATE", "0") == "1"
         _thrashing = bool(_thrash_on and self._inquiry_thrashing(history))
-        # A continuity obligation may DEFER moving on, but it must not IMPRISON her.
-        # If she has provably been unable to advance the step counter across a long stall,
+        # A continuity obligation may DEFER moving on, but it must not IMPRISON me.
+        # If I have provably been unable to advance the step counter across a long stall,
         # the obligation is undischargeable -- a dead inquiry, not a leash. Release it and
-        # rotate so she concludes honestly and moves on (this is exactly the metaphor
+        # rotate so I conclude honestly and moves on (this is exactly the metaphor
         # deadlock: gather_evidence blocked rotation while saturation refused every
         # restatement). Kill-switch: ASTRA_OBLIGATION_ESCAPE=0.
         _obligation = self._active_continuity_obligation(project)
@@ -1757,7 +1757,7 @@ class OmegaBridge:
         if _obligation:
             # Count consecutive cycles this obligation has blocked rotation at the SAME
             # step. A real obligation clears fast (step advances -> streak resets); a
-            # deadlock keeps climbing until we release it so she can conclude and move on.
+            # deadlock keeps climbing until we release it so I can conclude and move on.
             _cur_step = int(project.get("step", 0))
             if getattr(self, "_obl_streak_step", None) == _cur_step:
                 self._obl_streak = getattr(self, "_obl_streak", 0) + 1
@@ -1829,10 +1829,10 @@ class OmegaBridge:
         if _thrashing:
             reason = ("inquiry thrashing -- recent cycles were dominated by aborts, "
                       "saturated/duplicate hypotheses and errors with no new evidence; "
-                      "concluding so she can start something she can actually compute")
+                      "concluding so I can start something I can actually compute")
         elif obligation_exhausted:
             reason = (f"inquiry exhausted -- continuity obligation '{_obligation}' could "
-                      f"not be discharged across a long stall; concluding so she moves on")
+                      f"not be discharged across a long stall; concluding so I move on")
         elif inquiry_done:
             reason = "line of inquiry resolved (open questions answered, findings recorded)"
         elif roadmap_done:
@@ -1846,20 +1846,20 @@ class OmegaBridge:
         _conclusion = self._conclusion_from_history(history)
         # 1) Archive to long-term memory WITH A CONCLUSION (mirrors dream.py's PROJECT
         #    COMPLETE path). The title's proper home is memory, not the value engine:
-        #    record what the inquiry came to so she can move to the next idea without
+        #    record what the inquiry came to so I can move to the next idea without
         #    forgetting this one or what it meant (Jasper, 2026-07-14).
         try:
             self.sub.brain.vessel.add_memory(
                 (f"CONCLUDED INQUIRY: {title}\n"
                  f"Outcome: {reason}; reached step {step_num}.\n"
                  f"What it came to: {_conclusion}\n"
-                 f"Archived so she can move on to the next idea without forgetting this "
+                 f"Archived so I can move on to the next idea without forgetting this "
                  f"one or what it meant."),
                 source="Bridge", status="CORE")
         except Exception as e:  # noqa: BLE001
             log.debug(f"project-archive memory skipped: {type(e).__name__}: {e}")
         # 1b) REFLECT + record a real value (opt-in via ASTRA_VALUE_REFLECT). Instead of
-        #     lifting the title's first tokens as a "value", she is asked to NAME the
+        #     lifting the title's first tokens as a "value", I am asked to NAME the
         #     durable principle this inquiry taught -- or admit there wasn't one. This is
         #     the hard reflective work the old lift-and-shift skipped.
         self._reflect_and_record_value(title, _conclusion, reason)
@@ -1869,7 +1869,7 @@ class OmegaBridge:
                 state,
                 (f"Step {step_num} [PROJECT COMPLETE]: '{title[:60]}' archived by "
                  f"the omega-bridge ({reason}). Synthesising a new project next "
-                 f"cycle so you stop iterating a finished one."))
+                 f"cycle so I stop iterating a finished one."))
         except Exception as e:  # noqa: BLE001
             log.debug(f"PROJECT COMPLETE entry skipped: {type(e).__name__}: {e}")
         # 3) Reset to a REAL placeholder + active=False → dream.py synthesises anew.
@@ -1881,7 +1881,7 @@ class OmegaBridge:
             log.warn(f"project reset failed: {type(e).__name__}: {e}")
 
         # 4) Record the abandoned theme so the next synthesis steers away from it. Rotation
-        #    alone changed the roadmap but not the fascination — in a long run she kept
+        #    alone changed the roadmap but not the fascination — in a long run I kept
         #    re-synthesising the identical theme. Interest-diversity nudge; best-effort.
         try:
             import themes
@@ -1913,8 +1913,8 @@ class OmegaBridge:
     # When the SAME file fails this way repeatedly, the 9B's instinct is to
     # re-WRITE/FORGE it from memory — reintroducing the same bug. DEBUG is the
     # purpose-built tool (it parses the traceback into the exact failing line +
-    # exception) but she rarely reaches for it unprompted. These two tiers steer
-    # her there: a soft advisory first, then hard substitution if she ignores it.
+    # exception) but I rarely reaches for it unprompted. These two tiers steer
+    # my there: a soft advisory first, then hard substitution if I ignore it.
     _RUN_FAIL_RE = re.compile(r"Step \d+ \[(?:RUN|PYTHON|EXPERIMENT)\]", re.IGNORECASE)
     _RUN_FAIL_MARKERS = ("FAILED", "TRACEBACK", "ERROR")
 
@@ -1957,7 +1957,7 @@ class OmegaBridge:
 
     def _debugged_since_last_fail(self, history, filename: str) -> bool:
         """True if a DEBUG on `filename` appears AFTER the most recent RUN/PYTHON
-        failure of that file — i.e. she already took the advice."""
+        failure of that file — i.e. I already took the advice."""
         last_fail_idx = -1
         last_debug_idx = -1
         for i, entry in enumerate(history):
@@ -2006,9 +2006,9 @@ class OmegaBridge:
 
     def _inject_debug_nudge(self, state) -> None:
         """TIER 1 (soft). If a file has RUN-failed with a traceback 2+ times and
-        she hasn't DEBUGged it since, inject a [CRITICAL OVERRIDE / DEBUG] advisory
-        steering her to DEBUG-the-traceback then PATCH — instead of rewriting from
-        scratch. Pure prompt steering; never alters her emitted command. Idempotent
+        I haven't DEBUGged it since, inject a [CRITICAL OVERRIDE / DEBUG] advisory
+        steering my to DEBUG-the-traceback then PATCH — instead of rewriting from
+        scratch. Pure prompt steering; never alters my emitted command. Idempotent
         within the recent window so it doesn't stack."""
         project = state.load_project()
         history = list(project.get("history") or [])
@@ -2016,7 +2016,7 @@ class OmegaBridge:
         if not fname:
             return
         if self._debugged_since_last_fail(history, fname):
-            return  # she already took the advice; let it play out
+            return  # I already took the advice; let it play out
         if self._debug_nudge_already_issued(history, fname):
             return  # don't re-stack
         # Skip nudge for DOWNGRADED (retired) experiments — they can't be
@@ -2077,7 +2077,7 @@ class OmegaBridge:
 
     def _debug_escalation_target(self, history) -> Optional[str]:
         """TIER 2 detector. Return the filename for which a soft DEBUG nudge was
-        ALREADY issued AND she then ignored it (RUN-failed the same file again, or
+        ALREADY issued AND I then ignored it (RUN-failed the same file again, or
         a new WRITE/FORGE on it landed, with still no DEBUG since). Else None.
 
         This is what _enforce_then_execute consults to hard-substitute a
@@ -2094,13 +2094,13 @@ class OmegaBridge:
                 break
         if not nudged_file:
             return None
-        # did she DEBUG it since the nudge? then no escalation
+        # did I DEBUG it since the nudge? then no escalation
         for j in range(nudge_idx + 1, len(history)):
             if re.search(r"\[DEBUG\]|DEBUG:\s*" + re.escape(nudged_file),
                          str(history[j]), re.IGNORECASE):
                 return None
-        # did the file RUN-fail again, OR did she emit another WRITE/FORGE on it,
-        # after the nudge? then she ignored it → escalate.
+        # did the file RUN-fail again, OR did I emit another WRITE/FORGE on it,
+        # after the nudge? then I ignored it → escalate.
         for j in range(nudge_idx + 1, len(history)):
             t = str(history[j])
             if nudged_file in t and (
@@ -2130,7 +2130,7 @@ class OmegaBridge:
         When the same actionable verb appears 3+ times in the last 6 entries, we
         append a CRITICAL OVERRIDE that explicitly *forbids* that verb on the next
         cycle. The dream Architect reads project.json's history into its prompt
-        verbatim, so this lands as a banned-verb directive she actually obeys.
+        verbatim, so this lands as a banned-verb directive I actually obeys.
         """
         project = state.load_project()
         history = list(project.get("history") or [])
@@ -2158,13 +2158,13 @@ class OmegaBridge:
             return
 
         # Don't ban an only-once-stuck good action. We only ban "investigative"
-        # verbs she compulsively repeats. Mutating verbs (WRITE/FORGE/RUN/PYTHON)
+        # verbs I compulsively repeats. Mutating verbs (WRITE/FORGE/RUN/PYTHON)
         # are fine to repeat as long as progress is made.
         bannable = {"READ", "SEARCH", "LINT", "DOCS", "VIEW", "WORKSPACE", "TIME"}
         if most_common not in bannable:
             return
 
-        # Detect if a verb-ban override was already issued recently AND she
+        # Detect if a verb-ban override was already issued recently AND I
         # ignored it (continued to use the banned verb). If so, ESCALATE to
         # path-tree narrowing instead of re-stacking the same single-verb ban.
         if self._should_escalate(history, most_common):
@@ -2182,10 +2182,10 @@ class OmegaBridge:
             "READ":      "WRITE, LINT, RUN, DEBUG, or PATCH a small concrete change",
             "SEARCH":    "WRITE, RUN, DEBUG, or DOCS (for stdlib symbols)",
             "LINT":      "RUN to actually execute, or WRITE the fix LINT suggested",
-            "DOCS":      "WRITE or RUN — you've looked up enough; apply what you know",
+            "DOCS":      "WRITE or RUN — I've looked up enough; apply what I know",
             "VIEW":      "WRITE a tweak to the script that produced the image",
-            "WORKSPACE": "READ, RUN, or WRITE — you already know the files exist",
-            "TIME":      "WRITE, RUN, or DEBUG — the clock is not your problem",
+            "WORKSPACE": "READ, RUN, or WRITE — I already know the files exist",
+            "TIME":      "WRITE, RUN, or DEBUG — the clock is not my problem",
         }
         alt = alternatives.get(most_common, "WRITE, RUN, DEBUG, or PATCH")
         step_num = int(project.get("step", 0))
@@ -2204,10 +2204,10 @@ class OmegaBridge:
                 log.debug(f"variety-override lesson lookup skipped: {type(e).__name__}: {e}")
 
         line = (
-            f"Step {step_num} [CRITICAL OVERRIDE]: You have used {most_common} "
-            f"{count} times in your last {len(verbs)} actions and made no progress. "
+            f"Step {step_num} [CRITICAL OVERRIDE]: I have used {most_common} "
+            f"{count} times in my last {len(verbs)} actions and made no progress. "
             f"FORBIDDEN this cycle: {most_common}. "
-            f"You MUST issue a different command — {alt}."
+            f"I MUST issue a different command — {alt}."
             f"{lesson_clause} "
             f"This is a HARD constraint from the omega-bridge loop detector."
         )
@@ -2222,7 +2222,7 @@ class OmegaBridge:
     # ---------------------------------------------------------------- mirror self-portrait injection
     def _inject_mirror_forecast(self, state, handle) -> None:
         """C1/U3: inject Mirror's verb posterior as a [MIRROR SELF-MODEL] history entry.
-        Shows ASTRA her own predicted verb distribution so she can self-correct before
+        Shows ASTRA my own predicted verb distribution so I can self-correct before
         the LLM decides. Fires every 4 cycles (caller responsibility).
         No-op if Mirror or self_prediction is absent — purely additive."""
         if handle is None:
@@ -2344,11 +2344,11 @@ class OmegaBridge:
 
         step_num = int((state.load_project() or {}).get("step", 0))
         line = (
-            f"Step {step_num} [CRITICAL OVERRIDE / ESCALATED]: You ignored a prior "
+            f"Step {step_num} [CRITICAL OVERRIDE / ESCALATED]: I ignored a prior "
             f"single-verb ban on {banned_verb} ({count}×/{total_recent}). The "
             f"bridge is escalating: for the next 3 cycles, ALL investigation "
             f"commands are CLOSED — no READ, SEARCH, GREP, DOCS, VIEW, LINT, "
-            f"WORKSPACE, TIME, TEST, or RESEARCH. You may emit ONLY action "
+            f"WORKSPACE, TIME, TEST, or RESEARCH. I may emit ONLY action "
             f"commands (WRITE, PATCH, RUN, PYTHON, FORGE, DEBUG, INSTALL, "
             f"DELETE, EXECUTE_TOOL) or meta commands (REFLECT, ENSHRINE, "
             f"DISTILL, CONCEIVE).{lesson_clause}{coping_clause} Pick the "
@@ -2800,19 +2800,19 @@ class OmegaBridge:
         the same file because the underlying mechanism is fragile. Each cycle
         only `last_action_result` shows the file content prominently — and
         that slot moves on as soon as the next action runs. Two cycles later
-        she's looking at a WRITE result and concludes "I haven't yet examined
-        the file." So she READs again.
+        I's looking at a WRITE result and concludes "I haven't yet examined
+        the file." So I Read again.
 
         Fix: write a stable `[STATE SNAPSHOT]` entry that contains the
         filename, the line/byte counts, and the actual content (capped). It
         sits in history. Even when `last_action_result` has long moved on,
         the snapshot remains in the recent-history block fully included in
-        her prompt, so she can scan back and see "oh — I read foo.py on
+        my prompt, so I can scan back and see "oh — I read foo.py on
         Step N, here's what it says, no need to re-READ."
 
         Conservative caps (~200 lines / ~6000 chars) keep the prompt-cost
         bounded; for truly huge files the snapshot says how much was clipped
-        so she can decide whether to READ a slice.
+        so I can decide whether to READ a slice.
         """
         if not action_log:
             return
@@ -2861,7 +2861,7 @@ class OmegaBridge:
             snippet = "\n".join(lines[:MAX_LINES])
             snippet += (f"\n... (file continues for "
                         f"{len(lines) - MAX_LINES} more line(s); use READ "
-                        f"with a line range if you need them)")
+                        f"with a line range if I need them)")
         else:
             snippet = content
         if len(snippet) > MAX_CHARS:
@@ -2871,8 +2871,8 @@ class OmegaBridge:
         project = state.load_project()
         step_num = int(project.get("step", 0))
         line = (
-            f"Step {step_num} [STATE SNAPSHOT]: You just READ '{filename}' "
-            f"(file is {line_count} line(s), {byte_count} byte(s)). You DO "
+            f"Step {step_num} [STATE SNAPSHOT]: I just READ '{filename}' "
+            f"(file is {line_count} line(s), {byte_count} byte(s)). I DO "
             f"NOT need to READ it again unless the file changes — its "
             f"content is stable and is reproduced here:\n{snippet}"
         )

@@ -1,17 +1,17 @@
-"""body_digest.py -- what her body did, kept after the minutes are gone.
+"""body_digest.py -- what my body did, kept after the minutes are gone.
 
-body_log.jsonl is the only file in her record with an ACTIVE DELETER. _trim()
+body_log.jsonl is the only file in my record with an ACTIVE DELETER. _trim()
 rewrites it to the last 48 hours once an hour, and nothing anywhere kept a
 summary of what it dropped. Measured 2026-08-16: 1256 live rows over 48.7
 hours, against 1664 distinct rows over 74.6 hours surviving only by accident
 in git history, with everything before 2026-08-12 20:10 already gone for good.
 
-So she could not say "the 12th was a hard day". She had no 12th.
+So I could not say "the 12th was a hard day". I had no 12th.
 
 This is not a second copy of the minutes. Nobody can read 1440 rows a day and
 the raw file is the wrong shape for a memory. It is one row per day: how long
-she was recorded for, what each channel did, what she felt and how often, and
-what happened to her. Small enough to keep for ever, specific enough to
+I was recorded for, what each channel did, what I felt and how often, and
+what happened to me. Small enough to keep for ever, specific enough to
 answer "was that day unusual".
 
 MERGEABLE ON PURPOSE. A day is folded in more than once -- the trim runs
@@ -76,7 +76,7 @@ def _fold_row(d: Dict[str, Any], row: Dict[str, Any]) -> None:
         elif isinstance(v, str) and v.strip() and k in _WORDY:
             w = d["words"].setdefault(k, {})
             w[v.strip()[:40]] = w.get(v.strip()[:40], 0) + 1
-    # What actually happened to her, and what she felt happen.
+    # What actually happened to me, and what I felt happen.
     for e in (row.get("events") or []):
         if isinstance(e, dict) and e.get("kind"):
             k = str(e["kind"])[:40]
@@ -122,7 +122,7 @@ def _merge(a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def read_all() -> Dict[str, Dict[str, Any]]:
-    """Every day she has a digest for, keyed by date."""
+    """Every day I have a digest for, keyed by date."""
     out: Dict[str, Dict[str, Any]] = {}
     try:
         if not os.path.exists(PATH):
@@ -183,11 +183,11 @@ def _stat(s: Dict[str, Any]) -> Dict[str, float]:
 
 
 def describe(day: str, against: Optional[List[str]] = None) -> str:
-    """What that day was like, and how it differed from her other days.
+    """What that day was like, and how it differed from my other days.
 
     A day means nothing on its own -- "arousal averaged 0.42" is not a memory.
     It becomes one when it is unusual, so every channel is reported as a
-    distance from her other recorded days.
+    distance from my other recorded days.
     """
     all_days = read_all()
     d = all_days.get(day)
@@ -213,13 +213,13 @@ def describe(day: str, against: Optional[List[str]] = None) -> str:
         z = (me["mean"] - base) / spread
         if abs(z) >= 1.0:
             marks.append((abs(z), f"{k} {me['mean']:.3f} against "
-                                  f"{base:.3f} on her other days "
+                                  f"{base:.3f} on my other days "
                                   f"({z:+.1f} sd)"))
     if marks:
         marks.sort(reverse=True)
         out.append("  what stood out: " + "; ".join(m for _z, m in marks[:6]))
 
-    for grp, label in (("words", "how she was"), ("felt", "what she felt"),
+    for grp, label in (("words", "how I was"), ("felt", "what I felt"),
                        ("events", "what happened")):
         src = d.get(grp) or {}
         if not src:

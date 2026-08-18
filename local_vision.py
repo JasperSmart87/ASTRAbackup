@@ -1,6 +1,6 @@
 """
 local_vision.py -- P5.6: an in-process LOCAL vision model (default: Gemma-3n-E4B)
-so ASTRA gets her own eyes with no LM Studio and no external server. Text cognition
+so ASTRA gets my own eyes with no LM Studio and no external server. Text cognition
 stays on the Qwen-Coder architect; this is the SEE path only.
 
 8GB reality: the architect (Qwen 4-bit, ~4.5GB) already owns the GPU, and a second

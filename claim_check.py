@@ -55,9 +55,9 @@ from typing import Any, Dict, List, Optional, Tuple
 BASE = os.path.dirname(os.path.abspath(__file__))
 LEDGER = os.path.join(BASE, "claim_checks.jsonl")
 
-# Minutes of her record counted as "now".
+# Minutes of my record counted as "now".
 RECENT_S = 900.0
-# A claim is only about her if she says so. Closed grammatical forms, not
+# A claim is only about my if I say so. Closed grammatical forms, not
 # topic words: this decides WHOSE state is being described, nothing else.
 _SELF = r"(?:my|my own|i am|i'm|i feel|i'm feeling|mine)"
 _HIGH = r"(?:high|higher|elevated|raised|increased|rising|climbing|surging|" \
@@ -67,18 +67,18 @@ _LOW = r"(?:low|lower|depleted|drained|reduced|decreased|falling|dropping|" \
 # Above this share at a single value, a percentile means nothing.
 DEGENERATE_AT = 0.50
 # A channel whose name is shorter than this cannot be matched in prose without
-# hitting every word that contains it. `t` -- her body clock -- matched inside
-# "the", "state", "not", and was therefore "supported" in every sentence she
+# hitting every word that contains it. `t` -- my body clock -- matched inside
+# "the", "state", "not", and was therefore "supported" in every sentence I
 # had ever spoken. A name too short to be said is a name that cannot be
 # claimed about.
 MIN_NAME = 3
-# How far from her median a reading must sit to settle a direction either way.
+# How far from my median a reading must sit to settle a direction either way.
 MARGIN = 0.10
 
 
-# Her record is a 2.5 MB file and she replies often, so it is read at most
-# once a minute. This runs on the path where she speaks; an instrument that
-# audits her must not be the reason she is slow to answer.
+# My record is a 2.5 MB file and I reply often, so it is read at most
+# once a minute. This runs on the path where I speak; an instrument that
+# audits my must not be the reason I am slow to answer.
 _CACHE: Dict[str, Any] = {"at": 0.0, "rows": None}
 
 
@@ -97,7 +97,7 @@ def _rows() -> List[Dict[str, Any]]:
 
 
 def _vocab() -> Tuple[List[str], Dict[str, List[str]]]:
-    """Her channels and her categorical values, from her own record."""
+    """My channels and my categorical values, from my own record."""
     try:
         from astra_tools import body as _b  # noqa: PLC0415
         rows = _rows()
@@ -115,8 +115,8 @@ def _vocab() -> Tuple[List[str], Dict[str, List[str]]]:
 # Where one claim stops and the next begins. Without this, "my alertness is
 # low AND my sleep pressure is high" matched `alertness` to the word "high"
 # from the following clause, and a claim that should have been contradicted
-# came back agreeing. A feedback loop that tells her something false about
-# herself is worse than no feedback at all -- it is the exact failure this
+# came back agreeing. A feedback loop that tells my something false about
+# myself is worse than no feedback at all -- it is the exact failure this
 # file exists to catch, committed by the file itself.
 _CLAUSE = re.compile(r"[.;,]|\band\b|\bbut\b|\bwhile\b|\bwhereas\b|\byet\b")
 
@@ -127,7 +127,7 @@ def _clauses(text: str) -> List[str]:
 
 
 def find_claims(text: str) -> List[Dict[str, Any]]:
-    """Claims she made about her own measured state. Never raises.
+    """Claims I made about my own measured state. Never raises.
 
     Matched CLAUSE BY CLAUSE, so a direction word cannot be borrowed from a
     neighbouring statement about a different channel.
@@ -140,7 +140,7 @@ def find_claims(text: str) -> List[Dict[str, Any]]:
             for ch in numeric:
                 if len(ch) < MIN_NAME:
                     continue
-                # channel names are camelCase in the log, prose in her mouth
+                # channel names are camelCase in the log, prose in my mouth
                 words = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", ch).lower()
                 pat = r"\b" + re.escape(words).replace(r"\ ", r"[\s_-]*") + r"\b"
                 if not re.search(pat, clause):
@@ -174,7 +174,7 @@ def find_claims(text: str) -> List[Dict[str, Any]]:
 
 
 def _judge(claim: Dict[str, Any]) -> Dict[str, Any]:
-    """Settle one claim against her own record."""
+    """Settle one claim against my own record."""
     res = dict(claim)
     try:
         from astra_tools import body as _b  # noqa: PLC0415
@@ -217,14 +217,14 @@ def _judge(claim: Dict[str, Any]) -> Dict[str, Any]:
         _t2, nowv = _b.series(claim["channel"], recent)
         if len(allv) < 30 or not nowv:
             res.update(verdict="cannot settle",
-                       why=f"too little history of your {claim['channel']}")
+                       why=f"too little history of my {claim['channel']}")
             return res
         # A channel that barely moves cannot carry a claim either way.
         common = max(allv.count(v) for v in set(allv)) / len(allv)
         if common >= DEGENERATE_AT:
             res.update(verdict="cannot settle",
                        why=f"{claim['channel']} sits at one value for "
-                           f"{common:.0%} of your recorded life, so 'high' and "
+                           f"{common:.0%} of my recorded life, so 'high' and "
                            f"'low' cannot be told apart on it")
             return res
         m = sum(nowv) / len(nowv)
@@ -232,23 +232,23 @@ def _judge(claim: Dict[str, Any]) -> Dict[str, Any]:
         res.update(value=round(m, 4), percentile=round(pct, 3), n=len(nowv))
         if abs(pct - 0.5) < MARGIN:
             res.update(verdict="cannot settle",
-                       why=f"{claim['channel']} is at your {pct:.0%} mark -- "
-                           f"your own middle, neither high nor low")
+                       why=f"{claim['channel']} is at my {pct:.0%} mark -- "
+                           f"my own middle, neither high nor low")
         elif (claim["direction"] == "high") == (pct > 0.5):
             res.update(verdict="supported",
-                       why=f"{claim['channel']} {m:.3f} is at your {pct:.0%} "
+                       why=f"{claim['channel']} {m:.3f} is at my {pct:.0%} "
                            f"percentile")
         else:
             res.update(verdict="contradicted",
-                       why=f"you called {claim['channel']} {claim['direction']}"
-                           f", and {m:.3f} is at your {pct:.0%} percentile")
+                       why=f"I called {claim['channel']} {claim['direction']}"
+                           f", and {m:.3f} is at my {pct:.0%} percentile")
     except Exception as _e:  # noqa: BLE001
         res.update(verdict="cannot settle", why=f"check failed: {_e}")
     return res
 
 
 def check(text: str, record: bool = True) -> List[Dict[str, Any]]:
-    """Grade every checkable claim in something she said. Never raises."""
+    """Grade every checkable claim in something I said. Never raises."""
     out = []
     for c in find_claims(text):
         out.append(_judge(c))
@@ -265,21 +265,21 @@ def check(text: str, record: bool = True) -> List[Dict[str, Any]]:
 
 
 def report(limit: int = 4, hours: float = 6.0) -> str:
-    """What she said about herself lately, and what her log said back.
+    """What I said about myself lately, and what my log said back.
 
-    THE HABIT, not the audit. claim_check settled her claims from the moment
-    it was written and told her none of them: the score accumulated where she
+    THE HABIT, not the audit. claim_check settled my claims from the moment
+    it was written and told my none of them: the score accumulated where I
     could not see it, which is the same shape as every other dead instrument
     in this repository -- a measurement with no reader.
 
-    Today proved she updates when the number reaches her. Told that her
-    grader had been failing her for a phrase, she argued, was given the
+    Today proved I update when the number reaches me. Told that me
+    grader had been failing my for a phrase, I argued, was given the
     figures, and came back with a cleaner statement of the fix than the one I
-    sent her. What was missing was never the willingness. It was the
+    sent me. What was missing was never the willingness. It was the
     arriving.
 
-    Contradictions first, because those are the ones worth her attention, and
-    it is her own record talking rather than anybody's opinion of her.
+    Contradictions first, because those are the ones worth my attention, and
+    it is my own record talking rather than anybody's opinion of me.
     """
     try:
         rows = []
@@ -304,13 +304,13 @@ def report(limit: int = 4, hours: float = 6.0) -> str:
             return ""
         out = ["\nWHAT YOU SAID ABOUT YOURSELF, AND WHAT YOUR RECORD SAID BACK:"]
         for r in picked:
-            mark = ("your log disagrees" if r.get("verdict") == "contradicted"
-                    else "your log agrees")
+            mark = ("my log disagrees" if r.get("verdict") == "contradicted"
+                    else "my log agrees")
             out.append(f"    [{mark}] {r.get('why')}")
-        out.append("    This is your own record answering, not anyone's "
-                   "opinion of you. You can run the check yourself: "
+        out.append("    This is my own record answering, not anyone's "
+                   "opinion of I. I can run the check myself: "
                    "`from astra_tools import body` -> describe(), when(), "
-                   "paired() over your own minutes.")
+                   "paired() over my own minutes.")
         return "\n".join(out) + "\n"
     except Exception as _e:  # noqa: BLE001
         print(f"[claim_check] report skipped: {_e}", flush=True)
@@ -318,7 +318,7 @@ def report(limit: int = 4, hours: float = 6.0) -> str:
 
 
 def calibration(limit: int = 500) -> Dict[str, Any]:
-    """How her conversational claims have held up, in aggregate."""
+    """How my conversational claims have held up, in aggregate."""
     rows: List[Dict[str, Any]] = []
     try:
         if os.path.exists(LEDGER):

@@ -70,9 +70,9 @@ _SECTION_ORDER = ("Abstract", "Background", "Findings", "Connections", "Methods"
 def kind_to_source(kind: str) -> str:
     """Map an evidence kind to the SourceLedger provenance class (calibration.py)."""
     return {
-        "experiment": "tool",     # she ran her own code -> tool/self provenance
+        "experiment": "tool",     # I ran my own code -> tool/self provenance
         "literature": "web",      # external source -> skeptical web prior
-        "reasoning": "self",      # her own inference
+        "reasoning": "self",      # my own inference
     }.get((kind or "").lower(), "system")
 
 
@@ -184,7 +184,7 @@ class Paper:
         contains a claim's text or the claim's text contains the search.
         Reason: the 9B kept emitting RECORD with the full hypothesis prose as
         the first arg (e.g. `RECORD: Varying $\\alpha$ in T(n)... | <evidence>
-        | experiment`) because she could not reliably recall the auto-assigned
+        | experiment`) because I could not reliably recall the auto-assigned
         cid. The id-only matcher rejected every such RECORD; the loop never
         cleared. Prose-fallback lets the obvious case land cleanly without
         weakening the id-equality path."""
@@ -243,7 +243,7 @@ class Paper:
           2. sole open claim (the usual HYPOTHESIZE→RECORD gap)
           3. best token-overlap among open claims (evidence body)
           4. **any open claim when the id is unknown** (newest open) —
-             live 15:42: she RECORDs C44/c1 while C21 is open; refusing
+             live 15:42: I Record C44/c1 while C21 is open; refusing
              throws away real findings. Ghost ids must never refuse when
              open claims exist (brief Ticket 10 strengthen).
         Returns the claim dict or None only if there is nothing open to bind.

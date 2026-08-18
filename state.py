@@ -160,9 +160,9 @@ class StateManager:
             f"My active project: {focus}",
         ]
         # C3 self-monitor: if the multi-timescale identity tracker (D1) reports a
-        # sustained drift between her recent self and her settled baseline, name it
-        # in the ego header so she can notice it — a guard against being slowly
-        # argued/looped out of who she is over a long session. Read-only + best-effort
+        # sustained drift between my recent self and my settled baseline, name it
+        # in the ego header so I can notice it — a guard against being slowly
+        # argued/looped out of who I am over a long session. Read-only + best-effort
         # (the line only appears when actually drifting; absent otherwise).
         try:
             drift_line = self._identity_drift_line()
@@ -174,7 +174,7 @@ class StateManager:
 
     def _identity_drift_line(self) -> Optional[str]:
         """Read identity.json (written by persona's IdentityDrift) and return a
-        one-line drift warning if she is currently drifting, else None. Decoupled
+        one-line drift warning if I am currently drifting, else None. Decoupled
         by file so StateManager needn't hold a reference to the persona/tracker."""
         import json as _json
         path = os.path.join(os.path.dirname(os.path.abspath(self.traits_path)), "identity.json")
@@ -207,7 +207,7 @@ class StateManager:
                 # Run 45: SALVAGE before surrendering. The observed corruption
                 # class (interrupted write) leaves a fully valid JSON object
                 # followed by garbage (NUL fill). Wiping the project over a
-                # recoverable tail would destroy her continuity for nothing.
+                # recoverable tail would destroy my continuity for nothing.
                 try:
                     with open(self.project_path, "r", encoding="utf-8") as f:
                         raw = f.read()

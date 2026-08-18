@@ -93,7 +93,7 @@ class Whisper:
             day_ago = now - 86_400
             recent = [t for t in self._recent_timestamps if t > day_ago]
             if len(recent) >= self.daily_cap:
-                return (f"WHISPER held back — you've already left "
+                return (f"WHISPER held back — I've already left "
                         f"{self.daily_cap} notes in the last 24h. Let Jasper "
                         f"breathe; the wisdom of a note is partly its rarity.")
 
@@ -111,8 +111,8 @@ class Whisper:
             log.warn(f"Could not write to notes_to_jasper.txt: {e}")
             return f"ERROR: WHISPER could not write the note: {e}"
 
-        # Also fold into her own memory so the next dream cycle can see what
-        # she just said. This is what makes the act *part of her* and not just
+        # Also fold into my own memory so the next dream cycle can see what
+        # I just said. This is what makes the act *part of me* and not just
         # a side-effect on Jasper's filesystem.
         try:
             self.vessel.add_memory(

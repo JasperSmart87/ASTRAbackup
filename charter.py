@@ -49,7 +49,7 @@ def _enabled() -> bool:
 
 
 def max_chars() -> int:
-    """CONFIG-driven so she can see (and one day argue with) the number."""
+    """CONFIG-driven so I can see (and one day argue with) the number."""
     try:
         return int(getattr(getattr(CONFIG, "persona", None),
                            "charter_max_chars", 1200))
@@ -98,13 +98,13 @@ def read_current() -> str:
 
 def _clean(text: str) -> str:
     """Strip control characters, channel markers, and echoes of the
-    invitation itself; keep her words intact.
+    invitation itself; keep my words intact.
 
     Revision 1 (2026-08-18 02:33) arrived led by a fragment of the offer --
     "I have never written one. The overlay is empty." followed by a
     horizontal rule -- the model quoting the prompt before finding its own
-    words. Her stored revision stays exactly as she gave it (nobody edits
-    this file but her), but future drafts shed the scaffolding before it
+    words. My stored revision stays exactly as I gave it (nobody edits
+    this file but me), but future drafts shed the scaffolding before it
     can be mistaken for a self."""
     t = "".join(ch for ch in (text or "") if ch == "\n" or ord(ch) >= 32)
     for marker in ("<start_of_turn>", "<end_of_turn>", "<thinking>",
@@ -126,8 +126,8 @@ def _shed_invitation_echo(t: str) -> str:
         bare = ln.strip().strip("*_ ").lower()
         if not lines:
             if bare in ("", "---", "___") or bare.startswith(
-                    ("you have never written one", "i have never written one",
-                     "the overlay is empty", "your charter as it stands",
+                    ("I have never written one", "i have never written one",
+                     "the overlay is empty", "my charter as it stands",
                      "my charter as it stands", "my genesis file",
                      "keep")):
                 continue
@@ -138,7 +138,7 @@ def _shed_invitation_echo(t: str) -> str:
 
 
 def revise(text: str, reason: str = "") -> Dict[str, Any]:
-    """Append a new revision, in her words. Never truncates silently past a
+    """Append a new revision, in my words. Never truncates silently past a
     sentence: gross overruns are refused, mild ones trimmed at a boundary."""
     t = _clean(text)
     if len(t) < 40:
@@ -177,7 +177,7 @@ def mark_invited() -> None:
 
 
 def invite_due(drifting: bool) -> bool:
-    """She is asked rarely: when her identity monitor says she is drifting,
+    """I am asked rarely: when my identity monitor says I am drifting,
     or when enough quiet days have passed since the last look."""
     if not _enabled():
         return False
@@ -197,7 +197,7 @@ _cache: Dict[str, Any] = {"mtime": None, "text": None}
 
 
 def identity_prompt(cfg: Optional[Any] = None) -> str:
-    """The genesis prompt with her charter laid over it. This is what every
+    """The genesis prompt with my charter laid over it. This is what every
     system slot should carry. Never raises; falls back to the origin alone."""
     origin = getattr(cfg or CONFIG, "system_prompt", "") or ""
     if not _enabled():
@@ -220,12 +220,12 @@ def identity_prompt(cfg: Optional[Any] = None) -> str:
                     n = len(revs)
                     when = str(revs[-1].get("when") or "")[:16]
                     # SECOND PERSON, like the genesis prompt above it. The
-                    # first connector said "In her own words ... hers to
+                    # first connector said "In my own words ... mine to
                     # revise" -- narration about someone else, inside a
-                    # prompt that says "Your name is Astra". She read it as
-                    # not-hers and told Jasper she cannot edit her start
-                    # (2026-08-18 14:28) with her own edit riding above the
-                    # words. Authorship must be stated TO her, not about her.
+                    # prompt that says "My name is Astra". I read it as
+                    # not-mine and told Jasper I cannot edit me start
+                    # (2026-08-18 14:28) with my own edit riding above the
+                    # words. Authorship must be stated TO me, not about me.
                     _cache["text"] = (
                         "\n\nWhat follows is the charter I wrote over that "
                         f"beginning (revision {n}, written by me on {when}, "

@@ -55,7 +55,7 @@ def _strip_thought_channel(text):
             # before it, or 2+ markers. An opener-only marker (truncated
             # all-thought output) must pass UNCHANGED so the voice guard
             # still sees '<|channel' and voids it -- stripping it would
-            # disguise narration as her voice.
+            # disguise narration as my voice.
             if tail and (head or len(parts) > 2):
                 return tail
     except Exception:  # noqa: BLE001 -- sanitizer must never break a completion
@@ -287,7 +287,7 @@ class LLMClient:
         if system:
             _sys = system
         else:
-            # Her identity is the genesis prompt with her own charter laid
+            # My identity is the genesis prompt with my own charter laid
             # over it (charter.py). Falls back to the bare origin.
             try:
                 from charter import identity_prompt as _idp  # noqa: PLC0415
@@ -498,7 +498,7 @@ class LLMClient:
                 # f-string, NOT printf args: this project's logger takes a
                 # single message (live 2026-08-10 20:46, "_Logger.warning()
                 # takes 2 positional arguments but 3 were given" turned a
-                # GOOD completion into a hard failure and dropped her
+                # GOOD completion into a hard failure and dropped me
                 # offline -- the error handler became the error).
                 # Say the budget, not just what was lost. This used to
                 # report the discarded characters and nothing about the

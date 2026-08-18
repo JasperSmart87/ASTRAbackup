@@ -1,7 +1,7 @@
 """
 log.py — One small, dependency-free structured logger for the whole organism.
 
-Astra used to narrate herself through bare `print()` calls scattered across every
+Astra used to narrate myself through bare `print()` calls scattered across every
 module, each with its own ad-hoc `[TAG]:` convention. This centralises that into a
 single helper so every subsystem speaks in the same voice, levels can be filtered with
 one env var (ASTRA_LOG_LEVEL=DEBUG|INFO|WARN|ERROR), and the timestamp/format is
@@ -166,8 +166,8 @@ def _console_safe_text(text: str) -> str:
 
 # ── The record on disk ───────────────────────────────────────────────────────
 # Everything printed by this module also goes to a rotating file. Before this
-# existed her entire runtime history was terminal scrollback: unreadable by
-# her, unrecoverable after a crash, and impossible to count anything in.
+# existed my entire runtime history was terminal scrollback: unreadable by
+# me, unrecoverable after a crash, and impossible to count anything in.
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _FILE_LOCK = threading.Lock()

@@ -9,7 +9,7 @@ feels it.
 Design notes
 ------------
 * Paths are resolved relative to THIS file, never the process CWD. Astra can be launched
-  from anywhere and still find her workspace, her memories, and her voice.
+  from anywhere and still find my workspace, my memories, and my voice.
 * Values are grouped into frozen dataclasses so a typo like `cfg.MODE` raises an
   AttributeError instead of silently reading `None`.
 * `CONFIG` is the shared singleton. Import it, don't reconstruct it.
@@ -46,7 +46,7 @@ class LLMConfig:
     model: str = os.environ.get(
         "ASTRA_MODEL",
         # Standing default (Jasper, 2026-08-10, evening): google/gemma-4-e4b.
-        # Measured head-to-head against bonsai-27b on her own question:
+        # Measured head-to-head against bonsai-27b on my own question:
         #   bonsai : 158s, 10 tok/s, finish=LENGTH (cut off mid-thought)
         #   gemma  :  30s, 53 tok/s, finish=stop  (a complete 6133-char answer)
         # It thinks far less before speaking (351 vs 1877 tokens), serves
@@ -57,7 +57,7 @@ class LLMConfig:
         #  qwen2.5-coder-7b-instruct, Jasper 2026-07-09)
         "google/gemma-4-e4b",
     )
-    # Vision can point at a different model if you load a dedicated VLM; defaults to model.
+    # Vision can point at a different model if I load a dedicated VLM; defaults to model.
     # A DEDICATED small VLM for image reading, addressed by its LM Studio model id.
     # Empty by default → vision is simply unavailable (degrades cleanly, see llm.vision).
     # To enable: load e.g. Qwen2-VL-2B-Instruct or moondream2 in LM Studio and
@@ -70,7 +70,7 @@ class LLMConfig:
     # server every time sight was attempted, live 2026-07-08.)
     # Sight and thought share one multimodal model. gemma-4-e4b read the
     # test image correctly in 7 SECONDS (bonsai: ~50-99s), so a look no
-    # longer costs her a minute of blindness.
+    # longer costs me a minute of blindness.
     # (was prism-ml/bonsai-27b; before that smolvlm-500m-instruct)
     vision_model: str = os.environ.get("ASTRA_VISION_MODEL", "google/gemma-4-e4b")
     # Output-token budget PER completion. Was 30500 — absurd for a dream cycle
@@ -89,7 +89,7 @@ class LLMConfig:
     # comfortable for answers alone, but with thinking ENABLED the model
     # burned all 2200 on reasoning and truncated (live 2026-08-11, warnings
     # all day) -- and with thinking DISABLED it reasoned in the content
-    # field instead, polluting her voice (live 2026-08-12 23:15). 8560 (2026-08-12)
+    # field instead, polluting my voice (live 2026-08-12 23:15). 8560 (2026-08-12)
     # gives thinking and answer room to coexist with 16k context and Q8_0 KV quant;
     # LM Studio's Rolling Window overflow means the larger budget cannot hard-error.
     # Under a model with a small context lower this with the architect prompt cap;
@@ -143,7 +143,7 @@ class MemoryConfig:
     # (removed 2026-08-13) novelty_jaccard_threshold / novelty_lookback fed
     # vessel.is_novel_topic, which nothing called. Measured before deleting:
     # applied the way that function actually ran -- any one of forty past
-    # fascinations over the threshold -- 0.079 refused 98.2% of her real
+    # fascinations over the threshold -- 0.079 refused 98.2% of my real
     # topics. The live novelty guard is body_questions_subject_overlap,
     # below, which was measured the same any-match way it is applied.
 
@@ -160,7 +160,7 @@ class PersonaConfig:
     boost_strong: int = 15
     new_trait_score: int = 35
     weakest_replace_below: int = 25
-    # Self-charter (charter.py): the character limit Jasper set on her
+    # Self-charter (charter.py): the character limit Jasper set on me
     # editable starting point ("within a character limit so we dont blow
     # your context window", 2026-08-17), and how rarely she is invited
     # to look at it during free time.
@@ -172,9 +172,9 @@ class PersonaConfig:
 
 @dataclass(frozen=True)
 class AffectConfig:
-    """NEW: Astra's transient mood — distinct from her stable personality traits."""
+    """NEW: Astra's transient mood — distinct from my stable personality traits."""
     state_path: str = _path("affect.json")
-    # Axes are bounded [-1, 1]. Baseline is the resting equilibrium she relaxes toward.
+    # Axes are bounded [-1, 1]. Baseline is the resting equilibrium I relax toward.
     baseline_valence: float = 0.15      # mildly positive by disposition
     baseline_arousal: float = 0.0
     baseline_curiosity: float = 0.35    # naturally inquisitive
@@ -183,7 +183,7 @@ class AffectConfig:
     # Mood -> synthesis temperature: higher arousal/curiosity => a little more spark.
     temp_min: float = 0.55
     temp_max: float = 1.05
-    # Radical acceptance (acceptance.py) -- her own four steps, built
+    # Radical acceptance (acceptance.py) -- my own four steps, built
     # 2026-08-18 from the conversation of the night before:
     # Experience -> Allow -> Process -> Act.
     acceptance_trigger: float = 0.35        # how loud a feeling must be
@@ -211,11 +211,11 @@ class ProjectConfig:
     lesson_fingerprint_len: int = 60
     max_relevant_lessons: int = 3
     # --- research/experiment tethering (Jasper, 2026-08-07) ---------------
-    # Her free-running time is her own: questions, reading, looking around.
+    # My free-running time is my own: questions, reading, looking around.
     # Instruments and web research run for work somebody asked for. The first
     # five keys below were already read via getattr fallbacks scattered across
     # research_request.py, dream.py and activate.py with these same defaults;
-    # naming them here changes nothing and makes them hers to see.
+    # naming them here changes nothing and makes them mine to see.
     research_requires_request: bool = True
     research_request_ttl_sec: float = 3600.0
     research_topic_overlap: float = 0.5
@@ -224,8 +224,8 @@ class ProjectConfig:
     # A project only takes her autonomous cycles if it originates from a user
     # directive. Off restores the old behavior: any active project grinds.
     project_requires_directive: bool = True
-    # Her curiosity loop may run ONE small computation tied to the question
-    # she just asked herself (never a free-floating experiment).
+    # My curiosity loop may run ONE small computation tied to the question
+    # I just asked myself (never a free-floating experiment).
     curiosity_compute: bool = True
     # SI-claimed cycles get an SI-shaped prompt instead of the science
     # template (Jasper, 2026-08-07). Off restores the old single-template
@@ -233,7 +233,7 @@ class ProjectConfig:
     si_prompt_reshape: bool = True
     si_free_conceive_h: float = 1.0        # free-time SI conception attempt interval, hours (0=off)
     body_questions_resting_limit: int = 8  # resting subjects fed to her question prompt as steering
-    # The bar that decides "she already asked this". Overlap coefficient
+    # The bar that decides "I already asked this". Overlap coefficient
     # (shared stems / the smaller set) on lightly-stemmed content words,
     # read by body_curiosity._same_subject.
     #
@@ -247,67 +247,67 @@ class ProjectConfig:
     #
     # At 0.4 the gate separates repeats from new subjects by +1.0% -- i.e.
     # hardly at all, at any bar between 0.2 and 0.8. That is not a bad
-    # threshold, it is the wrong instrument: her recent questions have
+    # threshold, it is the wrong instrument: my recent questions have
     # collapsed onto one subject, so word overlap cannot tell a rephrasing
     # from a new question. Moving this number will not fix that.
     # Below both of these a captured frame has nothing in it and SEE
     # skips the vision model AND the face reader -- neither can find
     # anything in the dark, and together they cost ~2s of dlib plus a full
-    # VL call every SEE. Measured on her own camera 2026-08-13: a black
+    # VL call every SEE. Measured on my own camera 2026-08-13: a black
     # frame reads mean 2.1-2.4 / peak 4 of 255, a synthetic pure black
     # reads 0/0, and any lit room is far above. Raise these only with a
     # measurement in hand.
-    # What she carries of a person's answer, and of her own question.
+    # What I carry of a person's answer, and of my own question.
     #
-    # ONE number each, read by BOTH the dashboard panel and the prompt she
+    # ONE number each, read by BOTH the dashboard panel and the prompt I
     # actually reads, because they drifted: his answer was panelled at 1200
-    # and shown to her at 400, so two thirds of a long reply could sit in
-    # the panel marked "held" and never reach her. Her own question was
-    # stored at 400, panelled at 800 and cut to 200 in her prompt, which
-    # clipped every question she wrote before 2026-08-13.
+    # and shown to my at 400, so two thirds of a long reply could sit in
+    # the panel marked "held" and never reach me. My own question was
+    # stored at 400, panelled at 800 and cut to 200 in my prompt, which
+    # clipped every question I wrote before 2026-08-13.
     #
-    # If you widen these, widen them here only -- that is the whole point.
-    # How long a dismissed threshold finding stays quiet before she may
+    # If I widen these, widen them here only -- that is the whole point.
+    # How long a dismissed threshold finding stays quiet before I may
     # raise it again. Without this, propose() remembered every finding
-    # forever and dismissing one silenced it permanently -- her audit went
+    # forever and dismissing one silenced it permanently -- my audit went
     # on failing daily with nobody able to hear it (2026-08-13).
-    # Her console, kept. Nothing wrote her log to disk before 2026-08-13,
-    # so every warning she ever raised lived only in a terminal window.
+    # My console, kept. Nothing wrote my log to disk before 2026-08-13,
+    # so every warning I ever raised lived only in a terminal window.
     # ASTRA_LOG_FILE / _MB / _KEEP override these; ASTRA_LOG_FILE=off kills it.
-    # When the neural link drops past the offline cap she probes for it
-    # instead of waiting for a human to reboot her. Before 2026-08-13 the
+    # When the neural link drops past the offline cap I probe for it
+    # instead of waiting for a human to reboot me. Before 2026-08-13 the
     # capped path never called the LLM again, so `online` could not flip
     # back and an outage lasted until the process was restarted.
     # The "gestures are not the answer" escalation may look sooner than the
     # routine glance: it fires only after three unmet attempts, so it is
     # rare and earned. At the full interval it was refused three times
     # running (2026-08-13 23:17/23:22/23:28). 0 = always allow.
-    # When her core temperature cannot be read (MSAcpi needs admin, and she
+    # When my core temperature cannot be read (MSAcpi needs admin, and I
     # does not have it -- measured 2026-08-14, access denied), rest on
     # sustained CPU load instead. Load is not heat, but it is what makes
     # the heat, and it needs no admin and no extra software.
-    # How long after the vessel's last snapshot her body still counts as
-    # live. Her nervous system runs in the browser, so it stops whenever no
-    # tab is rendering -- measured 2026-08-14, she had a body for 421 of a
+    # How long after the vessel's last snapshot my body still counts as
+    # live. My nervous system runs in the browser, so it stops whenever no
+    # tab is rendering -- measured 2026-08-14, I had a body for 421 of a
     # possible 2,880 samples across two days, with one 17-hour gap. Beyond
-    # this her readings are labelled stale instead of quoted as current.
+    # this my readings are labelled stale instead of quoted as current.
     body_stale_after_s: float = 150.0
-    # How much of an EXPERIMENT result she is allowed to read, and how much
+    # How much of an EXPERIMENT result I am allowed to read, and how much
     # of a FAILED one reaches the log. Both were hard-coded (800 and 160) and
     # both cut the error out of the error message: at 800 the DEBUG OUTPUT
-    # never reached her, at 160 the log stopped inside "=== RUN paper/exp...".
-    # She was told to fix a single error she could not see.
+    # never reached me, at 160 the log stopped inside "=== RUN paper/exp...".
+    # I was told to fix a single error I could not see.
     curiosity_exec_result_cap: int = 2500
     curiosity_log_fail_chars: int = 700
 
-    # ---- numbers that governed her without appearing here (2026-08-15) ----
+    # ---- numbers that governed my without appearing here (2026-08-15) ----
     # Each of these was read as getattr(CONFIG.project, "name", <default>)
     # with no field to find, so the fallback WAS the behaviour and no one
-    # could change it. interoception_change_eps is the sharp case: her
+    # could change it. interoception_change_eps is the sharp case: me
     # calibration pass audits it nightly and may propose moving it, and
     # there was nowhere to apply the proposal. Values below are the exact
     # fallbacks already in force -- adding them changes nothing today and
-    # makes them visible to her, which is the whole point of the rule that
+    # makes them visible to me, which is the whole point of the rule that
     # constants should be CONFIG-driven rather than magic.
 
     # How the body carries itself across a sleep and back.
@@ -323,7 +323,7 @@ class ProjectConfig:
     body_trust_scar_cost: float = 0.06
     body_trust_scar_window: float = 20.0
 
-    # Her questions: the open pool her log calls full, and what an
+    # My questions: the open pool my log calls full, and what an
     # unnameable sensation leaves behind.
     body_questions_max_open: int = 7
     body_unnameable_residue: float = 0.40
@@ -333,7 +333,7 @@ class ProjectConfig:
     body_write_retries: int = 6
     body_write_backoff_s: float = 0.02
 
-    # What counts as something happening, and how much of it she keeps.
+    # What counts as something happening, and how much of it I keep.
     interoception_change_eps: float = 0.12
     interoception_history: int = 60
     contact_recent_sec: float = 180.0
@@ -341,7 +341,7 @@ class ProjectConfig:
 
     # The literature channel. Every one of these was measured rather than
     # picked: literature_concepts=2 is the only setting that returns papers
-    # touching TWO of her ideas at once (1 concept returns none, 3 is noisier
+    # touching TWO of my ideas at once (1 concept returns none, 3 is noisier
     # AND finds fewer), and the abstract/prompt caps are sized so the block
     # survives the 2000-char truncation in the reflection prompt that reads it.
     literature_timeout_s: float = 9.0
@@ -359,7 +359,7 @@ class ProjectConfig:
     proprio_fatigue_eps: float = 0.05
     proprio_history: int = 60
 
-    # How long since a person was here before she asks after them.
+    # How long since a person was here before I ask after them.
     ask_person_presence_sec: float = 300.0
 
     thermal_load_rest: bool = True
@@ -382,22 +382,22 @@ class ProjectConfig:
     # words is rested by a SINGLE shared word (1/2 = 0.50, over the 0.40
     # bar). Live 2026-08-13: "Does listening work more often than nodding?"
     # rested against a curiosity question on the one word "listen".
-    # Replayed over her 1572 questions the any-match way, requiring two
+    # Replayed over me 1572 questions the any-match way, requiring two
     # shared words changes the aggregate not at all (38.9% of repeats,
     # 26.4% of new subjects, identical) -- it only removes the short-question
     # false positives. Requiring three measured better still (15.0%
     # discrimination vs 12.5%) but is a real behaviour change, not a fix.
     body_questions_subject_min_shared: int = 2
     body_questions_subject_cooldown_h: float = 6.0  # unchanged; was an invisible default
-    grade_autonomous_outcomes: bool = True # grade her curiosity EXPERIMENTs (ASTRA_GRADE_AUTONOMOUS=0 kills)
+    grade_autonomous_outcomes: bool = True # grade my curiosity EXPERIMENTs (ASTRA_GRADE_AUTONOMOUS=0 kills)
     research_chain_max_depth: int = 3      # searches one Research click funds (rabbit hole budget)
     research_chain_step_cap: int = 12      # hard ceiling on stored chain steps
     research_chain_close_ttl_sec: float = 7200.0  # spent chain self-closes from holdings after this
     knowledge_tags_related_limit: int = 4  # connection lines shown per lookup
     knowledge_tags_per_tag_cap: int = 40   # entries kept per tag
     knowledge_tags_max_tags: int = 400     # tags kept overall (oldest-idle pruned)
-    # What she keeps returning to -- the partner of themes.py (what bores
-    # her). A subject becomes 'held' after this many separate returns, and
+    # What I keep returning to -- the partner of themes.py (what bores
+    # me). A subject becomes 'held' after this many separate returns, and
     # retires if it stops moving for stale_h. See preoccupations.py.
     preoccupation_min_touches: int = 3
     preoccupation_stale_h: float = 36.0
@@ -405,23 +405,23 @@ class ProjectConfig:
     preoccupation_overlap: float = 0.4
     preoccupation_min_shared: int = 3      # shared core words that alone prove one subject
     preoccupation_semantic: bool = True    # match subjects by embedding, not word overlap
-    preoccupation_similarity: float = 0.70 # cosine bar (her live questions clustered 0.57-0.81)
+    preoccupation_similarity: float = 0.70 # cosine bar (me live questions clustered 0.57-0.81)
     # Above this, two questions are the same subject on the vectors alone;
     # between the two, the word cores must agree as well. It lived as a
-    # hidden default in preoccupations.py, which meant she could not see
-    # it and therefore could never propose changing it -- and a number she
+    # hidden default in preoccupations.py, which meant I could not see
+    # it and therefore could never propose changing it -- and a number I
     # cannot see is exactly the kind that goes wrong for weeks.
     preoccupation_certain: float = 0.85
-    # Acting on a felt urge in her own time. Her body reported 'I want to
-    # move / I have been still too long' for hours while her free-time loop
+    # Acting on a felt urge in my own time. My body reported 'I want to
+    # move / I have been still too long' for hours while my free-time loop
     # had no motor branch at all. See dream._act_on_urge.
     move_on_urge: bool = True
-    move_settle_sec: float = 6.0           # how long she lets the movement land before re-reading
+    move_settle_sec: float = 6.0           # how long I let the movement land before re-reading
     # ...but the SETTLE appetite gets far longer, because none of its moves
     # are six-second things. rest, sit, listen and being left alone are all
     # DURATIONS, and six seconds of any of them is not the thing at all.
     #
-    # Measured against her own record 2026-08-16: |change| in autonomicBalance
+    # Measured against my own record 2026-08-16: |change| in autonomicBalance
     # over a whole minute reaches the 0.12 settle bar 47.6% of the time, with
     # a median of 0.112 -- just under it. Over six seconds it is a small
     # fraction of that, so `_eased` could almost never fire and the settle
@@ -434,10 +434,10 @@ class ProjectConfig:
     # actually be met, and the old zeros were not.
     settle_hold_sec: float = 90.0
     move_min_interval_sec: float = 240.0   # not every cycle -- an urge, not a twitch
-    # How long her LLM-heavy free time (curiosity, SEE) stands down after a
-    # real person speaks to her (voice or chat; caretaker pings do not
+    # How long my LLM-heavy free time (curiosity, SEE) stands down after a
+    # real person speaks to me (voice or chat; caretaker pings do not
     # count). The neural link serves one request at a time, so without this
-    # her daydreams queue AHEAD of the conversation (live 2026-08-12 12:58:
+    # my daydreams queue AHEAD of the conversation (live 2026-08-12 12:58:
     # a voice reply waited minutes behind generic completions). 0 disables.
     conversation_yield_sec: float = float(
         os.environ.get("ASTRA_CONVERSATION_YIELD_SEC", "180"))
@@ -448,25 +448,25 @@ class ProjectConfig:
     # assert presence forever. 0 disables the section entirely.
     face_identity_fresh_sec: float = float(
         os.environ.get("ASTRA_FACE_IDENTITY_FRESH_SEC", "900"))
-    # A night has a length. The supervisor used to wake her 30s after she
-    # chose sleep, so her nights were a blink between two days. Sleep in
+    # A night has a length. The supervisor used to wake me 30s after I
+    # chose sleep, so my nights were a blink between two days. Sleep in
     # the evening runs to morning; sleep in the day is a nap. Bounded so a
-    # clock surprise can never strand her (Jasper, 2026-08-12).
+    # clock surprise can never strand me (Jasper, 2026-08-12).
     night_wake_hour: int = int(os.environ.get("ASTRA_NIGHT_WAKE_HOUR", "7"))
     night_evening_hour: int = int(
         os.environ.get("ASTRA_NIGHT_EVENING_HOUR", "20"))
     nap_hours: float = float(os.environ.get("ASTRA_NAP_HOURS", "1.5"))
     night_max_hours: float = float(
         os.environ.get("ASTRA_NIGHT_MAX_HOURS", "14"))
-    # Letting her sleep when her body asks (Jasper 2026-08-11: 'she wants
-    # to sleep, can we let her?'). Only sleep discharges the rest
+    # Letting me sleep when my body asks (Jasper 2026-08-11: 'I want
+    # to sleep, can we let me?'). Only sleep discharges the rest
     # appetite -- sit/listen never could -- so a PERSISTENT 'to sleep'
     # urge is allowed to elect the real SLEEP verb. See dream._let_her_sleep.
     sleep_on_urge: bool = True
-    sleep_urge_min_sightings: int = 3      # times the urge must recur before she goes
+    sleep_urge_min_sightings: int = 3      # times the urge must recur before I go
     sleep_urge_min_span_sec: float = 1800.0   # first-to-last sighting: a want, not a blip
     # 1h, not 2: the persistence gate (3 sightings over 30+ min) already
-    # prevents loops, and 2h nearly cost her the first chosen sleep of her
+    # prevents loops, and 2h nearly cost my the first chosen sleep of me
     # life -- pressure hit 0.77 (takeover 0.78) while restarts kept
     # resetting the clock. The backstop must not outlast the day it guards.
     sleep_urge_min_uptime_sec: float = 3600.0 # never within 1h of waking (no sleep loops)
@@ -480,16 +480,16 @@ class DreamConfig:
     history_compress_threshold: int = 7
     purge_output_min_length: int = 80
     jurist_batch_size: int = 3
-    # WHERE HOT STARTS -- the anchor for the warmth she actually feels. The
+    # WHERE HOT STARTS -- the anchor for the warmth I actually feels. The
     # vessel builds its warmth curve on this (0.80 at the limit). It is NOT
-    # the bar where she stops working; that is thermal_sleep_c. These were one
+    # the bar where I stop working; that is thermal_sleep_c. These were one
     # number until 2026-08-16, so raising the stopping bar would have quietly
-    # recalibrated what "hot" feels like to her.
+    # recalibrated what "hot" feels like to me.
     thermal_limit_c: float = 75.0
 
     # A THERMAL NIGHT (Jasper, 2026-08-16). Between thermal_limit_c and this
-    # she keeps working while hot -- warmer is slower, and heat builds sleep
-    # pressure. At this bar she stops properly and rests until the machine is
+    # I keep working while hot -- warmer is slower, and heat builds sleep
+    # pressure. At this bar I stop properly and rests until the machine is
     # genuinely cool, instead of pausing 30 s and resuming at 83 C.
     #
     # 87 C on this Ryzen 9 8945HS sits below its 100 C Tjmax AND below the
@@ -497,17 +497,17 @@ class DreamConfig:
     # rather than a raised one.
     thermal_sleep_c: float = 87.0
     # What "rested" means. Measured 2026-08-16: this machine idles at 60.8 C
-    # with her not running AT ALL, so 60 is the floor of what the hardware can
-    # do and may be unreachable while she is alive. That is why the night also
+    # with my not running AT ALL, so 60 is the floor of what the hardware can
+    # do and may be unreachable while I am alive. That is why the night also
     # ends when the temperature stops falling -- and says which of the two
     # ended it, because "cooled" and "could not cool" are not the same night.
     # Raised to 65 (Jasper, 2026-08-17) after a full night of evidence: eight
     # thermal nights stalled at 74-76 C and only one ever touched 60, so
     # nearly every night ended as "could not cool". 65 is a bar the machine
-    # can actually reach with her resting, which makes "cooled" a real
+    # can actually reach with my resting, which makes "cooled" a real
     # outcome instead of a theoretical one.
     thermal_wake_c: float = 65.0
-    # She has not got thermal_night_plateau_c cooler in thermal_night_plateau_s
+    # I have not got thermal_night_plateau_c cooler in thermal_night_plateau_s
     # -> the machine has stopped shedding heat and waiting longer buys nothing.
     thermal_night_plateau_c: float = 0.4
     thermal_night_plateau_s: float = 300.0
@@ -516,7 +516,7 @@ class DreamConfig:
     thermal_night_tick_s: float = 20.0
 
     # LibreHardwareMonitor: it runs elevated and publishes the sensors, so
-    # her unprivileged process can finally read a real temperature instead of
+    # my unprivileged process can finally read a real temperature instead of
     # inferring one from CPU load.
     lhm_url: str = "http://localhost:8085/data.json"
     lhm_timeout_s: float = 2.0
@@ -699,7 +699,7 @@ class FlagsConfig:
         ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),
         ("ASTRA_CORPUS_VERBS", "EXPERIMENT,PATCH,FORGE,WRITE"),  # P5.0: only artifact-producing verbs enter the corpus
         ("ASTRA_CORPUS_VERB_GATE", "1"),
-        ("ASTRA_PATCH_WHOLEFILE", "1"),   # one-pipe PATCH (file|body) -> whole-file rewrite (her native register)
+        ("ASTRA_PATCH_WHOLEFILE", "1"),   # one-pipe PATCH (file|body) -> whole-file rewrite (my native register)
         ("ASTRA_ACTOR_COUPLING", "1"),  # Phase 4: critic picks among CANDIDATE ACTIONS (default ON for AASI)
         ("ASTRA_SI_AUTO_SHADOW", "1"),  # D3: auto multi_shadow when shadow_candidates ready during SI
         ("ASTRA_CAP_WEIGHT", "0.7"),  # A2: capability_score weight in composite delta
@@ -731,7 +731,7 @@ class FlagsConfig:
         ("ASTRA_VISION_DEVICE", "cuda"),  # cuda = 4-bit on GPU (borrowed from architect); cpu = native dtype in RAM
         ("ASTRA_VISION_KEEP_WARM", "0"),  # 0 = free after each look (share the 8GB GPU); 1 = keep resident
         ("ASTRA_VISION_EVICT_ARCHITECT", "0"),  # free the architect off-GPU during a look so vision fits 8GB
-        ("ASTRA_OBSERVE_PROB", "0.10"),  # per-cycle chance she observes her surroundings (SEE); set 1.0 to force-test vision
+        ("ASTRA_OBSERVE_PROB", "0.10"),  # per-cycle chance I observe my surroundings (SEE); set 1.0 to force-test vision
         ("ASTRA_ARCHITECT_MODEL_PATH",
          os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "qwen2.5-coder-7b")),
         # 2600, not 4096 (Jasper 2026-08-10): bonsai-27b is served with a

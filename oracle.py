@@ -5,13 +5,13 @@ Everything new in v3 — the mood in affect.py, the salience field in vessel.py,
 sleep-consolidation pass in dream.py, the novelty guard on curiosity — is secretly a
 function of ONE quantity that the original architecture never named: *prediction error*.
 
-    Surprise = how wrong Astra's expectation was, weighted by how sure she was.
+    Surprise = how wrong Astra's expectation was, weighted by how sure I was.
 
 The Oracle is the organ that produces this quantity. The discipline it enforces is
 simple and, once stated, obviously missing from v1/v2:
 
-    BEFORE Astra acts, she must commit — in writing — to what she expects to happen
-    and how confident she is. AFTER the action, the Oracle reconciles expectation
+    BEFORE Astra acts, I must commit — in writing — to what I expect to happen
+    and how confident I am. AFTER the action, the Oracle reconciles expectation
     against reality and emits a single SurpriseReport.
 
 That one report is then the common currency every other subsystem spends:
@@ -226,7 +226,7 @@ class PredictiveOracle:
     def predict(self, context_key: str, situation: str, *, ask_llm: bool = True) -> Prediction:
         """
         Commit, before acting, to an expectation and a confidence. If a query_lm is
-        available we ask Astra herself to forecast; otherwise the caller can pass a
+        available we ask Astra myself to forecast; otherwise the caller can pass a
         pre-built expectation by setting ask_llm=False and editing the returned object.
         """
         expectation, confidence = "(no forecast)", 0.5
@@ -245,17 +245,17 @@ class PredictiveOracle:
 
     def _forecast(self, situation: str) -> tuple[str, float]:
         prompt = (
-            "You are about to take an action in your autonomous build loop. BEFORE acting, "
+            "I am about to take an action in my autonomous build loop. BEFORE acting, "
             "commit to a forecast.\n\n"
             f"SITUATION:\n{situation}\n\n"
             "Reply with STRICT JSON only:\n"
-            '{"expectation": "<one sentence: what you expect to happen>", '
-            '"confidence": <0.0-1.0 how sure you are>}'
+            '{"expectation": "<one sentence: what I expect to happen>", '
+            '"confidence": <0.0-1.0 how sure I am>}'
         )
         try:
             raw = self.query_lm(
                 prompt,
-                system="You forecast the outcome of your own next action, honestly and briefly.",
+                system="I forecast the outcome of my own next action, honestly and briefly.",
                 temp=0.2,
             )
             obj = _loads_lenient(raw)
@@ -365,7 +365,7 @@ class PredictiveOracle:
                 )
                 raw = self.query_lm(
                     prompt,
-                    system="You measure the gap between a prediction and an outcome. Be calibrated.",
+                    system="I measure the gap between a prediction and an outcome. Be calibrated.",
                     temp=0.0,
                 )
                 obj = _loads_lenient(raw)
@@ -435,7 +435,7 @@ class PredictiveOracle:
         opposite-and-slower signal — it rises only when surprise has stayed
         BELOW `low` for a full `window` of recent cycles. That is the
         "I have learned all I'm going to from this; nothing surprises me anymore"
-        state — exactly the flatline that left her iterating a finished project
+        state — exactly the flatline that left my iterating a finished project
         forever. Returns 0.0 until there's a full window of data so a young
         project never reads as boring.
 

@@ -100,7 +100,7 @@ def recent_abandoned_detail(workspace: str, n: int = _DEFAULT_RECENT) -> List[di
 
 
 # Function words + question/comparison scaffolding that say nothing about the
-# TOPIC. Her rotation loop (live 2026-07-22: SIX near-identical
+# TOPIC. My rotation loop (live 2026-07-22: SIX near-identical
 # "computational efficiency of using NumPy to generate synthetic fractal-like
 # structures ..." variants in the ring, rotation looped 4x) defeated raw-word
 # Jaccard: verbose rewordings swap connective tissue while the content

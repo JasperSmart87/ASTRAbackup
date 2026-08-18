@@ -31,21 +31,21 @@ class Jurist:
 
         prosecutor_arg = self.llm.query(
             self._prosecution_prompt(existing_fact, raw_evidence_pack),
-            system="You are an aggressive, purely logical prosecutor. You strictly obey instructions.",
+            system="I am an aggressive, purely logical prosecutor. I strictly obey instructions.",
             temp=self.t.prosecutor,
         )
         log.debug("Prosecution rests.")
 
         defense_arg = self.llm.query(
             self._defense_prompt(existing_fact, prosecutor_arg, raw_evidence_pack),
-            system="You are a staunch, brilliant defense attorney. You strictly obey instructions.",
+            system="I am a staunch, brilliant defense attorney. I strictly obey instructions.",
             temp=self.t.defense,
         )
         log.debug("Defense rests.")
 
         verdict_raw = self.llm.query(
             self._judge_prompt(existing_fact, prosecutor_arg, defense_arg, raw_evidence_pack),
-            system="You are an impartial, perfectly logical judge. You do not use formatting.",
+            system="I am an impartial, perfectly logical judge. I do not use formatting.",
             temp=self.t.judge,
         )
 
@@ -65,9 +65,9 @@ class Jurist:
         TASK: Prove the TARGET FACT is FALSE or severely flawed using ONLY the EXHIBIT A evidence.
 
         RULES:
-        1. You MUST cite specific phrases from the evidence.
+        1. I MUST cite specific phrases from the evidence.
         2. If the evidence is irrelevant or empty, state exactly: "No relevant evidence to prosecute."
-        3. Keep your argument under 75 words.
+        3. Keep my argument under 75 words.
         4. DO NOT use outside knowledge or hallucinate facts.
         """
 
@@ -86,7 +86,7 @@ class Jurist:
         RULES:
         1. Rely ONLY on EXHIBIT A.
         2. If the evidence is empty, argue the fact cannot be disproven and remains INCONCLUSIVE.
-        3. Keep your argument under 75 words.
+        3. Keep my argument under 75 words.
         4. DO NOT use outside knowledge.
         """
 
@@ -105,7 +105,7 @@ class Jurist:
         TASK: Weigh the arguments against EXHIBIT A and output a final ruling.
 
         RULES OF JUDGMENT:
-        - If EXHIBIT A is empty, irrelevant, or errored, you MUST rule INCONCLUSIVE.
+        - If EXHIBIT A is empty, irrelevant, or errored, I MUST rule INCONCLUSIVE.
         - Rule FALSE only on a direct, verified contradiction in EXHIBIT A.
         - Rule TRUE if the consensus of EXHIBIT A supports the fact.
 

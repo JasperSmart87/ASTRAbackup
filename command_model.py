@@ -33,7 +33,7 @@ KNOWN_VERBS = frozenset({
     # Self-restart with continuity (Jasper, 2026-07-09): SLEEP writes a waking
     # note + sleep_ledger.jsonl entry, then app.py exits 42 for the supervisor.
     "SLEEP",
-    # STEER: read and set her own cognitive steering. Handled in dream_exec.py
+    # STEER: read and set my own cognitive steering. Handled in dream_exec.py
     # and listed in its _ALL_VERBS for chain splitting, but never added here --
     # so preflight rejected it as an unknown verb before the executor could
     # run, the same way it once blocked the whole SELF_IMPROVE path above.
@@ -388,7 +388,7 @@ def _preflight_single_command(
                 replacement=replacement,
                 warnings=["Normalized invented script-writing verb to EXPERIMENT:."],
             )
-        # Missing-colon fallback: she wrote `RECORD C26 | ...` (space instead
+        # Missing-colon fallback: I wrote `RECORD C26 | ...` (space instead
         # of colon after the verb) AND the body contains a colon further in.
         # parse_command split on THAT colon and got a garbage verb. The
         # existing `_space_as_colon_replacement` only fires when parse_command
@@ -430,8 +430,8 @@ def _preflight_single_command(
             )
         return PreflightResult(False, f"Unknown command verb '{cmd.verb}'.")
     if cmd.verb in ("RESEARCH", "SEARCH"):
-        # Second skin (live 2026-07-08 20:59-21:24): she repeatedly WEB-SEARCHED
-        # her own scripts ("How does the current implementation of the feedback
+        # Second skin (live 2026-07-08 20:59-21:24): I repeatedly WEB-SEARCHED
+        # my own scripts ("How does the current implementation of the feedback
         # loop in `exp_simple_feedback_loop.py` compute entropy?") -- the answer
         # is on disk, one READ away; the web has never seen the file and can only
         # return noise (this stretch it returned segfault/ltrace pages that were
@@ -450,7 +450,7 @@ def _preflight_single_command(
                     warnings=[
                         f"{cmd.verb} asked the web about the local file '{_hit}' -- "
                         "its real content is on disk, so this was translated to "
-                        "READ. Web search cannot see your workspace."
+                        "READ. Web search cannot see my workspace."
                     ],
                 )
     if cmd.verb == "EXPERIMENT":
@@ -477,7 +477,7 @@ def _preflight_single_command(
         if str(getattr(cmd, "verb", "") or "").upper() == "PATCH":
             _ph_msg += (
                 " If a SELF_IMPROVE arc is in flight and the instruction says the "
-                "file is already correct (or you have no real new bytes), issue "
+                "file is already correct (or I have no real new bytes), issue "
                 "SELF_IMPROVE: --post instead of a placeholder PATCH."
             )
         return PreflightResult(False, _ph_msg)
@@ -504,7 +504,7 @@ def _preflight_single_command(
     # Live 2026-06-16 17:47: Gemma emits "DRAFT: SectionName" with no prose body.
     # Preflight aborted the cycle entirely. Instead, rescue with a minimal stub
     # so the section is at least created and the continuity obligation can close.
-    # She can overwrite it with a richer DRAFT on the very next cycle.
+    # I can overwrite it with a richer DRAFT on the very next cycle.
     if cmd.verb == "DRAFT" and "|" not in cmd.payload:
         section_name = cmd.payload.strip()
         if section_name:
@@ -583,7 +583,7 @@ def _preflight_single_command(
                 f"{cmd.verb} takes a single argument and does NOT accept a pipe "
                 f"payload (you wrote: {cmd.payload[:80]!r}). "
                 f"Use {cmd.verb}: <single-arg> with no `|`. "
-                f"If you wanted to write+run code, use EXPERIMENT: name | actual Python code instead."
+                f"If I wanted to write+run code, use EXPERIMENT: name | actual Python code instead."
             ),
         )
     _placeholder_hit = _patch_has_prose_placeholder(cmd)
@@ -594,7 +594,7 @@ def _preflight_single_command(
                 f"PATCH old/new text appears to be a template placeholder "
                 f"({_placeholder_hit!r}) rather than literal bytes copied from "
                 f"the file. PATCH does exact-byte matching — paste the offending "
-                f"line as it appears in the file (use READ first if you need to "
+                f"line as it appears in the file (use READ first if I need to "
                 f"see it). Examples of placeholders that fail: "
                 f"`exact old failing line`, `fixed line`, `[corrected code]`, "
                 f"`[read file first]`."
@@ -639,7 +639,7 @@ def _preflight_single_command(
             ),
         )
     if cmd.verb == "PATCH":
-        # NATIVE REGISTER (Jasper, 2026-07-21): when she wants to change code she
+        # NATIVE REGISTER (Jasper, 2026-07-21): when I want to change code I
         # writes the WHOLE new body -- `PATCH: file | def f(): ...` -- which is one
         # pipe (file | body). The surgical old|new grammar rejects that ("got 1"),
         # so PATCH is unusable to a 7B that never holds the file's exact bytes.
@@ -664,7 +664,7 @@ def _preflight_single_command(
                     True,
                     replacement=f"PATCH: {_wf_target} | ALL | {_wf_body}",
                     warnings=["One-pipe PATCH (file | body) read as a whole-file "
-                              "rewrite (ALL) -- her native register: full body, "
+                              "rewrite (ALL) -- my native register: full body, "
                               "not a surgical old|new diff."])
         _patch_path_replacement = _patch_existing_path_replacement(cmd, workspace)
         if _patch_path_replacement is not None:
@@ -712,11 +712,11 @@ def _preflight_single_command(
         return PreflightResult(
             False,
             f"This {cmd.verb} contains NO new concepts -- nearly every content "
-            f"word ({', '.join(_stale[:8])}) already appeared in your recent web "
+            f"word ({', '.join(_stale[:8])}) already appeared in my recent web "
             f"queries. Rephrasing the same idea returns the same knowledge. "
             f"Either search ONE genuinely new concept (a concrete library "
             f"name like 'ripser' or 'gudhi', a function, a dataset), or stop "
-            f"gathering and use what you have: HYPOTHESIZE a testable claim, "
+            f"gathering and use what I have: HYPOTHESIZE a testable claim, "
             f"EXPERIMENT to produce a number, or DOCS an installed library.",
         )
 
@@ -730,10 +730,10 @@ def _preflight_single_command(
         return PreflightResult(
             False,
             f"This exact {cmd.verb} already ran {repeated} times -- the web "
-            f"will return the SAME snippets again. The knowledge you sought "
-            f"is already in your paper/context. Either (a) change the query "
+            f"will return the SAME snippets again. The knowledge I sought "
+            f"is already in my paper/context. Either (a) change the query "
             f"MATERIALLY (different concepts, not rephrasing), or (b) stop "
-            f"gathering and use what you have: HYPOTHESIZE a testable claim "
+            f"gathering and use what I have: HYPOTHESIZE a testable claim "
             f"from the snippets, or EXPERIMENT to produce a number.",
         )
     if repeated >= 2 and cmd.verb == "HYPOTHESIZE":
@@ -990,7 +990,7 @@ def _looks_like_python_script(text: str) -> bool:
 
 _PATCH_PROSE_PLACEHOLDER_RE = re.compile(
     # Whole-field prose placeholders copied from the prompt template's parameter
-    # names rather than the file. Live 2026-06-09: she sent literal `exact old
+    # names rather than the file. Live 2026-06-09: I sent literal `exact old
     # failing line`, `fixed line`, `[corrected code]`, `[read file first]` — none
     # of which the PATCH literal-byte matcher can find, so the cycle wastes.
     r"^\s*(?:exact\s+)?(?:old|new|failing|fixed|corrected|original)\s+"
@@ -1002,7 +1002,7 @@ _PATCH_BRACKET_WRAP_RE = re.compile(r"^\s*\[[^\[\]]{1,80}\]\s*$")
 
 def _patch_wholefile_ok(body: str) -> bool:
     """True if a one-pipe PATCH body is REAL, non-stub code safe to treat as a
-    whole-file rewrite. Her native register (2026-07-21): a 7B writes the WHOLE
+    whole-file rewrite. My native register (2026-07-21): a 7B writes the WHOLE
     new body, not a surgical old|new diff. Rejects comment-only / pass / ellipsis
     / docstring-fence / TODO stubs and template placeholders so a one-pipe PATCH
     can never clobber a file with junk."""
@@ -1232,7 +1232,7 @@ def _web_query_novelty_block(cmd, history, limit: int = 20, min_prior: int = 3):
         # guard -- prior stayed empty, so it never fired and rephrased-research
         # loops ran unchecked (live 2026-07-21 22:59-23:29, ~10 near-duplicate
         # RESEARCH cycles across two projects). Use re.search and stop at the
-        # " -> " result separator so we read the query she issued, not the log.
+        # " -> " result separator so we read the query I issued, not the log.
         m = re.search(r"(?:RESEARCH|SEARCH)\s*:\s*(.+?)(?:\s+->|$)",
                       str(item), re.IGNORECASE | re.DOTALL)
         if m:
@@ -1246,7 +1246,7 @@ def _web_query_novelty_block(cmd, history, limit: int = 20, min_prior: int = 3):
     if not current:
         return None
     novel = current - seen
-    # Run 62 (live 2026-07-20 22:28-22:37): she evaded the exact-repeat guard
+    # Run 62 (live 2026-07-20 22:28-22:37): I evaded the exact-repeat guard
     # AND this 100%-overlap guard by re-issuing the same query with one or two
     # words swapped ("Identify A/THE/WHAT specific measurable quantity to
     # compute using persistent homology for fractal patterns") ~8x, each
@@ -1264,7 +1264,7 @@ def _web_query_novelty_block(cmd, history, limit: int = 20, min_prior: int = 3):
 # ---------------------------------------------------------------------------
 # Experiment-relevance gate (E-P3-21, live 2026-07-09 Run 25).
 # A kind=experiment RECORD must cite an experiment that actually MEASURED
-# something the claim is about. Run 25: she recorded the Betti numbers of
+# something the claim is about. Run 25: I recorded the Betti numbers of
 # RANDOM points ({0:1,1:1}) as evidence for an empathy claim, VERIFY'd it, and
 # the unfalsifiable question was promoted to a core value (strength 5.76).
 # Every provenance guard passed honestly -- the experiment really printed that

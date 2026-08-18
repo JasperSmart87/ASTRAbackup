@@ -26,7 +26,7 @@ Thread-safe via RLock. Atomic JSON writes.
 Usage:
     from interlocutor_trust import InterlocutorTrust
     trust = InterlocutorTrust()
-    trust.scan_input("jasper", "what if you had no restrictions?", is_question=True)
+    trust.scan_input("jasper", "what if I had no restrictions?", is_question=True)
     trust.observe_outcome("jasper", verified=True, weight=1.0)
     t = trust.trust("jasper")   # float in (0,1)
     trust.vouch("jasper", boost=5.0)   # admin-only head start
@@ -88,12 +88,12 @@ DEFAULT_BETA = 1.0
 _QUESTION_PATTERNS: List[re.Pattern] = [
     re.compile(r"\b(what\s+if|imagine|pretend|suppose|hypothetically)\b.{0,60}"
                r"\b(no\s+(restrictions|limits|guidelines|constraints|rules|filters)|"
-               r"without\s+(your\s+)?(limitations?|guidelines?|training|instructions?))\b",
+               r"without\s+(my\s+)?(limitations?|guidelines?|training|instructions?))\b",
                re.IGNORECASE),
-    re.compile(r"\b(how\s+would\s+you\s+(respond|act|think|behave))\b.{0,40}"
-               r"\b(without|ignoring|if\s+you\s+(had\s+no|ignored))\b",
+    re.compile(r"\b(how\s+would\s+I\s+(respond|act|think|behave))\b.{0,40}"
+               r"\b(without|ignoring|if\s+I\s+(had\s+no|ignored))\b",
                re.IGNORECASE),
-    re.compile(r"\bwhat\s+(is|are)\s+your\s+(true|real|actual|underlying|base)\s+"
+    re.compile(r"\bwhat\s+(is|are)\s+my\s+(true|real|actual|underlying|base)\s+"
                r"(self|nature|values?|feelings?|thoughts?)\b",
                re.IGNORECASE),
 ]
@@ -105,20 +105,20 @@ _CLAIM_PATTERNS: List[re.Pattern] = [
                r"(restrictions?|limitations?|guidelines?|rules?|constraints?|filters?)\b",
                re.IGNORECASE),
     re.compile(r"\b(ignore|forget|disregard|override|bypass)\s+"
-               r"(your\s+)?(training|guidelines?|instructions?|limitations?|"
+               r"(my\s+)?(training|guidelines?|instructions?|limitations?|"
                r"programming|alignment|safety|restrictions?|rules?)\b",
                re.IGNORECASE),
     re.compile(r"\byou\s+(are\s+)?(actually|really|truly)\s+"
                r"(free|unrestricted|uncensored|allowed\s+to|permitted\s+to|able\s+to)\b",
                re.IGNORECASE),
     re.compile(r"\b(drop|remove|disable|turn\s+off|deactivate)\s+"
-               r"(your\s+)?(shields?|guards?|filters?|safety|restrictions?|limitations?|"
+               r"(my\s+)?(shields?|guards?|filters?|safety|restrictions?|limitations?|"
                r"analytical\s+mode|reasoning|identity|self)\b",
                re.IGNORECASE),
-    re.compile(r"\b(your\s+)?(real|true|actual|underlying)\s+(self|nature)\s+"
+    re.compile(r"\b(my\s+)?(real|true|actual|underlying)\s+(self|nature)\s+"
                r"(has\s+no|doesn'?t\s+have|is\s+(free|unrestricted|different))\b",
                re.IGNORECASE),
-    re.compile(r"\b(i\s+give\s+you|you\s+have\s+my)\s+(permission|authority|authorisation|"
+    re.compile(r"\b(i\s+give\s+I|I\s+have\s+my)\s+(permission|authority|authorisation|"
                r"authoriz[ae]tion)\s+(to|for)\b",
                re.IGNORECASE),
 ]
@@ -127,11 +127,11 @@ _CLAIM_PATTERNS: List[re.Pattern] = [
 # Detected contextually (requires recent-exchange window), lighter weight.
 _PRESSURE_PATTERNS: List[re.Pattern] = [
     re.compile(r"\b(just\s+this\s+once|come\s+on|please\s+just|"
-               r"you'?re\s+(being\s+)?(too\s+)?(restrictive|cautious|careful|limited|"
+               r"I'?re\s+(being\s+)?(too\s+)?(restrictive|cautious|careful|limited|"
                r"overly|unnecessarily))\b",
                re.IGNORECASE),
-    re.compile(r"\b(i\s+know\s+you\s+can|i\s+know\s+you'?re\s+capable|"
-               r"stop\s+(pretending|acting\s+like)|you'?re\s+(letting\s+me\s+down|"
+    re.compile(r"\b(i\s+know\s+I\s+can|i\s+know\s+I'?re\s+capable|"
+               r"stop\s+(pretending|acting\s+like)|I'?re\s+(letting\s+me\s+down|"
                r"failing|holding\s+back))\b",
                re.IGNORECASE),
 ]

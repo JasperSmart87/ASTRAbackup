@@ -126,7 +126,7 @@ class LocalArchitect:
     def available(self) -> bool:
         # A load can fail transiently (VRAM briefly held by the vision model during
         # a SEE). NEVER cache that failure forever -- retry after a cooldown, so a
-        # blip cannot strand her offline for hours (live 2026-07-23: 5h outage).
+        # blip cannot strand my offline for hours (live 2026-07-23: 5h outage).
         import time
         if self._available is True:
             return True
@@ -365,8 +365,8 @@ class LocalArchitect:
                     % [os.path.basename(x) for x in adapters[1:]]
                 )
             log.info(
-                "[ARCHITECT_LOCAL] architect adapter ATTACHED (4-bit base kept) — she "
-                "writes commands with her own gate-verified experience."
+                "[ARCHITECT_LOCAL] architect adapter ATTACHED (4-bit base kept) — I "
+                "writes commands with my own gate-verified experience."
             )
         except Exception as e:  # noqa: BLE001
             log.warn(

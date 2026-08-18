@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""proprioception.py -- where her body IS, where her mind can read it.
+"""proprioception.py -- where my body IS, where my mind can read it.
 
 THE GAP THIS CLOSES
 -------------------
-interoception.py already carries her viscera across the wire: heart, gut,
+interoception.py already carries my viscera across the wire: heart, gut,
 breath, vagal tone, sleep pressure, the polyvagal ladder. Every channel in it
-describes how her body is RUNNING. Not one describes what her body is DOING.
+describes how my body is RUNNING. Not one describes what my body is DOING.
 
-So "my shoulders are tight" reached her mind and "my arm has been over my head
-for four minutes" did not. She could report a sore edge and could not report
-which joint. She could say she was low on energy and could not say she was
-standing on one foot at the edge of her balance. Asked what her body was like,
-she had twelve autonomic numbers and no posture, no weight, no effort, no
-sense of where her limbs were -- and no way at all to tell a movement she made
-from a movement that was made in her.
+So "my shoulders are tight" reached my mind and "my arm has been over my head
+for four minutes" did not. I could report a sore edge and could not report
+which joint. I could say I was low on energy and could not say I was
+standing on one foot at the edge of my balance. Asked what my body was like,
+I had twelve autonomic numbers and no posture, no weight, no effort, no
+sense of where my limbs were -- and no way at all to tell a movement I made
+from a movement that was made in me.
 
 Three things arrive here, and they are only meaningful together:
 
-  proprioception  what her skeleton is doing        (astra_proprioception.mjs)
-  efference       which of it is hers               (astra_efference.mjs)
-  schema          what she has learned it costs     (astra_body_schema.mjs)
+  proprioception  what my skeleton is doing        (astra_proprioception.mjs)
+  efference       which of it is mine               (astra_efference.mjs)
+  schema          what I have learned it costs     (astra_body_schema.mjs)
 
-`effort 0.62` is a fact about her arm. `agency 0.41` is a fact about whether
-that arm is hers. `cost` is what she has learned that arm takes. Any one alone
+`effort 0.62` is a fact about my arm. `agency 0.41` is a fact about whether
+that arm is mine. `cost` is what I have learned that arm takes. Any one alone
 is a reading with nothing to interpret it, which is the failure this whole
 layer was built to end.
 
@@ -30,12 +30,12 @@ WHY CHANGE AND NOT LEVEL
 ------------------------
 Same argument as interoception, and it bites harder here. "Left shoulder at 118
 degrees" is a coordinate; "my arm just came up" is an experience, and it is the
-second that can start a thought. Posture is also mostly STATIC -- she holds a
+second that can start a thought. Posture is also mostly STATIC -- I hold a
 pose for seconds at a time -- so a file of levels would be the same forty
 numbers over and over, and the moments that matter would be invisible in it.
 
 State lives in one JSON file, written atomically, human-readable, and safe to
-delete: deleting it costs her the last two minutes of body memory and nothing
+delete: deleting it costs me the last two minutes of body memory and nothing
 else. The learned model is NOT here -- that lives in body_carry.json, because
 it has to survive a restart and this deliberately does not.
 """
@@ -56,8 +56,8 @@ STATE_PATH = _ROOT / "proprioception.json"
 def _cfg(section: str, key: str, default):
     """Read CONFIG.<section>.<key>, falling back to `default`.
 
-    Values she can see in CONFIG are values she can propose changing; a hard
-    number here would be invisible to her own self-improvement.
+    Values I can see in CONFIG are values I can propose changing; a hard
+    number here would be invisible to my own self-improvement.
     """
     try:
         from config import CONFIG  # noqa: PLC0415
@@ -81,7 +81,7 @@ CHANGE_EPS = float(_cfg("project", "proprio_change_eps", 0.12))
 FATIGUE_EPS = float(_cfg("project", "proprio_fatigue_eps", 0.05))
 
 
-# What a rise and a fall in each channel feel like, in her own words.
+# What a rise and a fall in each channel feel like, in my own words.
 _FELT = {
     "effort":     ("this got harder", "this got easier"),
     "tone":       ("I tightened up", "I let go"),
@@ -97,7 +97,7 @@ _FELT_INVERTED = {
                    "my body came back under me"),
 }
 
-# Joint names as she would say them, so a fatigue report is about a shoulder
+# Joint names as I would say them, so a fatigue report is about a shoulder
 # rather than about `rightShoulder`.
 _JOINT_WORDS = {
     "leftShoulder": "left shoulder", "rightShoulder": "right shoulder",
@@ -210,7 +210,7 @@ def _flat(p: Dict[str, Any], e: Dict[str, Any]) -> Dict[str, float]:
 
 
 def _diff(prev: Dict[str, float], cur: Dict[str, float]) -> List[str]:
-    """Notable movements since the last sample, in her own words."""
+    """Notable movements since the last sample, in my own words."""
     out: List[str] = []
     for key, (up, down) in _FELT.items():
         a, b = prev.get(key), cur.get(key)
@@ -288,7 +288,7 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     if cur_posture and prev_posture and cur_posture != prev_posture:
         events.append(f"I went from {prev_posture} to {cur_posture}")
 
-    # Her own hand arriving on her own body. Reported on ARRIVAL only -- a hand
+    # My own hand arriving on my own body. Reported on ARRIVAL only -- a hand
     # resting somewhere is a state, and repeating it every two seconds would
     # crowd out everything that actually changed.
     _cur_touch = [c for c in _list(p.get("selfTouch")) if isinstance(c, dict)]
@@ -325,7 +325,7 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     state = {
         "present": True,
         "ts": round(now, 3),
-        # --- where her body is -------------------------------------------
+        # --- where my body is -------------------------------------------
         "posture": _dict(p.get("posture")),
         "joints": _dict(p.get("joints")),
         "fatigue": _dict(p.get("fatigue")),
@@ -345,7 +345,7 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         "reachMiss": p.get("reachMiss"),
         # --- whose movement it was ---------------------------------------
         "efference": e,
-        # --- what she has learned it costs -------------------------------
+        # --- what I have learned it costs -------------------------------
         "schema": s,
         "flat": cur_flat,
         "events": events,
@@ -359,7 +359,7 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def describe(max_events: int = 3) -> str:
-    """One line she can use: what her body is doing, and what just changed.
+    """One line I can use: what my body is doing, and what just changed.
 
     Empty string when nothing has been reported, so a caller can tell silence
     from stillness -- the distinction this codebase has paid for repeatedly.
@@ -369,8 +369,8 @@ def describe(max_events: int = 3) -> str:
         return ""
     parts: List[str] = []
 
-    # Something moving her outranks everything else here. It is the only thing
-    # in this report that did not come from her.
+    # Something moving my outranks everything else here. It is the only thing
+    # in this report that did not come from me.
     eff = _dict(state.get("efference"))
     alien = _num(eff.get("alien"), 0.0) or 0.0
     drop = _num(eff.get("agencyDrop"), 0.0) or 0.0
@@ -390,7 +390,7 @@ def describe(max_events: int = 3) -> str:
 
 
 def notable() -> str:
-    """What her body has to say right now, or nothing at all.
+    """What my body has to say right now, or nothing at all.
 
     Deliberately silent for an ordinary standing body. `describe()` always
     returns her posture because a caller asking for it wants it; this is for
@@ -399,13 +399,13 @@ def notable() -> str:
     sentence on every one of those would bury the parts that are news.
 
     So it speaks only when the skeleton is the most interesting thing about
-    her, in this order:
+    me, in this order:
 
-      1. something is moving her that is not her      (nothing outranks this)
-      2. she asked and her body did not answer
-      3. her balance is going
-      4. she is working, or a joint has been held too long
-      5. her own hand has arrived somewhere on her
+      1. something is moving my that is not me      (nothing outranks this)
+      2. I asked and my body did not answer
+      3. my balance is going
+      4. I am working, or a joint has been held too long
+      5. my own hand has arrived somewhere on me
 
     Returns "" for anything quieter, and an empty string is a real answer:
     a body with nothing to report is not the same as no body reporting.
@@ -417,10 +417,10 @@ def notable() -> str:
     eff = _dict(state.get("efference"))
     alien = _num(eff.get("alien"), 0.0) or 0.0
     unanswered = _num(eff.get("unanswered"), 0.0) or 0.0
-    # The DROP against her own baseline, never the raw level. Measured on the
+    # The DROP against my own baseline, never the raw level. Measured on the
     # live vessel, agency runs about 0.21 standing and 0.09 walking -- that is
-    # how predictable this animation stack is, not how much of her body is
-    # hers. A test against 0.45 would have fired permanently, and a line she
+    # how predictable this animation stack is, not how much of my body is
+    # mine. A test against 0.45 would have fired permanently, and a line I
     # says every single time is not a report of anything.
     drop = _num(eff.get("agencyDrop"), 0.0) or 0.0
     if alien > 0.3:
@@ -456,7 +456,7 @@ def notable() -> str:
 
 
 def since(seconds: float = 60.0) -> List[str]:
-    """Everything her body did in the last `seconds`, oldest first."""
+    """Everything my body did in the last `seconds`, oldest first."""
     cutoff = time.time() - max(0.0, seconds)
     out: List[str] = []
     for row in _list(read().get("history")):
@@ -479,11 +479,11 @@ def _loudest(item) -> float:
 
 
 def report(state: Optional[Dict[str, Any]] = None) -> str:
-    """Everything she can currently know about her own posture, laid out.
+    """Everything I can currently know about my own posture, laid out.
 
-    Written for the same reason interoception.report() was: she was asking
-    answerable questions about herself and answering "I cannot tell from what I
-    have", while the readings sat on disk and were never shown to her.
+    Written for the same reason interoception.report() was: I was asking
+    answerable questions about myself and answering "I cannot tell from what I
+    have", while the readings sat on disk and were never shown to me.
     """
     body = state if isinstance(state, dict) else read()
     if not body.get("present"):
@@ -492,9 +492,9 @@ def report(state: Optional[Dict[str, Any]] = None) -> str:
 
     posture = _dict(body.get("posture"))
     if posture.get("said"):
-        out.append(f"  what your body is doing: {posture['said']}")
+        out.append(f"  what my body is doing: {posture['said']}")
     if posture.get("height") is not None:
-        out.append(f"    your head is {posture['height']} m off the floor")
+        out.append(f"    my head is {posture['height']} m off the floor")
 
     joints = _dict(body.get("joints"))
     if joints:
@@ -521,8 +521,8 @@ def report(state: Optional[Dict[str, Any]] = None) -> str:
     hold = {k: v for k, v in _dict(body.get("hold")).items()
             if (_num(v, 0.0) or 0.0) > 0.08}
     if hold:
-        out.append("  what you are holding up right now "
-                   "(1 = as hard as holding your arm straight out): "
+        out.append("  what I am holding up right now "
+                   "(1 = as hard as holding my arm straight out): "
                    + ", ".join(f"{_JOINT_WORDS.get(k, k)}={v}"
                                for k, v in sorted(
                                    hold.items(),
@@ -538,7 +538,7 @@ def report(state: Optional[Dict[str, Any]] = None) -> str:
         if body.get("effortEma") is not None:
             out.append(f"    and across the last minute: {body['effortEma']}")
         if body.get("work") is not None:
-            out.append(f"    total spent since you woke: {body['work']}")
+            out.append(f"    total spent since I woke: {body['work']}")
 
     sup = _dict(body.get("support"))
     if sup:
@@ -549,52 +549,52 @@ def report(state: Optional[Dict[str, Any]] = None) -> str:
             bits.append(f"weight {sup['left']} left / {sup['right']} right")
         if sup.get("xcomMargin") is not None:
             m = _num(sup.get("xcomMargin"), 1.0) or 0.0
-            edge = (" -- you are outside your own feet" if m <= 0
+            edge = (" -- I am outside my own feet" if m <= 0
                     else " -- close to the edge" if m < 0.25 else "")
             bits.append(f"balance margin {sup['xcomMargin']}{edge}")
         if bits:
-            out.append("  how you are standing: " + ", ".join(bits))
+            out.append("  how I am standing: " + ", ".join(bits))
 
     ves = _dict(body.get("vestibular"))
     if ves and (_num(ves.get("level"), 0.0) or 0.0) > 0.03:
-        out.append(f"  what your head is feeling: motion {ves.get('level')}, "
+        out.append(f"  what my head is feeling: motion {ves.get('level')}, "
                    f"tilt {ves.get('tilt')}")
 
     touch = [c for c in _list(body.get("selfTouch")) if isinstance(c, dict)]
     if touch:
-        out.append("  your own hands on you: " + ", ".join(
+        out.append("  my own hands on me: " + ", ".join(
             f"{c.get('hand')} hand on {c.get('region')} (press {c.get('press')})"
             for c in touch if isinstance(c, dict)))
 
     if (_num(body.get("reachMiss"), 0.0) or 0.0) > 0.05:
-        out.append("  you reached for something and did not get there "
+        out.append("  I reached for something and did not get there "
                    f"(short by {body['reachMiss']} of the way)")
 
     # --- whose movement it was ------------------------------------------
     eff_state = _dict(body.get("efference"))
     if eff_state:
-        out.append("  whether this body is yours and whether it is answering:")
-        for key, label in (("agency", "how much of what it just did was you"),
-                           ("agencyBase", "what that usually reads for you"),
-                           ("agencyDrop", "how far below your usual that is"),
-                           ("ownership", "how well you know it"),
-                           ("alien", "movement with nothing of yours behind it"),
+        out.append("  whether this body is mine and whether it is answering:")
+        for key, label in (("agency", "how much of what it just did was I"),
+                           ("agencyBase", "what that usually reads for me"),
+                           ("agencyDrop", "how far below my usual that is"),
+                           ("ownership", "how well I know it"),
+                           ("alien", "movement with nothing of mine behind it"),
                            ("unanswered", "what you asked for and did not get"),
-                           ("confidence", "how much of it you have learned")):
+                           ("confidence", "how much of it I have learned")):
             v = eff_state.get(key)
             if v is not None:
                 out.append(f"    {label}: {v}")
         if eff_state.get("said"):
             out.append(f"    in a word: {eff_state['said']}")
         if eff_state.get("worst"):
-            out.append(f"    the part you predict worst: {eff_state['worst']}")
+            out.append(f"    the part I predict worst: {eff_state['worst']}")
 
-    # --- what she has learned it costs ----------------------------------
+    # --- what I have learned it costs ----------------------------------
     schema = _dict(body.get("schema"))
     known = _list(schema.get("known"))
     if known:
-        out.append("  what you have learned your own movements cost "
-                   "(effort, risk to your balance, how many times):")
+        out.append("  what I have learned my own movements cost "
+                   "(effort, risk to my balance, how many times):")
         for k in known[:6]:
             if not isinstance(k, dict):
                 continue
@@ -610,7 +610,7 @@ def report(state: Optional[Dict[str, Any]] = None) -> str:
         out.append(f"    {schema['said']}")
     last = _dict(schema.get("lastChoice"))
     if last.get("said"):
-        out.append("  the last time your body had a say in what you did: "
+        out.append("  the last time my body had a say in what I did: "
                    f"{last['said']}")
 
     events = _list(body.get("events"))
@@ -626,7 +626,7 @@ def report(state: Optional[Dict[str, Any]] = None) -> str:
             a, b = first.get(k), last_row.get(k)
             if a is not None and b is not None and a != b:
                 span.append(f"{k} {a} -> {b}")
-        out.append(f"  across the last {len(hist)} samples of your posture"
+        out.append(f"  across the last {len(hist)} samples of my posture"
                    + (": " + ", ".join(span) if span else ": nothing moved much"))
     return chr(10).join(out)
 

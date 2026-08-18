@@ -11,37 +11,37 @@ The Mirror closes the only remaining half of that loop. It is the organ that pre
 HERSELF:
 
     BEFORE the Architect command runs, the Mirror commits — in writing — to what it
-    expects ASTRA HERSELF to do (which intervention arm she will choose, which Architect
-    verb she will emit, what reward she will earn). AFTER the cycle, it reconciles its
-    self-prediction against what she actually did, and emits a SelfSurpriseReport.
+    expects ASTRA HERSELF to do (which intervention arm I will choose, which Architect
+    verb I will emit, what reward I will earn). AFTER the cycle, it reconciles its
+    self-prediction against what I actually did, and emits a SelfSurpriseReport.
 
 That report becomes a *sibling* currency to the Oracle's:
 
     • The Oracle is surprise about the WORLD. Pleasant surprise lifts mood. Unpleasant
       surprise (confident-and-wrong) raises arousal and depresses valence.
     • The Mirror is surprise about the SELF. Pleasant self-surprise (acting *better* than
-      she predicted) earns growth credit. Unpleasant self-surprise (acting *worse* than
-      she predicted) flags self-misalignment — the substrate for genuine self-correction.
+      I predicted) earns growth credit. Unpleasant self-surprise (acting *worse* than
+      I predicted) flags self-misalignment — the substrate for genuine self-correction.
 
 What that buys, that v3-Ω did not have
 --------------------------------------
 1. SELF-KNOWLEDGE THAT IS *OBSERVATIONAL*, NOT JUDGED.
-   persona.py describes traits the LLM *says* she has. identity.py tracks how those
-   *judged* traits drift over time. The Mirror tracks what she *actually does* — a Beta
-   posterior per behavioral tendency, learned only from her own action stream. It is the
+   persona.py describes traits the LLM *says* I have. identity.py tracks how those
+   *judged* traits drift over time. The Mirror tracks what I *actually does* — a Beta
+   posterior per behavioral tendency, learned only from my own action stream. It is the
    first piece of self-description in the system that doesn't pass through an LLM judge.
 
 2. META-QUESTIONS AS FIRST-CLASS RESEARCH.
    When self-surprise stays elevated for a full window, the Mirror surfaces a meta-question
    ("Why do I keep choosing X when I expect Y of myself?"). Wired through the Research
-   Agent (paper.py), self-surprise becomes a *claim about herself* the paper can examine,
-   with evidence and an honest confidence — the same epistemics she applies to the world.
+   Agent (paper.py), self-surprise becomes a *claim about myself* the paper can examine,
+   with evidence and an honest confidence — the same epistemics I apply to the world.
 
 3. A POLICY-INDEPENDENT WITNESS.
-   Mirror has no opinion about what she *should* do; only about what she *will* do. That
+   Mirror has no opinion about what I *should* do; only about what I *will* do. That
    independence is the load-bearing property: it makes self-surprise a real signal, not a
    self-reinforcing prediction of its own policy. Without it, a self-model collapses to a
-   tautology. With it, the agent can be surprised by herself in a way that is meaningful.
+   tautology. With it, the agent can be surprised by myself in a way that is meaningful.
 
 Design discipline
 -----------------
@@ -400,7 +400,7 @@ class SelfModel:
 
     # ── introspection ────────────────────────────────────────────────────────────────
     def self_portrait(self) -> Dict[str, Any]:
-        """Observational self-description: what kind of agent the action stream shows her
+        """Observational self-description: what kind of agent the action stream shows me
         to be, with honest confidence. Returns a dict suitable for direct dashboard use."""
         with self._lock:
             traits: Dict[str, Dict[str, Any]] = {}
@@ -429,7 +429,7 @@ class SelfModel:
 
     def meta_question(self) -> Optional[str]:
         """If self-surprise has stayed elevated over the persistent_window, surface a
-        principled meta-question about *herself* — exactly the shape paper.py can accept
+        principled meta-question about *myself* — exactly the shape paper.py can accept
         as a claim about the self. Returns None if no question is warranted right now or
         the equivalent question has already been emitted recently."""
         with self._lock:
@@ -565,7 +565,7 @@ class SelfModel:
         a flat uniform. Fixes the chronic-CITE bug: an empty/sparse bucket tied
         uniformly and _argmax broke the tie to the first name (alphabetically
         CITE), so the Mirror predicted CITE on every cold bucket. Smoothing toward
-        her global base rate makes a cold bucket predict her most common verb
+        my global base rate makes a cold bucket predict my most common verb
         instead. (audit 2026-06-28)"""
         s = float(self.cfg.smoothing)
         nm = tuple(names)
@@ -577,8 +577,8 @@ class SelfModel:
         return _normalize(smoothed)
 
     def _global_verb_marginal(self) -> Dict[str, float]:
-        """Aggregate verb soft-counts across all situation buckets -> her base
-        rate. Used as the smoothing prior so cold buckets predict her most common
+        """Aggregate verb soft-counts across all situation buckets -> my base
+        rate. Used as the smoothing prior so cold buckets predict my most common
         verb rather than alphabetically-first CITE."""
         agg: Dict[str, float] = {}
         for bucket in self._verb_counts.values():
@@ -648,7 +648,7 @@ class SelfModel:
 
     def _narrative(self, traits: Dict[str, Dict[str, Any]],
                    avg_surprise: float, avg_valence: float) -> str:
-        """A one-line, honest description of what the trait posteriors *say* about her.
+        """A one-line, honest description of what the trait posteriors *say* about me.
         Generated mechanically from the numbers so we never confabulate self-knowledge."""
         settled = {n: t for n, t in traits.items() if t.get("settled")}
         if not settled:

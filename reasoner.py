@@ -98,7 +98,7 @@ class BackgroundReasoner:
             roadmap_block = self._read_roadmap()
             directive = self.llm.query(
                 self._directive_prompt(trajectory, relevant_lessons, pattern_notes, roadmap_block),
-                system=("You are a meta-cognitive strategic supervisor for an autonomous AI agent. "
+                system=("I am a meta-cognitive strategic supervisor for an autonomous AI agent. "
                         "You observe her work across many cycles and give precise, targeted advice. "
                         "Output only a single directive sentence. No preamble, no explanation."),
                 temp=self.temp,
@@ -107,13 +107,13 @@ class BackgroundReasoner:
             if directive and len(directive) > 10:
                 log.info(f"Directive → {directive[:80]}…")
                 return directive
-            return "Keep iterating forward — re-read your roadmap and choose the next concrete step."
+            return "Keep iterating forward — re-read my roadmap and choose the next concrete step."
 
     @staticmethod
     def _directive_prompt(trajectory: str, lessons: str, patterns: str, roadmap: str = "") -> str:
         roadmap_section = f"\n=== CURRENT PROJECT ROADMAP ===\n{roadmap}" if roadmap.strip() else ""
         return f"""
-You are observing an autonomous AI agent's project history across multiple work cycles.
+I am observing an autonomous AI agent's project history across multiple work cycles.
 
 === CROSS-CYCLE TRAJECTORY (oldest to newest) ===
 {trajectory}
@@ -132,14 +132,14 @@ IMPORTANT DISTINCTIONS (do not confuse these):
 
 OUTPUT RULES:
 - Output EXACTLY ONE sentence of strategic advice for this agent's NEXT action.
-- Be direct and specific. Name the pattern you see if relevant.
-- If she FORGED a tool, tell her to run it with EXECUTE_TOOL. If she WROTE a script, tell her to run it with PYTHON.
-- If she is repeating commands without running code: tell her to PYTHON-execute her latest script.
-- If she is making steady progress: encourage building a permanent reusable tool.
-- If she accumulated useful lessons: tell her to apply a specific one right now.
-- If she just hit a milestone (PYTHON returned real output): push her to document and move on.
-- If she seems stuck on the same project too long: suggest she CONCEIVE a fresh direction.
-Do NOT explain your reasoning. Output ONLY the directive sentence.
+- Be direct and specific. Name the pattern I see if relevant.
+- If I FORGED a tool, tell my to run it with EXECUTE_TOOL. If I WROTE a script, tell my to run it with PYTHON.
+- If I am repeating commands without running code: tell my to PYTHON-execute my latest script.
+- If I am making steady progress: encourage building a permanent reusable tool.
+- If I accumulated useful lessons: tell my to apply a specific one right now.
+- If I just hit a milestone (PYTHON returned real output): push my to document and move on.
+- If I seem stuck on the same project too long: suggest I CONCEIVE a fresh direction.
+Do NOT explain my reasoning. Output ONLY the directive sentence.
 """
 
     # ------------------------------------------------------------- patterns
@@ -150,7 +150,7 @@ Do NOT explain your reasoning. Output ONLY the directive sentence.
 
         projects = [e["project"] for e in recent]
         if len(set(projects)) == 1 and len(recent) >= 8:
-            notes.append(f"She has worked on '{projects[0]}' for at least {len(recent)} "
+            notes.append(f"I have worked on '{projects[0]}' for at least {len(recent)} "
                          f"consecutive cycles — consider whether a CONCEIVE is warranted.")
 
         steps = [e["step"] for e in recent[-6:]]
@@ -168,6 +168,6 @@ Do NOT explain your reasoning. Output ONLY the directive sentence.
         )
         if error_count >= 3:
             notes.append(f"High error frequency: {error_count}/5 recent cycles contained failures. "
-                         f"She should ENSHRINE the root cause once found.")
+                         f"I should ENSHRINE the root cause once found.")
 
         return "\n".join(notes) if notes else "No strong patterns detected."

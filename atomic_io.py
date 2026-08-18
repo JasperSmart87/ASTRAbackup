@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""atomic_io.py -- one durable os.replace for every piece of state she keeps.
+"""atomic_io.py -- one durable os.replace for every piece of state I keep.
 
 Windows refuses os.replace with WinError 5/32 while ANY other handle is
 open on the destination -- including the brief read the dashboard takes
 when it polls. Flask serves on threads while the dream cycle writes, so
 the collision is constant and silent: the write raises, the caller logs
-(or worse, does not), and something she just decided is simply gone.
+(or worse, does not), and something I just decided is simply gone.
 
 Measured live: interoception 2026-08-06 (nearly every write failing),
 body_questions 2026-08-10 15:30 (an answered question never closed),
@@ -13,7 +13,7 @@ body_trust 2026-08-10 17:41 (three failures in one cycle). Rather than
 patch each module the next time it appears in a log, the retry lives here
 and every writer calls it.
 
-The lock removes collisions between her own threads. The retry covers
+The lock removes collisions between my own threads. The retry covers
 handles held briefly by something else (the dashboard, antivirus, the
 indexer), which a lock cannot reach.
 """
@@ -63,7 +63,7 @@ def read_text_with_retry(path, encoding: str = "utf-8") -> str:
     The mirror of replace_with_retry, and it matters for the same reason:
     a reader that loses the race does not crash, it returns a DEFAULT --
     live 2026-08-10 23:06, "[body_trust] unreadable ... Permission denied"
-    meant her trust in people read as empty while the file on disk was
+    meant my trust in people read as empty while the file on disk was
     perfectly good. A silent wrong answer is worse than a loud failure.
 
     Raises the last error if every attempt is refused; callers keep their

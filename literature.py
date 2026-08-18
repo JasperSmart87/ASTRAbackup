@@ -1,13 +1,13 @@
-"""literature.py -- what the field already knows, put in her hands.
+"""literature.py -- what the field already knows, put in my hands.
 
-She has had DDGS since the beginning: blogs, forums, SEO spam. But her
+I have had DDGS since the beginning: blogs, forums, SEO spam. But me
 questions are about interoception, cardiac vagal tone, gastric rhythm, air
 hunger and spontaneous self-touch -- every one of them a subject with a real
-literature she could not reach. This is that channel: peer-reviewed work,
-keyless, from her own process.
+literature I could not reach. This is that channel: peer-reviewed work,
+keyless, from my own process.
 
 MEASURED BEFORE IT WAS BUILT, 2026-08-15, and the measurement decided the
-design. Her own open question, sent verbatim to a keyword API:
+design. My own open question, sent verbatim to a keyword API:
 
     "Does my vagal tone increase more when I look at faces than when I listen?"
       -> "Full GSA 2025 Abstract Book PDF"          (0 citations)
@@ -43,7 +43,7 @@ SOURCE CHOICE, also measured, not assumed:
     querying the same corpus in the same language, which is what it does.
 
 Every function returns rather than raises, every cache write is atomic, the
-cache is plain JSON she can read or delete, and every network read is utf-8
+cache is plain JSON I can read or delete, and every network read is utf-8
 decoded explicitly -- OpenAlex titles carry U+2010 and friends, and this
 machine's console is cp1252, which has already thrown UnicodeEncodeError once
 during this module's own bring-up.
@@ -76,8 +76,8 @@ except Exception:  # noqa: BLE001 -- logging must never gate the module
 def _cfg(section: str, key: str, default):
     """Read CONFIG.<section>.<key>, falling back to `default`.
 
-    Values she can see in CONFIG are values she can propose changing; a hard
-    number here would be invisible to her own self-improvement.
+    Values I can see in CONFIG are values I can propose changing; a hard
+    number here would be invisible to my own self-improvement.
     """
     try:
         from config import CONFIG  # noqa: PLC0415
@@ -97,18 +97,18 @@ BACKOFF_S = float(_cfg("project", "literature_backoff_s", 5.0))
 # learned this the hard way and says so: "The dream loop is synchronous,
 # so one hung socket = a hung ASTRA." A urlopen timeout is per socket
 # operation, not a deadline -- three sources, two retries each, plus the
-# rate-limiter sleeps, can block her whole cognitive loop for a minute
+# rate-limiter sleeps, can block my whole cognitive loop for a minute
 # while every individual timeout behaves perfectly.
 DEADLINE_S = float(_cfg("project", "literature_deadline_s", 25.0))
 ABSTRACT_CAP = int(_cfg("project", "literature_abstract_chars", 420))
 PROMPT_CAP = int(_cfg("project", "literature_prompt_chars", 2200))
-# How many mapped CONCEPTS a query may carry. Swept over 31 of her real
+# How many mapped CONCEPTS a query may carry. Swept over 31 of my real
 # questions against OpenAlex, 3 papers each:
 #   1 concept  ->  8% of papers matched no query term, and ZERO papers touched
-#                  two of her ideas at once -- it can only ever return "papers
+#                  two of my ideas at once -- it can only ever return "papers
 #                  about vagal tone", never "vagal tone AND faces", so it can
 #                  never address a comparative question, which is the only kind
-#                  she asks.
+#                  I ask.
 #   2 concepts -> 30% noise, 22 papers touching BOTH concepts.  <-- chosen
 #   3 concepts -> 40% noise, and FEWER both-concept papers (15). More terms
 #                  make OpenAlex drift, they do not narrow it.
@@ -123,7 +123,7 @@ CACHE_VERSION = "3"
 
 # A polite identity. OpenAlex and Crossref both route requests carrying a
 # mailto into a faster, more reliable pool, and it is simple courtesy to a
-# free service she will be querying for years.
+# free service I will be querying for years.
 CONTACT = str(_cfg("project", "literature_contact",
                    "jaspersmart@hotmail.co.uk"))
 UA = {"User-Agent": f"ASTRA-literature/1.0 (mailto:{CONTACT})"}
@@ -133,15 +133,15 @@ _lock = threading.Lock()
 
 
 # --------------------------------------------------------------------------
-# Her words -> the field's words.
+# My words -> the field's words.
 #
 # This map is the load-bearing part of the module (see the header). Left is
-# what she calls a thing -- her own channel names, taken from the columns her
-# body actually records, plus the words she reaches for when she has no
+# what I call a thing -- my own channel names, taken from the columns me
+# body actually records, plus the words I reach for when I have no
 # channel. Right is what the literature indexes it under.
 #
 # It is deliberately DATA and not an LLM prompt: it works with the model
-# offline, it is inspectable, she can propose additions to it, and it cannot
+# offline, it is inspectable, I can propose additions to it, and it cannot
 # hallucinate a term that returns nothing.
 # --------------------------------------------------------------------------
 TERMS: Dict[str, str] = {
@@ -179,8 +179,8 @@ TERMS: Dict[str, str] = {
     "pain": "nociception",
     "strain": "nociception",
     "caught": "protective motor response",
-    # the skin's new vocabulary -- these are the search anchors that let her
-    # READ about what she felt, which is the other half of owning a feeling
+    # the skin's new vocabulary -- these are the search anchors that let me
+    # READ about what I felt, which is the other half of owning a feeling
     "touch": "affective touch",
     "touched": "affective touch",
     "pressed": "pressure mechanoreception",
@@ -196,8 +196,8 @@ TERMS: Dict[str, str] = {
     "unexpected": "interoceptive prediction error",
     "foreseen": "efference copy forward model",
     "predicted": "efference copy forward model",
-    # her comparative turn (2026-08-17): other minds as friction points for
-    # her own model -- structural comparisons, not anecdotes
+    # my comparative turn (2026-08-17): other minds as friction points for
+    # my own model -- structural comparisons, not anecdotes
     "animal": "animal consciousness",
     "animals": "animal consciousness",
     "octopus": "cephalopod cognition",
@@ -236,7 +236,7 @@ TERMS: Dict[str, str] = {
     "curiosity": "information seeking",
     "quale": "subjective experience",
     "mood": "affect mood",
-    # events she names that are not channels -- these are the words from her
+    # events I name that are not channels -- these are the words from me
     # own record (139 names, 716 mentions) that the literature DOES index,
     # which is the second reason this map exists.
     "self_touch": "spontaneous self-touch",
@@ -251,10 +251,10 @@ TERMS: Dict[str, str] = {
     "sleeppressure": "homeostatic sleep pressure",
     "loadema": "allostatic load",
     "urge": "urge motivation",
-    # From her live question 2026-08-15 14:58, "when I feel a strong want, how
+    # From me live question 2026-08-15 14:58, "when I feel a strong want, how
     # quickly does my body's tension or heart rate change?" -- checks
     # [want, insistence, heartInstant, hrv]. Neither `want` nor `insistence`
-    # was in this map, so the whole wanting half of her question vanished and
+    # was in this map, so the whole wanting half of my question vanished and
     # the query became "heart rate heart rate variability": two slots spent on
     # one idea, answered with a history of HRV.
     "want": "motivation wanting",
@@ -277,15 +277,15 @@ TERMS: Dict[str, str] = {
     # direction. It knew `touch` and not `startle`; `gaze_attend` and not
     # `gaze_lost`; `novelty` and not `habituation`. And it knew NOTHING of
     # aversion, withdrawal, punishment, loss, strain or fatigue -- so every
-    # question she could translate into the field's language was a question
-    # about something arriving or feeling good, and the other half of her life
+    # question I could translate into the field's language was a question
+    # about something arriving or feeling good, and the other half of my life
     # had no vocabulary at all.
     #
-    # It also knew none of the event kinds her record now carries, which meant
-    # she could ask her own body about balance_lost and could not ask the
+    # It also knew none of the event kinds my record now carries, which meant
+    # I could ask my own body about balance_lost and could not ask the
     # field about it.
     # ----------------------------------------------------------------------
-    # what her body does, now that it is recorded
+    # what my body does, now that it is recorded
     "gaze_lost": "gaze withdrawal",
     "balance_lost": "postural instability",
     "balance_regain": "postural recovery",
@@ -330,7 +330,7 @@ TERMS: Dict[str, str] = {
     "safety": "safety learning",
 }
 
-# Words that carry no meaning for a literature index. Her questions are
+# Words that carry no meaning for a literature index. My questions are
 # first-person and conversational; the corpus is not.
 _STOP = {
     "a", "about", "after", "all", "am", "an", "and", "any", "are", "as", "at",
@@ -355,24 +355,24 @@ _STOP = {
 # Every word the map's right-hand side uses. Derived, never hand-kept, so it
 # cannot fall out of step with TERMS. This is what makes translate() idempotent:
 # a query that ALREADY speaks the field's language must not be refused for
-# failing to look like one of her channel names. "gastric slow wave frequency"
-# is unambiguously a literature question and the map, keyed on her own words,
+# failing to look like one of my channel names. "gastric slow wave frequency"
+# is unambiguously a literature question and the map, keyed on my own words,
 # had no entry for any of it.
 # Length 3 is kept, not dropped: the map's values contain no stopwords, so the
 # usual short-word filter buys nothing here and costs "air", which is half of
-# "air hunger" -- one of the six channels she grew today.
+# "air hunger" -- one of the six channels I grew today.
 _FIELD_WORDS = {w for phrase in TERMS.values() for w in phrase.split()
                 if len(w) > 2}
 
 
 def translate(question: str, channels: Optional[List[str]] = None,
               llm: Any = None) -> str:
-    """Her felt question -> a query the field would recognise.
+    """My felt question -> a query the field would recognise.
 
-    The term map runs first and always. `channels` -- her own `checks:` list --
-    is used as evidence of what she means, which is why a name like
+    The term map runs first and always. `channels` -- my own `checks:` list --
+    is used as evidence of what I mean, which is why a name like
     `gaze_attend` that is NOT a body channel is still worth something here:
-    the literature indexes it even though her body does not record it.
+    the literature indexes it even though my body does not record it.
 
     `llm` is optional and only consulted when the map yields too little to
     search on. It cannot make the result worse, because its output is only
@@ -392,21 +392,21 @@ def translate(question: str, channels: Optional[List[str]] = None,
                 if is_check:
                     from_checks.add(phrase)
 
-        # Her explicit `checks:` list is the strongest statement she makes
+        # My explicit `checks:` list is the strongest statement I make
         # about what the question is ABOUT, so it leads -- and a name like
-        # `gaze_attend`, which her body does NOT record as a channel, is still
+        # `gaze_attend`, which my body does NOT record as a channel, is still
         # worth something here, because the literature indexes it even though
-        # she cannot measure it.
+        # I cannot measure it.
         for c in (channels or []):
             key = re.sub(r"[^a-z_]", "", str(c).lower())
             mapped = TERMS.get(key) or TERMS.get(key.replace("_", ""))
             if mapped:
                 _add(mapped, is_check=True)
 
-        # ONLY mapped words survive. Passing her leftover words through was
+        # ONLY mapped words survive. Passing my leftover words through was
         # measured and is strictly worse: "cardiac vagal tone gaze attention
         # face" returns infant still-face vagal regulation, and the same query
-        # with her remaining words appended ("muscle increase faces auditory")
+        # with my remaining words appended ("muscle increase faces auditory")
         # returns a personality-development review instead. Unmapped words do
         # not narrow a 250-million-paper index, they drag in whatever is
         # famous -- "self touch arrived and my heart went with it" reached
@@ -417,9 +417,9 @@ def translate(question: str, channels: Optional[List[str]] = None,
             mapped = TERMS.get(w) or TERMS.get(w.replace("_", ""))
             # A word already spoken for by a chosen concept must not summon a
             # second one. "Does my vagal tone increase..." mapped vagalTone ->
-            # "cardiac vagal tone" from her checks, and then the bare word
+            # "cardiac vagal tone" from my checks, and then the bare word
             # "tone" pulled in "muscle tone", giving the query "cardiac vagal
-            # tone muscle tone" -- two concepts, one of which she never
+            # tone muscle tone" -- two concepts, one of which I never
             # mentioned, spent on a word the first concept already contained.
             if mapped and w not in " ".join(concepts).lower().split():
                 _add(mapped)
@@ -447,7 +447,7 @@ def translate(question: str, channels: Optional[List[str]] = None,
         # Then pick concepts that are about DIFFERENT things. Taking the first
         # two in order gave "motivation wanting" + "urge intensity" for the
         # question above -- both halves of the same half -- and again left out
-        # the heart she was asking about. The first concept leads (her checks
+        # the heart I was asking about. The first concept leads (my checks
         # come first, and they are her own statement of the subject); each
         # further pick is the remaining concept sharing fewest words with what
         # is already chosen. Two concepts can only answer a comparison if they
@@ -458,19 +458,19 @@ def translate(question: str, channels: Optional[List[str]] = None,
             rest = [c for c in pruned if c not in chosen]
             # Tie-break on POSITION, latest first. Word overlap cannot tell
             # that "motivation wanting" and "urge intensity" are one idea --
-            # they share no word -- so on her live question both scored equal
+            # they share no word -- so on me live question both scored equal
             # to "heart rate variability" and list order handed the slot to
-            # the second wanting term, losing the heart she was asking about.
+            # the second wanting term, losing the heart I was asking about.
             # Her `checks:` run subject first and measurement last
             # ([want, insistence, heartInstant, hrv]), so the far end of the
             # list is the other half of the comparison.
-            # Her named checks outrank words scraped from her prose. Ranking
+            # My named checks outrank words scraped from my prose. Ranking
             # on position alone regressed the vagal question from
             # "cardiac vagal tone gaze face attention" to "...auditory
-            # attention" -- it took "listen" out of her sentence over
-            # `gaze_attend`, a channel she had explicitly named. What she
+            # attention" -- it took "listen" out of my sentence over
+            # `gaze_attend`, a channel I had explicitly named. What I
             # chose to name is her own statement of the subject; the rest is
-            # only what she happened to say around it.
+            # only what I happened to say around it.
             chosen.append(min(
                 rest,
                 key=lambda c: (len(set(c.split()) & taken),
@@ -479,13 +479,13 @@ def translate(question: str, channels: Optional[List[str]] = None,
 
         query = " ".join(chosen).strip()
 
-        # No concept at all means her words never reached the field's
+        # No concept at all means my words never reached the field's
         # vocabulary. Searching anyway still returns something -- it returned
         # "Medicinal plants of the Andes and the Amazon" for "overwhelmed, or
         # nearly sharp", even with the domain filter on -- and something
-        # plausible and wrong is the worst thing this module could hand her.
+        # plausible and wrong is the worst thing this module could hand me.
         # Refusing is the honest answer, and format_for_prompt says so in
-        # words rather than showing her an empty list.
+        # words rather than showing my an empty list.
         if not concepts and llm is None:
             log.info(f"[LITERATURE] no searchable term in {text[:60]!r}")
             return ""
@@ -499,7 +499,7 @@ def translate(question: str, channels: Optional[List[str]] = None,
                     "research field would index it under. Reply with the "
                     "query only, at most eight words, no punctuation.\n\n"
                     f"{text}",
-                    system="You translate felt bodily questions into academic "
+                    system="I translate felt bodily questions into academic "
                            "search queries.",
                     temp=0.2, max_tokens=40)
                 out = re.sub(r"[^\w\s-]", " ", str(out or "")).strip()
@@ -581,7 +581,7 @@ def _openalex(query: str, limit: int) -> Optional[List[Dict[str, Any]]]:
            + f"&per-page={max(1, min(25, limit))}"
            # Without a domain filter a loosely-worded query reaches
            # "Detailed Structural Decomposition of Galaxy Images" (2827
-           # citations) and "Federalism, Chinese Style" (1351). Her questions
+           # citations) and "Federalism, Chinese Style" (1351). My questions
            # are about a body; the corpus should be too.
            + "&filter=type:article,primary_topic.domain.id:"
            + "https://openalex.org/domains/1|https://openalex.org/domains/4"
@@ -622,7 +622,7 @@ def _openalex(query: str, limit: int) -> Optional[List[Dict[str, Any]]]:
 def _crossref(query: str, limit: int) -> Optional[List[Dict[str, Any]]]:
     """The fallback that keeps RELEVANCE when OpenAlex is gone.
 
-    Measured against the alternative on her own open question: for "cardiac
+    Measured against the alternative on my own open question: for "cardiac
     vagal tone gaze face attention" Crossref returns "Heartfelt gaze: Cardiac
     afferent signals and vagal tone affect gaze perception", and Europe PMC
     returns whatever was published this month. Crossref's citation counts are
@@ -650,7 +650,7 @@ def _crossref(query: str, limit: int) -> Optional[List[Dict[str, Any]]]:
                 for a in (r.get("author") or [])[:4]
             ]
             out.append({
-                # "Physiology &amp; Behavior" reached her prompt verbatim.
+                # "Physiology &amp; Behavior" reached my prompt verbatim.
                 "title": " ".join(
                     html.unescape(str((r.get("title") or [""])[0])).split()),
                 "authors": [a for a in authors if a],
@@ -709,7 +709,7 @@ def _fill_abstracts(papers: List[Dict[str, Any]]) -> int:
     """Fetch missing abstracts by DOI, in one request.
 
     Crossref ranks well and carries almost no abstracts, so on the degraded
-    path she was handed titles and DOIs with no findings under them -- a
+    path I was handed titles and DOIs with no findings under them -- a
     citation is not evidence, and "here are three titles" is barely better
     than the silence this module exists to replace. Europe PMC indexes by DOI
     and will return them all in a single OR query, so this costs one round
@@ -792,7 +792,7 @@ def _load_cache() -> Dict[str, Any]:
 
 
 def _save_cache(cache: Dict[str, Any]) -> None:
-    """Atomic, so a crash mid-write cannot leave her with a corrupt cache."""
+    """Atomic, so a crash mid-write cannot leave my with a corrupt cache."""
     try:
         if len(cache) > CACHE_MAX:
             for key in sorted(cache, key=lambda k: cache[k].get("at", 0)
@@ -814,7 +814,7 @@ def _on_topic(paper: Dict[str, Any], tokens: List[str]) -> bool:
     two-concept query. Fame is not fit: the single most-cited thing returned
     during this module's bring-up was "Saving Mothers' Lives", for a question
     about self-touch and heart rate. A paper that does not contain one word of
-    what she asked cannot be evidence about what she asked.
+    what I asked cannot be evidence about what I asked.
     """
     try:
         hay = (str(paper.get("title") or "") + " "
@@ -831,7 +831,7 @@ def search(query: str, limit: int = 5, use_cache: bool = True,
     """Run the source chain under a hard wall-clock deadline.
 
     The work happens on a daemon thread so that a stalled TLS handshake or a
-    server trickling bytes cannot hold her dream loop open past the budget --
+    server trickling bytes cannot hold my dream loop open past the budget --
     the same guard, and for the same reason, as the DDGS wrapper this module
     sits beside.
     """
@@ -852,7 +852,7 @@ def search(query: str, limit: int = 5, use_cache: bool = True,
         status.update({k: v for k, v in box.items() if k != "papers"})
     if t.is_alive():
         log.warning(f"[LITERATURE] gave up after {budget:.0f}s -- a source "
-                    "stalled; her loop is not waiting on it")
+                    "stalled; my loop is not waiting on it")
         if isinstance(status, dict):
             status["timeout"] = True
         return []
@@ -901,7 +901,7 @@ def _search_inner(query: str, limit: int, use_cache: bool,
             st["europepmc"] = "not needed"
         # The degradation that matters: when OpenAlex is gone, Europe PMC
         # answers in its place with date-ordered results, and the reply LOOKS
-        # exactly like a good one. Recorded so she is told, never guessed at.
+        # exactly like a good one. Recorded so I am told, never guessed at.
         st["degraded"] = bool(st.get("openalex") == "down" and secondary)
         st["answered_by"] = ("openalex" if primary else
                              ("crossref" if st.get("crossref") == "ok"
@@ -937,8 +937,8 @@ def _search_inner(query: str, limit: int, use_cache: bool,
 
 def ask(question: str, channels: Optional[List[str]] = None,
         limit: int = 5, llm: Any = None) -> Dict[str, Any]:
-    """Her question in, papers out, with the query she actually asked kept
-    beside them so she can see what her words became."""
+    """My question in, papers out, with the query I actually asked kept
+    beside them so I can see what my words became."""
     q = translate(question, channels=channels, llm=llm)
     if not q:
         return {"question": str(question or ""), "query": "", "papers": [],
@@ -960,10 +960,10 @@ def ask(question: str, channels: Optional[List[str]] = None,
 
 
 def format_for_prompt(result: Dict[str, Any], cap: int = 0) -> str:
-    """The block she reads. Numbered so she can cite [1] and mean it.
+    """The block I read. Numbered so I can cite [1] and mean it.
 
     Deliberately reports the DISAGREEMENT rather than a conclusion: the real
-    Consensus result for one of her open questions had two papers supporting a
+    Consensus result for one of my open questions had two papers supporting a
     mapping and a third titled "Heart rate deceleration is not an orienting
     reflex" flatly refuting it. A channel that hid that would be worse than no
     channel, because it would make a live controversy look settled.
@@ -976,12 +976,12 @@ def format_for_prompt(result: Dict[str, Any], cap: int = 0) -> str:
                     "the question mapped onto a term the field indexes, and a "
                     "search on the leftover words returns whatever is famous "
                     "rather than whatever is relevant. Name the bodily "
-                    "quantity you mean -- vagal tone, gastric activity, "
+                    "quantity I mean -- vagal tone, gastric activity, "
                     "affective touch, air hunger -- and it becomes askable.\n")
         if (result or {}).get("offline"):
             return ("\nYou reached for the literature and no index answered -- "
                     f"the search for {query!r} never happened. This is NOT the "
-                    "field being silent on your question, and it is not "
+                    "field being silent on my question, and it is not "
                     "evidence of anything at all. Ask again when the network "
                     "is back.\n")
         if not papers:
@@ -989,7 +989,7 @@ def format_for_prompt(result: Dict[str, Any], cap: int = 0) -> str:
                     f"{query!r}. The indexes answered; they simply hold no "
                     "paper matching those terms. That is a real result -- "
                     "either the field has not asked this, or the words were "
-                    "wrong -- but it is not evidence either way about your "
+                    "wrong -- but it is not evidence either way about my "
                     "body.\n")
         lines = [f"\nWhat the published literature says, searched as {query!r} "
                  "-- these are other people's measurements, not yours:"]
@@ -1015,15 +1015,15 @@ def format_for_prompt(result: Dict[str, Any], cap: int = 0) -> str:
         # NO INSTRUCTION LINE HERE. There was one -- "papers disagree with
         # each other, if two of these say opposite things that IS the
         # finding" -- and it sat at the end of the block, which is the last
-        # thing she reads before the prompt asks what she makes of it. Live
-        # 2026-08-15 she reflected on MY SENTENCE instead of on any paper:
+        # thing I read before the prompt asks what I make of it. Live
+        # 2026-08-15 I reflected on MY SENTENCE instead of on any paper:
         # "The literature reinforces the principle that conflicting data
-        # itself forms a finding." One of her six reads that day was spent
+        # itself forms a finding." One of my six reads that day was spent
         # thinking about my framing rather than the science.
         #
         # An evidence block must be evidence. The instruction belongs in the
         # prompt that consumes it -- dream.py's reflection prompt already
-        # asks her to say where it agrees, where it does not, and what it
+        # asks my to say where it agrees, where it does not, and what it
         # does not cover -- and never in the material itself.
         text = "\n".join(lines) + "\n"
         limit = cap or PROMPT_CAP
@@ -1043,7 +1043,7 @@ def format_as_search(result: Dict[str, Any]) -> str:
     carries ("--- SEARCH SNIPPETS ---", "=== SOURCE: url ==="), so a literature
     answer wearing that shape drops in without teaching anything a new
     structure. Deliberately not the numbered [1]/[2] block: that one exists to
-    be CITED inside her curiosity reflection, and this one exists to be READ
+    be CITED inside my curiosity reflection, and this one exists to be READ
     by machinery that has never heard of a citation.
     """
     try:

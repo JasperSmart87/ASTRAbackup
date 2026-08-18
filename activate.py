@@ -77,7 +77,7 @@ _OBL_TEXT_RE = re.compile(
 
 # NameError auto-import rescue: canonical import for common aliases. The 9B
 # habitually writes plotting/maths code and forgets the import (live 01:05:
-# `plt.figure()` -> NameError; she then spent 3 cycles failing to insert the
+# `plt.figure()` -> NameError; I then spent 3 cycles failing to insert the
 # import via replace-only PATCH). Missing imports are mechanical, not logic -
 # the same class the artificer's docstring/dedent rescues already own.
 _AUTO_IMPORTS = {
@@ -128,14 +128,14 @@ class V4Core:
     # project rotations, ~5 hours). Twice-downgraded names stay dead.
     downgrade_counts: Dict[str, int] = field(default_factory=dict)
     retired_experiments: Set[str] = field(default_factory=set)
-    # foresight calibration: how often her success/failure forecasts are right
+    # foresight calibration: how often my success/failure forecasts are right
     forecast_hits: int = 0
     forecast_misses: int = 0
     claim_families: Dict[str, dict] = field(default_factory=dict)
     # files the root has refused as not-found ("phantom files": a failed WRITE
-    # leaves a .json RESULT_REF but no .py; live 22:40-01:02 she DEBUGed the
+    # leaves a .json RESULT_REF but no .py; live 22:40-01:02 I DEBUGed the
     # nonexistent exp_optimize_s_with_tension.py for ~8 cycles + a cognitive
-    # reset, and the bridge's DEBUG nudge steered her INTO the phantom)
+    # reset, and the bridge's DEBUG nudge steered my INTO the phantom)
     missing_files: Set[str] = field(default_factory=set)
     # experiments that SUCCEEDED this session: re-running them burns a cycle
     # on data we already have. Cleared on project rotation.
@@ -244,10 +244,10 @@ def _make_enforce(core: V4Core):
         if verb in ("RESEARCH", "SEARCH"):
             # Second skin (live 2026-07-08 21:13-21:17): repair mode blocked
             # RESEARCH/SEARCH while the failure was epistemic (nx.betti_number
-            # does not exist) -- she needed the manual, not the wrench, and the
-            # refusal never told her the manual is always open. Translate the
+            # does not exist) -- I needed the manual, not the wrench, and the
+            # refusal never told my the manual is always open. Translate the
             # informational intent to its always-legal expressions.
-            _info_hint = (" Your intent looks informational -- READ/DOCS/GREP are"
+            _info_hint = (" My intent looks informational -- READ/DOCS/GREP are"
                           " ALWAYS legal, even now: DOCS: <library-or-API> looks up"
                           " correct usage (e.g. DOCS: ripser), READ: <file> shows"
                           " real content, GREP: <pattern> finds where things live.")
@@ -271,8 +271,8 @@ def _patch_prompt(core: V4Core) -> None:
         try:
             d = core.arbiter.decide(project or {}, list(claims or []))
             if d.mode == "free":
-                base = ("No active obligation. Follow your strongest open "
-                        "question; HYPOTHESIZE before you EXPERIMENT.")
+                base = ("No active obligation. Follow my strongest open "
+                        "question; HYPOTHESIZE before I EXPERIMENT.")
             else:
                 base = d.prompt_block
         except Exception as e:  # noqa: BLE001
@@ -634,7 +634,7 @@ def _predict_refusal(core: V4Core, command) -> Optional[str]:
             # missing_files belief PERSISTS across restarts, but the workspace
             # persists too -- a script written in a prior session is physically
             # on disk now. Refusing to READ/DEBUG/PATCH a file that actually
-            # exists burned cycles (she READ exp_betti_analyzer.py and was told
+            # exists burned cycles (I READ exp_betti_analyzer.py and was told
             # it "does not exist on disk" while the artificer had just written
             # it). Verify before asserting absence; if present, drop the stale
             # belief and let the command through.
@@ -672,8 +672,8 @@ def _predict_refusal(core: V4Core, command) -> Optional[str]:
         # CONTINUITY payload. Refuse it so the fallback uses the real required move.
         if _OBL_TEXT_RE.search(_payload_of(command)):
             return (
-                "ERROR: you echoed the obligation description as a command — "
-                "that text tells you what to DO, not a verb to issue. "
+                "ERROR: I echoed the obligation description as a command — "
+                "that text tells me what to DO, not a verb to issue. "
                 "Issue the actual command directly: DRAFT, RECORD, VERIFY, etc."
             )
     # EXPERIMENT/WRITE/FORGE/PATCH: if the body is still an angle-bracket
@@ -710,13 +710,13 @@ def _predict_refusal(core: V4Core, command) -> Optional[str]:
         # against a not-yet-hypothesized claim id burns a full cycle on a
         # mechanical error the root will definitely raise.
         cid = _payload_of(command).split("|", 1)[0].strip()
-        # Live 2026-06-16 16:07: she recorded literal '<result>' as the evidence
-        # body because she hadn't READ the output yet. Unfilled template
+        # Live 2026-06-16 16:07: I recorded literal '<result>' as the evidence
+        # body because I hadn't READ the output yet. Unfilled template
         # placeholders produce junk evidence that poisons the paper permanently.
         _record_parts = _payload_of(command).split("|", 2)
         _body = _record_parts[1].strip() if len(_record_parts) > 1 else ""
         _ph_m = re.search(
-            r"<(?:result|evidence|value|number|data|what[^>]*|your[_ \w]+)>|"
+            r"<(?:result|evidence|value|number|data|what[^>]*|my[_ \w]+)>|"
             r"what the evidence showed|"
             r"\{[^{}]*compute_\w+",
             _body,
@@ -769,13 +769,13 @@ def _inner_retry(core: V4Core, command, refusal: str) -> Optional[str]:
             f"COMMAND: {str(command)[:300]}\n"
             f"REFUSAL: {refusal[:600]}\n\n"
             f"The command above was refused before execution. Issue ONE "
-            f"different command that the refusal allows. Your entire reply "
+            f"different command that the refusal allows. My entire reply "
             f"must be a single line of the exact form `VERB: payload` and "
             f"nothing else - no reasoning, no markdown, no quotes.\n"
             f"Example of a complete, correct reply:\n"
             f"VERIFY: C44\n\n"
             f"Corrected command:",
-            system="You repair refused agent commands. Output exactly one "
+            system="I repair refused agent commands. Output exactly one "
                    "line of the form `VERB: payload`. Never explain.",
             temp=0.2, max_tokens=220)
         # Live 2026-06-11 21:40-21:58: 4 predictions, 0 replacements - the
@@ -889,10 +889,10 @@ def _meta_claim_rejection(text: str):
         f"NOTE: that is a PLAN for how to do research (\"{hit}\"), not a "
         f"testable claim about the world -- no claim was created. A claim "
         f"names an observable reality could contradict, e.g. 'the Betti-1 "
-        f"count of the topic graph rises as documents are shuffled'. Your "
+        f"count of the topic graph rises as documents are shuffled'. My "
         f"roadmap already holds the plan; advance it instead: EXPERIMENT "
         f"(compute a number on local data) or FORGE (build the instrument "
-        f"you are missing)."
+        f"I am missing)."
     )
 
 
@@ -929,7 +929,7 @@ def _wrap_executor(core: V4Core) -> None:
         except Exception:  # noqa: BLE001
             pass
         # ADVICE_FOR_GROK_RUN20 §5: auto-issue deferred handoff on offer 3/3
-        # if she ignored the previous offers (command was hers, pre-empted).
+        # if I ignored the previous offers (command was mine, pre-empted).
         try:
             _def_force = getattr(core.dreamer, "_deferred_handoff_cmd", "") or ""
             _off_n = int(
@@ -1036,7 +1036,7 @@ def _wrap_executor(core: V4Core) -> None:
         # "[CRITIC] resolve skipped" ~40x -- the critic was BLIND to exactly
         # the cycles with the strongest signal (refusals reliably earn the
         # 0.35 clamp), which is why calibration could not beat the
-        # constant-mean baseline. Register the forecast for the verb she
+        # constant-mean baseline. Register the forecast for the verb I
         # EMITTED before any refusal can return early; if the command (or a
         # substitute) actually executes, dream_exec re-notes the executed
         # verb and only that final pending is graded.
@@ -1051,7 +1051,7 @@ def _wrap_executor(core: V4Core) -> None:
             log.info(f"[CRITIC] pre-refusal note skipped: {_c0e}")
         refusal = _predict_refusal(core, command)
         # Next-step handoff: if last cycle committed RECORD/VERIFY/EXPERIMENT
-        # and she tries HYPOTHESIZE/SEARCH thrash, take the committed step.
+        # and I try HYPOTHESIZE/SEARCH thrash, take the committed step.
         try:
             _ws = ""
             try:
@@ -1308,7 +1308,7 @@ def _wrap_executor(core: V4Core) -> None:
             # cycle: spend it electing the pre-approved apprentice task
             # instead of another lap of the research treadmill. The election
             # is rate-limited and only fires when no session is in flight;
-            # the arc itself (PATCH from shown bytes, --post) stays hers.
+            # the arc itself (PATCH from shown bytes, --post) stays mine.
             _appr_done = False
             try:
                 _appr = core.dreamer._si_queue_head()
@@ -1563,7 +1563,7 @@ def _wrap_executor(core: V4Core) -> None:
             if dup is not None:
                 cid = str(dup.get("id") or "?")
                 log.info(f"[V4] duplicate hypothesis deduped to {cid}.")
-                # Hard rewrite: soft NOTE left her looping (live 2026-07-27).
+                # Hard rewrite: soft NOTE left my looping (live 2026-07-27).
                 _esc2 = _escape_duplicate_hypothesize(core, cid)
                 if (_esc2 and _verb_of(_esc2) != "HYPOTHESIZE"
                         and _predict_refusal(core, _esc2) is None):
@@ -1573,7 +1573,7 @@ def _wrap_executor(core: V4Core) -> None:
                     return v4_exec(_esc2, *args, **kwargs)
                 return (f"NOTE: that is a restatement of EXISTING claim {cid} "
                         f"(\"{str(dup.get('text') or '')[:90]}...\"). No new claim "
-                        f"was created. RECORD your evidence against {cid} directly: "
+                        f"was created. RECORD my evidence against {cid} directly: "
                         f"`RECORD: {cid} | <result> | <experiment|literature|reasoning>`. "
                         f"Restating this hypothesis again will be deduped again "
                         f"and earns NO progress - choose VERIFY: {cid} or a new "
@@ -1582,7 +1582,7 @@ def _wrap_executor(core: V4Core) -> None:
             if near is not None:
                 # Paraphrase tier (live 00:19: C8 restated C7 at 0.44 overlap -
                 # below the hard threshold, above coincidence). The claim is
-                # still created; she is warned so evidence doesn't split.
+                # still created; I am warned so evidence doesn't split.
                 cid = str(near.get("id") or "?")
                 result = orig_exec(command, *args, **kwargs)
                 return (str(result)
@@ -1605,7 +1605,7 @@ def _wrap_executor(core: V4Core) -> None:
             # session its results are on disk; re-running wastes a full cycle.
             # Live 2026-06-16: exp_triple_intersection_scan ran 4 times in one
             # project because a record_experiment obligation kept re-forming
-            # before she had a chance to RECORD the previous result.
+            # before I had a chance to RECORD the previous result.
             exp_k = _exp_key(name)
             # ADVICE_FOR_GROK_RUN19: name collision is a filing problem, not a
             # measurement block. Same name + *different body signature* must
@@ -1659,7 +1659,7 @@ def _wrap_executor(core: V4Core) -> None:
                     exp_k = _exp_key(name)
                     try:
                         core._name_collision_note = (
-                            f"[NOTE] You reused the experiment name for different "
+                            f"[NOTE] I reused the experiment name for different "
                             f"code. Ran as '{name}' so artifacts stay separate. "
                             f"Next time pick a new name for a new system."
                         )
@@ -1755,7 +1755,7 @@ def _wrap_executor(core: V4Core) -> None:
                         if len(existing_src) > len(body.strip()) * 3 and len(existing_src) > 200:
                             return (
                                 f"[OVERWRITE GUARD] '{name}' already exists on disk "
-                                f"({len(existing_src)} chars) and the body you provided "
+                                f"({len(existing_src)} chars) and the body I provided "
                                 f"({len(body.strip())} chars) is much shorter - this "
                                 f"looks like an accidental overwrite that would replace "
                                 f"a working script with a stub. "
@@ -1949,11 +1949,11 @@ def _wrap_executor(core: V4Core) -> None:
         # Assign UNCONDITIONALLY -- None included. `if quality:` left a stale
         # "bad" from an earlier command standing, and the only place that
         # clears this flag (the efficacy.update wrapper below) does not run
-        # on the cycles where she grades her own experiment. So a single
+        # on the cycles where I grade my own experiment. So a single
         # failed EXPERIMENT clamped every SUCCESSFUL experiment after it for
         # the life of the process -- eight consecutive on 2026-08-13, each a
         # real measurement scored as a failure, ending only at a restart.
-        # Her log shows 18 clamps through the critic path and 0 through the
+        # My log shows 18 clamps through the critic path and 0 through the
         # update path that was supposed to be clearing it.
         # It also contradicted the rule stated a few lines away: only the
         # LAST command of a chain is graded, yet a bad earlier command
@@ -2208,7 +2208,7 @@ def _reseed_force_from_deferred(preempted: str) -> None:
     """If RECORD/VERIFY took the cycle, re-pin the pre-empted EXPERIMENT on disk.
 
     Live 2026-08-02 overnight: force applied koch_order5, LIVE RECORD took the
-    cycle, force file was deleted, deferred sat at offer 1-2 while she re-ran
+    cycle, force file was deleted, deferred sat at offer 1-2 while I re-ran
     koch(6) already_measured. Disk force must survive RECORD take.
     """
     try:
@@ -2279,10 +2279,10 @@ def _experiment_relevance_downgrade(core: "V4Core", parts) -> Optional[str]:
         if resolved in demo_set or cid in demo_set:
             return (
                 f"[BLOCKED] {resolved} was already flagged this session: the "
-                f"experiment you keep citing did not measure what the claim is "
+                f"experiment I keep citing did not measure what the claim is "
                 f"about. Re-recording will not settle it. Write an EXPERIMENT "
                 f"whose printed number is ABOUT '{claim_text[:70]}' -- or FORGE "
-                f"a claim your existing instruments can actually measure."
+                f"a claim my existing instruments can actually measure."
             )
         try:
             paper.attach_evidence(resolved, "demonstration",
@@ -2302,7 +2302,7 @@ def _experiment_relevance_downgrade(core: "V4Core", parts) -> Optional[str]:
             f"{exp_c} -- no shared concept. A measurement is evidence for a "
             f"claim only when it is taken ON what the claim asserts. To settle "
             f"{resolved}, EXPERIMENT on the claim's own subject, or HYPOTHESIZE "
-            f"a claim your betti/entropy tools can measure directly."
+            f"a claim my betti/entropy tools can measure directly."
         )
     except Exception as e:  # noqa: BLE001
         log.debug(f"relevance downgrade skipped: {e}")
@@ -2419,16 +2419,16 @@ def _wrap_verifier(core: V4Core) -> None:
                 return command, "v4: PATCH passed deterministic precheck - LLM proofread skipped"
             # Run 55: a PATCH aimed at a NONEXISTENT file whose new_text is
             # a complete program is a CREATE in disguise -- convert it to an
-            # EXPERIMENT (create + run) instead of discarding her code.
+            # EXPERIMENT (create + run) instead of discarding my code.
             _cfp = _patch_to_create_rewrite(cmd, _reject)
             if _cfp is not None:
                 return _cfp, ("v4: PATCH targeted a file that does not exist, "
-                              "but your new_text is a complete program -- "
+                              "but my new_text is a complete program -- "
                               "converted to EXPERIMENT (creates AND runs the "
                               "file). Law: to create, never PATCH.")
             # Run 35 (live 2026-07-10 20:09-21:57): a FAILED precheck used to
             # fall through to the LLM proofreader, which confabulated file
-            # contents back at her ("the file is a valid script, no changes
+            # contents back at me ("the file is a valid script, no changes
             # needed", invented Expected texts) -- ~90 min of PATCH-by-guess.
             # Ground truth outranks the stochastic opinion in BOTH directions.
             return None, _reject
@@ -2439,7 +2439,7 @@ def _wrap_verifier(core: V4Core) -> None:
 
 def _auto_import_rescue(core: V4Core, name: str, result_str: str) -> str:
     """On EXPERIMENT failure from a missing canonical import, prepend the
-    import to the script on disk (atomic, idempotent) and tell her to re-run.
+    import to the script on disk (atomic, idempotent) and tell my to re-run.
     Returns the (possibly annotated) result string."""
     m = _NAME_ERROR_RE.search(result_str)
     if not m:
@@ -2476,7 +2476,7 @@ def _auto_import_rescue(core: V4Core, name: str, result_str: str) -> str:
         log.info(f"[V4] auto-import: prepended '{import_line}' to {_os.path.basename(path)}")
         return (result_str
                 + f"\n[AUTO-IMPORT] The missing `{import_line}` was prepended to "
-                  f"{_os.path.basename(path)} for you - this was a mechanical omission, "
+                  f"{_os.path.basename(path)} for me - this was a mechanical omission, "
                   f"not a logic error. Re-run it: EXPERIMENT: "
                   f"{_os.path.splitext(_os.path.basename(path))[0]}")
     except Exception as e:  # noqa: BLE001
@@ -2498,7 +2498,7 @@ def _run_path_of(result_str: str) -> str:
 def _mathtext_hint(result_str: str) -> str:
     """Live 2026-06-12 02:39-03:06: matplotlib ParseException on a label whose
     '\\frac' had been eaten by Python's '\\f' escape ('rac{...' in the error);
-    the traceback points at savefig (where rendering happens), so she patched
+    the traceback points at savefig (where rendering happens), so I patched
     the title 3x while the broken label line survived. Name the real culprit."""
     if "ParseException" not in result_str or "mathtext" not in result_str:
         return ""
@@ -2527,7 +2527,7 @@ def _track_phantom_files(core: V4Core, command, result_str: str) -> None:
         if not target:
             return
         key = _exp_key(target)
-        if "not found in her code surface" in result_str:
+        if "not found in my code surface" in result_str:
             if key not in core.missing_files:
                 core.missing_files.add(key)
                 v4_state.save(core)
@@ -2542,7 +2542,7 @@ def _track_phantom_files(core: V4Core, command, result_str: str) -> None:
 
 
 def _assess_script_on_disk(core: V4Core, name: str):
-    """Honesty assessment of the named experiment file in her workspace."""
+    """Honesty assessment of the named experiment file in my workspace."""
     base = name if name.endswith(".py") else name + ".py"
     path = deliberator._find_file(core.workspace, base)
     if not path:
@@ -2572,7 +2572,7 @@ _DATA_FILE_RE = re.compile(r"read_(?:csv|json)\(\s*['\"]([^'\"]+)['\"]")
 
 
 def _schema_hint(core: V4Core, name: str) -> str:
-    """On a pandas KeyError, show her the ACTUAL columns next to the keys she
+    """On a pandas KeyError, show my the ACTUAL columns next to the keys I
     subscripted. Live 2026-06-11 01:50-08:09: eight PATCHes guessed the key
     (Conceptual_Distance -> Lambda -> Constraint_Level -> ...) while the
     DataFrame defining lambda/Entropy/Distance/Overlap sat five lines above."""
@@ -2627,7 +2627,7 @@ def _schema_hint(core: V4Core, name: str) -> str:
 
 _SILENT_RUN_NOTE = (
     "\n[NOTE] The run SUCCEEDED but printed nothing to stdout, so there is no "
-    "number to RECORD. If you need a result, PATCH the script to print() the "
+    "number to RECORD. If I need a result, PATCH the script to print() the "
     "key values (and/or save them to paper/figures/), then re-run."
 )
 
@@ -2891,13 +2891,13 @@ def _hobby_streak_cap() -> int:
     """Consultations of obligation before ONE is allowed to come back empty.
 
     The ledger is consulted ~2x/cycle, so 24 meant a single free breath every
-    ~12 cycles -- and since the hobby roll is where her curiosity loop lives
-    (dream._pursue_curiosity), that is how often she got to ask herself
+    ~12 cycles -- and since the hobby roll is where my curiosity loop lives
+    (dream._pursue_curiosity), that is how often I got to ask myself
     anything at all. Everything else was project grind.
 
-    6 gives her one breath every ~3 cycles. CONFIG-driven so the number is
-    visible to her and she can propose changing it, rather than being a
-    constant she cannot see.
+    6 gives my one breath every ~3 cycles. CONFIG-driven so the number is
+    visible to my and I can propose changing it, rather than being a
+    constant I cannot see.
     """
     try:
         from config import CONFIG  # noqa: PLC0415
@@ -2922,7 +2922,7 @@ def _wrap_hobby_cap() -> None:
 
     Also: roadmap-drift clear (behaviour fix #4). When recent history ignores
     open roadmap steps for ROADMAP_DRIFT_CLEAR_AFTER cycles, clear obligation
-    once so she is not locked into off-roadmap thrash.
+    once so I am not locked into off-roadmap thrash.
     """
     try:
         import dream as _dream
@@ -2982,7 +2982,7 @@ def _wrap_hobby_cap() -> None:
                     except Exception as _gb:  # noqa: BLE001
                         log.debug(f"[V4] free-breath grant skipped: {_gb}")
                     log.info("[V4] obligation streak capped - one free breath "
-                             "owed to her next hobby gate.")
+                             "owed to my next hobby gate.")
                     return None
             else:
                 streak["n"] = 0
@@ -3011,9 +3011,9 @@ def _wrap_hobby_cap() -> None:
 def _make_preflight(orig, result_cls):
     """Salvage single-argument verbs called with a pipe payload. Live
     2026-06-11 10:54 and 11:47: `VERIFY: C27 | <analysis prose>` aborted twice
-    with a teaching message she re-violated anyway - the payload was her
+    with a teaching message I re-violated anyway - the payload was me
     evidence summary, mechanically separable from the argument. Truncating at
-    the first pipe turns a dead cycle into the move she meant."""
+    the first pipe turns a dead cycle into the move I meant."""
     def v4_preflight(command, **kwargs):
         res = orig(command, **kwargs)
         try:

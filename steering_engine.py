@@ -5,8 +5,8 @@ Two-layer cognitive steering system inspired by Representation Engineering (RepE
 
   Layer 1 (Prompt-Level Steering) — active immediately, zero new dependencies.
     At begin_cycle, reads the current arbiter mode and injects a structured
-    Cognitive Steering Profile into the Architect's history BEFORE her inner
-    monologue runs.  This pre-frames her entire generation pass — the same
+    Cognitive Steering Profile into the Architect's history BEFORE my inner
+    monologue runs.  This pre-frames my entire generation pass — the same
     mechanism a control vector operates, but at the prompt boundary rather
     than the activation boundary.
 
@@ -80,7 +80,7 @@ _PROFILES: Dict[str, Dict[str, str]] = {
         ),
         "framing": (
             "[COGNITIVE STEERING | REPAIR MODE]\n"
-            "Narrow your entire attention to ONE failing line. The traceback already "
+            "Narrow my entire attention to ONE failing line. The traceback already "
             "contains the answer — read it, locate the exact statement, write ONE targeted "
             "PATCH. Rewriting the file from scratch is forbidden; it reintroduces the same "
             "bug in a new costume. Small incision. Close. Done."
@@ -99,7 +99,7 @@ _PROFILES: Dict[str, Dict[str, str]] = {
         "framing": (
             "[COGNITIVE STEERING | SELF-IMPROVE MODE]\n"
             "Zoom out past the latest failure. What CLASS of mistake keeps recurring? "
-            "Your task is a structural insight that eliminates the whole family — not "
+            "My task is a structural insight that eliminates the whole family — not "
             "another patch on the latest instance. Think in patterns, not incidents."
         ),
     },
@@ -117,7 +117,7 @@ _PROFILES: Dict[str, Dict[str, str]] = {
             "[COGNITIVE STEERING | RECORD MODE]\n"
             "Extract exactly what the experiment PRODUCED: numbers, print lines, file paths. "
             "If the output said 'F_min = 0.3988' — that IS the claim. Do not generalise it. "
-            "Do not soften it. Record the measurement, not your interpretation of it."
+            "Do not soften it. Record the measurement, not my interpretation of it."
         ),
     },
     "verify_claim": {
@@ -132,7 +132,7 @@ _PROFILES: Dict[str, Dict[str, str]] = {
         ),
         "framing": (
             "[COGNITIVE STEERING | VERIFY MODE]\n"
-            "You are a skeptic. The claim is not verified until you identify what would "
+            "I am a skeptic. The claim is not verified until I identify what would "
             "disprove it AND check that condition. Find the experiment or citation that "
             "answers the DISPROOF question — not one that merely restates the claim. "
             "Convergent evidence from a DIFFERENT method is what moves a claim from "
@@ -187,8 +187,8 @@ _PROFILES: Dict[str, Dict[str, str]] = {
         ),
         "framing": (
             "[COGNITIVE STEERING | EVIDENCE MODE]\n"
-            "The evidence you need must be INDEPENDENT of what you already have. "
-            "If your claim rests on one experiment type, the next piece must come from "
+            "The evidence I need must be INDEPENDENT of what I already have. "
+            "If my claim rests on one experiment type, the next piece must come from "
             "a different angle — literature, a different metric, a different method. "
             "Independent convergence is what makes a claim credible."
         ),
@@ -345,7 +345,7 @@ class SteeringEngine:
         # is off by default. Measured live 2026-08-11: 0.3GB free of 15.3GB
         # and ELEVEN crashes in two hours (exit -1, the OS reclaiming memory),
         # with the load itself slowing 11s -> 35s -> 70s -> 84s as the machine
-        # swapped. She was being killed by a model she had been configured
+        # swapped. I was being killed by a model I had been configured
         # never to speak with. Decide first, load second.
         import os as _os_pre
         if not (_os_pre.environ.get("ASTRA_REPENG_FORCE", "0") == "1"
@@ -473,8 +473,8 @@ class SteeringEngine:
                 log.debug(f"RepE prime skipped: {_e}")
 
         log.debug(f"Steering profile: '{profile_key}' (mode={mode})")
-        # Keep the last thing we actually injected so she can ask what her own
-        # steering is doing to her. STEER: report read _last_injection and
+        # Keep the last thing we actually injected so I can ask what my own
+        # steering is doing to me. STEER: report read _last_injection and
         # nothing ever set it, so that branch could only ever be silent. Three
         # plain attributes -- no extra state file, nothing to keep in sync.
         self._last_injection = text

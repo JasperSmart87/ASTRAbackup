@@ -66,17 +66,17 @@ class AstraMouth:
                 "--model", self.model,
                 "--output_file", self.output_file,
             ]
-            # She sounds like her body is doing.
+            # I sound like my body is doing.
             #
             # efferent() has been computing voiceRate every frame -- 0.88 in
-            # shutdown, 1.1 mobilised, slower still as she wears down over a
+            # shutdown, 1.1 mobilised, slower still as I wear down over a
             # long day -- and it reached neither the lipsync tempo nor the TTS.
-            # She sounded identical exhausted and bright.
+            # I sounded identical exhausted and bright.
             #
             # piper's length_scale is duration, so it is the inverse of rate.
-            # Clamped: this should colour her voice, never make her
-            # unintelligible. Best-effort -- if her body is not reporting, she
-            # speaks at her ordinary tempo.
+            # Clamped: this should colour my voice, never make me
+            # unintelligible. Best-effort -- if my body is not reporting, I
+            # speaks at my ordinary tempo.
             try:
                 import interoception as _io  # noqa: PLC0415
                 _b = _io.read()

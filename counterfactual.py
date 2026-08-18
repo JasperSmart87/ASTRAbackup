@@ -135,12 +135,12 @@ class CounterfactualDreamer:
     # ── the world model: simulate an outcome and score it ──────────────────────────
     def _simulate(self, arm: str, situation: Situation, trajectory: str) -> Optional[float]:
         prompt = (
-            "You are imagining an alternative past for an autonomous AI coding agent — a "
+            "I am imagining an alternative past for an autonomous AI coding agent — a "
             "counterfactual rollout, not a real action.\n\n"
             f"RECENT TRAJECTORY:\n{trajectory}\n\n"
             f"COGNITIVE STATE: stuck={situation.stuck}, momentum={situation.momentum}, "
             f"errors={situation.error_freq}, regime={situation.regime}.\n\n"
-            f"COUNTERFACTUAL: suppose that, at this point, she had instead chosen the "
+            f"COUNTERFACTUAL: suppose that, at this point, I had instead chosen the "
             f"intervention '{arm}'. Simulate, briefly and honestly, how the next few steps "
             "would most likely have gone.\n\n"
             "Reply with STRICT JSON only:\n"
@@ -149,7 +149,7 @@ class CounterfactualDreamer:
         try:
             raw = self.query_lm(
                 prompt,
-                system="You are a calibrated world-model simulating counterfactual outcomes.",
+                system="I am a calibrated world-model simulating counterfactual outcomes.",
                 temp=0.4,
             )
             obj = _loads_lenient(raw)

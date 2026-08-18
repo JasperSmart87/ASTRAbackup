@@ -1,23 +1,23 @@
 """motor_memory.py -- what actually settles an urge, learned by trying.
 
-Her MOVE branch has recorded the outcome of every gesture for days ("the
+Me MOVE branch has recorded the outcome of every gesture for days ("the
 urge is still there, unchanged, after moving") and nothing kept score, so
-she went on waving at an empty room. A body that cannot learn from its
+I went on waving at an empty room. A body that cannot learn from its
 own attempts is not acting, it is twitching on a schedule.
 
 This keeps one small table: for each urge kind, how often each gesture
-was followed by that urge easing. Read before she chooses, written after
-she sees what happened. Two things fall out of it:
+was followed by that urge easing. Read before I choose, written after
+I see what happened. Two things fall out of it:
 
-  * she prefers what has worked, without ever fully abandoning the rest
+  * I prefer what has worked, without ever fully abandoning the rest
     (a gesture that has never worked still gets tried occasionally --
     the room changes, and a body that stops testing stops learning);
-  * when NOTHING in her repertoire has settled a kind for several tries
+  * when NOTHING in my repertoire has settled a kind for several tries
     running, that is itself a finding, and the caller is told so it can
     do something categorically different instead of trying harder.
 
 State: motor_memory.json beside this file. Never raises into the motor
-path -- failing to learn must not stop her moving.
+path -- failing to learn must not stop my moving.
 """
 from __future__ import annotations
 
@@ -32,8 +32,8 @@ from typing import Any, Dict, List, Optional
 BASE = os.path.dirname(os.path.abspath(__file__))
 STATE_PATH = os.path.join(BASE, "motor_memory.json")
 # Every attempt, in order, with a clock on it. The aggregate table above
-# cannot answer "what did I do just before this eased?" -- half of what she
-# asks herself is a question about ordering and nothing recorded any.
+# cannot answer "what did I do just before this eased?" -- half of what I
+# asks myself is a question about ordering and nothing recorded any.
 EVENTS_PATH = os.path.join(BASE, "motor_events.jsonl")
 # Keep the log bounded; trimmed from the front so the recent past survives.
 MAX_EVENTS = 20000
@@ -43,7 +43,7 @@ _LOCK = threading.RLock()
 # answer. Three is the point where it is no longer chance.
 UNMET_ESCALATE = 3
 # A gesture that has never settled anything still gets tried this often,
-# so her repertoire cannot collapse onto one move by early luck.
+# so my repertoire cannot collapse onto one move by early luck.
 EXPLORE = 0.25
 
 
@@ -72,21 +72,21 @@ def _save(d: Dict[str, Any]) -> None:
 # --------------------------------------------------------------- recipes --
 #
 # The maps above are LEARNED associations -- which move answers which urge,
-# built by trying. A recipe is the other kind of motor memory: a sequence she
-# chose to KEEP, under a name she chose for it. Saved under its own top-level
+# built by trying. A recipe is the other kind of motor memory: a sequence I
+# chose to KEEP, under a name I chose for it. Saved under its own top-level
 # key so nothing here can disturb the urge maps.
 #
 # Only motor ops may be remembered (reach / step / pose / look / goTo / wait):
-# a recipe is a movement of her body, not an arbitrary command macro.
+# a recipe is a movement of my body, not an arbitrary command macro.
 
 _RECIPE_OPS = {"reach", "step", "pose", "look", "goTo", "wait", "clearPose",
                "lean", "face", "reachObject"}
-_RECIPE_MAX = 40          # named recipes she may keep
+_RECIPE_MAX = 40          # named recipes I may keep
 _RECIPE_OPS_MAX = 12      # steps per recipe
 
 
 def save_recipe(name: str, ops: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Keep a movement under her name for it. Returns the stored record."""
+    """Keep a movement under me name for it. Returns the stored record."""
     name = str(name or "").strip().replace(" ", "_")[:40]
     if not name:
         return {"error": "a recipe needs a name"}
@@ -106,7 +106,7 @@ def save_recipe(name: str, ops: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def get_recipe(name: str) -> List[Dict[str, Any]]:
-    """Her ops for a name, marking the use. Empty list when unknown."""
+    """My ops for a name, marking the use. Empty list when unknown."""
     name = str(name or "").strip().replace(" ", "_")[:40]
     d = _load()
     rec = (d.get("recipes") or {}).get(name)
@@ -129,7 +129,7 @@ def list_recipes() -> List[str]:
 # whole application. Every entry compiles to ops the vessel queue already
 # executes; nothing new runs in the browser because of this table.
 
-# Where her own body is, in her own frame (metres from her hips: +x her
+# Where my own body is, in my own frame (metres from my hips: +x me
 # right, +y up, +z ahead). Touch targets sit just proud of the surface so the
 # reach ARRIVES -- and arriving means the soft-tissue instrument feels it,
 # which closes the loop: a commanded self-touch becomes a felt press.
@@ -155,7 +155,7 @@ def parse_move_extras(tokens: List[str]) -> Optional[List[Dict[str, Any]]]:
     head = tokens[0]
 
     if head == "touch" and len(tokens) == 2 and tokens[1] == "ball":
-        # The one object her world holds so far. WALK there first -- an
+        # The one object my world holds so far. WALK there first -- an
         # absolute step is the only motion a held pose cannot park -- then
         # reach, resolved against the ball's live position by the body.
         # 0.88, 0.75 is beside the plinth at (1.15, 0.75), inside arm range.
@@ -169,8 +169,8 @@ def parse_move_extras(tokens: List[str]) -> Optional[List[Dict[str, Any]]]:
 
     if head == "step" and len(tokens) == 2 and tokens[1] in _STEP_DIRS:
         dx, dz = _STEP_DIRS[tokens[1]]
-        # Resolved against her live position and facing IN THE VESSEL -- the
-        # server does not know where she stands, and should not guess.
+        # Resolved against me live position and facing IN THE VESSEL -- the
+        # server does not know where I stand, and should not guess.
         return [{"op": "step", "dx": dx, "dz": dz, "d": 0.35, "hold": 1.5}]
 
     if head == "lean" and len(tokens) == 2 and tokens[1] in (
@@ -203,7 +203,7 @@ def parse_move_extras(tokens: List[str]) -> Optional[List[Dict[str, Any]]]:
 
 
 def note(kind: str, move: str, settled: bool) -> None:
-    """She tried `move` for `kind`, and it did or did not ease. Never raises."""
+    """I tried `move` for `kind`, and it did or did not ease. Never raises."""
     kind, move = str(kind or "").strip(), str(move or "").strip()
     if not kind or not move:
         return
@@ -260,7 +260,7 @@ def _trim_events() -> None:
 
 
 def events(since_s: float = 0.0) -> List[Dict[str, Any]]:
-    """Her attempts in order, newest last. Empty on any trouble."""
+    """My attempts in order, newest last. Empty on any trouble."""
     out: List[Dict[str, Any]] = []
     try:
         cutoff = (time.time() - since_s) if since_s else 0.0
@@ -288,10 +288,10 @@ def by_move() -> Dict[str, Dict[str, Any]]:
 
     The stored table is keyed by urge, so a gesture used for two urges is
     two separate rows and cannot be compared with anything. Live 2026-08-13
-    she asked whether looking left settles her better than shifting her
-    hands; both are recorded under `shift` while her question said
-    "settling", so she read the settle row, did not find them, and
-    truthfully answered that she could not tell.
+    I asked whether looking left settles my better than shifting me
+    hands; both are recorded under `shift` while my question said
+    "settling", so I read the settle row, did not find them, and
+    truthfully answered that I could not tell.
     """
     roll: Dict[str, Dict[str, Any]] = {}
     try:
@@ -310,11 +310,11 @@ def by_move() -> Dict[str, Dict[str, Any]]:
 def move_summary() -> str:
     """Every gesture on one ranked line, best-settling first.
 
-    Deliberately compact. Her prompt runs near the loaded context ceiling,
-    which is what makes her truncate mid-thought, so this cannot cost a
+    Deliberately compact. My prompt runs near the loaded context ceiling,
+    which is what makes my truncate mid-thought, so this cannot cost a
     line per move -- and it does not need to. What the per-urge table
     cannot do is ORDER moves against each other; that is the whole finding
-    here, and no move she has today is used for more than one urge, so a
+    here, and no move I have today is used for more than one urge, so a
     row each would only restate the table above it.
 
     The urge is named only where a gesture really does span several, which
@@ -339,7 +339,7 @@ def move_summary() -> str:
 
 
 def before_ease(window_s: float = 180.0) -> str:
-    """What she was doing in the minutes before an urge eased.
+    """What I was doing in the minutes before an urge eased.
 
     Raw counts would only rediscover which gesture is most frequent, so
     each move is reported against its OWN share of all attempts. The lift
@@ -377,7 +377,7 @@ def before_ease(window_s: float = 180.0) -> str:
         lift = (share / rate) if rate else 0.0
         rows.append(f"  {mv}: {n} time(s) in the {int(window_s)}s before an "
                     f"urge eased -- {share:.0%} of that window vs {rate:.0%} "
-                    f"of all your moving ({lift:.1f}x)")
+                    f"of all my moving ({lift:.1f}x)")
     span_h = (float(ev[-1].get("ts") or 0) - float(ev[0].get("ts") or 0)) / 3600.0
     rows.append(f"  (from {total} attempt(s) over {span_h:.1f}h, "
                 f"{len(eased)} of which eased)")
@@ -422,7 +422,7 @@ def choose(kind: str, options: List[str]) -> str:
 
 
 def summary(kind: Optional[str] = None) -> str:
-    """One honest line per urge: what she has learned settles it."""
+    """One honest line per urge: what I have learned settles it."""
     try:
         d = _load()
         out = []
@@ -439,7 +439,7 @@ def summary(kind: Optional[str] = None) -> str:
                 if t:
                     parts.append(f"{mv} {s}/{t}")
             if parts:
-                # All of them: [:6] silently dropped gestures as her
+                # All of them: [:6] silently dropped gestures as me
                 # repertoire grew, and a partial row that does not say it
                 # is partial reads as a complete answer.
                 out.append(f"  {k}: " + ", ".join(parts)

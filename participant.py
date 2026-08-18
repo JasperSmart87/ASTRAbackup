@@ -19,7 +19,7 @@ class Participant:
         now = time.time()
         t = transcript.lower().strip()
         
-        # 2. Enforce cooldown (Prevents her from interrupting herself or echo-looping)
+        # 2. Enforce cooldown (Prevents my from interrupting myself or echo-looping)
         if now - self.last_spoke_ts < self.cooldown_s:
             return "NO"
 
@@ -44,7 +44,7 @@ class Participant:
 
         # --- THE DECISION TREE ---
 
-        # 1. ALWAYS YES: Explicitly called by her exact name
+        # 1. ALWAYS YES: Explicitly called by my exact name
         if has_exact_name:
             return "YES"
             

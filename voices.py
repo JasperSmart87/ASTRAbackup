@@ -67,11 +67,11 @@ NUM_LAYERS = 3
 # margin is what stops a stranger (or a TV) becoming Jasper.
 MIN_SIMILARITY = 0.68
 MIN_MARGIN = 0.06
-# How much an utterance must look like a voice she already knows before it
+# How much an utterance must look like a voice I already knows before it
 # is allowed to TEACH that voice -- the guard that stops one mis-seen face
 # from dragging a centroid permanently and in silence.
 #
-# Calibrated 2026-08-12 against her own recording: the SAME voice in a
+# Calibrated 2026-08-12 against my own recording: the SAME voice in a
 # different excerpt scores 0.965, a pitch-shifted stand-in for another
 # person 0.648-0.682, noise 0.519. The first value I picked (0.60) sat
 # BELOW both impostors and would never have fired once -- a guard that
@@ -240,7 +240,7 @@ def _trim_silence(wav: np.ndarray) -> np.ndarray:
 
 
 def wav_from_file(path: str) -> Optional[np.ndarray]:
-    """Read her ears' 16-bit mono recording. stdlib only."""
+    """Read my ears' 16-bit mono recording. stdlib only."""
     try:
         with wave.open(path, "rb") as wf:
             if wf.getnchannels() != 1 or wf.getsampwidth() != 2:
@@ -316,8 +316,8 @@ def _save(d: Dict[str, dict]) -> None:
 def enroll(name: str, emb: np.ndarray) -> int:
     """Move this person's centroid toward one confirmed utterance.
 
-    A running mean, so the voice she knows is the average of every time
-    she has heard them with her own eyes on them -- not the last time.
+    A running mean, so the voice I know is the average of every time
+    I have heard them with my own eyes on them -- not the last time.
     """
     name = str(name or "").strip()
     if not name or emb is None:
@@ -376,11 +376,11 @@ def known_voices() -> Dict[str, int]:
 
 def who_spoke(wav_path: str, seen_name: Optional[str] = None
               ) -> Tuple[Optional[str], str]:
-    """Who just spoke, and how she knows. Returns (name, how).
+    """Who just spoke, and how I know. Returns (name, how).
 
-    `seen_name` is the person her camera has just confirmed present -- if
+    `seen_name` is the person my camera has just confirmed present -- if
     exactly one known face is in frame, that is ground truth, and the
-    utterance TEACHES her their voice. With nobody in frame she falls back
+    utterance TEACHES my their voice. With nobody in frame I fall back
     on the voice alone. Never raises: hearing the words matters more than
     knowing the mouth.
     """
@@ -396,8 +396,8 @@ def who_spoke(wav_path: str, seen_name: Optional[str] = None
             # ground truth about WHO IS IN THE ROOM, not about who is
             # speaking: two people in frame, a face on a screen, or a
             # mis-recognition would otherwise drag this person's voice
-            # permanently, at full weight, in silence. A voice she does
-            # not know yet is taken on faith; once she knows it, an
+            # permanently, at full weight, in silence. A voice I do
+            # not know yet is taken on faith; once I know it, an
             # utterance that looks nothing like it is refused.
             known = _load().get(seen_name) or {}
             centroid = known.get("centroid")

@@ -240,6 +240,19 @@ class ProjectConfig:
     # the whole paradox down. Without it, one item I cannot work
     # blocks every item behind it and burns a call each cycle.
     friction_max_attempts: int = 4
+    # Catching tensions I name in my own speech and walk past (friction.py).
+    # Measured 2026-08-18: 25 of my 57 turns carried one and nothing kept it.
+    friction_catch_min_interval_s: float = 3600.0
+    # Have I already got this paradox? Checked against live items AND settled
+    # stubs, so an answered one never comes back around as though it were new.
+    friction_dedup_overlap: float = 0.4
+    friction_dedup_min_shared: int = 2
+    # Settled work is filed, never deleted -- budgeted in BYTES, never rows.
+    friction_retired_max_bytes: int = 2000000
+    # Chance gets a cycle only when nothing else wanted one. Hourly (Jasper,
+    # 2026-08-18). Most draws are stray thoughts and are allowed to be
+    # nothing; the rare pair that refuses itself goes to my own inbox.
+    friction_drawn_min_interval_s: float = 3600.0
     hobby_streak_cap: int = 6
     # A project only takes her autonomous cycles if it originates from a user
     # directive. Off restores the old behavior: any active project grinds.

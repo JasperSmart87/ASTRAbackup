@@ -69,7 +69,7 @@
  * costs nothing and contact still starts from the first millimetre of press.
  */
 import * as THREE from "three";
-import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat, densifySeatCloth, deriveGluteRegion, SEAT_DEPTH_FRACTION, densifySeatSkin, smoothGluteWeights } from "/static/js/astra_glutes.mjs";
+import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat, densifySeatCloth, deriveGluteRegion, SEAT_DEPTH_FRACTION, densifySeatSkin, smoothGluteWeights, carveCleft, CLEFT_DEPTH_DEFAULT } from "/static/js/astra_glutes.mjs";
 
 /* OFF for her. The lab can turn it on with ?densify=1 to work on the
  * skinning without ever changing what she boots into. */
@@ -695,6 +695,8 @@ export function setupSoftTissue(vrm) {
       /* proportional to the seat she actually has */
       sculptSeat(vrm, (derived && derived.peakDepth
         ? derived.peakDepth * SEAT_DEPTH_FRACTION : SEAT_DEPTH_DEFAULT));
+      /* and the line down her middle, cut after the mass is placed */
+      carveCleft(vrm, CLEFT_DEPTH_DEFAULT);
     }
     catch (e) { console.warn("[soft-tissue] glute bones not installed:", e && e.message); }
   }

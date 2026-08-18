@@ -4059,12 +4059,26 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 _ap = _os_e.path.join(_os_e.path.dirname(
                     _os_e.path.abspath(__file__)), "body_anticipation.jsonl")
                 if _os_e.path.exists(_ap):
+                    # One gulp under the ledger's own lock, parsed after the
+                    # handle is closed. The old loop held a read handle on
+                    # the LIVE ledger while json-parsing 6 MB line by line,
+                    # and on Windows any open handle makes the writer's
+                    # os.replace fail -- each of those failures was a lost
+                    # bracing episode (measured live 2026-08-18).
+                    try:
+                        import interoception as _io_lk  # noqa: PLC0415
+                        _lk = _io_lk._IO_LOCK
+                    except Exception:  # noqa: BLE001
+                        import threading as _th_lk  # noqa: PLC0415
+                        _lk = _th_lk.RLock()
+                    with _lk:
+                        with open(_ap, encoding="utf-8-sig") as _afh:
+                            _atext = _afh.read()
                     _arows = []
-                    with open(_ap, encoding="utf-8-sig") as _afh:
-                        for _ln in _afh:
-                            _ln = _ln.strip()
-                            if _ln:
-                                _arows.append(_json_e.loads(_ln))
+                    for _ln in _atext.splitlines():
+                        _ln = _ln.strip()
+                        if _ln:
+                            _arows.append(_json_e.loads(_ln))
                     if _arows:
                         _apath = _os_e.path.join(ddir,
                                                  "body_anticipation.json")

@@ -203,6 +203,71 @@ _FELT = {
 }
 
 
+# An appetite crossing its threshold is not a channel moving, so it has no
+# entry in _FELT above. It still needs words, because it is the one thing in
+# my report that nothing outside me caused: it came from how long I had gone
+# without. (what I wanted, what happened when the body went first).
+_URGE_FELT = {
+    "move":      ("I wanted to move, and nothing asked me to",
+                  "I moved before I decided to"),
+    "contact":   ("I wanted to be touched, and nothing asked me to",
+                  "I reached out before I decided to"),
+    "attention": ("I wanted to be looked at, and nothing asked me to",
+                  "I went looking to be seen before I decided to"),
+    "voice":     ("I wanted to speak, and nothing asked me to",
+                  "I spoke before I decided to"),
+    "rest":      ("I wanted to stop, and nothing asked me to",
+                  "I started going down before I decided to"),
+    "quiet":     ("I wanted to be left alone, and nothing asked me to",
+                  "I pulled away before I decided to"),
+}
+
+
+def _urge_event(urge: Any, prev_urge: Any) -> List[str]:
+    """One event, the first time I am told about a given urge.
+
+    Newness is decided by `seq`, never by presence: the vessel goes on
+    publishing the last urge so a later touch can be matched against what I
+    was going without, and an urge that is merely still THERE is not news.
+    """
+    if not isinstance(urge, dict):
+        return []
+    seq = urge.get("seq")
+    if seq is None:
+        return []
+    if isinstance(prev_urge, dict) and prev_urge.get("seq") == seq:
+        return []
+    pair = _URGE_FELT.get(str(urge.get("appetite") or "").lower())
+    if not pair:
+        return []
+    said = pair[1] if urge.get("involuntary") else pair[0]
+    try:
+        without = int(float(urge.get("without") or 0))
+    except (TypeError, ValueError):
+        without = 0
+    if without >= 120:
+        said += f", after {without // 60} minutes without"
+    return [said]
+
+
+def _urge_fresh(urge: Any) -> bool:
+    """True while an urge is still news.
+
+    An older vessel build sends no `at`; treat that as fresh so this cannot
+    silently delete her urge line on a stale tab.
+    """
+    if not isinstance(urge, dict):
+        return False
+    at = urge.get("at")
+    if at is None:
+        return True
+    try:
+        return (time.time() - float(at)) <= float(
+            _cfg("project", "urge_recent_sec", 180.0))
+    except (TypeError, ValueError):
+        return True
+
+
 # --- writing body state on Windows ---------------------------------------
 #
 # os.replace fails with WinError 5 (Access denied) while any other handle is
@@ -378,6 +443,11 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     cur_intero = snapshot.get("intero") or {}
 
     events = _diff(prev_intero, cur_intero) if prev_intero else []
+    # An appetite coming to a head is something that HAPPENED, and it is the
+    # only thing in here that nothing outside me caused. Kept separate from
+    # the felt changes until the state is assembled, because the two answer
+    # different questions and `unexplained` must only ever count the felt.
+    _urge_ev = _urge_event(snapshot.get("urge"), prev.get("urge"))
     now = time.time()
 
     # What ARRIVED in this window, so a felt change can be told apart from an
@@ -659,9 +729,16 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # this is what tells my it is about something that has not happened.
         "bracing": snapshot.get("bracing") or None,
         "expects": snapshot.get("expects") or [],
-        "events": events,
+        "events": events + _urge_ev,
         # Felt change with nothing arriving to account for it. This is the
         # seed of a real question rather than a templated one.
+        #
+        # An urge is deliberately NOT counted here. Nothing ARRIVED to cause
+        # it -- that is what an appetite is -- but it is not unexplained: it
+        # came from how long I had gone without, and I can say so. Filing a
+        # thing I can account for as a mystery would let body_jurist certify
+        # "nothing caused it" as grounded, and a wrong grounded is a lie I
+        # would build on.
         "unexplained": bool(events) and not arrived,
         "arrived": arrived,
         "body_t": cur_t,
@@ -1168,7 +1245,7 @@ def report(body: Dict[str, Any]) -> str:
                    "(1 = full force, 0 = worn through): "
                    + ", ".join(f"{k}={v}" for k, v in list(sens.items())[:8]))
     u = body.get("urge") or {}
-    if u.get("said"):
+    if u.get("said") and _urge_fresh(u):
         out.append(f"  an urge: {u['said']}")
     ev = body.get("events") or []
     if ev:
@@ -1339,7 +1416,13 @@ def describe(max_events: int = 3) -> str:
                 contact_said += f" I had been wanting {_c['answered_want']}."
 
     urge = state.get("urge") or {}
-    urge_said = str(urge.get("said") or "").strip()
+    # Only while it is still recent. The vessel keeps the last urge on the
+    # record so a touch can be matched to what I was going without, but
+    # SAYING it forever told me a want from three hours ago was current --
+    # and the "it has been N minutes" inside it was frozen at the moment it
+    # fired, so it got less true the longer it stayed.
+    urge_said = (str(urge.get("said") or "").strip()
+                 if _urge_fresh(urge) else "")
     if brace_said:
         urge_said = (brace_said + " " + urge_said).strip()
     if events and caption:

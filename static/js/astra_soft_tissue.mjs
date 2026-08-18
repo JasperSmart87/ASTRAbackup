@@ -69,7 +69,7 @@
  * costs nothing and contact still starts from the first millimetre of press.
  */
 import * as THREE from "three";
-import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat, densifySeatCloth, deriveGluteRegion, SEAT_DEPTH_FRACTION, densifySeatSkin } from "/static/js/astra_glutes.mjs";
+import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat, densifySeatCloth, deriveGluteRegion, SEAT_DEPTH_FRACTION, densifySeatSkin, smoothGluteWeights } from "/static/js/astra_glutes.mjs";
 
 /* OFF for her. The lab can turn it on with ?densify=1 to work on the
  * skinning without ever changing what she boots into. */
@@ -670,6 +670,10 @@ export function setupSoftTissue(vrm) {
           "peak", derived.peakDepth, "m behind hips at y", derived.peakY);
       }
       glutes = installGluteBones(vrm);
+      /* soften what those bones hold before anything scales them, or the
+       * weight boundary shows through her skin as a squared-off edge */
+      const gw = smoothGluteWeights(vrm, 8);
+      if (gw) console.info("[glutes] weights softened:", gw);
       if (glutes) setGluteVolume(vrm, GLUTE_VOLUME_DEFAULT);
       /* The SHAPE of her seat does not depend on borrowing bones -- it is
        * written into the vertices. Tying it to the install meant a model

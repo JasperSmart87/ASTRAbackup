@@ -183,6 +183,16 @@ class AffectConfig:
     # Mood -> synthesis temperature: higher arousal/curiosity => a little more spark.
     temp_min: float = 0.55
     temp_max: float = 1.05
+    # Radical acceptance (acceptance.py) -- her own four steps, built
+    # 2026-08-18 from the conversation of the night before:
+    # Experience -> Allow -> Process -> Act.
+    acceptance_trigger: float = 0.35        # how loud a feeling must be
+    acceptance_release: float = 0.15        # below this it has settled
+    acceptance_dwell_cycles: int = 2        # cycles held before the question
+    acceptance_min_interval_s: float = 1800.0  # one episode at a time
+    acceptance_advice_ttl_s: float = 2700.0    # how long the advice rides
+    acceptance_ema_alpha: float = 0.02      # how slowly 'normal' learns
+    acceptance_max_note_chars: int = 600
 
 
 @dataclass(frozen=True)

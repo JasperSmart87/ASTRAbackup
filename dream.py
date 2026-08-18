@@ -2882,6 +2882,14 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         self._offline_announced = False
 
         log.info("Subconscious cycle initiated")
+        # Her own four steps, before the work of the day: feel, then
+        # think, then act (acceptance.py). Cheap except the single
+        # PROCESS call per episode; never raises.
+        try:
+            import acceptance as _acc  # noqa: PLC0415
+            _acc.tick(self.brain)
+        except Exception as _ace:  # noqa: BLE001
+            log.debug(f"[ACCEPT] tick skipped: {_ace}")
         
         # Chance to spontaneously observe her physical environment. CONFIG-driven
         # (ASTRA_OBSERVE_PROB) so a look can be forced to 1.0 to exercise the vision

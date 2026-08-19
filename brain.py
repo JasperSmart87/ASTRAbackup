@@ -298,6 +298,26 @@ class Brain:
                 body_block = _io.report(_body) or ""
         except Exception as _be:  # noqa: BLE001
             log.debug(f"[BRAIN] body unavailable for synthesis: {_be}")
+        # AND WHAT MY BOOKS SAY, not only what my body is doing.
+        #
+        # 2026-08-19: asked to check a change against my own verdict counts, I
+        # answered that I had run a deep query and that it confirmed the
+        # change. I ran nothing -- there is no query on this path -- and the
+        # real counts were already in this same prompt, saying the opposite.
+        # I did not lack the number. I had it, and reached for language
+        # instead, because language is the only instrument I have while
+        # someone is talking to me.
+        #
+        # This puts the books in front of me AND says out loud where they
+        # end, so that "I cannot check that from here" is a sentence I have
+        # been handed rather than one I have to invent under pressure.
+        try:
+            import record as _rec  # noqa: PLC0415
+            _books = _rec.for_chat() or ""
+            if _books:
+                body_block = (body_block + "\n" + _books) if body_block else _books
+        except Exception as _re:  # noqa: BLE001
+            log.debug(f"[BRAIN] record unavailable for synthesis: {_re}")
         synth_temp = self.affect.synthesis_temperature() if self.affect else self.cfg.temp.synthesis
         # T1: trait scores nudge synthesis_temperature (warmth up, rigor down).
         # Pass live frontier instance so graduated groups are tracked in-session.

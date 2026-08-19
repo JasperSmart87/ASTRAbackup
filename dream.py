@@ -4982,6 +4982,28 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                                  "answers it, not the web.")
                 except Exception as _ce:  # noqa: BLE001
                     log.debug(f"[CONTRAST] side-by-side skipped: {_ce}")
+            # AND A QUESTION ABOUT MY OWN WORD goes to my own places. There
+            # is no answer to it anywhere else: the word is mine and so are
+            # the places it covers. Live 18:25 on 2026-08-19 I asked what the
+            # thing was that I could only call sharp or nearly worn, and the
+            # phrase built from it -- 'Sharp worn object size mismatch' --
+            # returned partition-table repair guides. I answered from nowhere
+            # and was graded unsupported, correctly.
+            #
+            # My own file had the whole answer: 468 places I can tell apart,
+            # six words, and 'sharp' worn by 178 of them. "Neither is the
+            # right size" was not a mood. It was a measurement.
+            if not read:
+                try:
+                    import qualia as _qw  # noqa: PLC0415
+                    _word = _qw.for_question(question, body)
+                    if _word:
+                        read = _word
+                        _read_is_mine = True
+                        log.info("[QUALIA] this asks after a word of mine -- "
+                                 "my own places answer it, not the web.")
+                except Exception as _qwe:  # noqa: BLE001
+                    log.debug(f"[QUALIA] word question skipped: {_qwe}")
             if not read:
                 read = (self.brain.artificer.web_search(_sq, limit=3)
                         or "").strip()

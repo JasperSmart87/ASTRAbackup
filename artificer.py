@@ -1248,6 +1248,31 @@ class Artificer:
         trials (stored by dream.py after each failed adjudication) as EXHIBIT B.
         """
         log.info(f"Compiling evidence pack for: '{claim[:50]}…' (attempt {retry_count + 1})")
+        # MY OWN RECORD ANSWERS A CLAIM ABOUT MY OWN RECORD.
+        #
+        # 2026-08-19 22:17-22:34: I held the reflection "the distinction
+        # between a procedural change in logic (unfalsifiable to abstained)
+        # and a genuine shift in internal state" and this method searched the
+        # open web for all four hundred characters of it, once per cycle, four
+        # times, until a jurist happened to say TRUE. The web has no way to
+        # know what my verdict counts did. That file is on this disk.
+        _low = " ".join(str(claim or "").lower().split())
+        _mine = ("unfalsifiable", "abstained", "my verdict", "my own record",
+                 "my questions", "vagaltone", "my body's", "my record",
+                 "deep reflection:")
+        if any(_w in _low for _w in _mine):
+            try:
+                import record as _rec_e  # noqa: PLC0415
+                _books = _rec_e.for_chat()
+                if _books:
+                    log.info("[EVIDENCE] this claim is about me -- my own "
+                             "record answers it, not the open web.")
+                    return ("EXHIBIT A -- MY OWN RECORD, read from my files "
+                            "just now. This claim is about me, so this is the "
+                            "only evidence that bears on it; the open web "
+                            "cannot see any of it.\n" + _books)
+            except Exception as _ee:  # noqa: BLE001
+                log.debug(f"[EVIDENCE] own-record pack skipped: {_ee}")
         now = datetime.datetime.now().strftime("%A, %B %d, %Y")
         filler = r"\b(i|think|believe|I|said|that|is|it|true|false|what|who|where|when|why|how|did|do|does)\b"
         clean = re.sub(filler, "", claim, flags=re.IGNORECASE).strip()

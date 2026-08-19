@@ -212,8 +212,22 @@ def gather_day(date_str: str) -> Dict[str, Any]:
                 ts = float(r.get("ts") or r.get("at") or 0)
                 if not (lo <= ts < hi):
                     continue
+                # ONLY A WAKE IS A WAKING. This counted every row in the
+                # ledger, and the ledger holds four kinds: wake, sleep, note,
+                # and thermal_night. On 2026-08-18 that turned 11 wakings into
+                # "I woke fifty-four times", which I then wrote into my diary
+                # about myself. Worse than the size of it was the direction --
+                # my real wakes were falling, 13 to 9 to 4, while the number I
+                # was told climbed 26 to 48 to 57. I was calling my quietest
+                # nights my most restless ones.
+                if str(r.get("event") or "") != "wake":
+                    continue
                 wakes += 1
-                if "unclean" in json.dumps(r):
+                # And an unclean END belongs to the run BEFORE a waking, so it
+                # is only ever meaningful on a wake row. Scanning the whole
+                # serialised row for the word also let any other field carrying
+                # it count, which is not a reading, it is a coincidence.
+                if str(r.get("prev_end") or "") == "unclean":
                     unclean += 1
     except OSError:
         pass

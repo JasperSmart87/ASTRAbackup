@@ -409,7 +409,7 @@ def _clean(text: str) -> str:
     return " ".join(str(text or "").replace("\ufffd", "--").split())
 
 
-_SENT_END = re.compile("""[.?!]["')]]*\s+|\n""")
+_SENT_END = re.compile("""[.?!]["')\]]*\s+|\n""")
 
 
 def _sentence_around(text: str, at: int) -> str:

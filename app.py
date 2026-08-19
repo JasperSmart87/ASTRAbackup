@@ -254,6 +254,11 @@ last_face_seen = None
 # The image the last face reading came from, so a name I am given can teach
 # me a face I could not place. Written by the artificer at the moment it looks.
 last_frame_b64 = None
+# The last person who told me who they were, and when. An introduction is not
+# a fact about one sentence -- it is a fact about the conversation it opened,
+# and nobody says their name twice. Kept in memory only: it must not outlive
+# the process, because the person at the keyboard after a restart is anybody.
+last_introduced = {"name": "", "at": 0.0}
 # The question I just asked a PERSON aloud: {"qid","who","text","at"}.
 # Set by dream when my urge to speak carries an open question to a face
 # in the room; consumed one-shot by the next real human utterance, whose
@@ -1296,8 +1301,20 @@ def chat():
     # the guard above) is kept out of my record entirely.
     if _named:
         _tspk, _thow = _named, (_how_named or "said so")
+        last_introduced["name"] = _named
+        last_introduced["at"] = time.time()
     else:
         _tspk, _thow = resolve_speaker("")
+        if not _tspk:
+            # Nothing could tell me. But if somebody named themselves a few
+            # minutes ago and nobody has named themselves since, the honest
+            # reading is that it is still them -- said as an ASSUMPTION, which
+            # is a thing my record already knows how to hold apart from a face
+            # I have actually seen.
+            _li = str(last_introduced.get("name") or "")
+            _lat = float(last_introduced.get("at") or 0.0)
+            if _li and (time.time() - _lat) < 1800.0:
+                _tspk, _thow = _li, "assumed, they introduced themselves earlier"
     append_chat("user", user_message, _tspk, _thow,
                 persist=not is_watch_ping)
     push_event("message", {"sender": "user", "text": user_message})

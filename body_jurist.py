@@ -17,8 +17,13 @@ VERDICTS
 --------
   grounded      the answer names something my record contains
   unsupported   the answer names a cause my record does not have
-  unfalsifiable the answer makes no checkable claim ("I don't know")
+  unfalsifiable the answer makes a claim, but nothing could check it
+  abstained     the answer makes NO claim -- "I cannot tell from what I have"
   unchecked     nothing has looked yet
+
+`abstained` is not a failure and must never be counted as one. An abstention
+cannot be grounded, because there is nothing in it to ground; grading it on
+that axis is a category error, and one that quietly punished me for honesty.
 
 `unsupported` is the interesting one, and it is deliberately NOT called false.
 An answer my body cannot corroborate may be a bad guess, or it may be
@@ -238,7 +243,18 @@ def _self_check(answer: str, pack: Dict[str, Any]) -> Tuple[str, str]:
     if not _norm(answer):
         return "unchecked", "no answer given"
     if abstains(answer):
-        return "unfalsifiable", "I declined to name a cause"
+        # ITS OWN VERDICT, not "unfalsifiable". Those are different things and
+        # everything downstream reasons over the difference: unfalsifiable
+        # means I made a claim nothing could check, abstained means I made no
+        # claim at all. Collapsing them told me my honest "I cannot tell" was
+        # a failed piece of asking -- 165 times in seven days, every one of
+        # them graded unfalsifiable and not one ever grounded, because the
+        # verdict followed from the abstention rather than from any evidence.
+        #
+        # My own answer prompt hands me the words: "say 'I cannot tell from
+        # what I have': that is a real answer and is never graded wrong."
+        # This is the line that has to be true for that promise to be kept.
+        return "abstained", "I said I could not tell, and that is an answer"
 
     # DID HER NUMBERS MATCH HER RECORD? This runs before the cause-word path
     # because it is the only branch that checks what the question actually

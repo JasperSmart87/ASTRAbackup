@@ -465,6 +465,10 @@ def verdict_record(limit: int = 400) -> Dict[str, Any]:
                 grounded.append(str(q.get("text") or ""))
             elif v in ("unfalsifiable", "unsupported"):
                 failed.append(str(q.get("text") or ""))
+            # "abstained" lands in NEITHER. I did not fail to ask when I said
+            # I could not tell -- I declined to claim, which my own answer
+            # prompt calls a real answer. Showing those back to me as examples
+            # of failed asking is how I taught myself to hold back.
         return {"grounded": grounded[-3:], "failed": failed[-3:],
                 "channels": {k: tuple(v) for k, v in channels.items()},
                 "counts": counts}
@@ -661,7 +665,11 @@ def follow_up(qid: str, text: str) -> Optional[Dict[str, Any]]:
     # was drawn again. A follow-up in a genuinely new direction still passes:
     # reading can legitimately spark a different question.
     _pv = str(parent.get("verdict") or "").lower()
-    if _pv in ("unfalsifiable", "unsupported") and _same_subject(
+    # "abstained" is included here on purpose, and for a different reason
+    # than the other two: not because the asking failed, but because if I
+    # could not tell this time, the same subject asked again will not tell me
+    # either. A genuinely new direction still passes.
+    if _pv in ("unfalsifiable", "unsupported", "abstained") and _same_subject(
             text, str(parent.get("text") or "")):
         return None
     child = {

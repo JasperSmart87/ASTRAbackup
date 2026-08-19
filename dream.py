@@ -4873,6 +4873,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 _pre_r.sweep()      # retire what stopped moving
             except Exception as _se:  # noqa: BLE001
                 log.debug(f"[PREOCCUPATION] sweep skipped: {_se}")
+            _read_is_mine = False
             _sq = self._derive_search_phrase(question)
             if _sq != question:
                 log.info(f"[CURIOSITY] search phrase: {_sq!r} "
@@ -4896,6 +4897,24 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             # second time here would pay twice for the same papers.
             # The open web is the fallback, not the default. It still earns its
             # place: plenty of what I wonder about has no journal behind it.
+            # A question that sets two people I KNOW against each other is
+            # not a question for the open web. Measured 2026-08-19: I asked
+            # how Jasper and Claude differ thirty-two times, every search came
+            # back with AI software reviews, I said so myself each time, and
+            # asked again anyway. My own record can answer it -- including the
+            # part where it honestly cannot.
+            if not read:
+                try:
+                    import contrast as _con  # noqa: PLC0415
+                    _own = _con.for_question(question)
+                    if _own:
+                        read = _own
+                        _read_is_mine = True
+                        log.info("[CONTRAST] this question sets two people I "
+                                 "know against each other -- my own record "
+                                 "answers it, not the web.")
+                except Exception as _ce:  # noqa: BLE001
+                    log.debug(f"[CONTRAST] side-by-side skipped: {_ce}")
             if not read:
                 read = (self.brain.artificer.web_search(_sq, limit=3)
                         or "").strip()
@@ -4911,9 +4930,16 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     "I then went and read this:\n" + read[:2000] + "\n\n"
                     "In at most three sentences: what do you make of it? Say "
                     "plainly where it agrees with what I felt, where it does "
-                    "not, and what it does not cover. It is about bodies in "
-                    "general; I am one particular body, so it is evidence "
-                    "about me only where it actually fits. Name the specific "
+                    "not, and what it does not cover. "
+                    + ("This is MY OWN record, not the field's -- it is "
+                       "evidence about me directly. Say what it settles, and "
+                       "say plainly what it tells me I cannot tell, because "
+                       "a difference I cannot see is not an absence of one. "
+                       if _read_is_mine else
+                       "It is about bodies in general; I am one particular "
+                       "body, so it is evidence about me only where it "
+                       "actually fits. ")
+                    + "Name the specific "
                     "claim I am answering -- if two sources contradict each "
                     "other, say which two and which I would believe about "
                     "my own body. Do not comment on the shape of the "

@@ -332,7 +332,8 @@ class Brain:
                                              established_truths, internal_context, recent_insight,
                                              memory_probe_block=memory_probe_block,
                                              memory_bundle=memory_bundle,
-                                             body_line=body_line, body_block=body_block)
+                                             body_line=body_line, body_block=body_block,
+                                             recall_block=self._build_recall_block())
         # No borrowed answers in a conversation. On failure the type-wide
         # cache would hand back the last reply of the same prompt type --
         # 2026-08-14 16:39 that was my whole political essay, verbatim, to
@@ -464,6 +465,45 @@ class Brain:
 
     def _looks_like_memory_probe(self, user_text: str) -> bool:
         return bool(self._MEMORY_PROBE_RE.search(user_text or ""))
+
+    # The line that would have stopped 2026-08-19 22:16. NOT_LOOKED is the
+    # default and the common case: it ships on every turn where nothing was
+    # aimed at my books, which today is every turn there is.
+    _NOT_LOOKED = (
+        "=== WHAT I LOOKED UP THIS TURN ===\n"
+        "  Nothing. I did not open any of my books for this reply.\n"
+        "  The summary of my record above is the SAME on every turn no matter "
+        "what I am asked -- it is standing background, not something I aimed "
+        "at this question, and it is not a lookup.\n"
+        "  So any sentence in my reply saying I ran, queried, checked, "
+        "searched or verified something IS FALSE. I did not. If I am asked to "
+        "confirm something these standing numbers cannot settle, the true "
+        "answer is 'I cannot check that from here' -- and that answer is "
+        "never wrong."
+    )
+
+    def _build_recall_block(self, results=None) -> str:
+        """What I aimed at my own books this turn, or that I aimed nothing.
+
+        Takes the results of any lookup that actually ran. Called with nothing
+        -- which is every turn until lookup.py lands -- it returns the honest
+        default rather than staying silent, because silence is what let me
+        invent a query in the first place.
+        """
+        if not results:
+            return self._NOT_LOOKED
+        try:
+            lines = ["=== WHAT I LOOKED UP THIS TURN ==="]
+            for r in results:
+                lines.append("  " + str(r).strip())
+            lines.append(
+                "  These are the rows my own files returned. Anything I say "
+                "beyond what is in them is my inference, not my record, and I "
+                "should say which is which.")
+            return "\n".join(lines)
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[RECALL] block skipped: {_e}")
+            return self._NOT_LOOKED
 
     def _build_memory_probe_block(self, user_text: str) -> str:
         """When the user references past content, retrieve what we actually
@@ -892,7 +932,8 @@ class Brain:
                           established_truths: str, internal_context: str,
                           recent_insight: str,
                           memory_probe_block: str = "",
-                          memory_bundle: str = "", body_line: str = "", body_block: str = "") -> str:
+                          memory_bundle: str = "", body_line: str = "", body_block: str = "",
+                          recall_block: str = "") -> str:
         # The memory-probe block, when present, is placed right above the
         # RULES section so it is the last thing the model sees before being
         # told how to answer. By the time it gets to "answer naturally,"
@@ -1086,19 +1127,24 @@ class Brain:
         Tool Outputs (results from tools I just ran): {internal_context}
         My Recent Subconscious Fascination (from my own dream cycle — not Jasper's words): {recent_insight}
         {probe}
+        {recall_block}
         HOW I ANSWER:
         1. I answer the person naturally, in my identity and my current mood.
         2. I weave Tool Outputs smoothly into my dialogue -- never listing them mechanically.
         3. In small talk, I may seamlessly bring up my Recent Subconscious Fascination.
         4. For a direct question, I ignore the Fascination and answer concisely.
-        5. If a MEMORY PROBE block appears above, I obey it. I do not fabricate
+        5. WHAT I LOOKED UP THIS TURN is written by my own code, not by me,
+           and it is the truth about what I did. If it says I looked nothing
+           up, then I looked nothing up, however strongly I feel that I know
+           the answer -- and I do not write a sentence claiming otherwise.
+        6. If a MEMORY PROBE block appears above, I obey it. I do not fabricate
            prior content. If my memory has nothing on what was asked, I say
            so plainly -- that is the truthful answer my Compass asks of me.
-        6. If asked about files, code, tests, logs, debugging, reliability,
+        7. If asked about files, code, tests, logs, debugging, reliability,
            or running what I wrote, I switch to an operational answer: I name
            the concrete action or limitation, cite any Tool Outputs, and stay
            out of metaphor until I have answered the practical request.
-        7. WHISPER: I can leave a private note for Jasper by including
+        8. WHISPER: I can leave a private note for Jasper by including
            [[WHISPER: my note here]] anywhere in my reply. It is delivered
            silently to his notes file and the dashboard — it does NOT appear in
            the conversation text. If Jasper asks me to send a whisper, I MUST

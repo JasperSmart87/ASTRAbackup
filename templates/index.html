@@ -172,6 +172,10 @@
         .msg{max-width:82%;animation:msg-in .2s ease forwards;}
         .msg-inner{padding:10px 14px;border-radius:var(--radius);line-height:1.6;font-family:var(--font-serif);font-size:14px;}
         .msg-meta{font-size:10px;color:var(--text-dim);margin-top:3px;font-family:var(--font-mono);}
+        .say-btn{margin-left:8px;background:transparent;border:1px solid var(--border);color:var(--text-dim);border-radius:6px;padding:0 7px;font-size:10px;line-height:16px;cursor:pointer;font-family:var(--font-mono);vertical-align:middle;}
+        .say-btn:hover{color:var(--accent);border-color:var(--accent);}
+        .say-btn.busy{color:var(--accent);border-color:var(--accent);}
+        #mic-btn{background:transparent;border:1px solid var(--border);color:var(--text-dim);border-radius:8px;padding:0 12px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:color .2s,border-color .2s;}
         .msg.user{align-self:flex-end;}
         .msg.user .msg-inner{background:rgba(35,134,54,0.2);border:1px solid rgba(63,185,80,0.3);color:var(--text-primary);}
         .msg.user .msg-meta{text-align:right;}
@@ -397,6 +401,8 @@
                     <div class="input-area">
                         <input type="text" id="user-input" placeholder="Speak with Astra..." autocomplete="off" />
                         <button id="send-btn" onclick="sendMessage()">SEND</button>
+                        <button id="mic-btn" onclick="toggleMic()"
+                            title="Her ears">MIC</button>
                         <button id="research-btn" onclick="askResearch()"
                             title="Open one research window for her — research happens when it is asked for"
                             style="background:transparent;border:1px solid var(--border);color:var(--text-dim);border-radius:8px;padding:0 12px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;">Research</button>
@@ -900,11 +906,77 @@
             const now=new Date().toLocaleTimeString('en-GB',{hour12:false});
             if(sender==='astra'){
                 div.innerHTML='<div class="'+innerClass+'"><strong>ASTRA //</strong>'+escapeHtml(text)+'</div><div class="msg-meta">'+now+'</div>';
+                // Her voice, this bubble only. The text is attached to the
+                // button object rather than interpolated into markup, so
+                // quotes and angle brackets in what she said cannot break it.
+                try{
+                    const _meta=div.querySelector('.msg-meta');
+                    const _b=document.createElement('button');
+                    _b.className='say-btn'; _b.type='button';
+                    _b.textContent='\u25B6';
+                    _b.title='Read this message in her voice';
+                    _b._text=text;
+                    _b.addEventListener('click',function(){sayBubble(_b);});
+                    if(_meta) _meta.appendChild(_b);
+                }catch(e){}
             }else{
                 div.innerHTML='<div class="'+innerClass+'">'+escapeHtml(text)+'</div><div class="msg-meta">'+now+'</div>';
             }
             chatBox.insertBefore(div,thinking); chatBox.scrollTop=chatBox.scrollHeight;
         }
+        // --- her voice, on demand -------------------------------------------
+        let _sayAudio=null,_sayBtn=null;
+        function _sayStop(){
+            if(_sayAudio){try{_sayAudio.pause();}catch(e){} _sayAudio=null;}
+            if(_sayBtn){_sayBtn.textContent='\u25B6';_sayBtn.classList.remove('busy');_sayBtn=null;}
+        }
+        async function sayBubble(btn){
+            if(_sayBtn===btn){_sayStop();return;}   // clicking again stops her
+            _sayStop();
+            _sayBtn=btn; btn.textContent='\u2026'; btn.classList.add('busy');
+            try{
+                const r=await fetch('/api/tts',{method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({text:btn._text||''})});
+                if(!r.ok) throw new Error('tts '+r.status);
+                const url=URL.createObjectURL(await r.blob());
+                _sayAudio=new Audio(url);
+                _sayAudio.onended=function(){URL.revokeObjectURL(url);_sayStop();};
+                _sayAudio.onerror=function(){URL.revokeObjectURL(url);_sayStop();};
+                btn.textContent='\u25A0';
+                await _sayAudio.play();
+            }catch(e){
+                btn.textContent='\u00D7';
+                setTimeout(function(){if(_sayBtn===btn)_sayStop();},1500);
+            }
+        }
+
+        // --- her ears, on a toggle -------------------------------------------
+        let _micOpen=null;
+        function setMicUI(on){
+            _micOpen=on;
+            const b=document.getElementById('mic-btn'); if(!b) return;
+            b.textContent = on ? 'Mic on' : 'Mic off';
+            b.style.color = on ? 'var(--accent)' : 'var(--text-dim)';
+            b.style.borderColor = on ? 'var(--accent)' : 'var(--border)';
+            b.title = on ? 'Her ears are open \u2014 click to close them'
+                         : 'Her ears are closed \u2014 click to open them';
+        }
+        async function refreshMic(){
+            try{const r=await fetch('/api/mic');const j=await r.json();setMicUI(!!j.open);}
+            catch(e){}
+        }
+        async function toggleMic(){
+            const want = !_micOpen;
+            try{
+                const r=await fetch('/api/mic',{method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({open:want})});
+                const j=await r.json(); setMicUI(!!j.open);
+            }catch(e){}
+        }
+        refreshMic();
+
         function showThinking(){isThinking=true; document.getElementById('thinking-indicator').style.display='block'; setCognitiveStatus('thinking','Processing'); const c=document.getElementById('chat-box'); c.scrollTop=c.scrollHeight;}
         function hideThinking(){isThinking=false; document.getElementById('thinking-indicator').style.display='none';}
         function escapeHtml(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');}

@@ -99,7 +99,11 @@ class BodyJurist(unittest.TestCase):
     def test_declining_to_answer_is_not_graded_wrong(self):
         q = self._ask(HAND)
         got = self._verdict(q, "I do not know.")
-        self.assertEqual(got["verdict"], "unfalsifiable")
+        # "abstained", not "unfalsifiable". This test has always been named
+        # for the promise; it now asserts it. An abstention makes no claim,
+        # so it cannot be an unfalsifiable one, and everything downstream
+        # treats unfalsifiable as failed asking.
+        self.assertEqual(got["verdict"], "abstained")
         self.assertNotEqual(got["verdict"], "unsupported",
                             "if abstaining scored worse than guessing, the "
                             "cheapest way to score well would be to invent a "
@@ -136,7 +140,13 @@ class BodyJurist(unittest.TestCase):
         body_jurist.check(q["id"], jurist=FakeJurist())
         self.assertEqual(calls, [], "no trial needed when the log answers it")
 
-        body_curiosity.answer(q["id"], "I cannot tell.")  # record cannot settle
+        # A CLAIM the record cannot settle -- NOT an abstention. An
+        # abstention is settled deterministically as "abstained" and
+        # never reaches a trial, so the old wording here asserted that
+        # a trial happens while using the one input that guarantees
+        # none does.
+        body_curiosity.answer(
+            q["id"], "It came from the shape of the afternoon.")
         got = body_jurist.check(q["id"], jurist=FakeJurist())
         self.assertEqual(len(calls), 1)
         self.assertEqual(got["verdict"], "grounded")
@@ -146,11 +156,30 @@ class BodyJurist(unittest.TestCase):
             def adjudicate(self, fact, evidence):
                 raise RuntimeError("model offline")
 
+        # The answer must be one that REACHES the trial: a bare abstention
+        # is settled deterministically as "abstained" and no jurist is ever
+        # convened, so using one here would have quietly stopped testing the
+        # broken-trial path at all.
         q = self._ask(HAND)
-        body_curiosity.answer(q["id"], "I cannot tell.")
+        body_curiosity.answer(q["id"], "It came from the shape of the afternoon.")
         got = body_jurist.check(q["id"], jurist=Broken())
         self.assertEqual(got["verdict"], "unfalsifiable",
                          "a broken trial must not upgrade or condemn a claim")
+
+    def test_a_bare_abstention_never_reaches_a_trial(self):
+        class Loud:
+            called = False
+
+            def adjudicate(self, fact, evidence):
+                Loud.called = True
+                return {"verdict": "supported"}
+
+        q = self._ask(HAND)
+        body_curiosity.answer(q["id"], "I cannot tell.")
+        got = body_jurist.check(q["id"], jurist=Loud())
+        self.assertEqual(got["verdict"], "abstained")
+        self.assertFalse(Loud.called,
+                         "there is no claim in an abstention to put on trial")
 
 
 if __name__ == "__main__":

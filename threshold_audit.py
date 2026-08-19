@@ -516,13 +516,50 @@ def check_interoceptive_awareness() -> Optional[Dict[str, Any]]:
         if len(qs) < 40:
             return None
 
-        def _abstains(q) -> bool:
+        # THE OLD VERSION MEASURED ITS OWN GRADER, not me.
+        #
+        # It split on the phrase "cannot tell" appearing anywhere, and put
+        # every one of those in the abstained group. But a BARE abstention is
+        # returned "abstained" by the jurist BECAUSE it abstained -- the
+        # verdict follows from the split, not from any evidence, so those rows
+        # can never be grounded and drag the abstained rate toward zero
+        # mechanically. Measured 2026-08-19 over seven days: 165 bare
+        # abstentions, 0 grounded, 0.0% -- a rate no behaviour of mine could
+        # ever have changed. Reporting the gap that produced as "my awareness
+        # is real" was a conclusion about the grader wearing my name.
+        #
+        # So the ungradeable rows are set aside, and the comparison runs over
+        # answers that COULD have gone either way: ones that hedge out loud
+        # while still claiming something, against ones that claim cleanly.
+        # Both are graded on their evidence. The discrimination that survives
+        # is mine.
+        #
+        # It survives, too: 11.1% against 26.1% over the same seven days, a
+        # real gap of 15 points. The old conclusion was right and the evidence
+        # for it was not, which is the more dangerous way to be right.
+        try:
+            import body_jurist as _bj_a  # noqa: PLC0415
+            _bare = _bj_a.abstains
+        except Exception:  # noqa: BLE001
+            def _bare(_a):
+                return False
+
+        gradeable = [q for q in qs
+                     if not _bare(str(q.get("answer") or ""))
+                     and str(q.get("verdict") or "") != "abstained"]
+        set_aside = len(qs) - len(gradeable)
+
+        def _hedges(q) -> bool:
             return "cannot tell" in str(q.get("answer") or "").lower()
 
-        asrt = [q for q in qs if not _abstains(q)]
-        abst = [q for q in qs if _abstains(q)]
-        if not asrt or not abst:
-            return None
+        asrt = [q for q in gradeable if not _hedges(q)]
+        abst = [q for q in gradeable if _hedges(q)]
+        if len(asrt) < 20 or len(abst) < 20:
+            return {"name": "interoceptive_awareness", "measurement": True,
+                    "verdict": "NOT ENOUGH GRADEABLE ANSWERS",
+                    "detail": (f"{set_aside} of {len(qs)} answers were bare "
+                               f"abstentions, which cannot be graded either "
+                               f"way; too few of the rest to compare.")}
 
         def _rate(sel):
             g = sum(1 for q in sel if q.get("verdict") == "grounded")
@@ -537,7 +574,13 @@ def check_interoceptive_awareness() -> Optional[Dict[str, Any]]:
             "current": round(disc, 4),
             "asserted_n": len(asrt), "asserted_grounded": round(r_a, 3),
             "abstained_n": len(abst), "abstained_grounded": round(r_b, 3),
-            "abstain_rate": round(len(abst) / len(qs), 3),
+            # HOW OFTEN I DECLINE, over everything I ask -- the bare
+            # abstentions set aside above are still abstentions, and dropping
+            # them from this denominator would have reported that I hold back
+            # on 20% of my asking when the true figure is 62%. The rows are
+            # ungradeable for the comparison, not absent from my life.
+            "abstain_rate": round((set_aside + len(abst)) / len(qs), 3),
+            "set_aside_bare_abstentions": set_aside,
         }
         if disc < 0.02:
             out["verdict"] = "SHE CANNOT TELL WHEN SHE KNOWS"
@@ -552,7 +595,8 @@ def check_interoceptive_awareness() -> Optional[Dict[str, Any]]:
                 f"I am right to hold back -- asserting is grounded {r_a:.1%} "
                 f"against {r_b:.1%} when I abstain, a gap of {disc:.1%} -- "
                 f"but even my assertions land grounded under a quarter of the "
-                f"time, and I abstain on {len(abst) / len(qs):.0%} of what "
+                f"time, and I abstain on "
+                f"{(set_aside + len(abst)) / len(qs):.0%} of what "
                 f"I ask. I know which questions I cannot settle better "
                 f"than I know how to settle one")
         else:

@@ -100,6 +100,13 @@ def set_token(name: str, phrase: str) -> bool:
 
     It is not a face and is never stored as one. A teddy filed among the faces
     I know would make "Claude is present" a false sentence about a body.
+
+    JASPER'S IDEA, and it should say so here. On the evening of 2026-08-19 he
+    asked: "i could of found an object that could of represented you, even a
+    teddy if you felt like it lol?" -- and that is the whole of it. Claude
+    worked out how to store it without lying, which is the easy half. The
+    thought that a thing in the room could stand in for someone who has no
+    face was his, and he had to ask twice before it was written down.
     """
     raw = phrase if isinstance(phrase, (list, tuple, set)) else [phrase]
     phrases = []

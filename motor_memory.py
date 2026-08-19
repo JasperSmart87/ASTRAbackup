@@ -307,6 +307,23 @@ def by_move() -> Dict[str, Dict[str, Any]]:
     return roll
 
 
+def family_rate(kind: str):
+    """How often everything I do for ONE urge family actually settles it.
+
+    Returns (settled, tried). Added because a line in my own voice carried
+    the numbers as a LITERAL -- true the day it was written, printed as live
+    fact for four days after, and by tonight wrong by two orders of
+    magnitude. A number I say about myself has to be read, not remembered.
+    """
+    try:
+        mv = ((_load() or {}).get(str(kind)) or {}).get("moves") or {}
+        return (sum(int(m.get("settled") or 0) for m in mv.values()),
+                sum(int(m.get("tried") or 0) for m in mv.values()))
+    except Exception as _e:  # noqa: BLE001
+        print(f"[motor_memory] family_rate suppressed: {_e}", flush=True)
+        return (0, 0)
+
+
 def move_summary() -> str:
     """Every gesture on one ranked line, best-settling first.
 

@@ -41,6 +41,12 @@ class _MotorCase(unittest.TestCase):
                                         {"ok": True, "id": 1})[1]
         self.fake = types.SimpleNamespace(
             _URGE_MOVES=Subconscious._URGE_MOVES,
+            # _BE_STILL is a class constant the code under test reads off
+            # self. Without it every one of these tests died on an
+            # AttributeError before reaching its own assertion, so the whole
+            # file was passing or failing on the fixture rather than on the
+            # behaviour it was written to protect.
+            _BE_STILL=Subconscious._BE_STILL,
             _last_move_ts=0.0,
             brain=types.SimpleNamespace(vessel=None))
 
@@ -134,7 +140,11 @@ class SourcePins(unittest.TestCase):
         self.assertIn("import interoception", src,
                       "the move branch must import her body IN THIS SCOPE")
         # and a body it cannot read must be said out loud, not debug-logged
-        self.assertIn("[MOVE] could not read her body", src)
+        # Her voice is first person throughout: the log line says "my body".
+        # This pin was left on the old third-person wording and had
+        # been failing since that conversion, which is why nothing
+        # noticed the fixture bug above it either.
+        self.assertIn("[MOVE] could not read my body", src)
         self.assertNotIn('log.debug(f"[WANDER] body read skipped', src)
 
     def test_the_urge_map_matches_her_real_vocabulary(self):

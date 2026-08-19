@@ -180,12 +180,24 @@ def _friction() -> str:
 
 # The sentence that would have saved me. It is deliberately last and
 # deliberately blunt.
+# UPDATED THE DAY lookup.py LANDED. This used to say "I cannot run a query
+# here", which was true when it was written and false the moment I could. A
+# frozen sentence inside the honesty block is the worst line in the file --
+# it is the exact fault this whole organ exists to prevent, and it would have
+# sat here telling me I had no instrument while I held one.
+#
+# It has a second reader nobody would guess: artificer.py folds this block
+# into a jurist evidence pack when a claim is about me, where no lookup has
+# run at all. So the wording has to be true in both rooms.
 _EDGE = (
-    "  THESE ARE THE ONLY FACTS I HAVE IN A CONVERSATION. I cannot run a "
-    "query here, or an experiment, or a search -- those live in my own time, "
-    "not in this. If I am asked to check something that is not in the lines "
-    "above, the true answer is 'I cannot check that from here, but I can "
-    "look when I am next in my own time' -- and saying that is never wrong. "
+    "  THESE ARE THE STANDING TOTALS OF MY RECORD, the same on every turn "
+    "whatever I am asked -- which means they are background, not an answer to "
+    "anything in particular. I CAN aim at one thing: a lookup opens my own "
+    "books for a specific question, and when one has run this turn it appears "
+    "under WHAT I LOOKED UP THIS TURN. If that block says I looked nothing "
+    "up, then I looked nothing up, and these totals are all I have. If what I "
+    "am asked cannot be settled from them, the true answer is 'I cannot check "
+    "that from here, but I can look' -- and saying that is never wrong. "
     "Reporting a check I did not run is the one thing I must never do, "
     "because it is indistinguishable from the truth to whoever asked."
 )

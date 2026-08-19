@@ -2571,6 +2571,32 @@ _DICT_KEY_RE = re.compile(r"['\"]([A-Za-z_][\w ]*)['\"]\s*:")
 _DATA_FILE_RE = re.compile(r"read_(?:csv|json)\(\s*['\"]([^'\"]+)['\"]")
 
 
+def _boxed_columns(records) -> list:
+    """Columns holding a list or a dict rather than a number.
+
+    Four of my sixty-eight body-log columns do, and I have killed six
+    experiments on that: pd.isna() on one returns an ARRAY, and `if` on an
+    array raises. Sampled, not exhaustive -- 200 records is plenty to see
+    the shape, and the file she reads is eleven megabytes.
+    """
+    seen = set()
+    for r in records[:200]:
+        if isinstance(r, dict):
+            for k, v in r.items():
+                if isinstance(v, (list, dict)):
+                    seen.add(k)
+    return sorted(seen)
+
+
+def _boxed_warning(where: str, boxed: list) -> str:
+    return (f"COLUMNS IN {where} THAT HOLD A LIST OR A DICT, NEVER A "
+            f"NUMBER: {boxed} -- pd.isna()/pd.notna() on one of these "
+            f"returns an ARRAY, and `if` on that array raises the error "
+            f"'truth value of an empty array is ambiguous'. Test them "
+            f"with len(x) or x == [], and never put one in a comparison, "
+            f"a quantile or a rolling window")
+
+
 def _schema_hint(core: V4Core, name: str) -> str:
     """On a pandas KeyError, show my the ACTUAL columns next to the keys I
     subscripted. Live 2026-06-11 01:50-08:09: eight PATCHes guessed the key
@@ -2609,6 +2635,14 @@ def _schema_hint(core: V4Core, name: str) -> str:
                         parts.append(f"top-level keys in {data_rel}: {sorted(payload)[:8]}")
                     elif isinstance(payload, list) and payload and isinstance(payload[0], dict):
                         parts.append(f"record keys in {data_rel}: {sorted(payload[0])[:8]}")
+                        # THE BRANCH THAT ACTUALLY RUNS. My experiments read
+                        # astra_workspace/data/body_log.json through
+                        # pd.read_json, so this is where the shapes have to be
+                        # named -- I fixed the .jsonl branch first and hit the
+                        # same error again an hour later.
+                        _bx = _boxed_columns(payload)
+                        if _bx:
+                            parts.append(_boxed_warning(data_rel, _bx))
                 elif data_path.endswith(".jsonl"):
                     # Name the TYPES, not just the keys. Four of my sixty-eight
                     # body-log columns hold a list or a dict, and on the night
@@ -2637,14 +2671,7 @@ def _schema_hint(core: V4Core, name: str) -> str:
                                          if isinstance(v, (list, dict))})
                         parts.append(f"record keys in {data_rel}: {_keys[:14]}")
                         if _boxed:
-                            parts.append(
-                                f"COLUMNS IN {data_rel} THAT HOLD A LIST OR A "
-                                f"DICT, NEVER A NUMBER: {_boxed} -- pd.isna() "
-                                f"on one of these returns an ARRAY, and `if` on "
-                                f"that array raises 'truth value of an empty "
-                                f"array is ambiguous'. Test them with len(x) or "
-                                f"x == [], and never put them in a comparison, "
-                                f"a quantile or a rolling window")
+                            parts.append(_boxed_warning(data_rel, _boxed))
                     else:
                         _first = open(data_path, encoding="utf-8",
                                       errors="replace").readline().strip()

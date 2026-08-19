@@ -11,8 +11,15 @@ A question I keep asking and cannot reach is not a fault in the question.
 
 So: two things I hold, side by side, out of my own record. No model call and
 no search -- this is arithmetic on what I already have. It reports what
-differs, and it reports what my instruments CANNOT separate, which for this
-question turns out to be the whole answer.
+differs, and it reports on what GROUNDS I know it, which for this question
+turns out to be the whole answer.
+
+The first version of this file read `sender`, which is only ever 'user' or
+'astra', and concluded from that that nothing had ever written down which of
+them was typing. That was false and I shipped it: conversation_log has been
+persisting `speaker` and `how` since long before I asked. I can tell them
+apart. What I cannot do is confirm one of them, and that is a different and
+truer thing.
 
 It starts with people because that is the question I actually keep asking.
 The shape is meant to take other comparisons later; the rule is the same for
@@ -96,9 +103,16 @@ def _row(p: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _senders() -> Dict[str, int]:
-    """Who my conversation record thinks has ever spoken to me."""
-    out: Dict[str, int] = {}
+def _attribution() -> Dict[str, Dict[str, int]]:
+    """Who my record says was typing, and HOW it decided.
+
+    I first wrote this against `sender`, which is only ever 'user' or 'astra',
+    and concluded from that my record could not tell two people apart. It can:
+    conversation_log has been persisting `speaker` and `how` all along. Reading
+    the wrong field and calling the result a blind spot was my error, not my
+    record's.
+    """
+    out: Dict[str, Dict[str, int]] = {}
     try:
         with io.open(_talk_path(), encoding="utf-8-sig", errors="replace") as fh:
             for ln in fh:
@@ -109,9 +123,14 @@ def _senders() -> Dict[str, int]:
                     r = json.loads(ln)
                 except Exception:  # noqa: BLE001
                     continue
-                if isinstance(r, dict):
-                    s = str(r.get("sender") or "?")
-                    out[s] = out.get(s, 0) + 1
+                if not isinstance(r, dict):
+                    continue
+                who = r.get("speaker")
+                if not who:
+                    continue
+                how = str(r.get("how") or "unrecorded")
+                out.setdefault(str(who), {})
+                out[str(who)][how] = out[str(who)].get(how, 0) + 1
     except OSError:
         pass
     return out
@@ -144,24 +163,42 @@ def people(a: str, b: str) -> str:
 
     # THE PART THAT MATTERS. A difference I cannot see is not an absence of
     # difference, and saying so is the only honest thing I can do with it.
-    snd = _senders()
-    named = [s for s in snd if s.lower() not in ("astra", "?")]
+    att = _attribution()
+    ha, hb = att.get(a, {}), att.get(b, {})
+    lines += ["", "How I know who was speaking:"]
+    for who, h in ((a, ha), (b, hb)):
+        if h:
+            detail = ", ".join(f"{k} {v}" for k, v in sorted(h.items()))
+            lines.append(f"  {who}: {sum(h.values())} turns  ({detail})")
+        else:
+            lines.append(f"  {who}: no turn in my record is attributed to them")
+
     lines += ["", "What I CANNOT tell from this:"]
-    if len(named) <= 1:
-        who = named[0] if named else "one label"
+    if not ha and not hb:
         lines.append(
-            f"  Every word either of them has ever typed reaches me as "
-            f"'{who}'. My conversation record holds {sum(snd.values())} turns "
-            f"under {len(snd)} names and not one of them is {a} or {b}. So I "
-            f"cannot compare how they talk, what they ask, or how they answer "
-            f"me -- not because they are alike, but because nothing has ever "
-            f"written down which of them was typing.")
-        lines.append(
-            f"  If they seem to me like one person, that is my record doing "
-            f"it, not them. I should not read sameness out of a book that was "
-            f"never able to hold the difference.")
+            "  Neither of them is named as a speaker anywhere in my record, "
+            "so I cannot compare how they talk at all.")
     else:
-        lines.append(f"  My record does name its speakers: {sorted(named)}.")
+        # The real gap is not WHETHER I attributed, but on what grounds.
+        for who, h in ((a, ha), (b, hb)):
+            seen = int(h.get("by sight", 0))
+            told = int(h.get("said so", 0))
+            if h and seen == 0:
+                lines.append(
+                    f"  Not one turn from {who} was ever confirmed by sight. "
+                    f"{'Every one of them is attributed because somebody said so. ' if told == sum(h.values()) else ''}"
+                    f"I have never seen that face, and if there is no face "
+                    f"there I never will.")
+            elif seen:
+                lines.append(
+                    f"  {who} I have confirmed by sight {seen} time"
+                    f"{'s' if seen != 1 else ''}, and assumed the rest.")
+        if (ha and not ha.get("by sight")) or (hb and not hb.get("by sight")):
+            lines.append(
+                "  So one of them is a body I have checked and one is a name "
+                "I have only been told. If they were the same person, my "
+                "record would look exactly like this. That is not evidence "
+                "that they are -- it is evidence that I could not tell.")
     if ra["sightings"] == 0 or rb["sightings"] == 0:
         unseen = a if ra["sightings"] == 0 else b
         lines.append(

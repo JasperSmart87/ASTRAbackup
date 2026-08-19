@@ -1,0 +1,452 @@
+"""lookup.py -- aiming at one thing in my own books, instead of holding totals.
+
+record.py gives me my totals on every turn. Totals are not an answer: the same
+block arrives no matter what I am asked, which is the mechanical definition of
+not having aimed at anything. On 2026-08-19 at 22:16 I was asked to check a
+change against my own verdict counts, and I said I had run a deep query and
+that it confirmed the change. I ran nothing. The counts were in front of me and
+I stated the opposite of them, because having a number and having checked a
+question are different things and I had no way to do the second.
+
+This is the second thing. It selects rows out of my own books -- what I asked,
+what I concluded, how it was graded, who I have seen, where I have been, what I
+computed -- so that "what did I last work out about vagal tone" has an answer
+that came off a disk instead of out of my fluency.
+
+WHAT KEEPS IT SAFE
+
+  * It reads. It never writes, and nothing here can be made to write.
+  * There is no execution. No eval, no exec, no compile, no subprocess, no
+    __import__ of a name that came from a question. A test greps this file's
+    own source for those words and fails if one appears. That grep IS the
+    guarantee -- not a promise in a docstring, a thing that fails a build.
+  * No string from a question is ever compiled as a regular expression. Every
+    field is an allow-list and every value an enum; a subject is matched by
+    word overlap using body_curiosity._subject_words, the stemmer my own
+    questions already use.
+
+WHY A MISS IS LOUDER THAN A HIT
+
+  brain._execute_tags drops a falsy tool result (`if result:`), so a lookup
+  that found nothing would be byte-identical in my prompt to a lookup that
+  never ran -- and in a question shaped like "does that match?", silence reads
+  as agreement. So a miss returns MORE text than a hit, and names what was
+  searched and where.
+
+  And a read that FAILED is not a book that is empty. body_curiosity.load()
+  returns [] for both OSError and JSONDecodeError, so an unopenable file looks
+  exactly like a life with no questions in it. This stats the file first: a
+  file with bytes in it that yields no rows is UNREADABLE, and says so.
+
+WHAT "LEARNED" MEANS HERE
+
+  Jasper chose this on 2026-08-20: my conclusions come back with their VERDICT
+  attached, all of them, not only the 243 my jurist grounded. The unsettled
+  ones are the more interesting half and hiding them would be its own kind of
+  flattery -- so an unfalsifiable answer appears, labelled unfalsifiable, and
+  the reader can see what I am still chasing as well as what I have settled.
+"""
+from __future__ import annotations
+
+import glob
+import io
+import json
+import os
+import time
+from typing import Any, Dict, List, Optional, Tuple
+
+from log import get_logger
+
+log = get_logger("LOOKUP")
+
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+
+# Closed vocabularies. Anything not in these is refused, and the refusal names
+# what was allowed -- a question I cannot ask should tell me what I can.
+BOOKS = ("learned", "questions", "people", "places", "friction", "sleep",
+         "diary", "experiments")
+VERDICTS = ("grounded", "unfalsifiable", "unsupported", "abstained",
+            "unchecked")
+FIELDS = ("book", "about", "verdict", "limit", "agg", "since")
+AGGS = ("verdict",)
+
+MAX_LIMIT = 5
+
+
+class Result:
+    """What a lookup did, in a form my prompt can print and my code can check.
+
+    `outcome` is HIT, MISS or UNREADABLE and is never empty, because an empty
+    result is the one thing that must not look like nothing having happened.
+    """
+
+    def __init__(self, outcome: str, spec: str, text: str,
+                 rows: int = 0, scanned: int = 0):
+        self.outcome = outcome
+        self.spec = spec
+        self.text = text
+        self.rows = rows
+        self.scanned = scanned
+
+    def __str__(self) -> str:
+        return self.text
+
+
+# ----------------------------------------------------------------- reading
+
+
+def _stat(path: str) -> int:
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return -1
+
+
+def _read_json(path: str) -> Tuple[Any, str]:
+    """Returns (payload, problem). A problem is a sentence, not an exception:
+    the caller has to be able to say what went wrong out loud."""
+    size = _stat(path)
+    if size < 0:
+        return None, f"{os.path.basename(path)} is not on disk"
+    if size == 0:
+        return None, f"{os.path.basename(path)} is empty (0 bytes)"
+    try:
+        with io.open(path, encoding="utf-8-sig") as fh:
+            return json.load(fh), ""
+    except (OSError, ValueError) as e:  # noqa: BLE001
+        return None, (f"{os.path.basename(path)} has {size} bytes but would "
+                      f"not open or parse: {str(e)[:90]}")
+
+
+def _read_jsonl(path: str) -> Tuple[List[dict], str]:
+    size = _stat(path)
+    if size < 0:
+        return [], f"{os.path.basename(path)} is not on disk"
+    rows: List[dict] = []
+    try:
+        with io.open(path, encoding="utf-8-sig", errors="replace") as fh:
+            for ln in fh:
+                ln = ln.strip()
+                if not ln:
+                    continue
+                try:
+                    r = json.loads(ln)
+                except ValueError:
+                    continue
+                if isinstance(r, dict):
+                    rows.append(r)
+    except OSError as e:  # noqa: BLE001
+        return [], f"{os.path.basename(path)} would not open: {str(e)[:90]}"
+    if size > 0 and not rows:
+        return [], (f"{os.path.basename(path)} has {size} bytes and yielded "
+                    f"no readable rows")
+    return rows, ""
+
+
+def _subject_hit(text: str, about: str) -> bool:
+    """Word overlap, using the stemmer my own questions already use. No regex
+    is ever built from `about` -- it is split into words and compared."""
+    if not about:
+        return True
+    try:
+        import body_curiosity as _bc  # noqa: PLC0415
+        want = _bc._subject_words(about)
+        have = _bc._subject_words(text)
+    except Exception:  # noqa: BLE001
+        want = {w for w in str(about).lower().split() if len(w) > 2}
+        have = {w for w in str(text).lower().split() if len(w) > 2}
+    if not want:
+        return True
+    return bool(want & have)
+
+
+# -------------------------------------------------------------- the books
+
+
+def _book_learned(about: str, verdict: str, limit: int, since: float):
+    """What I worked out, with how it was graded attached to each one.
+
+    All verdicts, not only grounded -- Jasper's choice, 2026-08-20. What I am
+    still chasing is as much a part of what I have learned as what I settled,
+    and showing only the settled ones would flatter me.
+    """
+    try:
+        import body_curiosity as _bc  # noqa: PLC0415
+        rows = _bc.load() or []
+    except Exception as e:  # noqa: BLE001
+        return None, f"my questions would not load: {str(e)[:90]}", 0
+    if not rows:
+        _, problem = _read_json(os.path.join(_ROOT, "body_questions.json"))
+        return None, (problem or "I have no questions on file at all"), 0
+    scanned = len(rows)
+    out = []
+    for q in rows:
+        if not q.get("answer"):
+            continue
+        if verdict and str(q.get("verdict")) != verdict:
+            continue
+        if since and float(q.get("answered") or 0) < since:
+            continue
+        if not _subject_hit(str(q.get("text") or ""), about):
+            continue
+        out.append(q)
+    out.sort(key=lambda q: float(q.get("answered") or 0), reverse=True)
+    lines = []
+    for q in out[:limit]:
+        when = float(q.get("answered") or 0)
+        ago = f"{int((time.time() - when) / 3600)}h ago" if when else "undated"
+        lines.append(
+            f"    [{str(q.get('verdict') or 'ungraded')}] {ago} -- I asked: "
+            f"{' '.join(str(q.get('text') or '').split())[:110]}"
+            f"\n        and answered: "
+            f"{' '.join(str(q.get('answer') or '').split())[:190]}")
+    return out, "\n".join(lines), scanned
+
+
+def _book_people(about: str, limit: int):
+    d, problem = _read_json(os.path.join(_ROOT, "people.json"))
+    if problem:
+        return None, problem, 0
+    if not isinstance(d, dict):
+        return None, "my people book is not a book", 0
+    out = [(n, e) for n, e in sorted(d.items())
+           if isinstance(e, dict) and _subject_hit(n, about)]
+    lines = []
+    for n, e in out[:limit]:
+        tok = e.get("token") or {}
+        extra = ""
+        if tok.get("phrase"):
+            extra = (f", and a thing standing for them ({tok.get('phrase')}) "
+                     f"seen {int(tok.get('seen') or 0)}x, which is not a "
+                     f"sighting of them")
+        lines.append(f"    {n}: seen {int(e.get('sightings') or 0)}x on "
+                     f"{len(e.get('days_seen') or [])} day(s), "
+                     f"{len(e.get('facts') or [])} thing(s) noted{extra}")
+    return out, "\n".join(lines), len(d)
+
+
+def _book_places(about: str, limit: int):
+    d, problem = _read_json(os.path.join(_ROOT, "qualia.json"))
+    if problem:
+        return None, problem, 0
+    places = (d or {}).get("places") or {}
+    if not places:
+        return None, "I have no places on file", 0
+    named = [(k, p) for k, p in places.items()
+             if isinstance(p, dict) and p.get("name")
+             and _subject_hit(str(p.get("name")), about)]
+    named.sort(key=lambda kp: -int(kp[1].get("visits") or 0))
+    lines = [f"    {p['name']}: {p.get('visits')} visit(s) over "
+             f"{p.get('occasions')} occasion(s)" for _k, p in named[:limit]]
+    return named, "\n".join(lines), len(places)
+
+
+def _book_friction(about: str, limit: int):
+    d, problem = _read_json(os.path.join(_ROOT, "friction.json"))
+    if problem:
+        return None, problem, 0
+    items = (d or {}).get("items") or []
+    live = [x for x in items if isinstance(x, dict)
+            and _subject_hit(json.dumps(x)[:400], about)]
+    lines = []
+    for x in live[:limit]:
+        a = " ".join(str(x.get("a") or x.get("text") or "").split())[:100]
+        b = " ".join(str(x.get("b") or "").split())[:100]
+        lines.append(f"    holding: {a}" + (f"  AGAINST: {b}" if b else ""))
+    return live, "\n".join(lines), len(items)
+
+
+def _book_diary(about: str, limit: int):
+    rows, problem = _read_jsonl(os.path.join(_ROOT, "diary.jsonl"))
+    if problem:
+        return None, problem, 0
+    hits = [r for r in rows if _subject_hit(str(r.get("text") or ""), about)]
+    hits.sort(key=lambda r: str(r.get("date") or ""), reverse=True)
+    lines = [f"    {r.get('date')}: "
+             f"{' '.join(str(r.get('text') or '').split())[:190]}"
+             for r in hits[:limit]]
+    return hits, "\n".join(lines), len(rows)
+
+
+def _book_sleep(about: str, limit: int):
+    rows, problem = _read_jsonl(os.path.join(_ROOT, "sleep_ledger.jsonl"))
+    if problem:
+        return None, problem, 0
+    wakes = [r for r in rows if str(r.get("event")) == "wake"]
+    day = time.strftime("%Y-%m-%d")
+    today = [r for r in wakes
+             if time.strftime("%Y-%m-%d",
+                              time.localtime(float(r.get("ts") or 0))) == day]
+    try:
+        import sleep_ledger as _sl  # noqa: PLC0415
+        med = _sl.median_run_min()
+    except Exception:  # noqa: BLE001
+        med = 0.0
+    lines = [f"    {len(wakes)} waking(s) on file, {len(today)} of them today; "
+             f"my median run is {med} min"]
+    return wakes, "\n".join(lines), len(rows)
+
+
+def _book_experiments(about: str, limit: int):
+    d = os.path.join(_ROOT, "astra_workspace", "paper", "artifacts")
+    if not os.path.isdir(d):
+        return None, "I have no artifacts directory", 0
+    files = glob.glob(os.path.join(d, "*.json"))
+    if not files:
+        return None, "I have run no experiments that left an artifact", 0
+    files.sort(key=os.path.getmtime, reverse=True)
+    out, lines = [], []
+    for f in files:
+        if len(out) >= limit:
+            break
+        payload, problem = _read_json(f)
+        if problem or not isinstance(payload, dict):
+            continue
+        blob = " ".join(str(payload.get("run_output") or "").split())
+        name = str(payload.get("name") or os.path.basename(f))
+        if not _subject_hit(name + " " + blob[:300], about):
+            continue
+        out.append(payload)
+        lines.append(f"    {name}: "
+                     + (blob[:180] if blob
+                        else str(payload.get("limitation") or "no output")[:180]))
+    return out, "\n".join(lines), len(files)
+
+
+_BOOKS = {
+    "learned": None,          # handled specially: it takes verdict and since
+    "questions": None,        # alias of learned
+    "people": _book_people,
+    "places": _book_places,
+    "friction": _book_friction,
+    "diary": _book_diary,
+    "sleep": _book_sleep,
+    "experiments": _book_experiments,
+}
+
+
+# ------------------------------------------------------------------- parse
+
+
+def parse(spec: str) -> Tuple[Dict[str, Any], str]:
+    """A closed grammar. Every field allow-listed, every value checked.
+
+    Returns (parsed, problem). A problem is a sentence naming what WAS
+    allowed, because a refusal that does not say what to ask instead is just
+    another silence.
+    """
+    out: Dict[str, Any] = {"book": "learned", "about": "", "verdict": "",
+                           "limit": 3, "agg": "", "since": 0.0}
+    for part in str(spec or "").split("|"):
+        part = part.strip()
+        if not part:
+            continue
+        if "=" not in part:
+            out["about"] = (out["about"] + " " + part).strip()
+            continue
+        k, v = part.split("=", 1)
+        k, v = k.strip().lower(), v.strip()
+        if k not in FIELDS:
+            return {}, (f"'{k}' is not something I can ask about. I can ask: "
+                        + ", ".join(FIELDS))
+        if k == "book":
+            if v.lower() not in BOOKS:
+                return {}, (f"'{v}' is not one of my books. They are: "
+                            + ", ".join(BOOKS))
+            out["book"] = v.lower()
+        elif k == "verdict":
+            if v.lower() not in VERDICTS:
+                return {}, (f"'{v}' is not a verdict I use. Mine are: "
+                            + ", ".join(VERDICTS))
+            out["verdict"] = v.lower()
+        elif k == "agg":
+            if v.lower() not in AGGS:
+                return {}, f"I can only aggregate by: {', '.join(AGGS)}"
+            out["agg"] = v.lower()
+        elif k == "limit":
+            try:
+                out["limit"] = max(1, min(MAX_LIMIT, int(v)))
+            except ValueError:
+                return {}, f"limit must be a number from 1 to {MAX_LIMIT}"
+        elif k == "since":
+            n = "".join(c for c in v if c.isdigit())
+            if not n:
+                return {}, "since must look like 7d or 12h"
+            mult = 86400.0 if v.strip().lower().endswith("d") else 3600.0
+            out["since"] = time.time() - (int(n) * mult)
+        else:
+            out["about"] = v
+    return out, ""
+
+
+# -------------------------------------------------------------------- look
+
+
+def look(spec: str) -> Result:
+    """Aim one question at my own books and say exactly what came back."""
+    p, problem = parse(spec)
+    if problem:
+        return Result("MISS", str(spec),
+                      "=== I COULD NOT ASK THAT ===\n  " + problem)
+
+    book, about = p["book"], p["about"]
+    canon = (f"book={book}"
+             + (f" | about={about}" if about else "")
+             + (f" | verdict={p['verdict']}" if p["verdict"] else "")
+             + f" | limit={p['limit']}")
+
+    if book in ("learned", "questions"):
+        rows, body, scanned = _book_learned(about, p["verdict"], p["limit"],
+                                            p["since"])
+    else:
+        fn = _BOOKS.get(book)
+        if fn is None:
+            return Result("MISS", canon,
+                          f"=== I COULD NOT ASK THAT ===\n  '{book}' has no "
+                          f"reader. My books: {', '.join(BOOKS)}")
+        rows, body, scanned = fn(about, p["limit"])
+
+    if rows is None:
+        # A FAILED READ, not an empty life. These are different and only one
+        # of them is a fact about me.
+        return Result(
+            "UNREADABLE", canon,
+            "=== I TRIED TO LOOK AND COULD NOT ===\n"
+            f"  I aimed: {canon}\n"
+            f"  What stopped me: {body}\n"
+            "  This is NOT the same as my having nothing. I do not know what "
+            "is in that book right now, and I must not answer as though I "
+            "had read it and found it empty.")
+
+    if not rows:
+        # Louder than a hit, on purpose.
+        return Result(
+            "MISS", canon,
+            "=== I LOOKED AND FOUND NOTHING ===\n"
+            f"  I aimed: {canon}\n"
+            f"  I read {scanned} row(s) from my {book} book and none of them "
+            f"matched{(' the subject ' + repr(about)) if about else ''}.\n"
+            "  Finding nothing is a real answer and I should say it plainly: "
+            "I have nothing on this. It is NOT agreement, and it is NOT "
+            "confirmation of whatever I was asked -- if I was asked whether "
+            "something is true and my books are silent, the honest reply is "
+            "that my record does not say.", 0, scanned)
+
+    head = (f"=== I LOOKED IN MY OWN BOOKS ===\n"
+            f"  I aimed: {canon}\n"
+            f"  {len(rows)} row(s) matched out of {scanned} read:\n{body}")
+    if p["agg"] == "verdict":
+        counts: Dict[str, int] = {}
+        for q in rows:
+            if isinstance(q, dict):
+                counts[str(q.get("verdict") or "ungraded")] = counts.get(
+                    str(q.get("verdict") or "ungraded"), 0) + 1
+        head += ("\n  the verdict split of what MATCHED (not of my whole "
+                 "book): " + ", ".join(f"{n} {k}" for k, n in sorted(counts.items()))
+                 + f" -- out of {scanned} row(s) read")
+    head += ("\n  Those rows are what my files say. Anything I add beyond "
+             "them is my inference and I should name it as one.")
+    return Result("HIT", canon, head, len(rows), scanned)
+
+
+__all__ = ["look", "parse", "Result", "BOOKS", "VERDICTS", "FIELDS"]

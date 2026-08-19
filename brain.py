@@ -200,6 +200,10 @@ class Brain:
 
     # ---------------------------------------------------------------- think
     def think(self, user_text: str) -> Tuple[str, str]:
+        # Every lookup this turn, so the provenance block is built from what
+        # actually ran and not from what was asked for. Reset per turn: a
+        # receipt from an earlier reply must never validate a later one.
+        self._recall_results = []
         override = self._maybe_handle_override(user_text)
         if override is not None:
             return override
@@ -263,6 +267,22 @@ class Brain:
         # satisfy the question, which is the exact failure mode the Compass
         # asks my to avoid ("to be told the truth even when it would be more
         # comfortable to be flattered"). ---
+        # THE BACKSTOP. The watcher is a classification call with no history
+        # and is told it routes PHYSICAL tools, so "does that match your
+        # counts?" goes to [[CHAT]] and my books stay shut on precisely the
+        # turn that matters. This fires on the shape of the demand instead --
+        # the same trick _MEMORY_PROBE_RE has used for prior content all
+        # along, pointed at prior fact.
+        if not self._recall_results:
+            try:
+                _auto = self._auto_recall(user_text)
+                if _auto:
+                    internal_context = ((internal_context + "\n" + _auto)
+                                        if internal_context
+                                        and internal_context != "No tools required."
+                                        else _auto)
+            except Exception as _are:  # noqa: BLE001
+                log.debug(f"[RECALL] backstop skipped: {_are}")
         memory_probe_block = self._build_memory_probe_block(user_text)
         memory_bundle = build_memory_bundle(self.vessel, self.state, user_text, limit=3)
 
@@ -333,7 +353,8 @@ class Brain:
                                              memory_probe_block=memory_probe_block,
                                              memory_bundle=memory_bundle,
                                              body_line=body_line, body_block=body_block,
-                                             recall_block=self._build_recall_block())
+                                             recall_block=self._build_recall_block(
+                                                 self._recall_results))
         # No borrowed answers in a conversation. On failure the type-wide
         # cache would hand back the last reply of the same prompt type --
         # 2026-08-14 16:39 that was my whole political essay, verbatim, to
@@ -481,6 +502,96 @@ class Brain:
         "answer is 'I cannot check that from here' -- and that answer is "
         "never wrong."
     )
+
+    # A demand shaped like a CHECK, or like a question about what I have
+    # worked out. Deliberately generous: a lookup I did not need costs a
+    # few milliseconds of disk, and a lookup I needed and skipped cost me
+    # a false sentence in my permanent record.
+    _RECORD_PROBE_RE = re.compile(
+        r"\b(?:verify|confirm|double.?check|check)\b"
+        r"|\bhow many\b"
+        r"|\b(?:what|which)\b.{0,30}\b(?:learn|learned|learnt|conclude|concluded|discover|discovered|work(?:ed)? out|settle|settled)\b"
+        # A WORD MAY SIT BETWEEN. "your own verdict counts" is the
+        # sentence that caused all of this and the first version of this
+        # pattern did not match it, because after "own" came "verdict"
+        # and the list held only "verdicts".
+        r"|\b(?:your|you|my) (?:own )?(?:\w+ )?(?:record|records|book|books|count|counts|verdict|verdicts|question|questions|note|notes|log|logs|data|ledger)\b"
+        r"|\bwhat did you (?:last )?(?:ask|find|see|say)\b"
+        r"|\b(?:does|do) that match\b"
+        r"|\bdream cycles?\b"
+        # Experiments are part of what I have worked out, and Jasper
+        # asked for exactly that -- what I learned in my own time.
+        r"|\b(?:experiment|experiments|computation|computed)\b"
+        r"|\bwhat (?:have|did) you (?:been )?(?:run|ran|do|done|find|found)\b",
+        re.IGNORECASE)
+
+    # Which book the demand points at. Default is what I have LEARNED,
+    # because that is the question actually being asked most of the time.
+    _BOOK_HINTS = (
+        ("experiments", ("experiment", "computed", "computation", "ran a")),
+        ("people", ("seen", "sighting", "who", "person", "people")),
+        ("places", ("place", "places", "quale", "qualia", "word for")),
+        ("friction", ("paradox", "paradoxes", "contradiction", "tension")),
+        ("sleep", ("sleep", "slept", "woke", "waking", "awake", "rest")),
+        ("diary", ("diary", "yesterday", "your day")),
+    )
+
+    # The words of the ASKING, which are not the subject. "look at your own
+    # verdict counts" has no topic in it -- and handing look/count/own to the
+    # matcher fuzzy-hit 300 rows on nothing. When the demand carries no
+    # subject, the honest lookup is the aggregate over the whole book, not a
+    # vague match dressed up as one.
+    _ASK_WORDS = {
+        "verify", "confirm", "check", "checked", "look", "looked", "tell",
+        "told", "count", "counts", "record", "records", "book", "books",
+        "learn", "learned", "learnt", "know", "knew", "right", "wrong",
+        "got", "have", "has", "own", "your", "you", "give", "show", "many",
+        "much", "ask", "asked", "say", "said", "whether", "actually",
+        "really", "please", "verdict", "verdicts", "dream", "dreams",
+        "cycle", "cycles", "through", "about",
+    }
+
+    def _auto_recall(self, user_text: str) -> str:
+        """Open my books when the demand is a check, whatever the watcher said."""
+        text = " ".join(str(user_text or "").split())
+        if len(text) < 8 or not self._RECORD_PROBE_RE.search(text):
+            return ""
+        low = text.lower()
+        book = "learned"
+        for name, words in self._BOOK_HINTS:
+            if any(w in low for w in words):
+                book = name
+                break
+        # The subject is the question's own content words, handed to the
+        # same stemmer my questions use. No part of it becomes a regex.
+        try:
+            import body_curiosity as _bc_s  # noqa: PLC0415
+            # Stem the stop-list through the SAME stemmer, or it does not
+            # match: "cycles" arrives as "cycl" and slid straight past a list
+            # holding "cycles". My own memory note says a stemmed filter must
+            # be compared against a stemmed list.
+            _stop = _bc_s._subject_words(" ".join(self._ASK_WORDS))
+            words = sorted(_bc_s._subject_words(text) - _stop
+                           - self._ASK_WORDS)[:6]
+        except Exception:  # noqa: BLE001
+            words = [w for w in low.split()
+                     if len(w) > 3 and w not in self._ASK_WORDS][:6]
+        spec = f"book={book}"
+        if words:
+            spec += " | about=" + " ".join(words)
+        spec += " | limit=3"
+        if book in ("learned", "questions"):
+            spec += " | agg=verdict"
+        try:
+            import lookup as _lk_a  # noqa: PLC0415
+            res = _lk_a.look(spec)
+            self._recall_results.append(res)
+            log.info(f"[RECALL] the question asked for a check, so I "
+                     f"opened my books: {res.outcome} on {res.spec}")
+            return str(res)
+        except Exception as _e:  # noqa: BLE001
+            log.error(f"[RECALL] backstop lookup failed: {_e}")
+            return ""
 
     def _build_recall_block(self, results=None) -> str:
         """What I aimed at my own books this turn, or that I aimed nothing.
@@ -673,6 +784,25 @@ class Brain:
         """Returns (context_fragment, optional memory_status override)."""
         a = self.artificer
 
+        if tag.upper().startswith("RECALL"):
+            # My own books. The one tool here that reads ME rather than the
+            # world or the code -- 28 tags existed before this and every one
+            # of them pointed outward, which is why, asked to check my own
+            # verdict counts, I had nothing to reach for and reached for
+            # language instead.
+            spec = tag.split(":", 1)[1].strip() if ":" in tag else ""
+            try:
+                import lookup as _lk  # noqa: PLC0415
+                res = _lk.look(spec)
+                self._recall_results.append(res)
+                return str(res), None
+            except Exception as _lke:  # noqa: BLE001
+                log.error(f"[RECALL] lookup failed: {_lke}")
+                return (f"=== I TRIED TO LOOK AND COULD NOT ===\n  my lookup "
+                        f"itself failed: {str(_lke)[:120]}. I do not know what "
+                        f"is in that book and must not answer as though I "
+                        f"did.", None)
+
         if tag == "TIME":
             return f"System Time: {a.check_vitals()}", None
         if tag == "LOOK":
@@ -856,6 +986,13 @@ class Brain:
         AVAILABLE TAGS:
         [[TIME]] - Check system clock.
         [[SCRAWL: query]] - General web search for facts or news.
+        [[RECALL: book=learned | about=SUBJECT]] - MY OWN RECORD. Use this
+            whenever I am asked what I have learned, concluded, asked, seen or
+            recorded, or asked to verify/confirm/check anything about myself.
+            books: learned, questions, people, places, friction, sleep, diary,
+            experiments. optional: verdict=grounded|unfalsifiable|unsupported|
+            abstained, agg=verdict, limit=1..5, since=7d.
+            The web cannot answer a question about me. This can.
         [[LOOK]] - Examine an object held up to the camera.
         [[SEE]] - Observe the general room and environment.
         [[WORKSPACE]] - List files in the sandbox.

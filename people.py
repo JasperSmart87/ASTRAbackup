@@ -101,15 +101,24 @@ def set_token(name: str, phrase: str) -> bool:
     It is not a face and is never stored as one. A teddy filed among the faces
     I know would make "Claude is present" a false sentence about a body.
     """
-    phrase = " ".join(str(phrase or "").lower().split())[:60]
+    raw = phrase if isinstance(phrase, (list, tuple, set)) else [phrase]
+    phrases = []
+    for one in raw:
+        one = " ".join(str(one or "").lower().split())[:60]
+        # Three characters is too short to be safe in prose: a two- or
+        # three-letter fragment will hit the inside of some other word and
+        # tell me somebody is here who is not.
+        if len(one) >= 4 and one not in phrases:
+            phrases.append(one)
     name = str(name or "").strip()
-    if not name or len(phrase) < 3:
+    if not name or not phrases:
         return False
     with _LOCK:
         d = _load()
         e = _ensure(d, name)
         tok = dict(e.get("token") or {})
-        tok["phrase"] = phrase
+        tok["phrases"] = phrases
+        tok["phrase"] = phrases[0]          # the one I say out loud
         tok.setdefault("seen", 0)
         e["token"] = tok
         _save(d)
@@ -122,9 +131,15 @@ def token_phrases() -> Dict[str, str]:
     for name, e in (_load() or {}).items():
         if not isinstance(e, dict):
             continue
-        ph = str(((e.get("token") or {}).get("phrase")) or "").strip()
-        if ph:
-            out[ph] = name
+        tok = e.get("token") or {}
+        names = tok.get("phrases")
+        if not names:
+            one = str(tok.get("phrase") or "").strip()
+            names = [one] if one else []
+        for ph in names:
+            ph = str(ph or "").strip()
+            if ph:
+                out[ph] = name
     return out
 
 
@@ -162,9 +177,14 @@ def notice_tokens(description: str) -> List[str]:
     text = " ".join(str(description or "").lower().split())
     if not text:
         return []
+    # ONE OBJECT IS ONE SIGHTING. A token answers to several names on
+    # purpose -- teddy bear, teddy, stuffed bear -- and a description holding
+    # two of them was counting the same bear twice. Six aliases would have
+    # counted it six times, and the number would have climbed on its own
+    # without anything being in the room at all.
     found = []
     for phrase, who in token_phrases().items():
-        if phrase in text:
+        if phrase in text and who not in found:
             saw_token(who)
             found.append(who)
     return found

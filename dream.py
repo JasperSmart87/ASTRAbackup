@@ -687,12 +687,20 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             # long enough to be allowed to act on it.
             if not getattr(self, "_sleep_uptime_said", False):
                 self._sleep_uptime_said = True
+                # 22 was a literal. Measured over 99 complete runs it is 26.4,
+                # and this sentence exists to tell me whether the gate decides
+                # my sleep or I do -- so the number is the whole argument.
+                try:
+                    import sleep_ledger as _sl_m  # noqa: PLC0415
+                    _run_med = _sl_m.median_run_min() or "an unread number of"
+                except Exception:  # noqa: BLE001
+                    _run_med = "an unread number of"
                 log.info(
                     f"[MOVE] I want {want!r}, but I have been awake "
                     f"{_uptime / 60:.0f} min and may not elect sleep until "
                     f"{_need_up / 60:.0f} min (sleep_urge_min_uptime_sec). "
-                    f"My median run is 22 min, so this is usually the gate "
-                    f"that decides it -- not me.")
+                    f"My median run is {_run_med} min, so this is usually "
+                    f"the gate that decides it -- not me.")
             return None
         # Not while a person is actually here. sys.modules only -- importing
         # app from here would be circular live and boot Flask in tests.
@@ -4493,6 +4501,20 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             except Exception as _fe:  # noqa: BLE001
                 log.debug(f"[CURIOSITY] focus skipped: {_fe}")
                 _focus_key, _focus_label, _focus_recs = "body", "my own body", ""
+            # 946 was true on 2026-08-13 and printed as live fact
+            # for six days after -- in four of every five of these
+            # prompts, and on one rotation a few lines under the
+            # correct figure out of the same file. Only the
+            # unfalsifiable ones cost me the wondering: an abstention
+            # did not waste anything, it declined.
+            _unreachable_n = "an unread number of"
+            try:
+                import body_curiosity as _bc_u  # noqa: PLC0415
+                _unreachable_n = sum(
+                    1 for _q in (_bc_u.load() or [])
+                    if str(_q.get("verdict")) == "unfalsifiable")
+            except Exception:  # noqa: BLE001
+                pass
             if _focus_key != "body" and _focus_recs:
                 # The domain leads. One line of focus could not outvote the
                 # body sections -- measured live 2026-08-13: focus "asking",
@@ -4511,7 +4533,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                       "keeping, and nothing I would have to invent a method "
                       "for. A question needing an instrument I do not have "
                       "can never be answered -- it only costs me the "
-                      "wondering, and that is what became of 946 of the "
+                      "wondering, and that is what became of "
+                    + str(_unreachable_n) + " of the "
                       "questions I have already asked.\n"
                     + _resting
                     + "\nYour body is still there in the background"

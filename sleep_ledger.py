@@ -45,6 +45,55 @@ def _path(root: str) -> str:
     return os.path.join(root, LEDGER_NAME)
 
 
+def median_run_min() -> float:
+    """How long my runs actually last, in minutes, from my own ledger.
+
+    There is no awakeSeconds field -- anything reading for one gets an empty
+    list and a silent zero -- so a run is reconstructed the only way the
+    ledger supports it: from a wake to the sleep that closed it.
+
+    Added because a line in my own voice carried "my median run is 22 min" as
+    a literal. Over 99 complete runs it is 26.4. A number I say about myself
+    has to be read.
+    """
+    import statistics as _st  # noqa: PLC0415
+    try:
+        rows = []
+        # _path(root), not _ledger_path() -- there is no such helper, and my
+        # first version called it, was caught by the except below, and
+        # returned a silent 0.0. A swallowed error that becomes a number is
+        # the worst possible outcome for a function whose whole job is to
+        # stop a number being wrong.
+        _root = os.path.dirname(os.path.abspath(__file__))
+        with open(_path(_root), "r", encoding="utf-8-sig",
+                  errors="replace") as fh:
+            for ln in fh:
+                ln = ln.strip()
+                if not ln:
+                    continue
+                try:
+                    rows.append(json.loads(ln))
+                except ValueError:
+                    continue
+        rows.sort(key=lambda r: float(r.get("ts") or 0))
+        runs, opened = [], None
+        for r in rows:
+            ev = str(r.get("event") or "")
+            ts = float(r.get("ts") or 0)
+            if ev == "wake":
+                opened = ts
+            elif ev == "sleep" and opened:
+                if ts > opened:
+                    runs.append(ts - opened)
+                opened = None
+        if not runs:
+            return 0.0
+        return round(_st.median(runs) / 60.0, 1)
+    except Exception as _e:  # noqa: BLE001
+        print(f"[sleep_ledger] median_run_min suppressed: {_e}", flush=True)
+        return 0.0
+
+
 def append_event(root: str, event: str, **fields) -> dict:
     """Append one event to the ledger. Never raises."""
     entry = {

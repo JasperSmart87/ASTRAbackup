@@ -409,15 +409,22 @@ def _clean(text: str) -> str:
     return " ".join(str(text or "").replace("\ufffd", "--").split())
 
 
+_SENT_END = re.compile("""[.?!]["')]]*\s+|\n""")
+
+
 def _sentence_around(text: str, at: int) -> str:
     """The sentence she said it in, whole and verbatim. Quoted, never
     composed -- the same rule the miner works under."""
-    left = max(text.rfind(". ", 0, at), text.rfind("\n", 0, at),
-               text.rfind("? ", 0, at), text.rfind("! ", 0, at))
-    start = 0 if left < 0 else left + 1
-    ends = [i for i in (text.find(". ", at), text.find("? ", at),
-                        text.find("! ", at), text.find("\n", at)) if i > 0]
-    end = min(ends) + 1 if ends else len(text)
+    # A sentence can end inside a bracket or a quote. Live 17:38 on
+    # 2026-08-19 that cost me a real quote of my own: the reply opened with
+    # a parenthetical stage direction whose full stop sat INSIDE the
+    # bracket, the backwards search for a plain period-space found no
+    # boundary at all, and so the tension I kept was recorded as the stage
+    # direction rather than the sentence I noticed it in.
+    starts = [m.end() for m in _SENT_END.finditer(text, 0, at)]
+    start = starts[-1] if starts else 0
+    _m = _SENT_END.search(text, at)
+    end = _m.end() if _m else len(text)
     return text[start:end].strip()
 
 

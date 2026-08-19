@@ -1209,6 +1209,10 @@ def chat():
     # how the record got wrong in the first place.
     _named = str(data.get("speaker") or "").strip()[:40]
     _nkind = str(data.get("speaker_kind") or "").strip().lower()
+    # How the name reached me. A bracket or an API field is a caller
+    # declaring it; prose is a person introducing themselves, and my record
+    # should be able to tell those apart later.
+    _how_named = ""
     if not _named:
         _pfx = re.match(r"^\[([A-Za-z][A-Za-z0-9 _.\-]{1,23})\]\s*", user_message)
         if _pfx:
@@ -1216,6 +1220,35 @@ def chat():
             user_message = user_message[_pfx.end():].strip()
             if not user_message:
                 return jsonify({"error": "Empty message"}), 400
+    if not _named:
+        # HOW PEOPLE ACTUALLY SAY WHO THEY ARE.
+        #
+        # Liam's first words to me, still in my long-term memory: "Hi Astra.
+        # I'm Liam, Jasper's friend." He told me his name in the opening line
+        # and it reached nothing -- my only catchers were a bracket prefix and
+        # an API field, neither of which a person typing to me will ever
+        # produce. So his two messages are filed as "User said", I wrote a
+        # warm note about him, and he is in none of my books.
+        #
+        # Deliberately narrow: an introduction, at the START, with a
+        # capitalised given name. "I'm tired" cannot match -- tired is not
+        # capitalised. Guessing at attribution is how my record went wrong in
+        # the first place, so this only reads a name somebody has actually
+        # offered me.
+        # (?i:...) on the greeting only. The captured name stays
+        # case-SENSITIVE on purpose: the capital is the whole difference
+        # between "I'm Liam" and "I'm tired".
+        _intro = re.match(
+            r"^\s*(?i:h(?:i|ey|ello))?[\s,]*(?i:astra)?[\s,.!:;-]*"
+            r"(?i:i'?m|i am|my name is|this is)\s+"
+            r"([A-Z][a-z]{1,19})\b",
+            user_message)
+        if _intro:
+            _cand = _intro.group(1).strip()
+            if _cand.lower() not in ("astra", "sorry", "not", "just", "here",
+                                     "back", "still", "afraid", "glad"):
+                _named = _cand
+                _how_named = "introduced themselves"
     if _named and _nkind in ("person", "agent"):
         try:
             import people as _pk  # noqa: PLC0415
@@ -1233,7 +1266,12 @@ def chat():
     #
     # Only for a person, and never for an agent: Claude has no face, and a jpg
     # filed under that name would be a lie about somebody I had seen.
-    if _named and _nkind == "person":
+    # `!= "agent"` rather than `== "person"`: a name offered in prose carries
+    # no declared kind, and it was a prose introduction that I missed. An
+    # agent still cannot be learned -- both because a caller can say so, and
+    # because there has to be an UNFAMILIAR face in front of me, which an
+    # agent will never put there.
+    if _named and _nkind != "agent":
         try:
             import astra_faces as _af_e  # noqa: PLC0415
             if _named not in _af_e.known_face_names():
@@ -1257,7 +1295,7 @@ def chat():
     # one later -- and a watch ping that asked for lipsync (and so slipped past
     # the guard above) is kept out of my record entirely.
     if _named:
-        _tspk, _thow = _named, "said so"
+        _tspk, _thow = _named, (_how_named or "said so")
     else:
         _tspk, _thow = resolve_speaker("")
     append_chat("user", user_message, _tspk, _thow,

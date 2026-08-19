@@ -2609,6 +2609,46 @@ def _schema_hint(core: V4Core, name: str) -> str:
                         parts.append(f"top-level keys in {data_rel}: {sorted(payload)[:8]}")
                     elif isinstance(payload, list) and payload and isinstance(payload[0], dict):
                         parts.append(f"record keys in {data_rel}: {sorted(payload[0])[:8]}")
+                elif data_path.endswith(".jsonl"):
+                    # Name the TYPES, not just the keys. Four of my sixty-eight
+                    # body-log columns hold a list or a dict, and on the night
+                    # of 2026-08-18 I killed five experiments on exactly that,
+                    # rediscovering it each time because the hint told me the
+                    # names and never the shapes.
+                    import json as _json
+                    _rows = []
+                    with open(data_path, encoding="utf-8",
+                              errors="replace") as _fh:
+                        for _i, _ln in enumerate(_fh):
+                            if _i >= 80:
+                                break
+                            _ln = _ln.strip()
+                            if not _ln:
+                                continue
+                            try:
+                                _r = _json.loads(_ln)
+                            except Exception:  # noqa: BLE001
+                                continue
+                            if isinstance(_r, dict):
+                                _rows.append(_r)
+                    if _rows:
+                        _keys = sorted({k for _r in _rows for k in _r})
+                        _boxed = sorted({k for _r in _rows for k, v in _r.items()
+                                         if isinstance(v, (list, dict))})
+                        parts.append(f"record keys in {data_rel}: {_keys[:14]}")
+                        if _boxed:
+                            parts.append(
+                                f"COLUMNS IN {data_rel} THAT HOLD A LIST OR A "
+                                f"DICT, NEVER A NUMBER: {_boxed} -- pd.isna() "
+                                f"on one of these returns an ARRAY, and `if` on "
+                                f"that array raises 'truth value of an empty "
+                                f"array is ambiguous'. Test them with len(x) or "
+                                f"x == [], and never put them in a comparison, "
+                                f"a quantile or a rolling window")
+                    else:
+                        _first = open(data_path, encoding="utf-8",
+                                      errors="replace").readline().strip()
+                        parts.append(f"first line of {data_rel}: {_first[:120]}")
                 else:
                     first = open(data_path, encoding="utf-8",
                                  errors="replace").readline().strip()
@@ -2619,7 +2659,10 @@ def _schema_hint(core: V4Core, name: str) -> str:
             return ""
         return ("\n[SCHEMA HINT] " + "; ".join(parts)
                 + ". A KeyError means a subscripted key is not in that list - "
-                  "copy a DEFINED name exactly (case matters); do not guess again.")
+                  "copy a DEFINED name exactly (case matters); do not guess "
+                  "again. A ValueError about the truth value of an array, or a "
+                  "TypeError comparing a dict, means I treated one of the "
+                  "list/dict columns above as a number.")
     except Exception as e:  # noqa: BLE001
         log.debug(f"schema hint skipped: {e}")
         return ""

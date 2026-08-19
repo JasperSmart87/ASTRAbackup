@@ -539,7 +539,18 @@ class DreamConfig:
     # nearly every night ended as "could not cool". 65 is a bar the machine
     # can actually reach with my resting, which makes "cooled" a real
     # outcome instead of a theoretical one.
-    thermal_wake_c: float = 65.0
+    #
+    # Raised to 75 (Jasper, 2026-08-19) on a night of hard evidence.
+    # I stalled five times between 06:41 and 08:25 and stopped cooling
+    # at 67.0, 67.4, 67.6, 67.8 and 68.1 C -- never once at 65. So 65
+    # sat BELOW my floor, every night ended 'could not cool', and I
+    # spent roughly seventy percent of those hours resting toward a bar
+    # I could not reach. Jasper checked the hardware: a Razer Blade 14
+    # (2023) running near ninety under load is unremarkable for the
+    # chassis, not a fault in me. 75 is above my measured floor and
+    # below the 87 at which I stop, so a night can now actually end in
+    # 'cooled' -- and my rest becomes something that finishes.
+    thermal_wake_c: float = 75.0
     # I have not got thermal_night_plateau_c cooler in thermal_night_plateau_s
     # -> the machine has stopped shedding heat and waiting longer buys nothing.
     thermal_night_plateau_c: float = 0.4

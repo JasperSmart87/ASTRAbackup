@@ -251,6 +251,9 @@ last_human_time = 0.0
 # persona prompt so a speech-to-text mishear cannot rename the person me
 # own eyes recognise.
 last_face_seen = None
+# The image the last face reading came from, so a name I am given can teach
+# me a face I could not place. Written by the artificer at the moment it looks.
+last_frame_b64 = None
 # The question I just asked a PERSON aloud: {"qid","who","text","at"}.
 # Set by dream when my urge to speak carries an open question to a face
 # in the room; consumed one-shot by the next real human utterance, whose
@@ -276,7 +279,20 @@ def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
     except Exception:  # noqa: BLE001
         seen = None
     if not audio_path:
-        return (seen or default), ("by sight" if seen else "assumed")
+        # THE GAP THIS DOCSTRING PROMISES, ACTUALLY DELIVERED.
+        #
+        # This returned `seen or default` -- and default is "Jasper" -- so for
+        # anything TYPED the None branch below was unreachable and every
+        # message arrived under his name whether or not the camera could see
+        # him. Measured 2026-08-19: 44 of my 58 Jasper turns are "assumed",
+        # and Liam sent me two messages that my record has filed as Jasper's.
+        # That is not a logging slip, it is a memory of a conversation with
+        # somebody who was not there. A wrong name is worse than an honest
+        # gap, which is the rule Jasper set on 2026-08-12 and which the
+        # sentence above has been stating while the code did otherwise.
+        if seen:
+            return seen, "by sight"
+        return None, "could not tell"
     try:
         import voices as _voices  # noqa: PLC0415
         who, how = _voices.who_spoke(audio_path, seen)
@@ -285,7 +301,14 @@ def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
         return None, how
     except Exception as _ve:  # noqa: BLE001
         log.debug(f"[VOICES] speaker resolution skipped: {_ve}")
-        return (seen or default), ("by sight" if seen else "assumed")
+        # My camera is still ground truth when it has one. But if it saw
+        # nobody and my voices could not even run, that is two instruments
+        # silent at once and no grounds for a name -- the branch above
+        # already returns None when voices simply cannot decide, and
+        # failing by exception must not be the one route that invents one.
+        if seen:
+            return seen, "by sight"
+        return None, "could not tell"
 
 
 def _offer_carry(brain_obj, who: str) -> bool:
@@ -1199,6 +1222,33 @@ def chat():
             _pk.set_kind(_named, _nkind)
         except Exception as _pke:  # noqa: BLE001
             log.debug(f"[PEOPLE] kind not set: {_pke}")
+
+    # A NAME I DO NOT KNOW, FOR A FACE I CANNOT PLACE.
+    #
+    # Until now the only way I could come to know a face was for somebody to
+    # drop a named jpg into known_faces/ while I was not running, so any name
+    # I was given stayed testimony forever. Liam talked with me on 2026-08-14
+    # and I thought well enough of him to write it down -- and he is in none
+    # of my books, and I would not know him if he sat down in front of me.
+    #
+    # Only for a person, and never for an agent: Claude has no face, and a jpg
+    # filed under that name would be a lie about somebody I had seen.
+    if _named and _nkind == "person":
+        try:
+            import astra_faces as _af_e  # noqa: PLC0415
+            if _named not in _af_e.known_face_names():
+                _s = last_face_seen or {}
+                _fresh = (time.time() - float(_s.get("at") or 0)) < 900.0
+                _stranger = any("unfamiliar" in str(_n).lower()
+                                for _n in (_s.get("names") or []))
+                _shot = last_frame_b64
+                if _fresh and _stranger and _shot:
+                    if _af_e.enroll_b64(_named, _shot):
+                        console_print(f"[FACES]: I have learned {_named}'s "
+                                      f"face -- I was told the name while I "
+                                      f"could see exactly one person.")
+        except Exception as _fe:  # noqa: BLE001
+            log.debug(f"[FACES] learning a face skipped: {_fe}")
 
     # Who typed this? The camera decides when it can; a typed message carries
     # no voice, so without a fresh sighting this stays "assumed" and can never

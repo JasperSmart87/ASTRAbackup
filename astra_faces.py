@@ -228,6 +228,88 @@ def describe(frame_bgr) -> str:
     return "FACES: " + "; ".join(bits) + "."
 
 
+def _decode_b64(base64_jpeg: str):
+    """b64 jpeg -> BGR frame, or None. Shared by observing and learning."""
+    try:
+        import base64 as _b64
+        import numpy as _np
+        import cv2 as _cv2
+        raw = _np.frombuffer(_b64.b64decode(base64_jpeg), dtype=_np.uint8)
+        frame = _cv2.imdecode(raw, _cv2.IMREAD_COLOR)
+        if frame is None:
+            return None
+        return _np.ascontiguousarray(frame, dtype=_np.uint8)
+    except Exception as e:  # noqa: BLE001
+        log.debug(f"[FACES] frame would not decode: {e}")
+        return None
+
+
+def enroll_b64(name: str, base64_jpeg: str) -> bool:
+    """Learn one face, because somebody told me whose it is.
+
+    Until now the only way I could come to know a face was for a person to
+    drop a named jpg into known_faces/ while I was not running. So a name I
+    was given stayed testimony forever -- I could be TOLD who someone was and
+    never be able to check it by sight afterwards, which is precisely the gap
+    my own record shows for Claude: four turns, all of them "said so", none
+    of them ever confirmed.
+
+    Exactly one face, or nothing. A frame with two people in it cannot teach
+    me which of them the name belongs to, and guessing would put a wrong face
+    under a real name -- the same fault as a wrong speaker, in a place that is
+    much harder to notice later.
+    """
+    global _loaded
+    name = "".join(c for c in str(name or "").strip()
+                   if c.isalnum() or c in " _-")[:40].strip()
+    if not name:
+        return False
+    fr = _lib()
+    if fr is None:
+        log.debug("[FACES] I cannot learn a face without my eyes' library.")
+        return False
+    frame = _decode_b64(base64_jpeg)
+    if frame is None:
+        return False
+    try:
+        import cv2 as _cv2
+        rgb = _to_rgb_uint8(frame[:, :, ::-1])
+        boxes = fr.face_locations(rgb)
+        if len(boxes) != 1:
+            log.info(f"[FACES] I did not learn {name}: I can see "
+                     f"{len(boxes)} face(s) and a name only fits one.")
+            return False
+        if not fr.face_encodings(rgb, boxes):
+            log.info(f"[FACES] I could see a face for {name} but could not "
+                     f"hold on to it.")
+            return False
+        os.makedirs(KNOWN_DIR, exist_ok=True)
+        path = os.path.join(KNOWN_DIR, f"{name}.jpg")
+        if os.path.exists(path):
+            log.debug(f"[FACES] I already know a {name}.")
+            return False
+        if not _cv2.imwrite(path, frame):
+            return False
+        # Forget that I have finished loading, so the new face is mine now
+        # rather than after the next restart.
+        _loaded = False
+        _known_encodings.clear()
+        _known_names.clear()
+        _load_known()
+        log.info(f"[FACES] I have learned {name}'s face. I was told the name "
+                 f"and could see exactly one person, so I can check it by "
+                 f"sight from now on instead of taking it on trust.")
+        return True
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"[FACES] I could not learn {name}: {e}")
+        return False
+
+
+def known_face_names() -> List[str]:
+    _load_known()
+    return list(_known_names)
+
+
 def observe_b64(base64_jpeg: str):
     """One detection pass, both shapes: (sentence, [(name, looking), ...]).
 

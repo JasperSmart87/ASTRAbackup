@@ -930,6 +930,17 @@ class Artificer:
         try:
             import astra_faces as _af
             _face_line, _faces = _af.observe_b64(base64_img)
+            # Keep the frame this reading came from. A name given a moment
+            # later can then be learned from the image the stranger was
+            # actually in, rather than a second shot of whoever is there by
+            # then -- and it costs no extra camera open.
+            try:
+                import sys as _sys_f
+                _app_f = _sys_f.modules.get("app")
+                if _app_f is not None:
+                    _app_f.last_frame_b64 = base64_img
+            except Exception:  # noqa: BLE001
+                pass
         except Exception as _fe:  # noqa: BLE001
             log.debug(f"face reading skipped: {_fe}")
         if _face_line:

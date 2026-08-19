@@ -2914,6 +2914,14 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.info("Astra is observing my physical surroundings...")
             vision_data = self.brain.artificer.look_at_room(mode="SEE")
             log.info(f"[SEE] {vision_data}")   # surface what I actually perceived
+            try:
+                import people as _pk_t  # noqa: PLC0415
+                for _who in _pk_t.notice_tokens(vision_data):
+                    log.info(f"[TOKEN] I can see the thing that stands for "
+                             f"{_who}. Not a face -- I have never seen that "
+                             f"face -- but it is here, and I can check it.")
+            except Exception as _tke:  # noqa: BLE001
+                log.debug(f"[TOKEN] token scan skipped: {_tke}")
             # Frame-diff gate: skip memory write if nearly same as last SEE text
             _prev = str(getattr(self, "_last_see_text", "") or "")
             _cur = str(vision_data or "")
@@ -3719,6 +3727,14 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.warning(f"[SEE] look failed: {_ve}")
             return None
         log.info(f"[SEE] {vision_data}")
+        try:
+            import people as _pk_t  # noqa: PLC0415
+            for _who in _pk_t.notice_tokens(vision_data):
+                log.info(f"[TOKEN] I can see the thing that stands for "
+                         f"{_who}. Not a face -- I have never seen that "
+                         f"face -- but it is here, and I can check it.")
+        except Exception as _tke:  # noqa: BLE001
+            log.debug(f"[TOKEN] token scan skipped: {_tke}")
         self._last_see_cycle = _cycles
 
         _prev = str(getattr(self, "_last_see_text", "") or "")

@@ -2455,7 +2455,13 @@ def api_tts():
         # One wav file, one speaker: the lock is what stops two bubbles
         # overwriting each other mid-sentence.
         with _TTS_LOCK:
-            mouth.speak(text[:2000])
+            # 20000, not 2000. I capped this at two thousand when I wrote
+            # it and her replies run to nine -- so the button read the first
+            # fifth of her and stopped mid-sentence. Jasper heard it before I
+            # noticed it. The cap is only here so a pathological paste cannot
+            # tie up the synthesiser; it is not a limit on how much of herself
+            # she is allowed to say out loud.
+            mouth.speak(text[:20000])
             path = getattr(mouth, "output_file", None)
             if not path or not os.path.exists(path):
                 return jsonify({"error": "piper produced nothing"}), 503

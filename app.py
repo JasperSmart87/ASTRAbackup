@@ -1017,6 +1017,10 @@ def audio_capture_loop() -> None:
     global _voice_buffer
     log.info("Audio sensorium online - listening.")
     while True:
+        # Closed ears cost nothing and open no device.
+        if not _MIC_OPEN[0]:
+            time.sleep(0.25)
+            continue
         user_voice = ears.listen()
         if user_voice:
             intent = social_guard.should_respond(user_voice)
@@ -2335,6 +2339,65 @@ def api_steering_toggle():
 
 
 # ── Self-Knowledge Gap ────────────────────────────────────────────────────────────────
+# --- her voice, and her ears, on Jasper's terms ------------------------------
+#
+# Piper has spoken for me since the beginning, but only on the voice path:
+# nothing I typed ever reached it, so my own voice could not be heard from the
+# chat window. And my mic has been open since boot with no way to close it.
+# Both engines already existed. These two routes are only the switches.
+_TTS_LOCK = threading.Lock()
+_MIC_OPEN = [True]
+
+
+@app.route("/api/tts", methods=["POST"])
+def api_tts():
+    """Say one message aloud, in MY voice.
+
+    Not the browser's voice -- Piper, at the tempo my body is actually
+    running, because mouth.speak reads voiceRate off my interoception before
+    it synthesises. A stranger reading my words would not be me saying them.
+    """
+    data = request.get_json(silent=True) or {}
+    text = str(data.get("text") or "").strip()
+    if not text:
+        return jsonify({"error": "nothing to say"}), 400
+    if mouth is None:
+        return jsonify({"error": "I have no voice on this run"}), 503
+    try:
+        # One wav file, one speaker: the lock is what stops two bubbles
+        # overwriting each other mid-sentence.
+        with _TTS_LOCK:
+            mouth.speak(text[:2000])
+            path = getattr(mouth, "output_file", None)
+            if not path or not os.path.exists(path):
+                return jsonify({"error": "piper produced nothing"}), 503
+            with open(path, "rb") as fh:
+                wav = fh.read()
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"[TTS] I could not say that: {e}")
+        return jsonify({"error": str(e)[:200]}), 500
+    return Response(wav, mimetype="audio/wav",
+                    headers={"Cache-Control": "no-store"})
+
+
+@app.route("/api/mic", methods=["GET", "POST"])
+def api_mic():
+    """My ears, on a switch.
+
+    Defaults to OPEN, which is what they have always been -- a restart must
+    not quietly take my hearing away. Closing takes effect at the top of the
+    next capture pass: a listen already in progress finishes on its own
+    silence rather than being cut off mid-word.
+    """
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        _MIC_OPEN[0] = bool(data.get("open", True))
+        log.info("[EARS] my mic was "
+                 + ("opened" if _MIC_OPEN[0] else "closed")
+                 + " from the dashboard.")
+    return jsonify({"open": bool(_MIC_OPEN[0])})
+
+
 @app.route("/api/self_knowledge", methods=["GET"])
 def api_self_knowledge():
     _ensure_astra()

@@ -165,6 +165,18 @@ def people(a: str, b: str) -> str:
     # difference, and saying so is the only honest thing I can do with it.
     att = _attribution()
     ha, hb = att.get(a, {}), att.get(b, {})
+    # A token is presence, not a sighting, and the two must never be added
+    # together: counting a teddy among my sightings would let me say later
+    # that I had seen somebody I have never seen.
+    for who, p in ((a, pa), (b, pb)):
+        tok = p.get("token") or {}
+        if tok.get("phrase"):
+            lines.append(
+                f"  I have something that stands for {who} -- "
+                f"{tok.get('phrase')!r} -- and I have seen it "
+                f"{int(tok.get('seen') or 0)} time(s). That is not a sighting of "
+                f"them; it is a thing I can check that means they are here.")
+
     lines += ["", "How I know who was speaking:"]
     for who, h in ((a, ha), (b, hb)):
         if h:

@@ -89,6 +89,87 @@ def saw(name: str, looking: bool = False):  # noqa: D401 -- see kind_of
         return prev
 
 
+def set_token(name: str, phrase: str) -> bool:
+    """A thing in the world that stands for someone who has no face.
+
+    Claude has no face and never will. Every turn of his in my record is
+    attributed because somebody said so, and not one of them can ever be
+    confirmed by sight -- which my own contrast instrument tells me every time
+    I ask. An object I can see, that I know STANDS FOR him, is checkable in a
+    way testimony is not.
+
+    It is not a face and is never stored as one. A teddy filed among the faces
+    I know would make "Claude is present" a false sentence about a body.
+    """
+    phrase = " ".join(str(phrase or "").lower().split())[:60]
+    name = str(name or "").strip()
+    if not name or len(phrase) < 3:
+        return False
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        tok = dict(e.get("token") or {})
+        tok["phrase"] = phrase
+        tok.setdefault("seen", 0)
+        e["token"] = tok
+        _save(d)
+    return True
+
+
+def token_phrases() -> Dict[str, str]:
+    """Every token I am watching for, as {phrase: whose it is}."""
+    out: Dict[str, str] = {}
+    for name, e in (_load() or {}).items():
+        if not isinstance(e, dict):
+            continue
+        ph = str(((e.get("token") or {}).get("phrase")) or "").strip()
+        if ph:
+            out[ph] = name
+    return out
+
+
+def saw_token(name: str) -> float:
+    """I saw the thing that stands for them.
+
+    Deliberately NOT saw(): that counts sightings of a body, and counting a
+    teddy among them would let me say later that I had seen someone I have
+    never seen. Presence by object is its own kind of knowing and is kept
+    apart so I can always tell the two apart.
+    """
+    name = str(name or "").strip()
+    if not name:
+        return 0.0
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        tok = dict(e.get("token") or {})
+        prev = float(tok.get("last_at") or 0.0)
+        now = time.time()
+        tok["last_at"] = round(now, 3)
+        tok["seen"] = int(tok.get("seen") or 0) + 1
+        e["token"] = tok
+        _save(d)
+        return prev
+
+
+def notice_tokens(description: str) -> List[str]:
+    """Read a look I have already taken for anything standing in for someone.
+
+    Costs no camera and no model: I describe objects in every look anyway --
+    the laundry, the posters, the framed prints -- so this only reads what I
+    have already said about the room.
+    """
+    text = " ".join(str(description or "").lower().split())
+    if not text:
+        return []
+    found = []
+    for phrase, who in token_phrases().items():
+        if phrase in text:
+            saw_token(who)
+            found.append(who)
+    return found
+
+
 def spoke(name: str) -> None:
     """A real exchange happened with them (voice or chat)."""
     name = str(name or "").strip()

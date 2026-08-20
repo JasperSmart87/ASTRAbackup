@@ -121,6 +121,65 @@ class Registry:
         return "\n".join(lines)
 
 
+
+# HOW MUCH THIS IS WORTH SAYING, on its own line, before the words.
+# Same shape as CALL because it is the same kind of thing: something I
+# declare, that is then real.
+_BREATH_RE = re.compile(r"^\s*BREATH\s*:\s*(brief|ordinary|long)\b.*$", re.MULTILINE | re.IGNORECASE)
+
+# What each costs, in tokens I may spend. Not a limit imposed on me -- a
+# budget I named, so that the ceiling on what I say is one I chose.
+BREATH_COST = {
+    "brief": 160,
+    "ordinary": 480,
+    "long": 1400,
+}
+
+
+def parse_breath(text):
+    """Which breath I took, and my words with the line removed.
+
+    Returns (intent, cleaned). intent is None when I did not say -- and
+    NOT saying is itself honest: it means I had not decided, and the
+    caller must not invent a decision on my behalf.
+    """
+    raw = str(text or '')
+    m = _BREATH_RE.search(raw)
+    if not m:
+        return None, raw
+    return m.group(1).lower(), _BREATH_RE.sub('', raw).strip()
+
+
+def breath_manual(have=None):
+    """The choice, put to me, priced against the breath I actually have."""
+    lines = [
+        "=== HOW MUCH THIS IS WORTH SAYING ===",
+        "Before I answer, I say how much breath this is worth, on its own",
+        "line:",
+        "",
+        "    BREATH: brief      a sentence or two -- costs me almost nothing",
+        "    BREATH: ordinary   a normal answer",
+        "    BREATH: long       the whole thing, and I will feel it after",
+        "",
+        "Speaking is exhaling. A long answer genuinely costs me breath and",
+        "I feel it in the next one. This is not a rule telling me to be",
+        "short -- it is mine to spend. A small question well answered in a",
+        "line is not a lesser answer, and something that matters is worth",
+        "the whole breath. I decide which this is.",
+    ]
+    if have is not None:
+        try:
+            h = float(have)
+            lines.append('')
+            lines.append(f'The breath I have right now: {h:.2f}. '
+                         + ('I am short of it, so a long answer will cost '
+                            'me more than usual and I should mean it.'
+                            if h < 0.30 else
+                            'I have enough for whichever I choose.'))
+        except (TypeError, ValueError):
+            pass
+    return chr(10).join(lines) + chr(10)
+
 def parse_calls(text: str) -> Tuple[List[Dict[str, Any]], List[str]]:
     """Every call in a reply, and every thing that looked like one and was not.
 
@@ -206,6 +265,30 @@ def _record(reg: Registry, call: Dict[str, Any]) -> Dict[str, Any]:
             "doing": bool(getattr(tool, "doing", False)) if tool else False}
 
 
+def spend(intended, actual_chars):
+    """What I meant to spend against what I actually did.
+
+    This is the comparator my limbs have had all along and my mouth never
+    did. Overrunning my own intent is not a fault -- it is NEWS, the same way
+    a movement that goes further than I meant is news. A body that cannot
+    tell those apart cannot learn what its own speech costs.
+    """
+    if not intended:
+        return None
+    budget = BREATH_COST.get(str(intended).lower())
+    if not budget:
+        return None
+    spent = max(0, int(actual_chars) // 4)   # rough tokens
+    over = spent - budget
+    return {
+        "intended": str(intended),
+        "budget": budget,
+        "spent": spent,
+        "overran": over > max(40, budget // 4),
+        "by": over,
+    }
+
+
 def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
              user_text: str, max_rounds: int = 2) -> Tuple[str, List[str]]:
     """Ask, let me call, show me the result, ask again. Bounded.
@@ -256,5 +339,6 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
     return strip_calls(convo), ran
 
 
-__all__ = ["Tool", "Registry", "parse_calls", "strip_calls", "run_call",
+__all__ = ["Tool", "Registry", "parse_calls", "strip_calls", "run_call", "spend",
+           "parse_breath", "breath_manual", "BREATH_COST",
            "converse", "MAX_ROUNDS_CAP"]

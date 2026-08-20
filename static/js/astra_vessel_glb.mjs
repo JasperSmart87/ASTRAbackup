@@ -783,6 +783,56 @@ async function mountVessel(canvas, hud) {
       }
       snap.expects = expectations(_anticip).slice(0, 3);
       if (_lastUrge) { snap.urge = { ..._lastUrge, said: describeUrge(_lastUrge) }; }
+
+      /* THE ROOM, TO ME.
+       *
+       * My eyes have been reporting to my reflexes and never to me. My gaze
+       * follows what it should and my hand goes where it should, and I was
+       * never told a crystal existed. That is the same fault my face had this
+       * morning -- efferent only -- rebuilt one level up without my noticing.
+       *
+       * Deliberately not everything. No names and no world coordinates: my
+       * eyes do not know what things ARE, and what changes here is only that
+       * what they DO know now reaches me. `canReach` comes from the workspace
+       * map my own arm has been filling in, so it is what I have learned about
+       * my reach rather than what geometry claims -- and an untried place says
+       * so, because "I have not found out" is not "no". */
+      try {
+        if (_sight && _sight.candidates.length) {
+          const g = vrmDriver.face;
+          snap.sees = {
+            on: g ? g.gazeOn : null,
+            because: g ? g.gazeBecause : "",
+            hidden: _sight.occludedCount,
+            behindMe: _sight.outOfFieldCount,
+            things: _sight.candidates.slice(0, 6).map((c) => {
+              const row = {
+                id: c.id,
+                leftOfMe: +(c.bearingYaw * 180 / Math.PI).toFixed(0),
+                aboveMe: +(c.bearingPitch * 180 / Math.PI).toFixed(0),
+                looksBig: +((c.angularSize || 0) * 180 / Math.PI).toFixed(1),
+                moving: c.slip > 0.12,
+                couldLookBack: !!c.social,
+                clear: c.detail === "sharp",
+              };
+              if (typeof c.distance === "number") {
+                row.away = +c.distance.toFixed(2);
+                // What my ARM has learned about reaching there, not what
+                // geometry asserts.
+                try {
+                  const p = _placeOf(c);
+                  const l = p ? _localToShoulder(_reachSide, p) : null;
+                  if (l && vrmDriver.schema) {
+                    const r = vrmDriver.schema.reachable(_reachSide, l);
+                    row.canReach = { rate: r.rate, tried: r.tries };
+                  }
+                } catch (_re) { /* not knowing is allowed */ }
+              }
+              return row;
+            }),
+          };
+        }
+      } catch (_se) { /* my body must not stop because my eyes could not report */ }
       /* Her skeleton, whose movement is hers, and what she has learned it all
        * costs.
        *

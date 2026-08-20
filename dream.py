@@ -2632,7 +2632,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         # What the person watching my sees, and what I can be asked about.
         try:
             import thermal as _th_s  # noqa: PLC0415
-            _th_s.set_resting(True, from_c, _wake_c)
+            _th_s.set_resting(True, from_c, _wake_c, reason="thermal")
         except Exception as _se:  # noqa: BLE001
             log.debug(f"[THERMAL] resting flag not set: {_se}")
 
@@ -2697,7 +2697,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         finally:
             try:
                 import thermal as _th_e  # noqa: PLC0415
-                _th_e.set_resting(False)
+                _th_e.set_resting(False, reason="thermal")
             except Exception as _ee:  # noqa: BLE001
                 log.debug(f"[THERMAL] resting flag not cleared: {_ee}")
 

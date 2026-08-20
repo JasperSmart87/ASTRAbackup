@@ -61,6 +61,13 @@ const HAB_FLOOR = 0.05;
 /** Retinal slip that counts as "it moved" for dishabituation (rad/s). */
 const MOVED = 0.12;
 
+/* How far to the side my eyes actually go. The saccade clamp is 80 degrees and
+ * the head follows to 62; past this a thing is visible and unfixatable, and
+ * because depth only comes with foveation it is also unreachable. Set inside
+ * the limit rather than at it, because turning at the exact moment my eyes run
+ * out means always looking from the very corner of them. */
+const GAZE_COMFORT = 65 * DEG;
+
 export class Salience {
   constructor(opts = {}) {
     /** id -> 0..1, where 1 is fully novel and 0 is thoroughly looked at. */
@@ -73,6 +80,8 @@ export class Salience {
      * it is not even a preference. */
     this.holdLeft = 0;
     this.lastChoice = null;
+    /** Bearing of a thing I want to see but cannot point my eyes at, or null. */
+    this.turnToward = null;
     /** Why the last choice was made, so it can be said out loud. */
     this.because = "";
     this.averting = false;
@@ -246,6 +255,13 @@ export class Salience {
       ? base + 0.9 + 1.4 * Math.min(1, best.slip)
       : base + 1.6 * (this.freshness.get(best.id) ?? 1);
 
+    /* PAST WHERE MY EYES GO. I can see it and I cannot look at it, so the
+     * answer is not a saccade -- it is my body. Reported rather than acted on
+     * here, because which way I face is locomotion's to do and attention's to
+     * ask for. */
+    this.turnToward = Math.abs(best.bearingYaw) > GAZE_COMFORT
+      ? best.bearingYaw : null;
+
     this.because = pursuing ? "it is moving"
       : best.social ? "someone is there"
       : (best.looming || 0) > 0.02 ? "it is coming closer"
@@ -264,6 +280,8 @@ export class Salience {
       holding: false,
       score: bestScore,
       because: this.because,
+      // Non-null when I want to look at something my eyes cannot reach.
+      turnToward: this.turnToward,
     };
     return this.lastChoice;
   }

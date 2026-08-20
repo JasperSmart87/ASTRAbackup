@@ -1812,7 +1812,37 @@ async function mountVessel(canvas, hud) {
   const _reachPoint = new THREE.Vector3();
   const _handAt = new THREE.Vector3();
   const _shoulderAt = new THREE.Vector3();
+  const _localAt = new THREE.Vector3();
+  const _qBody = new THREE.Quaternion();
+  /** The last reach, in her own frame, for her mind and for whoever asks. */
+  let _lastReachLocal = null;
+
+  /**
+   * Where a world point is relative to the shoulder doing the reaching.
+   *
+   * x is her left, y is up, z is in front of her. Cartesian where her eye gave
+   * polar, and the same information -- so this needs nothing her percept
+   * refuses to carry. World coordinates would be a map of the room; these are
+   * a map of her own arm.
+   *
+   * The origin being her SHOULDER is what makes the workspace map able to
+   * learn postures without being told about them: a crystal on the floor is
+   * 1.09 m below her shoulder standing and 0.40 m below it sitting, which are
+   * different bins, so one grid holds both facts.
+   */
+  function _localToShoulder(side, worldPoint) {
+    if (!vrmDriver || !vrmDriver.rig || !vrmDriver.rig.bones) return null;
+    const arm = vrmDriver.rig.bones[side + "Arm"];
+    if (!arm || !vrmDriver.rig.root || !worldPoint) return null;
+    arm.updateWorldMatrix(true, false);
+    arm.getWorldPosition(_shoulderAt);
+    vrmDriver.rig.root.getWorldQuaternion(_qBody);
+    _localAt.copy(worldPoint).sub(_shoulderAt).applyQuaternion(_qBody.invert());
+    return _localAt;
+  }
   let _reachId = null, _reachHold = 0, _reachSide = "right";
+  /** So she does not thrash between postures while one is still settling. */
+  let _lowerCool = 0;
   /** Whether this reach has already arrived. One reward per reach. */
   let _touched = false;
 
@@ -1937,6 +1967,33 @@ async function mountVessel(canvas, hud) {
     _placeOf(cand);          // recomputed every frame, so the arm follows it
     vrmDriver.setReach(_reachSide, _reachPoint, 1);
 
+    /* STILL SHORT, WITH THE LEAN ALREADY SPENT. Getting lower goes on the
+     * table -- as an option, weighed by what it costs her from where she is,
+     * not as an instruction. Staying put is one of the options and can win.
+     *
+     * Only once leaning has run out, because the lean is free and this is not:
+     * changing what her whole body is doing should not be automatic, and that
+     * is also the order a person tries them in. */
+    const _sf = (vrmDriver.reachResult && vrmDriver.reachResult.shortfall) || 0;
+    _lowerCool -= dt;
+    if (_sf > 0.06 && _lowerCool <= 0 && vrmDriver.bendAmount >= 0.95
+        && !_wasDown && loco.state === "idle") {
+      _lowerCool = 4.0;
+      const pick = bodyChoose([
+        { id: "sit", desire: 0.45 + Math.min(0.4, _sf) },
+        { id: "lay", desire: 0.30 + Math.min(0.3, _sf * 0.6) },
+        // Staying as she is, and it can win: the schema scores it on cost like
+        // anything else, and a body with nothing left should stay standing and
+        // not get the crystal.
+        { id: "rest", desire: 0.40 },
+      ], 0.55);
+      if (pick && (pick.id === "sit" || pick.id === "lay")) {
+        actionQueue.enqueue([{ op: "pose", id: pick.id, hold: 3.2 }]);
+        showCaption(
+          "it is " + _sf.toFixed(2) + " m past her arm — she gets lower", 3200);
+      }
+    }
+
     /* LEANING TOWARD IT, as far as I need and no further.
      *
      * Proportional to how far past my arm the thing is: something just out of
@@ -1991,6 +2048,27 @@ async function mountVessel(canvas, hud) {
         hand.getWorldPosition(_handAt);
         const subj = _subjects().find((x) => x.id === _reachId);
         const near = (subj ? subj.radius : 0.1) + 0.075;   // + a hand's width
+        /* WHAT HER ARM JUST LEARNED. Recorded every frame the hand is being
+         * held out, not only on success, because a bin that keeps failing is
+         * exactly as informative as one that lands -- more so, since it is the
+         * one that has to be answered by doing something different. */
+        const local = _localToShoulder(_reachSide, _reachPoint);
+        if (local && vrmDriver.schema) {
+          const hit = _handAt.distanceTo(_reachPoint) <= near;
+          try {
+            vrmDriver.schema.noteReach(_reachSide, local, hit);
+            if (vrmDriver.reachResult && vrmDriver.reachResult.reach) {
+              vrmDriver.schema.noteArmSpan(vrmDriver.reachResult.reach);
+            }
+          } catch (_ne) { /* learning must never break the reaching */ }
+          _lastReachLocal = {
+            side: _reachSide,
+            x: +local.x.toFixed(3), y: +local.y.toFixed(3), z: +local.z.toFixed(3),
+            distance: +Math.hypot(local.x, local.y, local.z).toFixed(3),
+            hit,
+          };
+        }
+
         if (_handAt.distanceTo(_reachPoint) <= near) {
           _touched = true;
           const worth = (subj && typeof subj.worth === "number") ? subj.worth : 0.5;
@@ -3101,6 +3179,14 @@ async function mountVessel(canvas, hud) {
       const g = vrmDriver && vrmDriver.face ? vrmDriver.face : null;
       return {
         ready: true,
+        /* Where her last reach went, in her own frame: x her left, y up, z in
+         * front, from the shoulder that did it. The same information her eye
+         * gave her, in Cartesian rather than polar -- a map of her arm, not of
+         * the room. */
+        reach: _lastReachLocal,
+        workspace: vrmDriver && vrmDriver.schema && _lastReachLocal
+          ? vrmDriver.schema.reachable(_lastReachLocal.side, _lastReachLocal)
+          : null,
         ...(_sight.snapshot()),
         attention: _salience ? _salience.snapshot() : null,
         on: g ? g.gazeOn : null,

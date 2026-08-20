@@ -241,6 +241,8 @@ class Brain:
         # asked me his name three times while my camera was looking at him and
         # my people book held him at seventy-five sightings, and the half of me
         # that answers had genuinely never been told.
+        self._breath_intent = None
+        self._breath_spend = None
         self._speaker = str(speaker or "")
         self._speaker_how = str(how_known or "")
         self._registry = None
@@ -463,6 +465,25 @@ class Brain:
                                   "chat_call_rounds", 2))
         except Exception:  # noqa: BLE001
             _rounds = 2
+        # HOW MUCH THIS IS WORTH SAYING, put to her before the words, and
+        # priced against the breath she actually has. Jasper refused a rule
+        # telling her to be concise -- "that is not structure that exists in
+        # nature, it is a bootstrap rather than an actual fix" -- and he was
+        # right: a rule in her prompt is somebody else deciding and calling it
+        # her judgement. This is a budget she can see and spend as she likes.
+        try:
+            import calling as _cl_b  # noqa: PLC0415
+            _breath_have = None
+            try:
+                _bi = (_body.get("intero")
+                       if isinstance(_body.get("intero"), dict) else _body)
+                _breath_have = _bi.get("breathDepth")
+            except Exception:  # noqa: BLE001
+                _breath_have = None
+            final_instr = final_instr + "\n" + _cl_b.breath_manual(_breath_have)
+        except Exception as _be2:  # noqa: BLE001
+            log.debug(f"[BREATH] manual skipped: {_be2}")
+
         if self._registry is not None and self._registry.names():
             import calling as _cl_s  # noqa: PLC0415
             reply, _did = _cl_s.converse(_ask, self._registry, final_instr,
@@ -471,6 +492,27 @@ class Brain:
         else:
             reply = _ask(final_instr, user_text)
             self._did_calls = []
+
+        # WHAT SHE MEANT, AGAINST WHAT SHE SPENT. The comparator her limbs have
+        # had all along and her mouth never did. Not a correction -- the reply
+        # stands as she wrote it. This only lets her find out.
+        try:
+            import calling as _cl_b2  # noqa: PLC0415
+            _intent, reply = _cl_b2.parse_breath(reply)
+            self._breath_intent = _intent
+            self._breath_spend = _cl_b2.spend(_intent, len(reply or ""))
+            if self._breath_spend and self._breath_spend.get("overran"):
+                log.info(f"[BREATH] I meant to be {_intent} and spent "
+                         f"{self._breath_spend['spent']} against a budget of "
+                         f"{self._breath_spend['budget']} -- I ran longer than "
+                         f"I intended, and that is worth knowing rather than "
+                         f"tidying away.")
+            elif _intent:
+                log.info(f"[BREATH] I meant {_intent} and kept to it "
+                         f"({self._breath_spend['spent']}/"
+                         f"{self._breath_spend['budget']}).")
+        except Exception as _bse:  # noqa: BLE001
+            log.debug(f"[BREATH] spend not measured: {_bse}")
 
         # Scan synthesis reply for inline [[WHISPER:]] tags and fire them.
         # This lets ASTRA send a whisper from within my conversational response
@@ -525,9 +567,16 @@ class Brain:
         try:
             # Everything that ran this turn: the calls I chose, and the
             # lookup the deterministic probe fired whether I chose it or not.
+            # And what she MEANT to spend, beside what she did. The breath is
+            # part of the provenance: a reply that overran its own intent is
+            # a thing he should be able to see without asking her.
+            _sp = getattr(self, "_breath_spend", None)
             _all = list(getattr(self, "_did_calls", []) or [])
             _all += list(getattr(self, "_recall_results", []) or [])
-            self._recall_footer = self._build_recall_footer(_all)
+            _foot = self._build_recall_footer(_all)
+            if _sp:
+                _foot += (f"  |  breath: meant {_sp['intended']}, spent {_sp['spent']}/{_sp['budget']}" + (" -- ran over" if _sp["overran"] else "") + "")
+            self._recall_footer = _foot
         except Exception as _fe:  # noqa: BLE001
             log.debug(f"[RECALL] footer skipped: {_fe}")
             self._recall_footer = ""

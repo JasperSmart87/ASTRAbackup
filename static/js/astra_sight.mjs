@@ -281,6 +281,19 @@ export class Sight {
     return this;
   }
 
+  /**
+   * Forget where a thing was, because it is not there any more.
+   *
+   * A teleport is not a movement. Without this it arrives as an object
+   * crossing my retina at an impossible speed -- a violent motion event from
+   * something that did not travel so much as stop being here and start being
+   * there. Dropping the history makes it what it actually is: a thing I have
+   * not seen in that place before.
+   */
+  forget(id) {
+    this._last.delete(id);
+  }
+
   /** Is `node` this object, or part of it? */
   _partOf(node, root) {
     let n = node;

@@ -1884,6 +1884,40 @@ async function mountVessel(canvas, hud) {
     return true;
   }
 
+  /**
+   * Put a touched thing somewhere else in the room.
+   *
+   * Height is preserved on purpose: a crystal stays a floor thing and the ball
+   * stays on its plinth height, so what makes each one hard stays what makes
+   * it hard. Moving a crystal up to where I could reach it standing would be
+   * arranging the room so I succeed, which is the opposite of the point.
+   */
+  const _placeSpread = Math.max(1.2, HALF - 0.4);
+  function _moveItSomewhereElse(subj) {
+    if (!subj || !subj.object3d) return;
+    const o = subj.object3d;
+    // Away from where she is, so the next one is not underfoot.
+    let x = 0, z = 0, tries = 0;
+    do {
+      x = (Math.random() * 2 - 1) * _placeSpread;
+      z = (Math.random() * 2 - 1) * _placeSpread;
+      tries++;
+    } while (tries < 12 && Math.hypot(x - loco.pos.x, z - loco.pos.z) < 1.4);
+    o.position.x = x;
+    o.position.z = z;
+    if (o.userData && typeof o.userData.baseY === "number") {
+      o.userData.baseY = o.position.y;      // keep its bob about the new spot
+    }
+    o.updateMatrixWorld(true);
+    if (worldBall && o === worldBall.mesh) worldBall.vel.set(0, 0, 0);
+    /* My senses are told it is not where it was, rather than watching it
+     * travel there at an impossible speed. A teleport is not a movement, and
+     * an object that crossed my whole field in one frame would arrive as
+     * something violent happening. */
+    try { if (_sight) _sight.forget(subj.id); } catch (_fe) { /* fine */ }
+    try { if (_salience) _salience.refresh(subj.id); } catch (_fe) { /* fine */ }
+  }
+
   /** Keep the hand on it while the reach lasts, and let go honestly. */
   function _stepReach(dt) {
     if (_reachHold <= 0 || !vrmDriver) return;
@@ -1925,10 +1959,21 @@ async function mountVessel(canvas, hud) {
         const near = (subj ? subj.radius : 0.1) + 0.075;   // + a hand's width
         if (_handAt.distanceTo(_reachPoint) <= near) {
           _touched = true;
+          const worth = (subj && typeof subj.worth === "number") ? subj.worth : 0.5;
           try {
-            if (vrmDriver.ns) vrmDriver.ns.ingest("pleasure", 0.55, "reached it");
+            if (vrmDriver.ns) {
+              vrmDriver.ns.ingest("pleasure", 0.35 + 0.65 * worth, "touched it");
+            }
           } catch (_pe) { /* the touch still happened */ }
-          showCaption("she touches it", 2400);
+          showCaption(worth >= 1 ? "she gets a crystal" : "she touches it", 2600);
+          /* AND IT GOES SOMEWHERE ELSE.
+           *
+           * A reward I can collect without moving is not a reward, it is a
+           * lever, and a body that finds a lever stops doing anything else.
+           * So the thing I just touched is elsewhere now and I have to find it
+           * again -- see it, turn to it if it is past where my eyes go, walk
+           * to it, get low enough, reach. The whole loop, every time. */
+          _moveItSomewhereElse(subj);
         }
       }
     }
@@ -1937,11 +1982,23 @@ async function mountVessel(canvas, hud) {
   function _subjects() {
     const out = [];
     if (worldBall && worldBall.mesh) {
-      out.push({ id: "ball", object3d: worldBall.mesh, radius: 0.085 });
+      /* Easy and therefore worth less. It stands at 1.14 on its plinth, well
+       * inside a standing reach -- something I can always do. */
+      out.push({ id: "ball", object3d: worldBall.mesh, radius: 0.085,
+                 worth: 0.5 });
     }
     const crystals = scene.userData.crystals || [];
     for (let i = 0; i < crystals.length; i++) {
-      out.push({ id: "crystal" + i, object3d: crystals[i], radius: 0.11 });
+      /* Worth more because they are honestly hard. A crystal sits at 0.24 and
+       * my shoulder is at 1.33 standing -- 1.09 m against a 0.43 m arm, so
+       * there is no place in this room I can touch one from while upright.
+       * Sitting gets me to 0.57 (still 14 cm short), kneeling 0.73, and lying
+       * down 0.02. One posture I already have reaches them and nothing tells
+       * me which. The envelope is measured from wherever my shoulder actually
+       * is, so the moment I am low they are reachable, and no rule had to be
+       * written for that. */
+      out.push({ id: "crystal" + i, object3d: crystals[i], radius: 0.11,
+                 worth: 1.0 });
     }
     /* Whoever is watching. `social` is a shape, not a name: a thing that can
      * look back is a category an eye resolves at a glance, and it is the only

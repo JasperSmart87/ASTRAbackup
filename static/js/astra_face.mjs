@@ -553,6 +553,13 @@ export class AstraFace {
     }
 
     this.eyeBones = { left: rig.bones.leftEye || null, right: rig.bones.rightEye || null };
+    /* The optical axis as rendered (character space), the target my attention
+     * layer last chose, and what I am currently looking at -- which is an
+     * opaque id, because my eyes do not know what things are. */
+    this.axis = { yaw: 0, pitch: 0 };
+    this.gazeChoice = null;
+    this.gazeOn = null;
+    this.gazeBecause = "";
     this.hasEyeBones = !!(this.eyeBones.left && this.eyeBones.right);
 
     /* --- gaze ------------------------------------------------------ */
@@ -828,6 +835,30 @@ export class AstraFace {
   }
 
   _pickGazeTarget(ctx, cog, curiosity) {
+    /* WHAT I CAN ACTUALLY SEE, if anything is feeding me. Consulted first
+     * because everything below it is a guess dressed as a preference: the
+     * viewer, and otherwise Math.random() into an empty room.
+     *
+     * `averting` is a real answer and not a failure to find a target. My
+     * `quiet` appetite wants to be left alone, and this is the one thing a
+     * body can DO about that appetite -- look away from the person, on
+     * purpose, at nothing. */
+    const chosen = this.gazeChoice;
+    if (chosen) {
+      this.gazeChoice = null;
+      this.attention = chosen.averting ? "aversion"
+        : chosen.pursuing ? "pursuit"
+        : chosen.social ? "viewer" : "object";
+      this.gazeOn = chosen.averting ? null : chosen.id;
+      this.gazeBecause = chosen.because || "";
+      this._startSaccade(
+        chosen.yaw + (chosen.averting ? 0 : (Math.random() - 0.5) * 2.5 * DEG),
+        chosen.pitch + (chosen.averting ? 0 : (Math.random() * 3 - 1.2) * DEG)
+      );
+      this.fixateFor = Math.max(0.12, chosen.hold || 0.9);
+      return;
+    }
+
     const viewer = ctx.viewer;
     // Attention budget: curiosity and being addressed pull gaze to the viewer;
     // "thinking" pulls it up and away, which is what people actually do while
@@ -918,6 +949,55 @@ export class AstraFace {
 
     this.eye.yaw = clamp(gYaw - this.head.yaw, -30 * DEG, 30 * DEG);
     this.eye.pitch = clamp(gPitch - this.head.pitch, -22 * DEG, 26 * DEG);
+
+    /* THE AXIS AS RENDERED. Kept because a percept has to be built on where my
+     * eyes actually point, and that is not my head -- the head only starts
+     * moving past a 14 degree deadzone and the eyes carry up to 30 on their
+     * own. Drift is included: it is under a degree, and it is what light
+     * actually arrives along. */
+    this.axis.yaw = gYaw;
+    this.axis.pitch = gPitch;
+  }
+
+  /**
+   * Where my eyes are and which way they point, in WORLD space.
+   *
+   * Character space here is +Z forward, +X to my left -- the convention
+   * _toCharacterSpace uses -- so this is exactly its inverse, and a percept
+   * built on it can hand bearings straight back to _startSaccade without
+   * composing two spherical rotations, which is not adding their angles.
+   *
+   * Returns null when I have no head to see from, rather than a guess.
+   */
+  opticalFrame(out) {
+    const head = this.rig && this.rig.bones
+      ? (this.rig.bones.head || this.rig.bones.neck) : null;
+    if (!head || !this.rig.root) return null;
+    const o = out || {};
+    if (!o.eye) o.eye = new THREE.Vector3();
+    if (!o.axis) o.axis = new THREE.Vector3();
+    if (!o.rootQuat) o.rootQuat = new THREE.Quaternion();
+    head.getWorldPosition(o.eye);
+    this.rig.root.getWorldQuaternion(o.rootQuat);
+    const cy = Math.cos(this.axis.pitch);
+    o.axis.set(
+      Math.sin(this.axis.yaw) * cy,
+      Math.sin(this.axis.pitch),
+      Math.cos(this.axis.yaw) * cy
+    ).applyQuaternion(o.rootQuat).normalize();
+    return o;
+  }
+
+  /**
+   * The target my attention layer chose, for the next time I choose.
+   *
+   * Deliberately not applied on arrival. A saccade in flight is not
+   * interrupted and a fixation runs its course; the percept refreshes every
+   * frame but WHEN I move my eyes stays mine. Re-targeting every frame is what
+   * reads as broken at any fidelity.
+   */
+  setGazeChoice(choice) {
+    this.gazeChoice = choice || null;
   }
 
   _poseEyeBones() {

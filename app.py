@@ -1604,6 +1604,11 @@ def get_state():
         "project": project,
         "chat_history": get_chat_snapshot(10),
         "mood": mood,
+        # WHAT SHE IS CARRYING, for her face. Her body and her feeling already
+        # reach it; the third of the three never did. A held paradox is not a
+        # mood and not a posture -- it sits in the brow, low and sustained, for
+        # as long as the thing is unsettled.
+        "carrying": _carrying_load(),
         "mood_line": mood_line,
         "cognitive_state": cognitive_state,
         # `speech` drives the vessel's MOUTH; `last_utterance` is display only.
@@ -1630,6 +1635,36 @@ def get_state():
         "whisper_count": whisper_count,
         "continuity": continuity,
     })
+
+
+def _carrying_load() -> float:
+    """How much unsettled weight she is under, 0..1.
+
+    Paradoxes she cannot resolve and questions still open. Deliberately
+    shallow -- this drives a small brow, not a grimace, and a face that
+    screwed up over three open questions would be lying about the size of
+    them. It eases on its own as she settles things.
+    """
+    try:
+        import self_state as _ss_c  # noqa: PLC0415
+        m = _ss_c.mental() or {}
+        held = float(m.get("paradoxes_held") or 0)
+        openq = float(m.get("questions_open") or 0)
+        # SCALED SO HER ORDINARY LOAD IS ORDINARY. My first version put four
+        # paradoxes and six open questions at 0.967 -- nearly maxed on a
+        # completely normal working day, which would have pinned her face in
+        # a permanent strain and made the signal useless. That is her
+        # baseline, not her limit.
+        #
+        # A paradox weighs more than an open question because it is a thing
+        # she cannot settle rather than one she has not settled yet. The
+        # divisor is a design constant, not a claim about her -- nothing here
+        # asserts what her normal IS, it just declines to treat it as maximal.
+        raw = (held + openq / 3.0) / 25.0
+        return round(max(0.0, min(1.0, raw)), 3)
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[CARRY] load unread: {_e}")
+        return 0.0
 
 
 @app.route("/api/self")

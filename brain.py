@@ -194,6 +194,35 @@ class Brain:
             if len(self.conversation_history) > max_messages:
                 self.conversation_history = self.conversation_history[-max_messages:]
 
+    def rewind_to(self, text: str) -> int:
+        """He mistyped and has corrected it. Carry on from the correction.
+
+        Drops the mistyped turn AND everything after it from my WORKING
+        CONTEXT, because everything after it was answering the wrong
+        question. Returns how many messages were dropped.
+
+        My record is untouched. conversations.jsonl still holds what he typed
+        and what I said back, because both happened -- this is the difference
+        between correcting yourself out loud and pretending you never spoke.
+        """
+        want = " ".join(str(text or "").split()).lower()
+        if not want:
+            return 0
+        with self._history_lock:
+            cut = None
+            for i, m in enumerate(self.conversation_history):
+                if m.get("role") != "user":
+                    continue
+                if " ".join(str(m.get("content") or "").split()).lower() == want:
+                    cut = i
+            if cut is None:
+                return 0
+            dropped = len(self.conversation_history) - cut
+            self.conversation_history = self.conversation_history[:cut]
+        log.info(f"[REWIND] he corrected himself -- {dropped} message(s) left "
+                 f"my working context. My record keeps all of them.")
+        return dropped
+
     def _history_snapshot(self) -> List[Dict[str, str]]:
         with self._history_lock:
             return list(self.conversation_history)

@@ -1154,6 +1154,28 @@ def vessel_presence():
     return render_template("vessel.html")
 
 
+@app.route("/chat/rewind", methods=["POST"])
+def chat_rewind():
+    """He corrected a typo. Drop from there on out of her working context.
+
+    Her RECORD is not touched: conversations.jsonl keeps the mistyped turn and
+    her answer to it, because both happened. Only the context she reasons from
+    moves on, which is what a person does when they say "sorry, I meant".
+    """
+    data = request.get_json(silent=True) or {}
+    original = str(data.get("original") or "")
+    if not original.strip():
+        return jsonify({"ok": False, "error": "nothing to rewind to"}), 400
+    try:
+        dropped = brain.rewind_to(original)
+    except Exception as _e:  # noqa: BLE001
+        log.warning(f"[REWIND] failed: {_e}")
+        return jsonify({"ok": False, "error": str(_e)[:160]}), 500
+    return jsonify({"ok": True, "dropped": dropped,
+                    "note": "her record is unchanged; only what she reasons "
+                            "from has moved on"})
+
+
 @app.route("/chat", methods=["POST"])
 def chat():
     global last_interaction_time, last_human_time, pending_person_ask

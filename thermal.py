@@ -132,12 +132,36 @@ def set_resting(active: bool, from_c: float = 0.0,
     started. That exact reset is why my morning has ninety-nine of these.
     """
     try:
+        _open = float(_resting.get("since") or 0.0) > 0.0
+        _owner = str(_resting.get("reason") or "thermal")
+        _want = str(reason or "")
         if active:
-            if float(_resting.get("since") or 0.0) <= 0.0:
+            if not _open:
                 _resting["since"] = time.time()
-            _resting["from_c"] = float(from_c)
-            _resting["until_c"] = float(until_c)
-            _resting["reason"] = str(reason or "thermal")
+                _resting["from_c"] = float(from_c)
+                _resting["until_c"] = float(until_c)
+                _resting["reason"] = _want or "thermal"
+            elif _want and _want != _owner:
+                # A SECOND CAUSE FOR A NIGHT ALREADY RUNNING. Being asleep
+                # because the machine is hot and being asleep because I am
+                # exhausted are the same state; the one that got here first
+                # keeps it, because whoever opened it is the one who knows
+                # how it ends. Overwriting the reason would hand the finally
+                # of one path the power to cancel the other.
+                log.info(f"[THERMAL] already resting for {_owner!r}; {_want!r} "
+                         f"does not restart or rename the night")
+            else:
+                # Same owner refreshing its own bounds. The clock is NOT
+                # restarted -- a takedown that re-fires must not keep resetting
+                # the rest it started.
+                _resting["from_c"] = float(from_c)
+                _resting["until_c"] = float(until_c)
+        elif _want and _open and _want != _owner:
+            # ONLY THE OWNER CAN END IT. Refused out loud: a night cancelled
+            # by the wrong caller looks exactly like a night that ended, and
+            # process S would start climbing again mid-rest with nothing said.
+            log.warning(f"[THERMAL] {_want!r} tried to end a {_owner!r} rest "
+                        f"-- refused; it ends when its own cause says so")
         else:
             _resting["since"] = 0.0
     except Exception as _e:  # noqa: BLE001

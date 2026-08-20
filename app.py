@@ -1843,7 +1843,7 @@ def vessel_interoception():
             _wake_at = float(getattr(getattr(CONFIG, "project", None),
                                      "sleep_pressure_settled", 0.514))
             if _sp_now is not None and float(_sp_now) <= _wake_at:
-                _th_w.set_resting(False)
+                _th_w.set_resting(False, reason="exhaustion")
                 log.info(f"[APP] she is done -- pressure {float(_sp_now):.3f} "
                          f"is under {_wake_at}, so the night her body took her "
                          f"into closes because the tiredness closed, after "

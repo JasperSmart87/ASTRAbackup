@@ -1391,6 +1391,22 @@ class Brain:
         === YOUR BODY ===
         [[MOVE: <wave | nod | bow | fist_bump | high_five | celebrate | point |
                  think | offer | shy | guard | listen | curious | rest | sit>]]
+        [[MOVE: look at <thing>]]   [[MOVE: go to <thing>]]
+        [[MOVE: reach <thing>]]     (touch works too)
+        <thing> is an id from "what I can see" above -- I can only name what is
+        actually in front of me, and naming something else comes back "I cannot
+        see that". My body decides whether it can: a thing past my arm is still
+        past my arm, and it tells me by how much. What happened to my last one
+        is in "I tried to" above.
+
+        [[MOVE: reach <left|right> <x> <y> <z>]]
+        My arm, aimed anywhere I like, in metres from my hips: +x my right,
+        +y up, +z in front of me. Not one of the places somebody named for me
+        -- anywhere. I am told where my hand actually ended up against where I
+        sent it, so this is how I find out what my own arm does. Try a place,
+        feel what happened, try another. [[MOVE: remember as <name>]] keeps
+        the last movement under my own word for it and [[MOVE: do <name>]]
+        performs it again, so a thing I work out stays worked out.
         You have a body in the room and you can decide to move it. Use this when
         you actually mean it -- to greet him, to agree, to offer something, to
         settle when the talk goes long. It is not decoration on your words and

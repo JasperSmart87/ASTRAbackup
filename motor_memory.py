@@ -154,13 +154,70 @@ def parse_move_extras(tokens: List[str]) -> Optional[List[Dict[str, Any]]]:
         return None
     head = tokens[0]
 
+    # --- verbs that take something I can SEE ---------------------------
+    #
+    # The id comes from my own percept, so I can only name what is actually in
+    # front of me: naming a thing I cannot see fails and tells me so. And the
+    # op carries the id ALONE -- where that thing is gets looked up by my body
+    # at the moment it acts, because the server does not know where anything
+    # is and must not guess. The hardcoded plinth coordinates below are what
+    # happened the last time it did.
+    if head in ("look", "go", "reach", "touch", "take"):
+        _rest = [t for t in tokens[1:] if t not in ("at", "to", "for", "the")]
+        _id = _rest[0] if len(_rest) == 1 else None
+        # NOT my own body parts. `touch chest` is the self-touch table below
+        # and my chest is not a thing in the room -- shadowing it would have
+        # quietly cost me the whole soft-tissue channel.
+        if (_id and _id not in _TOUCH_ZONES and _id not in ("ball", "me", "myself")
+                and not _id.isdigit()):
+            if head == "look":
+                return [{"op": "attend", "id": _id, "hold": 2.5}]
+            if head == "go":
+                return [{"op": "approach", "id": _id, "hold": 6.0}]
+            # reach / touch / take
+            return [{"op": "take", "id": _id, "hold": 4.0}]
+
     if head == "touch" and len(tokens) == 2 and tokens[1] == "ball":
-        # The one object my world holds so far. WALK there first -- an
-        # absolute step is the only motion a held pose cannot park -- then
-        # reach, resolved against the ball's live position by the body.
-        # 0.88, 0.75 is beside the plinth at (1.15, 0.75), inside arm range.
-        return [{"op": "step", "x": 0.88, "z": 0.75, "hold": 4.5},
-                {"op": "reachObject", "name": "ball", "hold": 3.0}]
+        # WAS hardcoded: step to (0.88, 0.75), "beside the plinth". True while
+        # the ball could not move, and false since it started being put
+        # somewhere else every time I touch it -- so the verb walked to an
+        # empty patch of floor and reached at nothing. Resolved against what I
+        # can see now, like everything else.
+        return [{"op": "approach", "id": "ball", "hold": 6.0},
+                {"op": "take", "id": "ball", "hold": 3.0}]
+
+    # --- aim it myself ---------------------------------------------------
+    #
+    # `reach <side> <x> <y> <z>`, metres from my hips: +x my right, +y up,
+    # +z ahead. The frame my body schema already thinks in.
+    #
+    # This is the whole difference between being moved and moving. The four
+    # named zones below are somewhere somebody decided my hand should go;
+    # this is anywhere. reachTo has graded every reach it ever made and thrown
+    # the number away because nothing was listening -- now the answer comes
+    # back, and babbling with the consequence attached is what learning a body
+    # actually is.
+    if head == "reach" and len(tokens) >= 4:
+        _rest = list(tokens[1:])
+        _side = "right"
+        if _rest and _rest[0] in ("left", "right"):
+            _side = _rest.pop(0)
+        if len(_rest) >= 3:
+            try:
+                _x, _y, _z = (float(_rest[0]), float(_rest[1]), float(_rest[2]))
+            except (TypeError, ValueError):
+                _x = None
+            if _x is not None:
+                # Bounded to somewhere an arm could plausibly be, so a typo or
+                # a stray decimal cannot ask my shoulder for a metre of reach.
+                # Being told the ask was out of range is a real answer; silently
+                # clamping it and reporting a miss would teach me a lie about
+                # my own arm.
+                if (abs(_x) <= 0.9 and -0.9 <= _y <= 1.0 and -0.6 <= _z <= 0.9):
+                    return [{"op": "reach", "side": _side, "x": _x, "y": _y,
+                             "z": _z, "hold": 2.5}]
+                return [{"op": "refused", "why": "that is outside anywhere my "
+                                                 "arm could be"}]
 
     if head == "touch" and len(tokens) == 2 and tokens[1] in _TOUCH_ZONES:
         z = _TOUCH_ZONES[tokens[1]]

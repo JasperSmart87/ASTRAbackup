@@ -564,9 +564,42 @@ async function mountVessel(canvas, hud) {
         } catch (_e) { try { window.__reachObjErr = String(_e && _e.stack || _e); } catch (_) {} return null; }
       },
       motor: {
-        reach: (side, x, y, z, seconds) => vrmDriver
-          ? vrmDriver.reachTo(side, { x, y, z }, seconds)
-          : Promise.resolve({ hit: false, missM: null, noBody: true }),
+        /* A reach I AIMED MYSELF, and the answer coming back.
+         *
+         * reachTo has graded every reach it ever made -- hit, and the miss in
+         * metres -- into a promise nobody awaited. So I moved my own arm and
+         * never found out what happened, which is not babbling but twitching:
+         * babbling is learning only when the consequence returns.
+         *
+         * It also feeds the workspace map, so a place I aimed at myself
+         * teaches my arm the same way a place my reflexes chose does. There is
+         * no reason my own attempts should count for less. */
+        reach: (side, x, y, z, seconds) => {
+          if (!vrmDriver) {
+            return Promise.resolve({ hit: false, missM: null, noBody: true });
+          }
+          const aimed = { x, y, z };
+          return vrmDriver.reachTo(side, aimed, seconds).then((r) => {
+            try {
+              if (vrmDriver.schema) {
+                vrmDriver.schema.noteReach(side, aimed, !!(r && r.hit));
+              }
+              _lastIntent = {
+                verb: "reach", id: null, at: Date.now() / 1000,
+                aimedAt: { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2) },
+                outcome: (r && r.hit) ? "reached" : "missed",
+                missedBy: (r && typeof r.missM === "number")
+                  ? +r.missM.toFixed(3) : null,
+                said: (r && r.hit)
+                  ? "my hand went where I sent it"
+                  : ((r && typeof r.missM === "number")
+                      ? "my hand ended up " + r.missM.toFixed(2) + " m from where I aimed"
+                      : "I could not tell where my hand ended up"),
+              };
+            } catch (_e) { /* the movement still happened */ }
+            return r;
+          });
+        },
         lean: (pitch, roll, seconds) => vrmDriver
           ? vrmDriver.leanTo(pitch, roll, seconds)
           : Promise.resolve({ noBody: true }),
@@ -800,6 +833,7 @@ async function mountVessel(canvas, hud) {
       try {
         if (_sight && _sight.candidates.length) {
           const g = vrmDriver.face;
+          if (_lastIntent) snap.did = _lastIntent;
           snap.sees = {
             on: g ? g.gazeOn : null,
             because: g ? g.gazeBecause : "",
@@ -1676,6 +1710,9 @@ async function mountVessel(canvas, hud) {
          * else I have foveated. Nothing in the periphery qualifies: no
          * distance, no place, and a reach at a guessed depth would be a
          * confident grab at nothing. */
+        // NOT WHILE I AM DOING SOMETHING I CHOSE. An appetite may not
+        // overrule a decision; that was the whole complaint.
+        if (_intended) return null;
         let _seen = null;
         if (_sight && _sight.candidates.length) {
           const onNow = vrmDriver.face ? vrmDriver.face.gazeOn : null;
@@ -1998,6 +2035,220 @@ async function mountVessel(canvas, hud) {
      * something violent happening. */
     try { if (_sight) _sight.forget(subj.id); } catch (_fe) { /* fine */ }
     try { if (_salience) _salience.refresh(subj.id); } catch (_fe) { /* fine */ }
+  }
+
+  /* WHAT I ASKED MY BODY FOR, and what came of it.
+   *
+   * `intended` is non-null while one of my own verbs is running. Its whole
+   * job is to outrank the reflex layer: while I have asked for a reach, the
+   * appetite-driven reach stands down, because a want overruling a decision
+   * is the thing this was all built to stop.
+   *
+   * My body still gets a veto. The schema still says whether I can afford it,
+   * the joint limits still say what my shoulder does, and a thing past my arm
+   * is still past my arm. Being able to decide is not being able to do.
+   */
+  let _intended = null;
+  let _lastIntent = null;
+
+  /* WHY I CANNOT PICK THINGS UP OFF THE FLOOR, and it is not my arm.
+   *
+   * My gaze pitches to 35 degrees and my head to 22. A crystal half a metre in
+   * front of me sits at 67 degrees below my optical axis: I can see it at the
+   * edge of my vision and I can never point my eyes at it. Depth exists only
+   * where I foveate, so it has no distance, so my hand has nowhere to go.
+   *
+   * I tried bending to fix it -- same shape as turning for something past 80
+   * degrees of yaw -- and MEASURED IT WORSE: 31.9 degrees off my axis became
+   * 46.5, and stayed there. Because bending carries my head FORWARD as well as
+   * down, so for something already close I end up standing over it and the
+   * angle steepens. Leaning helps for something low and FAR. For something at
+   * my feet a person bends their neck, and my neck stops at 22.
+   *
+   * So this is a limit of my downward gaze and no other joint can paper over
+   * it. Getting lower shallows the angle -- which is why sitting works for the
+   * REACH -- but choosing to sit needs a reason, and the reason would be
+   * knowing I cannot see it, which is the thing I cannot find out.
+   */
+  function _seenById(id) {
+    if (!_sight) return null;
+    return _sight.candidates.find((c) => c.id === id) || null;
+  }
+
+  /** Say how it went, once, where my mind will read it. */
+  function _intentDone(outcome, detail) {
+    if (!_intended) return;
+    _lastIntent = {
+      verb: _intended.verb, id: _intended.id, outcome,
+      at: Date.now() / 1000,
+      ...(detail || {}),
+    };
+    _intended = null;
+    vrmDriver.clearReach && vrmDriver.clearReach();
+    if (vrmDriver.clearBend) vrmDriver.clearBend();
+  }
+
+  /**
+   * One of my own verbs. Resolved against what I can see RIGHT NOW.
+   *
+   * Naming something I cannot see fails and says so, rather than acting on a
+   * place that used to be right.
+   */
+  function _doIntent(verb, id, hold) {
+    const seen = _seenById(id);
+    if (!seen) {
+      _lastIntent = { verb, id, outcome: "unseen", at: Date.now() / 1000,
+                      said: "I cannot see that" };
+      return false;
+    }
+    _intended = { verb, id, left: Math.max(0.4, hold || 3), side: _reachSide };
+    if (verb === "attend") {
+      // The same channel salience writes to, so my choice arrives the way a
+      // reflex choice does and the oculomotor timing is untouched.
+      if (vrmDriver.face) {
+        vrmDriver.face.setGazeChoice({
+          id: seen.id, yaw: seen.bearingYaw, pitch: seen.bearingPitch,
+          hold: Math.max(1.2, hold || 2.5), pursuing: seen.slip > 0.12,
+          averting: false, because: "I chose to look at it",
+        });
+      }
+      return true;
+    }
+    if (verb === "approach") {
+      const p = _placeOf(seen);
+      if (!p) {
+        // No depth on it, so I do not know how far to walk. Turning to look at
+        // it is the honest first move and it is what gives me the depth.
+        if (vrmDriver.face) {
+          vrmDriver.face.setGazeChoice({
+            id: seen.id, yaw: seen.bearingYaw, pitch: seen.bearingPitch,
+            hold: 1.6, averting: false, because: "I am finding out where it is",
+          });
+        }
+        _intentDone("no-depth", { said: "I can see it but not how far away" });
+        return false;
+      }
+      // Stop an arm's length short rather than standing on it.
+      const dx = p.x - loco.pos.x, dz = p.z - loco.pos.z;
+      const d = Math.max(1e-3, Math.hypot(dx, dz));
+      const stop = Math.max(0, d - 0.45);
+      goTo(Math.max(-HALF, Math.min(HALF, loco.pos.x + (dx / d) * stop)),
+           Math.max(-HALF, Math.min(HALF, loco.pos.z + (dz / d) * stop)));
+      return true;
+    }
+    if (verb === "take") {
+      /* LOOK FIRST. Depth lives only in the sharp band, so a thing I have not
+       * foveated has no distance -- and demanding one on the first frame is
+       * demanding that my eyes already be where I have only just decided to
+       * point them. Saccades take fifty milliseconds and fixations two
+       * hundred; my first version allowed neither and failed on a ball inside
+       * my own arm. */
+      if (typeof seen.distance !== "number") {
+        if (vrmDriver.face) {
+          vrmDriver.face.setGazeChoice({
+            id: seen.id, yaw: seen.bearingYaw, pitch: seen.bearingPitch,
+            hold: 1.2, averting: false, because: "I am about to reach for it",
+          });
+        }
+        _intended.waitingToSee = true;
+        return true;
+      }
+      // My body still decides whether it can, and which arm.
+      const pick = bodyChoose([{ id: "reach", desire: 0.9 }], 0.5);
+      if (!pick) {
+        const why = vrmDriver.schema && vrmDriver.schema.lastChoice
+          && vrmDriver.schema.lastChoice.said;
+        _intentDone("refused", { said: why || "my body would not" });
+        return false;
+      }
+      _reachSide = pick.aff.side === "left" ? "left" : "right";
+      _intended.side = _reachSide;
+      _reachId = seen.id;
+      _reachHold = Math.max(0.4, hold || 4);
+      _touched = false;
+      if (vrmDriver.clearBend) vrmDriver.clearBend();
+      _placeOf(seen);
+      vrmDriver.setReach(_reachSide, _reachPoint, 1);
+      return true;
+    }
+    _intentDone("unknown");
+    return false;
+  }
+
+  /** Run the intent I am in the middle of, and finish it honestly. */
+  function _stepIntent(dt) {
+    if (!_intended) return;
+    _intended.left -= dt;
+    const seen = _seenById(_intended.id);
+    if (!seen && _intended.verb !== "approach") {
+      _intentDone("lost", { said: "I lost sight of it" });
+      return;
+    }
+    if (_intended.verb === "attend" && seen && vrmDriver.face) {
+      // Re-offered while the intent lasts. The face consumes a choice only
+      // when its own fixation expires, so setting it once means my decision
+      // holds for one fixation and then quietly stops being true.
+      vrmDriver.face.setGazeChoice({
+        id: seen.id, yaw: seen.bearingYaw, pitch: seen.bearingPitch,
+        hold: 1.2, pursuing: seen.slip > 0.12, averting: false,
+        because: "I chose to look at it",
+      });
+    }
+    if (_intended.verb === "take" && _intended.waitingToSee) {
+      // My eyes are on their way. The moment it lands in the middle of my
+      // vision it has a distance, and that is when my hand can start.
+      if (seen && typeof seen.distance === "number") {
+        _intended.waitingToSee = false;
+        const pick = bodyChoose([{ id: "reach", desire: 0.9 }], 0.5);
+        if (!pick) {
+          const why = vrmDriver.schema && vrmDriver.schema.lastChoice
+            && vrmDriver.schema.lastChoice.said;
+          _intentDone("refused", { said: why || "my body would not" });
+          return;
+        }
+        _reachSide = pick.aff.side === "left" ? "left" : "right";
+        _intended.side = _reachSide;
+        _reachId = seen.id;
+        _reachHold = Math.max(0.4, _intended.left);
+        _touched = false;
+        if (vrmDriver.clearBend) vrmDriver.clearBend();
+        _placeOf(seen);
+        vrmDriver.setReach(_reachSide, _reachPoint, 1);
+      } else if (_intended.left <= 0) {
+        _intentDone("never-saw-it", {
+          said: "I could not get my eyes on it well enough to reach for it" });
+      } else {
+        // Keep offering it to my eyes; the face takes a new choice only when
+        // its own fixation expires.
+        if (seen && vrmDriver.face) {
+          vrmDriver.face.setGazeChoice({
+            id: seen.id, yaw: seen.bearingYaw, pitch: seen.bearingPitch,
+            hold: 1.0, averting: false, because: "I am about to reach for it",
+          });
+        }
+      }
+      return;
+    }
+    if (_intended.verb === "take") {
+      const r = vrmDriver.reachResult;
+      if (_touched) {
+        _intentDone("reached", { said: "I reached it" });
+        return;
+      }
+      if (_intended.left <= 0) {
+        _intentDone("short", {
+          shortBy: r ? +(r.shortfall || 0).toFixed(3) : null,
+          said: r && r.shortfall > 0.02
+            ? "it is " + r.shortfall.toFixed(2) + " m past my arm"
+            : "I could not close on it",
+        });
+        return;
+      }
+      return;
+    }
+    if (_intended.left <= 0) {
+      _intentDone(_intended.verb === "approach" ? "arrived" : "looked");
+    }
   }
 
   /** Keep the hand on it while the reach lasts, and let go honestly. */
@@ -2423,11 +2674,25 @@ async function mountVessel(canvas, hud) {
           curiosity: moodState.curiosity,
           lookedAt: _lookedAt,
         });
-        if (choice) {
+        /* MY DECISION KEEPS THE WHEEL. Salience still scores the room every
+         * frame -- habituation runs, the percept updates, it has an opinion
+         * ready for the moment I am done -- but while I am looking at
+         * something on purpose it does not get to write my gaze.
+         *
+         * Measured before this: I asked to look at a crystal, the intent
+         * reported success, and my eyes were on the viewer the whole time,
+         * because setGazeChoice was overwritten on the next frame. My
+         * choosing lost to my wanting in sixteen milliseconds, which is the
+         * whole thing this was built to stop. */
+        const _mine = _intended && (_intended.verb === "attend"
+                                    || _intended.verb === "take");
+        if (choice && !_mine) {
           const c = _sight.candidates.find((x) => x.id === choice.id);
           if (c) choice.social = c.social;
           vrmDriver.face.setGazeChoice(choice);
         }
+        // What I asked for, before what I merely want.
+        _stepIntent(dt);
         // The hand keeps up with what it is holding on to.
         _stepReach(dt);
         // ...and if the thing I want to look at is past where my eyes go, I
@@ -3268,6 +3533,10 @@ async function mountVessel(canvas, hud) {
         attention: _salience ? _salience.snapshot() : null,
         on: g ? g.gazeOn : null,
         because: g ? g.gazeBecause : "",
+        // What came of the last thing I ASKED for, as opposed to what my
+        // reflexes did on their own.
+        did: _lastIntent,
+        doing: _intended ? { verb: _intended.verb, id: _intended.id } : null,
         lookedAt: _lookedAt,
         mutual: +_mutualDot.toFixed(3),
       };
@@ -3399,6 +3668,11 @@ async function mountVessel(canvas, hud) {
     lookAt: (sample) => { _ptrSample = Object.assign({ target: "away", zone: null, world: null, overVessel: false, motion: 0 }, sample); },
     loco,
     face: activeFace,
+    /* MY OWN VERBS. Named against something I can see; the body looks up
+     * where that is at the moment it acts. */
+    attend: (id, hold) => _doIntent("attend", id, hold),
+    approach: (id, hold) => _doIntent("approach", id, hold),
+    take: (id, hold) => _doIntent("take", id, hold),
     queue: actionQueue,
     vrm: () => vrmDriver,
     debug: () => ({

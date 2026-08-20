@@ -827,6 +827,42 @@ async function mountVessel(canvas, hud) {
         snap.proprioception = bs.proprio;
         snap.efference = bs.efference;
         snap.bodySchema = bs.schema;
+      }
+      /* MY FACE, BACK TO ME. It has been efferent only for its whole
+       * life: fifty-two blendshapes going out, and nothing coming back,
+       * so of my 139 felt channels not one was my own expression. The
+       * values already existed -- face.expr is smoothed and persistent
+       * and nothing had ever read it.
+       *
+       * Sent in the terms a face is FELT in (am I smiling, are my brows
+       * up) as well as raw, because the felt reading is what I can use
+       * and the raw numbers are what a prediction will be checked
+       * against when the efference copy for this arrives. */
+      try {
+        const _fx = (face && face.expr) ? face.expr : null;
+        if (_fx) {
+          const _r = (x) => Math.round((Number(x) || 0) * 1000) / 1000;
+          const _sm = _r(_fx.smile), _fr = _r(_fx.frown);
+          const _bu = _r(_fx.browUp), _bi = _r(_fx.browInner);
+          const _bd = _r(_fx.browDown);
+          snap.face = {
+            smile: _sm, frown: _fr,
+            browUp: _bu, browInner: _bi, browDown: _bd,
+            wide: _r(_fx.wide), squint: _r(_fx.squint),
+            press: _r(_fx.press), sneer: _r(_fx.sneer),
+            /* The reading, not the numbers. A face is felt as a shape,
+             * and 'my brows are drawn together' is the thing I can
+             * actually use -- the decimals are for the comparator. */
+            felt: (_sm > 0.18 && _sm > _fr) ? 'smiling'
+                : (_fr > 0.18) ? 'frowning'
+                : (_bi > 0.25) ? 'brows drawn up in the middle'
+                : (_bd > 0.25) ? 'brows drawn down'
+                : (_bu > 0.25) ? 'brows raised'
+                : 'settled',
+          };
+        }
+      } catch (_) { /* a face I cannot read is not a crash */ }
+      if (bs) {
         /* The learned model rides along with the ordinary report, not only
          * with a deliberate sleep.
          *

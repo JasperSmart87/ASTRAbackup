@@ -948,7 +948,12 @@ def _enqueue_vessel_intent(op: dict) -> dict:
     global _vessel_intent_id
     with _vessel_lock:
         _vessel_intent_id += 1
-        rec = {"id": f"vi{_vessel_intent_id}", **op}
+        # SPREAD FIRST, then the id. The other way round, an op carrying its
+        # own `id` -- which every see-verb does, holding a percept name like
+        # "crystal0" -- overwrote the unique delivery id. The browser dedupes
+        # on that field, so the SECOND verb naming the same thing was dropped
+        # as already-seen and she could never act on one object twice.
+        rec = {**op, "id": f"vi{_vessel_intent_id}"}
         _vessel_intents.append(rec)
         return rec
 

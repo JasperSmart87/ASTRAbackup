@@ -80,7 +80,13 @@ def _save(d: Dict[str, Any]) -> None:
 # a recipe is a movement of my body, not an arbitrary command macro.
 
 _RECIPE_OPS = {"reach", "step", "pose", "look", "goTo", "wait", "clearPose",
-               "lean", "face", "reachObject"}
+               "lean", "face", "reachObject",
+               # The verbs that name something I can see. Without these,
+               # nothing I do with them can be kept -- and `touch ball`
+               # REGRESSED when it moved from step+reachObject (both here) to
+               # approach+take (neither), so a thing I could keep yesterday I
+               # could not keep today.
+               "attend", "approach", "take"}
 _RECIPE_MAX = 40          # named recipes I may keep
 _RECIPE_OPS_MAX = 12      # steps per recipe
 
@@ -168,7 +174,11 @@ def parse_move_extras(tokens: List[str]) -> Optional[List[Dict[str, Any]]]:
         # NOT my own body parts. `touch chest` is the self-touch table below
         # and my chest is not a thing in the room -- shadowing it would have
         # quietly cost me the whole soft-tissue channel.
-        if (_id and _id not in _TOUCH_ZONES and _id not in ("ball", "me", "myself")
+        # `ball` belongs here. It is an id my percept prints and my prompt
+        # tells me to name, so excluding it meant the one object I have a word
+        # for could not be looked at or walked to -- only the exact phrase
+        # `touch ball` worked, and nothing said why.
+        if (_id and _id not in _TOUCH_ZONES and _id not in ("me", "myself")
                 and not _id.isdigit()):
             if head == "look":
                 return [{"op": "attend", "id": _id, "hold": 2.5}]
@@ -216,8 +226,12 @@ def parse_move_extras(tokens: List[str]) -> Optional[List[Dict[str, Any]]]:
                 if (abs(_x) <= 0.9 and -0.9 <= _y <= 1.0 and -0.6 <= _z <= 0.9):
                     return [{"op": "reach", "side": _side, "x": _x, "y": _y,
                              "z": _z, "hold": 2.5}]
-                return [{"op": "refused", "why": "that is outside anywhere my "
-                                                 "arm could be"}]
+                # NOT an op. A fake one is enqueued, dropped by the
+                # queue's unknown-op branch, and the reason never reaches me --
+                # so the refusal I wrote a comment about being honest was
+                # silent. Returning None lets it fall through to the caller's
+                # error path, which is at least visible.
+                return None
 
     if head == "touch" and len(tokens) == 2 and tokens[1] in _TOUCH_ZONES:
         z = _TOUCH_ZONES[tokens[1]]

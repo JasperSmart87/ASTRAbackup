@@ -65,7 +65,8 @@ const MIX_FADE_BONES = [
   "leftShoulder", "leftArm", "leftForeArm", "leftHand",
   "rightShoulder", "rightArm", "rightForeArm", "rightHand",
 ];
-import { setReachObserver, aimHandToCharOffset } from "/static/js/astra_arm_kinematics.mjs";
+import { setReachObserver, aimHandToCharOffset, reachToPoint, armLength }
+  from "/static/js/astra_arm_kinematics.mjs";
 import { MixamoLocoLayer } from "/static/js/astra_mixamo_loco.mjs";
 import { applyFootIK, createFootPlant, stanceWeights, twoBoneIK } from "/static/js/astra_ik.mjs";
 
@@ -517,6 +518,12 @@ export class VrmDriver {
      * position silently. Same story for `_fk`, which held the IK foot tip, the
      * toe, the ankle and the ground-clamp probe. */
     this._locoRoot = new THREE.Vector3(); // locomotion root, handed to applyVrmGait
+    /* Where her hand is being held, or null. `reachResult` is what the last
+     * solve actually achieved -- including the shortfall when the place was
+     * further away than her arm goes, which is a fact about her body she can
+     * act on rather than a silent miss. */
+    this.reachAim = null;
+    this.reachResult = null;
     this._gA = new THREE.Vector3();       // _floorGuard scratch A
     this._gB = new THREE.Vector3();       // _floorGuard scratch B
     this._swA = new THREE.Vector3();      // _trackSweep scratch A
@@ -897,6 +904,27 @@ export class VrmDriver {
         mood: prof && prof.mood ? prof.mood : null,
       });
       applyL2Body(this.rig, this.l2);
+    }
+
+    /* REACHING AT A PLACE, before any guard sees it.
+     *
+     * An arm command belongs with the pose path. After it, every correction
+     * this file already makes applies to a reach for free: the wrist guard
+     * tidies the wrist, separation keeps her hand out of her own body, joint
+     * limits veto anything her shoulder cannot actually do, and the floor
+     * guard lifts it if it went through the floor. None of them had to know
+     * reaching exists.
+     *
+     * Later than this and the reach would overrule the joint limits, which is
+     * an arm reaching its target through its own shoulder. Earlier and the
+     * gesture layer overwrites it and the reach silently does nothing. */
+    if (this.reachAim && this.rig) {
+      try {
+        const r = reachToPoint(this.rig, this.reachAim.side,
+                               this.reachAim.point,
+                               { weight: this.reachAim.weight });
+        this.reachResult = r;
+      } catch (_re) { this.reachResult = null; }
     }
 
     // Floor safety only — no angular slew limiter (it permanently folded
@@ -1536,6 +1564,26 @@ export class VrmDriver {
    * Correct by dorsiflexing the ankle just enough to lift the toe back out,
    * which is what an ankle would do anyway.
    */
+  /**
+   * Hold the hand at a place in the world until told otherwise.
+   *
+   * `point` is a live THREE.Vector3 and is read every frame, not copied: a
+   * reach at a moving thing has to follow it, and re-issuing the command sixty
+   * times a second to track a rolling ball would be the same mistake as
+   * re-deciding where to look every frame.
+   */
+  setReach(side, point, weight = 1) {
+    if (!point || (side !== "left" && side !== "right")) return false;
+    this.reachAim = { side, point, weight };
+    return true;
+  }
+
+  /** Let the arm go back to whatever the pose path wants. */
+  clearReach() {
+    this.reachAim = null;
+    this.reachResult = null;
+  }
+
   _floorGuard(floorY) {
     const toeFloor = Math.max(0, floorY - 0.09);
     for (const side of ["left", "right"]) {

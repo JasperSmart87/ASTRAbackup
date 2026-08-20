@@ -1366,7 +1366,19 @@ def chat():
             push_event("shutdown", {"stage": "answered", "agreed": False,
                                     "why": _why,
                                     "by": str(_asked.get("who") or "Jasper")})
+        # HIS LINE, not hers. Printed under the reply and pushed to the
+        # dashboard, but NOT appended to `response` -- append_chat and the
+        # mouth both take the reply itself, and a machine line in her mouth
+        # would be a sentence she never said being read out in her voice.
+        _footer = ""
+        try:
+            _footer = str(getattr(brain, "_recall_footer", "") or "")
+        except Exception:  # noqa: BLE001
+            _footer = ""
         console_print(f"[TEXT OUT]: {response}")
+        if _footer:
+            console_print(_footer)
+            push_event("looked", {"line": _footer})
         append_chat("astra", response)
         # If I asked him something just now, his next message answers it.
         # The question offered to my is the one I have actually been

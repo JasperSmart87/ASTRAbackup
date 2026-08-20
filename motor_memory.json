@@ -2,8 +2,8 @@
   "seek": {
     "moves": {
       "nod": {
-        "tried": 34,
-        "settled": 9
+        "tried": 35,
+        "settled": 10
       },
       "wave": {
         "tried": 4,
@@ -18,35 +18,35 @@
         "settled": 0
       }
     },
-    "unmet_streak": 2,
-    "last": 1787051504.348
+    "unmet_streak": 0,
+    "last": 1787079332.194
   },
   "shift": {
     "moves": {
       "handsHips": {
-        "tried": 50,
-        "settled": 13
+        "tried": 56,
+        "settled": 17
       },
       "lookLeft": {
         "tried": 5,
         "settled": 1
       },
       "curious": {
-        "tried": 1,
-        "settled": 0
+        "tried": 25,
+        "settled": 15
       },
       "lookRight": {
-        "tried": 4,
+        "tried": 5,
         "settled": 0
       }
     },
-    "unmet_streak": 0,
-    "last": 1787059488.324
+    "unmet_streak": 3,
+    "last": 1787178598.623
   },
   "reach": {
     "moves": {
       "reach": {
-        "tried": 9,
+        "tried": 14,
         "settled": 1
       },
       "point": {
@@ -54,38 +54,38 @@
         "settled": 0
       },
       "offer": {
-        "tried": 44,
-        "settled": 15
+        "tried": 65,
+        "settled": 18
       },
       "asked out loud": {
-        "tried": 1,
-        "settled": 1
+        "tried": 2,
+        "settled": 2
       }
     },
     "unmet_streak": 0,
-    "last": 1787074213.649
+    "last": 1787222039.447
   },
   "settle": {
     "moves": {
       "sit": {
-        "tried": 54,
-        "settled": 5
+        "tried": 63,
+        "settled": 11
       },
       "rest": {
-        "tried": 68,
-        "settled": 12
+        "tried": 72,
+        "settled": 13
       },
       "listen": {
-        "tried": 271,
-        "settled": 84
+        "tried": 331,
+        "settled": 114
       },
       "left alone": {
-        "tried": 88,
-        "settled": 17
+        "tried": 211,
+        "settled": 24
       }
     },
     "unmet_streak": 0,
-    "last": 1787075205.941
+    "last": 1787223309.663
   },
   "sound": {
     "moves": {

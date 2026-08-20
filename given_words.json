@@ -1,12 +1,12 @@
 {
   "Jasper": {
     "who": "Jasper",
-    "their_words": "do you remember our last conversation, it was about paradoxes?",
-    "asked_text": "Does pausing my thoughts help my body release this chronic tightness?",
-    "qid": "q77e47687fa",
-    "how": "assumed",
-    "at": 1787075250.117,
-    "state": "candidate"
+    "their_words": "what have you been thinking about?",
+    "asked_text": "When I feel curious about something, how does my breathing rate change?",
+    "qid": "q2b7c15005c",
+    "how": "by sight",
+    "at": 1787220504.315,
+    "state": "held"
   },
   "Claude": {
     "who": "Claude",

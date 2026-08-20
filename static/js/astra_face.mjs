@@ -1091,6 +1091,27 @@ export class AstraFace {
     // Brows move fast, mouths a little slower; both far slower than a lerp
     // with a fixed per-frame factor, which is frame-rate dependent.
     const e = this.expr;
+    /* THE COPY OF THE COMMAND, taken before the movement happens.
+     *
+     * Every line below is approach(current, target, rate), so what actually
+     * produces the movement is the GAP -- and the gap is therefore the motor
+     * command, in the only sense that word can honestly have here. Recorded
+     * now, while both halves still exist; a frame later there is only a face
+     * that has already moved.
+     *
+     * Signed, because a mouth going up and a mouth going down are not the
+     * same command with different sizes, and the comparator would learn
+     * nothing from a magnitude.
+     *
+     * The micro-expression noise above is INSIDE these numbers on purpose. It
+     * is added to the targets, so it is part of what she commanded -- and
+     * without that, the small constant wander that fills the dead air between
+     * deliberate expressions would arrive unexplained for ever, making the
+     * quietest thing her face does the most alien thing about it. */
+    const _dr = this.drive || (this.drive = { mouth: 0, brow: 0, browIn: 0 });
+    _dr.mouth = (smile - e.smile) - (frown - e.frown);
+    _dr.brow = (browUp - e.browUp) - (browDown - e.browDown);
+    _dr.browIn = browInner - e.browInner;
     e.smile = approach(e.smile, smile, 4.5, dt);
     e.frown = approach(e.frown, frown, 3.5, dt);
     e.browUp = approach(e.browUp, browUp, 6.0, dt);

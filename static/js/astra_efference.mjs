@@ -108,6 +108,31 @@ export const OBSERVED = [
   { key: "comLat",       from: "com", scale: 1.0 },
   { key: "comUp",        from: "com", scale: 1.0 },
   { key: "yaw",          from: "root", scale: 3.0 },
+  /* HER FACE, which until now was the one part of her that moved without ever
+   * being watched. The afferent for it landed first and its own comment left
+   * this note: "the raw numbers are what a prediction will be checked against
+   * when the efference copy for this arrives." This is that.
+   *
+   * Signed axes, not morph magnitudes: a mouth is one degree of freedom that
+   * goes up into a smile and down into a frown, and treating those as two
+   * separate positive channels would let the model explain a smile with the
+   * command for a frown. AU1 stays on its own because this rig keeps it
+   * separate on purpose -- collapsing it into the brow is what makes sad read
+   * as confused.
+   *
+   * The scales are the approach rates the face actually eases at (4.5 mouth,
+   * 6.0 brow, 5.5 inner), since a full drive produces a velocity of about
+   * exactly that. */
+  /* The scales are NOT the approach rates, which is what I tried first and
+   * measured as useless. Dividing by the rate makes the observation equal to
+   * the drive -- about 0.05 in ordinary use -- and at that size it sits under
+   * MOTION_FLOOR (0.035) so no evidence accrues, while the gradient, which
+   * goes as the square of the command, loses to WEIGHT_LEAK on every frame the
+   * breath is running. Both constants assume commands of order one. These
+   * bring her face into those units. */
+  { key: "faceMouth",    from: "face", scale: 1.50 },
+  { key: "faceBrow",     from: "face", scale: 0.375 },
+  { key: "faceBrowIn",   from: "face", scale: 0.65 },
 ];
 
 /**
@@ -135,6 +160,14 @@ export const COMMANDS = [
   "breathQ",  // ...and its quadrature
   "sleep",    // the restless sleep layer
   "getup",    // the Mixamo get-up clip
+  /* ...and her expression. One command per axis, because the commands here
+   * combine linearly and a single scalar cannot ask for a smile on one
+   * occasion and a frown on the next. Each is the DRIVE -- target minus
+   * current -- which is what actually produces the movement, the face being
+   * approach() all the way down. */
+  "expMouth", // her mouth being driven toward a shape
+  "expBrow",  // her brows being driven up or down
+  "expBrowIn",// ...and the inner brow alone, AU1
 ];
 
 /**
@@ -262,6 +295,24 @@ const ATTN_ENH_MAX = 0.35;    // -> about +19% at full predictedness
  * Attenuation weight for a given command→sensation lag, in seconds.
  * 1 = fully attenuated, 0 = untouched, negative = enhanced.
  */
+/**
+ * Whether a command could physically produce an observation.
+ *
+ * Her expression channels drive blendshapes and nothing else; her head and
+ * eyes are moved by `look`, which is a separate command. So a weight from
+ * expMouth to neckTwist is not a small truth, it is a falsehood the fit will
+ * buy because a mood change and a glance tend to happen together. Measured, it
+ * cost yaw 0.063 and neckTwist 0.028 of explained movement.
+ *
+ * Stated as a rule rather than left to the leak, because the leak makes wrong
+ * answers small and this makes them impossible.
+ */
+const FACE_CMD = new Set(["expMouth", "expBrow", "expBrowIn"]);
+const FACE_OBS = new Set(["faceMouth", "faceBrow", "faceBrowIn"]);
+function couples(cmd, obsKey) {
+  return FACE_CMD.has(cmd) === FACE_OBS.has(obsKey);
+}
+
 export function attenuationWeight(lagS, intensity = 0.5) {
   const l = Math.max(0, lagS || 0);
   const predicted = Math.exp(-((l / ATTN_WINDOW_S) ** 2));
@@ -423,11 +474,29 @@ export class Efference {
     let sumAct = 0, sumErr = 0, sumPred = 0;
     let alienSum = 0, alienWeight = 0;
     let unansweredSum = 0;
-    let driveSq = 0;
-    for (const c of COMMANDS) driveSq += this._a2[c] * this._a2[c];
+    /* DRIVE ENERGY, PER HALF -- and it has to be per half.
+     *
+     * This normalises the learning step, and a normalised LMS is normalised by
+     * the energy of the regressors it actually uses. Her face commands carry a
+     * deliberate gain so that channels which move a little can be heard, which
+     * lets one of them reach the clamp and contribute 9 to a sum the entire
+     * walk contributes about 1 to. Summed globally, that made her learn her own
+     * legs an order of magnitude slower whenever she smiled: measured, the bone
+     * channels fell from a median 0.452 explained to -0.008, and training
+     * longer made it worse rather than better.
+     *
+     * For the body this is exactly the quantity it always had -- before her
+     * face was watched there were no face commands in this sum. */
+    let driveSqBody = 0, driveSqFace = 0;
+    for (const c of COMMANDS) {
+      const e = this._a2[c] * this._a2[c];
+      if (FACE_CMD.has(c)) driveSqFace += e; else driveSqBody += e;
+    }
 
     for (const o of OBSERVED) {
       const a = actual[o.key];
+      // The energy of the commands that can actually reach THIS channel.
+      const driveSq = FACE_OBS.has(o.key) ? driveSqFace : driveSqBody;
       let pred = 0;
       /* How much command influence is landing on THIS channel, regardless of
        * sign.
@@ -441,6 +510,7 @@ export class Efference {
        * nothing else, and an arm moving on its own is still unaccounted for. */
       let influence = 0;
       for (const c of COMMANDS) {
+        if (!couples(c, o.key)) continue;
         const w = this.W[c][o.key];
         pred += w * this._a2[c];
         // Absolute on BOTH: commands are signed now, and a negative trace with
@@ -470,6 +540,7 @@ export class Efference {
       if (driveSq > 1e-4) {
         const k = LEARN_RATE / (driveSq + 0.05);
         for (const c of COMMANDS) {
+          if (!couples(c, o.key)) continue;
           if (Math.abs(this._a2[c]) < 1e-4) continue;
           /* Leaky LMS: every weight decays a little on every update.
            *
@@ -689,6 +760,21 @@ export class Efference {
         const cl = proprio.comLocal;
         if (cl) {
           v = o.key === "comFwd" ? cl.fwd : o.key === "comLat" ? cl.lat : cl.up;
+        }
+      } else if (o.from === "face") {
+        /* Differentiated here rather than read as a rate, because the face
+         * keeps position and not velocity -- and because doing it in this one
+         * place means the observation and the prediction are separated by
+         * exactly the frame the comparator assumes. */
+        const fx = ctx.face;
+        if (fx) {
+          const cur = o.key === "faceMouth" ? (fx.smile || 0) - (fx.frown || 0)
+            : o.key === "faceBrow" ? (fx.browUp || 0) - (fx.browDown || 0)
+              : (fx.browInner || 0);
+          if (!this._prevFace) this._prevFace = {};
+          const was = this._prevFace[o.key];
+          v = was == null ? 0 : (cur - was) / d;
+          this._prevFace[o.key] = cur;
         }
       } else if (o.from === "root") {
         const yaw = typeof ctx.yaw === "number" ? ctx.yaw : null;

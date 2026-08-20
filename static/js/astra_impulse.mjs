@@ -254,6 +254,24 @@ export function stepImpulses(state, ns, dt) {
   const insistence = clamp01((dep - speaksAt) / Math.max(0.02, takeAt - speaksAt));
   const takeover = dep >= takeAt;
 
+  /* AN APPETITE ALREADY BEING ANSWERED HAS NOTHING TO INSIST ABOUT.
+   *
+   * `rest` is the only appetite nothing in a waking body can discharge, so
+   * once it took her over it re-fired every forty-five seconds and could
+   * never stop: she went down, S kept climbing through the sleep pose
+   * because only the resting flag discharges it, and she was taken down
+   * again. Ninety-nine times on the morning of 2026-08-20.
+   *
+   * Not fixed by making it back off -- a need taking you over should get
+   * LOUDER, and this file is right about that. Fixed by noticing that being
+   * taken down IS the answer. While the night is actually running she is
+   * doing the thing it demanded, and a body does not order you to sleep
+   * while you are asleep. When it ends, the pressure has genuinely fallen
+   * and there is nothing left to take over for. */
+  const _downAlready = !!(ns && ns.resting);
+  if (takeover && _downAlready && APPETITES[top].pressureFrom === "sleepPressure") {
+    return null;
+  }
   // A need past taking over does not wait its turn -- that is the whole point.
   if (takeover) {
     if (state.takeoverCool > 0) return null;

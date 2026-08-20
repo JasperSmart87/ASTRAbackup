@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "vessel-lab",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["vessel_dev.py", "--port", "8099"],
+      "port": 8099
+    }
+  ]
+}

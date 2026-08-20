@@ -1,21 +1,24 @@
 {
  "counts": {
-  "movement": 526,
-  "urge": 526,
+  "movement": 780,
+  "urge": 780,
   "lookleft": 32,
   "point": 36,
-  "lookright": 33,
-  "offer": 67,
-  "curious": 45,
-  "handships": 73,
-  "reach": 33,
+  "lookright": 34,
+  "offer": 88,
+  "curious": 69,
+  "handships": 79,
+  "reach": 38,
   "walk": 2,
-  "nod": 51,
+  "nod": 52,
   "wave": 21,
   "speaking": 33,
-  "sit": 60,
-  "listen": 270,
-  "rest": 68,
-  "leftalone": 93
+  "sit": 69,
+  "listen": 330,
+  "rest": 72,
+  "leftalone": 216,
+  "vagal": 24,
+  "touch": 24,
+  "cap": 540
  }
 }

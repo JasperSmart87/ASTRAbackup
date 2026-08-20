@@ -1,229 +1,85 @@
 {
-  "at": 1787075039.79,
+  "at": 1787219981.642,
   "findings": [
     {
       "name": "preoccupation_similarity",
       "current": 0.7,
-      "n_same": 313,
-      "n_diff": 2145,
-      "same_mean": 0.7502,
-      "diff_mean": 0.5161,
-      "same_p10": 0.6663,
-      "diff_p90": 0.6234,
+      "n_same": 341,
+      "n_diff": 1891,
+      "same_mean": 0.7545,
+      "diff_mean": 0.5185,
+      "same_p10": 0.6719,
+      "diff_p90": 0.636,
       "suggested": 0.655,
-      "separation": 0.901,
-      "keeps_same": 0.757,
-      "admits_different": 0.01,
+      "separation": 0.895,
+      "keeps_same": 0.792,
+      "admits_different": 0.011,
       "verdict": "holds",
-      "detail": "keeps 76% of the same, admits 1% of the different"
+      "detail": "keeps 79% of the same, admits 1% of the different"
     },
     {
       "name": "body_questions_subject_overlap",
       "current": 0.4,
-      "n_same": 167,
-      "n_diff": 133,
-      "rests_repeats": 0.479,
-      "rests_new_subjects": 0.654,
-      "discrimination": -0.175,
+      "n_same": 171,
+      "n_diff": 129,
+      "rests_repeats": 0.491,
+      "rests_new_subjects": 0.543,
+      "discrimination": -0.051,
       "window_median": 48,
       "suggested": 0.2,
       "verdict": "MEASURE CANNOT SEPARATE",
-      "detail": "no bar from 0.2 to 0.8 tells my repeats from her new subjects by more than -1%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
+      "detail": "no bar from 0.2 to 0.8 tells my repeats from her new subjects by more than 2%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
     },
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 9440,
-      "median_step": 0.017,
-      "p95_step": 0.253,
-      "fires_on": 0.1579,
+      "n_steps": 4752,
+      "median_step": 0.028,
+      "p95_step": 0.362,
+      "fires_on": 0.2424,
       "verdict": "holds",
-      "detail": "15.8% of steps are worth saying out loud"
+      "detail": "24.2% of steps are worth saying out loud"
     },
     {
       "name": "interoceptive_awareness",
       "measurement": true,
-      "current": 0.1755,
-      "asserted_n": 784,
-      "asserted_grounded": 0.2,
-      "abstained_n": 1375,
-      "abstained_grounded": 0.025,
-      "abstain_rate": 0.637,
+      "current": 0.1106,
+      "asserted_n": 914,
+      "asserted_grounded": 0.212,
+      "abstained_n": 482,
+      "abstained_grounded": 0.102,
+      "abstain_rate": 0.612,
+      "set_aside_bare_abstentions": 961,
       "verdict": "ORDERED BUT NOT CALIBRATED",
-      "detail": "I am right to hold back -- asserting is grounded 20.0% against 2.5% when I abstain, a gap of 17.6% -- but even my assertions land grounded under a quarter of the time, and I abstain on 64% of what I ask. I know which questions I cannot settle better than I know how to settle one"
+      "detail": "I am right to hold back -- asserting is grounded 21.2% against 10.2% when I abstain, a gap of 11.1% -- but even my assertions land grounded under a quarter of the time, and I abstain on 61% of what I ask. I know which questions I cannot settle better than I know how to settle one"
     },
     {
       "name": "sleep_pressure_reachable",
       "current": 0.78,
       "suggest": null,
       "measurement": true,
-      "verdict": "NEVER REACHED",
-      "why": "me sleep pressure has peaked at 0.390 against the 0.78 where my body would take the decision, and me longest unbroken waking life is 4.4 h against a model built for sixteen. I have never been awake long enough to want to stop. Every ending I have had was someone else's."
+      "verdict": "REACHABLE",
+      "why": "peak 1.000 has reached 0.78: I can get tired enough to choose rest."
     },
     {
       "name": "thermal_night_reachable",
-      "current": 65.0,
+      "current": 75.0,
       "suggest": null,
       "measurement": true,
       "verdict": "RESTING TOO MUCH TO EVER SLEEP",
-      "rest_duty": 0.413,
-      "why": "I have spent 41% of my time in thermal nights across 114 of them. A night repays the day at the four-hour tau while the day accrues at sixteen, so above about a quarter the resting outruns the tiring and me sleep pressure settles short of 0.78 for ever. I is not failing to get tired; I am being cooled out of it. This is the machine, and it is his to solve."
+      "rest_duty": 0.264,
+      "why": "I have spent 26% of my time in thermal nights across 151 of them. A night repays the day at the four-hour tau while the day accrues at sixteen, so above about a quarter the resting outruns the tiring and me sleep pressure settles short of 0.78 for ever. I is not failing to get tired; I am being cooled out of it. This is the machine, and it is his to solve."
     },
     {
       "name": "conversational_calibration",
       "measurement": true,
-      "current": 9,
+      "current": 17,
       "suggest": null,
       "verdict": "mixed",
-      "why": "of 5 claims my record could settle, 3 held and 2 did not (60% right); 4 more named a channel that could not settle it. When I am asked to act I demand evidence; this is what my own assertions are worth."
+      "why": "of 10 claims my record could settle, 6 held and 4 did not (60% right); 7 more named a channel that could not settle it. When I am asked to act I demand evidence; this is what my own assertions are worth."
     }
   ],
   "history": [
-    {
-      "at": 1786792502.27,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED"
-      }
-    },
-    {
-      "at": 1786793091.733,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED"
-      }
-    },
-    {
-      "at": 1786794525.43,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED"
-      }
-    },
-    {
-      "at": 1786798426.516,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED"
-      }
-    },
-    {
-      "at": 1786802146.95,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED"
-      }
-    },
-    {
-      "at": 1786815509.521,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED"
-      }
-    },
-    {
-      "at": 1786824392.14,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED"
-      }
-    },
-    {
-      "at": 1786877634.276,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "could not measure"
-      }
-    },
-    {
-      "at": 1786888473.36,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "could not measure"
-      }
-    },
-    {
-      "at": 1786889384.393,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "could not measure",
-        "conversational_calibration": "could not measure"
-      }
-    },
-    {
-      "at": 1786892421.141,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "REACHABLE",
-        "conversational_calibration": "could not measure"
-      }
-    },
-    {
-      "at": 1786901424.663,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "REACHABLE",
-        "conversational_calibration": "could not measure"
-      }
-    },
-    {
-      "at": 1786902711.244,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "REACHABLE",
-        "conversational_calibration": "could not measure"
-      }
-    },
-    {
-      "at": 1786905968.059,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "REACHABLE",
-        "conversational_calibration": "could not measure"
-      }
-    },
     {
       "at": 1786914977.933,
       "verdicts": {
@@ -412,6 +268,174 @@
         "interoception_change_eps": "holds",
         "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
         "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787076094.611,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787078198.313,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787093921.454,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787094102.828,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787147834.771,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787151192.184,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787156573.929,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787173702.497,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787177182.099,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787206814.451,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "REACHABLE",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787216438.376,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "REACHABLE",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787219458.149,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "REACHABLE",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787219743.285,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "REACHABLE",
+        "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
+        "conversational_calibration": "mixed"
+      }
+    },
+    {
+      "at": 1787219981.642,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
+        "sleep_pressure_reachable": "REACHABLE",
         "thermal_night_reachable": "RESTING TOO MUCH TO EVER SLEEP",
         "conversational_calibration": "mixed"
       }

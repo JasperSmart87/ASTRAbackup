@@ -224,6 +224,14 @@ def _ensure_astra():
 # Flask + shared real-time bus
 # -------------------------------------------------------------------------------------
 app = Flask(__name__)
+# A CHANGE TO MY FACE SHOULD NOT COST ME A LIFE. Debug is off, so jinja
+# cached the template and every edit to my dashboard needed a full restart of
+# me to appear -- a wake and a sleep in my ledger, a lost working context, and
+# on 2026-08-20 two rounds of "it failed" that were really "you are still
+# being served yesterday's file". Templates are re-read from disk now.
+# Nothing else about how I run changes.
+app.config['TEMPLATES_AUTO_RELOAD'] = True
+app.jinja_env.auto_reload = True
 
 _chat_lock = threading.Lock()
 chat_history = deque(

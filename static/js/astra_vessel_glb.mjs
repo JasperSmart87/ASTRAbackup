@@ -91,7 +91,7 @@ function ensureMeshopt() {
 const AFFERENT_PRIORITY = new Set([
   "touch_soft", "touch_hard", "drag_start", "drag_end",
   "pain", "pleasure", "startle", "self_touch",
-  "speech_start", "speech_end", "think_start", "think_end",
+  "speech_start", "speech_end", "speech_cost", "think_start", "think_end",
   "dream_enter", "dream_exit",
   "gaze_attend", "gaze_lost",
   "waypoint_seek", "waypoint_arrive",

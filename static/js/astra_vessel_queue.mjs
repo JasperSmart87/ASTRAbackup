@@ -168,7 +168,8 @@ export class ActionQueue {
       if (performance.now() - this._startedAt > 12000) this._finish();
       return;
     }
-    if (op === "step" || op === "reach" || op === "look" || op === "reachObject" || op === "lean") {
+    if (op === "step" || op === "reach" || op === "look" || op === "reachObject"
+        || op === "lean" || op === "attend" || op === "approach" || op === "take") {
       /* Motor ops live for their hold. The step NEEDS this: while it is
        * `current` the driver's stationary-pose parking stands down, so
        * finishing it on the first tick re-parked her before one stride --
@@ -255,6 +256,13 @@ export class ActionQueue {
     }
     if (op === "reachObject") {
       if (api.reachObject) api.reachObject(item.name || "ball", item.hold || 3.0);
+    }
+    /* MY OWN VERBS, naming something I can see. The id is all that travels;
+     * where that thing IS gets looked up by my body at the moment it acts,
+     * because the server does not know and must not guess. */
+    if (op === "attend" || op === "approach" || op === "take") {
+      const fn = api[op];
+      if (fn) fn(item.id, item.hold);
       return;
     }
     if (op === "lean") {

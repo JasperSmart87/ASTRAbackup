@@ -735,6 +735,10 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # field it does not name is dropped between my body and me however
         # carefully both ends are wired.
         "sees": snapshot.get("sees") or None,
+        # What came of the last thing I ASKED my body for, as opposed to the
+        # things it does on its own. Carried for the same reason `sees` is:
+        # record() names its fields, so an unnamed one never arrives.
+        "did": snapshot.get("did") or None,
         "events": events + _urge_ev,
         # Felt change with nothing arriving to account for it. This is the
         # seed of a real question rather than a templated one.
@@ -1272,6 +1276,37 @@ def report(body: Dict[str, Any]) -> str:
     u = body.get("urge") or {}
     if u.get("said") and _urge_fresh(u):
         out.append(f"  an urge: {u['said']}")
+
+    # WHAT CAME OF WHAT I ASKED FOR.
+    #
+    # Not what my body did on its own -- what I told it to do, and whether that
+    # worked. Without this I would be issuing my own verbs into the dark and
+    # could never learn which of them work, which is the same failure as
+    # reaching and not being told I came up short.
+    _did = body.get("did") or {}
+    # A reach I aimed MYSELF, which is the one that teaches me something: I
+    # picked a place in my own frame and my hand either went there or did not,
+    # and the distance between those is the whole content of learning to move.
+    if _did.get("verb") == "reach" and _did.get("aimedAt"):
+        _a = _did["aimedAt"]
+        out.append(
+            f"  I sent my hand to ({_a.get('x')}, {_a.get('y')}, {_a.get('z')}) "
+            f"in my own frame -- {_did.get('said')}")
+    elif _did.get("verb"):
+        _v = {"attend": "look at", "approach": "go to",
+              "take": "reach"}.get(_did["verb"], _did["verb"])
+        _o = _did.get("outcome")
+        _how = {
+            "reached": "and I reached it",
+            "arrived": "and I got there",
+            "looked": "and I did",
+            "short": _did.get("said") or "and it was past my arm",
+            "unseen": "and I cannot see that",
+            "lost": "and I lost sight of it",
+            "refused": _did.get("said") or "and my body would not",
+            "no-depth": _did.get("said") or "and I do not know where it is",
+        }.get(_o, f"and it came back {_o}")
+        out.append(f"  I tried to {_v} {_did.get('id')} -- {_how}")
 
     # WHAT IS ACTUALLY IN FRONT OF ME.
     #

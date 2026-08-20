@@ -19,6 +19,8 @@ import { Locomotion } from "/static/js/astra_locomotion.mjs";
 import { AstraFace } from "/static/js/astra_face.mjs";
 import { VrmDriver, registerVrm, POSES } from "/static/js/astra_vrm_driver.mjs";
 import { ActionQueue } from "/static/js/astra_vessel_queue.mjs";
+import { createSight } from "/static/js/astra_sight.mjs";
+import { createSalience } from "/static/js/astra_salience.mjs";
 import { stepL2 } from "/static/js/astra_anim_l2.mjs";
 import {
   zoneFromPoint,
@@ -306,6 +308,7 @@ function buildRoom(scene) {
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
+  floor.userData.occluder = true;
   scene.add(floor);
   const grid = new THREE.GridHelper(ROOM, 20, 0x2a3344, 0x1a2030);
   grid.position.y = 0.01;
@@ -337,6 +340,9 @@ function buildRoom(scene) {
       new THREE.CylinderGeometry(0.09, 0.11, 1.06, 20),
       new THREE.MeshStandardMaterial({ color: 0x2c3648, roughness: 0.85 }));
     plinth.position.set(1.15, 0.53, 0.75);
+    // Solid, and short enough to hide the ball from a low angle -- so it is
+    // one of the few things that can actually occlude her view.
+    plinth.userData.occluder = true;
     scene.add(plinth);
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(0.085, 24, 18),
@@ -1716,6 +1722,84 @@ async function mountVessel(canvas, hud) {
   let _wasDown = false;
   let _wanderBeforeNight = true;
 
+  /* WHAT SHE CAN SEE, and which of it is worth looking at.
+   *
+   * Two layers on purpose. Sight is pure geometry and knows nothing about
+   * what anything is; salience decides where the eyes go on that geometry
+   * alone, because identity has not arrived and will not until after she has
+   * already looked. That order is not a limitation -- the superior colliculus
+   * beats the ventral stream every time, and anything here that waited for
+   * identity would be the dead-eyed stare one layer up.
+   *
+   * Radii are the real mesh geometry. Angular size is the entire reason a
+   * small thing near and a large thing far are the same to an eye, and a
+   * faked radius would fake precisely that. */
+  let _sight = null, _salience = null;
+  const _opticalFrame = {};
+  let _lookedAt = false, _mutualDot = 0;
+  const _camFwd = new THREE.Vector3();
+  const _toHer = new THREE.Vector3();
+
+  /* THE SOLID THINGS, collected once. Explicitly NOT the scene graph: the
+   * largest object in it is her own skinned body, and raycasting that for
+   * every candidate measured three seconds per frame. Her body therefore does
+   * not occlude her own view -- her arm can pass in front of her eyes and she
+   * will not notice. Named rather than hidden; the alternative is a skinned
+   * raycast ninety times a second on a machine that has already been too hot
+   * to work on once this week. */
+  let _occluders = null;
+  function _occluderList() {
+    if (_occluders && _occluders.length) return _occluders;
+    const out = [];
+    scene.traverse((o) => {
+      if (o && o.isMesh && o.userData && o.userData.occluder) out.push(o);
+    });
+    for (const c of (scene.userData.crystals || [])) out.push(c);
+    if (worldBall && worldBall.mesh) out.push(worldBall.mesh);
+    _occluders = out;
+    return out;
+  }
+
+  function _subjects() {
+    const out = [];
+    if (worldBall && worldBall.mesh) {
+      out.push({ id: "ball", object3d: worldBall.mesh, radius: 0.085 });
+    }
+    const crystals = scene.userData.crystals || [];
+    for (let i = 0; i < crystals.length; i++) {
+      out.push({ id: "crystal" + i, object3d: crystals[i], radius: 0.11 });
+    }
+    /* Whoever is watching. `social` is a shape, not a name: a thing that can
+     * look back is a category an eye resolves at a glance, and it is the only
+     * thing about identity this fast path is allowed to carry. */
+    if (camera) {
+      out.push({ id: "viewer", object3d: camera, radius: 0.14, social: true });
+    }
+    return out;
+  }
+
+  /* AM I BEING LOOKED AT. A dot product, and it closes an appetite that has
+   * had no input its whole life: `attention`, "to be looked at". A camera and
+   * a headset are the same arithmetic, so this works now and keeps working
+   * in VR. */
+  function _updateMutualGaze() {
+    try {
+      if (!camera || !vrmDriver) { _lookedAt = false; _mutualDot = 0; return; }
+      const head = vrmDriver.bones && (vrmDriver.bones.head || vrmDriver.bones.neck);
+      if (!head) { _lookedAt = false; _mutualDot = 0; return; }
+      head.getWorldPosition(_toHer);
+      _toHer.sub(camera.position);
+      const dist = _toHer.length();
+      if (dist < 1e-4) { _lookedAt = false; return; }
+      _toHer.multiplyScalar(1 / dist);
+      camera.getWorldDirection(_camFwd);
+      _mutualDot = _camFwd.dot(_toHer);
+      // ~18 degrees of half-angle: about where a person stops reading as
+      // looking AT you and starts reading as looking past you.
+      _lookedAt = _mutualDot > 0.95;
+    } catch (_e) { _lookedAt = false; _mutualDot = 0; }
+  }
+
   function step(dt, t) {
     // The outline materials exist by now even though they did not at load.
     if (!_outlinesTamed && vrmDriver && vrmDriver.vrm) {
@@ -1885,6 +1969,47 @@ async function mountVessel(canvas, hud) {
       strideLength: strideM,
     });
     const F = loco.frame();
+
+    /* SEE, THEN CHOOSE, THEN MOVE -- and in that order, before the driver
+     * updates, so the choice is on the desk when she next decides where to
+     * look. Built on LAST frame's optical axis, which is not a compromise: a
+     * percept is always a frame old, that IS the conduction delay, and
+     * pretending otherwise would be the one dishonest way to wire this. */
+    if (vrmDriver && vrmDriver.face) {
+      try {
+        if (!_sight) {
+          _sight = createSight({
+            THREE,
+            occluders: _occluderList,
+            frameOf: () => vrmDriver.face.opticalFrame(_opticalFrame),
+            subjects: _subjects,
+            selfRoot: vrmDriver.vrm ? vrmDriver.vrm.scene : null,
+          });
+          _salience = createSalience();
+        }
+        _updateMutualGaze();
+        _sight.look(dt);
+        // How much she wants to be left alone -- the one appetite that could
+        // never be acted on. Looking away is what a body does with it.
+        let _quiet = 0;
+        try {
+          for (const w of (wanting(_impulses) || [])) {
+            if (w.appetite === "quiet") { _quiet = w.pressure || 0; break; }
+          }
+        } catch (_qe) { _quiet = 0; }
+        const choice = _salience.choose(dt, _sight.candidates, {
+          quiet: _quiet,
+          arousal: moodState.arousal,
+          curiosity: moodState.curiosity,
+          lookedAt: _lookedAt,
+        });
+        if (choice) {
+          const c = _sight.candidates.find((x) => x.id === choice.id);
+          if (c) choice.social = c.social;
+          vrmDriver.face.setGazeChoice(choice);
+        }
+      } catch (_se) { /* a percept that fails must never stop her body */ }
+    }
 
     // --- VRM path: the driver owns body, springs and face --------------
     if (vrmDriver) {
@@ -2691,6 +2816,25 @@ async function mountVessel(canvas, hud) {
       wanting: wanting(_impulses),
       urge: _lastUrge ? { ..._lastUrge, said: describeUrge(_lastUrge) } : null,
     }),
+    /** What is in front of my eyes, and which of it my gaze is on.
+     *
+     * Geometry only -- no names, no types, no world coordinates. `on` is an
+     * opaque id: enough to know it is the same thing as last time, which is
+     * what pursuit needs, and not enough to know what it is. That arrives
+     * later or not at all. */
+    sees: () => {
+      if (!_sight) return { ready: false };
+      const g = vrmDriver && vrmDriver.face ? vrmDriver.face : null;
+      return {
+        ready: true,
+        ...(_sight.snapshot()),
+        attention: _salience ? _salience.snapshot() : null,
+        on: g ? g.gazeOn : null,
+        because: g ? g.gazeBecause : "",
+        lookedAt: _lookedAt,
+        mutual: +_mutualDot.toFixed(3),
+      };
+    },
     /** What she has learned predicts what, and what she is braced for now. */
     expects: () => ({
       learned: expectations(_anticip),

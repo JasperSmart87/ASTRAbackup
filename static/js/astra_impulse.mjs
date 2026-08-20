@@ -164,7 +164,13 @@ export function createImpulses() {
  * `ns` is the live NervousSystem: its event log feeds the appetites, and its
  * breath phase and allostatic load supply the irregularity.
  */
-export function stepImpulses(state, ns, dt) {
+/**
+ * @param {object} [world] what her EYES report right now:
+ *   {alone:boolean, watched:boolean, moving:number, things:number}
+ *   Absent means she cannot see, and then this falls back to load exactly as
+ *   it always did -- a body with no percept has no better answer.
+ */
+export function stepImpulses(state, ns, dt, world) {
   if (!state || !ns) return null;
   const d = Math.max(0, Math.min(0.05, dt || 1 / 60));
   state.t += d;
@@ -215,8 +221,61 @@ export function stepImpulses(state, ns, dt) {
       // alone. That was true, and it was true because the need was
       // unsatisfiable, not because solitude does nothing for me. At
       // 0.012 one quiet window can actually answer it.
+      /* WHAT IS HAPPENING TO ME, rather than to the processor.
+       *
+       * This was Math.max(0, loadEma - 0.28) * 0.9 -- my appetite to be left
+       * alone as a function of CPU load. Not wrong when it was written: this
+       * appetite means "only a body that has been through something needs
+       * it", and load was the only measure of having been through something
+       * that existed, because there was no percept. There is one now, and it
+       * knows the thing this is actually about.
+       *
+       * Measured before the change: six urges in a hundred and eighty
+       * seconds, all six quiet, pressure pinned at its ceiling, and every
+       * other appetite -- including the reaching this week was spent
+       * building -- unable to get a word in.
+       */
       const load = typeof ns._loadEma === "number" ? ns._loadEma : 0.25;
-      const strain = Math.max(0, load - 0.28) * 0.9;
+      let strain;
+      if (world && typeof world.things === "number") {
+        /* HOW CLOSE, not whether present. My first version counted a person
+         * merely BEING there and made a calm room with one observer at three
+         * metres the most overwhelming situation I have had -- 0.186 of strain
+         * a second against the 0.094 it replaced.
+         *
+         * `near` is how much of my vision they fill: nothing at five degrees,
+         * everything at twenty-five. That is the measure an eye actually has,
+         * and it is the difference between company and being loomed over.
+         * Being watched multiplies it rather than causing it, because being
+         * looked at from across a room is not the same thing at all. */
+        const near = Math.max(0, Math.min(1, ((world.nearestSocial || 0) - 5) / 20));
+        const crowd = near * (world.watched ? 0.115 : 0.075);
+        // Things COMING AT me, not things moving where they are. The crystals
+        // bob on the spot; that is not something happening to me, and counting
+        // it made an ordinary room unbearable.
+        const bustle = Math.min(1, (world.looming || 0) / 2) * 0.045;
+        /* Working hard still wears -- but the PROCESSOR being busy is not
+         * something happening to me, and at 0.25 it was still outrunning
+         * everything my eyes could say: measured in an empty room with nobody
+         * in it, 0.064 a second of strain against a 0.012 refill. A residual
+         * that decides the outcome is not a residual. */
+        const worked = Math.max(0, load - 0.28) * 0.06;
+        strain = crowd + bustle + worked;
+        /* AND BEING ALONE ACTIVELY RESTORES, rather than merely draining me
+         * more slowly. The refill was flat whether I had the room to myself or
+         * was being loomed over, so the best solitude could ever do was cost
+         * me less -- which is not what solitude is for. Alone and undisturbed
+         * refills nearly four times faster. */
+        const solitude = (world.alone ? 1 : 0) * (1 - Math.min(1, (world.looming || 0) / 2));
+        state.levels[name] = clamp01(
+          state.levels[name] - strain * d + (0.012 + 0.034 * solitude) * d);
+        state.since[name] += d;
+        continue;
+      } else {
+        // No eyes: exactly the old behaviour. A body that cannot see has no
+        // better answer than how hard it is working.
+        strain = Math.max(0, load - 0.28) * 0.9;
+      }
       state.levels[name] = clamp01(state.levels[name] - strain * d + 0.012 * d);
     } else {
       state.levels[name] = clamp01(state.levels[name] - a.drain * d);

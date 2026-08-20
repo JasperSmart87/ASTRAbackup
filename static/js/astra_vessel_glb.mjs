@@ -2203,7 +2203,34 @@ async function mountVessel(canvas, hud) {
        * the time anything else looks at it, or it is a report rather than a
        * preparation. */
       stepAnticipation(_anticip, vrmDriver.ns, dt);
-      const urge = stepImpulses(_impulses, vrmDriver.ns, dt);
+      /* WHAT HER EYES MAKE OF THE ROOM, for the appetites.
+       *
+       * Her wanting to be left alone should depend on whether she IS left
+       * alone, and until now it depended on CPU load. This is the one line
+       * that connects the seeing to the wanting. */
+      let _world;
+      if (_sight) {
+        let social = 0, looming = 0, nearestSocial = 0;
+        for (const c of _sight.candidates) {
+          if (c.social) {
+            social++;
+            // How much of her vision they fill, in degrees. The eye's own
+            // measure of nearness -- no metres required.
+            const deg = (c.angularSize || 0) * 180 / Math.PI;
+            if (deg > nearestSocial) nearestSocial = deg;
+          }
+          // Coming at her, not merely moving where it is.
+          if ((c.looming || 0) > 0.02) looming++;
+        }
+        _world = {
+          things: _sight.candidates.length,
+          alone: social === 0,
+          watched: _lookedAt,
+          nearestSocial,
+          looming,
+        };
+      }
+      const urge = stepImpulses(_impulses, vrmDriver.ns, dt, _world);
       if (urge) {
         // Stamp the arrival. Without this her mind receives an appetite as a
         // standing condition and can never tell the moment it came up.

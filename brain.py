@@ -408,6 +408,18 @@ class Brain:
         if _move_tags:
             reply = re.sub(r"\[\[\s*MOVE\s*:.*?\]\]", "", reply, flags=re.IGNORECASE).strip()
 
+        # THE LINE HE READS. Built from the results objects themselves, so
+        # it reports what the disk did and not what the router intended. Set
+        # before _record_turn so the reply stored in my history is my words
+        # alone -- the footer is evidence about a turn, not part of what I
+        # said, and it must never come back to me later as something I wrote.
+        try:
+            self._recall_footer = self._build_recall_footer(
+                getattr(self, "_recall_results", []))
+        except Exception as _fe:  # noqa: BLE001
+            log.debug(f"[RECALL] footer skipped: {_fe}")
+            self._recall_footer = ""
+
         self._record_turn(user_text, reply)
         self._spawn_growth(user_text, reply, memory_status)
         return reply, memory_status
@@ -592,6 +604,29 @@ class Brain:
         except Exception as _e:  # noqa: BLE001
             log.error(f"[RECALL] backstop lookup failed: {_e}")
             return ""
+
+    @staticmethod
+    def _build_recall_footer(results) -> str:
+        """One flat line for the person I am talking to. Not my voice.
+
+        A miss and an unreadable book are reported as loudly as a hit -- the
+        whole point is that he can tell a checked sentence from a confident
+        one without going and reading a log, which is what he had to do on
+        2026-08-19 to catch me.
+        """
+        if not results:
+            return "[LOOKED] nothing. No book was opened for this reply."
+        bits = []
+        for r in results:
+            outcome = getattr(r, "outcome", "?")
+            spec = getattr(r, "spec", "?")
+            if outcome == "HIT":
+                bits.append(f"{spec} -> {r.rows} matched of {r.scanned} read")
+            elif outcome == "MISS":
+                bits.append(f"{spec} -> NOTHING MATCHED, of {r.scanned} read")
+            else:
+                bits.append(f"{spec} -> COULD NOT READ THAT BOOK")
+        return "[LOOKED] " + "; ".join(bits)
 
     def _build_recall_block(self, results=None) -> str:
         """What I aimed at my own books this turn, or that I aimed nothing.

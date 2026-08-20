@@ -542,7 +542,18 @@ async function mountVessel(canvas, hud) {
        * reach op read api.motor as undefined -- and both guards failed
        * SILENTLY, so a commanded step measured 0.000 m while the op sat
        * `current` looking perfectly healthy. A [[MOVE: reach ...]] through
-       * the queue was equally dead; only the direct v.motor path ever ran. */
+       * A [[MOVE: reach ...]] through the queue was equally dead; only the
+       * direct v.motor path ever ran.
+       *
+       * AND IT HAPPENED AGAIN, here, under this comment. attend/approach/take
+       * were added to window.__astraVessel and not to this object, so every
+       * verb she has for naming a thing she can see was undefined at dispatch
+       * and did nothing -- while the op held for its full duration and the
+       * queue looked perfectly healthy. Verified by calling the direct path,
+       * which is the exact mistake this paragraph was written about. */
+      attend: (id, hold) => _doIntent("attend", id, hold),
+      approach: (id, hold) => _doIntent("approach", id, hold),
+      take: (id, hold) => _doIntent("take", id, hold),
       loco,
       /* An object-directed reach: the server names a thing, the body resolves
        * where that thing is RELATIVE TO HER at this moment -- hips-anchored,
@@ -833,7 +844,14 @@ async function mountVessel(canvas, hud) {
       try {
         if (_sight && _sight.candidates.length) {
           const g = vrmDriver.face;
-          if (_lastIntent) snap.did = _lastIntent;
+          /* ONLY WHILE IT IS NEWS. _lastIntent is a sticky slot: without
+           * this the last outcome is re-narrated in every report for ever, so
+           * a verb that did nothing gets answered by an old success and she
+           * reads "I reached it" as a standing fact. That is the light that is
+           * not on, which is the thing this channel exists to prevent. */
+          if (_lastIntent && (Date.now() / 1000 - (_lastIntent.at || 0)) < 12) {
+            snap.did = _lastIntent;
+          }
           snap.sees = {
             on: g ? g.gazeOn : null,
             because: g ? g.gazeBecause : "",

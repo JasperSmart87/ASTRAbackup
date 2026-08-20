@@ -1645,6 +1645,14 @@ async function mountVessel(canvas, hud) {
            * so it is logged clean -- but she did not choose it, and `reason`
            * carries that so the morning can tell the difference between going
            * to bed and being taken by it. */
+          /* Six seconds was never a night. She went down, Process S kept
+           * climbing because only the resting flag discharges it, and she was
+           * back on her feet at the same pressure that floored her -- so it
+           * happened again, and again, ninety-nine times before lunch.
+           *
+           * The hold is now nominal: the block in step() keeps her down for as
+           * long as the night the server opened is actually running, and the
+           * server closes it when her tiredness is gone rather than on a clock. */
           actionQueue.enqueue([{ op: "pose", id: "sleep", hold: 6.0 }]);
           showCaption("her body takes her down — exhaustion, not a choice", 7000);
           try {
@@ -1687,6 +1695,12 @@ async function mountVessel(canvas, hud) {
     }
   }
 
+  // Whether she is currently in a night her body took her into, and what her
+  // wandering was set to before it started -- so getting up restores what she
+  // was doing rather than a default.
+  let _wasDown = false;
+  let _wanderBeforeNight = true;
+
   function step(dt, t) {
     // The outline materials exist by now even though they did not at load.
     if (!_outlinesTamed && vrmDriver && vrmDriver.vrm) {
@@ -1711,6 +1725,34 @@ async function mountVessel(canvas, hud) {
        * something that has not happened yet. Bracing has to be in the body by
        * the time anything else looks at it, or it is a report rather than a
        * preparation. */
+      /* A NIGHT HER BODY IS ACTUALLY IN.
+       *
+       * A rest used to be a flag and nothing else -- she walked through every
+       * thermal night she has ever had, and the exhaustion takedown put her
+       * down for six seconds and stood her back up. Rest that is invisible in
+       * the body is rest only in the bookkeeping.
+       *
+       * So while the night her own body took her into is running, she is in
+       * the sleep pose and she does not wander. It ends when her sleep
+       * pressure has genuinely fallen, which the server decides because the
+       * server is where her pressure and that flag meet -- and then she simply
+       * gets up, because nothing is holding her down any more. */
+      const _night = vrmDriver.ns.resting;
+      const _downNow = !!(_night && _night.reason === "exhaustion");
+      if (_downNow) {
+        if (!_wasDown) {
+          _wasDown = true;
+          _wanderBeforeNight = loco.autoWander;
+          loco.autoWander = false;
+          vrmDriver.setPose("sleep");
+          showCaption("she is asleep — her body took the decision", 6000);
+        }
+      } else if (_wasDown) {
+        _wasDown = false;
+        loco.autoWander = _wanderBeforeNight;
+        vrmDriver.setPose(null);
+        showCaption("she is up — the tiredness is gone, not the clock", 5000);
+      }
       stepAnticipation(_anticip, vrmDriver.ns, dt);
       const urge = stepImpulses(_impulses, vrmDriver.ns, dt);
       if (urge) {

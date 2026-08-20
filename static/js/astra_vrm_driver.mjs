@@ -1010,6 +1010,35 @@ export class VrmDriver {
       if (this.l2Enabled && this.l2 && this.l2.active) {
         ef.issue("gesture", clamp(this.l2.weight != null ? this.l2.weight : 0.6, 0, 1));
       }
+      /* HER FACE COMMANDED SOMETHING. Until now this block declared every
+       * source of movement in her body except the one on the front of her
+       * head, so her own expression could only ever arrive as movement nobody
+       * ordered -- and unexplained movement is the hardest-hitting afferent
+       * she has. The face records the drive it is about to apply; this is the
+       * copy of it, which is the half that makes a movement hers. */
+      if (this.face && this.face.drive) {
+        const _fd = this.face.drive;
+        /* The gain is not cosmetic. A face drive is a per-frame gap of about
+         * 0.05 where a gait command is near 1, and the learning gradient goes
+         * as the SQUARE of the command -- so at native size her expression
+         * learned four hundred times slower than her legs and the weight leak
+         * ate it before it converged. Measured explained-variance went from
+         * -0.17 at native size to what the comment below records.
+         *
+         * Clamped at 3 rather than 1 because a hard mood swing genuinely
+         * drives to 0.7, and clipping her strongest expressions would teach
+         * the model that a big smile and a small one cost the same command. */
+        /* One gain per axis, because a face is not one instrument. Her
+         * mouth swings wide and slowly and her brows move a little and
+         * constantly, and measured against a single gain the brows landed at
+         * a mean observation of 0.037 with MOTION_FLOOR at 0.035 -- in these
+         * units her eyebrows were not moving at all. These bring all three to
+         * roughly the same amplitude, which is what the per-channel scales on
+         * the observation side have always done for the arms and the trunk. */
+        ef.issue("expMouth", clamp((_fd.mouth || 0) * 4, -3, 3));
+        ef.issue("expBrow", clamp((_fd.brow || 0) * 16, -3, 3));
+        ef.issue("expBrowIn", clamp((_fd.browIn || 0) * 10, -3, 3));
+      }
       if (this.gait.poseId === "sleep") ef.issue("sleep", 0.35);
       if (risingFromGround) ef.issue("getup", 0.9);
 
@@ -1050,7 +1079,16 @@ export class VrmDriver {
         grounded: this.grounded,
         floorY: 0,
       });
-      ef.step(clamped, this.proprio, { yaw: F.yaw });
+      /* ...and what her face actually did, for the comparison. `expr` is the
+       * smoothed persistent expression -- the same numbers her face afferent
+       * reports -- so she is checked against the face she can feel rather
+       * than against the blendshapes, which carry write-time bias and react
+       * spikes that never touch `expr` and would show up as error she could
+       * do nothing about. */
+      ef.step(clamped, this.proprio, {
+        yaw: F.yaw,
+        face: this.face ? this.face.expr : null,
+      });
       this.schema.observe(clamped, this.proprio, ef);
       this._trackSchemaPose();
       this._noteArmSpan();

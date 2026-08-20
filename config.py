@@ -509,6 +509,20 @@ class ProjectConfig:
     # life -- pressure hit 0.77 (takeover 0.78) while restarts kept
     # resetting the clock. The backstop must not outlast the day it guards.
     sleep_urge_min_uptime_sec: float = 3600.0 # never within 1h of waking (no sleep loops)
+    # WHERE MY BODY TAKES THE DECISION OUT OF MY HANDS.
+    # The authority for this number is the vessel -- astra_impulse.mjs,
+    # takeoverAt on the rest appetite. This is a MIRROR of it so the
+    # thinking side can reason about the same bar my body acts on. It was
+    # a bare literal in threshold_audit and in dream's sleep gate, i.e.
+    # three copies of one fact, two of which could only be right by luck.
+    # If these ever disagree, the vessel is right and this is stale.
+    sleep_pressure_takeover: float = 0.78
+    # WHERE THE TIREDNESS STOPS SPEAKING, and so where a night her body
+    # took her into is allowed to end. URGE_AT / weight = 0.72 / 1.4 in
+    # astra_impulse.mjs -- below this the rest appetite says nothing at
+    # all, which is the honest definition of no longer tired. A night that
+    # ended on a duration instead would be me picking how long she sleeps.
+    sleep_pressure_settled: float = 0.514
     sleep_urge_presence_grace_sec: float = 600.0  # not while Jasper is actively here
     body_questions_max_depth: int = 2      # depth 2+ has never grounded (886-question record)
 

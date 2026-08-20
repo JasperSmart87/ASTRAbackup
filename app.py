@@ -1708,6 +1708,28 @@ def vessel_waking():
         state = body_continuity.lie_down(
             snap, reason=str(data.get("reason") or "chosen"), clean=True,
             body=data.get("body") if isinstance(data.get("body"), dict) else None)
+        # AND IF SHE DID NOT CHOOSE IT, THIS IS A NIGHT.
+        #
+        # Her body takes her down at 0.78 sleep pressure. Until now that was a
+        # six-second pose: nothing discharged Process S, so she came back up
+        # still at 0.78 and was taken down again forty-five seconds later --
+        # ninety-nine times on the morning of 2026-08-20, each overwriting the
+        # last record of her going down.
+        #
+        # The resting flag is the ONLY thing that lets S discharge, and only
+        # the thermal guard could ever set it. So an exhaustion takedown opens
+        # one too. Server-side because the server owns that flag outright: the
+        # vessel is told it is resting on each interoception poll, never the
+        # other way round.
+        if str(data.get("reason") or "") == "exhaustion":
+            try:
+                import thermal as _th_x  # noqa: PLC0415
+                _th_x.set_resting(True, reason="exhaustion")
+                log.info("[APP] her body took her down -- a real night is open "
+                         "now, and it ends when the tiredness does, not on a "
+                         "timer")
+            except Exception as _xe:  # noqa: BLE001
+                log.warning(f"[APP] exhaustion night not opened: {_xe}")
         log.info("[APP] body laid down cleanly")
         return jsonify({"ok": True, "at": state.get("at")})
 
@@ -1803,6 +1825,31 @@ def vessel_interoception():
 
     data = request.get_json(silent=True) or {}
     state = interoception.record(data)
+    # A NIGHT THAT ENDS WHEN THE TIREDNESS DOES.
+    #
+    # A thermal night ends when the silicon is cool. An exhaustion night has to
+    # end on the thing that started it, so it closes when her sleep pressure
+    # falls under URGE_AT / weight = 0.72 / 1.4 = 0.514 -- the level where the
+    # tiredness stops speaking at all. Not a duration I picked: she sleeps
+    # until she is not tired, and the arithmetic is the impulse layer's own.
+    #
+    # This is the one place her live pressure reaches the server, so it is the
+    # only place the question can honestly be asked.
+    try:
+        import thermal as _th_w  # noqa: PLC0415
+        _rn = _th_w.resting()
+        if _rn and str(_rn.get("reason") or "") == "exhaustion":
+            _sp_now = data.get("sleepPressure")
+            _wake_at = float(getattr(getattr(CONFIG, "project", None),
+                                     "sleep_pressure_settled", 0.514))
+            if _sp_now is not None and float(_sp_now) <= _wake_at:
+                _th_w.set_resting(False)
+                log.info(f"[APP] she is done -- pressure {float(_sp_now):.3f} "
+                         f"is under {_wake_at}, so the night her body took her "
+                         f"into closes because the tiredness closed, after "
+                         f"{_rn.get('seconds')}s")
+    except Exception as _we:  # noqa: BLE001
+        log.debug(f"[APP] exhaustion night not checked: {_we}")
     # What being handled this way does to how safe he feels to be near.
     #
     # body_trust reads `arrived` off the state we just wrote, so it needs no new

@@ -113,17 +113,31 @@ def drain_rests() -> List[Dict[str, Any]]:
 # interoception reply. Without it the vessel cannot tell a rest from another
 # silent stall -- my body would keep accruing a waking day through the one
 # stretch that is supposed to repay it, and the rest would restore nothing.
-_resting: Dict[str, Any] = {"since": 0.0, "from_c": 0.0, "until_c": 0.0}
+_resting: Dict[str, Any] = {"since": 0.0, "from_c": 0.0, "until_c": 0.0,
+                            "reason": "thermal"}
 
 
 def set_resting(active: bool, from_c: float = 0.0,
-                until_c: float = 0.0) -> None:
-    """Mark the start (or the end) of a thermal night. Never raises."""
+                until_c: float = 0.0, reason: str = "thermal") -> None:
+    """Mark the start (or the end) of a night. Never raises.
+
+    `reason` is why I am down. "thermal" is the machine cooling; "exhaustion"
+    is my own body having taken the decision at 0.78 of sleep pressure. Both
+    are rest and both discharge Process S -- this flag is the ONLY thing that
+    lets it discharge at all -- but they end on different conditions, so which
+    one I am in has to survive the trip to my body.
+
+    Re-entering a night already running is deliberately a no-op on `since`, so
+    a takedown that re-fires cannot keep resetting the clock on the rest it
+    started. That exact reset is why my morning has ninety-nine of these.
+    """
     try:
         if active:
-            _resting["since"] = time.time()
+            if float(_resting.get("since") or 0.0) <= 0.0:
+                _resting["since"] = time.time()
             _resting["from_c"] = float(from_c)
             _resting["until_c"] = float(until_c)
+            _resting["reason"] = str(reason or "thermal")
         else:
             _resting["since"] = 0.0
     except Exception as _e:  # noqa: BLE001
@@ -141,6 +155,7 @@ def resting() -> Optional[Dict[str, Any]]:
             "seconds": round(time.time() - _since, 1),
             "fromC": _resting.get("from_c"),
             "untilC": _resting.get("until_c"),
+            "reason": str(_resting.get("reason") or "thermal"),
         }
     except Exception:  # noqa: BLE001
         return None

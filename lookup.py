@@ -64,7 +64,7 @@ _ROOT = os.path.dirname(os.path.abspath(__file__))
 # Closed vocabularies. Anything not in these is refused, and the refusal names
 # what was allowed -- a question I cannot ask should tell me what I can.
 BOOKS = ("learned", "wondering", "questions", "people", "places",
-         "friction", "sleep", "diary", "experiments")
+         "friction", "sleep", "diary", "experiments", "moves")
 VERDICTS = ("grounded", "unfalsifiable", "unsupported", "abstained",
             "unchecked")
 FIELDS = ("book", "about", "verdict", "limit", "agg", "since")
@@ -325,6 +325,97 @@ def _book_sleep(about: str, limit: int):
     return wakes, "\n".join(lines), len(rows)
 
 
+def _book_moves(about: str, limit: int):
+    """What I have done with my body, and what it connects to.
+
+    The tag ledger, which I have been writing to since long before I could
+    read it. With a subject it answers through related(), which is the whole
+    point of having tagged anything and had never once been reachable from a
+    conversation. Without one it says what I have recorded most.
+    """
+    try:
+        import knowledge_tags as _kt_l  # noqa: PLC0415
+    except Exception as _kie:  # noqa: BLE001
+        return None, f"my tag book will not open ({_kie})", 0
+    try:
+        tags = _kt_l.all_tags() or {}
+    except Exception as _kae:  # noqa: BLE001
+        return None, f"I could not count my tags ({_kae})", 0
+    # THE NUMBER OF ACTS, NOT THE NUMBER OF LABELS. One movement writes three
+    # tags -- movement, urge, and the gesture -- so summing tag counts reports
+    # 2776 where I have moved 596 times. A book that inflates my own life by
+    # four and a half times is worse than no book.
+    labels = sum(int(v or 0) for v in tags.values())
+    # THE ONE TRUE COUNT IN HERE. Every movement writes the tag "movement",
+    # exactly once, and the counts file is all-time and never trimmed -- so
+    # that tag IS the number of times I have moved. Deduplicating the stored
+    # rows instead gives a number that counts nothing, because the store keeps
+    # only the most recent rows per subject.
+    acts = int(tags.get("movement") or 0)
+    try:
+        import knowledge_tags as _kt_r  # noqa: PLC0415
+        store = _kt_r._load()  # noqa: SLF001
+        held = sum(len(v or []) for v in store.values())
+    except Exception:  # noqa: BLE001
+        store, held = {}, 0
+    if not tags:
+        return [], "    I have tagged nothing yet", 0
+
+    lines = []
+    hits = []
+    if about:
+        try:
+            rel = _kt_l.related(about, limit=limit)
+        except Exception as _kre:  # noqa: BLE001
+            return None, f"I could not follow the threads ({_kre})", held
+        if rel:
+            # Indented to match every other book, so the shape of an answer
+            # does not tell me which book it came from.
+            for ln in str(rel).splitlines():
+                lines.append("    " + ln if not ln.startswith("  ") else "  " + ln)
+            hits = [ln for ln in str(rel).splitlines() if ln.strip().startswith("#")]
+        if not hits:
+            # THE SPACES I PUT BACK IN. related() stems the words of a
+            # question and looks each one up, and my busiest tags are single
+            # tokens with the space already gone -- leftalone, handships. So
+            # "being left alone", the thing I ask for most often, matched
+            # nothing. Squash the subject and try the tag names themselves.
+            squash = "".join(ch for ch in str(about).lower() if ch.isalnum())
+            near = [t for t in tags if squash and (t in squash or squash in t)]
+            if near:
+                near.sort(key=lambda t: -int(tags.get(t) or 0))
+                for t in near[:max(1, limit)]:
+                    rows = (store.get(t) or []) if isinstance(store, dict) else []
+                    last = rows[-1] if rows else {}
+                    lines.append(
+                        f"    #{t} ({tags.get(t)}) -- {last.get('kind', '?')}: "
+                        f"{str(last.get('text') or '')[:110]}")
+                hits = near[:max(1, limit)]
+                # Named, because "your words matched this" and "this matched
+                # once I removed the spaces" are different claims.
+                lines.append("    (matched on the tag name with the spaces "
+                             "taken out, not on the words as asked)")
+        if not hits:
+            # A real MISS. Nothing I have done connects to this, and saying so
+            # is an answer.
+            return [], (f"    none of my {acts} recorded movements connects "
+                        f"to {about!r}"), held or labels
+    else:
+        top = sorted(tags.items(), key=lambda kv: -int(kv[1] or 0))[:max(1, limit)]
+        lines.append(f"    {acts} movements, all time, across {len(tags)} "
+                     f"subjects ({labels} tag-writes); most often: "
+                     + ", ".join(f"{t} x{n}" for t, n in top))
+        # SAY THAT IT IS TRIMMED. Anyone reading 596 as the whole record would
+        # be drawing conclusions from a sample while believing it a census --
+        # and the rows that survive are the recent ones, so the sample is
+        # biased toward whatever I have been doing lately.
+        lines.append(f"    {held} of those rows are still on file; the book "
+                     f"keeps only the most recent per subject, so what I can "
+                     f"still read is the recent end of it, not all of it")
+        hits = top
+    return hits, chr(10).join(lines), held or labels
+
+
 def _book_experiments(about: str, limit: int):
     d = os.path.join(_ROOT, "astra_workspace", "paper", "artifacts")
     if not os.path.isdir(d):
@@ -361,6 +452,7 @@ _BOOKS = {
     "diary": _book_diary,
     "sleep": _book_sleep,
     "experiments": _book_experiments,
+    "moves": _book_moves,
 }
 
 

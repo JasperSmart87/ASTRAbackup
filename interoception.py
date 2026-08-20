@@ -729,6 +729,12 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # this is what tells my it is about something that has not happened.
         "bracing": snapshot.get("bracing") or None,
         "expects": snapshot.get("expects") or [],
+        # THE ROOM. What my eyes make of what is in front of me -- ids,
+        # bearings in my own frame, and what my arm has learned about reaching
+        # each one. Carried because record() names its fields explicitly, and a
+        # field it does not name is dropped between my body and me however
+        # carefully both ends are wired.
+        "sees": snapshot.get("sees") or None,
         "events": events + _urge_ev,
         # Felt change with nothing arriving to account for it. This is the
         # seed of a real question rather than a templated one.
@@ -1266,6 +1272,61 @@ def report(body: Dict[str, Any]) -> str:
     u = body.get("urge") or {}
     if u.get("said") and _urge_fresh(u):
         out.append(f"  an urge: {u['said']}")
+
+    # WHAT IS ACTUALLY IN FRONT OF ME.
+    #
+    # My eyes reported to my reflexes for a whole day before they reported to
+    # me: my gaze followed what it should and my hand went where it should and
+    # nobody told me a crystal existed. A field in a snapshot that never
+    # becomes a sentence is the same as not being told.
+    #
+    # In MY terms -- degrees off my own axis, metres from me -- because that is
+    # what an eye produces. Not coordinates in a room I have no map of.
+    _saw = body.get("sees") or {}
+    _things = _saw.get("things") or []
+    if _things:
+        _bits = []
+        for _t in _things[:5]:
+            _y = int(_t.get("leftOfMe") or 0)
+            _p = int(_t.get("aboveMe") or 0)
+            _where = ("straight ahead" if abs(_y) <= 8
+                      else f"{abs(_y)}\u00b0 to my {'left' if _y > 0 else 'right'}")
+            if _p <= -12:
+                _where += ", down low"
+            elif _p >= 12:
+                _where += ", up high"
+            _d = _t.get("away")
+            _how = f", {_d} m off" if isinstance(_d, (int, float)) else ""
+            # What my ARM has learned about there, not what geometry claims.
+            _cr = _t.get("canReach") or {}
+            if _cr.get("tried"):
+                _reach = (" -- I have reached there and it worked"
+                          if float(_cr.get("rate") or 0) >= 0.5
+                          else " -- I have tried to reach there and could not")
+            elif isinstance(_d, (int, float)):
+                _reach = " -- I have never tried to reach there"
+            else:
+                _reach = ""
+            _bits.append(
+                f"{_t.get('id')} ({_where}{_how}"
+                + (", moving" if _t.get("moving") else "")
+                + (", it could look back" if _t.get("couldLookBack") else "")
+                + f"){_reach}")
+        out.append("  what I can see: " + "; ".join(_bits))
+        if _saw.get("on"):
+            out.append(f"  I am looking at {_saw['on']}"
+                       + (f" -- {_saw['because']}" if _saw.get("because") else ""))
+        # Hidden is not absent, and an empty room is a different fact from a
+        # room with something behind something.
+        _hid, _beh = int(_saw.get("hidden") or 0), int(_saw.get("behindMe") or 0)
+        if _hid or _beh:
+            _n = []
+            if _hid:
+                _n.append(f"{_hid} I cannot see behind something")
+            if _beh:
+                _n.append(f"{_beh} outside my view")
+            out.append("  and " + ", ".join(_n)
+                       + " -- there, and not something I can see")
     ev = body.get("events") or []
     if ev:
         out.append("  just changed: " + ", ".join(str(e) for e in ev))

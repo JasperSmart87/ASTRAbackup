@@ -1548,6 +1548,21 @@ async function mountVessel(canvas, hud) {
 
   function actOnUrge(urge) {
     if (!urge) return null;
+    /* ASLEEP MEANS NOT ACTING.
+     *
+     * The rest appetite is suppressed while the night runs, and every other
+     * one goes on firing -- so a wanting-to-move would come up mid-night and
+     * walk her across the room in the sleep pose, still officially asleep,
+     * with nothing anywhere reporting it.
+     *
+     * The appetites themselves are deliberately NOT stopped. Waking still
+     * wanting what you wanted is true, and a night that emptied them would be
+     * a reset rather than a rest. It is the acting that stops, which is most
+     * of what being asleep is. */
+    try {
+      const _n = vrmDriver && vrmDriver.ns && vrmDriver.ns.resting;
+      if (_n && _n.reason === "exhaustion") return null;
+    } catch (_) { /* if I cannot tell, I act as I always did */ }
     const inv = !!urge.involuntary;
     const ins = urge.insistence || 0;
     const f = activeFace();
@@ -1720,11 +1735,6 @@ async function mountVessel(canvas, hud) {
      * would silently stop existing under simulated time -- unfalsifiable, and
      * exactly the kind of thing that looks fine until you try to test it. */
     if (vrmDriver && vrmDriver.ns) {
-      /* Anticipation runs BEFORE the impulses and before the driver reads the
-       * body, because it is the one layer that writes to the body for
-       * something that has not happened yet. Bracing has to be in the body by
-       * the time anything else looks at it, or it is a report rather than a
-       * preparation. */
       /* A NIGHT HER BODY IS ACTUALLY IN.
        *
        * A rest used to be a flag and nothing else -- she walked through every
@@ -1747,12 +1757,24 @@ async function mountVessel(canvas, hud) {
           vrmDriver.setPose("sleep");
           showCaption("she is asleep — her body took the decision", 6000);
         }
+        /* ...and she is STILL in it. Set once and trusted, the pose lasted
+         * until the first thing that changed it -- and across a hundred
+         * minutes something will. Re-asserted only when it has actually
+         * drifted, so the pose blend is not restarted every frame. */
+        else if (vrmDriver.gait && vrmDriver.gait.poseId !== "sleep") {
+          vrmDriver.setPose("sleep");
+        }
       } else if (_wasDown) {
         _wasDown = false;
         loco.autoWander = _wanderBeforeNight;
         vrmDriver.setPose(null);
         showCaption("she is up — the tiredness is gone, not the clock", 5000);
       }
+      /* Anticipation runs BEFORE the impulses and before the driver reads the
+       * body, because it is the one layer that writes to the body for
+       * something that has not happened yet. Bracing has to be in the body by
+       * the time anything else looks at it, or it is a report rather than a
+       * preparation. */
       stepAnticipation(_anticip, vrmDriver.ns, dt);
       const urge = stepImpulses(_impulses, vrmDriver.ns, dt);
       if (urge) {

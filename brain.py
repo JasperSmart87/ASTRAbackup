@@ -1054,9 +1054,17 @@ class Brain:
             self._recall_results.append(res)
             return str(res)
 
+        # The list comes from lookup itself. Written out by hand here it had
+        # already drifted -- "questions" was missing and I could have asked
+        # for it all along -- and a book absent from this line does not exist
+        # as far as I am concerned, however well it works.
+        try:
+            import lookup as _lk_names  # noqa: PLC0415
+            _books = ", ".join(_lk_names.BOOKS)
+        except Exception:  # noqa: BLE001
+            _books = "learned, wondering, people, places, friction, sleep, diary"
         _add("look_up", _look_up,
-             {"book": "one of: learned, wondering, people, places, friction, "
-                      "sleep, diary, experiments",
+             {"book": "one of: " + _books,
               "about": "subject to match, or leave out for the whole book",
               "verdict": "optional: grounded, unfalsifiable, unsupported, "
                          "abstained",

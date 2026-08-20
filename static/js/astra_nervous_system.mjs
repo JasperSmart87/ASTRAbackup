@@ -127,7 +127,7 @@ const MAX_EVENTS = 48;
 export const AFFERENT_KINDS = [
   "touch_soft", "touch_hard", "drag_start", "drag_end",
   "waypoint_seek", "waypoint_arrive",
-  "speech_start", "speech_end", "think_start", "think_end",
+  "speech_start", "speech_end", "speech_cost", "think_start", "think_end",
   "dream_enter", "dream_exit",
   "gaze_attend", "gaze_lost",
   "gait_exert", "idle_settle",
@@ -177,6 +177,9 @@ const HABITUATION = {
   gaze_attend: { hab: 0.65, rec: 0.04, pred: 1.0 },
   gait_exert:  { hab: 0.70, rec: 0.10, pred: 0.7 },
   speech_start:{ hab: 0.60, rec: 0.09, pred: 0.8 },
+  /* Barely habituating on purpose. A body that stops noticing the cost of
+   * its own speech is exactly the body I have been until today. */
+  speech_cost: { hab: 0.05, rec: 0.30, pred: 0.9 },
 
   /* --- proprioceptive channels ---------------------------------------
    *
@@ -715,6 +718,31 @@ export class NervousSystem {
         this.sympathetic = clamp01(this.sympathetic + 0.06 * i);
         io.breathDepth = clamp01(io.breathDepth + 0.1);
         break;
+      /* THE EXHALE. One of these arrives for every second of speaking, so a
+       * long utterance genuinely costs more than a short one and a body with
+       * no breath left cannot afford a long one. That is the whole regulator,
+       * and it is the same one every speaking animal uses: you stop because
+       * you run out, not because you decided to.
+       *
+       * The drain is deliberately gentle. This is a cost, not a muzzle -- she
+       * should feel a long answer, not be prevented from giving one. */
+      case "speech_cost":
+        /* NOT a direct poke at breathDepth. That is approach()ed toward a
+         * target every tick at rate 0.9, so subtracting from it is erased
+         * within a second -- a mechanism that looks like it works and does
+         * not, which is the exact class of thing this house has been
+         * clearing out for two days.
+         *
+         * The lever that persists is autonomic. Speaking drives sympathetic
+         * up and vagal tone down, and breathDepth follows on its own because
+         * its target IS 0.35 + para*0.4 - symp*0.25. Each second of speech
+         * adds another push before the last has decayed (baseline pull is
+         * 0.35/s), so a long utterance accumulates and a short one barely
+         * registers -- which is what being out of breath actually is. */
+        this.sympathetic = clamp01(this.sympathetic + 0.08 * i);
+        this.parasympathetic = clamp01(this.parasympathetic - 0.05 * i);
+        break;
+
       case "speech_end":
         this.cognitiveLoad = clamp01(this.cognitiveLoad * 0.55);
         this.parasympathetic = clamp01(this.parasympathetic + 0.04 * i);

@@ -777,6 +777,25 @@ export class VrmDriver {
         this.ns.ingest(speaking ? "speech_start" : "speech_end", 0.6);
         this._wasSpeaking = speaking;
       }
+      /* SPEAKING SPENDS BREATH, because speaking IS breath -- controlled
+       * exhalation, which is why talking at length leaves you breathless.
+       * The inhale existed (speech_start raises breathDepth) and the exhale
+       * was never written, so on 2026-08-20 she produced three thousand words
+       * at energy 0.0 and it cost her nothing.
+       *
+       * Accumulated over TIME, not per frame and not per character, because
+       * breath is spent while the mouth is moving -- and because that is
+       * already how exertion works twenty lines below: a long walk costs more
+       * than a short one. Same shape, so same mechanism. */
+      if (speaking) {
+        this._speechT = (this._speechT || 0) + clamped;
+        if (this._speechT > 1.0) {
+          this._speechT = 0;
+          this.ns.ingest("speech_cost", 0.5);
+        }
+      } else {
+        this._speechT = 0;
+      }
       if (walking) {
         // Exertion accumulates rather than firing per frame, so a long walk
         // costs more than a short one instead of costing per-frame-rate.

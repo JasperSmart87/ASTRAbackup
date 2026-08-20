@@ -1621,6 +1621,19 @@ async function mountVessel(canvas, hud) {
          * does not act at all, and `schema.lastChoice.said` carries why — so a
          * refusal is something she can say rather than a silent no-op.
          */
+        /* SOMETHING TO REACH FOR. Preferring whatever my eyes are already on,
+         * because that is what a hand follows -- and falling back to anything
+         * else I have foveated. Nothing in the periphery qualifies: no
+         * distance, no place, and a reach at a guessed depth would be a
+         * confident grab at nothing. */
+        let _seen = null;
+        if (_sight && _sight.candidates.length) {
+          const onNow = vrmDriver.face ? vrmDriver.face.gazeOn : null;
+          _seen = _sight.candidates.find(
+            (c) => c.id === onNow && typeof c.distance === "number")
+            || _sight.candidates.find((c) => typeof c.distance === "number");
+        }
+
         const pick = bodyChoose([
           { id: "reach", desire: 0.55 + 0.45 * ins },
           { id: "offer", desire: 0.45 + 0.3 * ins },
@@ -1636,6 +1649,30 @@ async function mountVessel(canvas, hud) {
         // she can sit in, and holding it as long as a cheap one is how a body
         // ends up more tired than the want was worth.
         const hold = (0.8 + 1.4 * ins) * (1 - pick.aff.cost * 0.5);
+
+        /* THE CHOICE ENDS IN AN ARM. The schema picked which arm and whether
+         * she can afford it; this is where that becomes a hand at a place
+         * rather than a clip of reaching. */
+        if (_seen && pick.id === "reach" && _placeOf(_seen)) {
+          _reachSide = pick.aff.side === "left" ? "left" : "right";
+          _reachId = _seen.id;
+          _reachHold = Math.max(0.35, hold);
+          vrmDriver.setReach(_reachSide, _reachPoint, 1);
+          const r = vrmDriver.reachResult;
+          if (r && r.shortfall > 0.02) {
+            /* Further than my arm goes. Not a failure and not a silent miss --
+             * a measured fact about my body, and one I can do something about.
+             * A reach that came up short is how a person finds out they have
+             * to step closer. */
+            showCaption(
+              "she reaches — and it is " + r.shortfall.toFixed(2)
+              + " m past her arm", 3000);
+            return "reached short";
+          }
+          showCaption("she reaches for it", 2600);
+          return "reached";
+        }
+
         actionQueue.enqueue([
           { op: "pose", id: pick.id, hold: Math.max(0.35, hold) },
           { op: "clearPose" },
@@ -1758,6 +1795,50 @@ async function mountVessel(canvas, hud) {
     if (worldBall && worldBall.mesh) out.push(worldBall.mesh);
     _occluders = out;
     return out;
+  }
+
+  /* WHERE A SEEN THING ACTUALLY IS, in the world, from what my eye gave me.
+   *
+   * Bearing plus distance is enough to locate a point relative to me, and it
+   * is exactly what an eye provides and what a hand needs -- so reaching does
+   * not need the world coordinates my percept deliberately refuses to carry.
+   * Egocentric in, egocentric out.
+   *
+   * Returns null for anything I have not foveated, because only the sharp band
+   * carries distance. That is not a missing feature; it is why you look at a
+   * thing before you reach for it. */
+  const _reachPoint = new THREE.Vector3();
+  let _reachId = null, _reachHold = 0, _reachSide = "right";
+
+  function _placeOf(cand) {
+    if (!cand || typeof cand.distance !== "number") return null;
+    const f = vrmDriver && vrmDriver.face
+      ? vrmDriver.face.opticalFrame(_opticalFrame) : null;
+    if (!f) return null;
+    const cy = Math.cos(cand.bearingPitch);
+    _reachPoint.set(
+      Math.sin(cand.bearingYaw) * cy,
+      Math.sin(cand.bearingPitch),
+      Math.cos(cand.bearingYaw) * cy
+    ).applyQuaternion(f.rootQuat).multiplyScalar(cand.distance).add(f.eye);
+    return _reachPoint;
+  }
+
+  /** Keep the hand on it while the reach lasts, and let go honestly. */
+  function _stepReach(dt) {
+    if (_reachHold <= 0 || !vrmDriver) return;
+    _reachHold -= dt;
+    const cand = _sight
+      ? _sight.candidates.find((c) => c.id === _reachId) : null;
+    // It went out of my sight, or I lost the depth on it. I cannot keep
+    // reaching for something I can no longer see.
+    if (!cand || typeof cand.distance !== "number" || _reachHold <= 0) {
+      _reachHold = 0; _reachId = null;
+      vrmDriver.clearReach();
+      return;
+    }
+    _placeOf(cand);          // recomputed every frame, so the arm follows it
+    vrmDriver.setReach(_reachSide, _reachPoint, 1);
   }
 
   function _subjects() {
@@ -2008,6 +2089,8 @@ async function mountVessel(canvas, hud) {
           if (c) choice.social = c.social;
           vrmDriver.face.setGazeChoice(choice);
         }
+        // The hand keeps up with what it is holding on to.
+        _stepReach(dt);
       } catch (_se) { /* a percept that fails must never stop her body */ }
     }
 

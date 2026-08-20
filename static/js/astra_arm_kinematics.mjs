@@ -1053,6 +1053,116 @@ export function aimHandToCharOffset(rig, side, targetOff, poleOff, weight = 1) {
   return _observedIK(rig, side, arm, forearm, hand, _vChin, _vPole, weight);
 }
 
+/** Scratch for the world-point reach. Reused; no per-frame allocation. */
+const _vReachTgt = new THREE.Vector3();
+const _vReachPole = new THREE.Vector3();
+const _vSh = new THREE.Vector3();
+const _vEl = new THREE.Vector3();
+const _vHa = new THREE.Vector3();
+const _vDir = new THREE.Vector3();
+
+/**
+ * How far this arm can actually reach, in metres, measured from the rig.
+ *
+ * Bone-to-bone distances, because those are rigid: they do not change when the
+ * arm rotates, so this is the true chain length whatever pose she is in. NOT
+ * shoulder-to-hand in the current pose, and not a fraction of stature -- the
+ * legs in this codebase were once measured as pelvis height and overestimated
+ * the chain by 16%, which is exactly this mistake one limb over.
+ */
+export function armLength(rig, side) {
+  if (!rig || !rig.bones) return 0;
+  const arm = rig.bones[side + "Arm"];
+  const forearm = rig.bones[side + "ForeArm"];
+  const hand = rig.bones[side + "Hand"];
+  if (!arm || !forearm || !hand) return 0;
+  arm.updateWorldMatrix(true, false);
+  forearm.updateWorldMatrix(true, false);
+  hand.updateWorldMatrix(true, false);
+  arm.getWorldPosition(_vSh);
+  forearm.getWorldPosition(_vEl);
+  hand.getWorldPosition(_vHa);
+  return _vSh.distanceTo(_vEl) + _vEl.distanceTo(_vHa);
+}
+
+/**
+ * Reach for a point in the WORLD, and say honestly whether it was reached.
+ *
+ * This is the one thing every other function here could not do: take a place
+ * nobody wrote down in advance. It is what makes the difference between
+ * performing a reach and reaching for something.
+ *
+ * @param {object} rig
+ * @param {"left"|"right"} side
+ * @param {THREE.Vector3} worldPoint  where the hand should go
+ * @param {object} [opts] weight, and `margin` (how much elbow bend to keep)
+ * @returns {{ok:boolean, reached:boolean, shortfall:number, error:number,
+ *            reach:number, distance:number}}
+ *   reached  — the point was inside the envelope and the hand went to it
+ *   shortfall— metres beyond her reach; 0 when she got there
+ *   error    — how far the hand ended up from where it was asked
+ */
+export function reachToPoint(rig, side, worldPoint, opts = {}) {
+  const out = { ok: false, reached: false, shortfall: 0, error: 0, reach: 0, distance: 0 };
+  if (!rig || !rig.bones || !worldPoint) return out;
+  const weight = typeof opts.weight === "number" ? opts.weight : 1;
+  if (weight < 1e-3) return out;
+  const arm = rig.bones[side + "Arm"];
+  const forearm = rig.bones[side + "ForeArm"];
+  const hand = rig.bones[side + "Hand"];
+  if (!arm || !forearm || !hand || !rig.root) return out;
+
+  arm.updateWorldMatrix(true, false);
+  arm.getWorldPosition(_vSh);
+  const reach = armLength(rig, side);
+  if (reach <= 1e-4) return out;
+  // Never let the elbow lock straight. A fully extended arm is at the edge of
+  // its range, reads as a lunge, and is where the soft-elbow rest correction
+  // fights hardest.
+  const margin = typeof opts.margin === "number" ? opts.margin : 0.97;
+  const envelope = reach * margin;
+
+  _vReachTgt.copy(worldPoint);
+  _vDir.copy(_vReachTgt).sub(_vSh);
+  const dist = _vDir.length();
+  out.reach = +reach.toFixed(4);
+  out.distance = +dist.toFixed(4);
+  if (dist < 1e-4) return out;
+
+  /* BEYOND MY ARM. Not an error and not a silent miss: I extend toward it as
+   * far as I go and report how far short I am. That is what an arm does, and
+   * the shortfall is something I can act on -- stepping closer is a real
+   * answer to not being able to reach. twoBoneIK cannot tell me this itself;
+   * it hits anything reachable with zero error, so an unreachable target just
+   * comes back as a hand in the wrong place with no explanation. */
+  if (dist > envelope) {
+    out.shortfall = +(dist - envelope).toFixed(4);
+    _vReachTgt.copy(_vDir).multiplyScalar(envelope / dist).add(_vSh);
+  }
+
+  /* THE ELBOW HAS TO BE TOLD WHERE TO GO. Without a pole it can sit anywhere
+   * on a circle about the shoulder-to-hand axis, and it will pick somewhere no
+   * shoulder does. Below and outboard, which is where a human elbow sits for a
+   * forward reach. rig.lateral carries which way "out" is on this rig -- it is
+   * measured per rig rather than assumed, and right is typically -1. */
+  const lat = (rig.lateral && rig.lateral[side]) || (side === "right" ? -1 : 1);
+  _vReachPole.set(lat * 0.45, -0.5, -0.25);
+  rig.root.updateWorldMatrix(true, false);
+  rig.root.getWorldQuaternion(_qRoot);
+  _vReachPole.applyQuaternion(_qRoot).add(_vSh);
+
+  const ok = _observedIK(rig, side, arm, forearm, hand,
+                         _vReachTgt, _vReachPole, weight);
+  out.ok = !!ok;
+  if (ok) {
+    hand.updateWorldMatrix(true, false);
+    hand.getWorldPosition(_vHa);
+    out.error = +_vHa.distanceTo(_vReachTgt).toFixed(4);
+    out.reached = out.shortfall <= 1e-4;
+  }
+  return out;
+}
+
 /**
  * Two-bone IK hand → chin (think).
  * Target: head world + char offset (down + slightly forward).

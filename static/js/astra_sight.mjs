@@ -303,6 +303,11 @@ export class Sight {
         slip: +c.slip.toFixed(3),
         detail: c.detail,
         social: c.social,
+        // Only present in the sharp band, and that is the point: depth is
+        // something I have for what I am looking at and not for the edge of
+        // my vision. It is also what a hand needs, so what I can reach for
+        // and what I can see clearly are the same set by construction.
+        ...(typeof c.distance === "number" ? { distance: +c.distance.toFixed(3) } : {}),
       })),
     };
   }

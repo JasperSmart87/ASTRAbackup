@@ -192,6 +192,20 @@ def run_call(reg: Registry, call: Dict[str, Any]) -> Tuple[str, bool]:
                 f"what that book holds and must not answer as though I did."), False
 
 
+def _record(reg: Registry, call: Dict[str, Any]) -> Dict[str, Any]:
+    """One thing that actually ran, in a shape the [DID] line can read.
+
+     is the part that matters. A provenance line that announces every
+    lookup and stays silent when I change a file would be selectively honest,
+    which is worse than having none at all.
+    """
+    name = str(call.get("fn") or "")
+    tool = reg.get(name)
+    return {"fn": name,
+            "args": call.get("args") or {},
+            "doing": bool(getattr(tool, "doing", False)) if tool else False}
+
+
 def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
              user_text: str, max_rounds: int = 2) -> Tuple[str, List[str]]:
     """Ask, let me call, show me the result, ask again. Bounded.
@@ -223,7 +237,7 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
                 out, real = run_call(reg, c)
                 results.append(out)
                 if real:
-                    ran.append(f"{c['fn']}({json.dumps(c.get('args') or {})})")
+                    ran.append(_record(reg, c))
             convo = (user_text + "\n\n=== WHAT MY CALLS RETURNED ===\n"
                      + "\n\n".join(results + complaints)
                      + "\n\nThat is the last look I get this turn. Answer now, "
@@ -235,7 +249,7 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
             out, real = run_call(reg, c)
             results.append(out)
             if real:
-                ran.append(f"{c['fn']}({json.dumps(c.get('args') or {})})")
+                ran.append(_record(reg, c))
         convo = (user_text + "\n\n=== WHAT MY CALLS RETURNED ===\n"
                  + "\n\n".join(results + complaints)
                  + "\n\nNow answer, or call again if I genuinely need more.")

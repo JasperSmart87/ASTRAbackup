@@ -426,6 +426,12 @@ class ProjectConfig:
     research_chain_max_depth: int = 3      # searches one Research click funds (rabbit hole budget)
     research_chain_step_cap: int = 12      # hard ceiling on stored chain steps
     research_chain_close_ttl_sec: float = 7200.0  # spent chain self-closes from holdings after this
+    # How many times a conversation may call a function before it must
+    # answer. Two is one look and one reply; more lets her look, see what
+    # came back, and look again. Every round is a completion, and the
+    # watcher this replaced cost two on EVERY turn -- so two here is
+    # already cheaper than what it replaced.
+    chat_call_rounds: int = 2
     knowledge_tags_related_limit: int = 4  # connection lines shown per lookup
     knowledge_tags_per_tag_cap: int = 40   # entries kept per tag
     knowledge_tags_max_tags: int = 400     # tags kept overall (oldest-idle pruned)

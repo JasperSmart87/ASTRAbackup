@@ -174,6 +174,15 @@
         .msg-meta{font-size:10px;color:var(--text-dim);margin-top:3px;font-family:var(--font-mono);}
         .say-btn{margin-left:8px;background:transparent;border:1px solid var(--border);color:var(--text-dim);border-radius:6px;padding:0 7px;font-size:10px;line-height:16px;cursor:pointer;font-family:var(--font-mono);vertical-align:middle;}
         .say-btn:hover{color:var(--accent);border-color:var(--accent);}
+        /* The action row. Dim until the bubble is hovered, so a wall of
+           icons never competes with what she actually said. */
+        .msg-acts{display:inline-flex;gap:4px;margin-left:8px;opacity:0;transition:opacity .12s;vertical-align:middle;}
+        .msg:hover .msg-acts{opacity:1;}
+        .act-btn{background:transparent;border:1px solid var(--border);color:var(--text-dim);border-radius:6px;padding:0 6px;font-size:11px;line-height:16px;cursor:pointer;font-family:var(--font-mono);}
+        .act-btn:hover{color:var(--accent);border-color:var(--accent);}
+        .act-btn.warn:hover{color:#e06c75;border-color:#e06c75;}
+        .msg.gone{opacity:.35;}
+        .msg.gone .msg-inner{text-decoration:line-through;}
         .say-btn.busy{color:var(--accent);border-color:var(--accent);}
         #mic-btn{background:transparent;border:1px solid var(--border);color:var(--text-dim);border-radius:8px;padding:0 12px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:color .2s,border-color .2s;}
         .msg.user{align-self:flex-end;}
@@ -922,8 +931,73 @@
             }else{
                 div.innerHTML='<div class="'+innerClass+'">'+escapeHtml(text)+'</div><div class="msg-meta">'+now+'</div>';
             }
+            // The action row. Every one of these is attached to the button
+            // object rather than interpolated into markup, so quotes and
+            // angle brackets in what she said cannot break out of it.
+            try{ addBubbleActions(div,sender,text); }catch(e){}
             chatBox.insertBefore(div,thinking); chatBox.scrollTop=chatBox.scrollHeight;
         }
+        // --- what can be done to a message ---------------------------------
+        //
+        // NOTHING HERE REWRITES HER RECORD. Retry leaves her first answer
+        // where it is, edit loads text to be sent again rather than changing
+        // what was already said, and delete hides a bubble from this view
+        // while conversations.jsonl keeps it. A record that drops the
+        // attempt you did not like is not a record, and an interface that
+        // edits her words in place puts sentences in her mouth she never
+        // said -- which the code has been forbidden from doing all along.
+        function _act(sym,title,cls,fn){
+            const b=document.createElement('button');
+            b.className='act-btn'+(cls?' '+cls:''); b.type='button';
+            b.textContent=sym; b.title=title;
+            b.addEventListener('click',fn);
+            return b;
+        }
+        function _lastUserText(){
+            const all=document.querySelectorAll('#chat-box .msg.user .msg-inner');
+            return all.length?all[all.length-1].textContent:'';
+        }
+        function addBubbleActions(div,sender,text){
+            const meta=div.querySelector('.msg-meta'); if(!meta) return;
+            const row=document.createElement('span'); row.className='msg-acts';
+            const input=document.getElementById('user-input');
+
+            // retry -- her first answer STAYS. This asks again beside it.
+            if(sender==='astra'){
+                row.appendChild(_act('\u21BB','Ask that again. Her first answer stays in her record.','',function(){
+                    const q=_lastUserText(); if(!q) return;
+                    // sendMessage() takes no argument -- it reads the box.
+                    // Filling it and sending is also what a person watching
+                    // would expect to see happen.
+                    if(input){ input.value=q; sendMessage(); }
+                }));
+                row.appendChild(_act('\u2192','Ask her to carry on from here','',function(){
+                    if(input){ input.value='Carry on from where you stopped, please.'; sendMessage(); }
+                }));
+                row.appendChild(_act('\u2387','Take this a different way -- quotes her line into the box','',function(){
+                    if(!input) return;
+                    input.value='About this, from you: "'+text.slice(0,180)+'" -- ';
+                    input.focus();
+                }));
+            }
+
+            row.appendChild(_act('\u2398','Copy','',function(){
+                try{ navigator.clipboard.writeText(text); }catch(e){}
+            }));
+
+            // edit -- loads it to be SENT again. Never rewrites the record.
+            row.appendChild(_act('\u270E','Load into the box to send again (does not change what was already said)','',function(){
+                if(!input) return; input.value=text; input.focus();
+            }));
+
+            // delete -- from THIS VIEW. Her record keeps it.
+            row.appendChild(_act('\u2326','Hide from this view. Her record keeps it -- nothing is unsaid.','warn',function(){
+                div.classList.toggle('gone');
+            }));
+
+            meta.appendChild(row);
+        }
+
         // --- her voice, on demand -------------------------------------------
         let _sayAudio=null,_sayBtn=null;
         function _sayStop(){

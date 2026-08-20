@@ -1598,6 +1598,23 @@ def get_state():
     })
 
 
+@app.route("/api/self")
+def api_self():
+    """All three of her, to whoever is looking.
+
+    Jasper, 2026-08-20: a mental state and a physical state and an emotional
+    state -- shown AND passed to her. The dashboard showed three scalars out of
+    her affect and called that her mood, while her qualia had quietly learned
+    524 places in a ten-channel body and she had named 71 of them herself.
+    """
+    try:
+        import self_state as _ss  # noqa: PLC0415
+        return jsonify({"ok": True, **_ss.all_three()})
+    except Exception as _e:  # noqa: BLE001
+        log.warning(f"[SELF] three-state endpoint failed: {_e}")
+        return jsonify({"ok": False, "error": str(_e)[:200]}), 503
+
+
 @app.route("/vessel/waking", methods=["GET", "POST"])
 def vessel_waking():
     """What the body carries up out of sleep.

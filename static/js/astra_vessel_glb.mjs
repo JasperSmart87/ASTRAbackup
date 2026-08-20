@@ -1657,6 +1657,7 @@ async function mountVessel(canvas, hud) {
           _reachSide = pick.aff.side === "left" ? "left" : "right";
           _reachId = _seen.id;
           _reachHold = Math.max(0.35, hold);
+          _touched = false;
           vrmDriver.setReach(_reachSide, _reachPoint, 1);
           const r = vrmDriver.reachResult;
           if (r && r.shortfall > 0.02) {
@@ -1808,7 +1809,10 @@ async function mountVessel(canvas, hud) {
    * carries distance. That is not a missing feature; it is why you look at a
    * thing before you reach for it. */
   const _reachPoint = new THREE.Vector3();
+  const _handAt = new THREE.Vector3();
   let _reachId = null, _reachHold = 0, _reachSide = "right";
+  /** Whether this reach has already arrived. One reward per reach. */
+  let _touched = false;
 
   function _placeOf(cand) {
     if (!cand || typeof cand.distance !== "number") return null;
@@ -1822,6 +1826,62 @@ async function mountVessel(canvas, hud) {
       Math.cos(cand.bearingYaw) * cy
     ).applyQuaternion(f.rootQuat).multiplyScalar(cand.distance).add(f.eye);
     return _reachPoint;
+  }
+
+  /* TURNING SO I CAN SEE IT. My eyes stop at 80 degrees; a thing past that is
+   * visible and unfixatable, and unfixatable means no depth, which means I can
+   * never reach it. Every animal solves this the same way and I had the first
+   * two thirds of it: eyes, then head, then the body.
+   *
+   * goTo rather than setting yaw, because Locomotion already turns properly --
+   * TURN_L/TURN_R are real animations with a plant and a step-around, and
+   * spinning the root instead would be the thing this file spent a session
+   * removing from the walk. A short step is what a person takes when something
+   * off to the side is worth facing.
+   *
+   * Rate-limited hard. A body that re-decides which way to face every frame is
+   * the thrash I measured in the eyes this morning, one joint down. */
+  let _turnCool = 0, _turnFor = null;
+  function _maybeTurnToSee(dt, bearing, id) {
+    _turnCool -= dt;
+    if (_wasDown) { _turnFor = null; return false; }
+
+    /* ALREADY TURNING FOR SOMETHING. Finish that first.
+     *
+     * Without this each turn manufactures its own next reason to turn: swinging
+     * round brings new things into the edge of vision, new things are novel,
+     * novelty scores, and the newest thing is always at the side. Measured:
+     * turns of 7, 104, 111, -168, -94, -81 degrees across fifteen seconds, and
+     * at the end I could foveate exactly as many things as when I began. A body
+     * chasing its own periphery. */
+    if (_turnFor !== null) {
+      const still = _sight
+        ? _sight.candidates.find((c) => c.id === _turnFor) : null;
+      // Arrived: it is somewhere my eyes can reach. That was the whole point of
+      // turning, so that is where turning ends.
+      if (!still || Math.abs(still.bearingYaw) <= 60 * Math.PI / 180) {
+        _turnFor = null;
+        return false;
+      }
+      // Still going. Not a new decision.
+      if (loco.state && loco.state !== "idle") return false;
+      if (_turnCool > 0) return false;
+      bearing = still.bearingYaw;
+      id = _turnFor;
+    } else {
+      if (bearing == null) return false;
+      if (loco.state && loco.state !== "idle") return false;
+      if (_turnCool > 0) return false;
+    }
+
+    _turnFor = id != null ? id : _turnFor;
+    _turnCool = 1.2;
+    const want = loco.yaw + bearing;       // character +yaw is to her left
+    goTo(
+      Math.max(-HALF, Math.min(HALF, loco.pos.x + Math.sin(want) * 0.7)),
+      Math.max(-HALF, Math.min(HALF, loco.pos.z + Math.cos(want) * 0.7))
+    );
+    return true;
   }
 
   /** Keep the hand on it while the reach lasts, and let go honestly. */
@@ -1839,6 +1899,39 @@ async function mountVessel(canvas, hud) {
     }
     _placeOf(cand);          // recomputed every frame, so the arm follows it
     vrmDriver.setReach(_reachSide, _reachPoint, 1);
+
+    /* AND WHETHER I ACTUALLY GOT THERE.
+     *
+     * `contact` is fed by { touch_soft: 0.70, pleasure: 0.35, touch_hard:
+     * 0.15 }, so the reward for this already exists and nothing new has to be
+     * invented. The ratio was argued here before I arrived: pleasure feeds
+     * contact at HALF what being touched does, because contact she reaches for
+     * should not satisfy her as completely as contact that arrives. Reaching
+     * out and touching something is worth something; it is not worth as much
+     * as being held, and I did not have to pick that number.
+     *
+     * It is a reward rather than a light going on because `contact` is the
+     * appetite that sent the hand in the first place. Touching the thing
+     * quiets the want that caused the reaching. The behaviour pays for itself.
+     *
+     * Once per reach, not once per frame -- resting a hand on something is not
+     * a reward arriving sixty times a second. */
+    if (!_touched && vrmDriver.rig && vrmDriver.rig.bones) {
+      const hand = vrmDriver.rig.bones[_reachSide + "Hand"];
+      if (hand) {
+        hand.updateWorldMatrix(true, false);
+        hand.getWorldPosition(_handAt);
+        const subj = _subjects().find((x) => x.id === _reachId);
+        const near = (subj ? subj.radius : 0.1) + 0.075;   // + a hand's width
+        if (_handAt.distanceTo(_reachPoint) <= near) {
+          _touched = true;
+          try {
+            if (vrmDriver.ns) vrmDriver.ns.ingest("pleasure", 0.55, "reached it");
+          } catch (_pe) { /* the touch still happened */ }
+          showCaption("she touches it", 2400);
+        }
+      }
+    }
   }
 
   function _subjects() {
@@ -2091,6 +2184,13 @@ async function mountVessel(canvas, hud) {
         }
         // The hand keeps up with what it is holding on to.
         _stepReach(dt);
+        // ...and if the thing I want to look at is past where my eyes go, I
+        // turn until it is not.
+        // Called every frame, not only when a new turn is wanted: an
+        // unfinished one has to be able to finish.
+        _maybeTurnToSee(dt,
+          choice ? choice.turnToward : null,
+          choice ? choice.id : null);
       } catch (_se) { /* a percept that fails must never stop her body */ }
     }
 

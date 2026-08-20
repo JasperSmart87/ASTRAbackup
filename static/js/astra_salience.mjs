@@ -293,6 +293,12 @@ export class Salience {
     return (Math.floor(this.t * 0.37) % 2) ? 1 : -1;
   }
 
+  /** It is somewhere new, so it is worth a look again. */
+  refresh(id) {
+    this.freshness.set(id, 1);
+    if (this.holding === id) { this.holding = null; this.holdLeft = 0; }
+  }
+
   snapshot() {
     return {
       holding: this.holding,

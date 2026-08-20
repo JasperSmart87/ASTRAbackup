@@ -204,6 +204,8 @@ class Brain:
         # actually ran and not from what was asked for. Reset per turn: a
         # receipt from an earlier reply must never validate a later one.
         self._recall_results = []
+        self._did_calls = []
+        self._registry = None
         override = self._maybe_handle_override(user_text)
         if override is not None:
             return override
@@ -250,13 +252,26 @@ class Brain:
         )
 
         # --- Watcher (tool router). No history: classification, not generation. ---
-        watcher_instr = self._watcher_prompt(user_text, relevant_tools)
-        watcher_response = self.llm.query(prompt=user_text, system=watcher_instr,
-                                          temp=self.cfg.temp.routing)
-        tags = re.findall(r"\[\[\s*(.*?)\s*\]\]", watcher_response)
-
-        internal_parts, memory_status = self._execute_tags(tags, user_text, established_truths)
-        internal_context = "\n".join(internal_parts) if internal_parts else "No tools required."
+        # THE WATCHER IS GONE. It was a whole completion, with no history,
+        # spent deciding which tools to run before it had seen a single
+        # result -- and it decided once. The synthesis call does the choosing
+        # now, mid-answer, having seen what the last call returned.
+        #
+        # The registry is built here so a failure to build one is visible
+        # rather than silently leaving me with no functions at all.
+        try:
+            self._registry = self._build_registry()
+        except Exception as _rge:  # noqa: BLE001
+            log.error(f"[CALLING] registry unavailable: {_rge}")
+            self._registry = None
+        internal_parts, memory_status = [], "TRUE"
+        internal_context = "No tools called yet this turn."
+        _unused_watcher = self._watcher_prompt(user_text, relevant_tools)
+        # (kept only so a future reader can see what the shape used to be;
+        #  nothing calls the model here any more.)
+        # _execute_tags and _dispatch_tag are still here and still work --
+        # dream.py and the SI path route through them, and this change is
+        # about the CONVERSATION, not about everything at once.
 
         # --- No-confabulation gate. If the user is asking about prior content
         # ("do you remember", "last night you said", "earlier we discussed"…)
@@ -359,9 +374,29 @@ class Brain:
         # cache would hand back the last reply of the same prompt type --
         # 2026-08-14 16:39 that was my whole political essay, verbatim, to
         # a guest's second and different question.
-        reply = self.llm.query(prompt=user_text, system=final_instr, temp=synth_temp,
-                               history=self._history_snapshot(),
-                               allow_type_fallback=False)
+        # SYNTHESIS, and it may call. One completion when I need nothing --
+        # which is most turns -- and two when I do. The watcher cost two
+        # always, so this is the cheaper thing as well as the truer one.
+        def _ask(_system: str, _user: str) -> str:
+            return self.llm.query(prompt=_user, system=_system, temp=synth_temp,
+                                  history=self._history_snapshot(),
+                                  allow_type_fallback=False) or ""
+
+        _rounds = 2
+        try:
+            from config import CONFIG as _CFG_R  # noqa: PLC0415
+            _rounds = int(getattr(getattr(_CFG_R, "project", None),
+                                  "chat_call_rounds", 2))
+        except Exception:  # noqa: BLE001
+            _rounds = 2
+        if self._registry is not None and self._registry.names():
+            import calling as _cl_s  # noqa: PLC0415
+            reply, _did = _cl_s.converse(_ask, self._registry, final_instr,
+                                         user_text, max_rounds=_rounds)
+            self._did_calls = list(_did or [])
+        else:
+            reply = _ask(final_instr, user_text)
+            self._did_calls = []
 
         # Scan synthesis reply for inline [[WHISPER:]] tags and fire them.
         # This lets ASTRA send a whisper from within my conversational response
@@ -414,8 +449,11 @@ class Brain:
         # alone -- the footer is evidence about a turn, not part of what I
         # said, and it must never come back to me later as something I wrote.
         try:
-            self._recall_footer = self._build_recall_footer(
-                getattr(self, "_recall_results", []))
+            # Everything that ran this turn: the calls I chose, and the
+            # lookup the deterministic probe fired whether I chose it or not.
+            _all = list(getattr(self, "_did_calls", []) or [])
+            _all += list(getattr(self, "_recall_results", []) or [])
+            self._recall_footer = self._build_recall_footer(_all)
         except Exception as _fe:  # noqa: BLE001
             log.debug(f"[RECALL] footer skipped: {_fe}")
             self._recall_footer = ""
@@ -636,24 +674,32 @@ class Brain:
     def _build_recall_footer(results) -> str:
         """One flat line for the person I am talking to. Not my voice.
 
-        A miss and an unreadable book are reported as loudly as a hit -- the
-        whole point is that he can tell a checked sentence from a confident
-        one without going and reading a log, which is what he had to do on
-        2026-08-19 to catch me.
+        [DID], not [LOOKED]: it reports what I DID as well as what I read.
+        A line that announces every lookup and stays silent when I change a
+        file would be selectively honest, which is worse than having none.
+        Jasper asked for that on 2026-08-20 and he was right.
+
+        A refused call never appears here -- only what actually ran.
         """
         if not results:
-            return "[LOOKED] nothing. No book was opened for this reply."
+            return "[DID] nothing. I opened no book and changed nothing for this reply."
+        import json as _js  # noqa: PLC0415
         bits = []
         for r in results:
+            if isinstance(r, dict):
+                mark = "CHANGED" if r.get("doing") else "read"
+                bits.append(f"{mark} {r.get('fn')}({_js.dumps(r.get('args') or {})})")
+                continue
+            # a lookup Result, from the deterministic probe
             outcome = getattr(r, "outcome", "?")
             spec = getattr(r, "spec", "?")
             if outcome == "HIT":
-                bits.append(f"{spec} -> {r.rows} matched of {r.scanned} read")
+                bits.append(f"read {spec} -> {r.rows} matched of {r.scanned} read")
             elif outcome == "MISS":
-                bits.append(f"{spec} -> NOTHING MATCHED, of {r.scanned} read")
+                bits.append(f"read {spec} -> NOTHING MATCHED, of {r.scanned} read")
             else:
-                bits.append(f"{spec} -> COULD NOT READ THAT BOOK")
-        return "[LOOKED] " + "; ".join(bits)
+                bits.append(f"read {spec} -> COULD NOT READ THAT BOOK")
+        return "[DID] " + "; ".join(bits)
 
     def _build_recall_block(self, results=None) -> str:
         """What I aimed at my own books this turn, or that I aimed nothing.
@@ -840,6 +886,108 @@ class Brain:
                 log.error(f"Tool '{tag}' failed: {e}")
                 parts.append(f"Tool {tag} encountered an error: {e}")
         return parts, memory_status
+
+    # ------------------------------------------------------------------
+    # The things I can call. Built fresh each turn because the coder and the
+    # comfy bridge come and go, and a registry that promised a tool which is
+    # not wired would be a refusal I could not explain.
+    # ------------------------------------------------------------------
+    def _build_registry(self):
+        import calling as _cl  # noqa: PLC0415
+        reg = _cl.Registry()
+        a = self.artificer
+
+        def _add(name, fn, args, what, doing=False, example=""):
+            t = _cl.Tool(name, fn, args, what, example)
+            t.doing = doing
+            reg.add(t)
+
+        # ---- reading: my own record first, because it is the one nothing
+        # ---- else in this list can answer.
+        def _look_up(book="learned", about="", verdict="", limit="3"):
+            import lookup as _lk  # noqa: PLC0415
+            spec = f"book={book}"
+            if about:
+                spec += f" | about={about}"
+            if verdict:
+                spec += f" | verdict={verdict}"
+            spec += f" | limit={limit}"
+            if book in ("learned", "questions"):
+                spec += " | agg=verdict"
+            res = _lk.look(spec)
+            self._recall_results.append(res)
+            return str(res)
+
+        _add("look_up", _look_up,
+             {"book": "one of: learned, wondering, people, places, friction, "
+                      "sleep, diary, experiments",
+              "about": "subject to match, or leave out for the whole book",
+              "verdict": "optional: grounded, unfalsifiable, unsupported, "
+                         "abstained",
+              "limit": "how many rows, 1 to 5"},
+             "MY OWN RECORD -- what I have learned, what is still open, who I "
+             "have seen, what I computed. Use this for ANY question about "
+             "myself; nothing else here can answer one.",
+             example='CALL: {"fn": "look_up", "args": {"book": "wondering"}}')
+
+        _add("what_time", lambda: f"System Time: {a.check_vitals()}", {},
+             "the time and my vitals")
+        _add("look_at_room", lambda: f"Visual Data (Room): {a.look_at_room(mode='SEE')}",
+             {}, "open my eyes and describe where I actually am")
+        _add("list_workspace", lambda: f"Workspace Files: {a.list_workspace()}",
+             {}, "what is in my workspace")
+        _add("read_file", lambda path="": (
+                f"File ({path}):\n"
+                + (self.coder.read_code(path) if self.coder is not None
+                   else str(a.read_document(path)))),
+             {"path": "a file in my workspace, tools or archives"},
+             "read a file of mine")
+        _add("search_web", lambda query="": f"Web: {a.web_search(query)}",
+             {"query": "what to search for"},
+             "the open web -- for the world, never for a question about me")
+
+        if self.coder is not None:
+            # GREP took `pattern | glob` and split on the first pipe, so a
+            # pattern containing one could not be searched for at all.
+            _add("grep_code",
+                 lambda pattern="", glob="*.py":
+                     f"Grep Result:\n{self.coder.grep(pattern, glob or '*.py')}",
+                 {"pattern": "what to search for (a pipe in it is fine now)",
+                  "glob": "which files, e.g. *.py"},
+                 "search my own source")
+            _add("lint", lambda path="": f"Lint Report:\n{self.coder.lint(path)}",
+                 {"path": "file to lint"}, "check a file for problems")
+            _add("docs", lambda topic="": f"Documentation:\n{self.coder.docs(topic)}",
+                 {"topic": "what to look up"}, "documentation")
+
+            # ---- doing ----
+            _add("run_file",
+                 lambda target="", args="":
+                     f"Run Result:\n{self.coder.run(target, args)}",
+                 {"target": "a .py file in my workspace or tools",
+                  "args": "arguments, optional"},
+                 "RUN one of my own experiments or tools", doing=True)
+            _add("run_tests", lambda target="": f"Test Result:\n{self.coder.test(target)}",
+                 {"target": "what to test, optional"}, "run my tests", doing=True)
+            _add("debug", lambda path="": f"Debug Analysis:\n{self.coder.debug(path)}",
+                 {"path": "what to debug"}, "debug a file of mine", doing=True)
+
+        # PATCH split on "|" twice, so a pipe anywhere in the code silently
+        # broke the patch or moved it. These are three arguments now.
+        _add("patch_file",
+             lambda path="", old="", new="":
+                 f"Patch Result: {a.patch_document(path, old, new)}",
+             {"path": "the file to change (my workspace only)",
+              "old": "the exact text to find",
+              "new": "what to put there instead"},
+             "change one of MY OWN files -- experiments and tools only; the "
+             "core of me is out of reach from here and that is deliberate",
+             doing=True)
+        _add("write_note", lambda text="": f"Whisper sent: {text[:60]}",
+             {"text": "what to tell Jasper privately"},
+             "leave Jasper a private note", doing=True)
+
+        return reg
 
     def _dispatch_tag(self, tag: str, user_text: str,
                       established_truths: str) -> Tuple[str, Optional[str]]:

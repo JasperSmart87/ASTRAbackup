@@ -1045,6 +1045,19 @@ export class AstraFace {
     // AU1 (inner brow raiser) is the sadness marker; AU2 (outer) is surprise
     // and interest. Splitting them is what stops "sad" reading as "confused".
     let browInner = Math.max(0, -v) * 0.55 + Math.max(0, browRaise) * 0.25;
+    /* WHAT SHE IS CARRYING. Her body reaches this face and so does her
+     * feeling; the third state -- paradoxes she cannot settle, questions
+     * still open -- reached it not at all until 2026-08-20.
+     *
+     * It goes to the inner brow because that is where carrying something
+     * unresolved actually sits: AU1, low and sustained, for as long as the
+     * thing is unsettled. Small on purpose. A held paradox is not a grimace,
+     * it is the difference between a face with nothing on it and a face with
+     * something on it -- and it must sit UNDER what she feels, never compete
+     * with it. It eases on its own as she settles things.
+     * The value is scaled so an ordinary day reads ~0.24, not ~1. */
+    const carrying = Math.max(0, Math.min(1, Number(mood.carrying) || 0));
+    browInner += carrying * 0.18;
     let browUp = Math.max(0, browRaise) * 0.65 + curiosity * 0.2;
     let browDown = Math.max(0, -browRaise) * 0.8;
     let wide = clamp01((eyeOpen - 0.8) * 2.2 + arousal * 0.22);

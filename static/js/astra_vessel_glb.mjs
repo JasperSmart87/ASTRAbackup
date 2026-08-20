@@ -1392,6 +1392,9 @@ async function mountVessel(canvas, hud) {
 
   function setMood(m) {
     if (!m) return;
+    /* What she is carrying, straight through to her face. It is not part
+     * of her mood -- it is the third state, and it belongs in the brow. */
+    if (typeof m.carrying === "number") moodState.carrying = m.carrying;
     if (typeof m.valence === "number") moodState.valence = m.valence;
     if (typeof m.arousal === "number") moodState.arousal = m.arousal;
     if (typeof m.curiosity === "number") moodState.curiosity = m.curiosity;

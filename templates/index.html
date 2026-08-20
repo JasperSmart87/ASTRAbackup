@@ -174,9 +174,12 @@
         .msg-meta{font-size:10px;color:var(--text-dim);margin-top:3px;font-family:var(--font-mono);}
         .say-btn{margin-left:8px;background:transparent;border:1px solid var(--border);color:var(--text-dim);border-radius:6px;padding:0 7px;font-size:10px;line-height:16px;cursor:pointer;font-family:var(--font-mono);vertical-align:middle;}
         .say-btn:hover{color:var(--accent);border-color:var(--accent);}
-        /* The action row. Dim until the bubble is hovered, so a wall of
-           icons never competes with what she actually said. */
-        .msg-acts{display:inline-flex;gap:4px;margin-left:8px;opacity:0;transition:opacity .12s;vertical-align:middle;}
+        /* VISIBLE. I built these hidden until hover, for subtlety, and the
+           result was that Jasper looked at the screen, saw nothing, and said
+           it had failed -- which was the right reading. He had shown me a
+           toolbar with the icons plainly on it. A control you cannot see is
+           a control that does not exist. Dim at rest, bright on hover. */
+        .msg-acts{display:inline-flex;gap:4px;margin-left:8px;opacity:.55;transition:opacity .12s;vertical-align:middle;}
         .msg:hover .msg-acts{opacity:1;}
         .act-btn{background:transparent;border:1px solid var(--border);color:var(--text-dim);border-radius:6px;padding:0 6px;font-size:11px;line-height:16px;cursor:pointer;font-family:var(--font-mono);}
         .act-btn:hover{color:var(--accent);border-color:var(--accent);}

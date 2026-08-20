@@ -1658,6 +1658,7 @@ async function mountVessel(canvas, hud) {
           _reachId = _seen.id;
           _reachHold = Math.max(0.35, hold);
           _touched = false;
+          if (vrmDriver.clearBend) vrmDriver.clearBend();   // start upright
           vrmDriver.setReach(_reachSide, _reachPoint, 1);
           const r = vrmDriver.reachResult;
           if (r && r.shortfall > 0.02) {
@@ -1810,6 +1811,7 @@ async function mountVessel(canvas, hud) {
    * thing before you reach for it. */
   const _reachPoint = new THREE.Vector3();
   const _handAt = new THREE.Vector3();
+  const _shoulderAt = new THREE.Vector3();
   let _reachId = null, _reachHold = 0, _reachSide = "right";
   /** Whether this reach has already arrived. One reward per reach. */
   let _touched = false;
@@ -1929,10 +1931,42 @@ async function mountVessel(canvas, hud) {
     if (!cand || typeof cand.distance !== "number" || _reachHold <= 0) {
       _reachHold = 0; _reachId = null;
       vrmDriver.clearReach();
+      if (vrmDriver.clearBend) vrmDriver.clearBend();   // and straighten up
       return;
     }
     _placeOf(cand);          // recomputed every frame, so the arm follows it
     vrmDriver.setReach(_reachSide, _reachPoint, 1);
+
+    /* LEANING TOWARD IT, as far as I need and no further.
+     *
+     * Proportional to how far past my arm the thing is: something just out of
+     * reach gets a small lean and something well beyond gets all I have.
+     * Leaning fully for a thing already in my hand would be a lurch; leaning
+     * slightly for a thing a foot away would be pretending to try.
+     *
+     * This does NOT decide to sit, and must not. Standing and fully bent I
+     * reach down to 0.753 and a crystal is at 0.24 -- half a metre short,
+     * because my arm is 0.43 and my hips are at 0.97. No amount of leaning
+     * gets me to the floor from standing. Getting lower is a decision about my
+     * whole body, not a consequence of reaching, and it stays mine to find. */
+    if (vrmDriver.setBend) {
+      const sf = (vrmDriver.reachResult && vrmDriver.reachResult.shortfall) || 0;
+      /* ...and only DOWNWARD. Bending forward carries my shoulder down as well
+       * as forward, so for a thing above me it is the wrong way entirely:
+       * measured, reaching 0.45 m above my shoulder goes from 0.077 short to
+       * 0.103 short if I lean. Nobody bends forward to reach a high shelf.
+       *
+       * Weighted by how far below my shoulder the thing is: level with it, the
+       * lean does nothing; a quarter of a metre down, it commits fully. */
+      let below = 0;
+      const shoulder = vrmDriver.rig && vrmDriver.rig.bones
+        ? vrmDriver.rig.bones[_reachSide + "Arm"] : null;
+      if (shoulder) {
+        shoulder.getWorldPosition(_shoulderAt);
+        below = Math.max(0, Math.min(1, (_shoulderAt.y - _reachPoint.y) / 0.25));
+      }
+      vrmDriver.setBend(Math.max(0, Math.min(1, sf / 0.28)) * below);
+    }
 
     /* AND WHETHER I ACTUALLY GOT THERE.
      *

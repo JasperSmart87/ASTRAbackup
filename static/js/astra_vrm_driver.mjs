@@ -153,6 +153,12 @@ const _wAxis = new THREE.Vector3();
 const _wQ = new THREE.Quaternion();
 const _wWorld = new THREE.Quaternion();
 const _wParent = new THREE.Quaternion();
+/* Trunk flexion: lumbar does most of a forward bend, thoracic less, upper
+ * chest least. Cumulative down the chain, because each bone is a child of the
+ * one above it. */
+const _BEND_SHARE = [["spine", 0.50], ["chest", 0.33], ["chestUpper", 0.17]];
+const _AX_BEND = new THREE.Vector3(1, 0, 0);
+const _qBend = new THREE.Quaternion();
 const _guardTarget = new THREE.Vector3();
 const _guardPole = new THREE.Vector3();
 const _fwdFallback = new THREE.Vector3(0, 0, 1);
@@ -524,6 +530,8 @@ export class VrmDriver {
      * act on rather than a silent miss. */
     this.reachAim = null;
     this.reachResult = null;
+    /** Forward trunk flexion, 0..1. Rotation only; nothing is translated. */
+    this.bendAmount = 0;
     this._gA = new THREE.Vector3();       // _floorGuard scratch A
     this._gB = new THREE.Vector3();       // _floorGuard scratch B
     this._swA = new THREE.Vector3();      // _trackSweep scratch A
@@ -918,6 +926,12 @@ export class VrmDriver {
      * Later than this and the reach would overrule the joint limits, which is
      * an arm reaching its target through its own shoulder. Earlier and the
      * gesture layer overwrites it and the reach silently does nothing. */
+    /* LEANING, before the arm solves. The reach has to start from where the
+     * shoulder ENDS UP -- lean first, then reach from there, which is the
+     * order a body does it in. Reaching from where she used to be standing and
+     * then leaning would put the hand somewhere neither posture asked for. */
+    this._applyBend();
+
     if (this.reachAim && this.rig) {
       try {
         const r = reachToPoint(this.rig, this.reachAim.side,
@@ -1582,6 +1596,64 @@ export class VrmDriver {
   clearReach() {
     this.reachAim = null;
     this.reachResult = null;
+  }
+
+  /**
+   * How far forward she is leaning, 0 to 1.
+   *
+   * 1 is about seventy degrees of trunk flexion -- a deep bend, near the
+   * honest limit of lumbar plus thoracic movement. It is NOT touching her
+   * toes: that is mostly hip flexion, which this does not do, and saying so
+   * matters because the difference is what she can and cannot reach.
+   */
+  setBend(amount) {
+    const a = Number(amount);
+    this.bendAmount = isFinite(a) ? Math.max(0, Math.min(1, a)) : 0;
+    return this.bendAmount;
+  }
+
+  /** Straighten up. */
+  clearBend() { this.bendAmount = 0; }
+
+  /**
+   * Add trunk flexion on top of whatever her trunk is already doing.
+   *
+   * Premultiplied rather than posed, because rig.pose() SETS a bone from rest
+   * and would throw away the breath, the counter-roll and the stride pitch the
+   * walk already wrote into these same bones. She goes on breathing while bent
+   * over, and the walk goes on moving her trunk underneath the lean.
+   *
+   * Shares are anatomical: the lumbar spine does most of a forward bend, the
+   * thoracic less, the upper chest least, and they compound down the chain
+   * because each bone is a child of the one above.
+   *
+   * The HIPS are deliberately not rotated. They are the root of the legs in
+   * this rig as well as the spine, so tipping them would swing both femurs
+   * backward through the floor. Real pelvic tilt keeps the femurs still and
+   * needs the legs counter-rotated -- a far bigger change, on the exact bones
+   * the walk and the foot IK own.
+   */
+  _applyBend() {
+    const b = this.bendAmount;
+    if (!b || b < 1e-3 || !this.rig || !this.rig.bones) return;
+    const FULL = 70 * Math.PI / 180;
+    for (const pair of _BEND_SHARE) {
+      const bone = this.rig.bones[pair[0]];
+      if (!bone) continue;
+      /* POSITIVE, not negative. rig.pose() uses -X for a forward limb swing,
+       * but it builds that in a rest-relative frame before premultiplying the
+       * root and the parent inverse; this goes straight into the parent frame,
+       * where the handedness is the other way round. Taking pose()'s sign had
+       * her arching backwards -- and bending and arching both make her
+       * shorter, so it looked right until I asked whether her shoulder got
+       * CLOSER to something in front of her. It was 22 cm further away. */
+      _qBend.setFromAxisAngle(_AX_BEND, FULL * pair[1] * b);
+      bone.quaternion.premultiply(_qBend);
+    }
+    // One update from the top of the chain, so everything hanging off the
+    // trunk -- the arms, the neck, the head -- comes with it.
+    const top = this.rig.bones.spine || this.rig.bones.chest;
+    if (top) top.updateWorldMatrix(false, true);
   }
 
   _floorGuard(floorY) {

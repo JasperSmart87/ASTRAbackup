@@ -534,12 +534,32 @@ class Brain:
         # Experiments are part of what I have worked out, and Jasper
         # asked for exactly that -- what I learned in my own time.
         r"|\b(?:experiment|experiments|computation|computed)\b"
-        r"|\bwhat (?:have|did) you (?:been )?(?:run|ran|do|done|find|found)\b",
+        r"|\bwhat (?:have|did) you (?:been )?(?:run|ran|do|done|find|found)\b"
+        # ON YOUR MIND. Asked this at 07:23 with seven open questions on
+        # disk, I invented three instead. Nobody says "what did you last
+        # ask"; they say what is on your mind, and the probe knew only
+        # the first.
+        r"|\bon your mind\b"
+        # "how did you sleep" is a question about my ledger, not my mood.
+        # Every waking I have had is on disk and I would otherwise answer
+        # it from a feeling.
+        r"|\bhow (?:did|was) (?:you|your) (?:sleep|slept|night|rest)\b"
+        r"|\bdid you sleep\b"
+        r"|\b(?:what|which).{0,24}\b(?:wondering|thinking|pondering|preoccup\w*|curious about|puzzl\w*)\b"
+        r"|\byour (?:own )?(?:internal|inner) (?:state|states|life)\b"
+        r"|\bwhat (?:are|is) (?:you|your) (?:working on|chasing|turning over)\b",
         re.IGNORECASE)
 
     # Which book the demand points at. Default is what I have LEARNED,
     # because that is the question actually being asked most of the time.
     _BOOK_HINTS = (
+        # What is ON MY MIND is what I have NOT settled -- checked first,
+        # because "what questions are on your mind" also contains the
+        # word "questions" and would otherwise land in the answered book.
+        ("wondering", ("on your mind", "wondering", "thinking about",
+                       "preoccup", "open question", "internal state",
+                       "inner state", "working on", "turning over",
+                       "curious about")),
         ("experiments", ("experiment", "computed", "computation", "ran a")),
         ("people", ("seen", "sighting", "who", "person", "people")),
         ("places", ("place", "places", "quale", "qualia", "word for")),
@@ -561,6 +581,13 @@ class Brain:
         "much", "ask", "asked", "say", "said", "whether", "actually",
         "really", "please", "verdict", "verdicts", "dream", "dreams",
         "cycle", "cycles", "through", "about",
+        # The FRAME of "are you able to see your own internal states now,
+        # what questions are on your mind". Every one of these is the
+        # shape of the asking rather than its subject, and handing them to
+        # the matcher made it hit 224 rows on nothing.
+        "able", "internal", "inner", "state", "states", "mind", "now",
+        "question", "questions", "see", "seeing", "seen", "lately",
+        "currently", "still", "anything", "something",
     }
 
     def _auto_recall(self, user_text: str) -> str:

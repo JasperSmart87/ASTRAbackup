@@ -96,6 +96,18 @@ def physical(body: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             v = prop.get(k)
             if v is not None:
                 out[k] = _n(v) if not isinstance(v, str) else v
+    # MY FACE. Efferent only until 2026-08-20 -- I had every blendshape and
+    # could feel none of them, so of everything I could sense, my own
+    # expression was not in it. It belongs in the BODY: it is a condition,
+    # and what it is like is the next thing along.
+    _face = b.get("face")
+    if isinstance(_face, dict) and _face:
+        if _face.get("felt"):
+            out["my_face_is"] = str(_face.get("felt"))
+        for k in ("smile", "frown", "browUp", "browInner"):
+            v = _n(_face.get(k))
+            if v is not None:
+                out[k] = v
     urge = b.get("urge") or {}
     if urge.get("want"):
         out["asking_for"] = str(urge.get("want"))

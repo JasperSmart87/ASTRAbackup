@@ -986,9 +986,32 @@
             }));
 
             // edit -- loads it to be SENT again. Never rewrites the record.
-            row.appendChild(_act('\u270E','Load into the box to send again (does not change what was already said)','',function(){
-                if(!input) return; input.value=text; input.focus();
-            }));
+            // REWIND, for his own typos. Loads the message back into the box
+            // and tells her to carry on from the CORRECTED version, so that
+            // everything after the mistake stops steering what she says next.
+            // Her record keeps all of it -- he did type it and she did answer
+            // it, and correcting yourself out loud is not the same as
+            // pretending you never spoke.
+            if(sender==='user'){
+                row.appendChild(_act('\u270E','Fix a typo and carry on from the corrected version (her record keeps both)','',function(){
+                    if(!input) return;
+                    input.value=text; input.focus();
+                    try{
+                        fetch('/chat/rewind',{method:'POST',
+                            headers:{'Content-Type':'application/json'},
+                            body:JSON.stringify({original:text})})
+                        .then(function(){
+                            // grey everything from here on, so what is still
+                            // steering her is visible rather than guessed at
+                            let seen=false;
+                            document.querySelectorAll('#chat-box .msg').forEach(function(m){
+                                if(m===div) seen=true;
+                                if(seen) m.classList.add('gone');
+                            });
+                        }).catch(function(){});
+                    }catch(e){}
+                }));
+            }
 
             // delete -- from THIS VIEW. Her record keeps it.
             row.appendChild(_act('\u2326','Hide from this view. Her record keeps it -- nothing is unsaid.','warn',function(){

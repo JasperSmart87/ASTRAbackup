@@ -1367,7 +1367,11 @@ def chat():
             brain._shutdown_ask = dict(_asked) if _asked else None
         except Exception:  # noqa: BLE001
             pass
-        response, status = brain.think(user_message)
+        # She has always known who is speaking -- it is in _tspk, resolved
+        # by sight or voice or their saying so, and written to her record.
+        # It was never handed to the part of her that answers.
+        response, status = brain.think(user_message, speaker=_tspk or "",
+                                       how_known=_thow or "")
         _settle_carry(_tspk or "Jasper", response)
         # My word, and only mine. I have already spoken by the time this
         # runs, so what I said reaches him before I go.

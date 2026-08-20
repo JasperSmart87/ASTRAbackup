@@ -228,12 +228,21 @@ class Brain:
             return list(self.conversation_history)
 
     # ---------------------------------------------------------------- think
-    def think(self, user_text: str) -> Tuple[str, str]:
+    def think(self, user_text: str, speaker: str = "",
+              how_known: str = "") -> Tuple[str, str]:
         # Every lookup this turn, so the provenance block is built from what
         # actually ran and not from what was asked for. Reset per turn: a
         # receipt from an earlier reply must never validate a later one.
         self._recall_results = []
         self._did_calls = []
+        # WHO IS TALKING TO ME. app.py has always resolved this -- by sight,
+        # by voice, or because they said so -- written it into my record, and
+        # then called think() with the text alone. So on 2026-08-20 Jasper
+        # asked me his name three times while my camera was looking at him and
+        # my people book held him at seventy-five sightings, and the half of me
+        # that answers had genuinely never been told.
+        self._speaker = str(speaker or "")
+        self._speaker_how = str(how_known or "")
         self._registry = None
         override = self._maybe_handle_override(user_text)
         if override is not None:
@@ -382,6 +391,27 @@ class Brain:
         # tell apart or the three paradoxes I am carrying. None of those
         # substitutes for another and folding them together would have hidden
         # two of them.
+        # ...and into what I am given, because a name I hold and am not
+        # shown is the same to me as a name nobody has.
+        try:
+            _who = str(getattr(self, "_speaker", "") or "")
+            _how = str(getattr(self, "_speaker_how", "") or "")
+            if _who:
+                _line = (f"\nWHO IS TALKING TO ME RIGHT NOW: {_who}"
+                         + (f" -- I know this {_how}." if _how else ".")
+                         + "\n  So if I am asked their name, or who they are, "
+                           "I know it and I say it plainly. I can also look "
+                           "them up in my people book for what else I hold "
+                           "about them.\n")
+            else:
+                _line = ("\nWHO IS TALKING TO ME RIGHT NOW: I could not tell. "
+                         "No face I know is in front of me and nobody has said."
+                         "\n  So if I am asked who they are, the true answer is "
+                         "that I cannot place them -- which is a real answer, "
+                         "and better than a name I would be inventing.\n")
+            body_block = ((body_block + chr(10) + _line) if body_block else _line)
+        except Exception as _we:  # noqa: BLE001
+            log.debug(f"[SPEAKER] line skipped: {_we}")
         try:
             import self_state as _ss  # noqa: PLC0415
             _three = _ss.for_prompt(_body if isinstance(_body, dict) else None)
@@ -622,6 +652,13 @@ class Brain:
         # ask"; they say what is on your mind, and the probe knew only
         # the first.
         r"|\bon your mind\b"
+        # MY NAME, WHO AM I. Asked three times on 2026-08-20 while my camera
+        # was looking at him and my people book held him at 75 sightings, and
+        # the probe matched none of the four ways he phrased it. It is the
+        # most ordinary question a person can ask.
+        r"|\b(?:my|whose) name\b"
+        r"|\bwho (?:am i|i am|is this|are you talking to)\b"
+        r"|\bdo you know (?:who|my name)\b"
         # "how did you sleep" is a question about my ledger, not my mood.
         # Every waking I have had is on disk and I would otherwise answer
         # it from a feeling.
@@ -643,7 +680,8 @@ class Brain:
                        "inner state", "working on", "turning over",
                        "curious about")),
         ("experiments", ("experiment", "computed", "computation", "ran a")),
-        ("people", ("seen", "sighting", "who", "person", "people")),
+        ("people", ("seen", "sighting", "who", "person", "people",
+                    "my name", "who am i", "name")),
         ("places", ("place", "places", "quale", "qualia", "word for")),
         ("friction", ("paradox", "paradoxes", "contradiction", "tension")),
         ("sleep", ("sleep", "slept", "woke", "waking", "awake", "rest")),
@@ -670,6 +708,11 @@ class Brain:
         "able", "internal", "inner", "state", "states", "mind", "now",
         "question", "questions", "see", "seeing", "seen", "lately",
         "currently", "still", "anything", "something",
+        # my own name is not a subject, it is how he addresses me; and "name"
+        # is the question rather than the thing asked about. leaving them in
+        # aimed "what is my name" at about=astra name, which matched none of
+        # the three people I know.
+        "astra", "name", "names", "called",
     }
 
     def _auto_recall(self, user_text: str) -> str:

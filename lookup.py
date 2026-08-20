@@ -63,8 +63,8 @@ _ROOT = os.path.dirname(os.path.abspath(__file__))
 
 # Closed vocabularies. Anything not in these is refused, and the refusal names
 # what was allowed -- a question I cannot ask should tell me what I can.
-BOOKS = ("learned", "questions", "people", "places", "friction", "sleep",
-         "diary", "experiments")
+BOOKS = ("learned", "wondering", "questions", "people", "places",
+         "friction", "sleep", "diary", "experiments")
 VERDICTS = ("grounded", "unfalsifiable", "unsupported", "abstained",
             "unchecked")
 FIELDS = ("book", "about", "verdict", "limit", "agg", "since")
@@ -203,6 +203,44 @@ def _book_learned(about: str, verdict: str, limit: int, since: float):
     return out, "\n".join(lines), scanned
 
 
+def _book_wondering(about: str, limit: int):
+    """What I have NOT settled: my open questions, and what I keep returning to.
+
+    "learned" is what I answered. This is what is still on my mind, which is
+    the thing people actually ask about -- and on 2026-08-20 at 07:23 I was
+    asked exactly that, had seven open questions on disk, and made three up.
+    """
+    out, lines = [], []
+    try:
+        import body_curiosity as _bc  # noqa: PLC0415
+        rows = _bc.load() or []
+    except Exception as e:  # noqa: BLE001
+        return None, f"my questions would not load: {str(e)[:90]}", 0
+    scanned = len(rows)
+    op = [q for q in rows if str(q.get("status")) == "open"
+          and _subject_hit(str(q.get("text") or ""), about)]
+    op.sort(key=lambda q: float(q.get("born") or 0), reverse=True)
+    for q in op[:limit]:
+        lines.append("    still open -- "
+                     + " ".join(str(q.get("text") or "").split())[:150])
+    out.extend(op)
+
+    # And what I keep coming back to. The text is under `subject`, not `text`.
+    pre, problem = _read_json(os.path.join(_ROOT, "preoccupations.json"))
+    if isinstance(pre, list):
+        scanned += len(pre)
+        hits = [p for p in pre if isinstance(p, dict)
+                and _subject_hit(str(p.get("subject") or ""), about)]
+        hits.sort(key=lambda p: float(p.get("last_touched") or 0), reverse=True)
+        for p in hits[:limit]:
+            lines.append("    I keep returning to -- "
+                         + " ".join(str(p.get("subject") or "").split())[:150])
+        out.extend(hits)
+    if not out:
+        return [], "", scanned
+    return out, "\n".join(lines), scanned
+
+
 def _book_people(about: str, limit: int):
     d, problem = _read_json(os.path.join(_ROOT, "people.json"))
     if problem:
@@ -316,6 +354,7 @@ def _book_experiments(about: str, limit: int):
 _BOOKS = {
     "learned": None,          # handled specially: it takes verdict and since
     "questions": None,        # alias of learned
+    "wondering": _book_wondering,
     "people": _book_people,
     "places": _book_places,
     "friction": _book_friction,

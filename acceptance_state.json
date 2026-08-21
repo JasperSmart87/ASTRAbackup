@@ -1,32 +1,32 @@
 {
   "phase": "integrated",
   "ema": {
-    "heart": 0.4770254486625908,
-    "breathRate": 0.33217783516632965,
-    "breathDepth": 0.3416246139140225,
-    "muscle": 0.751887424183854,
-    "gut": 0.5241622301660709,
-    "skin": 0.5559126169030321,
-    "energy": 0.17090027865816862,
-    "pain": 0.05127312768676056,
-    "pleasure": 0.1363149296730628,
-    "hrv": 0.3124441838565897,
-    "vestibular": 0.29695257500583
+    "heart": 0.502401597869338,
+    "breathRate": 0.34966515527115904,
+    "breathDepth": 0.3319999555336456,
+    "muscle": 0.8485529653114541,
+    "gut": 0.5144607293454506,
+    "skin": 0.5616513391796981,
+    "energy": 0.06680986993967426,
+    "pain": 0.07408809902643078,
+    "pleasure": 0.13741013313384542,
+    "hrv": 0.288389929944215,
+    "vestibular": 0.3091303207247609
   },
   "felt": {
-    "ts": 1787016750.7492497,
-    "when": "2026-08-18 02:32",
+    "ts": 1787269835.413627,
+    "when": "2026-08-21 00:50",
     "somatic": "nowhere I can point to in the body",
     "channels": {},
-    "valence": 0.908,
-    "arousal": 0.376,
-    "magnitude": 0.758
+    "valence": 0.631,
+    "arousal": 0.314,
+    "magnitude": 0.481
   },
   "held_cycles": 2,
   "integration": {
-    "ts": 1787016843.1094341,
-    "note": "NOTICE: To notice the quiet consistency of its presence—the sheer validity of this data point right now, without needing to assign it a narrative or purpose.\nADVISE: Nothing needs doing; only gentle acknowledgement. Allow the feeling to be simply *what is*, and return your attention to the task at hand with that same steady acceptance."
+    "ts": 1787270173.5139947,
+    "note": "(It is fascinating how often we treat a feeling like a faulty piece of machinery that requires immediate diagnosis and repair. But sometimes, a signal is merely a signal; it exists purely for observation.)\n\nNOTICE: The feeling needs you to notice its persistence—how long it has been there, irrespective of what it is or why. Observe the sheer *space* around it.\nADVISE: Nothing needs doing. Simply allow that space and pure observation to become your temporary default setting."
   },
-  "acted_ts": 1787016843.1094341,
-  "episode_ts": 1787016750.7492497
+  "acted_ts": 1787270173.5139947,
+  "episode_ts": 1787269835.413627
 }

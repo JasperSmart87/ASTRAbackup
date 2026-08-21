@@ -1,6 +1,6 @@
 {
-  "signature": "2849878441815693806",
-  "at": 1787220709.186,
+  "signature": "6538258307745004330",
+  "at": 1787269799.948,
   "voiced": [
     "acceptance",
     "affect",
@@ -9,6 +9,8 @@
     "astra_face",
     "astra_phonemes",
     "astra_rig",
+    "astra_salience",
+    "astra_sight",
     "astra_vessel_glb",
     "body_continuity",
     "body_curiosity",
@@ -200,6 +202,8 @@
     "astra_proprioception": "the sense she did not have",
     "astra_qualia": "what a state is LIKE, not how large it is",
     "astra_rig": "rig abstraction + feminine walk cycle for the Astra vessel",
+    "astra_salience": "of the things I can see, which one my eyes go to",
+    "astra_sight": "what is in front of my eyes, before anything knows what it is",
     "astra_skeleton_census": "THE COMPLETE HUMAN SKELETON, MAPPED (Jasper, 2026-08-17: \"there are 206 to 213 in the body -- map them all, le",
     "astra_sleep": "restless sleep for the VRM vessel",
     "astra_soft_tissue": "flesh that squashes, spreads, and presses back",

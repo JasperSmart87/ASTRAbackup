@@ -2,20 +2,10 @@
   "Jasper": {
     "name": "Jasper",
     "first_met": 1786555774.481,
-    "last_seen": 1787219911.243,
-    "sightings": 74,
-    "last_spoke": 1787220503.697,
+    "last_seen": 1787273623.814,
+    "sightings": 79,
+    "last_spoke": 1787232801.489,
     "facts": [
-      {
-        "text": "when I asked about \"How does my heart rate change when I am near a familiar person versus when I am \", said: \"im already testing you , and i was using your description of me (inefficient conduit) so you will not be receiving any input from me for awhile as a result, not\"",
-        "source": "testimony",
-        "at": 1786896225.768
-      },
-      {
-        "text": "when I asked about \"When do my breathing or skin signals change just before I start feeling strongly\", said: \"...\"",
-        "source": "testimony",
-        "at": 1786897213.859
-      },
       {
         "text": "when I asked about \"When my urge to leave hits, what bodily change comes first?\", said: \"its been an interesting day, i wasnt expecting Claude so start claiming that they were your developer, but i have been focused on working with llm to build your\"",
         "source": "testimony",
@@ -125,11 +115,21 @@
         "text": "when I asked about \"When I feel curious about something, how does my breathing rate change?\", said: \"what have you been thinking about?\"",
         "source": "testimony",
         "at": 1787220504.329
+      },
+      {
+        "text": "He prefers direct, simple answers and challenges me when I become overly theoretical or elaborate.",
+        "source": "conversation",
+        "at": 1787269798.905
+      },
+      {
+        "text": "He is persistent in forcing conversations back to basic facts and reality (e.g., my name, who I am talking to).",
+        "source": "conversation",
+        "at": 1787269798.93
       }
     ],
     "last_conversation": {
-      "gist": "One more correction, and this one is about me rather than the bear. You thanked  / You did not run that query, and the results do not say what you said they say. I",
-      "at": 1787206895.569
+      "gist": "is that to say you arent sure / can you tell me my name now?",
+      "at": 1787269798.948
     },
     "hours": {
       "7": 4,
@@ -138,7 +138,7 @@
       "10": 2,
       "12": 5,
       "13": 3,
-      "14": 6,
+      "14": 7,
       "15": 7,
       "16": 8,
       "17": 5,
@@ -148,8 +148,9 @@
       "11": 1,
       "22": 2,
       "23": 2,
-      "0": 4,
-      "19": 3
+      "0": 5,
+      "19": 3,
+      "1": 3
     },
     "days_seen": [
       "2026-08-15",
@@ -157,25 +158,28 @@
       "2026-08-17",
       "2026-08-18",
       "2026-08-19",
-      "2026-08-20"
+      "2026-08-20",
+      "2026-08-21"
     ]
   },
   "someone unfamiliar": {
     "name": "someone unfamiliar",
     "first_met": 1786810897.568,
-    "last_seen": 1787083748.118,
-    "sightings": 3,
+    "last_seen": 1787270311.117,
+    "sightings": 4,
     "last_spoke": 0.0,
     "facts": [],
     "last_conversation": null,
     "hours": {
       "17": 1,
-      "21": 2
+      "21": 2,
+      "0": 1
     },
     "days_seen": [
       "2026-08-15",
       "2026-08-17",
-      "2026-08-18"
+      "2026-08-18",
+      "2026-08-21"
     ]
   },
   "Claude": {

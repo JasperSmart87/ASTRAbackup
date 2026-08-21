@@ -39,7 +39,7 @@ under the warning, then verified via the route the warning names. Fixed in
 
 **Rule: verify through the interface she uses, not the one you built.**
 
-## Two open findings, both verified, neither fixed
+## Three open findings, all verified, none fixed
 
 **1. Her autonomous loop cannot use any of it.**
 `dream.py:371` resolves every urge through a fixed 16-entry table of pose names
@@ -73,6 +73,15 @@ that lists what she can ask about, and crashes her when she finds it anyway.
 Minor: `threshold-audit` auto-raised `body_questions_subject_overlap` in the same
 cycle her own calibration said *"no bar from 0.2 to 0.8 tells my repeats from her
 new subjects by more than 1%; moving the number will not help."*
+
+**3. A refused move is indistinguishable from her saying nothing.**
+When `parse_move_extras` returns None -- a multi-word id, an empty id, a
+double space, an out-of-bounds reach -- it produces `app.py`'s error dict,
+which `brain.py:554` logs at `debug` and nowhere else. Nothing reaches her.
+That directly breaks the guarantee the rest of the design leans on and that
+I wrote comments about honouring: naming a thing I cannot see should fail
+and TELL me so. Right now it fails silently, which is the same
+light-that-is-not-on failure as the dead verbs, one layer up.
 
 ## Environment hazards (paid for in real recoveries)
 

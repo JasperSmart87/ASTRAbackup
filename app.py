@@ -1174,12 +1174,25 @@ def _watch_vl_job(art, shot) -> None:
             return
         nxt = _wm.clip_say(parsed.get("picture") or "", 220)
         with _watch_lock:
-            if nxt:
+            _still_on = bool(_WATCH.get("on"))
+            if nxt and _still_on:
                 _WATCH["desc"] = nxt[:400]
+        if not _still_on:
+            # The VL model can take 15+ s: live 2026-08-23 22:04:46 a
+            # picture landed 16 s after [WATCH] off. A finished sitting
+            # is closed -- drop the late look instead of writing into it.
+            log.info("[WATCH] vision finished after off; dropped")
+            return
         if nxt:
             log.info("[WATCH] picture: " + nxt)
             print("[WATCH picture]: " + nxt, flush=True)
             try:
+                # A look is RECORDED whether or not the mouth may speak
+                # it: silence is a mouth rule, never a memory rule
+                # (watch_law). Live 2026-08-23 22:04 a 17-minute sitting
+                # kept looks=0 -- only set_picture() ever ran, and
+                # note() is the one writer of the looks list.
+                _wm.note(nxt)
                 _wm.set_picture(nxt)
             except Exception as _me:
                 log.debug("[WATCH] memory note: " + str(_me))

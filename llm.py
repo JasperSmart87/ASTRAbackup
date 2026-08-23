@@ -30,6 +30,14 @@ log = get_logger("LLM")
 
 OFFLINE_REPLY = "I lost that thought. Say it again?"
 
+# gemma-4-e4b cannot have its thinking disabled (the LM Studio toggle never
+# binds), and thinking spends OUTPUT tokens without ever entering the working
+# context. A budget clipped to the 2048 working law therefore starves the
+# answer: live 2026-08-23 21:21, three calls in a row spent the whole budget
+# reasoning and she had nothing to say. Thought gets its own transient room,
+# ceilinged by what is actually loaded in VRAM (checked live, never assumed).
+THINK_HEADROOM_TOKENS = int(os.environ.get("ASTRA_THINK_HEADROOM_TOKENS", "768"))
+
 import re as _re_channel
 
 _CHANNEL_MARKER = _re_channel.compile(r"<\|?channel\|?>(?:thought\b)?")
@@ -330,6 +338,11 @@ class LLMClient:
                 messages, reserve=max(_ta.RESERVE_MIN, min(_want, 512)))
             _cap = _ta.cap_output(_pest, _want)
             max_tokens = max(_ta.RESERVE_MIN, _cap)
+            if THINK_HEADROOM_TOKENS > 0:
+                _ld, _ = _loaded_context(self.cfg.llm.base_url)
+                if _ld > (_pest + max_tokens + 64):
+                    max_tokens = min(max_tokens + THINK_HEADROOM_TOKENS,
+                                     _ld - _pest - 64)
         except Exception:
             _pest, _cap = 0, int(max_tokens or self.cfg.llm.max_tokens)
             max_tokens = _cap
@@ -447,7 +460,7 @@ class LLMClient:
                     _kw = dict(
                         model=self.cfg.llm.model,
                         messages=_short,
-                        max_tokens=320,
+                        max_tokens=320 + max(0, THINK_HEADROOM_TOKENS),
                         temperature=temp,
                     )
                     try:
@@ -739,10 +752,23 @@ class LLMClient:
         parts = [p.strip() for p in _re.findall(r"[^.!?]+[.!?]", t) if p.strip()]
         if not parts:
             return None
+        # Speech is the last real sentence, not the plan (e0626dd's own law).
+        # A thought about HOW to answer -- outline markup, talk of drafts,
+        # budgets, "the response", "the user" -- must never reach the mouth:
+        # live 2026-08-23 21:21 she said aloud "~640 characters):** The
+        # response needs to be concise but evocative."
+        _plan = ("**", "response", "answer", "reply", "the user", "draft",
+                 "outline", "concise", "characters", "tokens", "budget",
+                 "i should", "let me", "needs to be", "format", "json",
+                 "psychological", "prompt")
+
+        def _speakable(s: str) -> bool:
+            if len(s) < 12 or not s[:1].isalpha() or not s[:1].isupper():
+                return False
+            low = s.lower()
+            return not any(m in low for m in _plan)
+        parts = [p for p in parts if _speakable(p)]
+        if not parts:
+            return None
         chunk = " ".join(parts[-2:])
-        if len(chunk) < 12:
-            return None
-        low = chunk.lower()
-        if "json" in low or "format:" in low or "psychological" in low:
-            return None
         return chunk[:640]

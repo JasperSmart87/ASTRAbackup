@@ -262,7 +262,16 @@ export class ActionQueue {
      * because the server does not know and must not guess. */
     if (op === "attend" || op === "approach" || op === "take") {
       const fn = api[op];
-      if (fn) fn(item.id, item.hold);
+      /* Delivery `id` is viN. The thing I named is `target` (or leftover
+       * `id` when the server did not stamp a delivery id). */
+      const thing = item.target || item.name || item.id;
+      if (!fn) {
+        console.warn("[queue] api." + op + " is missing; " + String(thing)
+          + " was not " + op);
+        this._finish();
+        return;
+      }
+      fn(thing, item.hold);
       return;
     }
     if (op === "lean") {

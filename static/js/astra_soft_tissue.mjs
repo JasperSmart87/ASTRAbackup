@@ -69,7 +69,8 @@
  * costs nothing and contact still starts from the first millimetre of press.
  */
 import * as THREE from "three";
-import { installGluteBones, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat, densifySeatCloth, deriveGluteRegion, SEAT_DEPTH_FRACTION, densifySeatSkin, smoothGluteWeights, carveCleft, CLEFT_DEPTH_DEFAULT, bakeCleftShadow, CLEFT_SHADOW_DEFAULT } from "/static/js/astra_glutes.mjs";
+import { installGluteBones, bindCoverToOccupant, encloseCover, GLUTE_VOLUME_DEFAULT, setGluteVolume, SEAT_DEPTH_DEFAULT, sculptSeat, densifySeatCloth, deriveGluteRegion, SEAT_DEPTH_FRACTION, densifySeatSkin, smoothGluteWeights, carveCleft, CLEFT_DEPTH_DEFAULT, bakeCleftShadow, CLEFT_SHADOW_DEFAULT } from "/static/js/astra_glutes.mjs";
+import { attachFleshColliders } from "/static/js/astra_vrm_springs.mjs";
 
 /* OFF for her. The lab can turn it on with ?densify=1 to work on the
  * skinning without ever changing what she boots into. */
@@ -124,7 +125,7 @@ export const SOFT_TISSUE = {
    * feeling never changes. Walking skips this -- the carrier-motion gate
    * already knows a moving body from a pressed one, and her natural sway
    * should render in full. */
-  springVisualDeflect: 0.30,
+  springVisualDeflect: 0.55,
   /* How hard a compressed region shoves whatever is compressing it. This is
    * the "affect each other's movement" half: press one side and the other
    * rolls away instead of sitting still. Applied as scale on the neighbour,
@@ -670,37 +671,29 @@ export function setupSoftTissue(vrm) {
           "peak", derived.peakDepth, "m behind hips at y", derived.peakY);
       }
       glutes = installGluteBones(vrm);
-      /* soften what those bones hold before anything scales them, or the
-       * weight boundary shows through her skin as a squared-off edge */
+      /* soften what those bones hold so a press does not show a hard edge.
+       * Do NOT sculpt, densify, carve, or rest-scale the seat: the VRM mesh
+       * is the shape. The bones only jiggle. */
       const gw = smoothGluteWeights(vrm, 8);
       if (gw) console.info("[glutes] weights softened:", gw);
-      if (glutes) setGluteVolume(vrm, GLUTE_VOLUME_DEFAULT);
-      /* The SHAPE of her seat does not depend on borrowing bones -- it is
-       * written into the vertices. Tying it to the install meant a model
-       * with no spare bone had no seat at all (measured 2026-08-17 on the
-       * unclothed model). Sculpt regardless; the bones only add press. */
-      /* HER SKIN IS NOT SUBDIVIDED RIGHT NOW -- and this is why.
-       * densifySeatSkin() splits the seat 1->16 so it can hold a deeper
-       * curve, and standing still it measured and looked perfect. Posed
-       * and MOVING it tore her open: holes through the hip and the
-       * gluteal fold, 2026-08-17, Jasper's screenshots. Every new vertex
-       * is born on an edge and inherits merged skin weights, and where
-       * bone influence changes fastest -- exactly the hip crease and the
-       * fold -- that merge does not hold when the joint rotates.
-       * The function stays; the call does not, until the skinning is
-       * right and the proof is a moving body, not a still one. */
-      const dens = ASTRA_DENSIFY_SEAT_SKIN ? densifySeatSkin(vrm, 2) : null;
-      if (dens) console.info("[glutes] seat skin densified:", dens.tris, "tris");
-      densifySeatCloth(vrm, 2);
-      /* proportional to the seat she actually has */
-      sculptSeat(vrm, (derived && derived.peakDepth
-        ? derived.peakDepth * SEAT_DEPTH_FRACTION : SEAT_DEPTH_DEFAULT));
-      /* and the line down her middle, cut after the mass is placed */
-      carveCleft(vrm, CLEFT_DEPTH_DEFAULT);
-      /* and the shadow that lets a valley read at all, painted into
-       * her skin over the cleft alone -- MToon computes no occlusion */
-      const cs = bakeCleftShadow(vrm, CLEFT_SHADOW_DEFAULT);
-      if (cs) console.info("[glutes] cleft shadow baked:", cs);
+      if (glutes) {
+        const cover = bindCoverToOccupant(vrm, glutes);
+        if (cover && cover.verts) {
+          console.info("[flesh] cover verts bound to occupant:", cover.verts);
+        }
+        const enc = encloseCover(vrm, glutes);
+        if (enc && enc.verts) {
+          console.info("[flesh] cover enclosed occupant:", enc.verts);
+        }
+        setGluteVolume(vrm, 1);
+      }
+      try {
+        const n = attachFleshColliders(vrm);
+        if (n) console.info("[flesh] cloth colliders on flesh bones:", n);
+      } catch (ce) {
+        console.warn("[glutes] cloth colliders skipped:", ce && ce.message);
+      }
+      console.info("[glutes] authored mesh kept; jiggle bones only");
     }
     catch (e) { console.warn("[soft-tissue] glute bones not installed:", e && e.message); }
   }
@@ -716,7 +709,7 @@ export function setupSoftTissue(vrm) {
      * 0.4%%. A term that only ever reports its own calibration error is not a
      * measurement, so it is gone. The seat answers the cursor and nothing
      * else. */
-    const seat = { axis: "z", radius: 0.055, a0: -0.06, a1: 0.06,
+    const seat = { axis: "z", radius: 0.09, a0: -0.05, a1: 0.05,
                    pressedOnlyBy: ["pointer"] };
     specs.push({ ...seat, key: "glute-L", bone: glutes.L.name });
     specs.push({ ...seat, key: "glute-R", bone: glutes.R.name });

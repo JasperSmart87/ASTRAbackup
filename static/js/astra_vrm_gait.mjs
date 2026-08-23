@@ -13,7 +13,8 @@ import { applyFootTargetIK, clampFootTarget } from "/static/js/astra_vrm_ik.mjs"
 import {
   setupSoftTissue,
   stepSoftTissue,
-} from "/static/js/astra_soft_tissue.mjs";
+} from "/static/js/astra_soft_tissue.mjs?v=base1";
+import { poseGlutes } from "/static/js/astra_glutes.mjs";
 
 /* Soft-tissue contact state, one per VRM. A WeakMap rather than a field on
  * the driver because the spring step here is a free function and never sees
@@ -904,7 +905,7 @@ function applyVrmGait(vrm, state, profile, opts) {
   }
   return state.actionLabel;
 }
-function finalizeVrmFrame(vrm, dt) {
+function finalizeVrmFrame(vrm, dt, opts) {
   const clamped = Math.min(0.033, Math.max(1e-3, dt));
   // Do NOT run lookAt.update here. Bone-type lookAt rewrites eye quaternions
   // and can leave lids looking wrong when combined with morph blinks. AstraFace
@@ -940,6 +941,20 @@ function finalizeVrmFrame(vrm, dt) {
   } catch {
   }
   try {
+    let st = _softTissue.get(vrm);
+    if (st === undefined) {
+      st = setupSoftTissue(vrm);
+      _softTissue.set(vrm, st);
+      try { window.__astraSoftTissue = st; } catch (_e) { /* headless */ }
+    }
+  } catch {
+  }
+  /* flesh_law: occupied space (flesh pose) then cloth springs. */
+  try {
+    poseGlutes(vrm, clamped, opts || {});
+  } catch {
+  }
+  try {
     vrm.springBoneManager?.update(clamped);
   } catch {
   }
@@ -948,15 +963,7 @@ function finalizeVrmFrame(vrm, dt) {
    * the two compose instead of fighting. Springs rotate the chain aside;
    * this is what makes contact deform rather than merely displace. */
   try {
-    let st = _softTissue.get(vrm);
-    if (st === undefined) {
-      st = setupSoftTissue(vrm);
-      _softTissue.set(vrm, st);
-      /* The lab needs to SEE the live state -- a probe state built on the side
-       * has its own gates and its own rest, and diagnosing the live loop
-       * through a healthy probe already cost one wrong theory. */
-      try { window.__astraSoftTissue = st; } catch (_e) { /* headless */ }
-    }
+    const st = _softTissue.get(vrm);
     if (st) stepSoftTissue(st, clamped);
   } catch {
   }

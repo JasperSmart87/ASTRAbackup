@@ -404,7 +404,11 @@ export function applyFootIK({
       const heelBack = footLen * 0.36;   // heel behind the ankle
       const toeFwd = footLen;            // toe ahead of the ankle
       // Ankle rides forward over the contact point, heel-to-toe.
-      const along = -heelBack + (heelBack + toeFwd) * roll;
+      // Linear `roll` moved the ankle too early/far in late stance
+      // (skill: walk late-stance slip 1.11 m/s). Real rollover is
+      // back-loaded: slow through foot-flat, fast at push-off.
+      const rock = roll * roll;
+      const along = -heelBack + (heelBack + toeFwd) * rock;
       // ...and lifts at both ends: heel raised at contact, ankle high at push-off.
       // Determinant 4 of gait (Saunders/Inman/Eberhart 1953, the "ankle
       // rocker"): the ankle's centre of rotation is ELEVATED at heel strike,

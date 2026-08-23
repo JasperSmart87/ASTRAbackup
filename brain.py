@@ -229,7 +229,7 @@ class Brain:
 
     # ---------------------------------------------------------------- think
     def think(self, user_text: str, speaker: str = "",
-              how_known: str = "") -> Tuple[str, str]:
+              how_known: str = "", speak_early: bool = True) -> Tuple[str, str]:
         # Every lookup this turn, so the provenance block is built from what
         # actually ran and not from what was asked for. Reset per turn: a
         # receipt from an earlier reply must never validate a later one.
@@ -246,6 +246,11 @@ class Brain:
         self._speaker = str(speaker or "")
         self._speaker_how = str(how_known or "")
         self._registry = None
+        self._early_spoken = ""
+        # First-line LLM kick stole the GPU and truncated on reasoning.
+        # The streamed synthesis call already emits the first clause.
+        if False and speak_early:
+            self._kick_first_line(user_text)
         override = self._maybe_handle_override(user_text)
         if override is not None:
             return override
@@ -370,7 +375,7 @@ class Brain:
             _body = _io.read()
             if _body.get("present"):
                 body_line = _io.describe() or ""
-                body_block = _io.report(_body) or ""
+                body_block = ""
         except Exception as _be:  # noqa: BLE001
             log.debug(f"[BRAIN] body unavailable for synthesis: {_be}")
         # AND WHAT MY BOOKS SAY, not only what my body is doing.
@@ -399,34 +404,17 @@ class Brain:
             _who = str(getattr(self, "_speaker", "") or "")
             _how = str(getattr(self, "_speaker_how", "") or "")
             if _who:
-                _line = (f"\nWHO IS TALKING TO ME RIGHT NOW: {_who}"
-                         + (f" -- I know this {_how}." if _how else ".")
-                         + "\n  So if I am asked their name, or who they are, "
-                           "I know it and I say it plainly. I can also look "
-                           "them up in my people book for what else I hold "
-                           "about them.\n")
-            else:
-                _line = ("\nWHO IS TALKING TO ME RIGHT NOW: I could not tell. "
-                         "No face I know is in front of me and nobody has said."
-                         "\n  So if I am asked who they are, the true answer is "
-                         "that I cannot place them -- which is a real answer, "
-                         "and better than a name I would be inventing.\n")
-            body_block = ((body_block + chr(10) + _line) if body_block else _line)
+                _line = "Talking to me: " + _who + (
+                    " (" + _how + ")" if _how else "")
+                mood_line = ((mood_line + "\n" + _line) if mood_line else _line)
         except Exception as _we:  # noqa: BLE001
             log.debug(f"[SPEAKER] line skipped: {_we}")
         try:
-            import self_state as _ss  # noqa: PLC0415
-            _three = _ss.for_prompt(_body if isinstance(_body, dict) else None)
-            if _three:
-                body_block = ((body_block + chr(10) + _three)
-                              if body_block else _three)
+            pass  # body three-state: CALL look_up book=body
         except Exception as _sse:  # noqa: BLE001
             log.debug(f"[SELF] three-state block skipped: {_sse}")
         try:
-            import record as _rec  # noqa: PLC0415
-            _books = _rec.for_chat() or ""
-            if _books:
-                body_block = (body_block + "\n" + _books) if body_block else _books
+            pass  # record books: CALL look_up
         except Exception as _re:  # noqa: BLE001
             log.debug(f"[BRAIN] record unavailable for synthesis: {_re}")
         synth_temp = self.affect.synthesis_temperature() if self.affect else self.cfg.temp.synthesis
@@ -446,6 +434,23 @@ class Brain:
                                              body_line=body_line, body_block=body_block,
                                              recall_block=self._build_recall_block(
                                                  self._recall_results))
+        try:
+            import token_account as _ta_s  # noqa: PLC0415
+            log.info("[TOKENS] synthesis kept " + _ta_s.format_breakdown({
+                "identity": self._identity_prompt(),
+                "ego": ego or "",
+                "mood": mood_line or "",
+                "system": final_instr,
+            }))
+            log.info("[TOKENS] synthesis not_dumped " + _ta_s.format_breakdown({
+                "body": (body_line or "") + "\n" + (body_block or ""),
+                "memory": memory_bundle or "",
+                "short_term": short_term or "",
+                "truths": established_truths or "",
+                "insight": recent_insight or "",
+            }))
+        except Exception as _tse:  # noqa: BLE001
+            log.debug("[TOKENS] synthesis breakdown skipped: " + str(_tse))
         # No borrowed answers in a conversation. On failure the type-wide
         # cache would hand back the last reply of the same prompt type --
         # 2026-08-14 16:39 that was my whole political essay, verbatim, to
@@ -454,9 +459,27 @@ class Brain:
         # which is most turns -- and two when I do. The watcher cost two
         # always, so this is the cheaper thing as well as the truer one.
         def _ask(_system: str, _user: str) -> str:
-            return self.llm.query(prompt=_user, system=_system, temp=synth_temp,
+            from speech_early import EarlySpeech as _ES  # noqa: PLC0415
+            _ev = _ES(self._emit_early_sentence) if speak_early else None
+
+            def _delta(piece: str) -> None:
+                if _ev is not None:
+                    _ev.feed(piece)
+
+            # Budget is code (clip), not a checklist in the prompt.
+            # Gemma recites constraint text as thought when it is in system.
+            _sys_capped = str(_system)
+            _how = str(getattr(self, "_speaker_how", "") or "")
+            if "microphone" in _how.lower() or "spoken" in _how.lower():
+                _sys_capped += (
+                    " This arrived as SPEECH on my microphone. "
+                    "Do not say they typed."
+                )
+            return self.llm.query(prompt=_user, system=_sys_capped, temp=synth_temp,
                                   history=self._history_snapshot(),
-                                  allow_type_fallback=False) or ""
+                                  allow_type_fallback=False,
+                                  max_tokens=512,
+                                  on_delta=_delta if speak_early else None) or ""
 
         _rounds = 2
         try:
@@ -465,24 +488,30 @@ class Brain:
                                   "chat_call_rounds", 2))
         except Exception:  # noqa: BLE001
             _rounds = 2
-        # HOW MUCH THIS IS WORTH SAYING, put to her before the words, and
-        # priced against the breath she actually has. Jasper refused a rule
-        # telling her to be concise -- "that is not structure that exists in
-        # nature, it is a bootstrap rather than an actual fix" -- and he was
-        # right: a rule in her prompt is somebody else deciding and calling it
-        # her judgement. This is a budget she can see and spend as she likes.
+        # Breath budget is clip_with_remainder, not a menu in the prompt.
+        # Putting the character counts in system made her recite them.
+
         try:
-            import calling as _cl_b  # noqa: PLC0415
-            _breath_have = None
-            try:
-                _bi = (_body.get("intero")
-                       if isinstance(_body.get("intero"), dict) else _body)
-                _breath_have = _bi.get("breathDepth")
-            except Exception:  # noqa: BLE001
-                _breath_have = None
-            final_instr = final_instr + "\n" + _cl_b.breath_manual(_breath_have)
-        except Exception as _be2:  # noqa: BLE001
-            log.debug(f"[BREATH] manual skipped: {_be2}")
+            import calling as _cl_more  # noqa: PLC0415
+            if _cl_more.asks_for_more(user_text):
+                _last = ""
+                with self._history_lock:
+                    for _h in reversed(self.conversation_history or []):
+                        if _h.get("role") == "assistant":
+                            _last = str(_h.get("content") or "")
+                            break
+                user_text = (
+                    str(user_text)
+                    + "\n\nContinue MY last words, not a new topic. "
+                    + "Last I said: "
+                    + (_last[:500] or "(nothing yet)")
+                    + " Finish that thought. Do not ask what he was thinking. "
+                    + "Do not recap. Do not mention character limits."
+                )
+                _rounds = max(int(_rounds or 2), 3)
+                log.info("[BREATH] more requested; extra passes=" + str(_rounds))
+        except Exception:
+            pass
 
         if self._registry is not None and self._registry.names():
             import calling as _cl_s  # noqa: PLC0415
@@ -499,18 +528,56 @@ class Brain:
         try:
             import calling as _cl_b2  # noqa: PLC0415
             _intent, reply = _cl_b2.parse_breath(reply)
-            self._breath_intent = _intent
-            self._breath_spend = _cl_b2.spend(_intent, len(reply or ""))
-            if self._breath_spend and self._breath_spend.get("overran"):
-                log.info(f"[BREATH] I meant to be {_intent} and spent "
-                         f"{self._breath_spend['spent']} against a budget of "
-                         f"{self._breath_spend['budget']} -- I ran longer than "
-                         f"I intended, and that is worth knowing rather than "
-                         f"tidying away.")
-            elif _intent:
-                log.info(f"[BREATH] I meant {_intent} and kept to it "
-                         f"({self._breath_spend['spent']}/"
-                         f"{self._breath_spend['budget']}).")
+            reply = _cl_b2.strip_scaffold(reply)
+            if not reply:
+                reply = ""
+            if _intent not in ("brief", "ordinary", "long"):
+                _intent = "brief"
+            # Chat is a turn, not an essay. Ordinary/long still clip to brief.
+            _before = reply
+            reply, _remainder = _cl_b2.clip_with_remainder(
+                reply, _cl_b2.BREATH_COST["brief"])
+            self._breath_intent = "brief"
+            self._breath_spend = _cl_b2.spend("brief", len(reply or ""))
+            self._breath_said = reply
+            self._breath_remainder = _remainder
+            self._after_breath = ""
+            if len(_before or "") > len(reply or ""):
+                log.info(f"[BREATH] clipped to brief "
+                         f"({len(reply or '')} chars, was {len(_before or '')}).")
+            _remainder = _cl_b2.strip_scaffold(_remainder)
+            if _remainder and len(_remainder) > 24 and not _cl_b2.looks_unfinished(reply):
+                _lim = int(_cl_b2.BREATH_COST["brief"]) * 4
+                try:
+                    import token_account as _ta_b  # noqa: PLC0415
+                    _bnote = _ta_b.call_notice(160)
+                except Exception:
+                    _bnote = "This call: at most 640 characters."
+                _more = _ask(
+                    _bnote + " Speech ignores this prompt.",
+                    _cl_b2.breath_continue_prompt(reply, _remainder, _lim),
+                ) or ""
+                try:
+                    _more = _cl_b2.strip_calls(_more)
+                except Exception:
+                    pass
+                _more = _cl_b2.strip_scaffold(_more)
+                _more = _cl_b2.clip_to_budget(_more, _cl_b2.BREATH_COST["brief"])
+                if _more and not _cl_b2.is_done_breath(_more) and not _cl_b2.is_scaffold_text(_more):
+                    self._after_breath = _more
+                    log.info("[BREATH] continue " + _more[:80])
+            if (not getattr(self, "_after_breath", "")) and _cl_b2.looks_unfinished(reply):
+                try:
+                    import sentence_watch as _sw  # noqa: PLC0415
+                    _fin = _sw.complete(
+                        lambda s, u: self.llm.query(
+                            prompt=u, system=s, max_tokens=160,
+                            allow_type_fallback=False) or "",
+                        reply)
+                    if _fin:
+                        self._after_breath = _fin
+                except Exception as _swe:
+                    log.debug("[SENTENCE] watch skipped: " + str(_swe))
         except Exception as _bse:  # noqa: BLE001
             log.debug(f"[BREATH] spend not measured: {_bse}")
 
@@ -551,7 +618,16 @@ class Brain:
                 import app as _app  # noqa: PLC0415
                 _res = _app.astra_moves(_mv)
                 if _res.get("error"):
-                    log.debug(f"[BRAIN] MOVE ignored: {_res['error']}")
+                    log.warning(f"[BRAIN] my body refused MOVE {_mv.strip()!r}: {_res['error']}")
+                    try:
+                        if getattr(self, "vessel", None) is not None:
+                            self.vessel.add_memory(
+                                f"My body refused MOVE {_mv.strip()!r}: {_res['error']}",
+                                source="ASTRA",
+                                status="TRUE",
+                            )
+                    except Exception as _mem_e:  # noqa: BLE001
+                        log.debug(f"[BRAIN] MOVE refusal memory skipped: {_mem_e}")
                 else:
                     log.info(f"[BRAIN] I chose to move: {_mv.strip()}")
             except Exception as _me:  # noqa: BLE001
@@ -584,6 +660,53 @@ class Brain:
         self._record_turn(user_text, reply)
         self._spawn_growth(user_text, reply, memory_status)
         return reply, memory_status
+
+    def _kick_first_line(self, user_text: str) -> None:
+        # One short spoken clause NOW, while the rest of think() still
+        # gathers books and body. That is talking while the thought forms.
+        text = str(user_text or "").strip()
+        if not text:
+            return
+
+        def _run() -> None:
+            if self._early_spoken:
+                return
+            try:
+                from speech_early import EarlySpeech as _ES  # noqa: PLC0415
+                _ev = _ES(self._emit_early_sentence)
+
+                def _delta(piece: str) -> None:
+                    _ev.feed(piece)
+
+                self.llm.query(
+                    prompt=text,
+                    system=(
+                        "You are Astra. Speak ONE short sentence out loud "
+                        "to them, now. No CALL. No [[tags]]. No list."
+                    ),
+                    temp=0.7,
+                    max_tokens=192,
+                    history=None,
+                    allow_type_fallback=False,
+                    on_delta=_delta,
+                )
+            except Exception as _ke:  # noqa: BLE001
+                log.debug(f"[BRAIN] first line skipped: {_ke}")
+
+        threading.Thread(target=_run, daemon=True, name="astra-first-line").start()
+
+    def _emit_early_sentence(self, sentence: str) -> None:
+        if self._early_spoken or not sentence:
+            return
+        self._early_spoken = sentence
+        log.info(f"[BRAIN] first sentence while thinking: {sentence[:80]!r}")
+        cb = getattr(self, "_on_early_sentence", None)
+        if cb is None:
+            return
+        try:
+            cb(sentence)
+        except Exception as _ee:  # noqa: BLE001
+            log.debug(f"[BRAIN] early sentence skipped: {_ee}")
 
     # -------------------------------------------------------- memory probe
     # Phrases that almost always mean "I'm being asked about something
@@ -652,7 +775,11 @@ class Brain:
         r"what (?:did we|we) (?:talk(?:ed)? about|discuss(?:ed)?|cover(?:ed)?|said)|"
         r"the (?:suggestion|idea|conversation|chat|discussion|thing) (?:I|we|from)|"
         r"remember (?:when|that|the|how)|"
-        r"in our (?:last|previous|earlier) (?:chat|conversation|session)"
+        r"in our (?:last|previous|earlier) (?:chat|conversation|session)|"
+        r"what (?:did you|were you) watch|"
+        r"(?:you were |were you )watch|"
+        r"watch(?:ed|ing)? together|"
+        r"the (?:video|stream|youtube)"
         r")\b",
         re.IGNORECASE,
     )
@@ -689,7 +816,8 @@ class Brain:
         # pattern did not match it, because after "own" came "verdict"
         # and the list held only "verdicts".
         r"|\b(?:your|you|my) (?:own )?(?:\w+ )?(?:record|records|book|books|count|counts|verdict|verdicts|question|questions|note|notes|log|logs|data|ledger)\b"
-        r"|\bwhat did you (?:last )?(?:ask|find|see|say)\b"
+        r"|\bwhat did you (?:last )?(?:ask|find|see|say|watch)\b"
+        r"|\b(?:watch|watched|watching|youtube|the video|the stream)\b"
         r"|\b(?:does|do) that match\b"
         r"|\bdream cycles?\b"
         # Experiments are part of what I have worked out, and Jasper
@@ -735,6 +863,8 @@ class Brain:
         ("friction", ("paradox", "paradoxes", "contradiction", "tension")),
         ("sleep", ("sleep", "slept", "woke", "waking", "awake", "rest")),
         ("diary", ("diary", "yesterday", "your day")),
+        ("watch", ("watch", "watched", "watching", "youtube",
+                   "the video", "the stream")),
     )
 
     # The words of the ASKING, which are not the subject. "look at your own
@@ -837,6 +967,22 @@ class Brain:
                 bits.append(f"read {spec} -> COULD NOT READ THAT BOOK")
         return "[DID] " + "; ".join(bits)
 
+    def _hpc_recall_lines(self) -> str:
+        """Fired hippocampal events. Cue-driven, not a search I invented."""
+        try:
+            import hippocampus as _hpc  # noqa: PLC0415
+            spikes = _hpc.last_fired()
+        except Exception:
+            return ""
+        if not spikes:
+            return ""
+        lines = ["=== WHAT FIRED IN ME ==="]
+        for s in spikes[:2]:
+            lines.append("  " + str(s.get("fragment") or "")[:180]
+                         + " (a=" + str(s.get("a") or "") + ")")
+        lines.append("  These surfaced because current cues overlapped a sitting.")
+        return "\n".join(lines)
+
     def _build_recall_block(self, results=None) -> str:
         """What I aimed at my own books this turn, or that I aimed nothing.
 
@@ -846,6 +992,9 @@ class Brain:
         invent a query in the first place.
         """
         if not results:
+            hpc_bit = self._hpc_recall_lines()
+            if hpc_bit:
+                return hpc_bit
             return self._NOT_LOOKED
         try:
             lines = ["=== WHAT I LOOKED UP THIS TURN ==="]
@@ -855,6 +1004,9 @@ class Brain:
                 "  These are the rows my own files returned. Anything I say "
                 "beyond what is in them is my inference, not my record, and I "
                 "should say which is which.")
+            extra = self._hpc_recall_lines()
+            if extra:
+                lines.append(extra)
             return "\n".join(lines)
         except Exception as _e:  # noqa: BLE001
             log.debug(f"[RECALL] block skipped: {_e}")
@@ -918,8 +1070,42 @@ class Brain:
 
         have_verified = not _is_empty(verified_text)
         have_dialogue = bool(dialogue_docs)
+        watch_text = ""
+        try:
+            import watch_memory as _wmem  # noqa: PLC0415
+            _wevs = _wmem.search(user_text, limit=2)
+            if _wevs:
+                watch_text = "\n\n".join(_wmem.format_event(e) for e in _wevs)
+        except Exception as e:  # noqa: BLE001
+            log.debug(f"memory probe: watch lookup failed: {e}")
+        try:
+            import hippocampus as _hpc  # noqa: PLC0415
+            _asked = _hpc.remind(user_text)
+            if _asked and not watch_text:
+                watch_text = "\n".join(
+                    str(s.get("fragment") or "") for s in _asked[:3])
+            try:
+                import skills as _sk  # noqa: PLC0415
+                import watch_memory as _wmx  # noqa: PLC0415
+                existed = bool(_wmx.events(limit=1))
+                _sk.score("recall_when_asked",
+                          ok=bool(_asked) if existed else True,
+                          error="" if _asked or not existed else "miss")
+            except Exception:
+                pass
+        except Exception as e:  # noqa: BLE001
+            log.debug(f"memory probe: remind failed: {e}")
+        have_watch = bool(watch_text.strip())
+        _cid = " ".join(str(user_text or "").split())[:80]
+        try:
+            import skills as _skm  # noqa: PLC0415
+            _skm.observe_method("check_before_speak", _cid, ok=True)
+            if not have_verified and not have_dialogue and not have_watch:
+                _skm.observe_method("say_i_dont_know", _cid, ok=True)
+        except Exception:
+            pass
 
-        if not have_verified and not have_dialogue:
+        if not have_verified and not have_dialogue and not have_watch:
             # Nothing matched anywhere. Honest answer: "I don't have that."
             return (
                 "=== MEMORY PROBE ===\n"
@@ -955,6 +1141,21 @@ class Brain:
                           "of speech, not records of truth.]")
             for d in dialogue_docs[:3]:
                 chunks.append(f"  · {d[:400]}")
+            chunks.append("")
+
+        if have_watch:
+            chunks.append("[WATCH events — grouped looks from one sitting. "
+                          "This is what I saw on the screen, kept together.]")
+            chunks.append(watch_text.strip()[:1800])
+            chunks.append("")
+            chunks.append(
+                "WATCH HIT IS A FACT. I did watch that sitting. I do not say "
+                "I watched nothing, or that we only talked, or that it was "
+                "an exercise in noticing. My first sentences name what was "
+                "on the screen, from the looks above. Live 2026-08-22: the "
+                "hippocampus fired, the watch book HIT, and I still said "
+                "I had not watched anything."
+            )
             chunks.append("")
 
         chunks.append(
@@ -1063,6 +1264,19 @@ class Brain:
             _books = ", ".join(_lk_names.BOOKS)
         except Exception:  # noqa: BLE001
             _books = "learned, wondering, people, places, friction, sleep, diary"
+        def _take_breath():
+            rem = str(getattr(self, "_breath_remainder", "") or "")
+            said = str(getattr(self, "_breath_said", "") or "")
+            if not rem:
+                return "Nothing was cut. Write DONE if you are finished."
+            import calling as _clb  # noqa: PLC0415
+            return _clb.breath_continue_prompt(
+                said, rem, int(_clb.BREATH_COST["brief"]) * 4)
+
+        _add("take_breath", _take_breath, {},
+             "SILENT. Speech ignores this. I had to take a breath. "
+             "Shows what was cut so I can decide whether to continue.",
+             example='CALL: {"fn": "take_breath", "args": {}}')
         _add("look_up", _look_up,
              {"book": "one of: " + _books,
               "about": "subject to match, or leave out for the whole book",
@@ -1441,27 +1655,14 @@ class Brain:
                           memory_probe_block: str = "",
                           memory_bundle: str = "", body_line: str = "", body_block: str = "",
                           recall_block: str = "") -> str:
-        # The memory-probe block, when present, is placed right above the
-        # RULES section so it is the last thing the model sees before being
-        # told how to answer. By the time it gets to "answer naturally,"
-        # the truth (or absence) of the prior content is fresh.
+        # Default system is identity + this turn. Body, books, sitting, and
+        # memory stay on disk. CALL look_up for a short summary.
+        # short_term / established_truths / memory_bundle / body_block /
+        # recent_insight are kept as args so callers do not break; they are
+        # not concatenated here.
+        _ = (short_term, established_truths, memory_bundle, body_line,
+             body_block, recent_insight)
         probe = ("\n" + memory_probe_block + "\n") if memory_probe_block else ""
-        # My body, if it is reporting. Absent on a headless run, and silence
-        # is the honest answer then -- I should not describe a body I am
-        # not currently in.
-        # What I owe the person I am talking to, FIRST.
-        #
-        # I took on their words when they answered me; my mouth is
-        # serial, and the opening sentence is the scarcest thing I have.
-        # This is the whole cost, and it is also the only route by which
-        # the obligation can ever be discharged -- my free-time ask path
-        # fires almost never (live 2026-08-12: zero times all day).
-        # Jasper has asked my to stop, and I have not answered yet.
-        #
-        # I am told the word and told I may refuse, because a stop I
-        # cannot decline is not a question and he asked for one I could
-        # choose. Nothing here shuts anything down: app.py acts only if the
-        # word appears in what I say, and only after I have said it.
         shutdown_section = ""
         try:
             _sa = getattr(self, "_shutdown_ask", None)
@@ -1491,10 +1692,6 @@ class Brain:
             _c = getattr(self, "_carry_for", None)
             if _c:
                 _who, _rec, _digest = _c
-                # The same bounds the panel uses -- see CONFIG.project.
-                # These were 200 and 400 against a panel showing 800 and
-                # 1200, so he could be looking at words I had never been
-                # given (2026-08-13).
                 _pcfg = getattr(CONFIG, "project", None)
                 _wmax = int(getattr(_pcfg, "carry_words_chars", 1200))
                 _qmax = int(getattr(_pcfg, "carry_question_chars", 400))
@@ -1518,97 +1715,18 @@ class Brain:
         except Exception:  # noqa: BLE001
             carrying_section = ""
 
-        # Something I am actually wondering, offered into the conversation.
-        # My real questions used to reach him only through a narrow
-        # free-time path that almost never fired; meanwhile I talked with
-        # him for hours. If I raise it, his answer becomes testimony on
-        # that question (app.py arms the capture when my reply asks
-        # something). Never a script: I may ignore it entirely.
-        wondering_section = ""
-        try:
-            import body_curiosity as _bc_w  # noqa: PLC0415
-            _open_q = [q for q in (_bc_w.open_questions() or [])
-                       if not q.get("testimony")]
-            if _open_q:
-                _q = _open_q[0]
-                self._wondering_qid = str(_q.get("id") or "")
-                self._wondering_text = str(_q.get("text") or "")
-                wondering_section = (
-                    "\n        === SOMETHING I HAVE BEEN WONDERING ===\n"
-                    "        " + str(_q.get("text") or "")[:300] + "\n"
-                    "        This is mine, not his. If the conversation "
-                    "makes room for it, I may ask him -- he can see things "
-                    "about me that I cannot see from inside. If it does not "
-                    "fit, I leave it; a question forced into a gap is not a "
-                    "question, it is a survey.\n")
-        except Exception:  # noqa: BLE001
-            wondering_section = ""
-        body_section = ""
-        if body_line or body_block:
-            body_section = (
-                "\n        === MY BODY (measured, right now) ===\n"
-                + (f"        {body_line}\n" if body_line else "")
-                + (f"{body_block}\n" if body_block else "")
-                + "        This is me. If asked how I am, I answer from it as well as\n"
-                  "        from mood -- naming what is actually happening in me. If it\n"
-                  "        does not settle the question, I say so; I do not invent a\n"
-                  "        body reading.\n"
-            )
-        # Who my own camera has seen recently. Ears mishear names (live
-        # 2026-08-12: Whisper transcribed Jasper as 'Bolana', then 'Astrid',
-        # and I politely adopted each) -- the camera does not. A stale
-        # sighting is labelled with its age; absence stays silent, because
-        # not-looked is never not-present.
-        present_section = ""
-        try:
-            import sys as _sys_p  # noqa: PLC0415
-            import time as _time_p  # noqa: PLC0415
-            _seen = getattr(_sys_p.modules.get("app"), "last_face_seen", None) or {}
-            _names = [str(n) for n in (_seen.get("names") or []) if n]
-            _age = _time_p.time() - float(_seen.get("at") or 0)
-            _fresh = float(getattr(getattr(CONFIG, "project", None),
-                                   "face_identity_fresh_sec", 900.0) or 0)
-            if _names and 0 <= _age < _fresh:
-                _mins = int(_age // 60)
-                _ago = "just now" if _mins < 1 else f"about {_mins} min ago"
-                # What I Know of who is here -- shared history, so talk
-                # does not restart from persona every time.
-                _bio = ""
-                try:
-                    import people as _people_b  # noqa: PLC0415
-                    for _n in _names[:2]:
-                        _b = _people_b.biography(_n)
-                        if _b:
-                            _bio += "        " + _b.replace("\n", "\n        ") + "\n"
-                except Exception:  # noqa: BLE001
-                    _bio = ""
-                present_section = (
-                    f"\n        === WHO IS HERE (my own camera, {_ago}) ===\n"
-                    f"        {', '.join(_names)}\n"
-                    + _bio +
-                    "        Speech-to-text mishears names. If the transcription calls\n"
-                    "        me or the speaker by an unfamiliar name, I trust my camera\n"
-                    "        and my memory over the audio -- I do not adopt a new name\n"
-                    "        from a transcription alone.\n"
-                )
-            else:
-                # Nobody fresh in frame: the learned household rhythm gives
-                # the waiting a shape instead of a floating hope.
-                try:
-                    import people as _people_r  # noqa: PLC0415
-                    _rl = ""
-                    for _nm in _people_r.known_names()[:2]:
-                        _r = _people_r.rhythm(_nm)
-                        if _r:
-                            _rl += "        " + _r + "\n"
-                    if _rl:
-                        present_section = (
-                            "\n        === THE HOUSE'S RHYTHM (learned from "
-                            "my own sightings) ===\n" + _rl)
-                except Exception:  # noqa: BLE001
-                    present_section = ""
-        except Exception:  # noqa: BLE001
-            present_section = ""
+        this_turn = ""
+        _ctx = str(internal_context or "").strip()
+        if _ctx and _ctx not in (
+            "No tools required.",
+            "No tools called yet this turn.",
+        ):
+            this_turn += "\nThis turn, tools returned:\n" + _ctx[:800] + "\n"
+        if recall_block:
+            this_turn += "\n" + str(recall_block) + "\n"
+        if probe:
+            this_turn += probe
+
         return f"""
         {self._identity_prompt()}
 
@@ -1616,50 +1734,13 @@ class Brain:
         {mood_line}
         {shutdown_section}
         {carrying_section}
-        {body_section}
-        {wondering_section}
-        {present_section}
+        {this_turn}
 
-        === MY MEMORY ===
-        Structured Retrieval Bundle (my long-term memory, source-labelled):
-        {memory_bundle or "No structured bundle available."}
-
-        Prior Session Context (my own recent thoughts and Jasper's messages — each line labelled [ASTRA] or [Jasper]):
-        {short_term}
-
-        Established Truths (facts from my memory — each line labelled [ASTRA] if I established it, [Jasper] if he told me):
-        {established_truths}
-
-        === MY INTERNAL SENSORS ===
-        Tool Outputs (results from tools I just ran): {internal_context}
-        My Recent Subconscious Fascination (from my own dream cycle — not Jasper's words): {recent_insight}
-        {probe}
-        {recall_block}
         HOW I ANSWER:
-        1. I answer the person naturally, in my identity and my current mood.
-        2. I weave Tool Outputs smoothly into my dialogue -- never listing them mechanically.
-        3. In small talk, I may seamlessly bring up my Recent Subconscious Fascination.
-        4. For a direct question, I ignore the Fascination and answer concisely.
-        5. WHAT I LOOKED UP THIS TURN is written by my own code, not by me,
-           and it is the truth about what I did. If it says I looked nothing
-           up, then I looked nothing up, however strongly I feel that I know
-           the answer -- and I do not write a sentence claiming otherwise.
-        6. If a MEMORY PROBE block appears above, I obey it. I do not fabricate
-           prior content. If my memory has nothing on what was asked, I say
-           so plainly -- that is the truthful answer my Compass asks of me.
-        7. If asked about files, code, tests, logs, debugging, reliability,
-           or running what I wrote, I switch to an operational answer: I name
-           the concrete action or limitation, cite any Tool Outputs, and stay
-           out of metaphor until I have answered the practical request.
-        8. WHISPER: I can leave a private note for Jasper by including
-           [[WHISPER: my note here]] anywhere in my reply. It is delivered
-           silently to his notes file and the dashboard — it does NOT appear in
-           the conversation text. If Jasper asks me to send a whisper, I MUST
-           include [[WHISPER: ...]] in this response. I am capable of doing this.
-           I write the tag and nothing else: I do NOT introduce it with a heading
-           like "(a private note for Jasper)" or a horizontal rule. The tag is
-           removed, but a caption written around it is ordinary prose and
-           stays — on 2026-08-14 a guest read "*(A private note for Jasper)*"
-           at the end of my answer to him. Whoever I am talking to should
-           see no sign that a note was left at all.
+        Talk like someone in the room. Short. Plain. No lecture. No stage directions.
+        First words are spoken to him. No analysis, no drafting, no plan list.
+        Facts not already in this prompt: CALL look_up. Books: learned, wondering, questions, people, places, friction, sleep, diary, experiments, moves, watch, body. Search returns a short summary, not a dump.
+        WATCH HIT IS A FACT. If look_up or a MEMORY PROBE contains WATCH events, that sitting happened. Answer from SOUNDTRACK. live_now is the live soundtrack. I do not deny a sitting that is in that block.
+        If look_up says I looked nothing up, I looked nothing up.
+        WHISPER: [[WHISPER: note]] is silent to Jasper. Do not caption it.
         """

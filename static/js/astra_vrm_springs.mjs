@@ -7,6 +7,12 @@
  */
 import * as THREE from "three";
 import {
+  COVER_EXTRA,
+  clothKindAllowed,
+  occupantSide,
+  occupantSpec,
+} from "/static/js/flesh_law.mjs";
+import {
   VRMSpringBoneCollider,
   VRMSpringBoneColliderShapeSphere,
   VRMSpringBoneColliderShapeCapsule,
@@ -42,17 +48,12 @@ const SPRING_PROFILES = {
   }
 };
 const KIND_BASE = {
-  // Soft tissue — controlled bounce, not jelly
+  // Soft tissue — visible hang + bounce (matched to glute mass).
   bust: {
-    // Soft enough to yield under palm colliders; large hit radius for contact.
-    //
-    // hit raised 0.07 -> 0.085 (2026-08-05). The spring bone sits at the chest
-    // wall, so its hit radius has to reach out to where the tissue actually is
-    // before an arm can register against it. At 0.07 an arm swinging past in
-    // `walk` stayed 13 mm clear of contact.
-    stiff: 0.5,
-    drag: 0.34,
-    grav: 0.1,
+    // hit 0.085 so palm/pointer reach the surface, not the chest wall.
+    stiff: 0.32,
+    drag: 0.20,
+    grav: 0.24,
     hit: 0.085,
     stiffFalloff: 0.065,
     dragRise: 0.035,
@@ -72,9 +73,9 @@ const KIND_BASE = {
   },
   // Cloth — heavier than hair, less tip whip
   skirt: {
-    stiff: 0.58,
-    drag: 0.42,
-    grav: 0.14,
+    stiff: 0.40,
+    drag: 0.36,
+    grav: 0.16,
     hit: 0.022,
     stiffFalloff: 0.06,
     dragRise: 0.03,
@@ -412,6 +413,141 @@ function attachBodyColliders(vrm) {
   return colliders.length;
 }
 
+const _occV = new THREE.Vector3();
+const _occM = new THREE.Matrix4();
+
+function skinBoundRadius(vrm, bone) {
+  if (!vrm || !bone) return 0;
+  let maxR = 0;
+  vrm.scene.traverse((mesh) => {
+    if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
+    const idx = mesh.skeleton.bones.indexOf(bone);
+    if (idx < 0) return;
+    const geo = mesh.geometry;
+    const pos = geo && geo.attributes && geo.attributes.position;
+    const si = geo && geo.attributes && geo.attributes.skinIndex;
+    const sw = geo && geo.attributes && geo.attributes.skinWeight;
+    if (!pos || !si || !sw) return;
+    _occM.multiplyMatrices(mesh.skeleton.boneInverses[idx], mesh.bindMatrix);
+    for (let i = 0; i < pos.count; i++) {
+      let w = 0;
+      for (let k = 0; k < 4; k++) {
+        if ((si.getComponent(i, k) | 0) === idx) w += sw.getComponent(i, k);
+      }
+      if (w < 0.25) continue;
+      _occV.fromBufferAttribute(pos, i).applyMatrix4(_occM);
+      const r = _occV.length();
+      if (r > maxR) maxR = r;
+    }
+  });
+  return maxR;
+}
+
+/**
+ * Colliders on occupying volumes (flesh_law.mjs). Sit fold = glute + hamstring.
+ * Radius must contain the skinned mesh plus jiggle or the body punches out.
+ */
+function attachFleshColliders(vrm) {
+  const mgr = vrm && vrm.springBoneManager;
+  if (!mgr || !mgr.joints || mgr.joints.size === 0) return 0;
+  const scene = vrm.scene;
+  if (!scene) return 0;
+
+  const sceneScale = scene.scale?.x || 1;
+  const rMul = sceneScale > 0.05 && sceneScale < 0.95 ? (1 / sceneScale) * 0.92 : 1;
+  const added = [];
+  const bones = [];
+  scene.traverse((o) => {
+    if (o && o.isBone && occupantSpec(o.name)) bones.push(o);
+  });
+  for (const bone of bones) {
+    if (bone.userData._fleshOccupied) continue;
+    const spec = occupantSpec(bone.name);
+    if (!spec) continue;
+    const lat = occupantSide(bone.name) === "L" ? 1 : -1;
+    if (spec.shape === "capsule") {
+      let tail = new THREE.Vector3(
+        spec.tail[0] * rMul,
+        spec.tail[1] * rMul,
+        spec.tail[2] * rMul
+      );
+      const child = bone.children.find((c) => c && c.isBone);
+      if (child && child.position.lengthSq() > 1e-6) {
+        tail = child.position.clone().multiplyScalar(0.88);
+        tail.z += spec.tail[2] * rMul;
+      }
+      const cap = new VRMSpringBoneCollider(
+        new VRMSpringBoneColliderShapeCapsule({
+          radius: spec.radius * rMul,
+          offset: new THREE.Vector3(
+            spec.offset[0] * rMul,
+            spec.offset[1] * rMul,
+            spec.offset[2] * rMul
+          ),
+          tail,
+        })
+      );
+      cap.name = "astra-collider-occupant";
+      bone.add(cap);
+      added.push(cap);
+    } else {
+      const spheres = spec.spheres || [];
+      const bound = skinBoundRadius(vrm, bone);
+      spheres.forEach((sp, i) => {
+        const x = (sp.lat ? lat * Math.abs(sp.o[0]) * (sp.lat > 0 ? 1 : -1) : sp.o[0]);
+        let rad = sp.r;
+        if (i === 0 && bound > rad) rad = bound;
+        rad = rad + COVER_EXTRA;
+        const s = new VRMSpringBoneCollider(
+          new VRMSpringBoneColliderShapeSphere({
+            radius: rad * rMul,
+            offset: new THREE.Vector3(x * rMul, sp.o[1] * rMul, sp.o[2] * rMul),
+          })
+        );
+        s.name = "astra-collider-occupant-" + i;
+        bone.add(s);
+        added.push(s);
+      });
+    }
+    bone.userData._fleshOccupied = true;
+  }
+  if (!added.length) return 0;
+
+  let group = null;
+  for (const j of mgr.joints) {
+    const g = (j.colliderGroups || []).find((x) => x.name === "astra-flesh");
+    if (g) { group = g; break; }
+  }
+  if (group && Array.isArray(group.colliders)) {
+    for (const c of added) {
+      if (group.colliders.indexOf(c) < 0) group.colliders.push(c);
+    }
+  } else {
+    group = { name: "astra-flesh", colliders: added };
+  }
+  for (const j of mgr.joints) {
+    if (!clothKindAllowed(classify(j))) continue;
+    if (!j.colliderGroups) j.colliderGroups = [];
+    if (!j.colliderGroups.some((g) => g.name === "astra-flesh")) {
+      j.colliderGroups.push(group);
+    }
+  }
+  try {
+    if (Array.isArray(mgr.colliders)) {
+      for (const c of added) {
+        if (!mgr.colliders.includes(c)) mgr.colliders.push(c);
+      }
+    }
+  } catch {
+    /* optional */
+  }
+  return added.length;
+}
+
+function attachGluteColliders(vrm) {
+  return attachFleshColliders(vrm);
+}
+
 /**
  * Take the SKULL out of the fringe.
  *
@@ -701,6 +837,12 @@ function setupVrmSprings(vrm, feel = "natural") {
   notes.push(
     added > 0 ? `Added ${added} soft-tissue colliders` : "Body colliders already present / skipped"
   );
+  const flesh = attachFleshColliders(vrm);
+  notes.push(
+    flesh > 0
+      ? `Flesh colliders on occupying bones: ${flesh}`
+      : "Flesh colliders already present / no flesh bones yet"
+  );
   /* The fringe must not be pushed off the forehead by the skull sphere it
    * sits inside. Runs AFTER attachBodyColliders, which is what hands the
    * head group to every hair joint in the first place. */
@@ -770,7 +912,7 @@ function pulseSpringsFromGait(vrm, impact, walk, yawRate = 0) {
       j.settings.gravityPower += (base - j.settings.gravityPower) * 0.12;
       continue;
     }
-    const boost = kind === "bust" ? Math.min(0.22, impact * 0.35 + walk * 0.03) : Math.min(0.14, impact * 0.2 + walk * 0.025);
+    const boost = kind === "bust" ? Math.min(0.38, impact * 0.55 + walk * 0.08) : Math.min(0.14, impact * 0.2 + walk * 0.025);
     const target = base + boost;
     j.settings.gravityPower += (target - j.settings.gravityPower) * 0.35;
   }
@@ -879,7 +1021,7 @@ function impulseSprings(vrm, amount = 0.12) {
     if (!_baseGrav.has(j)) _baseGrav.set(j, j.settings.gravityPower);
     const base = _baseGrav.get(j);
     const mul = kind === "bust" ? 1.2 : kind === "hair" ? 0.7 : 1;
-    j.settings.gravityPower = Math.min(0.55, base + a * mul);
+    j.settings.gravityPower = Math.min(0.72, base + a * mul);
   }
 }
 export {
@@ -888,6 +1030,8 @@ export {
   springFeelFromSoftness,
   assignSpringCenters,
   attachBodyColliders,
+  attachFleshColliders,
+  attachGluteColliders,
   attachHandCollidersForBust,
   attachPointerCollider,
   impulseSprings,

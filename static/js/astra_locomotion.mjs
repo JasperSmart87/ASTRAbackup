@@ -89,7 +89,7 @@ function isTurnState(s) {
 
 // Share of wanders that ignore the waypoints entirely, and how far she may
 // land from an anchor. Both keep her places from turning into a fixed circuit.
-const WANDER_FREE_SHARE = 0.2;
+const WANDER_FREE_SHARE = 0.05;
 const WANDER_JITTER = 0.35;
 
 export class Locomotion {
@@ -141,7 +141,12 @@ export class Locomotion {
    *
    * One in five stays unstructured, because a room crossed only on nine fixed
    * lines is a circuit and not a home. */
-  wander(spread = 0.75) {
+  wander(spread = 0.75, toward = null) {
+    if (toward && Number.isFinite(toward.x) && Number.isFinite(toward.z)) {
+      this.lastPlace = toward.name || "";
+      this.goTo(toward.x, toward.z);
+      return;
+    }
     const b = this.bounds * spread;
     if (Math.random() < WANDER_FREE_SHARE) {
       this.lastPlace = "";
@@ -411,7 +416,11 @@ export class Locomotion {
         const iv = prof.wanderInterval || [4.5, 8];
         const lo = iv[0], hi = iv[1];
         this.wanderIn = lo + Math.random() * Math.max(0.5, hi - lo);
-        if (cog !== "thinking") this.wander();
+        if (cog !== "thinking") {
+          const toward = (typeof ctx.pickWander === "function")
+            ? ctx.pickWander() : null;
+          this.wander(0.75, toward);
+        }
       }
     }
 

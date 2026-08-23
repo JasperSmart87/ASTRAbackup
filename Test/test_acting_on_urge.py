@@ -106,7 +106,29 @@ class WhenSheDoesNotMove(_MotorCase):
         before = {"urge": {"want": "to move"}, "quale": {"name": "a"}}
         self._states([before, before])
         self._app.astra_moves = lambda what: {"error": "unknown movement"}
-        self.assertIsNone(Subconscious._act_on_urge(self.fake, before))
+        line = Subconscious._act_on_urge(self.fake, before)
+        self.assertIsNotNone(line)
+        self.assertIn("refused", line)
+        self.assertIn("unknown movement", line)
+
+    def test_a_seen_thing_is_named_as_a_move(self):
+        import motor_memory
+        real = motor_memory.choose
+        motor_memory.choose = lambda kind, options: next(
+            (o for o in options if "crystal0" in o), options[0] if options else "")
+        try:
+            before = {
+                "urge": {"want": "to move", "kind": "shift"},
+                "quale": {"name": "a"},
+                "sees": {"things": [{"id": "crystal0", "leftOfMe": 0, "away": 0.7}]},
+            }
+            self._states([before, dict(before)])
+            Subconscious._act_on_urge(self.fake, before)
+            self.assertTrue(any("crystal0" in str(m) for m in self.moved),
+                            f"move did not name the seen object: {self.moved}")
+            self.assertTrue(any("look at" in str(m) for m in self.moved))
+        finally:
+            motor_memory.choose = real
 
     def test_the_switch_is_honoured(self):
         import config
@@ -182,6 +204,18 @@ class SourcePins(unittest.TestCase):
                 # bug it was meant to catch.
                 self.assertTrue(m in app.MOVE_POSES or m in app.MOVE_GESTURES,
                                 f"{m} is not something her body can do")
+
+    def test_seen_ids_are_not_hardcoded_in_the_urge_table(self):
+        s = _src("dream.py")
+        self.assertNotIn("crystal0", Subconscious._URGE_MOVES["shift"])
+        self.assertIn("seen_moves", s)
+
+    def test_brain_move_refusal_is_not_debug(self):
+        s = _src("brain.py")
+        self.assertIn("my body refused MOVE", s)
+        self.assertNotIn('log.debug(f"[BRAIN] MOVE ignored', s)
+        i = s.index("my body refused MOVE")
+        self.assertIn("self.vessel.add_memory", s[i:i + 900])
 
 
 if __name__ == "__main__":

@@ -814,16 +814,13 @@ class Artificer:
             now = _time.time()
             looking = any(bool(_l) for _n, _l in faces)
             names = [str(_n) for _n, _l in faces]
-            # The identity blackboard refreshes on EVERY sighting -- the
-            # cooldown below gates only contact spam, never who I know
-            # is here. The persona prompt reads this so a Whisper mishear
-            # ('Bolana', 'Astrid' -- live 2026-08-12) cannot rename the
-            # person my own eyes recognise.
+            looking_names = [str(_n) for _n, _l in faces if _l]
             _app_bb = _sys.modules.get("app")
             if _app_bb is not None:
                 try:
                     _app_bb.last_face_seen = {"names": names,
                                               "looking": looking,
+                                              "looking_names": looking_names,
                                               "at": now}
                 except Exception:  # noqa: BLE001
                     pass
@@ -890,7 +887,17 @@ class Artificer:
 
     def look_at_room(self, mode: str = "LOOK") -> str:
         with self.lock:
-            base64_img = self.eyes.snap_photo()
+            _bar = float(getattr(getattr(CONFIG, "project", None),
+                                 "see_still_mean", 5.0) or 5.0)
+            _view = self.eyes.snap_view(still_mean_bar=_bar)
+        if not _view.get("ok"):
+            return "ERROR: Could not access the optical sensor. I am currently blind."
+        if not _view.get("changed"):
+            _d = _view.get("diff")
+            log.info(f"[SEE] still frame (diff={_d}) -- no vision call "
+                     f"and no face read.")
+            return "The view has not changed."
+        base64_img = _view.get("b64")
         if not base64_img:
             return "ERROR: Could not access the optical sensor. I am currently blind."
 
@@ -982,8 +989,7 @@ class Artificer:
         _see_full = False
         _now_see = 0.0
         if mode == "LOOK":
-            prompt = ("Describe the specific object centered in this image "
-                      "in high detail.")
+            prompt = ("Name the object in the centre. Two short sentences.")
         else:
             # SEE notices CHANGE. Every observation used to re-describe the
             # same room from scratch (live 2026-08-12: four near-identical
@@ -1000,11 +1006,12 @@ class Artificer:
             _win = float(_os.environ.get("ASTRA_SEE_CHANGE_WINDOW_S", "7200")
                          or "7200")
             _full_every = max(1, int(_os.environ.get("ASTRA_SEE_FULL_EVERY",
-                                                     "6") or "6"))
+                                                     "12") or "12"))
             _see_full = (not _prev or (_now_see - _prev_at) >= _win
                          or (_n % _full_every) == 0)
             if _see_full:
-                prompt = "Describe the ambient environment and mood of this room."
+                prompt = ("Room in four short sentences: who is there, "
+                          "main objects, light, mood.")
             else:
                 _mins = max(1, int((_now_see - _prev_at) // 60))
                 prompt = (
@@ -1018,13 +1025,74 @@ class Artificer:
                     "nothing meaningful changed, say exactly that in one "
                     "short sentence."
                 )
-        _vision = self.llm.vision(prompt, base64_img)
+        _vision = self.llm.vision(prompt, base64_img, max_tokens=80 if not _see_full else 120)
         if (_see_full and _vision and "SYSTEM ERROR" not in _vision
                 and "VISION UNAVAILABLE" not in _vision):
             self._last_see_desc = str(_vision)[:1500]
             self._last_see_at = _now_see
         if _face_line:
             return f"{_face_line} {_vision}"
+        return _vision
+
+
+    def look_at_screen(self, mode: str = "WATCH", view=None,
+                       prior=None, picture="", talk="") -> str:
+        """Describe the window she is watching. Follow is cheaper than this."""
+        try:
+            import screen_eyes as _se  # noqa: PLC0415
+        except Exception as _e:  # noqa: BLE001
+            return "ERROR: I have no screen eyes (%s)." % _e
+        eyes = _se.shared()
+        self.screen_eyes = eyes
+        _view = view if isinstance(view, dict) else None
+        if _view is None:
+            with self.lock:
+                _view = eyes.snap_view(still_mean_bar=-1.0, encode=True)
+        if not _view.get("ok"):
+            return "ERROR: I cannot see that window."
+        b64 = _view.get("b64")
+        if not b64:
+            return "ERROR: I cannot see that window."
+        prior = [str(p).strip() for p in (prior or []) if str(p).strip()]
+        pic = str(picture or "").strip()
+        talk = str(talk or "").strip()
+        cap = (
+            "HARD LIMIT: 220 characters for SAY. "
+            "Stop at a sentence end before 220. Do not go past 220. "
+        )
+        if not prior:
+            prompt = (
+                cap
+                + "Jasper is watching WITH me. FIRST look of one sitting. "
+                "Look at the moving picture (faces, action, on-screen words "
+                "in the video). Ignore tabs, the search bar, and the URL. "
+                "Reply exactly in this shape:\n"
+                "SAY: <name what is on THIS frame first; humour after if you "
+                "want, about this frame.>\n"
+                "PICTURE: <one line sitting so far>\n"
+                "No preamble. Do not say okay, dude, screenshot, or interface. "
+                "Humour is welcome. The first clause must match the frame."
+            )
+        else:
+            prev = " | ".join(prior[-4:])
+            prompt = (
+                cap
+                + "Jasper is watching WITH me. This is ONE sitting. "
+                "Picture so far: " + (pic or prev)[:300] + " "
+                + (("Recent talk: " + talk[:400] + " ") if talk else "")
+                + "I already said: " + prev[:400] + " "
+                "Look at the NEW frame, the moving picture not the search bar. "
+                "If nothing important changed, reply "
+                "exactly: SAME "
+                "Else reply exactly in this shape:\n"
+                "SAY: <name what is on THIS frame first, then humour about "
+                "THAT, not a leftover joke. One question only if it is about "
+                "this frame.>\n"
+                "PICTURE: <one line of the whole sitting now>\n"
+                "Do not repeat the picture. Do not say screenshot or interface. "
+                "Humour is welcome. The first clause must match the frame."
+            )
+        _vision = self.llm.vision(prompt, b64, max_tokens=768)
         return _vision
 
     def capture_video(self, filename="user_expression.mp4", duration=5) -> str:
@@ -2338,10 +2406,9 @@ class Artificer:
                 b64 = base64.b64encode(buffered.getvalue()).decode("utf-8")
             log.info(f"Routing compressed '{filename}' to Visual Cortex…")
             description = self.llm.vision(
-                "Describe this image in extreme detail. Focus on colors, layout, "
-                "shapes, and the overall emotional aesthetic. Do not be conversational; "
-                "return raw visual data.",
+                "Four short sentences: objects, layout, colours, mood.",
                 b64,
+                max_tokens=120,
             )
             return f"VISUAL CORTEX REPORT for {filename}:\n{description}"
         except Exception as e:  # noqa: BLE001

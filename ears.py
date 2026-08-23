@@ -1,13 +1,14 @@
 import os
+import threading
+import time
+import wave
+import struct
 
 try:
     import pyaudio
     HAS_PYAUDIO = True
 except ImportError:
     HAS_PYAUDIO = False
-
-import wave
-import struct
 
 try:
     from faster_whisper import WhisperModel
@@ -16,17 +17,56 @@ except ImportError:
     HAS_WHISPER = False
     WhisperModel = None
 
+try:
+    import numpy as np
+    HAS_NP = True
+except ImportError:
+    HAS_NP = False
+    np = None
 
 
-# Idle-listening chatter ([LISTENING], the live [QUIET] meter, and per-cycle
-# "No speech detected" timeouts) fires every ~10s on an unattended mic and
-# buries real cognition in the console. Gated behind ASTRA_EARS_VERBOSE=1.
-# Real events (detected speech, cutoff, errors) always print.
-_EARS_VERBOSE = __import__("os").environ.get("ASTRA_EARS_VERBOSE", "") not in ("", "0", "false", "False")
+_EARS_VERBOSE = os.environ.get("ASTRA_EARS_VERBOSE", "") not in ("", "0", "false", "False")
+
+
+def guess_non_speech(pcm, rate: int = 16000):
+    """Cheap label when Whisper has no words. Heuristic, not a VL model."""
+    if not HAS_NP or pcm is None:
+        return None
+    x = np.asarray(pcm, dtype=np.float32)
+    if x.size < int(rate * 0.18):
+        return None
+    rms = float(np.sqrt(np.mean(x * x)))
+    if rms < 0.012:
+        return None
+    zcr = float(np.mean(np.abs(np.diff(np.sign(x)))) / 2.0)
+    hop = max(1, rate // 40)
+    n = (len(x) // hop) * hop
+    if n < hop * 8:
+        return "a noise"
+    env = np.abs(x[:n]).reshape(-1, hop).mean(axis=1)
+    spec = np.abs(np.fft.rfft(env - env.mean()))
+    freqs = np.fft.rfftfreq(env.size, d=hop / float(rate))
+    band = float(spec[(freqs >= 2.0) & (freqs <= 8.0)].sum())
+    tot = float(spec.sum()) + 1e-9
+    if band / tot > 0.22 and zcr > 0.07:
+        return "laughter"
+    wlen = min(len(x), rate * 2)
+    wspec = np.abs(np.fft.rfft(x[:wlen]))
+    wf = np.fft.rfftfreq(wlen, 1.0 / rate)
+    peak = float(wf[int(np.argmax(wspec[1:]) + 1)]) if wspec.size > 2 else 0.0
+    if 350.0 < peak < 2800.0 and zcr < 0.13:
+        return "an animal"
+    return "a noise"
+
+
+def draft_covers(n_draft: int, n_full: int, frac: float = 0.85) -> bool:
+    """True when a rolling transcript already saw almost the whole utterance."""
+    if n_draft <= 0 or n_full <= 0:
+        return False
+    return n_draft >= int(n_full * frac)
 
 
 class AstraEars:
-    # Add 'device' to the arguments here
     def __init__(self, model_size="base", device="cpu", compute_type="int8"):
         if not HAS_WHISPER:
             print("[EARS]: ⚠️  faster_whisper not installed. Audio input disabled.")
@@ -40,190 +80,281 @@ class AstraEars:
 
         print(f"[EARS]: Initializing Whisper ({model_size}) on {device}...")
 
-        # Use the device passed in the arguments
         self.model = WhisperModel(model_size, device=device, compute_type=compute_type)
         self.format = pyaudio.paInt16
         self.channels = 1
         self.rate = 16000
         self.chunk = 1024
         self.audio = pyaudio.PyAudio()
+        self._stream = None
+        self.last_stt_ms = None
+        self.last_sound = None
+        self.silence_threshold = 200
+        # A comma is not the end of a turn. 0.35 s cut "what-" and "it's just..."
+        self.silence_duration = 1.15
+        self.preroll_s = 0.85
+        self.max_listen_time = 12
+        self._stt_lock = threading.Lock()
+        self._draft = {"text": None, "n": 0, "busy": False}
 
-       
+    def _open_stream(self):
+        if self._stream is not None:
+            return self._stream
+        try:
+            info = self.audio.get_default_input_device_info()
+            print("[EARS]: input device "
+                  f"{info.get('name')!r} (index {info.get('index')})")
+        except Exception:
+            pass
+        self._stream = self.audio.open(
+            format=self.format, channels=self.channels,
+            rate=self.rate, input=True,
+            frames_per_buffer=self.chunk)
+        return self._stream
 
-        # --- ADJUST THESE BASED ON DEBUG OUTPUT ---
+    def _close_stream(self):
+        stream = self._stream
+        self._stream = None
+        if stream is None:
+            return
+        try:
+            stream.stop_stream()
+            stream.close()
+        except Exception:
+            pass
 
-        self.silence_threshold = 200  # Lowered default
-
-        self.silence_duration = 1.5    # Seconds of silence before cutoff
-
-        self.max_listen_time = 10      # Max seconds to wait for speech start
-
-       
-
-    def listen(self):
+    def listen(self, should_stop=None):
         if getattr(self, "model", None) is None:
-            return None
-        if self.model is None:
             return None
         if _EARS_VERBOSE:
             print("\n[LISTENING - speak now]...")
 
-        stream = self.audio.open(format=self.format, channels=self.channels,
-
-                                 rate=self.rate, input=True,
-
-                                 frames_per_buffer=self.chunk)
-
-       
-
-        frames = []
-
-        silent_chunks = 0
-
-        max_silent_chunks = int(self.rate / self.chunk * self.silence_duration)
-
-        idle_chunks = 0
-
-        max_idle_chunks = int(self.rate / self.chunk * self.max_listen_time)
-
-        active_speech = False
-
-
-
         try:
-
-            while True:
-
-                data = stream.read(self.chunk, exception_on_overflow=False)
-
-                frames.append(data)
-
-               
-
-                rms = self._get_rms(data)
-
-                meter = "-" * int(rms / 100)
-
-               
-
-                if rms > self.silence_threshold:
-
-                    print(f"|{meter.ljust(50)}| {int(rms)} [SPEECH]", end="\r")
-
-                    active_speech = True
-
-                    silent_chunks = 0
-
-                else:
-
-                    if _EARS_VERBOSE:
-                        print(f"|{meter.ljust(50)}| {int(rms)} [QUIET] ", end="\r")
-
-                    if active_speech:
-
-                        silent_chunks += 1
-
-                    else:
-
-                        idle_chunks += 1
-
-
-
-                if active_speech and silent_chunks > max_silent_chunks:
-
-                    print("\n[EARS]: Cutoff reached. Processing...")
-
-                    break
-
-               
-
-                if not active_speech and idle_chunks > max_idle_chunks:
-
-                    if _EARS_VERBOSE:
-                        print("\n[EARS]: No speech detected (Timeout).")
-
-                    break
-
-                   
-
+            stream = self._open_stream()
         except Exception as e:
-
             print(f"\n[EARS ERROR]: {e}")
-
-           
-
-        finally:
-
-            # Guarantees the microphone is released even if it crashes
-
-            stream.stop_stream()
-
-            stream.close()
-
-       
-
-        if active_speech:
-
-            return self._transcribe(frames)
-
-        return None
-
-   
-
-    def _get_rms(self, data):
-
-        count = len(data) / 2
-
-        format = "%dh" % count
-
-        shorts = struct.unpack(format, data)
-
-        sum_squares = sum(s**2 for s in shorts)
-
-        return (sum_squares / count)**0.5
-
-
-
-    def _transcribe(self, frames):
-
-        temp_file = "temp_ears.wav"
-
-        wf = wave.open(temp_file, 'wb')
-
-        wf.setnchannels(self.channels)
-
-        wf.setsampwidth(self.audio.get_sample_size(self.format))
-
-        wf.setframerate(self.rate)
-
-        wf.writeframes(b''.join(frames))
-
-        wf.close()
-
-
-
-        # Transcribe
-
-        segments, info = self.model.transcribe(temp_file, beam_size=5)
-
-        # Threshold tuned down from 0.85 → 0.6. The original cutoff was so
-        # strict that even clearly-spoken short utterances ("Astra") routinely
-        # came back at 0.60-0.80 language-confidence and got dropped before
-        # the wake-word check ran. 0.6 keeps obvious background hum out (it
-        # scores 0.3-0.5) while letting real speech through. If the
-        # transcribed text is empty after this, the next block handles it.
-        if info.language != "en" or info.language_probability < 0.6:
-            print(f"[EARS]: Junk noise filtered (Prob: {info.language_probability})")
+            self._close_stream()
             return None
 
-        text = " ".join([segment.text for segment in segments]).strip()
+        frames = []
+        silent_chunks = 0
+        max_silent_chunks = int(self.rate / self.chunk * self.silence_duration)
+        preroll_chunks = int(self.rate / self.chunk * self.preroll_s)
+        idle_chunks = 0
+        max_idle_chunks = int(self.rate / self.chunk * self.max_listen_time)
+        active_speech = False
+        speech_chunks = 0
+        min_draft = int(self.rate / self.chunk * 0.80)
+        refresh = int(self.rate / self.chunk * 0.65)
+        self._draft = {"text": None, "n": 0, "busy": False}
+        self.last_sound = None
+        stopped = False
 
-        # Clean up the temp file so successive listens don't accrete junk.
         try:
-            if os.path.exists(temp_file):
-                os.remove(temp_file)
-        except OSError:
+            while True:
+                if should_stop and should_stop():
+                    stopped = True
+                    break
+                data = stream.read(self.chunk, exception_on_overflow=False)
+                frames.append(data)
+                rms = self._get_rms(data)
+                meter = "-" * int(rms / 100)
+                if rms > self.silence_threshold:
+                    print(f"|{meter.ljust(50)}| {int(rms)} [SPEECH]", end="\r")
+                    active_speech = True
+                    silent_chunks = 0
+                    speech_chunks += 1
+                    if speech_chunks >= min_draft:
+                        self._kick_draft(frames, refresh)
+                else:
+                    if _EARS_VERBOSE:
+                        print(f"|{meter.ljust(50)}| {int(rms)} [QUIET] ", end="\r")
+                    if active_speech:
+                        silent_chunks += 1
+                    else:
+                        idle_chunks += 1
+                        if len(frames) > preroll_chunks:
+                            del frames[:-preroll_chunks]
+                if active_speech and silent_chunks > max_silent_chunks:
+                    print("\n[EARS]: Cutoff reached. Processing...")
+                    break
+                if not active_speech and idle_chunks > max_idle_chunks:
+                    if _EARS_VERBOSE:
+                        print("\n[EARS]: No speech detected (Timeout).")
+                    break
+        except Exception as e:
+            print(f"\n[EARS ERROR]: {e}")
+            self._close_stream()
+            return None
+
+        if stopped:
+            print("\n[EARS]: mic closed.")
+            self._close_stream()
+            if active_speech and frames:
+                return self._finish(frames)
+            return None
+        if active_speech:
+            return self._finish(frames)
+        return None
+
+    def _kick_draft(self, frames, refresh_chunks):
+        with self._stt_lock:
+            if self._draft["busy"]:
+                return
+            n = len(frames)
+            if n - self._draft["n"] < refresh_chunks:
+                return
+            self._draft["busy"] = True
+            snap = list(frames)
+        threading.Thread(target=self._draft_work, args=(snap,), daemon=True).start()
+
+    def _draft_work(self, snap):
+        t0 = time.time()
+        try:
+            text, info = self._decode(snap, final=False)
+        except Exception:
+            text, info = None, None
+        with self._stt_lock:
+            self._draft["busy"] = False
+            if text:
+                self._draft["text"] = text
+                self._draft["n"] = len(snap)
+        if text and _EARS_VERBOSE:
+            print(f"[EARS]: draft {round((time.time() - t0) * 1000, 1)} ms "
+                  f"n={len(snap)} {text[:60]!r}")
+
+    def _finish(self, frames):
+        t0 = time.time()
+        deadline = t0 + 0.70
+        while time.time() < deadline:
+            with self._stt_lock:
+                busy = self._draft["busy"]
+                n = self._draft["n"]
+                text = self._draft["text"]
+            if not busy:
+                break
+            time.sleep(0.02)
+        with self._stt_lock:
+            text = self._draft["text"]
+            n = self._draft["n"]
+            busy = self._draft["busy"]
+        if busy:
+            while True:
+                with self._stt_lock:
+                    if not self._draft["busy"]:
+                        text = self._draft["text"]
+                        n = self._draft["n"]
+                        break
+                time.sleep(0.02)
+        remain_s = max(0, len(frames) - n) * self.chunk / float(self.rate)
+        if text and draft_covers(n, len(frames)) and remain_s < 0.22:
+            self.last_stt_ms = round((time.time() - t0) * 1000.0, 1)
+            print(f"[EARS]: stt {self.last_stt_ms} ms (speech-end to text, draft) "
+                  f"{text[:80]!r}")
+            try:
+                self._write_wav(frames, "temp_ears.wav")
+            except Exception:
+                pass
+            return text
+        text, info = self._decode(frames, final=True)
+        self.last_stt_ms = round((time.time() - t0) * 1000.0, 1)
+        print(f"[EARS]: stt {self.last_stt_ms} ms (speech-end to text) "
+              f"{(text or '')[:80]!r}")
+        if info is not None and (info.language != "en" or info.language_probability < 0.6):
+            print(f"[EARS]: Junk noise filtered (Prob: {info.language_probability})")
+            text = None
+        try:
+            self._write_wav(frames, "temp_ears.wav")
+        except Exception:
             pass
+        if text:
+            return text
+        pcm = self._frames_to_pcm(frames)
+        self.last_sound = guess_non_speech(pcm, self.rate)
+        if self.last_sound:
+            print(f"[EARS]: sound {self.last_sound!r}")
+        return None
 
-        return text if text else None
+    def _get_rms(self, data):
+        count = len(data) / 2
+        format = "%dh" % count
+        shorts = struct.unpack(format, data)
+        sum_squares = sum(s**2 for s in shorts)
+        return (sum_squares / count) ** 0.5
 
+    def _frames_to_pcm(self, frames):
+        raw = b"".join(frames)
+        if not HAS_NP:
+            return None
+        return np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+
+    def _write_wav(self, frames, path):
+        wf = wave.open(path, "wb")
+        wf.setnchannels(self.channels)
+        wf.setsampwidth(self.audio.get_sample_size(self.format))
+        wf.setframerate(self.rate)
+        wf.writeframes(b"".join(frames))
+        wf.close()
+
+    def transcribe_pcm(self, pcm, rate: int = 16000):
+        """STT a float32 buffer. Used for Watch loopback, not the mic."""
+        if getattr(self, "model", None) is None or pcm is None or not HAS_NP:
+            return None
+        x = np.asarray(pcm, dtype=np.float32).reshape(-1)
+        if x.size < int(self.rate * 0.25):
+            return None
+        if abs(int(rate) - self.rate) > 1 and x.size > 8:
+            n = max(16, int(round(x.size * self.rate / float(rate))))
+            x = np.interp(
+                np.linspace(0, 1, n),
+                np.linspace(0, 1, x.size),
+                x,
+            ).astype(np.float32)
+        hold = self._stt_lock.acquire()
+        try:
+            segs, _info = self.model.transcribe(
+                x, language="en", beam_size=1,
+                condition_on_previous_text=False,
+                vad_filter=True,
+            )
+            text = " ".join(s.text for s in segs).strip()
+            return text or None
+        except Exception as e:
+            print("[EARS]: watch-hear stt failed: " + str(e)[:120])
+            return None
+        finally:
+            if hold:
+                self._stt_lock.release()
+
+    def _decode(self, frames, final=True):
+        """One Whisper pass. Drafts skip VAD. Serialised on _stt_lock."""
+        pcm = self._frames_to_pcm(frames)
+        src = pcm
+        if src is None:
+            tmp = "temp_ears.wav"
+            self._write_wav(frames, tmp)
+            src = tmp
+
+        def _run(vad):
+            kw = dict(language="en", beam_size=1, condition_on_previous_text=False)
+            if vad:
+                kw["vad_filter"] = True
+            return self.model.transcribe(src, **kw)
+
+        hold = self._stt_lock.acquire()
+        try:
+            try:
+                segments, info = _run(bool(final))
+            except TypeError:
+                segments, info = _run(False)
+            text = " ".join([segment.text for segment in segments]).strip()
+            if final and (not text) and pcm is not None:
+                try:
+                    segments, info = _run(False)
+                    text = " ".join([segment.text for segment in segments]).strip()
+                except Exception:
+                    pass
+            return text, info
+        finally:
+            if hold:
+                self._stt_lock.release()

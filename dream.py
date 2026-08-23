@@ -1007,7 +1007,12 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                          f"out -- the urge stands, unspoken.")
                 return None
         else:
-            options = self._URGE_MOVES.get(kind) or self._URGE_MOVES["shift"]
+            options = list(self._URGE_MOVES.get(kind) or self._URGE_MOVES["shift"])
+            try:
+                import motor_memory as _mm_seen  # noqa: PLC0415
+                options = options + _mm_seen.seen_moves(before, kind)
+            except Exception as _sme:  # noqa: BLE001
+                log.debug(f"[MOVE] seen-move options skipped: {_sme}")
             # A finding is allowed to change what I do. When gestures
             # have not answered this wanting for several tries running,
             # trying harder is not the answer -- doing something of a
@@ -1041,7 +1046,9 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     res = _moves(move)
                     if isinstance(res, dict) and res.get("error"):
                         log.warning(f"[MOVE] my body refused {move!r}: {res['error']}")
-                        return None
+                        self._last_move_ts = time.time()
+                        return (f"I asked my body for {move} and it refused: "
+                                f"{res['error']}")
                 except Exception as _me:  # noqa: BLE001
                     log.warning(f"[MOVE] the body is not reachable from here: {_me}")
                     return None
@@ -2826,6 +2833,24 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         if current_temp_c > max_temp_celsius:
             self._thermal_night(current_temp_c, _temp_src)
 
+
+    def _cls_sleep_replay(self) -> None:
+        """Sleep pattern: fade, do not forget; replay repeats into skill/fact."""
+        try:
+            v = getattr(self.brain, "vessel", None)
+            if v is not None and hasattr(v, "consolidate"):
+                msg = v.consolidate()
+                log.info("[DREAM] CLS consolidate: " + str(msg)[:220])
+        except Exception as _e:  # noqa: BLE001
+            log.debug("[DREAM] CLS consolidate skipped: " + str(_e))
+        try:
+            import skills as _sk  # noqa: PLC0415
+            _sk.fade()
+            extra = _sk.replay(getattr(self.brain, "vessel", None))
+            log.info("[DREAM] CLS skills: " + str(extra)[:220])
+        except Exception as _e:  # noqa: BLE001
+            log.debug("[DREAM] CLS skills skipped: " + str(_e))
+
     def run_cycle(self) -> None:
         """
         Execute one complete subconscious cycle.
@@ -2835,6 +2860,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         """
         self.thermal_rest_phase()
         self.is_dreaming = True
+        self._cls_sleep_replay()
 
         # ── Offline degraded mode ──────────────────────────────────────────────
         _llm = getattr(self.brain, 'llm', None)

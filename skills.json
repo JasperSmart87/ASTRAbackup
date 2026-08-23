@@ -1,0 +1,245 @@
+{
+  "skills": {
+    "watch_window": {
+      "id": "watch_window",
+      "name": "watch_window",
+      "note": "watch a window and keep looks as one sitting",
+      "cue": {
+        "where": "viewer",
+        "sense": "see",
+        "title": "",
+        "tokens": [
+          "see",
+          "viewer"
+        ]
+      },
+      "n_try": 19,
+      "n_ok": 10,
+      "last_error": "",
+      "latency_ema": 2346.155916910547,
+      "stage": "associative",
+      "salience": 0.9999999999999969,
+      "residency": "ACTIVE",
+      "a": 1.962806803260761e-05,
+      "updated": 1787488833.5533848,
+      "_open": 1787488833.5533848
+    },
+    "stop_watch": {
+      "id": "stop_watch",
+      "name": "stop_watch",
+      "note": "close a watch sitting so it is written",
+      "cue": {
+        "where": "viewer",
+        "sense": "see",
+        "title": "",
+        "tokens": [
+          "see",
+          "viewer"
+        ]
+      },
+      "n_try": 19,
+      "n_ok": 10,
+      "last_error": "",
+      "latency_ema": 2346.0730956135385,
+      "stage": "associative",
+      "salience": 0.9999999999999969,
+      "residency": "ACTIVE",
+      "a": 1.962806803260761e-05,
+      "updated": 1787488833.5700004,
+      "_open": 1787488833.5700004
+    },
+    "speak_short": {
+      "id": "speak_short",
+      "name": "speak_short",
+      "note": "speak two short sentences under 220 characters",
+      "cue": {},
+      "n_try": 526,
+      "n_ok": 521,
+      "last_error": "",
+      "latency_ema": 0.0,
+      "stage": "associative",
+      "salience": 3.0,
+      "residency": "ACTIVE",
+      "a": 0.0,
+      "updated": 1787514731.3968778
+    },
+    "recall_when_asked": {
+      "id": "recall_when_asked",
+      "name": "recall_when_asked",
+      "note": "when asked, surface a sitting that exists",
+      "cue": {},
+      "n_try": 3,
+      "n_ok": 3,
+      "last_error": "",
+      "latency_ema": 0.0,
+      "stage": "associative",
+      "salience": 0.05,
+      "residency": "COLD",
+      "a": 0.0,
+      "updated": 1787419752.0000417
+    },
+    "wait_then_speak": {
+      "id": "wait_then_speak",
+      "name": "wait_then_speak",
+      "note": "wait_then_speak",
+      "cue": {},
+      "n_try": 69,
+      "n_ok": 69,
+      "last_error": "",
+      "latency_ema": 0.02236602986332955,
+      "stage": "autonomous",
+      "salience": 3.0,
+      "residency": "ACTIVE",
+      "a": 0.0,
+      "updated": 1787512885.3198972,
+      "contents": [
+        "2fd34cbb-2239-4465-9d41-cda00d61993d",
+        "8f48a2be-847a-475f-acb1-6a66e2184b7d",
+        "e4ade2d2-8754-45d2-9e4d-718cce99ea21",
+        "eb2cc847-9a18-4e39-bef7-1ad5edc51b13",
+        "4b3169a4-171f-4b96-9507-f5052128ac88",
+        "39375c47-7f07-41c5-8ba6-706c7979f5bc",
+        "ed8519b0-7063-4b26-8e80-89f6ef95b422",
+        "d10e070c-6435-495b-bfd5-b12dc7664732",
+        "39e8023d-1b1c-4a42-807b-e85a4d57e79f",
+        "717e45ad-bdee-47b7-8b28-cd2e78474dc3",
+        "a8355b7c-fbe3-4e04-87c8-8b0b4926a2c4",
+        "a0cb0ac3-2f72-4bd3-b973-ec7d842601f5",
+        "3db8ae40-37e1-4725-9168-fafbb0bda3f5",
+        "3a05ae06-3608-4d61-9870-25b9a52cc033",
+        "2e17508b-6d38-4d17-a1c6-1f39f9c0a0c2",
+        "39b5a691-828a-4aba-86bb-fc6a541442bd",
+        "66b17438-eaac-4fa5-af14-f4276e48ee8d",
+        "d4cf61f5-cfba-43ea-813b-9ca8e3557a88",
+        "562bd1f5-cab0-4cf6-b6fc-b2eb3ff40087",
+        "0a2910ff-fc64-4d10-af84-2dcefe48a288",
+        "ba3260c1-8139-4404-9f49-d6b996a729e3",
+        "7064f79d-722a-4631-95a6-e053ef423630",
+        "7d6e556e-315c-4dc2-83ed-cba50423de0c",
+        "fbdf6cd2-9814-4384-a944-73b5794e806d"
+      ],
+      "kind": "method"
+    },
+    "check_before_speak": {
+      "id": "check_before_speak",
+      "name": "check_before_speak",
+      "note": "check_before_speak",
+      "cue": {},
+      "n_try": 3,
+      "n_ok": 3,
+      "last_error": "",
+      "latency_ema": 0.029876928329467773,
+      "stage": "associative",
+      "salience": 0.05,
+      "residency": "COLD",
+      "a": 0.0,
+      "updated": 1787419752.0529587,
+      "contents": [
+        "how was the video you watched?",
+        "what did you learn from the video?",
+        "what did you think of the video you just watched?"
+      ],
+      "kind": "method"
+    },
+    "map_old_to_new": {
+      "id": "map_old_to_new",
+      "name": "map_old_to_new",
+      "note": "map_old_to_new",
+      "cue": {},
+      "n_try": 7,
+      "n_ok": 7,
+      "last_error": "",
+      "latency_ema": 0.016859835389137264,
+      "stage": "associative",
+      "salience": 0.05,
+      "residency": "COLD",
+      "a": 0.0,
+      "updated": 1787431875.6642375,
+      "contents": [
+        "crystal0"
+      ],
+      "kind": "method"
+    },
+    "attend_viewer": {
+      "id": "attend_viewer",
+      "name": "attend_viewer",
+      "note": "attend_viewer",
+      "cue": {},
+      "n_try": 1,
+      "n_ok": 1,
+      "last_error": "",
+      "latency_ema": 0.08802127838134766,
+      "stage": "cognitive",
+      "salience": 0.05,
+      "residency": "COLD",
+      "a": 0.0,
+      "updated": 1787392607.2796323,
+      "contents": [
+        "91882a23-df9d-42f3-9117-b448b6d30aa5"
+      ],
+      "kind": "method"
+    }
+  },
+  "domains": {
+    "stream": {
+      "name": "stream",
+      "how": [
+        "wait_then_speak",
+        "attend_viewer"
+      ],
+      "missing": "",
+      "titles": [
+        "(1) Vedal's SERVER building stream was a DISASTER... - YouTube - DuckDuckGo",
+        "(1) GROK Heavy and superconducting grok talking to eachother about sentience and",
+        "(1) SCG-HMH BABY GIGAFACTORY X4 MODULE DESIGN - YouTube - DuckDuckGo",
+        "Neuro-sama - YouTube",
+        "YouTube",
+        "A video",
+        "Self-Aware AI Neuro-Sama",
+        "(1) I Gave An AI Infinite Wishes - YouTube - DuckDuckGo"
+      ],
+      "n_seen": 362,
+      "salience": 3.0,
+      "residency": "ACTIVE"
+    },
+    "cooking": {
+      "name": "cooking",
+      "how": [
+        "wait_then_speak"
+      ],
+      "missing": "kitchen",
+      "titles": [
+        "(1) Evil A.I. Explores VRChat - YouTube - DuckDuckGo",
+        "(1) Vedal's SERVER building stream was a DISASTER... - YouTube - DuckDuckGo",
+        "(1) SCG-HMH BABY GIGAFACTORY X4 MODULE DESIGN - YouTube - DuckDuckGo"
+      ],
+      "n_seen": 4,
+      "salience": 1.4000000000000004,
+      "residency": "ACTIVE"
+    },
+    "windows_system32_cmd": {
+      "name": "windows_system32_cmd",
+      "how": [
+        "wait_then_speak"
+      ],
+      "missing": "",
+      "titles": [
+        "C:\\WINDOWS\\system32\\cmd.exe"
+      ],
+      "n_seen": 3,
+      "salience": 1.3000000000000003,
+      "residency": "ACTIVE"
+    },
+    "piano": {
+      "name": "piano",
+      "how": [],
+      "missing": "keys",
+      "titles": [
+        "(1) How to turn a broken Samsung phone into a Dex mini pc - YouTube - DuckDuckGo"
+      ],
+      "n_seen": 1,
+      "salience": 1.1,
+      "residency": "ACTIVE"
+    }
+  }
+}

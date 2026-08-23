@@ -1,12 +1,12 @@
 {
   "Jasper": {
     "who": "Jasper",
-    "their_words": "what have you been thinking about?",
-    "asked_text": "When I feel curious about something, how does my breathing rate change?",
-    "qid": "q2b7c15005c",
-    "how": "by sight",
-    "at": 1787220504.315,
-    "state": "held"
+    "their_words": "so what advice have you got",
+    "asked_text": "When I finally settle down, does my sympathetic drive fall faster than my sleep pressure rises?",
+    "qid": "q147ee98101",
+    "how": "could not tell",
+    "at": 1787505850.615,
+    "state": "candidate"
   },
   "Claude": {
     "who": "Claude",

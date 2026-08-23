@@ -126,7 +126,8 @@ class Persona:
         )
 
         # Detect LLM failures: if the response is an error sentinel, skip silently
-        if raw and ("Cognitive error:" in raw or "neural link severed" in raw):
+        if raw and ("Cognitive error:" in raw or "neural link severed" in raw
+                    or "I lost that thought" in raw):
             log.debug("Persona evaluator encountered LLM failure — skipping trait shift.")
             return
 

@@ -1,0 +1,366 @@
+"""Hear the video while Watch is on. Loopback / Stereo Mix, not her mic.
+
+Law: watch_law.py. Hear writes heard and mouth. Hear does not write picture.
+Loopback Hz is converted to Whisper Hz before STT.
+"""
+from __future__ import annotations
+
+import os
+import threading
+import time
+from typing import Any, Optional
+
+try:
+    import numpy as np
+    HAS_NP = True
+except ImportError:
+    HAS_NP = False
+    np = None  # type: ignore
+
+try:
+    import pyaudiowpatch as pyaudio
+    HAS_PA = True
+    HAS_LOOPBACK_FLAG = True
+except ImportError:
+    try:
+        import pyaudio
+        HAS_PA = True
+        HAS_LOOPBACK_FLAG = False
+    except ImportError:
+        HAS_PA = False
+        HAS_LOOPBACK_FLAG = False
+        pyaudio = None  # type: ignore
+
+from log import get_logger
+from watch_law import WHISPER_HZ, to_whisper_pcm
+
+log = get_logger("WATCHHEAR")
+
+RATE = WHISPER_HZ
+CHUNK = 1024
+SILENCE = 0.0035
+MIN_S = 0.55
+MAX_S = 4.0
+
+_stop = threading.Event()
+_thread: Optional[threading.Thread] = None
+_warned = False
+_tiny = None
+_heard_hook = None
+
+
+def find_loopback(pa) -> list:
+    """Candidate capture devices. Headphones often need 'PC Speaker', not Stereo Mix."""
+    env = os.environ.get("ASTRA_WATCH_LOOPBACK_INDEX", "").strip()
+    if env.isdigit():
+        return [int(env)]
+    ranked = []
+    n = pa.get_device_count()
+    for i in range(n):
+        try:
+            info = pa.get_device_info_by_index(i)
+        except Exception:
+            continue
+        if int(info.get("maxInputChannels") or 0) < 1:
+            continue
+        name = str(info.get("name") or "").lower()
+        score = 0
+        if info.get("isLoopbackDevice"):
+            score = 6
+            if "headphone" in name:
+                score = 8
+        elif "stereo mix" in name or "loopback" in name:
+            score = 3
+        elif "pc speaker" in name or "wave out" in name or "what u hear" in name:
+            score = 2
+        elif any(k in name for k in ("cable output", "vb-audio", "voicemeeter")):
+            score = 4
+        if score:
+            ranked.append((score, i))
+    ranked.sort(key=lambda x: -x[0])
+    return [i for _s, i in ranked]
+
+
+def _her_mouth_playing() -> bool:
+    """True only while Piper is in the headphones. Mic off is not this."""
+    try:
+        import app as _app  # noqa: PLC0415
+        until = getattr(_app, "_EARS_MUTE_UNTIL", [0.0])
+        return time.time() < float(until[0] or 0.0)
+    except Exception:
+        return False
+
+
+def set_heard_hook(fn) -> None:
+    """Called with one soundtrack sentence. None clears it."""
+    global _heard_hook
+    _heard_hook = fn
+
+
+def start(ears=None) -> None:
+    global _thread
+    stop()
+    if not HAS_PA or not HAS_NP:
+        log.info("[WATCH HEAR] no pyaudio/numpy — cannot hear the video")
+        return
+    _stop.clear()
+    _thread = threading.Thread(target=_loop, args=(ears,), daemon=True)
+    _thread.start()
+
+
+def stop() -> None:
+    global _thread, _heard_hook
+    _heard_hook = None
+    _stop.set()
+    t = _thread
+    _thread = None
+    if t is not None:
+        t.join(timeout=1.5)
+
+
+def _loop(ears) -> None:
+    global _warned
+    pa = pyaudio.PyAudio()
+    idxs = find_loopback(pa)
+    if not idxs:
+        if not _warned:
+            log.info("[WATCH HEAR] no loopback device. Headphones: enable "
+                     "Stereo Mix or the Realtek 'PC Speaker' recording "
+                     "device. Or set ASTRA_WATCH_LOOPBACK_INDEX.")
+            _warned = True
+        pa.terminate()
+        return
+    stream = None
+    rate = RATE
+    ch = 2
+    opened = None
+    last_err = ""
+    for idx in idxs:
+        try:
+            info = pa.get_device_info_by_index(idx)
+        except Exception:
+            continue
+        name = str(info.get("name") or idx)
+        max_ch = int(info.get("maxInputChannels") or 2)
+        want_rate = int(info.get("defaultSampleRate") or 48000)
+        for try_ch in (2, 1):
+            if try_ch > max_ch:
+                continue
+            for try_rate in (want_rate, 48000, 44100, 16000):
+                try:
+                    stream = pa.open(
+                        format=pyaudio.paInt16,
+                        channels=try_ch,
+                        rate=int(try_rate),
+                        input=True,
+                        input_device_index=idx,
+                        frames_per_buffer=CHUNK,
+                    )
+                    rate = int(try_rate)
+                    ch = try_ch
+                    opened = name
+                    break
+                except Exception as e:
+                    last_err = str(e)[:120]
+                    stream = None
+            if stream is not None:
+                break
+        if stream is not None:
+            break
+    if stream is None:
+        log.info("[WATCH HEAR] open failed: " + last_err
+                 + " — headphones often need playback on Speakers, "
+                 "or enable Recording > PC Speaker.")
+        pa.terminate()
+        return
+    log.info("[WATCH HEAR] on device " + str(opened)
+             + " rate=" + str(rate) + " ch=" + str(ch))
+    buf = []
+    voiced = False
+    quiet_n = 0
+    need_quiet = int(rate / CHUNK * 0.45)
+    max_n = int(rate / CHUNK * MAX_S)
+    mute_hold = 0
+    peak_rms = 0.0
+    last_rms_log = time.time()
+    try:
+        while not _stop.is_set():
+            raw = stream.read(CHUNK, exception_on_overflow=False)
+            pcm = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+            if ch > 1:
+                pcm = pcm.reshape(-1, ch).mean(axis=1)
+            rms = float(np.sqrt(np.mean(pcm * pcm)))
+            if rms > peak_rms:
+                peak_rms = rms
+            now = time.time()
+            mute = _her_mouth_playing()
+            if now - last_rms_log >= 8.0:
+                tag = " voiced" if peak_rms >= SILENCE else " too quiet"
+                if mute:
+                    tag = tag + " (her mouth)"
+                log.info("[WATCH HEAR] rms=" + str(round(peak_rms, 4)) + tag)
+                peak_rms = 0.0
+                last_rms_log = now
+            if mute:
+                buf = []
+                voiced = False
+                mute_hold = int(rate / CHUNK * 0.5)
+                continue
+            if mute_hold > 0:
+                mute_hold -= 1
+                buf = []
+                voiced = False
+                continue
+            if rms >= SILENCE:
+                voiced = True
+                quiet_n = 0
+                buf.append(pcm)
+            elif voiced:
+                quiet_n += 1
+                buf.append(pcm)
+                if quiet_n >= need_quiet:
+                    _flush(buf, rate, ears)
+                    buf = []
+                    voiced = False
+                    quiet_n = 0
+            if len(buf) >= max_n:
+                _flush(buf, rate, ears)
+                buf = []
+                voiced = False
+                quiet_n = 0
+    except Exception as e:
+        log.debug("[WATCH HEAR] loop: " + str(e))
+    try:
+        stream.stop_stream()
+        stream.close()
+    except Exception:
+        pass
+    pa.terminate()
+    log.info("[WATCH HEAR] off")
+
+
+def _tiny_whisper():
+    """Watch captions: tiny.en, not the mic's base model."""
+    global _tiny
+    if _tiny is not None:
+        return _tiny
+    try:
+        from faster_whisper import WhisperModel  # noqa: PLC0415
+        log.info("[WATCH HEAR] Whisper tiny.en int8 (Watch only)")
+        _tiny = WhisperModel("tiny.en", device="cpu", compute_type="int8")
+    except Exception as e:
+        log.debug("[WATCH HEAR] tiny.en skip: " + str(e)[:120])
+        _tiny = False
+    return _tiny if _tiny is not False else None
+
+
+def _to_16k(pcm, rate: int):
+    """Adapter. The law is watch_law.to_whisper_pcm."""
+    return to_whisper_pcm(pcm, rate)
+
+
+def _whisper_tiny(pcm, rate: int) -> str:
+    model = _tiny_whisper()
+    if model is None or pcm is None:
+        return ""
+    x, _r = _to_16k(pcm, rate)
+    try:
+        segs, _info = model.transcribe(
+            x, language="en", beam_size=1,
+            condition_on_previous_text=False, vad_filter=True,
+        )
+        return " ".join(s.text for s in segs).strip()
+    except Exception:
+        return ""
+
+
+def _flush(parts, rate: int, ears) -> None:
+    if not parts:
+        return
+    x = np.concatenate(parts)
+    dur = float(x.size) / float(rate)
+    if dur < MIN_S:
+        return
+    x, stt_rate = _to_16k(x, rate)
+    text = ""
+    emotion = ""
+    event = ""
+    src = ""
+    try:
+        import sense_voice as _sv  # noqa: PLC0415
+        hit = _sv.decode(x, rate=stt_rate) if _sv.available() else None
+    except Exception:
+        hit = None
+    if hit:
+        text = str(hit.get("text") or "")
+        emotion = str(hit.get("emotion") or "")
+        event = str(hit.get("event") or "")
+        if event == "speech":
+            event = ""
+        if event and not text:
+            text = "[" + event + "]"
+        if text:
+            src = "sense"
+    if not text and ears is not None and hasattr(ears, "transcribe_pcm"):
+        try:
+            text = str(ears.transcribe_pcm(x, rate=stt_rate) or "")
+        except Exception:
+            text = ""
+        if text:
+            src = "base"
+    if not text:
+        text = _whisper_tiny(x, stt_rate)
+        if text:
+            src = "tiny"
+    if not text:
+        try:
+            from ears import guess_non_speech  # noqa: PLC0415
+            noise = guess_non_speech(x, rate=stt_rate)
+        except Exception:
+            noise = None
+        if noise in ("laughter", "an animal", "a noise"):
+            event = "laughter" if noise == "laughter" else "noise"
+            text = "[" + event + "]"
+    if text and not str(text).startswith("["):
+        try:
+            import watch_memory as _wm  # noqa: PLC0415
+            if _wm.is_own_line(text):
+                log.info("[WATCH HEAR] skip own voice")
+                return
+            if _wm.is_weak_heard(text):
+                log.info("[WATCH HEAR] skip weak STT: " + str(text)[:60])
+                text = ""
+        except Exception:
+            pass
+    try:
+        import tone as _tone  # noqa: PLC0415
+        sample = _tone.measure(x, rate=stt_rate, text=text)
+        if emotion:
+            sample["label"] = (str(sample.get("label") or "") + " " + emotion).strip()
+        if event and event not in ("speech", "noise"):
+            sample["label"] = (str(sample.get("label") or "") + " " + event).strip()
+        _tone.learn(sample)
+    except Exception:
+        sample = {"label": emotion or event}
+    if text or event:
+        tag = str(sample.get("label") or event or "")
+        log.info("[WATCH HEAR] " + (src + " " if src else "")
+                 + (text or event)[:80]
+                 + ((" [" + tag + "]") if tag else ""))
+        try:
+            import watch_memory as _wm  # noqa: PLC0415
+            _wm.note_heard(text or ("[" + event + "]"), sample)
+        except Exception:
+            pass
+        try:
+            import waking_mind as _wmk  # noqa: PLC0415
+            _wmk.note_sound("watch-speech")
+        except Exception:
+            pass
+        hook = _heard_hook
+        line = str(text or "").strip()
+        if hook and line and not line.startswith("["):
+            try:
+                threading.Thread(target=hook, args=(line,), daemon=True).start()
+            except Exception:
+                pass

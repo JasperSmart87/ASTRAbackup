@@ -86,6 +86,7 @@
  * be pressed independently without tearing across it.
  */
 import * as THREE from "three";
+import { SEATED_JIGGLE } from "/static/js/flesh_law.mjs";
 
 /* Bounds in hips-local BIND space, mesh units. The scene scale of 0.74863 is
  * applied by the bone's own world matrix, so these are not runtime metres.
@@ -143,7 +144,7 @@ export const GLUTE_REGION = {
  * With the glute weights softened first, this measured clean at every volume
  * to 2.8 and at every angle and pose tried. The eye owns the number:
  * v.flesh({ gluteVolume: 2.6 }). */
-export const GLUTE_VOLUME_DEFAULT = 2.2;
+export const GLUTE_VOLUME_DEFAULT = 1.0;
 
 export function setGluteVolume(vrm, volume) {
   /* Each seat vert follows the glute bone only by its MOVED weight
@@ -173,6 +174,121 @@ export function setGluteVolume(vrm, volume) {
     }
   }
   return { applied: n, volume: s };
+}
+
+/* ------------------------------------------------------------------ *
+ * MOTION. Shape is authored (sculpt + volume). Each cheek is a mass.
+ *
+ * Rear-walk reference (Jasper, Download.mp4): stance cheek lifts, swing
+ * cheek drops and bounces late. That is independent mass + gravity, not
+ * a stiff rotate with the pelvis. UniVRM springs were taken off these
+ * bones at install. Scale stays with setGluteVolume / soft-tissue squash.
+ *
+ * Seat is -Z in hips bind. Thigh posterior is also -Z.
+ * ------------------------------------------------------------------ */
+export const GLUTE_MOTION = {
+  gravity: 0.024,
+  extend: 0.030,
+  flexSag: 0.022,
+  press: 0.14,
+  omega: 13,
+  zeta: 0.22,
+  maxOff: 0.048,
+  tilt: 12,
+};
+
+const _gDown = new THREE.Vector3();
+const _gUp = new THREE.Vector3();
+const _gThigh = new THREE.Vector3();
+const _gFrom = new THREE.Vector3();
+const _gWant = new THREE.Vector3();
+const _gPush = new THREE.Vector3();
+const _gErr = new THREE.Vector3();
+const _gAcc = new THREE.Vector3();
+const _gQ = new THREE.Quaternion();
+const _gInv = new THREE.Quaternion();
+const _gAx = new THREE.Vector3(1, 0, 0);
+
+export function poseGlutes(vrm, dt, opts) {
+  const hips = vrm && vrm.scene && vrm.scene.getObjectByName("J_Bip_C_Hips");
+  if (!hips) return;
+  const scene = vrm.scene;
+  hips.updateWorldMatrix(true, false);
+  hips.getWorldQuaternion(_gInv).invert();
+  _gDown.set(0, -1, 0).applyQuaternion(_gInv);
+  if (_gDown.lengthSq() < 1e-10) return;
+  _gDown.normalize();
+  _gUp.copy(_gDown).multiplyScalar(-1);
+
+  const d = Math.max(0.0001, Math.min(0.033, Number(dt) || 0.016));
+  const seated = !!(opts && opts.grounded);
+  const sagK = seated ? SEATED_JIGGLE : 1;
+  const cap = seated ? Math.min(GLUTE_MOTION.maxOff, 0.012) : GLUTE_MOTION.maxOff;
+  const w2 = GLUTE_MOTION.omega * GLUTE_MOTION.omega;
+  const damp = 2 * GLUTE_MOTION.zeta * GLUTE_MOTION.omega;
+  const hum = vrm.humanoid;
+
+  for (const side of ["L", "R"]) {
+    const bone = scene.getObjectByName("J_Sec_" + side + "_Glute");
+    if (!bone) continue;
+    if (!bone.userData._gluteRest) {
+      bone.userData._gluteRest = bone.position.clone();
+      bone.userData._gluteOff = new THREE.Vector3();
+      bone.userData._gluteVel = new THREE.Vector3();
+    }
+    const rest = bone.userData._gluteRest;
+    const off = bone.userData._gluteOff;
+    const vel = bone.userData._gluteVel;
+
+    const nameUp = side === "L" ? "leftUpperLeg" : "rightUpperLeg";
+    const nameLo = side === "L" ? "leftLowerLeg" : "rightLowerLeg";
+    const up = (hum && hum.getRawBoneNode && hum.getRawBoneNode(nameUp))
+      || scene.getObjectByName("J_Bip_" + side + "_UpperLeg");
+    const lo = (hum && hum.getRawBoneNode && hum.getRawBoneNode(nameLo))
+      || scene.getObjectByName("J_Bip_" + side + "_LowerLeg");
+
+    let ext = 0;
+    let flex = 0;
+    if (up && lo) {
+      up.updateWorldMatrix(true, false);
+      lo.updateWorldMatrix(true, false);
+      _gFrom.setFromMatrixPosition(up.matrixWorld);
+      _gThigh.setFromMatrixPosition(lo.matrixWorld).sub(_gFrom);
+      _gThigh.applyQuaternion(_gInv);
+      if (_gThigh.lengthSq() > 1e-10) {
+        _gThigh.normalize();
+        ext = Math.max(0, -_gThigh.z);
+        flex = Math.max(0, _gThigh.z);
+      }
+    }
+
+    _gWant.copy(_gDown).multiplyScalar(
+      (GLUTE_MOTION.gravity + GLUTE_MOTION.flexSag * flex) * sagK
+    );
+    _gWant.addScaledVector(_gUp, GLUTE_MOTION.extend * ext * (seated ? 0 : 1));
+    const st = (typeof window !== "undefined") && window.__astraSoftTissue;
+    const region = st && st.regions
+      && st.regions.find((x) => x.key === "glute-" + side);
+    if (region && region.squash > 0.01 && region.normal) {
+      _gPush.copy(region.normal).applyQuaternion(_gInv);
+      if (_gPush.lengthSq() > 1e-10) {
+        _gPush.normalize();
+        _gWant.addScaledVector(_gPush, region.squash * GLUTE_MOTION.press);
+      }
+    }
+    _gErr.copy(_gWant).sub(off);
+    _gAcc.copy(_gErr).multiplyScalar(w2).addScaledVector(vel, -damp);
+    vel.addScaledVector(_gAcc, d);
+    off.addScaledVector(vel, d);
+    const n = off.length();
+    if (n > cap) off.multiplyScalar(cap / n);
+
+    bone.position.copy(rest);
+    const hang = off.dot(_gDown);
+    _gQ.setFromAxisAngle(_gAx, hang * GLUTE_MOTION.tilt);
+    bone.quaternion.copy(_gQ);
+    bone.updateMatrix();
+  }
 }
 
 /* A TRUE SCULPT, NO BLENDER (Jasper, 2026-08-17: lost at Blender's front
@@ -1249,6 +1365,326 @@ function membership(p, R) {
     * (1 - smoothstep(R.xFadeOut, R.xLimit, ax));
   const teardrop = 1 + R.bottomGain * smoothstep(R.yBiasStart, R.yBiasFull, -p.y);
   return Math.min(1.35, depth * below * above * lateral * teardrop);
+}
+
+/**
+ * Cover verts in the occupancy must follow the occupying bone.
+ * Skirt panels skinned only to hips stay still while the cheeks jiggle,
+ * which punches two holes in the pleats.
+ */
+export function bindCoverToOccupant(vrm, glutes) {
+  const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
+  if (!hips || !glutes?.L || !glutes?.R) return { verts: 0 };
+  const COVER = {
+    zNear: 0.0,
+    zFull: 0.04,
+    yLow: -0.20,
+    yLowFull: -0.14,
+    yHighFull: 0.04,
+    yHigh: 0.10,
+    yBiasStart: 0.02,
+    yBiasFull: 0.13,
+    bottomGain: 0.2,
+    xCleft: 0.004,
+    xFull: 0.07,
+    xFadeOut: 0.12,
+    xLimit: 0.18,
+  };
+  const p = new THREE.Vector3();
+  const seen = new Set();
+  let verts = 0;
+  vrm.scene.traverse((mesh) => {
+    if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
+    const geo = mesh.geometry;
+    const pos = geo && geo.attributes && geo.attributes.position;
+    const sk = geo && geo.attributes && geo.attributes.skinIndex;
+    const sw = geo && geo.attributes && geo.attributes.skinWeight;
+    if (!pos || !sk || !sw || seen.has(sk)) return;
+    const hipsIdx = mesh.skeleton.bones.indexOf(hips);
+    const iL = mesh.skeleton.bones.indexOf(glutes.L);
+    const iR = mesh.skeleton.bones.indexOf(glutes.R);
+    if (hipsIdx < 0 || iL < 0 || iR < 0) return;
+    seen.add(sk);
+    const toHips = new THREE.Matrix4()
+      .multiplyMatrices(mesh.skeleton.boneInverses[hipsIdx], mesh.bindMatrix);
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+      const f = membership(p, COVER);
+      if (f < 0.2) continue;
+      const occ = p.x >= 0 ? iL : iR;
+      let has = 0;
+      let hipsSlot = -1;
+      let occSlot = -1;
+      let weakest = 0;
+      let weakW = 99;
+      for (let k = 0; k < 4; k++) {
+        const bi = sk.getComponent(i, k) | 0;
+        const w = sw.getComponent(i, k);
+        if (bi === occ) { has += w; occSlot = k; }
+        if (bi === hipsIdx) hipsSlot = k;
+        if (w < weakW) { weakW = w; weakest = k; }
+      }
+      if (has >= 0.28) continue;
+      const add = Math.min(0.42, 0.2 + f * 0.35);
+      if (hipsSlot >= 0) {
+        const hw = sw.getComponent(i, hipsSlot);
+        const take = Math.min(hw, add);
+        if (take < 0.04) continue;
+        sw.setComponent(i, hipsSlot, hw - take);
+        if (occSlot < 0) {
+          sk.setComponent(i, weakest, occ);
+          sw.setComponent(i, weakest, take);
+        } else {
+          sw.setComponent(i, occSlot, has + take);
+        }
+      } else if (occSlot < 0) {
+        sk.setComponent(i, weakest, occ);
+        sw.setComponent(i, weakest, weakW + add);
+      } else {
+        sw.setComponent(i, occSlot, has + add);
+      }
+      let sum = 0;
+      for (let k = 0; k < 4; k++) sum += sw.getComponent(i, k);
+      if (sum > 1e-6) {
+        for (let k = 0; k < 4; k++) sw.setComponent(i, k, sw.getComponent(i, k) / sum);
+      }
+      verts++;
+    }
+    sk.needsUpdate = true;
+    sw.needsUpdate = true;
+  });
+  return { verts };
+}
+
+const COVER_HULL = {
+  zNear: 0.0,
+  zFull: 0.028,
+  yLow: -0.20,
+  yLowFull: -0.14,
+  yHighFull: 0.06,
+  yHigh: 0.12,
+  yBiasStart: 0.02,
+  yBiasFull: 0.13,
+  bottomGain: 0.2,
+  xCleft: 0.004,
+  xFull: 0.09,
+  xFadeOut: 0.18,
+  xLimit: 0.24,
+};
+
+function matName(m) {
+  return String((m && m.name) || "");
+}
+function isSkinMat(m) {
+  const n = matName(m);
+  return /SKIN|Body/i.test(n) && !/CLOTH|SKIRT/i.test(n);
+}
+function isCoverMat(m) {
+  const n = matName(m);
+  if (/Tops|Hair|Face|Eye|Brow/i.test(n)) return false;
+  return /CLOTH|SKIRT|CoatSkirt|Uniform|Bottom|Short|Pant|OnePiece/i.test(n);
+}
+
+function markMatVerts(mesh, pred) {
+  const pos = mesh.geometry && mesh.geometry.attributes
+    && mesh.geometry.attributes.position;
+  if (!pos) return null;
+  const mask = new Uint8Array(pos.count);
+  const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  const idx = mesh.geometry.index;
+  const groups = (mesh.geometry.groups && mesh.geometry.groups.length)
+    ? mesh.geometry.groups
+    : [{ start: 0, count: idx ? idx.count : pos.count, materialIndex: 0 }];
+  let n = 0;
+  for (const g of groups) {
+    const mat = mats[Math.min(g.materialIndex || 0, mats.length - 1)];
+    if (!pred(mat)) continue;
+    if (!idx) {
+      for (let i = g.start; i < g.start + g.count && i < pos.count; i++) {
+        mask[i] = 1; n++;
+      }
+    } else {
+      const end = Math.min(g.start + g.count, idx.count);
+      for (let i = g.start; i < end; i++) {
+        const vi = idx.getX(i);
+        if (!mask[vi]) { mask[vi] = 1; n++; }
+      }
+    }
+  }
+  return n ? mask : null;
+}
+
+/**
+ * Cover geometry must enclose occupant geometry as a SMOOTH FIELD.
+ * Snapping each cloth vert to a neighbour (especially in X) made spikes
+ * on the skirt, not a shell.
+ */
+export function encloseCover(vrm, glutes) {
+  const hips = vrm?.scene?.getObjectByName("J_Bip_C_Hips");
+  if (!hips) return { verts: 0 };
+  const p = new THREE.Vector3();
+  const jobs = [];
+  const CELL = 0.012;
+  const X0 = -0.22, X1 = 0.22, Y0 = -0.20, Y1 = 0.12;
+  const nx = Math.ceil((X1 - X0) / CELL);
+  const ny = Math.ceil((Y1 - Y0) / CELL);
+  const minZ = new Float32Array(nx * ny);
+  const maxA = new Float32Array(nx * ny);
+  const hit = new Uint8Array(nx * ny);
+  minZ.fill(1);
+
+  const cellOf = (x, y) => {
+    const ix = Math.floor((x - X0) / CELL);
+    const iy = Math.floor((y - Y0) / CELL);
+    if (ix < 0 || iy < 0 || ix >= nx || iy >= ny) return -1;
+    return iy * nx + ix;
+  };
+
+  vrm.scene.traverse((mesh) => {
+    if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
+    const hipsIdx = mesh.skeleton.bones.indexOf(hips);
+    if (hipsIdx < 0) return;
+    const pos = mesh.geometry && mesh.geometry.attributes
+      && mesh.geometry.attributes.position;
+    if (!pos) return;
+    const toHips = new THREE.Matrix4().multiplyMatrices(
+      mesh.skeleton.boneInverses[hipsIdx], mesh.bindMatrix);
+    const skin = markMatVerts(mesh, isSkinMat);
+    const cover = markMatVerts(mesh, isCoverMat);
+    if (skin) {
+      for (let i = 0; i < pos.count; i++) {
+        if (!skin[i]) continue;
+        p.fromBufferAttribute(pos, i).applyMatrix4(toHips);
+        if (membership(p, COVER_HULL) < 0.08) continue;
+        const c = cellOf(p.x, p.y);
+        if (c < 0) continue;
+        if (p.z < minZ[c]) minZ[c] = p.z;
+        const ax = Math.abs(p.x);
+        if (ax > maxA[c]) maxA[c] = ax;
+        hit[c] = 1;
+      }
+    }
+    if (cover) jobs.push({ pos, toHips, cover });
+  });
+  if (!jobs.length) return { verts: 0 };
+
+  const dilate = () => {
+    const next = new Uint8Array(hit);
+    const zN = new Float32Array(minZ);
+    const aN = new Float32Array(maxA);
+    for (let iy = 1; iy < ny - 1; iy++) {
+      for (let ix = 1; ix < nx - 1; ix++) {
+        const c = iy * nx + ix;
+        if (hit[c]) continue;
+        let z = 1, a = 0, n = 0;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const k = c + oy * nx + ox;
+            if (!hit[k]) continue;
+            if (minZ[k] < z) z = minZ[k];
+            if (maxA[k] > a) a = maxA[k];
+            n++;
+          }
+        }
+        if (!n) continue;
+        next[c] = 1;
+        zN[c] = z;
+        aN[c] = a;
+      }
+    }
+    hit.set(next);
+    minZ.set(zN);
+    maxA.set(aN);
+  };
+  dilate();
+  dilate();
+
+  const blur = (src, dst) => {
+    dst.set(src);
+    for (let iy = 1; iy < ny - 1; iy++) {
+      for (let ix = 1; ix < nx - 1; ix++) {
+        const c = iy * nx + ix;
+        if (!hit[c]) continue;
+        let s = 0, n = 0;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const k = c + oy * nx + ox;
+            if (!hit[k]) continue;
+            s += src[k]; n++;
+          }
+        }
+        if (n) dst[c] = s / n;
+      }
+    }
+  };
+  const zTmp = new Float32Array(minZ.length);
+  const aTmp = new Float32Array(maxA.length);
+  blur(minZ, zTmp); minZ.set(zTmp);
+  blur(maxA, aTmp); maxA.set(aTmp);
+  blur(minZ, zTmp); minZ.set(zTmp);
+  blur(maxA, aTmp); maxA.set(aTmp);
+  blur(minZ, zTmp); minZ.set(zTmp);
+  blur(maxA, aTmp); maxA.set(aTmp);
+
+  const sample = (x, y, arr, empty) => {
+    const fx = (x - X0) / CELL;
+    const fy = (y - Y0) / CELL;
+    const x0 = Math.floor(fx), y0 = Math.floor(fy);
+    if (x0 < 0 || y0 < 0 || x0 >= nx - 1 || y0 >= ny - 1) return empty;
+    const c00 = y0 * nx + x0;
+    if (!hit[c00] && !hit[c00 + 1] && !hit[c00 + nx] && !hit[c00 + nx + 1]) {
+      return empty;
+    }
+    const tx = fx - x0, ty = fy - y0;
+    const v00 = hit[c00] ? arr[c00] : empty;
+    const v10 = hit[c00 + 1] ? arr[c00 + 1] : empty;
+    const v01 = hit[c00 + nx] ? arr[c00 + nx] : empty;
+    const v11 = hit[c00 + nx + 1] ? arr[c00 + nx + 1] : empty;
+    return v00 * (1 - tx) * (1 - ty) + v10 * tx * (1 - ty)
+      + v01 * (1 - tx) * ty + v11 * tx * ty;
+  };
+
+  const THICK_Z = 0.028;
+  const THICK_X = 0.014;
+  const MAX_STEP = 0.034;
+  const fromHips = new THREE.Matrix4();
+  let verts = 0;
+  const done = new Set();
+  for (const job of jobs) {
+    if (done.has(job.pos)) continue;
+    done.add(job.pos);
+    fromHips.copy(job.toHips).invert();
+    let local = 0;
+    for (let i = 0; i < job.pos.count; i++) {
+      if (!job.cover[i]) continue;
+      p.fromBufferAttribute(job.pos, i).applyMatrix4(job.toHips);
+      if (membership(p, COVER_HULL) < 0.04) continue;
+      const bodyZ = sample(p.x, p.y, minZ, 1);
+      const bodyA = sample(p.x, p.y, maxA, 0);
+      if (bodyZ > 0.5 && bodyA < 0.01) continue;
+      const side = p.x >= 0 ? 1 : -1;
+      let dz = 0, dx = 0;
+      if (bodyZ < 0.5) {
+        const needZ = bodyZ - THICK_Z;
+        if (p.z > needZ) dz = needZ - p.z;
+      }
+      if (bodyA > 0.02) {
+        const needX = bodyA + THICK_X;
+        if (Math.abs(p.x) < needX) dx = side * (needX - Math.abs(p.x));
+      }
+      dz = Math.max(-MAX_STEP, Math.min(MAX_STEP, dz));
+      dx = Math.max(-MAX_STEP, Math.min(MAX_STEP, dx));
+      if (Math.abs(dz) < 1e-4 && Math.abs(dx) < 1e-4) continue;
+      p.z += dz;
+      p.x += dx;
+      p.applyMatrix4(fromHips);
+      job.pos.setXYZ(i, p.x, p.y, p.z);
+      local++;
+      verts++;
+    }
+    if (local) job.pos.needsUpdate = true;
+  }
+  return { verts };
 }
 
 /**

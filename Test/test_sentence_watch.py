@@ -1,0 +1,44 @@
+"""Broken spoken lines get one silent complete-the-rest call."""
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+import sentence_watch as sw  # noqa: E402
+
+
+class SentenceWatch(unittest.TestCase):
+    def test_detects_broken_line(self):
+        self.assertTrue(sw.is_broken(
+            "Not quite; thought is rarely a finite thing. But for now"))
+        self.assertTrue(sw.is_broken("I think we should"))
+        self.assertFalse(sw.is_broken("It is vast."))
+        self.assertFalse(sw.is_broken("I lost that thought. Say it again?"))
+        self.assertFalse(sw.is_broken("Really!"))
+
+    def test_complete_asks_to_finish(self):
+        def ask(system, user):
+            self.assertIn("broken", user.lower())
+            self.assertIn("Speech ignores", system)
+            return "it is still unfolding."
+
+        more = sw.complete(ask, "Thought is rarely a finite thing. But for now")
+        self.assertIn("unfolding", more)
+
+    def test_done_is_silence(self):
+        self.assertEqual(sw.complete(lambda s, u: "DONE", "Hello there we"), "")
+
+    def test_wired_into_brain_and_mouth(self):
+        with open(os.path.join(_ROOT, "brain.py"), encoding="utf-8") as fh:
+            self.assertIn("sentence_watch", fh.read())
+        with open(os.path.join(_ROOT, "app.py"), encoding="utf-8") as fh:
+            self.assertIn("sentence_watch", fh.read())
+
+
+if __name__ == "__main__":
+    unittest.main()

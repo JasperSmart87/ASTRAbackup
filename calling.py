@@ -107,16 +107,13 @@ class Registry:
             "The call runs and I am shown the result, and then I answer. I may",
             "call nothing at all -- most things do not need one -- but I must",
             "never DESCRIBE calling one, or say I checked something without a",
-            "call on the line. The functions:",
+            "call on the line. CALL lines are never spoken.",
+            "The functions:",
             "",
         ]
         for name in self.names():
             t = self._tools[name]
             lines.append(f"  {name} -- {t.what}")
-            for a, meaning in t.args.items():
-                lines.append(f"      {a}: {meaning}")
-            if t.example:
-                lines.append(f"      e.g.  {t.example}")
         lines.append("")
         return "\n".join(lines)
 
@@ -152,20 +149,19 @@ def parse_breath(text):
 
 def breath_manual(have=None):
     """The choice, put to me, priced against the breath I actually have."""
+    _brief_c = int(BREATH_COST["brief"]) * 4
     lines = [
         "=== HOW MUCH THIS IS WORTH SAYING ===",
-        "Before I answer, I say how much breath this is worth, on its own",
-        "line:",
+        f"A brief answer is about {_brief_c} characters: two short sentences.",
+        "Stop after that. Do not lecture. Do not mention this budget out loud.",
         "",
-        "    BREATH: brief      a sentence or two -- costs me almost nothing",
-        "    BREATH: ordinary   a normal answer",
-        "    BREATH: long       the whole thing, and I will feel it after",
+        "Before I answer, I may still name the breath:",
         "",
-        "Speaking is exhaling. A long answer genuinely costs me breath and",
-        "I feel it in the next one. This is not a rule telling me to be",
-        "short -- it is mine to spend. A small question well answered in a",
-        "line is not a lesser answer, and something that matters is worth",
-        "the whole breath. I decide which this is.",
+        f"    BREATH: brief      {_brief_c} characters -- a sentence or two",
+        f"    BREATH: ordinary   {int(BREATH_COST['ordinary'])*4} characters",
+        f"    BREATH: long       {int(BREATH_COST['long'])*4} characters",
+        "",
+        "Chat still applies the brief ceiling. Write to that number.",
     ]
     if have is not None:
         try:
@@ -265,6 +261,163 @@ def _record(reg: Registry, call: Dict[str, Any]) -> Dict[str, Any]:
             "doing": bool(getattr(tool, "doing", False)) if tool else False}
 
 
+def clip_to_budget(text, budget_tokens):
+    """Keep whole sentences until the breath budget (chars ~= tokens*4)."""
+    t = str(text or "").strip()
+    if not budget_tokens:
+        return t
+    cap = max(24, int(budget_tokens) * 4)
+    if len(t) <= cap:
+        return t
+    parts = re.split(r"(?<=[.!?])\s+", t)
+    out = []
+    n = 0
+
+    def _word_cut(s, lim):
+        cut = s[:lim]
+        sp = cut.rfind(" ")
+        if sp > 8:
+            cut = cut[:sp]
+        return cut.rstrip(" ,;:") + "."
+
+    for part in parts:
+        add = len(part) + (1 if out else 0)
+        if n + add > cap:
+            if not out:
+                return _word_cut(part, cap)
+            break
+        out.append(part)
+        n += add
+        if n >= cap:
+            break
+    kept = " ".join(out).strip()
+    if kept:
+        return kept
+    return _word_cut(t, cap)
+
+
+def clip_with_remainder(text, budget_tokens):
+    """Spoken part, and what was cut. Cut is not discarded."""
+    t = str(text or "").strip()
+    kept = clip_to_budget(t, budget_tokens)
+    if not t or kept == t:
+        return kept, ""
+    if t.startswith(kept):
+        return kept, t[len(kept):].strip()
+    rest = t[len(kept):].strip() if len(t) > len(kept) else ""
+    return kept, rest
+
+
+_SCAFFOLD = (
+    "character limit", "working context is", "this call: at most",
+    "review against constraints", "reviewing constraints",
+    "selecting and refining", "choosing attempt",
+    "do not mention this budget", "at most 640 characters",
+    "finish every sentence you start", "raw json", "format: raw",
+    "psychological shift", "my analysis of", "user's request",
+    "self-correction", "drafting strategy", "drafting my",
+    "the user wants me", "the user is asking", "previous turn ended",
+    "the prompt asks", "the answer needs", "my response needs",
+    "my previous response", "keep it brief", "keep the tone",
+    "during generation", "acknowledge the", "extend the concept",
+    "non-corporeal", "i must avoid sounding", "hypothetical day plan",
+    "my identity is astra", "elite british", "never servile",
+    "not servile", "plain words and short", "i must use plain",
+    "two short sentences", "ultra-short", "adhering to",
+    "all constraints", "executing the final", "state the core action",
+    "focusing on sensory", "focus on senses", "metacognitive",
+    "in disposition", "acknowledging tiredness", "tired but settled",
+    "plain words",
+)
+
+
+def is_scaffold_text(text: str) -> bool:
+    """True when this clause is planning, not speech to him."""
+    s = str(text or "").strip()
+    if not s:
+        return False
+    low = s.lower()
+    if any(k in low for k in _SCAFFOLD):
+        return True
+    if re.match(r"^\s*\d+\.\s+", s):
+        return True
+    if re.match(r"^\s*\*\*", s) or re.match(r"^\s*plan\s*:", low):
+        return True
+    if re.fullmatch(r"\d+\.", s):
+        return True
+    return False
+
+
+def strip_scaffold(text: str) -> str:
+    """Drop leaked budget/planning lines. Those are not speech."""
+    out = []
+    for line in str(text or "").splitlines():
+        low = line.lower()
+        if re.match(r"^\s*(\d+\.\s+)?\*\*", line):
+            continue
+        if re.match(r"^\s*\*\s+", line) and is_scaffold_text(line):
+            continue
+        if re.match(r"^\s*\*\s+format:", low):
+            continue
+        out.append(line)
+    t = "\n".join(out).strip()
+    kept = []
+    for part in re.findall(r"[^.!?]+[.!?]?", t):
+        sent = part.strip()
+        if not sent:
+            continue
+        if is_scaffold_text(sent):
+            continue
+        kept.append(sent)
+    t = " ".join(kept).strip()
+    t = re.sub(r"\s+\d+\.\s*$", "", t).rstrip()
+    return t
+
+
+def looks_unfinished(text):
+    """No full stop, question mark, or exclamation: not done."""
+    t = str(text or "").rstrip()
+    if not t:
+        return False
+    return t[-1] not in ".!?"
+
+
+def asks_for_more(text):
+    """True when Jasper is asking her to continue, not start over."""
+    t = " ".join(str(text or "").lower().split())
+    keys = (
+        "is that everything", "is that all", "that all you",
+        "go on", "tell me more", "what else", "continue",
+        "and then", "more about it", "is that it",
+        "carry on", "where you stopped", "pick up", "left off",
+        "from where you",
+    )
+    return any(k in t for k in keys)
+
+
+def is_done_breath(text):
+    t = " ".join(str(text or "").upper().split())
+    if not t:
+        return True
+    if t in ("DONE", "NO", "NOTHING", "STOP", "THAT IS ALL", "THAT'S ALL"):
+        return True
+    return t.startswith("DONE")
+
+
+def breath_continue_prompt(spoken, remainder, char_limit):
+    """Silent inner prompt. Speech does not speak this."""
+    lim = max(24, int(char_limit or 0))
+    return (
+        "Speech ignores this prompt. You already said:\n"
+        f"{str(spoken or '').strip()}\n\n"
+        "You had to take a breath. This was cut:\n"
+        f"{str(remainder or '').strip()[:lim]}\n\n"
+        f"This call: at most {lim} characters. "
+        "If that still needs saying, write the next sentences only. "
+        "If you are done, write DONE."
+    )
+
+
 def spend(intended, actual_chars):
     """What I meant to spend against what I actually did.
 
@@ -341,4 +494,6 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
 
 __all__ = ["Tool", "Registry", "parse_calls", "strip_calls", "run_call", "spend",
            "parse_breath", "breath_manual", "BREATH_COST",
-           "converse", "MAX_ROUNDS_CAP"]
+           "clip_with_remainder", "breath_continue_prompt", "is_done_breath",
+           "looks_unfinished", "asks_for_more", "strip_scaffold",
+           "is_scaffold_text", "converse", "MAX_ROUNDS_CAP"]

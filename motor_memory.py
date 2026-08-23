@@ -484,6 +484,34 @@ def should_try_something_else(kind: str) -> bool:
     return unmet_streak(kind) >= UNMET_ESCALATE
 
 
+def seen_moves(body: Any, kind: str) -> List[str]:
+    """Live named-object verbs from what I can see right now.
+
+    The pose table cannot name a crystal. These options can. Empty when the
+    room is empty or the urge is to be still. Never hardcodes an id.
+    """
+    kind = str(kind or "").strip().lower()
+    if kind == "settle" or not kind:
+        return []
+    things = ((body or {}).get("sees") or {}).get("things") or []
+    out: List[str] = []
+    for t in things:
+        if not isinstance(t, dict):
+            continue
+        i = str(t.get("id") or "").strip()
+        if not i:
+            continue
+        if kind == "seek" and not t.get("couldLookBack"):
+            continue
+        if kind == "reach":
+            out.append("reach " + i)
+        else:
+            out.append("look at " + i)
+        if len(out) >= 6:
+            break
+    return out
+
+
 def choose(kind: str, options: List[str]) -> str:
     """Prefer what has actually settled this urge; keep exploring the rest."""
     opts = [str(o) for o in (options or []) if str(o)]

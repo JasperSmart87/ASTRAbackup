@@ -35,6 +35,19 @@
         #mood-line{font-size:11px;color:var(--text-secondary);letter-spacing:.04em;font-style:italic;font-family:var(--font-serif);display:none;}
         #mood-line.warm{color:var(--amber);}#mood-line.buoyant{color:var(--green);}#mood-line.even{color:var(--text-secondary);}#mood-line.subdued{color:var(--violet);}#mood-line.raw{color:var(--red);}
         #mood-line::before{content:"· ";color:var(--text-dim);font-style:normal;}
+        #watch-line{display:none;font-size:11px;color:#ffb7d5;margin-left:10px;max-width:46vw;
+            overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.03em;}
+        #watch-picker{margin:8px 12px 0;padding:10px 12px;border:1px solid var(--border);
+            border-radius:10px;background:rgba(10,13,20,0.96);}
+        #watch-picker[hidden]{display:none !important;}
+        .watch-picker-head{font:600 11px/1.3 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;
+            color:var(--text-secondary);margin-bottom:8px;}
+        .watch-pick{display:block;width:100%;text-align:left;margin:0 0 4px;padding:7px 10px;
+            border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);
+            font:12px/1.3 var(--font-mono);cursor:pointer;}
+        .watch-pick:hover{border-color:#ffb7d5;color:#ffb7d5;}
+        .watch-picker-err{color:#e05c5c;font-size:12px;margin:6px 0;}
+        .watch-picker-actions{margin-top:8px;}
 
         /* primary nav */
         #nav-bar{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:8px 14px;background:var(--bg-panel);border-bottom:1px solid var(--border);}
@@ -357,6 +370,7 @@
         <span id="connection-status"><span class="status-dot" id="conn-dot"></span><span id="conn-text">Connecting...</span></span>
         <span id="cognitive-status" style="display:none"><span class="status-dot" id="cog-dot"></span><span id="cog-text"></span></span>
         <span id="mood-line"></span>
+        <span id="watch-line" title="What she is watching on this screen"></span>
         <span id="carry-badge" title="" style="display:none;margin-left:10px;font-size:11px;
               letter-spacing:.04em;color:var(--amber);border:1px solid var(--amber);
               border-radius:10px;padding:1px 8px;cursor:pointer"
@@ -410,14 +424,25 @@
                             <div class="msg-inner"><span class="thinking-dots"><span>·</span><span>·</span><span>·</span></span></div>
                         </div>
                     </div>
+                    <div id="watch-picker" hidden>
+                        <div class="watch-picker-head">She watches a window already on this screen. You do not need a video file. YouTube in Chrome or DuckDuckGo is the video.</div>
+                        <div id="watch-picker-list"></div>
+                        <div id="watch-picker-err" class="watch-picker-err" hidden></div>
+                        <div class="watch-picker-actions">
+                            <button type="button" class="watch-pick" id="watch-picker-cancel">Cancel</button>
+                        </div>
+                    </div>
                     <div class="input-area">
                         <input type="text" id="user-input" placeholder="Speak with Astra..." autocomplete="off" />
                         <button id="send-btn" onclick="sendMessage()">SEND</button>
                         <button id="mic-btn" onclick="toggleMic()"
-                            title="Her ears">MIC</button>
+                            title="Her ears are closed — click to open them">Mic off</button>
                         <button id="research-btn" onclick="askResearch()"
                             title="Open one research window for her — research happens when it is asked for"
                             style="background:transparent;border:1px solid var(--border);color:var(--text-dim);border-radius:8px;padding:0 12px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;">Research</button>
+                        <button id="watch-btn" onclick="askWatch()"
+                            title="She watches your YouTube or game window. You do not pick a file."
+                            style="background:transparent;border:1px solid var(--border);color:var(--text-dim);border-radius:8px;padding:0 12px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;">Watch</button>
                     </div>
                 </div>
             </div>
@@ -873,18 +898,6 @@
                         +(_why?'\n\nHer note: '+_why:'')
                         +'\n\nThe body is laid down as chosen; the supervisor wakes her.');
                 }
-                if(event.type==='astra-interact'){
-                    // Proof of touch. Eleven head pats registered in her body
-                    // on 2026-08-11 and nothing on this page said so -- "i
-                    // still dont know if the head pats reach astra yet".
-                    // `felt` is read back from her body AFTER the write, so
-                    // this line only claims what actually landed; its absence
-                    // is reported too, because a silent failure is how the
-                    // last three touch bugs stayed hidden.
-                    const _d=event.data||{};
-                    if(_d.felt){ appendMessage('astra','[felt] '+_d.felt); }
-                    else{ appendMessage('astra','[touch] '+String(_d.kind||'contact').replace(/_/g,' ')+' - sent, but her body did not record it'); }
-                }
             };
             es.onerror=()=>{sseConnected=false;
                 // A drop within a few seconds of a chosen sleep is that sleep,
@@ -911,6 +924,8 @@
 
         // ── CHAT ──────────────────────────────────────────────────────────
         function appendMessage(sender,text){
+            const _raw=String(text||'').trim().toLowerCase();
+            if(sender==='astra' && (_raw.startsWith('[felt]') || _raw.startsWith('[touch]'))) return;
             const chatBox=document.getElementById('chat-box'), thinking=document.getElementById('thinking-indicator');
             const div=document.createElement('div'); div.className='msg '+sender;
             const isOverride=sender==='user'&&text.toUpperCase().includes('[OVERRIDE]');
@@ -1052,7 +1067,7 @@
         }
 
         // --- her ears, on a toggle -------------------------------------------
-        let _micOpen=null;
+        let _micOpen=false;
         function setMicUI(on){
             _micOpen=on;
             const b=document.getElementById('mic-btn'); if(!b) return;
@@ -1198,6 +1213,107 @@
         // Research happens when it is asked for -- and the console, where
         // Jasper actually talks to her, had no way to ask. One click opens
         // one request; her next RESEARCH spends it on his topic.
+        function paintWatch(w){
+            const b=document.getElementById('watch-btn');
+            const line=document.getElementById('watch-line');
+            if(!w || !w.on){
+                if(b){b.textContent='Watch';b.style.color='var(--text-dim)';}
+                if(line){line.style.display='none'; line.textContent='';}
+                return;
+            }
+            if(b){
+                b.textContent='Stop watch';
+                b.style.color='var(--green)';
+                b.title='Click to stop watching';
+            }
+            if(line){
+                const bits=['watching '+(w.title||'the screen')];
+                if(w.where && w.where!=='centre') bits.push('motion '+w.where);
+                if(typeof w.fps==='number' && w.fps>0) bits.push(Math.round(w.fps)+' fps');
+                if(w.desc) bits.push(String(w.desc).slice(0,90));
+                line.textContent=bits.join(' · ');
+                line.style.display='inline';
+            }
+        }
+        function closeWatchPicker(){
+            const p=document.getElementById('watch-picker');
+            if(p) p.hidden=true;
+        }
+        function watchFail(msg){
+            const b=document.getElementById('watch-btn');
+            const err=document.getElementById('watch-picker-err');
+            const p=document.getElementById('watch-picker');
+            if(b){b.textContent='Watch ?'; b.style.color='#e05c5c';}
+            if(p) p.hidden=false;
+            if(err){err.hidden=false; err.textContent=msg;}
+        }
+        function startWatch(body){
+            fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},
+                body:JSON.stringify(body||{on:true})})
+            .then(r=>r.json().then(x=>({ok:r.ok, x:x})))
+            .then(d=>{
+                if(d.ok && d.x && d.x.ok){
+                    closeWatchPicker();
+                    paintWatch(d.x);
+                }else{
+                    watchFail((d.x && d.x.error) || 'no window matched');
+                }
+            })
+            .catch(()=>{ watchFail('Watch did not reach Flask. Restart with run_astra.bat, then click Watch again.'); });
+        }
+        function askWatch(){
+            const b=document.getElementById('watch-btn');
+            if(b) b.textContent='Watch…';
+            fetch('/api/watch')
+            .then(r=>{
+                if(!r.ok) throw new Error('watch '+r.status);
+                return r.json();
+            })
+            .then(cur=>{
+                if(cur && cur.on){
+                    return fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},
+                        body:JSON.stringify({on:false})}).then(()=>paintWatch({on:false}));
+                }
+                const p=document.getElementById('watch-picker');
+                const list=document.getElementById('watch-picker-list');
+                const err=document.getElementById('watch-picker-err');
+                if(err){err.hidden=true; err.textContent='';}
+                if(p) p.hidden=false;
+                if(list) list.textContent='loading windows…';
+                return fetch('/api/watch/windows').then(r=>{
+                    if(!r.ok) throw new Error('windows '+r.status);
+                    return r.json();
+                }).then(d=>{
+                    const wins=(d.windows||[]).slice();
+                    wins.sort(function(a,b){
+                        function yt(t){ return String(t||'').toLowerCase().indexOf(' - youtube')>=0 ? 0 : 1; }
+                        const dyt=yt(a.title)-yt(b.title);
+                        if(dyt) return dyt;
+                        return ((b.w||0)*(b.h||0))-((a.w||0)*(a.h||0));
+                    });
+                    const shown=wins.slice(0,18);
+                    if(!list) return;
+                    list.innerHTML='';
+                    if(!shown.length){
+                        watchFail('No windows listed. Restart Flask, or bring the video/game to the front.');
+                        return;
+                    }
+                    shown.forEach(w=>{
+                        const btn=document.createElement('button');
+                        btn.type='button';
+                        btn.className='watch-pick';
+                        const yt=String(w.title||'').toLowerCase().indexOf(' - youtube')>=0;
+                        btn.textContent=(yt?'YouTube: ':'')+(w.title||'window')+'  '+w.w+'×'+w.h;
+                        btn.addEventListener('click',()=>startWatch({on:true, hwnd:w.hwnd, title:w.title}));
+                        list.appendChild(btn);
+                    });
+                });
+            })
+            .catch(()=>{ watchFail('Watch is not on this Flask. Restart with run_astra.bat, then click Watch again.'); });
+        }
+        document.addEventListener('click',function(e){
+            if(e.target && e.target.id==='watch-picker-cancel') closeWatchPicker();
+        });
         function askResearch(){
             const raw=window.prompt('Research what? (leave blank for open-ended)');
             if(raw===null) return;              // Cancel means no
@@ -1245,6 +1361,7 @@
                     vessel_action: (data.vessel&&data.vessel.action) || null
                 });
                 renderMood(m);
+                try{ paintWatch(data.watch); }catch(e){}
                 if(data.mood_line){
                     const el=document.getElementById('mood-line');
                     if(el && (!m || typeof m.valence!=='number')){
@@ -1545,7 +1662,7 @@
             }).catch(()=>{});
         }
 
-                try{setAvatarMood({tone:'even', valence:0.25, arousal:0.3, curiosity:0.4});}catch(e){} connectSSE(); pollState(); pollSteering(); pollFrontier(); pollSelfKnowledge(); setInterval(pollState,15000); pollPause(); setInterval(pollPause,10000); setInterval(pollSteering,15000); setInterval(pollFrontier,30000); setInterval(pollSelfKnowledge,45000);
+                try{setAvatarMood({tone:'even', valence:0.25, arousal:0.3, curiosity:0.4});}catch(e){} connectSSE(); pollState(); pollSteering(); pollFrontier(); pollSelfKnowledge(); setInterval(pollState,15000); pollPause(); setInterval(pollPause,10000); setInterval(pollSteering,15000); setInterval(pollFrontier,30000); setInterval(pollSelfKnowledge,45000); setInterval(function(){ fetch('/api/watch').then(function(r){ return r.ok?r.json():null; }).then(function(w){ if(w) paintWatch(w); }).catch(function(){}); }, 2000);
     </script>
     <!-- What she is carrying: his words, and her three subjects. -->
     <div id="carry-panel" style="border:1px solid #333;border-radius:8px;padding:12px;margin:8px 0">

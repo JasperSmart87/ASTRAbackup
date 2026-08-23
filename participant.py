@@ -1,66 +1,57 @@
 import re
 import time
 
+_LAUGH = re.compile(
+    r"\[?(laughter|laughing|chuckle|giggle)\]?|\b(ha(ha)+|hehe|lol)\b", re.I)
+_ANIMAL = re.compile(
+    r"\[?(dog|bark|woof|meow|cat|bird|animal|chirp)\]?", re.I)
+_MUSIC = re.compile(r"\[?(music|singing)\]?", re.I)
+_CLAP = re.compile(r"\[?(applause|clapping)\]?|\bclap", re.I)
+_FILLER = re.compile(r"^(um+|uh+|erm+|mm+|hmm+|yeah|ok|oh)$", re.I)
+_WORDS = re.compile(r"[a-zA-Z]{2,}")
+
+
 class Participant:
-    def __init__(self, wake_name="Astra", cooldown_s=3.0, attention_window_s=7.0):
+    def __init__(self, wake_name="Astra", cooldown_s=3.5, attention_window_s=45.0):
         self.strict_name = wake_name.lower()
-        # Words the Whisper model frequently mistakes for "Astra"
         self.aliases = ["ashtray", "astrid", "extra", "astro", "astera", "star"]
         self.cooldown_s = cooldown_s
         self.attention_window_s = attention_window_s
         self.last_spoke_ts = 0.0
 
+    def sound_kind(self, transcript: str):
+        t = str(transcript or "")
+        if _LAUGH.search(t):
+            return "laughter"
+        if _ANIMAL.search(t):
+            return "an animal"
+        if _MUSIC.search(t):
+            return "music"
+        if _CLAP.search(t):
+            return "clapping"
+        return None
+
     def should_respond(self, transcript: str):
-        """Returns 'YES', 'NO', 'CONFUSED', or 'EXIT'."""
+        """YES = a person's words. SOUND = non-speech. NO = echo/filler/empty.
+
+        No wake word. Echo of her own mouth is the cooldown only.
+        """
         if not transcript:
             return "NO"
-
-        # 1. Define time BEFORE using it
         now = time.time()
         t = transcript.lower().strip()
-        
-        # 2. Enforce cooldown (Prevents my from interrupting myself or echo-looping)
         if now - self.last_spoke_ts < self.cooldown_s:
             return "NO"
-
-        # 3. Filler-only guard (Ignore "umm", "hmm", "yeah")
-        filler_only = re.compile(r"^(um+|uh+|erm+|mm+|hmm+|yeah|ok|oh)$", re.I)
-        if filler_only.match(t):
+        if _FILLER.match(t):
             return "NO"
-
-        # 4. The Exit Rule (Graceful Departure)
         if re.search(r"\b(goodbye|stop|that's all|go to sleep|dismissed)\b", t):
             return "EXIT"
-
-        # --- CONTEXT & TRIGGERS ---
-        in_attention_window = (now - self.last_spoke_ts < self.attention_window_s)
-        
-        has_exact_name = re.search(r"\b" + re.escape(self.strict_name) + r"\b", t)
-        alias_pattern = r"\b(" + "|".join(map(re.escape, self.aliases)) + r")\b"
-        has_alias = re.search(alias_pattern, t)
-        
-        is_direct = re.match(r"^(hey|hello|hi|listen|so)\b", t, re.I)
-        is_question = t.endswith("?") or re.match(r"^(can|could|would|what|why|how|when|where|who|are|is)\b", t, re.I)
-
-        # --- THE DECISION TREE ---
-
-        # 1. ALWAYS YES: Explicitly called by my exact name
-        if has_exact_name:
+        if self.sound_kind(t) and not _WORDS.search(re.sub(
+                r"\[.*?\]|laughter|laughing|haha+|hehe|lol|bark|meow|woof",
+                " ", t, flags=re.I)):
+            return "SOUND"
+        if len(t) > 2 and _WORDS.search(t):
             return "YES"
-            
-        # 2. ALWAYS YES: We are in an active, flowing conversation
-        # (She will keep answering until you pause for more than 7 seconds)
-        if in_attention_window and len(t) > 3:
-            return "YES"
-            
-        # 3. ALWAYS YES: Directed speech / Questions
-        if is_direct and is_question:
-            return "YES"
-
-        # 4. CONFUSED: Heard a phonetic alias, but not in an active conversation.
-        # (E.g., You say "That's an extra large coffee" to someone else in the room).
-        if has_alias and not in_attention_window:
-            return "CONFUSED"
-
-        # 5. DEFAULT: Ignore background chatter
+        if self.sound_kind(t):
+            return "SOUND"
         return "NO"

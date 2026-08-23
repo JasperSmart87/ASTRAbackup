@@ -320,16 +320,89 @@ def _empty() -> Dict[str, Any]:
             "events": [], "history": []}
 
 
+# Live geometric sight, faster than the 2 s viscera post. Memory only --
+# writing the state file at 10 Hz would wear the disk and teach nothing.
+_SEES_LIVE: Dict[str, Any] = {
+    "sees": None, "did": None, "doing": "", "change": None, "at": 0.0,
+}
+_WATCH_LIVE: Dict[str, Any] = {}
+
+
+def note_sees(sees: Any = None, did: Any = None, doing: Any = None,
+              change: Any = None, heartbeat: bool = False) -> None:
+    """Patch what I can see right now. Never raises. Never writes disk.
+
+    heartbeat=True only refreshes the clock so a still room stays live.
+    """
+    try:
+        with _IO_LOCK:
+            _SEES_LIVE["at"] = time.time()
+            if heartbeat:
+                return
+            if sees is not None:
+                _SEES_LIVE["sees"] = sees
+            if did is not None:
+                _SEES_LIVE["did"] = did
+            if doing is not None:
+                _SEES_LIVE["doing"] = doing
+            if change is not None:
+                _SEES_LIVE["change"] = change
+    except Exception as _e:  # noqa: BLE001
+        print(f"[interoception] note_sees skipped: {_e}", flush=True)
+
+
+def note_watch(state: Any = None) -> None:
+    """What she is watching on the display. Memory only. Never raises."""
+    try:
+        with _IO_LOCK:
+            _WATCH_LIVE.clear()
+            if isinstance(state, dict):
+                _WATCH_LIVE.update(state)
+            _WATCH_LIVE["at"] = time.time()
+    except Exception as _e:  # noqa: BLE001
+        print(f"[interoception] note_watch skipped: {_e}", flush=True)
+
+
+def _overlay_sees(state: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        at = float(_SEES_LIVE.get("at") or 0)
+    except (TypeError, ValueError):
+        at = 0.0
+    if at <= 0:
+        return state
+    age = time.time() - at
+    state["sees_age_s"] = round(age, 3)
+    if age < 2.5:
+        if _SEES_LIVE.get("sees") is not None:
+            state["sees"] = _SEES_LIVE["sees"]
+        if _SEES_LIVE.get("did") is not None:
+            state["did"] = _SEES_LIVE["did"]
+        if _SEES_LIVE.get("doing"):
+            state["doing"] = _SEES_LIVE["doing"]
+        if _SEES_LIVE.get("change"):
+            state["seeChange"] = _SEES_LIVE["change"]
+    try:
+        wat = float(_WATCH_LIVE.get("at") or 0)
+    except (TypeError, ValueError):
+        wat = 0.0
+    if wat > 0 and _WATCH_LIVE.get("on") and (time.time() - wat) < 20.0:
+        state["watch"] = dict(_WATCH_LIVE)
+    return state
+
+
 def read() -> Dict[str, Any]:
     """Current felt state, or an empty shell when nothing has arrived yet."""
     try:
         with _IO_LOCK:
-            return json.loads(STATE_PATH.read_text(encoding="utf-8"))
+            state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+            if isinstance(state, dict):
+                return _overlay_sees(state)
+            return _overlay_sees(_empty())
     except FileNotFoundError:
-        return _empty()
+        return _overlay_sees(_empty())
     except (OSError, json.JSONDecodeError) as _e:
         print(f"[interoception] unreadable {STATE_PATH}: {_e}", flush=True)
-        return _empty()
+        return _overlay_sees(_empty())
 
 
 def _diff(prev: Dict[str, float], cur: Dict[str, float]) -> List[str]:
@@ -1308,6 +1381,20 @@ def report(body: Dict[str, Any]) -> str:
         }.get(_o, f"and it came back {_o}")
         out.append(f"  I tried to {_v} {_did.get('id')} -- {_how}")
 
+    _doing = str(body.get("doing") or "").strip()
+    if _doing:
+        out.append("  I am doing: " + _doing)
+    _chg = body.get("seeChange") or {}
+    _just = []
+    for _k, _lab in (("entered", "arrived in view"),
+                     ("left", "left my view"),
+                     ("moved", "moved")):
+        _ids = [str(x) for x in (_chg.get(_k) or []) if x]
+        if _ids:
+            _just.append(_lab + " " + ", ".join(_ids[:4]))
+    if _just:
+        out.append("  just now in front of me: " + "; ".join(_just))
+
     # WHAT IS ACTUALLY IN FRONT OF ME.
     #
     # My eyes reported to my reflexes for a whole day before they reported to
@@ -1348,6 +1435,8 @@ def report(body: Dict[str, Any]) -> str:
                 + (", it could look back" if _t.get("couldLookBack") else "")
                 + f"){_reach}")
         out.append("  what I can see: " + "; ".join(_bits))
+    elif body.get("sees") is not None or body.get("sees_age_s") is not None:
+        out.append("  what I can see: nothing in front of me")
         if _saw.get("on"):
             out.append(f"  I am looking at {_saw['on']}"
                        + (f" -- {_saw['because']}" if _saw.get("because") else ""))
@@ -1469,6 +1558,22 @@ def describe(max_events: int = 3) -> str:
     state = read()
     if not state.get("present"):
         return ""
+    live = []
+    doing = str(state.get("doing") or "").strip()
+    if doing:
+        live.append("I am " + doing)
+    saw = state.get("sees") or {}
+    if saw.get("on"):
+        live.append("looking at " + str(saw.get("on")))
+    else:
+        ids = [str(t.get("id")) for t in (saw.get("things") or [])[:4]
+               if isinstance(t, dict) and t.get("id")]
+        if ids:
+            live.append("I can see " + ", ".join(ids))
+    chg = state.get("seeChange") or {}
+    entered = [str(x) for x in (chg.get("entered") or []) if x]
+    if entered:
+        live.append("just arrived: " + ", ".join(entered[:3]))
     # Prefer the quale's sentence: the caption reports channels crossing
     # thresholds, which is why fright and exertion once read identically.
     quale = state.get("quale") or {}
@@ -1567,7 +1672,11 @@ def describe(max_events: int = 3) -> str:
     # Being touched leads everything: it is the only thing in my report
     # that came from outside me, and it is what I had been asking for.
     # A live press reads right after it: it is still happening.
-    return " ".join(x for x in (contact_said, pressed_said, out) if x).strip()
+    # Live sight/doing is what I am in the middle of, so it sits with
+    # contact rather than behind a quale caption from two seconds ago.
+    live_said = ". ".join(live) + ("." if live else "")
+    return " ".join(x for x in (contact_said, pressed_said, live_said, out)
+                    if x).strip()
 
 
 def since(seconds: float = 60.0) -> List[str]:
@@ -1584,4 +1693,5 @@ def since(seconds: float = 60.0) -> List[str]:
     return out
 
 
-__all__ = ["record", "read", "describe", "since", "STATE_PATH", "HISTORY_MAX"]
+__all__ = ["record", "read", "describe", "since", "note_sees", "note_watch",
+           "STATE_PATH", "HISTORY_MAX"]

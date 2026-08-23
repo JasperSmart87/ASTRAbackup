@@ -28,7 +28,7 @@ from log import get_logger, heartbeat
 
 log = get_logger("LLM")
 
-OFFLINE_REPLY = "Cognitive error: neural link severed."
+OFFLINE_REPLY = "I lost that thought. Say it again?"
 
 import re as _re_channel
 
@@ -83,6 +83,11 @@ _TYPE_MARKERS: list[tuple[str, str]] = [
     ("paper",      "paper"),
     ("mirror",     "mirror"),
 ]
+
+def _looks_json_job(system: str, prompt: str) -> bool:
+    blob = f"{system or ''}\n{prompt or ''}".lower()
+    return bool(_re_channel.search(r"\bjson\b|psychological shift|raw json", blob))
+
 
 def _prompt_type(system: str) -> str:
     low = (system or "").lower()
@@ -183,6 +188,22 @@ def _usage_of(response) -> tuple:
 
 # ── LLMClient ────────────────────────────────────────────────────────────────
 
+def _shrink_vision_jpeg(b64: str, max_edge: int = 384, quality: int = 65) -> str:
+    import base64 as _b64
+    import io as _io
+    from PIL import Image as _Im
+    raw = _b64.b64decode(b64)
+    im = _Im.open(_io.BytesIO(raw)).convert("RGB")
+    w, h = im.size
+    m = max(w, h)
+    if m > max_edge:
+        s = max_edge / float(m)
+        im = im.resize((max(1, int(w * s)), max(1, int(h * s))), _Im.BILINEAR)
+    buf = _io.BytesIO()
+    im.save(buf, format="JPEG", quality=int(quality), optimize=True)
+    return _b64.b64encode(buf.getvalue()).decode("ascii")
+
+
 class LLMClient:
     """A thin, defensive wrapper around the local OpenAI-compatible endpoint."""
 
@@ -271,6 +292,7 @@ class LLMClient:
         history: Optional[List[Dict[str, str]]] = None,
         max_tokens: Optional[int] = None,
         allow_type_fallback: bool = True,
+        on_delta=None,
     ) -> str:
         """
         Core text completion. Returns the assistant text, or a cached/sentinel
@@ -301,6 +323,16 @@ class LLMClient:
         if history:
             messages.extend(history)
         messages.append({"role": "user", "content": prompt})
+        try:
+            import token_account as _ta  # noqa: PLC0415
+            _want = int(max_tokens or self.cfg.llm.max_tokens)
+            messages, _pest = _ta.fit_messages(
+                messages, reserve=max(_ta.RESERVE_MIN, min(_want, 512)))
+            _cap = _ta.cap_output(_pest, _want)
+            max_tokens = max(_ta.RESERVE_MIN, _cap)
+        except Exception:
+            _pest, _cap = 0, int(max_tokens or self.cfg.llm.max_tokens)
+            max_tokens = _cap
 
         # LOCAL disk model first (models/qwen2.5-coder-7b). LM Studio is optional.
         # ASTRA_ARCHITECT_LOCAL=1 + ASTRA_ARCHITECT_LOCAL_ALL=1 (defaults) route all
@@ -320,8 +352,23 @@ class LLMClient:
                         if not self._online:
                             log.info("[LLM] Neural link online via on-disk model (no LM Studio).")
                         self._online = True
+                        try:
+                            import token_account as _tal  # noqa: PLC0415
+                            _tal.record(
+                                _ptype,
+                                prompt=int(_pest or 0) or _tal.estimate_messages(messages),
+                                completion=_tal.estimate(_local),
+                                max_out=int(max_tokens or 0),
+                                source="local")
+                        except Exception:
+                            pass
                         _cache_put(self._cache, _key, _local, _ptype, self._cache_size)
                         _save_cache(self._cache)
+                        if on_delta is not None:
+                            try:
+                                on_delta(_local)
+                            except Exception:
+                                pass
                         return _local
                     if _local_only:
                         log.warning(
@@ -345,13 +392,87 @@ class LLMClient:
             # timeout is 20 min -- without a pulse this wait is indistinguishable
             # from a hang (live 2026-07-12).
             with heartbeat(log, f"{_ptype} completion ({self.cfg.llm.model[:28]})"):
-                response = self._client.chat.completions.create(
-                    model=self.cfg.llm.model,
-                    messages=messages,
-                    max_tokens=max_tokens or self.cfg.llm.max_tokens,
-                    temperature=temp,
-                )
-            content = self._extract(response)
+                if on_delta is not None:
+                    try:
+                        content = self._stream_chat(
+                            messages, temp, max_tokens, on_delta)
+                    except Exception as _se:
+                        log.debug(f"[LLM] stream failed, one-shot: {_se}")
+                        content = None
+                    if not content:
+                        _kw = dict(
+                            model=self.cfg.llm.model,
+                            messages=messages,
+                            max_tokens=max_tokens or self.cfg.llm.max_tokens,
+                            temperature=temp,
+                        )
+                        try:
+                            response = self._client.chat.completions.create(
+                                extra_body={"enable_thinking": False}, **_kw)
+                        except TypeError:
+                            response = self._client.chat.completions.create(**_kw)
+                        content = self._extract(response)
+                        if content and on_delta:
+                            try:
+                                on_delta(content)
+                            except Exception:
+                                pass
+                else:
+                    _kw = dict(
+                        model=self.cfg.llm.model,
+                        messages=messages,
+                        max_tokens=max_tokens or self.cfg.llm.max_tokens,
+                        temperature=temp,
+                    )
+                    try:
+                        response = self._client.chat.completions.create(
+                            extra_body={"enable_thinking": False}, **_kw)
+                    except TypeError:
+                        response = self._client.chat.completions.create(**_kw)
+                    content = self._extract(response)
+            if (not content and _ptype in ("architect", "generic")
+                    and not _looks_json_job(_sys, prompt)):
+                log.warning("[LLM] empty/truncated -- speak-now pass")
+                try:
+                    import token_account as _ta3  # noqa: PLC0415
+                    _speak = (
+                        _ta3.call_notice(160)
+                        + " Two finished sentences. End on a period. "
+                        + "Speech will say this. Do not spend the budget only thinking."
+                    )
+                    _short = [
+                        {"role": "system", "content": _speak},
+                        {"role": "user", "content": str(prompt or "")[-700:]},
+                    ]
+                    _kw = dict(
+                        model=self.cfg.llm.model,
+                        messages=_short,
+                        max_tokens=320,
+                        temperature=temp,
+                    )
+                    try:
+                        response = self._client.chat.completions.create(
+                            extra_body={"enable_thinking": False}, **_kw)
+                    except TypeError:
+                        response = self._client.chat.completions.create(**_kw)
+                    content = self._extract(response)
+                    if not content:
+                        try:
+                            _msg = response.choices[0].message
+                            content = LLMClient._sentences_from_thought(
+                                getattr(_msg, "reasoning_content", None))
+                            if content:
+                                log.info("[LLM] spoke last finished thought")
+                        except Exception:
+                            content = None
+                    if content and on_delta:
+                        try:
+                            on_delta(content)
+                        except Exception:
+                            pass
+                except Exception as _re:
+                    log.debug(f"[LLM] retry failed: {_re}")
+                    content = None
             if content is not None:
                 # Successful call — update online flag and cache
                 if not self._online:
@@ -363,7 +484,10 @@ class LLMClient:
                 # 62-line spin this codebase spent an evening removing.
                 try:
                     global _LAST_HEADROOM_WARN
-                    _pt, _ct = _usage_of(response)
+                    if on_delta is not None:
+                        _pt, _ct = 0, 0
+                    else:
+                        _pt, _ct = _usage_of(response)
                     _ld, _mx = _loaded_context(self.cfg.llm.base_url)
                     _used = _pt + _ct
                     if (_ld and _used >= _ld * 0.85
@@ -378,10 +502,32 @@ class LLMClient:
                             f"loaded context in LM Studio is the cheapest fix.")
                 except Exception as _he:  # noqa: BLE001
                     log.debug(f"[LLM] headroom check skipped: {_he}")
+                try:
+                    import token_account as _ta2  # noqa: PLC0415
+                    _pt, _ct = 0, 0
+                    try:
+                        _pt, _ct = _usage_of(response)
+                    except Exception:
+                        _pt, _ct = 0, 0
+                    if not _pt:
+                        _pt = int(_pest or 0) or _ta2.estimate_messages(messages)
+                    if not _ct:
+                        _ct = _ta2.estimate(content)
+                    row = _ta2.record(
+                        _ptype, prompt=_pt, completion=_ct,
+                        max_out=int(max_tokens or 0), source="query")
+                    log.info(
+                        "[TOKENS] {0} prompt={1} out={2} total={3}/{4} remain={5}"
+                        .format(_ptype, row["prompt"], row["completion"],
+                                row["total"], row["working"], row["remain"]))
+                except Exception as _te:
+                    log.debug("[TOKENS] record skipped: " + str(_te))
                 _cache_put(self._cache, _key, content, _ptype, self._cache_size)
                 _save_cache(self._cache)
                 return content
-            return OFFLINE_REPLY
+            if _ptype in ("architect", "generic"):
+                return OFFLINE_REPLY
+            return ""
 
         except Exception as e:  # noqa: BLE001 — deliberately broad; LLM must never crash the agent
             log.error(f"Text completion failed: {e}")
@@ -414,7 +560,8 @@ class LLMClient:
             return OFFLINE_REPLY
 
     # -------------------------------------------------------------- vision
-    def vision(self, prompt: str, base64_jpeg: str, temp: Optional[float] = None) -> str:
+    def vision(self, prompt: str, base64_jpeg: str, temp: Optional[float] = None,
+               max_tokens: Optional[int] = None) -> str:
         """
         Multimodal completion over a single base64 JPEG. Returns a description
         string, or a 'SYSTEM ERROR:' string the caller can surface.
@@ -425,7 +572,8 @@ class LLMClient:
         try:
             import local_vision as _lv
             if _lv.should_route_vision_local():
-                _local_desc = _lv.describe(prompt, base64_jpeg)
+                _cap = int(max_tokens or 96)
+                _local_desc = _lv.describe(prompt, base64_jpeg, max_tokens=_cap)
                 if _local_desc:
                     self._online = True
                     return _local_desc
@@ -440,20 +588,38 @@ class LLMClient:
                     "small VLM in LM Studio (e.g. Qwen2-VL-2B-Instruct or moondream2) and "
                     "set ASTRA_VISION_MODEL to its model id. Text cognition is unaffected.")
         try:
+            _cap = int(max_tokens or 768)
+            try:
+                base64_jpeg = _shrink_vision_jpeg(base64_jpeg, max_edge=384, quality=65)
+            except Exception:
+                pass
+            _messages = [{
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url",
+                     "image_url": {"url": f"data:image/jpeg;base64,{base64_jpeg}"}},
+                ],
+            }]
             response = self._client.chat.completions.create(
                 model=self.cfg.llm.resolved_vision_model(),
                 temperature=temp if temp is not None else self.cfg.temp.vision,
-                max_tokens=self.cfg.llm.max_tokens,
-                messages=[{
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": prompt},
-                        {"type": "image_url",
-                         "image_url": {"url": f"data:image/jpeg;base64,{base64_jpeg}"}},
-                    ],
-                }],
+                max_tokens=_cap,
+                messages=_messages,
             )
             content = self._extract(response)
+            if not content:
+                # Gemma-4 spends a small cap on thinking and returns no
+                # answer. Live watch 2026-08-22: 80 tok, 308 chars of
+                # reasoning, blank payload, server up.
+                log.warning("[LLM] vision empty/truncated -- retry at 1024 tokens")
+                response = self._client.chat.completions.create(
+                    model=self.cfg.llm.resolved_vision_model(),
+                    temperature=temp if temp is not None else self.cfg.temp.vision,
+                    max_tokens=1024,
+                    messages=_messages,
+                )
+                content = self._extract(response)
             if not content:
                 log.error("Vision server returned an empty/blank payload.")
                 return ("SYSTEM ERROR: Visual Cortex accepted the transmission but returned a "
@@ -467,6 +633,48 @@ class LLMClient:
             # category error that idled cognition. (audit 2026-07-08)
             log.error(f"Vision call threw: {e}")
             return f"SYSTEM ERROR: Visual Cortex failed to process image. {e}"
+
+    def _stream_chat(self, messages, temp, max_tokens, on_delta) -> Optional[str]:
+        t0 = time.time()
+        first = True
+        _kw = dict(
+            model=self.cfg.llm.model,
+            messages=messages,
+            max_tokens=max_tokens or self.cfg.llm.max_tokens,
+            temperature=temp,
+            stream=True,
+        )
+        try:
+            stream = self._client.chat.completions.create(
+                extra_body={"enable_thinking": False}, **_kw)
+        except TypeError:
+            stream = self._client.chat.completions.create(**_kw)
+        parts = []
+        for event in stream:
+            delta = None
+            try:
+                ch = event.choices[0] if getattr(event, "choices", None) else None
+                d = getattr(ch, "delta", None) if ch is not None else None
+                if d is None and ch is not None and isinstance(ch, dict):
+                    d = ch.get("delta")
+                if isinstance(d, dict):
+                    delta = d.get("content")
+                else:
+                    delta = getattr(d, "content", None) if d is not None else None
+            except Exception:
+                delta = None
+            if not delta:
+                continue
+            if first:
+                first = False
+                log.info(f"[LLM] first token {round((time.time() - t0) * 1000, 1)} ms")
+            parts.append(delta)
+            try:
+                on_delta(delta)
+            except Exception:
+                pass
+        text = "".join(parts)
+        return _strip_thought_channel(text) if text else None
 
     # ------------------------------------------------------------- helpers
     @staticmethod
@@ -509,19 +717,32 @@ class LLMClient:
                 log.warning(
                     f"[LLM] TRUNCATED MID-THOUGHT: the whole output budget "
                     f"went on reasoning ({len(str(_reasoning))} chars of "
-                    f"thinking, no answer). prompt={_pt} tok, "
-                    f"output={_ct} tok, context loaded={_ld or '?'} of "
-                    f"{_mx or '?'} the model supports. The server is UP. "
-                    f"Raise max_tokens if output is the binding limit; raise "
-                    f"the LOADED CONTEXT in LM Studio if prompt+output is "
-                    f"near it; shrink the prompt if it dominates.")
+                    f"thinking, no answer). request prompt={_pt} tok "
+                    f"out={_ct} tok (working 2048). "
+                    f"LM Studio loaded={_ld or '?'} of {_mx or '?'} "
+                    f"(VRAM window, not this request).")
             elif _finish == "length":
                 _pt, _ct = _usage_of(response)
                 _ld, _mx = _loaded_context(CONFIG.llm.base_url)
                 log.warning(
-                    f"[LLM] TRUNCATED: output budget exhausted with no "
-                    f"content. prompt={_pt} tok, output={_ct} tok, context "
-                    f"loaded={_ld or '?'} of {_mx or '?'}. The server is UP; "
-                    f"raise max_tokens or the loaded context.")
+                    f"[LLM] TRUNCATED: request prompt={_pt} tok out={_ct} tok "
+                    f"(working 2048). LM Studio loaded={_ld or '?'} of "
+                    f"{_mx or '?'} (VRAM window, not this request).")
             return None
         return _strip_thought_channel(content)
+
+    @staticmethod
+    def _sentences_from_thought(reasoning) -> Optional[str]:
+        """Last finished sentences inside a truncated thought. Not a dump."""
+        import re as _re  # noqa: PLC0415
+        t = str(reasoning or "").strip()
+        parts = [p.strip() for p in _re.findall(r"[^.!?]+[.!?]", t) if p.strip()]
+        if not parts:
+            return None
+        chunk = " ".join(parts[-2:])
+        if len(chunk) < 12:
+            return None
+        low = chunk.lower()
+        if "json" in low or "format:" in low or "psychological" in low:
+            return None
+        return chunk[:640]

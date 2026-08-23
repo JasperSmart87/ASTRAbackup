@@ -508,19 +508,9 @@ class Vessel:
 
     def consolidate(self) -> str:
         """
-        ★ Sleep-like consolidation with STAGED memory death (RFE-inspired).
-
-        Decay every memory's salience a touch. A memory still above the floor
-        keeps (or regains) ACTIVE residency. A memory that has fallen below the
-        floor does not vanish — it descends ONE residency stage this pass
-        (ACTIVE → WARM_ARCHIVE → COLD_ARCHIVE). Only an *ephemeral* memory
-        (INSIGHT / INCONCLUSIVE) already at COLD_ARCHIVE is finally evicted.
-        Protected knowledge (TRUE / SKILL / CORE) floors at COLD_ARCHIVE and is
-        never deleted by this pass. Returns a short report.
-
-        The slow ladder means a faded thought is recoverable for several
-        consolidation cycles — and retrieval reactivates it (see _reinforce) —
-        so my memory metabolizes instead of being pruned to amnesia.
+        Sleep-like consolidation. Salience fades. Residency can go cold.
+        Nothing is deleted for fading. Asked or reminded, retrieval still
+        finds it and _reinforce climbs it back to ACTIVE.
         """
         try:
             results = self.collection.get(limit=5000)
@@ -557,13 +547,10 @@ class Vessel:
                 protected = status in _PROTECTED_STATUSES
 
                 if cur_idx >= len(_RESIDENCY_LADDER) - 1:
-                    # Already at COLD_ARCHIVE.
-                    if protected:
-                        meta["residency"] = _RESIDENCY_COLD  # floored; never evicted
-                        update_ids.append(mem_id)
-                        update_metas.append(meta)
-                    else:
-                        evict_ids.append(mem_id)  # ephemeral + coldest -> finally let go
+                    # Already at COLD_ARCHIVE. Fade, do not forget.
+                    meta["residency"] = _RESIDENCY_COLD
+                    update_ids.append(mem_id)
+                    update_metas.append(meta)
                 else:
                     meta["residency"] = _RESIDENCY_LADDER[cur_idx + 1]
                     demoted += 1
@@ -575,8 +562,16 @@ class Vessel:
                     self.collection.update(ids=update_ids, metadatas=update_metas)
                 if evict_ids:
                     self.collection.delete(ids=evict_ids)
+            replay = ""
+            try:
+                import hippocampus as _hpc  # noqa: PLC0415
+                replay = _hpc.replay_sleep(self)
+            except Exception:
+                replay = ""
             msg = (f"Consolidated {len(update_ids)} memories "
-                   f"({demoted} archived a stage); let {len(evict_ids)} fully-faded go.")
+                   f"({demoted} archived a stage); none forgotten.")
+            if replay:
+                msg = msg + " " + replay
             log.info(msg)
             return msg
         except Exception as e:  # noqa: BLE001

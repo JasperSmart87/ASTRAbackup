@@ -64,7 +64,8 @@ _ROOT = os.path.dirname(os.path.abspath(__file__))
 # Closed vocabularies. Anything not in these is refused, and the refusal names
 # what was allowed -- a question I cannot ask should tell me what I can.
 BOOKS = ("learned", "wondering", "questions", "people", "places",
-         "friction", "sleep", "diary", "experiments", "moves")
+         "friction", "sleep", "diary", "experiments", "moves", "watch",
+         "body")
 VERDICTS = ("grounded", "unfalsifiable", "unsupported", "abstained",
             "unchecked")
 FIELDS = ("book", "about", "verdict", "limit", "agg", "since")
@@ -89,7 +90,15 @@ class Result:
         self.scanned = scanned
 
     def __str__(self) -> str:
-        return self.text
+        t = str(self.text or "")
+        cap = 800
+        if len(t) <= cap:
+            return t
+        cut = t[:cap]
+        sp = cut.rfind(" ")
+        if sp > 80:
+            cut = cut[:sp]
+        return cut.rstrip() + " [summary truncated]"
 
 
 # ----------------------------------------------------------------- reading
@@ -416,6 +425,57 @@ def _book_moves(about: str, limit: int):
     return hits, chr(10).join(lines), held or labels
 
 
+def _book_body(about: str, limit: int):
+    """How I am, as a short summary. Not the 10k-char channel dump."""
+    _ = about
+    rows, lines = [], []
+    try:
+        import interoception as _io  # noqa: PLC0415
+        body = _io.read()
+        if not body.get("present"):
+            return [], "    no body is reporting right now", 0
+        line = _io.describe() or ""
+        if line:
+            rows.append({"kind": "describe", "text": line})
+            lines.append("    now: " + line)
+    except Exception as e:  # noqa: BLE001
+        return None, "I could not read my body (" + str(e)[:80] + ")", 0
+    try:
+        import self_state as _ss  # noqa: PLC0415
+        three = _ss.for_prompt(None) or ""
+        if three:
+            rows.append({"kind": "self_state", "text": three})
+            lines.append("    three-state: " + " ".join(three.split())[:400])
+    except Exception:
+        pass
+    if not rows:
+        return [], "    I have no body reading that matches", 0
+    cap = max(1, int(limit or 1))
+    return rows[:cap], "\n".join(lines[:cap]), len(rows)
+
+
+def _book_watch(about: str, limit: int):
+    try:
+        import watch_memory as _wm  # noqa: PLC0415
+        rows = _wm.search(about, limit=max(1, int(limit)))
+        all_n = len(_wm.events(limit=50))
+    except Exception as e:  # noqa: BLE001
+        return None, "I could not open my watch book (" + str(e)[:80] + ")", 0
+    if not rows:
+        return [], "    I have no watch event that matches", all_n
+    lines = []
+    for ev in rows:
+        title = str(ev.get("title") or "the screen")[:80]
+        n = int(ev.get("n_looks") or len(ev.get("looks") or []))
+        first = ""
+        looks = ev.get("looks") or []
+        if looks:
+            first = str(looks[0].get("text") or "")[:140]
+        lines.append("    " + title + " (" + str(n) + " looks)"
+                     + (": " + first if first else ""))
+    return rows, "\n".join(lines), all_n
+
+
 def _book_experiments(about: str, limit: int):
     d = os.path.join(_ROOT, "astra_workspace", "paper", "artifacts")
     if not os.path.isdir(d):
@@ -453,6 +513,8 @@ _BOOKS = {
     "sleep": _book_sleep,
     "experiments": _book_experiments,
     "moves": _book_moves,
+    "watch": _book_watch,
+    "body": _book_body,
 }
 
 

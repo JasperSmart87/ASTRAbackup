@@ -2331,7 +2331,7 @@ export class VrmDriver {
     catch (e) { /* springs optional; already warned at setup */ }
     // Runs humanoid.update(), lookAt, expressions (all zero — suppressed) and
     // the spring solver. Everything AstraFace writes must come after it.
-    finalizeVrmFrame(this.vrm, dt);
+    finalizeVrmFrame(this.vrm, dt, { grounded: !!this.grounded });
   }
 
   /* ANATOMICAL RANGE LIMITS (Jasper, 2026-08-17: "the shoulders still

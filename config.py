@@ -94,7 +94,9 @@ class LLMConfig:
     # LM Studio's Rolling Window overflow means the larger budget cannot hard-error.
     # Under a model with a small context lower this with the architect prompt cap;
     # they share one budget.
-    max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "8560"))
+    # Working context is 2048 (prompt + answer). Output must leave room.
+    max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "512"))
+    working_context: int = int(os.environ.get("ASTRA_WORKING_CONTEXT", "2048"))
     # Wall-clock ceiling for a single completion. Raised 240 -> 900 for CPU-only
     # inference of a large (14B) model: a smart-enough model is slow on CPU and was
     # being cut off mid-monologue at 240s, forcing the OFFLINE cached path every
@@ -409,6 +411,15 @@ class ProjectConfig:
     carry_question_chars: int = 400
     see_dark_mean: float = 6.0
     see_dark_peak: int = 12
+    env_sleep_dark_hold_s: float = 20.0
+    env_sleep_quiet_s: float = 15.0
+    # Mean |pixel| gap on a 64x64 gray grab. At or below this the camera
+    # frame has not changed, so SEE skips JPEG, faces, and the vision model.
+    see_still_mean: float = 5.0
+    # Screen watch (screen_eyes.py). Follow is cheap. VL is sparse.
+    watch_fps: float = 12.0
+    watch_follow_still: float = 4.0
+    watch_vl_every_s: float = 8.0
     body_questions_subject_overlap: float = 0.40
     # One word in common is not the same subject. The overlap coefficient
     # divides by min(|A|,|B|), so a question that reduces to two subject
@@ -611,8 +622,8 @@ class ExecutionConfig:
     pip_timeout: int = 120
     read_char_limit: int = 2000
     action_log_char_limit: int = 3000
-    vision_thumbnail: Tuple[int, int] = (800, 800)
-    vision_jpeg_quality: int = 85
+    vision_thumbnail: Tuple[int, int] = (512, 512)
+    vision_jpeg_quality: int = 70
 
 
 @dataclass(frozen=True)
@@ -624,7 +635,7 @@ class VoiceConfig:
     whisper_device: str = "cpu"
     whisper_compute_type: str = "int8"
     silence_threshold: int = 200
-    silence_duration: float = 1.5
+    silence_duration: float = 0.35
     max_listen_time: int = 10
     sample_rate: int = 16000
     chunk: int = 1024
@@ -806,7 +817,7 @@ class FlagsConfig:
         # this and ASTRA_MAX_TOKENS if bonsai is reloaded in LM Studio with
         # a larger context (a load-time setting, costs VRAM).
         ("ASTRA_ARCHITECT_MAX_INPUT_TOKENS",
-         os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "4096")),
+         os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "1536")),
         # Local flags default by ASTRA_LLM_MODE (Jasper 2026-08-10: api mode is
         # the standing config -- in-process CUDA never released the GPU).
         ("ASTRA_ARCHITECT_LOCAL",

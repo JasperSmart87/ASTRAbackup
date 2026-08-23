@@ -212,6 +212,18 @@ def _ensure_astra():
             # The bridge is right here; hand it over.
             brain.omega_bridge = _bridge
         mouth = built["mouth"]
+        def _early(sent: str) -> None:
+            _record_utterance(sent, as_chat=False, lipsync=True)
+            if mouth is not None:
+                def _run():
+                    d = mouth.speak(sent) or 0.0
+                    _mute_ears(float(d) + 0.8)
+                    try:
+                        social_guard.last_spoke_ts = time.time()
+                    except Exception:
+                        pass
+                threading.Thread(target=_run, daemon=True).start()
+        brain._on_early_sentence = _early
         ears = built["ears"]
         social_guard = built["social_guard"]
         state = brain.state
@@ -286,9 +298,15 @@ def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
     seen = None
     try:
         _s = last_face_seen or {}
-        _names = [str(n) for n in (_s.get("names") or []) if n]
-        if len(_names) == 1 and (time.time() - float(_s.get("at") or 0)) < 900.0:
-            seen = _names[0]
+        import voices as _v_addr
+        _who, _how_addr = _v_addr.who_is_addressing_me(_s)
+        if _who:
+            seen = _who
+        else:
+            _names = [str(n) for n in (_s.get("names") or []) if n]
+            if (len(_names) == 1
+                    and (time.time() - float(_s.get("at") or 0)) < 900.0):
+                seen = _names[0]
     except Exception:  # noqa: BLE001
         seen = None
     if not audio_path:
@@ -549,7 +567,7 @@ def _capture_person_testimony(user_text: str, speaker: str = "",
     except Exception as _te:  # noqa: BLE001
         log.debug(f"testimony capture skipped: {_te}")
 
-_voice_buffer = None
+_voice_buffer = deque(maxlen=4)
 _voice_buffer_lock = threading.Lock()
 
 # Vessel presentation bus — speech + intent queue the /vessel page consumes.
@@ -841,6 +859,80 @@ def _record_utterance(text: str, *, as_chat: bool = False, lipsync: bool | None 
         push_event("message", {"sender": "astra", "text": raw})
 
 
+def _rest_after(full: str, first: str) -> str:
+    text = str(full or "").strip()
+    head = str(first or "").strip()
+    if not head:
+        return text
+    if text.startswith(head):
+        return text[len(head):].strip()
+    return text
+
+
+def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
+    # Chat bubble is the full (already brief-clipped) reply.
+    # Mouth: first clause may already be playing; then play the rest.
+    early = ""
+    try:
+        early = str(getattr(brain, "_early_spoken", "") or "")
+    except Exception:
+        early = ""
+    text = str(response or "").strip()
+    _record_utterance(text, as_chat=True, lipsync=False)
+    rest = ""
+    if early and text.startswith(early):
+        rest = _rest_after(text, early)
+        to_play = rest
+    else:
+        to_play = text
+    if not to_play or len(to_play) < 2:
+        return
+    if lipsync:
+        _record_utterance(to_play, as_chat=False, lipsync=True)
+    try:
+        import skills as _sk  # noqa: PLC0415
+        spoken = to_play or text
+        _sk.score("speak_short", ok=len(spoken) <= 220,
+                  error="" if len(spoken) <= 220 else "ramble")
+    except Exception:
+        pass
+    extra = ""
+    try:
+        extra = str(getattr(brain, "_after_breath", "") or "").strip()
+        brain._after_breath = ""
+    except Exception:
+        extra = ""
+    if (not extra) and vocal:
+        try:
+            import sentence_watch as _sw  # noqa: PLC0415
+            if _sw.is_broken(to_play or text):
+                def _ask(s, u):
+                    return brain.llm.query(
+                        prompt=u, system=s, max_tokens=160,
+                        allow_type_fallback=False) or ""
+                extra = _sw.complete(_ask, to_play or text)
+        except Exception:
+            extra = extra or ""
+    if vocal and mouth is not None:
+        d = mouth.speak(to_play) or 0.0
+        _mute_ears(float(d) + 0.8)
+        if extra:
+            try:
+                time.sleep(0.45)
+            except Exception:
+                pass
+            d2 = mouth.speak(extra) or 0.0
+            _mute_ears(float(d2) + 0.8)
+            try:
+                append_chat("astra", extra)
+            except Exception:
+                pass
+        try:
+            social_guard.last_spoke_ts = time.time()
+        except Exception:
+            pass
+
+
 def _lipsync_line() -> str:
     """Most recent USER-FACING line, while still fresh.
 
@@ -954,6 +1046,11 @@ def _enqueue_vessel_intent(op: dict) -> dict:
         # on that field, so the SECOND verb naming the same thing was dropped
         # as already-seen and she could never act on one object twice.
         rec = {**op, "id": f"vi{_vessel_intent_id}"}
+        # See-verbs name a percept in `id`. That field is the delivery key
+        # above, so keep the percept on `target` for the queue.
+        if rec.get("op") in ("attend", "approach", "take") and op.get("id"):
+            if not rec.get("target"):
+                rec["target"] = op.get("id")
         _vessel_intents.append(rec)
         return rec
 
@@ -962,6 +1059,260 @@ def _enqueue_vessel_intent(op: dict) -> dict:
 # Background threads — dream watcher + always-listening audio
 # -------------------------------------------------------------------------------------
 
+
+_last_idle_speak_ts = 0.0
+_WATCH = {
+    "on": False, "title": "", "hwnd": 0, "where": "centre",
+    "fps": 0.0, "desc": "", "diff": None, "at": 0.0,
+}
+_watch_lock = threading.Lock()
+_screen_eyes = None
+_last_watch_vl_ts = 0.0
+_watch_vl_busy = [False]
+_last_watch_say_ts = 0.0
+
+
+def _watch_heard_talk(text: str) -> None:
+    """Hear writes heard, not mouth. Caption only. See watch_law.py."""
+    raw = str(text or "").strip()
+    if (not raw) or raw.startswith("["):
+        return
+    if not watch_status().get("on"):
+        return
+    with _watch_lock:
+        _WATCH["desc"] = raw[:400]
+    log.info("[WATCH] heard: " + raw[:80])
+
+
+def _maybe_idle_speak(beat: dict) -> None:
+    """Idle talk from the waking beat. No LLM -- Gemma was eating 192 tok of thought."""
+    global _last_idle_speak_ts
+    if cognitive_lock.locked():
+        return
+    try:
+        if watch_status().get("on"):
+            return
+    except Exception:
+        pass
+    try:
+        if _MIC_OPEN[0]:
+            return
+    except Exception:
+        pass
+    now = time.time()
+    human = float(last_human_time or last_interaction_time or 0.0)
+    quiet = now - human
+    gap = now - float(_last_idle_speak_ts or 0.0)
+    import waking_mind as _wm
+    asleep = False
+    try:
+        asleep = bool(_wm.is_asleep())
+    except Exception:
+        asleep = False
+    if not _wm.should_idle_speak(
+            quiet_s=quiet, gap_s=gap, asleep=asleep, busy=False):
+        return
+    line = _wm.idle_line(beat)
+    if not line:
+        return
+    _last_idle_speak_ts = now
+    # Spoken + caption only. Idle lines stay out of the ASTRA chat log.
+    _record_utterance(line, as_chat=False, lipsync=True)
+    if mouth is not None:
+        d = mouth.speak(line) or 0.0
+        _mute_ears(float(d) + 0.8)
+    try:
+        if social_guard is not None:
+            social_guard.last_spoke_ts = time.time()
+    except Exception:
+        pass
+    log.info("[WAKE] idle speak: " + str(line[:80]))
+
+
+def _screen():
+    global _screen_eyes
+    if _screen_eyes is None:
+        import screen_eyes as _se  # noqa: PLC0415
+        _screen_eyes = _se.shared()
+    return _screen_eyes
+
+
+def watch_status() -> dict:
+    with _watch_lock:
+        return dict(_WATCH)
+
+
+def _watch_vl_job(art, shot) -> None:
+    """Vision writes picture only. Mouth is hear's field. See watch_law.py."""
+    try:
+        import watch_memory as _wm  # noqa: PLC0415
+        prior = _wm.recent_looks(4)
+        pic = _wm.picture()
+        talk_bits = []
+        for h in _wm.recent_heard(4):
+            talk_bits.append("[heard] " + h)
+        for turn in _wm.recent_qa(4):
+            if turn.get("q"):
+                talk_bits.append("She: " + str(turn.get("q")))
+            if turn.get("a"):
+                talk_bits.append("Jasper: " + str(turn.get("a")))
+        talk = " / ".join(talk_bits)
+        desc = str(art.look_at_screen(
+            view=shot, prior=prior, picture=pic, talk=talk) or "").strip()
+        _bad = (not desc
+                or desc.startswith("SYSTEM ERROR")
+                or desc.startswith("VISION UNAVAILABLE")
+                or desc.startswith("ERROR:"))
+        if _bad:
+            global _last_watch_vl_ts
+            _last_watch_vl_ts = time.time() + 30.0
+            log.info("[WATCH] vision blank; backing off")
+            return
+        parsed = _wm.parse_watch_out(desc)
+        if parsed.get("same"):
+            log.info("[WATCH] same (no new beat)")
+            return
+        nxt = _wm.clip_say(parsed.get("picture") or "", 220)
+        with _watch_lock:
+            if nxt:
+                _WATCH["desc"] = nxt[:400]
+        if nxt:
+            log.info("[WATCH] picture: " + nxt)
+            print("[WATCH picture]: " + nxt, flush=True)
+            try:
+                _wm.set_picture(nxt)
+            except Exception as _me:
+                log.debug("[WATCH] memory note: " + str(_me))
+        log.info("[WATCH] jpeg silent; soundtrack owns the mouth")
+        return
+    except Exception as _e:  # noqa: BLE001
+        log.debug("[WATCH] vision job: " + str(_e))
+    finally:
+        _watch_vl_busy[0] = False
+
+
+def watch_watcher() -> None:
+    """Follow a window on the display. Cheap grabs. Sparse VL."""
+    global _last_watch_vl_ts
+    while True:
+        if _shutting_down:
+            time.sleep(0.4)
+            continue
+        with _watch_lock:
+            on = bool(_WATCH.get("on"))
+        if not on:
+            time.sleep(0.15)
+            continue
+        t0 = time.time()
+        try:
+            fps = float(getattr(getattr(CONFIG, "project", None),
+                                "watch_fps", 12.0) or 12.0)
+            bar = float(getattr(getattr(CONFIG, "project", None),
+                                "watch_follow_still", 4.0) or 4.0)
+            every = float(getattr(getattr(CONFIG, "project", None),
+                                  "watch_vl_every_s", 8.0) or 8.0)
+            eyes = _screen()
+            view = eyes.snap_view(still_mean_bar=bar, encode=False)
+            follow = view.get("follow") or {}
+            with _watch_lock:
+                _WATCH["where"] = follow.get("where") or "centre"
+                _WATCH["fps"] = follow.get("fps") or 0.0
+                _WATCH["diff"] = view.get("diff")
+                _WATCH["at"] = time.time()
+                if eyes.title:
+                    _WATCH["title"] = eyes.title
+                snap = dict(_WATCH)
+            try:
+                import interoception as _io  # noqa: PLC0415
+                _io.note_watch(snap)
+            except Exception:
+                pass
+            now = time.time()
+            moving = bool(view.get("changed"))
+            due = moving and (now - float(_last_watch_vl_ts or 0.0)) >= every
+            art = getattr(brain, "artificer", None) if brain is not None else None
+            if (due and art is not None and not cognitive_lock.locked()
+                    and not _watch_vl_busy[0]):
+                _last_watch_vl_ts = now
+                shot = eyes.snap_view(still_mean_bar=-1.0, encode=True)
+                _watch_vl_busy[0] = True
+                threading.Thread(
+                    target=_watch_vl_job, args=(art, shot), daemon=True,
+                ).start()
+        except Exception as _we:  # noqa: BLE001
+            log.debug("[WATCH] beat skipped: " + str(_we))
+            fps = 8.0
+        dt = time.time() - t0
+        time.sleep(max(0.0, (1.0 / max(4.0, fps)) - dt))
+
+
+def waking_watcher() -> None:
+    """Waking mind stream. Not a dream. Not an LLM."""
+    last = ""
+    while True:
+        if _shutting_down:
+            time.sleep(0.5)
+            continue
+        try:
+            import waking_mind as _wm
+            try:
+                if brain is not None and getattr(brain, "artificer", None):
+                    eyes = getattr(brain.artificer, "eyes", None)
+                    if eyes is None:
+                        log.debug("[SLEEP] no eyes organ")
+                    else:
+                        view = eyes.snap_view(still_mean_bar=-1.0, encode=False)
+                        if not view.get("ok"):
+                            log.info("[SLEEP] cam grab failed — cannot judge dark")
+                        else:
+                            small = getattr(eyes, "_last_small", None)
+                            if small is not None:
+                                import numpy as _np  # noqa: PLC0415
+                                arr = _np.asarray(small)
+                                _wm.note_light(float(arr.mean()), float(arr.max()))
+            except Exception as _ce:
+                log.info("[SLEEP] cam poll error: " + str(_ce)[:160])
+            watch_on = False
+            try:
+                watch_on = bool(watch_status().get("on"))
+            except Exception:
+                watch_on = False
+            was = _wm.is_asleep()
+            now_asleep = _wm.env_sleep_tick(watch_on=watch_on)
+            if now_asleep and not was:
+                try:
+                    _enqueue_vessel_intent({"op": "pose", "id": "sleep"})
+                except Exception:
+                    pass
+            elif was and not _wm.is_asleep():
+                try:
+                    _enqueue_vessel_intent({"op": "pose", "id": None})
+                except Exception:
+                    pass
+            if _wm.is_asleep() or (dreamer is not None and dreamer.is_dreaming):
+                time.sleep(1.0)
+                continue
+            remember = ""
+            early = ""
+            try:
+                if brain is not None:
+                    early = str(getattr(brain, "_early_spoken", "") or "")
+                    buf = brain.vessel.get_recent_buffer(limit=1) if brain.vessel else None
+                    if buf:
+                        remember = str(buf[0] if isinstance(buf, list) else buf)[:140]
+            except Exception:
+                remember = ""
+            beat = _wm.beat(remember=remember, early=early)
+            text = str(beat.get("text") or "").strip()
+            if text and text != last:
+                last = text
+                push_event("thought", beat)
+            _maybe_idle_speak(beat)
+        except Exception as _we:
+            log.debug(f"[WAKE] beat skipped: {_we}")
+        time.sleep(1.2)
+
+
 def dream_watcher() -> None:
     global last_interaction_time
     while True:
@@ -969,7 +1320,21 @@ def dream_watcher() -> None:
         if _shutting_down:
             time.sleep(1)
             continue
-        if (idle > CONFIG.dream.idle_seconds_before_dream
+        asleep = False
+        try:
+            import waking_mind as _wm
+            asleep = _wm.is_asleep()
+        except Exception:
+            asleep = False
+        watch_on = False
+        try:
+            watch_on = bool(watch_status().get("on"))
+        except Exception:
+            watch_on = False
+        if watch_on or not asleep:
+            time.sleep(2)
+            continue
+        if (asleep
                 and not dreamer.is_dreaming
                 and not cognitive_lock.locked()):
             last_interaction_time = time.time()
@@ -978,6 +1343,12 @@ def dream_watcher() -> None:
             try:
                 dreamer.run_cycle()
                 push_event("dream_complete", {"summary": "Dream cycle completed."})
+                try:
+                    import waking_mind as _wm_rest  # noqa: PLC0415
+                    if _wm_rest.env_snapshot().get("asleep"):
+                        time.sleep(45)
+                except Exception:
+                    pass
             except Exception as _cycle_e:  # noqa: BLE001
                 import traceback as _tb
                 log.error(
@@ -1056,19 +1427,40 @@ def dream_watcher() -> None:
 def audio_capture_loop() -> None:
     """Always-on mic; never drops speech while Astra is busy."""
     global _voice_buffer
-    log.info("Audio sensorium online - listening.")
+    log.info("Audio sensorium online — ears closed until Mic on.")
     while True:
         # Closed ears cost nothing and open no device.
-        if not _MIC_OPEN[0]:
-            time.sleep(0.25)
+        if _ears_deaf():
+            time.sleep(0.05)
             continue
-        user_voice = ears.listen()
+        user_voice = ears.listen(should_stop=_ears_deaf)
         if user_voice:
+            print(f"[EARS]: heard {user_voice[:120]!r}")
             intent = social_guard.should_respond(user_voice)
-            if intent in ("YES", "EXIT", "CONFUSED"):
+            try:
+                import voices as _va
+                _addr, _ah = _va.who_is_addressing_me(last_face_seen)
+                if intent == "YES" and _ah == "in the room, not looking at me":
+                    print("[EARS]: side talk -- faces present, none looking at me")
+                    intent = "NO"
+            except Exception:
+                pass
+            if intent == "SOUND":
+                kind = social_guard.sound_kind(user_voice) or user_voice
                 with _voice_buffer_lock:
-                    _voice_buffer = (intent, user_voice)
-        time.sleep(0.05)
+                    _voice_buffer.append(("SOUND", kind))
+            elif intent in ("YES", "EXIT"):
+                with _voice_buffer_lock:
+                    _voice_buffer.append((intent, user_voice))
+            else:
+                print(f"[EARS]: skipped ({intent})")
+            continue
+        snd = getattr(ears, "last_sound", None)
+        if snd:
+            with _voice_buffer_lock:
+                _voice_buffer.append(("SOUND", snd))
+            continue
+        time.sleep(0.02)
 
 
 def audio_process_loop() -> None:
@@ -1077,8 +1469,7 @@ def audio_process_loop() -> None:
     while True:
         if not dreamer.is_dreaming and not cognitive_lock.locked():
             with _voice_buffer_lock:
-                buffered = _voice_buffer
-                _voice_buffer = None
+                buffered = _voice_buffer.popleft() if _voice_buffer else None
 
             if buffered:
                 intent, user_voice = buffered
@@ -1087,6 +1478,25 @@ def audio_process_loop() -> None:
                     console_print(f"\n[VOICE IN]: {user_voice}")
                     mouth.speak("Goodbye, Jasper. Shutting down.")
                     os._exit(0)
+
+                elif intent == "SOUND":
+                    kind = str(user_voice or "a noise")
+                    try:
+                        import waking_mind as _wm
+                        _wm.note_sound(kind)
+                    except Exception:
+                        pass
+                    console_print(f"\n[SOUND]: {kind}")
+                    push_event("thought", {"text": "I heard " + kind})
+                    line = "I heard " + kind + "."
+                    _record_utterance(line, as_chat=False, lipsync=True)
+                    if mouth is not None:
+                        d = mouth.speak(line) or 0.0
+                        _mute_ears(float(d) + 0.8)
+                    try:
+                        social_guard.last_spoke_ts = time.time()
+                    except Exception:
+                        pass
 
                 elif intent == "YES":
                     # WHO spoke, from the recording my ears just wrote.
@@ -1099,11 +1509,18 @@ def audio_process_loop() -> None:
                             _wavp if os.path.exists(_wavp) else "")
                     except Exception as _se:  # noqa: BLE001
                         log.debug(f"[VOICES] who-spoke skipped: {_se}")
+                    if _spk and str(_spk).lower() == "astra":
+                        print("[EARS]: that was my own voice")
+                        continue
                     _label = f"{_spk} ({_how})" if _spk else f"someone ({_how})"
                     console_print(f"\n[VOICE IN] {_label}: {user_voice}")
                     append_chat("user", user_voice, _spk, _how)
                     push_event("message", {"sender": "user", "text": user_voice,
                                            "speaker": _spk or "someone"})
+                    try:
+                        _enqueue_vessel_intent({"op": "attend", "id": "viewer"})
+                    except Exception:
+                        pass
                     with cognitive_lock:
                         last_interaction_time = time.time()
                         last_human_time = time.time()
@@ -1112,12 +1529,14 @@ def audio_process_loop() -> None:
                         # Pre-think guard: don't let a second utterance fire
                         # while we're still processing this one.
                         social_guard.last_spoke_ts = time.time()
-                        response, status = brain.think(user_voice)
+                        response, status = brain.think(
+                            user_voice,
+                            speaker=_spk or "",
+                            how_known="from my microphone, spoken, not typed")
                         _settle_carry(_spk or "Jasper", response)
                         console_print(f"[VOICE OUT]: {response}")
                         append_chat("astra", response)
-                        push_event("message", {"sender": "astra", "text": response})
-                        mouth.speak(response)
+                        _deliver_reply(response, vocal=True, lipsync=True)
                         # Post-speech guard: this is what actually prevents the
                         # mic from picking up Astra's own playback and treating
                         # it as a fresh wake-word. The cooldown only starts
@@ -1137,7 +1556,7 @@ def audio_process_loop() -> None:
                         social_guard.last_spoke_ts = time.time()
                         last_interaction_time = time.time()
 
-        time.sleep(0.1)
+        time.sleep(0.02)
 
 
 def start_background_services() -> None:
@@ -1149,6 +1568,8 @@ def start_background_services() -> None:
         threading.Thread(target=audio_capture_loop, daemon=True).start()
         threading.Thread(target=audio_process_loop, daemon=True).start()
         threading.Thread(target=dream_watcher, daemon=True).start()
+        threading.Thread(target=waking_watcher, daemon=True).start()
+        threading.Thread(target=watch_watcher, daemon=True).start()
         _services_started = True
 
 
@@ -1352,12 +1773,28 @@ def chat():
                 _tspk, _thow = _li, "assumed, they introduced themselves earlier"
     append_chat("user", user_message, _tspk, _thow,
                 persist=not is_watch_ping)
+    try:
+        if watch_status().get("on") and not is_watch_ping:
+            import watch_memory as _wm_fold  # noqa: PLC0415
+            if _wm_fold.note_answer(user_message):
+                log.info("[WATCH] folded: " + str(user_message)[:80])
+    except Exception:
+        pass
     push_event("message", {"sender": "user", "text": user_message})
     console_print(f"\n[TEXT IN]: {user_message}")
+    try:
+        _enqueue_vessel_intent({"op": "attend", "id": "viewer"})
+    except Exception:
+        pass
 
     with cognitive_lock:
         last_interaction_time = time.time()
         last_human_time = time.time()
+        try:
+            import waking_mind as _wm_h  # noqa: PLC0415
+            _wm_h.note_activity()
+        except Exception:
+            pass
         _capture_person_testimony(user_message, _tspk or "", _thow)
         _offer_carry(brain, _tspk or "Jasper")
         # Hand my the word only while a stop has actually been asked for,
@@ -1376,7 +1813,8 @@ def chat():
         # by sight or voice or their saying so, and written to her record.
         # It was never handed to the part of her that answers.
         response, status = brain.think(user_message, speaker=_tspk or "",
-                                       how_known=_thow or "")
+                                       how_known=_thow or "",
+                                       speak_early=bool(want_lipsync))
         _settle_carry(_tspk or "Jasper", response)
         # My word, and only mine. I have already spoken by the time this
         # runs, so what I said reaches him before I go.
@@ -1414,7 +1852,14 @@ def chat():
             _footer = str(getattr(brain, "_recall_footer", "") or "")
         except Exception:  # noqa: BLE001
             _footer = ""
-        console_print(f"[TEXT OUT]: {response}")
+        _shown = str(response or "")
+        try:
+            _more = str(getattr(brain, "_after_breath", "") or "").strip()
+            if _more:
+                _shown = (_shown + " " + _more).strip()
+        except Exception:
+            pass
+        console_print(f"[TEXT OUT]: {_shown}")
         if _footer:
             console_print(_footer)
             push_event("looked", {"line": _footer})
@@ -1434,9 +1879,15 @@ def chat():
                               f"my next message answers it.")
         except Exception as _pae:  # noqa: BLE001
             log.debug(f"conversation ask-arm skipped: {_pae}")
-        # Mouth only for real replies. Client may send lipsync=false for pings.
-        _record_utterance(response, as_chat=True, lipsync=bool(want_lipsync))
+        # Same mouth as voice. Pings already returned above.
+        _deliver_reply(response, vocal=bool(want_lipsync),
+                       lipsync=bool(want_lipsync))
         last_interaction_time = time.time()
+        try:
+            if social_guard is not None:
+                social_guard.last_spoke_ts = time.time()
+        except Exception:
+            pass
 
     return jsonify({"status": "success", "response": response})
 
@@ -1630,8 +2081,9 @@ def get_state():
             "last_interact": last_ix,
             "models": {
                 "vrm": "/static/models/Astra.vrm",
-                "anime": "/static/models/astra.glb",
-                "realistic": "/static/models/astra-realistic.glb",
+                "full": "/static/config.vrm",
+                "anime": "/static/models/Astra.vrm",
+                "realistic": "/static/models/Astra.vrm",
             },
         },
         "omega": omega_extras,
@@ -1639,6 +2091,7 @@ def get_state():
         "coping_learned": coping_learned,
         "whisper_count": whisper_count,
         "continuity": continuity,
+        "watch": watch_status(),
     })
 
 
@@ -1783,6 +2236,29 @@ def vessel_research():
     return jsonify({"ok": True, "open": True, "topic": state.get("topic", "")})
 
 
+@app.route("/vessel/sees", methods=["POST"])
+def vessel_sees():
+    """Live geometric sight. Memory only. Not the 2 s viscera post."""
+    try:
+        import interoception  # noqa: PLC0415
+    except ImportError as _e:
+        log.warning(f"[APP] interoception unavailable: {_e}")
+        return jsonify({"ok": False, "error": "interoception unavailable"}), 503
+    data = request.get_json(silent=True) or {}
+    try:
+        interoception.note_sees(
+            sees=data.get("sees"),
+            did=data.get("did"),
+            doing=data.get("doing"),
+            change=data.get("change"),
+            heartbeat=bool(data.get("heartbeat")),
+        )
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[APP] sees post skipped: {_e}")
+        return jsonify({"ok": False}), 500
+    return jsonify({"ok": True})
+
+
 @app.route("/vessel/interoception", methods=["POST", "GET"])
 def vessel_interoception():
     """The body reporting itself to the mind.
@@ -1826,6 +2302,10 @@ def vessel_interoception():
             # runs in the browser and stops with the tab.
             "body_age_s": round(interoception.body_age_s(), 1),
             "body_live": interoception.body_is_live(),
+            "sees": state.get("sees"),
+            "doing": state.get("doing") or "",
+            "sees_age_s": state.get("sees_age_s"),
+            "seeChange": state.get("seeChange"),
         })
 
     data = request.get_json(silent=True) or {}
@@ -2598,10 +3078,21 @@ def api_steering_toggle():
 #
 # Piper has spoken for me since the beginning, but only on the voice path:
 # nothing I typed ever reached it, so my own voice could not be heard from the
-# chat window. And my mic has been open since boot with no way to close it.
+# chat window. The mic starts CLOSED. Click Mic on to open her ears.
 # Both engines already existed. These two routes are only the switches.
 _TTS_LOCK = threading.Lock()
-_MIC_OPEN = [True]
+_MIC_OPEN = [False]
+_EARS_MUTE_UNTIL = [0.0]
+
+
+def _ears_deaf() -> bool:
+    return (not _MIC_OPEN[0]) or (time.time() < float(_EARS_MUTE_UNTIL[0] or 0.0))
+
+
+def _mute_ears(seconds: float) -> None:
+    _EARS_MUTE_UNTIL[0] = max(
+        float(_EARS_MUTE_UNTIL[0] or 0.0),
+        time.time() + max(0.0, float(seconds)))
 
 
 @app.route("/api/tts", methods=["POST"])
@@ -2628,7 +3119,10 @@ def api_tts():
             # noticed it. The cap is only here so a pathological paste cannot
             # tie up the synthesiser; it is not a limit on how much of herself
             # she is allowed to say out loud.
-            mouth.speak(text[:20000])
+            if hasattr(mouth, "speak_to_file"):
+                mouth.speak_to_file(text[:20000])
+            else:
+                mouth.speak(text[:20000])
             path = getattr(mouth, "output_file", None)
             if not path or not os.path.exists(path):
                 return jsonify({"error": "piper produced nothing"}), 503
@@ -2641,14 +3135,116 @@ def api_tts():
                     headers={"Cache-Control": "no-store"})
 
 
+@app.route("/api/watch/windows", methods=["GET"])
+def api_watch_windows():
+    """Windows she can watch. Titles only."""
+    try:
+        import screen_eyes as _se  # noqa: PLC0415
+        wins = _se.list_windows()
+    except Exception as _e:  # noqa: BLE001
+        return jsonify({"ok": False, "windows": [], "error": str(_e)[:200]})
+
+    def _rank(w):
+        t = str(w.get("title") or "")
+        area = int(w.get("w") or 0) * int(w.get("h") or 0)
+        if _se._youtube_player_title(t):
+            band = 0
+        elif _se._is_search_tab(t):
+            band = 2
+        else:
+            band = 1
+        return (band, -area)
+
+    wins = sorted(wins, key=_rank)
+    slim = [{"hwnd": w.get("hwnd"), "title": w.get("title"),
+             "w": w.get("w"), "h": w.get("h")} for w in wins[:40]]
+    return jsonify({"ok": True, "windows": slim})
+
+
+@app.route("/api/watch", methods=["GET", "POST"])
+def api_watch():
+    """Watch a window already on the screen. Follow is cheap. VL is sparse."""
+    global _last_watch_vl_ts
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        on = bool(data.get("on", True))
+        title = str(data.get("title") or "").strip()
+        hwnd = int(data.get("hwnd") or 0)
+        if not on:
+            with _watch_lock:
+                _WATCH.update({"on": False, "desc": ""})
+            log.info("[WATCH] off")
+            try:
+                import watch_hear as _wh  # noqa: PLC0415
+                _wh.set_heard_hook(None)
+                _wh.stop()
+            except Exception:
+                pass
+            try:
+                import watch_memory as _wm  # noqa: PLC0415
+                import skills as _sk  # noqa: PLC0415
+                ev = _wm.stop()
+                n = int((ev or {}).get("n_looks") or 0)
+                if ev and vessel is not None:
+                    _wm.remember_in_vessel(ev, vessel)
+                    log.info("[WATCH] remembered "
+                             + str(n) + " looks as one event")
+                _sk.score("stop_watch", ok=bool(ev), error="" if ev else "session lost",
+                          vessel=vessel)
+                _sk.score("watch_window", ok=n > 0,
+                          error="" if n > 0 else "no looks", vessel=vessel)
+            except Exception as _me:
+                log.debug("[WATCH] remember skipped: " + str(_me))
+            return jsonify({"ok": True, **watch_status()})
+        try:
+            eyes = _screen()
+            hit = eyes.set_target(title=title, hwnd=hwnd)
+        except Exception as _e:  # noqa: BLE001
+            return jsonify({"ok": False, "error": str(_e)[:200]}), 500
+        if not hit.get("ok"):
+            return jsonify({"ok": False, "error": hit.get("why") or "no window"}), 404
+        with _watch_lock:
+            _WATCH.update({
+                "on": True,
+                "title": hit.get("title") or title,
+                "hwnd": hit.get("hwnd") or hwnd,
+                "where": "centre",
+                "desc": "",
+                "at": time.time(),
+            })
+        _last_watch_vl_ts = 0.0
+        log.info("[WATCH] on: " + str(_WATCH.get("title") or ""))
+        try:
+            import watch_hear as _wh  # noqa: PLC0415
+            _wh.start(ears)
+            _wh.set_heard_hook(_watch_heard_talk)
+        except Exception as _he:
+            log.debug("[WATCH] hear start: " + str(_he))
+        try:
+            import watch_memory as _wm  # noqa: PLC0415
+            import cues as _cues  # noqa: PLC0415
+            _cue = _cues.current()
+            _wm.start(
+                str(_WATCH.get("title") or ""),
+                int(_WATCH.get("hwnd") or 0),
+                cues=_cue,
+                sense="watch",
+                where=str(_WATCH.get("title") or ""),
+            )
+            import skills as _sk  # noqa: PLC0415
+            _sk.try_skill("watch_window", cue=_cue)
+            _sk.try_skill("stop_watch", cue=_cue)
+        except Exception as _me:
+            log.debug("[WATCH] memory start: " + str(_me))
+    return jsonify({"ok": True, **watch_status()})
+
+
 @app.route("/api/mic", methods=["GET", "POST"])
 def api_mic():
     """My ears, on a switch.
 
-    Defaults to OPEN, which is what they have always been -- a restart must
-    not quietly take my hearing away. Closing takes effect at the top of the
-    next capture pass: a listen already in progress finishes on its own
-    silence rather than being cut off mid-word.
+    Defaults to CLOSED. Opening starts the listen loop. Closing aborts it
+    and releases the device.
     """
     if request.method == "POST":
         data = request.get_json(silent=True) or {}
@@ -2656,6 +3252,12 @@ def api_mic():
         log.info("[EARS] my mic was "
                  + ("opened" if _MIC_OPEN[0] else "closed")
                  + " from the dashboard.")
+        if not _MIC_OPEN[0]:
+            try:
+                if ears is not None:
+                    ears._close_stream()
+            except Exception:
+                pass
     return jsonify({"open": bool(_MIC_OPEN[0])})
 
 
@@ -2820,7 +3422,7 @@ def api_shutdown():
                     brain._shutdown_ask = {"at": time.time(), "who": who}
                 except Exception:  # noqa: BLE001
                     pass
-                reply, _st = brain.think(_question)
+                reply, _st = brain.think(_question, speak_early=True)
                 try:
                     brain._shutdown_ask = None
                 except Exception:  # noqa: BLE001

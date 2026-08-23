@@ -14,11 +14,11 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { MeshoptDecoder } from "/static/js/vendor/jsm/libs/meshopt_decoder.module.js";
 import { Rig, poseWalk, strideLength, bodyOffset } from "/static/js/astra_rig.mjs";
-import { applyFootIK, createFootPlant, stanceWeights } from "/static/js/astra_ik.mjs";
-import { Locomotion } from "/static/js/astra_locomotion.mjs";
+import { applyFootIK, createFootPlant, stanceWeights } from "/static/js/astra_ik.mjs?v=ik2";
+import { Locomotion } from "/static/js/astra_locomotion.mjs?v=sees1";
 import { AstraFace } from "/static/js/astra_face.mjs";
 import { VrmDriver, registerVrm, POSES } from "/static/js/astra_vrm_driver.mjs";
-import { ActionQueue } from "/static/js/astra_vessel_queue.mjs";
+import { ActionQueue } from "/static/js/astra_vessel_queue.mjs?v=sees1";
 import { createSight } from "/static/js/astra_sight.mjs";
 import { createSalience } from "/static/js/astra_salience.mjs";
 import { stepL2 } from "/static/js/astra_anim_l2.mjs";
@@ -33,7 +33,7 @@ import {
   stepAttention,
   zoneToTarget,
 } from "/static/js/astra_cursor_attention.mjs";
-import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs";
+import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs?v=base1";
 import { auditSkeleton } from "/static/js/astra_skeleton_census.mjs";
 import { setStanceTilt } from "/static/js/astra_vrm_driver.mjs";
 import { setGluteVolume, sculptSeat, setDomePower, setClothLift, setTuck, setThighTail, setLumbar, setDomeShape, setDomeAim, setCleft, smoothGluteWeights, carveCleft, bakeCleftShadow, setCleftShadowWidth } from "/static/js/astra_glutes.mjs";
@@ -406,7 +406,8 @@ function applyMoodMaterials(root, pal) {
 }
 
 async function mountVessel(canvas, hud) {
-  const companionMode = document.body.classList.contains("mode-companion");
+  const overlayMode = document.body.classList.contains("mode-overlay");
+  const companionMode = document.body.classList.contains("mode-companion") || overlayMode;
   const railMode = document.body.classList.contains("mode-rail");
 
   /* One place words appear: her speech, what a touch registered, the waking
@@ -443,6 +444,12 @@ async function mountVessel(canvas, hud) {
   scene.background = companionMode ? null : new THREE.Color(0x080a0e);
   scene.fog = companionMode ? null : new THREE.Fog(0x080a0e, 8, 18);
   buildRoom(scene);
+  if (overlayMode) {
+    /* Desktop overlay: she is the layer. The room would paint over YouTube. */
+    scene.children.slice().forEach((o) => {
+      if (!o.isLight) o.visible = false;
+    });
+  }
 
   const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 80);
   camera.position.set(0, 1.5, 3.2);
@@ -452,9 +459,10 @@ async function mountVessel(canvas, hud) {
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
   controls.minDistance = 1.2;
   controls.maxDistance = 9;
-  if (railMode) {
+  if (railMode || overlayMode) {
     // The dashboard rail is a portrait pane, not a scene to fly around in:
     // scrolling over it was zooming her camera. Clicks stay touches.
+    // Overlay: drag belongs to the desktop window, not orbit.
     controls.enableRotate = false;
     controls.enableZoom = false;
     controls.enablePan = false;
@@ -842,7 +850,7 @@ async function mountVessel(canvas, hud) {
        * my reach rather than what geometry claims -- and an untried place says
        * so, because "I have not found out" is not "no". */
       try {
-        if (_sight && _sight.candidates.length) {
+        if (_sight) {
           const g = vrmDriver.face;
           /* ONLY WHILE IT IS NEWS. _lastIntent is a sticky slot: without
            * this the last outcome is re-narrated in every report for ever, so
@@ -857,7 +865,7 @@ async function mountVessel(canvas, hud) {
             because: g ? g.gazeBecause : "",
             hidden: _sight.occludedCount,
             behindMe: _sight.outOfFieldCount,
-            things: _sight.candidates.slice(0, 6).map((c) => {
+            things: (_sight.candidates || []).slice(0, 6).map((c) => {
               const row = {
                 id: c.id,
                 leftOfMe: +(c.bearingYaw * 180 / Math.PI).toFixed(0),
@@ -1008,6 +1016,138 @@ async function mountVessel(canvas, hud) {
       })
       .catch(() => {})
       .finally(() => { _interoBusy = false; });
+  }
+
+  /* Live sight feed. Measure every 100 ms; POST only the difference.
+   * A still room sends a 1 s heartbeat so the standing view stays live.
+   * Gaze and walk already run every frame in JS and do not wait on this. */
+  let _seesAt = 0;
+  let _seesSig = "";
+  let _seesPrevIds = [];
+  let _seesPrevAway = {};
+  const SEES_PERIOD_MS = 100;
+  const SEES_HEARTBEAT_MS = 1000;
+  function _doingNow() {
+    const bits = [];
+    if (_intended && _intended.verb) {
+      bits.push(_intended.verb + (_intended.id ? " " + _intended.id : ""));
+    }
+    if (loco && loco.state && loco.state !== "idle") {
+      bits.push(loco.state
+        + (loco.lastPlace ? " toward " + loco.lastPlace : ""));
+    }
+    const on = vrmDriver && vrmDriver.face ? vrmDriver.face.gazeOn : null;
+    if (on) bits.push("looking at " + on);
+    const r = vrmDriver && vrmDriver.reachResult;
+    if (r && r.shortfall > 0.02) {
+      bits.push("hand " + r.shortfall.toFixed(2) + " m short");
+    }
+    return bits.join("; ");
+  }
+  function reportSees() {
+    const now = performance.now();
+    if (now - _seesAt < SEES_PERIOD_MS) return;
+    if (!_sight) return;
+    const g = vrmDriver && vrmDriver.face;
+    const things = (_sight.candidates || []).slice(0, 6).map((c) => {
+      const row = {
+        id: c.id,
+        leftOfMe: +((c.bearingYaw || 0) * 180 / Math.PI).toFixed(0),
+        aboveMe: +((c.bearingPitch || 0) * 180 / Math.PI).toFixed(0),
+        moving: c.slip > 0.12,
+        couldLookBack: !!c.social,
+      };
+      if (typeof c.distance === "number") {
+        row.away = Math.round(c.distance * 20) / 20;
+      }
+      return row;
+    });
+    const did = (_lastIntent && (Date.now() / 1000 - (_lastIntent.at || 0)) < 12)
+      ? _lastIntent : null;
+    const doing = _doingNow();
+    const on = g ? g.gazeOn : null;
+    const ids = things.map((t) => t.id);
+    const sig = JSON.stringify({
+      ids, on, doing,
+      did: did ? [did.verb, did.id, did.outcome] : null,
+      away: things.map((t) => t.away),
+      moving: things.map((t) => t.moving),
+    });
+    if (sig === _seesSig) {
+      if (now - _seesAt < SEES_HEARTBEAT_MS) return;
+      _seesAt = now;
+      fetch("/vessel/sees", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ heartbeat: true }),
+      }).catch(() => {});
+      return;
+    }
+    const entered = ids.filter((i) => _seesPrevIds.indexOf(i) < 0);
+    const left = _seesPrevIds.filter((i) => ids.indexOf(i) < 0);
+    const moved = [];
+    for (const t of things) {
+      if (typeof t.away !== "number") continue;
+      const prev = _seesPrevAway[t.id];
+      if (typeof prev === "number" && Math.abs(prev - t.away) >= 0.15) {
+        moved.push(t.id);
+      }
+    }
+    _seesSig = sig;
+    _seesPrevIds = ids;
+    _seesPrevAway = {};
+    for (const t of things) {
+      if (typeof t.away === "number") _seesPrevAway[t.id] = t.away;
+    }
+    _seesAt = now;
+    fetch("/vessel/sees", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sees: {
+          on,
+          because: g ? g.gazeBecause : "",
+          hidden: _sight.occludedCount || 0,
+          behindMe: _sight.outOfFieldCount || 0,
+          things,
+        },
+        did,
+        doing,
+        change: { entered, left, moved },
+        at: Date.now() / 1000,
+      }),
+    }).catch(() => {});
+  }
+
+  let _hudAt = 0;
+  function _paintSeesHud() {
+    const now = performance.now();
+    if (now - _hudAt < 80) return;
+    _hudAt = now;
+    const el = document.getElementById("vessel-sees");
+    if (!el) return;
+    const g = vrmDriver && vrmDriver.face;
+    const on = g ? g.gazeOn : null;
+    const doing = _doingNow();
+    const lines = [];
+    if (doing) lines.push("DOING  " + doing);
+    const cands = (_sight && _sight.candidates) ? _sight.candidates.slice(0, 6) : [];
+    if (!cands.length) {
+      lines.push("SEE    nothing in view");
+    } else {
+      for (const c of cands) {
+        const yaw = Math.round((c.bearingYaw || 0) * 180 / Math.PI);
+        const where = Math.abs(yaw) <= 8 ? "ahead"
+          : (Math.abs(yaw) + "° " + (yaw > 0 ? "L" : "R"));
+        const dist = (typeof c.distance === "number")
+          ? c.distance.toFixed(1) + "m" : "?";
+        const mark = (c.id === on) ? "*" : " ";
+        const extra = (c.slip > 0.12 ? " move" : "")
+          + (c.social ? " face" : "");
+        lines.push("SEE" + mark + "  " + c.id + "  " + where + "  " + dist + extra);
+      }
+    }
+    el.textContent = lines.join("\n");
   }
 
   function reportInteract(kind) {
@@ -1489,12 +1629,12 @@ async function mountVessel(canvas, hud) {
   try {
     await loadModel(modelKind);
   } catch (e1) {
-    console.warn("primary model failed, trying the other one", e1);
+    console.warn("primary model failed, trying VRM on disk", e1);
     try {
-      await loadModel(modelKind === "anime" ? "realistic" : "anime");
+      await loadModel(modelKind === "vrm" ? "full" : "vrm");
     } catch (e2) {
-      if (hud) hud.textContent = "GLB load failed";
-      throw e2;
+      if (hud) hud.textContent = "model load failed";
+      throw e1;
     }
   }
 
@@ -1694,18 +1834,39 @@ async function mountVessel(canvas, hud) {
           { id: "stroll", desire: 0.5 + 0.2 * ins },
         ], inv ? 0.25 : 0.6);
         if (!pick) return null;
+        vrmDriver.setPose(pick.id === "stroll" ? "stroll" : null);
+        const seen = _pickSeenWalkTarget();
+        if (seen) {
+          goTo(seen.x, seen.z);
+          return pick.id === "stroll" ? "strolled toward" : "walked toward";
+        }
         const spanScale = pick.id === "stroll" ? 0.45 : 1;
         const reach = (0.6 + 2.4 * ins) * spanScale * (1 - pick.aff.cost * 0.45);
         let dx = Math.sin(loco.yaw), dz = Math.cos(loco.yaw);
         if (Math.abs(loco.pos.x + dx * reach) > HALF) dx = -dx;
         if (Math.abs(loco.pos.z + dz * reach) > HALF) dz = -dz;
-        vrmDriver.setPose(pick.id === "stroll" ? "stroll" : null);
         goTo(loco.pos.x + dx * reach, loco.pos.z + dz * reach);
         return pick.id === "stroll" ? "strolled" : "walked";
       }
       case "seek": {
-        // There is one other presence in the room and she knows where it is.
-        if (f) f.lookAtWorld(camera.position, inv ? 3.2 : 1.2);
+        const social = _sight
+          ? _sight.candidates.find((c) => c.social) : null;
+        if (social && f) {
+          f.setGazeChoice({
+            id: social.id,
+            yaw: social.bearingYaw,
+            pitch: social.bearingPitch,
+            hold: inv ? 3.2 : 1.2,
+            because: "I am looking for someone",
+          });
+        } else if (f) {
+          f.lookAtWorld(camera.position, inv ? 3.2 : 1.2);
+        }
+        const toward = social ? _pickSeenWalkTarget() : null;
+        if (toward) {
+          goTo(toward.x, toward.z);
+          return "approached";
+        }
         return "looked";
       }
       case "reach": {
@@ -1771,6 +1932,8 @@ async function mountVessel(canvas, hud) {
              * a measured fact about my body, and one I can do something about.
              * A reach that came up short is how a person finds out they have
              * to step closer. */
+            const nearer = _pickSeenWalkTarget();
+            if (nearer) goTo(nearer.x, nearer.z);
             showCaption(
               "she reaches — and it is " + r.shortfall.toFixed(2)
               + " m past her arm", 3000);
@@ -1879,6 +2042,17 @@ async function mountVessel(canvas, hud) {
    * small thing near and a large thing far are the same to an eye, and a
    * faked radius would fake precisely that. */
   let _sight = null, _salience = null;
+  /* Gaze already has a reason (salience). Feet and a greeting follow that
+   * reason, or she stares without acting — the Neuro gap. */
+  let _purposeHeld = { id: null, t: 0 };
+  let _purposeWalkAt = 0;
+  let _purposeWaveAt = 0;
+  let _stillFor = 0;
+  let _locoPrev = "idle";
+  let _arriveActAt = 0;
+  let _pendingTake = null;
+  let _speechFor = 0;
+  let _speechGestureAt = 0;
   const _opticalFrame = {};
   let _lookedAt = false, _mutualDot = 0;
   const _camFwd = new THREE.Vector3();
@@ -1951,6 +2125,45 @@ async function mountVessel(canvas, hud) {
   /** Whether this reach has already arrived. One reward per reach. */
   let _touched = false;
 
+  /**
+   * A place I can walk to because I can see it.
+   *
+   * Stop an arm's length short, same as approach. Null when the room is empty,
+   * the thing has no depth, I am already there, or I want to be left alone
+   * and it could look back.
+   */
+  function _pickSeenWalkTarget() {
+    if (!_sight || !_sight.candidates.length) return null;
+    if (_wasDown) return null;
+    let quiet = 0;
+    try {
+      for (const w of (wanting(_impulses) || [])) {
+        if (w.appetite === "quiet") { quiet = w.pressure || 0; break; }
+      }
+    } catch (_) { quiet = 0; }
+    const on = vrmDriver && vrmDriver.face ? vrmDriver.face.gazeOn : null;
+    let cand = on
+      ? _sight.candidates.find((c) => c.id === on && typeof c.distance === "number")
+      : null;
+    if (!cand) {
+      cand = _sight.candidates.find((c) => typeof c.distance === "number") || null;
+    }
+    if (!cand) return null;
+    if (cand.social) return null;
+    if (quiet > 0.55 && cand.social) return null;
+    const p = _worldOfSeen(cand.id) || _placeOf(cand);
+    if (!p) return null;
+    const dx = p.x - loco.pos.x, dz = p.z - loco.pos.z;
+    const d = Math.max(1e-3, Math.hypot(dx, dz));
+    if (d < 0.55) return null;
+    const stop = Math.max(0, d - 0.45);
+    return {
+      x: loco.pos.x + (dx / d) * stop,
+      z: loco.pos.z + (dz / d) * stop,
+      name: cand.id,
+    };
+  }
+
   function _placeOf(cand) {
     if (!cand || typeof cand.distance !== "number") return null;
     const f = vrmDriver && vrmDriver.face
@@ -1978,6 +2191,130 @@ async function mountVessel(canvas, hud) {
    *
    * Rate-limited hard. A body that re-decides which way to face every frame is
    * the thrash I measured in the eyes this morning, one joint down. */
+  function _worldOfSeen(id) {
+    if (!id || id === "viewer") return null;
+    if (id === "ball" && worldBall && worldBall.mesh) return worldBall.mesh.position;
+    if (String(id).indexOf("crystal") === 0) {
+      const i = +String(id).slice(7);
+      const mesh = (scene.userData.crystals || [])[i];
+      if (mesh) return mesh.position;
+    }
+    return null;
+  }
+
+  function _nearestThing() {
+    let best = null, bestD = 1e9;
+    const consider = (id, pos) => {
+      if (!pos) return;
+      const d = Math.hypot(pos.x - loco.pos.x, pos.z - loco.pos.z);
+      if (d < 0.55 || d >= bestD) return;
+      bestD = d;
+      best = { id, pos };
+    };
+    if (worldBall && worldBall.mesh) consider("ball", worldBall.mesh.position);
+    (scene.userData.crystals || []).forEach((m, i) => consider("crystal" + i, m.position));
+    return best;
+  }
+
+  function _walkTowardSeen(cand) {
+    const id = cand && cand.id;
+    if (!id || (cand && cand.social)) return false;
+    let p = _worldOfSeen(id);
+    if (!p && cand) p = _placeOf(cand);
+    if (!p) return false;
+    const dx = p.x - loco.pos.x, dz = p.z - loco.pos.z;
+    const d = Math.max(1e-3, Math.hypot(dx, dz));
+    if (d < 0.55) return false;
+    const stop = Math.max(0, d - 0.45);
+    if (vrmDriver && vrmDriver.forcePose === "speak") vrmDriver.setPose(null);
+    loco.lastPlace = id;
+    goTo(loco.pos.x + (dx / d) * stop, loco.pos.z + (dz / d) * stop);
+    try { showCaption("she walks to " + id, 2400); } catch (_) {}
+    return true;
+  }
+
+  function _actOnWhatIAmLookingAt(dt) {
+    /* Eyes already chose. Purpose is doing something with that choice.
+     * Staring without walking or greeting is a targeting system, not a person. */
+    if (!vrmDriver || (actionQueue && actionQueue.current) || _intended) return;
+    if (vrmDriver.grounded) return;
+    if (loco.walkBlend > 0.2 || loco.hasTarget) {
+      _stillFor = 0;
+      return;
+    }
+    _stillFor += dt;
+    const f = vrmDriver.face;
+    const on = f && f.gazeOn;
+    if (!on) {
+      _purposeHeld = { id: null, t: 0 };
+    } else {
+      if (_purposeHeld.id !== on) _purposeHeld = { id: on, t: 0 };
+      _purposeHeld.t += dt;
+    }
+    const cands = (_sight && _sight.candidates) || [];
+    const onCand = on ? cands.find((x) => x.id === on) : null;
+    const now = performance.now();
+    if ((now - _purposeWalkAt) < 6000) return;
+    const lookedAtThing = on && on !== "viewer" && _purposeHeld.t > 0.45;
+    const lookedAtYouThen = on === "viewer" && _purposeHeld.t > 1.8;
+    let walked = false;
+    if (lookedAtThing) walked = _walkTowardSeen({ id: on, social: false });
+    else if (lookedAtYouThen) {
+      const near = _nearestThing();
+      walked = !!(near && _walkTowardSeen({ id: near.id, social: false }));
+    }
+    if (!walked && _stillFor > 2.4) {
+      const near = _nearestThing();
+      walked = !!(near && _walkTowardSeen({ id: near.id, social: false }));
+    }
+    if (walked) {
+      _purposeWalkAt = now;
+      _stillFor = 0;
+    }
+    if (onCand && onCand.social && _purposeHeld.t > 1.4
+        && (now - _purposeWaveAt) > 28000 && !(f && f.speaking > 0.08) && !walked) {
+      actionQueue.enqueue([{ op: "pose", id: "wave", hold: 2.4 }]);
+      _purposeWaveAt = now;
+    }
+  }
+
+  function _isThing(id) {
+    return id === "ball" || (typeof id === "string" && id.indexOf("crystal") === 0);
+  }
+
+  function _actOnArrival(dt) {
+    if (_pendingTake) {
+      _pendingTake.t -= dt;
+      if (_pendingTake.t <= 0) {
+        const id = _pendingTake.id;
+        _pendingTake = null;
+        if (_doIntent("take", id, 4.5)) {
+          try { showCaption("she reaches for " + id, 2800); } catch (_) {}
+        }
+      }
+    }
+    const st = loco.state;
+    const arrived = (st === "idle" && (_locoPrev === "stop" || _locoPrev === "walk"));
+    _locoPrev = st;
+    if (!arrived || _intended) return;
+    const id = loco.lastPlace;
+    if (!_isThing(id)) return;
+    if (performance.now() - _arriveActAt < 500) return;
+    _arriveActAt = performance.now();
+    loco.wanderIn = 16;
+    if (_seenById(id)) {
+      _doIntent("take", id, 4.5);
+      try { showCaption("she reaches for " + id, 2800); } catch (_) {}
+    } else {
+      const pos = _worldOfSeen(id);
+      if (pos && vrmDriver && vrmDriver.face && vrmDriver.face.lookAtWorld) {
+        vrmDriver.face.lookAtWorld(pos, 2.0);
+      }
+      _pendingTake = { id, t: 0.5 };
+      try { showCaption("she is at " + id, 1800); } catch (_) {}
+    }
+  }
+
   let _turnCool = 0, _turnFor = null;
   function _maybeTurnToSee(dt, bearing, id) {
     _turnCool -= dt;
@@ -2094,16 +2431,48 @@ async function mountVessel(canvas, hud) {
   }
 
   /** Say how it went, once, where my mind will read it. */
+  function _stepCloserThenTake(id) {
+    const p = _worldOfSeen(id);
+    if (!p) {
+      _pendingTake = { id, t: 0.35 };
+      return;
+    }
+    const dx = p.x - loco.pos.x, dz = p.z - loco.pos.z;
+    const d = Math.max(1e-3, Math.hypot(dx, dz));
+    if (d < 0.32) {
+      _pendingTake = { id, t: 0.2 };
+      return;
+    }
+    const stop = Math.max(0.22, d - 0.28);
+    loco.lastPlace = id;
+    loco.wanderIn = 14;
+    goTo(loco.pos.x + (dx / d) * stop, loco.pos.z + (dz / d) * stop);
+    try { showCaption("she steps closer to " + id, 2200); } catch (_) {}
+  }
+
   function _intentDone(outcome, detail) {
     if (!_intended) return;
+    const verb = _intended.verb;
+    const id = _intended.id;
     _lastIntent = {
-      verb: _intended.verb, id: _intended.id, outcome,
+      verb, id, outcome,
       at: Date.now() / 1000,
       ...(detail || {}),
     };
     _intended = null;
     vrmDriver.clearReach && vrmDriver.clearReach();
     if (vrmDriver.clearBend) vrmDriver.clearBend();
+    if (verb === "take" && outcome === "reached") {
+      loco.wanderIn = 12;
+      const pos = _worldOfSeen(id);
+      if (pos && vrmDriver.face && vrmDriver.face.lookAtWorld) {
+        vrmDriver.face.lookAtWorld(pos, 2.4);
+      }
+      try { showCaption("she has " + id, 2800); } catch (_) {}
+    }
+    if (verb === "take" && (outcome === "short" || outcome === "never-saw-it")) {
+      _stepCloserThenTake(id);
+    }
   }
 
   /**
@@ -2591,7 +2960,15 @@ async function mountVessel(canvas, hud) {
       if (vrmDriver && !vrmDriver.forcePose && !actionQueue.current && loco.walkBlend < 0.25) {
         vrmDriver.setPose("speak");
       }
+      _speechFor += dt;
+      if (_speechFor > 1.05 && !_intended && !actionQueue.current
+          && loco.walkBlend < 0.2
+          && (performance.now() - _speechGestureAt) > 7000) {
+        actionQueue.enqueue([{ op: "pose", id: "offer", hold: 1.3 }]);
+        _speechGestureAt = performance.now();
+      }
     } else if (fSpeak && fSpeak.speaking < 0.05) {
+      _speechFor = 0;
       if (moodState.cog === "speaking") {
         moodState.cog = "idle";
         const pack = {
@@ -2607,6 +2984,7 @@ async function mountVessel(canvas, hud) {
       }
     }
 
+    try { _actOnWhatIAmLookingAt(dt); } catch (_) {}
     // --- 1. locomotion state machine ---------------------------------
     // Owns navigation, pivots, accel/decel, gait phase and the idle fidget.
     // A grounded or forced pose (sit / lay / wave …) parks her: the pose
@@ -2618,15 +2996,20 @@ async function mountVessel(canvas, hud) {
      * walk pose, and the walk pose then wandered her 7 m. The step op
      * authorises exactly its own small target and nothing after it. */
     const queueMoves = actionQueue.current && actionQueue.current.op === "step";
-    if (vrmDriver && (vrmDriver.grounded || vrmDriver.stationary || queueHolds)
-        && !queueMoves) {
+    /* Sit/sleep parks her. Speak/wave must NOT wipe a walk she already chose
+     * — that is why looking at a crystal never became a step: speak pose
+     * set stationary, then every frame retargeted her to her own feet. */
+    if (vrmDriver && vrmDriver.grounded && !queueMoves) {
+      loco.goTo(loco.pos.x, loco.pos.z);
+    } else if (vrmDriver && (vrmDriver.stationary || queueHolds)
+        && !queueMoves && !loco.hasTarget) {
       loco.goTo(loco.pos.x, loco.pos.z);
     } else if (vrmDriver && vrmDriver.wantsToMove && !loco.hasTarget && !queueHolds) {
       // Choosing "walk" or "stroll" is a request to actually go somewhere.
       // Without this she stood in the walk POSE with no destination — the
       // locomotion machine had nothing queued, so walk blend stayed at zero
       // and the body never left the pose library.
-      loco.wander();
+      loco.wander(0.75, _pickSeenWalkTarget());
     }
     // Stroll takes shorter steps rather than moving in slow motion — cadence
     // is speed ÷ stride, so both have to scale together.
@@ -2656,7 +3039,9 @@ async function mountVessel(canvas, hud) {
       curiosity: moodState.curiosity,
       cognitive: moodState.cog,
       strideLength: strideM,
+      pickWander: _pickSeenWalkTarget,
     });
+    try { _actOnArrival(dt); } catch (_) {}
     const F = loco.frame();
 
     /* SEE, THEN CHOOSE, THEN MOVE -- and in that order, before the driver
@@ -2678,6 +3063,8 @@ async function mountVessel(canvas, hud) {
         }
         _updateMutualGaze();
         _sight.look(dt);
+        reportSees();
+        _paintSeesHud();
         // How much she wants to be left alone -- the one appetite that could
         // never be acted on. Looking away is what a body does with it.
         let _quiet = 0;

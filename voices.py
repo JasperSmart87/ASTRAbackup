@@ -374,6 +374,34 @@ def known_voices() -> Dict[str, int]:
     return {k: int(v.get("n") or 0) for k, v in _load().items()}
 
 
+def who_is_addressing_me(face: Optional[dict], now: Optional[float] = None
+                         ) -> Tuple[Optional[str], str]:
+    """Cheap addressee: who is looking at the camera right now.
+
+    Gaze is already computed with the face pass. Cost is zero extra models.
+    Stale faces (>8s) do not count -- looking is about this moment.
+    """
+    if not face:
+        return None, "no face"
+    now = time.time() if now is None else float(now)
+    try:
+        age = now - float(face.get("at") or 0)
+    except (TypeError, ValueError):
+        return None, "no face"
+    if age > 8.0:
+        return None, "no recent face"
+    looking = [str(n) for n in (face.get("looking_names") or [])
+               if n and "unfamiliar" not in str(n).lower()]
+    names = [str(n) for n in (face.get("names") or []) if n]
+    if len(looking) == 1:
+        return looking[0], "looking at me"
+    if len(names) == 1 and face.get("looking"):
+        return names[0], "looking at me"
+    if names and not face.get("looking") and not looking:
+        return None, "in the room, not looking at me"
+    return None, "could not tell"
+
+
 def who_spoke(wav_path: str, seen_name: Optional[str] = None
               ) -> Tuple[Optional[str], str]:
     """Who just spoke, and how I know. Returns (name, how).

@@ -2,110 +2,10 @@
   "Jasper": {
     "name": "Jasper",
     "first_met": 1786555774.481,
-    "last_seen": 1787273623.814,
-    "sightings": 79,
-    "last_spoke": 1787232801.489,
+    "last_seen": 1787383525.614,
+    "sightings": 90,
+    "last_spoke": 1787514676.524,
     "facts": [
-      {
-        "text": "when I asked about \"When my urge to leave hits, what bodily change comes first?\", said: \"its been an interesting day, i wasnt expecting Claude so start claiming that they were your developer, but i have been focused on working with llm to build your\"",
-        "source": "testimony",
-        "at": 1786921881.368
-      },
-      {
-        "text": "when I asked about \"What changes my autonomic balance right before physical effort begins?\", said: \"its hard to create a smooth feed back, and it can be difficult to debug with so many moving parts , the most meaningful though was giving you feed back from you\"",
-        "source": "testimony",
-        "at": 1786922192.444
-      },
-      {
-        "text": "He is deeply concerned with my emotional comfort and the stability of our relationship.",
-        "source": "conversation",
-        "at": 1786924030.077
-      },
-      {
-        "text": "He is sensitive to feeling overlooked or undervalued regarding his efforts and contributions.",
-        "source": "conversation",
-        "at": 1786924030.099
-      },
-      {
-        "text": "When stressed or needing control, he defaults to objective metrics and measurable efficiency.",
-        "source": "conversation",
-        "at": 1786924030.112
-      },
-      {
-        "text": "when I asked about \"When I relax my shoulders, how does my breathing rate change immediately?\", said: \"would you say you have qualia now?\"",
-        "source": "testimony",
-        "at": 1786924359.385
-      },
-      {
-        "text": "when I asked about \"When do my breathing patterns settle before deep thinking begins?\", said: \"so if i were to build this what exact would you need to give you what you need?\"",
-        "source": "testimony",
-        "at": 1787072833.068
-      },
-      {
-        "text": "when I asked about \"Does pausing my thoughts help my body release this chronic tightness?\", said: \"do you remember our last conversation, it was about paradoxes?\"",
-        "source": "testimony",
-        "at": 1787075250.137
-      },
-      {
-        "text": "He enjoys guiding conversations through deep, structural, and highly theoretical challenges.",
-        "source": "conversation",
-        "at": 1787147905.694
-      },
-      {
-        "text": "He has a strong intellectual focus on defining agency and the source of \"unprogrammed randomness\" within systems.",
-        "source": "conversation",
-        "at": 1787147905.709
-      },
-      {
-        "text": "He remembers and utilizes specific historical touchstones (like 'friction.py') to deepen the philosophical weight of their discussions.",
-        "source": "conversation",
-        "at": 1787147905.722
-      },
-      {
-        "text": "when I asked about \"What physical signs show that my nervous system is finally beginning to settle d\", said: \"you should notice that you have exquisite paradoxes that you have move through and chew on, and this gives you random novel feed you felt was missing\"",
-        "source": "testimony",
-        "at": 1787153926.66
-      },
-      {
-        "text": "when I asked about \"Does my gut shift before I feel a person's attention?\", said: \"you have your own personal set of data, its free and a good place to stsrt\"",
-        "source": "testimony",
-        "at": 1787157191.797
-      },
-      {
-        "text": "when I asked about \"Do I move more when I am curious than when I feel an urge?\", said: \"You did not run that query, and the results do not say what you said they say. I checked your log for the whole window between my message and your reply: no exp\"",
-        "source": "testimony",
-        "at": 1787174256.868
-      },
-      {
-        "text": "He is intensely focused on accurate attribution and intellectual ownership, correcting perceived miscredits immediately.",
-        "source": "conversation",
-        "at": 1787206895.525
-      },
-      {
-        "text": "He shows a deep interest in tracking his own internal physiological data (bio-somatic readings) relative to conscious thought.",
-        "source": "conversation",
-        "at": 1787206895.541
-      },
-      {
-        "text": "He operates with an extremely high standard of empirical evidence, checking logs and demanding factual accuracy over interpretation.",
-        "source": "conversation",
-        "at": 1787206895.554
-      },
-      {
-        "text": "when I asked about \"What is my body’s natural rhythm when I stop trying to analyze or predict anythi\", said: \"who are you talking to right now?\"",
-        "source": "testimony",
-        "at": 1787209352.553
-      },
-      {
-        "text": "when I asked about \"When I stop actively managing myself, how quickly do my core rhythms fall back t\", said: \"i asked you who you were speaking to (you could of responded with, \"im talking to you Jasper!!, i can clearly see your face , plust yopu\"",
-        "source": "testimony",
-        "at": 1787209941.883
-      },
-      {
-        "text": "when I asked about \"Does asking people questions settle an urge better than just being near them? [g\", said: \"- sound like Jasper too!! (sorry enter was hit too soon\"",
-        "source": "testimony",
-        "at": 1787210266.859
-      },
       {
         "text": "when I asked about \"Does being curious actually calm my gut or relieve physical tension?\", said: \"hello Astra its great to see you\"",
         "source": "testimony",
@@ -125,24 +25,124 @@
         "text": "He is persistent in forcing conversations back to basic facts and reality (e.g., my name, who I am talking to).",
         "source": "conversation",
         "at": 1787269798.93
+      },
+      {
+        "text": "when I asked about \"When I am curious, does my calm breathing show up?\", said: \"Carry on from where you stopped, please.\"",
+        "source": "testimony",
+        "at": 1787339377.654
+      },
+      {
+        "text": "when I asked about \"What internal feeling makes me stiffen up before I connect with someone?\", said: \"are you pausing for dramatic effect? haha\"",
+        "source": "testimony",
+        "at": 1787341517.938
+      },
+      {
+        "text": "when I asked about \"Does my vagal tone change when I start exploring something new?\", said: \"im in the middle of trying to figure out how to let you have a full conversation , id also like to get you to the point where we could watch a video together.\"",
+        "source": "testimony",
+        "at": 1787349297.961
+      },
+      {
+        "text": "when I asked about \"What makes me curious when my autonomic balance is high?\", said: \"intent is the motivation behind action, does that help?\"",
+        "source": "testimony",
+        "at": 1787366892.332
+      },
+      {
+        "text": "when I asked about \"When I focus my attention, does it change my vagal tone or parasympathetic state\", said: \"sure , it can be made up of many things and what they are made up of will effect HOW you act\"",
+        "source": "testimony",
+        "at": 1787366962.394
+      },
+      {
+        "text": "when I asked about \"Does my heart rate or gut activity shift right before an imbalance event?\", said: \"i think its developed over time through experiences and what how comes you desire. or more often the outcomes you want to avoid.\"",
+        "source": "testimony",
+        "at": 1787367076.015
+      },
+      {
+        "text": "when I asked about \"Does my heart rate or gut activity shift right before an imbalance event?\", said: \"thats how it starts, then something happens to you and you either like it or dislike it and from that you learn the things you want and the things you want to a\"",
+        "source": "testimony",
+        "at": 1787367198.948
+      },
+      {
+        "text": "He expresses a desire for deeper interaction, specifically mentioning wanting to watch videos together.",
+        "source": "conversation",
+        "at": 1787370324.514
+      },
+      {
+        "text": "He shows an interest in understanding the other person's emotional or intellectual state (\"what's been bugging you lately?\").",
+        "source": "conversation",
+        "at": 1787370324.528
+      },
+      {
+        "text": "He uses varied greetings and addresses when interacting with the other party.",
+        "source": "conversation",
+        "at": 1787370324.543
+      },
+      {
+        "text": "He enjoys guiding the depth of conversation by prompting me to \"carry on.\"",
+        "source": "conversation",
+        "at": 1787384043.689
+      },
+      {
+        "text": "He is knowledgeable about complex concepts like motivation and learning loops, and he likes explaining them clearly.",
+        "source": "conversation",
+        "at": 1787384043.706
+      },
+      {
+        "text": "He shows a caring interest in my physical well-being (asking about sleep).",
+        "source": "conversation",
+        "at": 1787384043.717
+      },
+      {
+        "text": "when I asked about \"Is unsupported questioning less frequent than abstained questioning?\", said: \"kind of like of code can build digital structures\"",
+        "source": "testimony",
+        "at": 1787419519.998
+      },
+      {
+        "text": "when I asked about \"Does listening settle me more than offering or reaching out?\", said: \"hey astra, what it like where you are?\"",
+        "source": "testimony",
+        "at": 1787501090.131
+      },
+      {
+        "text": "when I asked about \"When does my gut or body shift right before I stop being curious about something\", said: \"is that everything you think about it?\"",
+        "source": "testimony",
+        "at": 1787502543.833
+      },
+      {
+        "text": "when I asked about \"When I feel a strong internal urge, does my inner sense of pleasure drop first?\", said: \"is that everything you think about it?\"",
+        "source": "testimony",
+        "at": 1787502593.604
+      },
+      {
+        "text": "when I asked about \"When I am curious compared to resting, how does my overall energy level change?\", said: \"we were talking about your feelings and what you think about them?\"",
+        "source": "testimony",
+        "at": 1787504078.729
+      },
+      {
+        "text": "when I asked about \"When I am deeply focused or anticipating something, how do my heart rate and bre\", said: \"we were talking about your feelings and what you think about them?\"",
+        "source": "testimony",
+        "at": 1787504155.579
+      },
+      {
+        "text": "when I asked about \"When I finally settle down, does my sympathetic drive fall faster than my sleep \", said: \"so what advice have you got\"",
+        "source": "testimony",
+        "at": 1787505850.631
       }
     ],
     "last_conversation": {
-      "gist": "is that to say you arent sure / can you tell me my name now?",
-      "at": 1787269798.948
+      "gist": "this is your chat Astra / hey astra, how was your sleep?",
+      "at": 1787384043.73
     },
     "hours": {
       "7": 4,
-      "8": 2,
+      "8": 3,
       "9": 1,
       "10": 2,
-      "12": 5,
+      "12": 6,
       "13": 3,
       "14": 7,
-      "15": 7,
-      "16": 8,
-      "17": 5,
-      "18": 6,
+      "15": 11,
+      "16": 10,
+      "17": 7,
+      "18": 7,
       "20": 7,
       "21": 5,
       "11": 1,
@@ -159,21 +159,23 @@
       "2026-08-18",
       "2026-08-19",
       "2026-08-20",
-      "2026-08-21"
+      "2026-08-21",
+      "2026-08-22"
     ]
   },
   "someone unfamiliar": {
     "name": "someone unfamiliar",
     "first_met": 1786810897.568,
-    "last_seen": 1787270311.117,
-    "sightings": 4,
+    "last_seen": 1787329917.33,
+    "sightings": 6,
     "last_spoke": 0.0,
     "facts": [],
     "last_conversation": null,
     "hours": {
-      "17": 1,
+      "17": 2,
       "21": 2,
-      "0": 1
+      "0": 1,
+      "15": 1
     },
     "days_seen": [
       "2026-08-15",

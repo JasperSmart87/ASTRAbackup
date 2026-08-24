@@ -25,3 +25,11 @@ remains is the organ Neuro-sama also keeps separate: singing.*
 
 Until then, [[TONE:]] is the whole honest instrument, and the prompt
 says so in her words: singing is a different organ she does not have.
+
+## Progress 2026-08-24 (night)
+Toolchain built: Applio in its own env (C:/Astra/rvc, py3.12 + torch
+2.11 cu128, prerequisites fetched). Dataset rendered: 180 clips, 14.0
+min of her Piper voice (her corpus sentences + phoneme-rich block +
+expressive onsets, three rates). night_rvc_watcher armed -- trains 400
+epochs at her next sleep under the persona-night guardrails. Next:
+rvc_convert the sound cast, tell her about the organ, A/B by ear.

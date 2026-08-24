@@ -28,7 +28,9 @@ VENV_PY = r"C:\Astra\ASTRA_virgin_start_FINAL\astra_virgin\.venv\Scripts\python.
 LMS = os.path.expanduser(r"~\.lmstudio\bin\lms.exe")
 LOG = os.path.join(ROOT, "logs", "night_train.log")
 RESULT = os.path.join(ROOT, "NIGHT_TRAIN_RESULT.md")
-COOL_START_C = int(os.environ.get("ASTRA_NIGHT_TRAIN_COOL_C", "55"))
+# Razer Blade 14 2023: idle floor is 63-65C (known platform trait; her
+# measured floor is 60.8C). A bar below the floor never opens.
+COOL_START_C = int(os.environ.get("ASTRA_NIGHT_TRAIN_COOL_C", "68"))
 ABORT_C = int(os.environ.get("ASTRA_NIGHT_TRAIN_ABORT_C", "90"))
 BASE = os.path.join("models", "llama-3-8b-instruct-hf")
 

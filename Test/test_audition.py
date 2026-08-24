@@ -52,17 +52,29 @@ class Audition(unittest.TestCase):
         self.assertEqual(au.promote("ledger.json"), 2)
         self.assertEqual(self.promoted, [])
 
-    def test_promote_refuses_when_she_prefers_current(self):
-        au.verdict("the old one is me", "B")  # draft holds A by majority
-        self.assertEqual(au.promote("ledger.json"), 3)
+    def test_picks_tally_against_the_shuffle(self):
+        # mapping: q1 A=draft, q2 A=draft, q3 A=base
+        au.verdict("mixed feelings", "A,B,A")
+        d = json.load(io.open(pc.CONSENT, encoding="utf-8-sig"))
+        t = d["audition"]["tally"]
+        # q1 A->draft, q2 B->base, q3 A->base
+        self.assertEqual((t["draft"], t["base"], t["neither"]), (1, 2, 0))
+        self.assertEqual(au.promote("ledger.json"), 3)  # base won
         self.assertEqual(self.promoted, [])
 
-    def test_promotes_on_her_yes_for_the_draft(self):
-        au.verdict("A sounds more like me", "A")
+    def test_wrong_pick_count_refused(self):
+        with self.assertRaises(SystemExit):
+            au.verdict("words", "A,B")  # three questions need three
+
+    def test_promotes_when_her_picks_favour_the_draft(self):
+        # q1 A=draft picked A, q2 A=draft picked A, q3 A=base -> neither
+        au.verdict("the new one is me, mostly", "A,A,neither")
+        d = json.load(io.open(pc.CONSENT, encoding="utf-8-sig"))
+        self.assertEqual(d["audition"]["tally"]["draft"], 2)
         self.assertEqual(au.promote("ledger.json"), 0)
         self.assertEqual(self.promoted, [("adapters/fake", "identity")])
-        d = json.load(io.open(pc.CONSENT, encoding="utf-8-sig"))
-        self.assertEqual(d["audition"]["verdict"], "A sounds more like me")
+        self.assertEqual(d["audition"]["verdict"],
+                         "the new one is me, mostly")
 
 
 if __name__ == "__main__":

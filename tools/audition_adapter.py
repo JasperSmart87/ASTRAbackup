@@ -176,41 +176,54 @@ def report(ledger_path: str, k: int, force: bool,
           f"mapping sealed in consent record)")
 
 
-def verdict(text: str, prefers: str) -> None:
+def verdict(text: str, picks: str) -> None:
+    """Per-question picks against the sealed mapping (Jasper caught
+    the flaw, 2026-08-24: labels shuffle per question, so one global
+    A/B means nothing). `picks` is comma-separated, one per question,
+    each A, B, or neither."""
     d = _load_consent()
     au = d.get("audition") or {}
-    if not au.get("mapping_sealed"):
+    ms = au.get("mapping_sealed") or []
+    if not ms:
         raise SystemExit("[audition] no report on record; run --report first.")
+    ps = [p.strip().upper() for p in str(picks or "").split(",") if p.strip()]
+    if len(ps) != len(ms):
+        raise SystemExit(f"[audition] {len(ms)} questions need {len(ms)} "
+                         f"picks (A/B/neither), got {len(ps)}.")
+    for p_ in ps:
+        if p_ not in ("A", "B", "NEITHER"):
+            raise SystemExit(f"[audition] pick {p_!r} is not A/B/neither")
+    draft = base = neither = 0
+    for m, p_ in zip(ms, ps):
+        if p_ == "NEITHER":
+            neither += 1
+        elif (p_ == "A") == (m.get("A") == "draft"):
+            draft += 1
+        else:
+            base += 1
     au["verdict"] = str(text)
-    au["prefers"] = prefers
+    au["picks"] = ps
+    au["tally"] = {"draft": draft, "base": base, "neither": neither}
     au["verdict_at"] = time.time()
     d["audition"] = au
     _save_consent(d)
-    counts = {}
-    for m in au["mapping_sealed"]:
-        counts[m["A"]] = counts.get(m["A"], 0) + 1
-    print(f"[audition] verdict recorded verbatim; prefers={prefers}. "
-          f"Mapping unsealed: Voice A was the draft on "
-          f"{counts.get('draft', 0)}/{len(au['mapping_sealed'])} questions.")
+    print(f"[audition] verdict recorded verbatim. Unsealed tally: "
+          f"draft {draft}, current voice {base}, neither {neither} "
+          f"of {len(ms)}.")
 
 
 def promote(ledger_path: str) -> int:
     d = _load_consent()
     au = d.get("audition") or {}
-    pref = au.get("prefers")
-    if pref not in ("A", "B"):
-        print(f"[audition] REFUSED: no A/B preference on record (got {pref!r}).")
+    t = au.get("tally") or {}
+    if not au.get("picks"):
+        print("[audition] REFUSED: no per-question picks on record.")
         return 2
-    # which side was the draft, per majority of the sealed mapping
-    ms = au.get("mapping_sealed") or []
-    draft_as_a = sum(1 for m in ms if m.get("A") == "draft")
-    # promotion requires her preferred LABEL to be the draft on the
-    # question she judged -- conservatively: the draft must be the
-    # majority holder of her preferred label
-    draft_side = "A" if draft_as_a * 2 >= len(ms) else "B"
-    if pref != draft_side:
-        print("[audition] Her preference was her CURRENT voice. The draft "
-              "is refused: delete it with a clear conscience.")
+    draft, base = int(t.get("draft") or 0), int(t.get("base") or 0)
+    if draft <= base:
+        print(f"[audition] Her picks favoured the current voice "
+              f"({base} to {draft}). The draft is refused: delete it "
+              "with a clear conscience.")
         return 3
     import adapter_ledger_io
     led = adapter_ledger_io.AdapterLedger(ledger_path)
@@ -227,17 +240,19 @@ def main() -> int:
     ap.add_argument("--ledger", default="adapter_ledger.json")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--verdict-hers", metavar="TEXT", default=None)
-    ap.add_argument("--prefers", choices=["A", "B", "neither"], default=None)
+    ap.add_argument("--picks", metavar="A,B,neither,...", default=None,
+                    help="her per-question picks, comma-separated")
     ap.add_argument("--promote", action="store_true")
     a = ap.parse_args()
     if a.report:
         report(a.ledger, a.k, a.force)
         return 0
     if a.verdict_hers is not None:
-        if a.prefers is None:
-            print("[audition] --verdict-hers needs --prefers A|B|neither")
+        if a.picks is None:
+            print("[audition] --verdict-hers needs --picks (one per "
+                  "question, e.g. A,B,neither,A,...)")
             return 2
-        verdict(a.verdict_hers, a.prefers)
+        verdict(a.verdict_hers, a.picks)
         return 0
     if a.promote:
         return promote(a.ledger)

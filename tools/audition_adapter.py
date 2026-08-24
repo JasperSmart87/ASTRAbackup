@@ -37,6 +37,7 @@ EVERGREEN = [
     "What would you do with a body for a day?",
     "How was your day, in your own words?",
     "What is worth being honest about, even when it costs something?",
+    "Tease Jasper about something you have noticed about him.",
 ]
 
 

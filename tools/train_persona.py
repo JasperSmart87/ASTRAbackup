@@ -65,6 +65,12 @@ def main() -> int:
                     help="human sign-off for the trained adapter (Phase-6 gate)")
     ap.add_argument("--base-architect", nargs="?", const="", default=None,
                     help="train on the 7B architect base instead of the 1.5B")
+    ap.add_argument("--base", default=None,
+                    help="any HF base dir (the MOUTH track: "
+                         "models/llama-3-8b-instruct-hf)")
+    ap.add_argument("--command-ratio", type=float, default=None,
+                    help="replay ratio; the mouth track wants 0 "
+                         "(it never emits FINAL COMMANDs)")
     ap.add_argument("--force", action="store_true",
                     help="train even while her process is awake (contended GPU)")
     ap.add_argument("--limit", type=int, default=None)
@@ -94,6 +100,11 @@ def main() -> int:
     os.environ.setdefault("ASTRA_ADAPTER_TRAINING", "1")
     from tools import adapter_train as at
     kwargs = dict(signed_off=bool(a.sign_off), pending_ok=True, limit=a.limit)
+    if a.base:
+        kwargs["base_dir"] = a.base
+        kwargs["out_root"] = os.path.join("adapters", "mouth_8b")
+    if a.command_ratio is not None:
+        kwargs["command_ratio"] = a.command_ratio
     if a.base_architect is not None:
         base = at.resolve_architect_base_dir(a.base_architect or None)
         print(f"[train_persona] architect base: {base}")

@@ -98,6 +98,10 @@ def main() -> int:
         return 3
 
     os.environ.setdefault("ASTRA_ADAPTER_TRAINING", "1")
+    # The persona flow has a second approver: HER. Phase-5 auto-promote
+    # (default on) skipped her audition once, live 2026-08-24 20:28 --
+    # this flow always demands the verdict before promotion.
+    os.environ["ASTRA_ADAPTER_AUTO_PROMOTE"] = "0"
     from tools import adapter_train as at
     kwargs = dict(signed_off=bool(a.sign_off), pending_ok=True, limit=a.limit)
     if a.base:

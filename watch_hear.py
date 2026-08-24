@@ -6,6 +6,7 @@ Loopback Hz is converted to Whisper Hz before STT.
 from __future__ import annotations
 
 import os
+import queue
 import threading
 import time
 from typing import Any, Optional
@@ -40,10 +41,20 @@ RATE = WHISPER_HZ
 CHUNK = 1024
 SILENCE = 0.0035
 MIN_S = 0.55
-MAX_S = 4.0
+MAX_S = float(os.environ.get("ASTRA_WATCH_HEAR_MAX_S", "4.0"))
+# She went deaf while transcribing: _flush ran inside the capture loop,
+# so every second of STT was a second of loopback thrown away unread
+# (live 2026-08-23, roughly alternate sentences missing). Capture now
+# only captures; a worker thread transcribes from a bounded queue, and
+# falling behind is LOGGED in seconds, never silent.
+HEAR_QUEUE_N = int(os.environ.get("ASTRA_WATCH_HEAR_QUEUE", "8"))
+OVERLAP_S = float(os.environ.get("ASTRA_WATCH_HEAR_OVERLAP_S", "0.35"))
 
 _stop = threading.Event()
 _thread: Optional[threading.Thread] = None
+_worker: Optional[threading.Thread] = None
+_q: Optional["queue.Queue"] = None
+_dropped_s = [0.0]
 _warned = False
 _tiny = None
 _heard_hook = None
@@ -98,24 +109,80 @@ def set_heard_hook(fn) -> None:
 
 
 def start(ears=None) -> None:
-    global _thread
+    global _thread, _worker, _q
     stop()
     if not HAS_PA or not HAS_NP:
         log.info("[WATCH HEAR] no pyaudio/numpy — cannot hear the video")
         return
     _stop.clear()
+    _q = queue.Queue(maxsize=max(2, HEAR_QUEUE_N))
+    _dropped_s[0] = 0.0
+    _worker = threading.Thread(target=_stt_worker, args=(ears,), daemon=True)
+    _worker.start()
     _thread = threading.Thread(target=_loop, args=(ears,), daemon=True)
     _thread.start()
 
 
 def stop() -> None:
-    global _thread, _heard_hook
+    global _thread, _heard_hook, _worker, _q
     _heard_hook = None
     _stop.set()
     t = _thread
     _thread = None
     if t is not None:
         t.join(timeout=1.5)
+    w = _worker
+    _worker = None
+    q = _q
+    if q is not None:
+        try:
+            q.put_nowait(None)
+        except queue.Full:
+            pass
+    if w is not None:
+        w.join(timeout=2.0)
+    _q = None
+
+
+def _enqueue(parts, rate: int) -> None:
+    """Hand a finished segment to the STT worker. Never blocks capture."""
+    q = _q
+    if q is None or not parts:
+        return
+    item = (list(parts), rate)
+    while True:
+        try:
+            q.put_nowait(item)
+            return
+        except queue.Full:
+            try:
+                old = q.get_nowait()
+            except queue.Empty:
+                continue
+            if old is not None:
+                lost = sum(int(p.size) for p in old[0]) / float(old[1] or 1)
+                _dropped_s[0] += lost
+                log.warning("[WATCH HEAR] behind: dropped "
+                            + str(round(lost, 1)) + "s (total "
+                            + str(round(_dropped_s[0], 1)) + "s)")
+
+
+def _stt_worker(ears) -> None:
+    """One consumer: transcription happens here, never in the capture loop."""
+    while not _stop.is_set():
+        q = _q
+        if q is None:
+            return
+        try:
+            item = q.get(timeout=0.5)
+        except queue.Empty:
+            continue
+        if item is None:
+            return
+        try:
+            _flush(item[0], item[1], ears)
+        except Exception as e:  # noqa: BLE001
+            log.warning("[WATCH HEAR] stt worker: " + str(e)[:120])
 
 
 def _loop(ears) -> None:
@@ -219,14 +286,16 @@ def _loop(ears) -> None:
                 quiet_n += 1
                 buf.append(pcm)
                 if quiet_n >= need_quiet:
-                    _flush(buf, rate, ears)
+                    _enqueue(buf, rate)
                     buf = []
                     voiced = False
                     quiet_n = 0
             if len(buf) >= max_n:
-                _flush(buf, rate, ears)
-                buf = []
-                voiced = False
+                _enqueue(buf, rate)
+                # mid-speech hard cut: carry a little tail so the word
+                # under the knife survives into the next segment
+                keep = int(rate / CHUNK * OVERLAP_S)
+                buf = buf[-keep:] if keep > 0 else []
                 quiet_n = 0
     except Exception as e:
         log.debug("[WATCH HEAR] loop: " + str(e))

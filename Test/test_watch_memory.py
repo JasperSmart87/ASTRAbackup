@@ -166,3 +166,55 @@ class WatchRecall(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WatchShape(unittest.TestCase):
+    """A sitting keeps its beginning, not just its tail (2026-08-23)."""
+
+    def setUp(self):
+        self.td = tempfile.mkdtemp()
+        self._old = (wm.EVENTS_PATH, wm.LIVE_PATH, wm._session)
+        wm.EVENTS_PATH = os.path.join(self.td, "watch_events.jsonl")
+        wm.LIVE_PATH = os.path.join(self.td, "watch_session.json")
+        wm._session = None
+
+    def tearDown(self):
+        wm.EVENTS_PATH, wm.LIVE_PATH, wm._session = self._old
+        shutil.rmtree(self.td, ignore_errors=True)
+
+    def test_heard_keeps_head_and_tail(self):
+        wm.start("Cozy Minecraft - YouTube")
+        for i in range(60):
+            wm.note_heard("heard line number " + str(i))
+        ev = wm.stop()
+        self.assertEqual(ev.get("n_heard"), 60)
+        kept = [h["text"] for h in ev["heard"]]
+        self.assertEqual(len(kept), wm.HEARD_KEEP_HEAD + wm.HEARD_KEEP_TAIL)
+        self.assertIn("number 0", kept[0])       # the first act survives
+        self.assertIn("number 7", kept[7])
+        self.assertIn("number 59", kept[-1])     # the tail still rolls
+        joined = " | ".join(kept)
+        self.assertNotIn("number 8 ", joined + " ")  # middle was evicted
+
+    def test_format_event_states_totals(self):
+        wm.start("Cozy - YouTube")
+        for i in range(30):
+            wm.note_heard("spoken sentence number " + str(i))
+        ev = wm.stop()
+        text = wm.format_event(ev)
+        self.assertIn("Heard: kept 30 of 30", text)
+        self.assertIn("spoken sentence number 0", text)   # head sampled
+        self.assertIn("... 19 more ...", text)            # gap named
+        self.assertIn("spoken sentence number 29", text)  # tail sampled
+
+    def test_looks_keep_head_when_rolling(self):
+        wm.start("Cozy - YouTube")
+        a = "The red fox crosses the frozen yard at dusk, step "
+        b = "A copper kettle sings beside the open window, beat "
+        for i in range(50):
+            wm.note((a if i % 2 == 0 else b) + str(i))
+        ev = wm.stop()
+        kept = [lk["text"] for lk in ev["looks"]]
+        self.assertEqual(len(kept), wm.MAX_LOOKS)
+        self.assertIn("step 0", kept[0])      # the first look survives
+        self.assertIn("beat 49", kept[-1])    # newest still arrives

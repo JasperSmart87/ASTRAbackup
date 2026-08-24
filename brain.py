@@ -1674,6 +1674,11 @@ class Brain:
         past my arm, and it tells me by how much. What happened to my last one
         is in "I tried to" above.
 
+        [[SOUND: <laugh | giggle | sigh | gasp | hmm>]]
+        A real sound in my own voice, not the word for one. When I
+        would laugh, I LAUGH -- the tag plays it; writing ha-ha only
+        makes the reader read letters. Use it where the moment is.
+
         [[TONE: <slow | fast | soft | strong | steady | warm>]]
         Colours how the NEXT words leave my mouth -- pace and steadiness,
         the same words I use for what I hear. High and low bend my voice

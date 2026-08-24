@@ -395,6 +395,20 @@ def asks_for_more(text):
     return any(k in t for k in keys)
 
 
+def strip_breath_meta(text: str) -> str:
+    """The DONE terminator and protocol talk are mine, never speech.
+    Live 2026-08-24: the new mouth ended merges with 'DONE.' out loud
+    and opened them with 'I apologize for the mistake earlier!'."""
+    t = str(text or "")
+    t = re.sub(r"(?i)i apologi[sz]e for the (?:mistake|oversight|"
+               r"confusion)[^.!?]*[.!?]\s*", "", t)
+    t = re.sub(r"(?i)here'?s my revised response:?\s*", "", t)
+    t = re.sub(r"(?i)since i(?:'ve| have) already taken a breath"
+               r"[^.!?]*[.!?]\s*", "", t)
+    t = re.sub(r"\s*DONE[.!]?\s*$", "", t.strip())
+    return t.strip()
+
+
 def is_done_breath(text):
     t = " ".join(str(text or "").upper().split())
     if not t:
@@ -413,8 +427,10 @@ def breath_continue_prompt(spoken, remainder, char_limit):
         "You had to take a breath. This was cut:\n"
         f"{str(remainder or '').strip()[:lim]}\n\n"
         f"This call: at most {lim} characters. "
-        "If that still needs saying, write the next sentences only. "
-        "If you are done, write DONE."
+        "Write ONLY the next spoken sentences, continuing exactly where "
+        "the cut happened -- no preamble, no apology, no mention of "
+        "breaths, prompts or revisions. "
+        "If you are done, write exactly DONE and nothing else."
     )
 
 

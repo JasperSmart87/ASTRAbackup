@@ -562,6 +562,7 @@ class Brain:
                 except Exception:
                     pass
                 _more = _cl_b2.strip_scaffold(_more)
+                _more = _cl_b2.strip_breath_meta(_more)
                 _more = _cl_b2.clip_to_budget(_more, _cl_b2.BREATH_COST["brief"])
                 if _more and not _cl_b2.is_done_breath(_more) and not _cl_b2.is_scaffold_text(_more):
                     self._after_breath = _more

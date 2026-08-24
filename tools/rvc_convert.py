@@ -29,6 +29,7 @@ APPLIO = r"C:\Astra\rvc\Applio"
 APY = os.path.join(APPLIO, "env", "Scripts", "python.exe")
 NAME = "astra_voice"
 SOUNDS = os.path.join(ROOT, "assets", "sounds")
+PENDING = os.path.join(ROOT, "assets", "sounds_pending")
 HERS = os.path.join(ROOT, "assets", "sounds_hers")
 
 
@@ -102,7 +103,7 @@ def main() -> int:
     print(f"[rvc_convert] organ: {os.path.basename(pth)}"
           + (f" + {os.path.basename(idx)}" if idx else ""))
     paths = []
-    for inp in (a.inputs or [SOUNDS]):
+    for inp in (a.inputs or [SOUNDS, PENDING]):
         if os.path.isdir(inp):
             paths += sorted(glob.glob(os.path.join(inp, "*.wav")))
         elif os.path.exists(inp):

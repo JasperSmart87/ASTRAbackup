@@ -9,7 +9,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-from speech_early import EarlySpeech, first_sentence  # noqa: E402
+from speech_early import plan_delivery,  EarlySpeech, first_sentence  # noqa: E402
 
 
 class FirstSentence(unittest.TestCase):
@@ -72,3 +72,37 @@ class FirstSentence(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeliveryPlan(unittest.TestCase):
+    """One ledger: the mouth never re-reads what the stream said."""
+
+    def test_exact_prefix_leaves_only_the_tail(self):
+        tp, se, chat, note = plan_delivery(
+            "One two. Three four. Five", "One two. Three four.", "", True)
+        self.assertEqual(tp, "Five")
+
+    def test_divergence_is_silence_never_the_full_text(self):
+        tp, se, chat, note = plan_delivery(
+            "The CLIPPED final text.", "The raw streamed words", "", True)
+        self.assertEqual(tp, "")
+        self.assertIn("diverged", note)
+
+    def test_overhang_lands_in_the_chat_log(self):
+        tp, se, chat, note = plan_delivery(
+            "She said a", "She said a lot more than the clip kept", "", True)
+        self.assertEqual(tp, "")
+        self.assertIn("lot more than the clip kept", chat)
+
+    def test_streamed_continue_heard_once(self):
+        _, se, _, _ = plan_delivery(
+            "Main.", "Main. And the continue", "And the continue", True)
+        self.assertFalse(se)
+
+    def test_novel_continue_still_spoken(self):
+        _, se, _, _ = plan_delivery("Main.", "Main.", "Fresh continue", True)
+        self.assertTrue(se)
+
+    def test_streaming_off_is_the_old_world(self):
+        tp, se, chat, note = plan_delivery("Full reply.", "", "x", False)
+        self.assertEqual((tp, se, note), ("Full reply.", True, "no-stream"))

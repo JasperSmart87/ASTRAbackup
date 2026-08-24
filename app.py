@@ -894,15 +894,25 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
     except Exception:
         early = ""
     text = str(response or "").strip()
-    _record_utterance(text, as_chat=True, lipsync=False)
-    rest = ""
-    if early and text.startswith(early):
-        rest = _rest_after(text, early)
-        to_play = rest
-    else:
-        to_play = text
+    # One ledger (2026-08-24): the exact-startswith gate here meant the
+    # tolerant walker almost never ran, so nearly every streamed turn
+    # was RE-READ in full. plan_delivery decides once: tail, silence,
+    # or (only with streaming off) the full text -- and the chat log
+    # carries at least everything the voice said.
+    try:
+        import speech_early as _se_plan  # noqa: PLC0415
+        _extra_pre = str(getattr(brain, "_after_breath", "") or "").strip()
+        _streaming = bool(getattr(brain, "_stream_speech", False)) and bool(early)
+        to_play, _speak_extra, _chat_text, _plan_note = _se_plan.plan_delivery(
+            text, early, _extra_pre, _streaming)
+        if _plan_note != "no-stream":
+            log.info("[SPEECH] " + _plan_note)
+    except Exception as _pde:  # noqa: BLE001
+        log.warning(f"[SPEECH] planner failed, legacy path: {_pde}")
+        to_play, _speak_extra, _chat_text = text, True, text
+    _record_utterance(_chat_text, as_chat=True, lipsync=False)
     if not to_play or len(to_play) < 2:
-        return
+        to_play = ""
     if lipsync:
         _record_utterance(to_play, as_chat=False, lipsync=True)
     try:
@@ -938,8 +948,16 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
         except Exception:
             extra = extra or ""
     if vocal and mouth is not None:
-        d = mouth.speak(to_play) or 0.0
-        _mute_ears(float(d) + 0.8)
+        d = (mouth.speak(to_play) or 0.0) if to_play else 0.0
+        if to_play:
+            _mute_ears(float(d) + 0.8)
+        if extra and not _speak_extra:
+            log.info("[SPEECH] continue already streamed; heard once")
+            try:
+                append_chat("astra", extra)
+            except Exception:  # noqa: BLE001
+                pass
+            extra = ""
         if extra:
             try:
                 time.sleep(0.45)

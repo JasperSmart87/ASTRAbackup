@@ -140,6 +140,48 @@ class AstraMouth:
         self._pitch_now = max(-3.0, min(3.0, pitch))
         return out
 
+    # She breathes between streamed clauses (Jasper, 2026-08-24):
+    # short inhale after a comma-ended clause, full inhale after a stop.
+    # Synthesized once in scipy -- band-passed noise under a soft
+    # envelope, quiet beneath her speech. ASTRA_MOUTH_BREATH=0 kills it.
+    _JOIN_GAP_S = 4.0
+
+    @staticmethod
+    def _breath_pcm(kind: str, sr: int):
+        import numpy as np
+        from scipy import signal as sps
+        dur = 0.35 if kind == "full" else 0.18
+        n = max(64, int(sr * dur))
+        rng = np.random.default_rng(7 if kind == "full" else 11)
+        x = rng.standard_normal(n).astype(np.float32)
+        lo, hi = 300.0 / (sr / 2), min(0.95, 2000.0 / (sr / 2))
+        b, a = sps.butter(2, [lo, hi], btype="band")
+        x = sps.lfilter(b, a, x).astype(np.float32)
+        rise = int(n * 0.45)
+        env = np.concatenate([
+            np.hanning(rise * 2)[:rise],
+            np.hanning((n - rise) * 2)[n - rise:]]).astype(np.float32)
+        x = x * env
+        peak = float(np.max(np.abs(x)) or 1.0)
+        return (x / peak * 0.07).astype(np.float32)
+
+    def _prepend_breath(self, path, kind):
+        import wave
+
+        import numpy as np
+        with wave.open(path, "rb") as fh:
+            nch, sw, sr, nfr = (fh.getnchannels(), fh.getsampwidth(),
+                                fh.getframerate(), fh.getnframes())
+            raw = fh.readframes(nfr)
+        if nch != 1 or sw != 2 or nfr == 0:
+            return
+        breath = (self._breath_pcm(kind, sr) * 32767.0).astype(np.int16)
+        with wave.open(path, "wb") as fh:
+            fh.setnchannels(1)
+            fh.setsampwidth(2)
+            fh.setframerate(sr)
+            fh.writeframes(breath.tobytes() + raw)
+
     def _clean_text(self, text):
         text = re.sub(r"\[\[.*?\]\]", "", text)
         for _pat, _sound in self._VOCAL:
@@ -191,6 +233,17 @@ class AstraMouth:
             return 0.0
         t0 = time.time()
         self._speak_file(clean_text)
+        # a join = this clause follows the last one closely; breathe
+        # by how the LAST one ended. Never on a fresh utterance.
+        try:
+            if (os.environ.get("ASTRA_MOUTH_BREATH", "1") != "0"
+                    and (t0 - float(getattr(self, "_last_end_t", 0.0))
+                         < self._JOIN_GAP_S)):
+                _kind = getattr(self, "_last_end_kind", "")
+                if _kind:
+                    self._prepend_breath(self.output_file, _kind)
+        except Exception as _bre:  # noqa: BLE001
+            print(f"[MOUTH] breath skipped: {_bre}", flush=True)
         _st = float(getattr(self, "_pitch_now", 0.0) or 0.0)
         if abs(_st) >= 0.5:
             try:
@@ -202,6 +255,10 @@ class AstraMouth:
         print(f"[MOUTH]: wav "
               f"{round((time.time() - t0) * 1000, 1)} ms "
               f"{'played' if dur else 'written'}")
+        self._last_end_t = time.time()
+        _tail = clean_text.rstrip()[-1:] if clean_text.rstrip() else ""
+        self._last_end_kind = ("full" if _tail in ".!?" else
+                               ("short" if _tail == "," else ""))
         return float(dur or 0.0)
 
     def speak_to_file(self, text):

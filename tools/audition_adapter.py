@@ -89,7 +89,35 @@ def _pending_adapter(ledger_path: str) -> str:
     led = adapter_ledger_io.AdapterLedger(ledger_path)
     target = led.latest_pending("identity")
     if not target:
-        raise SystemExit("[audition] no PENDING identity adapter. Train first.")
+        # The gate-passed, unsigned draft is written kept=True without
+        # a pending flag (live 2026-08-24 20:29: run 4 PASSED and the
+        # audition refused it over this word). Newest identity row,
+        # kept, not signed off, not revoked, dir present -- that IS
+        # the draft awaiting her ear.
+        rows = []
+        try:
+            with io.open(ledger_path, encoding="utf-8-sig") as fh:
+                for ln in fh:
+                    ln = ln.strip()
+                    if ln:
+                        rows.append(json.loads(ln))
+        except (OSError, ValueError):
+            rows = []
+        best = None
+        for e in rows:
+            if e.get("category") != "identity":
+                continue
+            adp = str(e.get("adapter") or "")
+            if not adp or not os.path.isdir(adp):
+                continue
+            if e.get("revoked") or e.get("signed_off"):
+                continue
+            if e.get("kept") or e.get("pending"):
+                if best is None or float(e.get("ts") or 0) > best[0]:
+                    best = (float(e.get("ts") or 0), adp)
+        target = best[1] if best else None
+    if not target:
+        raise SystemExit("[audition] no draft awaiting her ear. Train first.")
     return str(target)
 
 

@@ -93,6 +93,9 @@ class AstraMouth:
         "strong": {"noise_scale": 0.85},
         "steady": {"noise_w": 0.40},
         "warm":   {"length": 1.08, "noise_scale": 0.55},
+        # real pitch now, gently: +/-2 semitones by DSP after piper.
+        "high":   {"pitch": 2.0},
+        "low":    {"pitch": -2.0},
     }
     _TONE_TAG = re.compile(r"\[\[\s*TONE\s*:\s*([^\]]{1,40})\]\]", re.I)
 
@@ -117,9 +120,11 @@ class AstraMouth:
                 except ValueError:
                     pass
         noise_scale = noise_w = None
+        pitch = 0.0
         for w in words:
             spec = self._TONE_WORDS.get(w) or {}
             length *= spec.get("length", 1.0)
+            pitch += spec.get("pitch", 0.0)
             if "noise_scale" in spec:
                 noise_scale = spec["noise_scale"]
             if "noise_w" in spec:
@@ -132,6 +137,7 @@ class AstraMouth:
             out += ["--noise_scale", f"{max(0.2, min(1.0, noise_scale)):.2f}"]
         if noise_w is not None:
             out += ["--noise_w", f"{max(0.2, min(1.0, noise_w)):.2f}"]
+        self._pitch_now = max(-3.0, min(3.0, pitch))
         return out
 
     def _clean_text(self, text):
@@ -185,6 +191,13 @@ class AstraMouth:
             return 0.0
         t0 = time.time()
         self._speak_file(clean_text)
+        _st = float(getattr(self, "_pitch_now", 0.0) or 0.0)
+        if abs(_st) >= 0.5:
+            try:
+                self._pitch_shift_wav(self.output_file, _st)
+            except Exception as _pe:  # noqa: BLE001
+                print(f"[MOUTH] pitch bend skipped: {_pe}", flush=True)
+            self._pitch_now = 0.0
         dur = self._play_wav(self.output_file)
         print(f"[MOUTH]: wav "
               f"{round((time.time() - t0) * 1000, 1)} ms "
@@ -197,6 +210,62 @@ class AstraMouth:
             return
         with self._lock:
             self._speak_file(clean_text)
+
+
+    @staticmethod
+    def _pitch_shift_wav(path, semitones):
+        """+/- a few semitones, duration preserved: resample (pitch+speed)
+        then a scipy phase-vocoder stretch restores the clock. Pure
+        scipy/numpy -- no new organs in the venv. Speech-bend quality by
+        design; singing belongs to the RVC organ (PLAN_P4_SINGING.md)."""
+        import wave
+
+        import numpy as np
+        from scipy import signal as sps
+
+        with wave.open(path, "rb") as fh:
+            nch, sw, sr, nfr = (fh.getnchannels(), fh.getsampwidth(),
+                                fh.getframerate(), fh.getnframes())
+            raw = fh.readframes(nfr)
+        if nch != 1 or sw != 2 or nfr == 0:
+            return  # only her mono 16-bit voice; anything else passes through
+        x = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+        r = 2.0 ** (float(semitones) / 12.0)
+        # resample: length/r samples -> pitch up by r, duration shrunk by r
+        n_res = max(16, int(round(len(x) / r)))
+        y = sps.resample_poly(x, n_res, len(x))
+        # phase vocoder stretch by r to restore duration
+        nper, hop = 1024, 256
+        f, t, Z = sps.stft(y, nperseg=nper, noverlap=nper - hop, window="hann")
+        n_out = max(2, int(round(Z.shape[1] * r)))
+        pos = np.linspace(0, Z.shape[1] - 1, n_out)
+        mag = np.abs(Z)
+        phase = np.angle(Z)
+        dphi = np.diff(phase, axis=1)
+        dphi = np.concatenate([phase[:, :1], dphi], axis=1)
+        # wrap advance to +/- pi around the bin's expected advance
+        expect = (2.0 * np.pi * hop / nper) * np.arange(Z.shape[0])[:, None]
+        dev = dphi - expect
+        dev = (dev + np.pi) % (2.0 * np.pi) - np.pi
+        adv = expect + dev
+        out_mag = np.empty((Z.shape[0], n_out), dtype=np.float32)
+        out_phase = np.empty_like(out_mag)
+        acc = phase[:, 0].copy()
+        for i, p_ in enumerate(pos):
+            j = int(p_)
+            frac = p_ - j
+            j2 = min(j + 1, Z.shape[1] - 1)
+            out_mag[:, i] = (1.0 - frac) * mag[:, j] + frac * mag[:, j2]
+            out_phase[:, i] = acc
+            acc = acc + (1.0 - frac) * adv[:, j] + frac * adv[:, j2]
+        _, z = sps.istft(out_mag * np.exp(1j * out_phase), window="hann",
+                         nperseg=nper, noverlap=nper - hop)
+        z = np.clip(z, -1.0, 1.0)
+        with wave.open(path, "wb") as fh:
+            fh.setnchannels(1)
+            fh.setsampwidth(2)
+            fh.setframerate(sr)
+            fh.writeframes((z * 32767.0).astype(np.int16).tobytes())
 
     def _base_cmd(self):
         cmd = [self.piper_bin, "--model", self.model]

@@ -1671,8 +1671,9 @@ class Brain:
 
         [[TONE: <slow | fast | soft | strong | steady | warm>]]
         Colours how the NEXT words leave my mouth -- pace and steadiness,
-        the same words I use for what I hear. My voice cannot bend pitch
-        yet, so high and low stay listening words. Use it when the way of
+        the same words I use for what I hear. High and low bend my voice
+        gently now -- a couple of semitones, no more; singing is still a
+        different organ I do not have. Use it when the way of
         saying matters: soft for something tender, slow for something
         heavy. Nobody sees the tag, only hears the difference.
 

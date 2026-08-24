@@ -72,6 +72,20 @@ rem           process and kept the laptop hot even after "shutdown".
 rem   app.py enforces the mode over the local flags below.
 if not defined ASTRA_LLM_MODE set "ASTRA_LLM_MODE=api"
 
+rem --- The model suite (measured 2026-08-24; NEURO_SAMA_RESEARCH.md P0) -------
+rem   mouth    llama-3-8b-instruct: cfv 0.385 (n=100), first word 2.96s warm,
+rem            no thinking channel. Previous mouth google/gemma-4-e4b paid a
+rem            mandatory thinking tax: 11-44s to first word. To fall back,
+rem            set ASTRA_MODEL=google/gemma-4-e4b before launch.
+rem   reasoner R1-distill (thinks before speaking): dream-work prompt types
+rem            only (loom/oracle/curator/paper via llm._model_for). Ships
+rem            DARK -- remove the rem to seat it. Mind: on 8 GB each swap
+rem            between mouth and reasoner costs a ~20 s VRAM load.
+rem   vision   unchanged: local qwen2-vl-2b in-process (P5.5 block below).
+rem   architect unchanged: qwen2.5-coder-7b + LoRA, cfv champion 0.4425.
+if not defined ASTRA_MODEL set "ASTRA_MODEL=meta-llama-3-8b-instruct"
+rem set "ASTRA_REASONER_MODEL=deepseek-r1-distill-qwen-7b-uncensored-reasoner-i1"
+
 rem --- P5.5 local adaptable architect ----------------------------------------
 set "ASTRA_ARCHITECT_MODEL_PATH=%ASTRA_MODELS_ROOT%\qwen2.5-coder-7b"
 set "ASTRA_REPENG_MODEL_PATH=%ASTRA_MODELS_ROOT%\qwen2.5-1.5b"

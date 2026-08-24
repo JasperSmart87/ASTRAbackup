@@ -216,6 +216,21 @@ def plan_delivery(final_text: str, streamed_prefix: str, extra: str,
                                          f"tail {len(tail)}")
     if status == "full_exhausted":
         overhang = head[j:].strip()
+        # the model sometimes repeats a sentence at the stream tail;
+        # drop LEADING overhang sentences already in the text verbatim
+        # (normalized) -- dedupe the echo, keep anything novel.
+        norm_text = " ".join(text.split()).lower()
+        kept = []
+        dropping = True
+        for s in re.findall(r"[^.!?]+[.!?]?", overhang):
+            s = s.strip()
+            if not s:
+                continue
+            if dropping and " ".join(s.split()).lower() in norm_text:
+                continue
+            dropping = False
+            kept.append(s)
+        overhang = " ".join(kept).strip()
         chat = (text + " " + overhang).strip() if overhang else text
         return "", speak_extra, chat, (f"stream overran the text by "
                                        f"{len(overhang)} chars; log keeps them")

@@ -49,7 +49,12 @@ function mountChat() {
   })();
   const overlay = document.body.classList.contains("mode-overlay");
   const rail = document.body.classList.contains("mode-rail");
-  if (overlay) setOpen(false);
+  if (overlay) {
+    // Overlay rides other windows: a slim reply pill, no log --
+    // type to her in place, the video never shifts.
+    panel.classList.add("slim");
+    setOpen(true);
+  }
   else if (rail) setOpen(true);
   else setOpen(saved === "1");
   if (toggle) toggle.addEventListener("click", () => setOpen(panel.dataset.open !== "1"));

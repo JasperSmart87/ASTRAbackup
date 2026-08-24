@@ -499,6 +499,20 @@ async function mountVessel(canvas, hud) {
    * responsive, she just no longer roams or throbs on her own.
    */
   let reducedMotion = false;
+  /* Watching (a sitting is on): she PLANTS -- no self-wandering,
+   * same damping as reduced motion -- but posture, gesture and idle
+   * emotion stay. Static, still expressive (Jasper, 2026-08-24). */
+  let watchMode = false;
+  function applyWatchMode(on) {
+    watchMode = !!on;
+    document.documentElement.classList.toggle("watch-mode", watchMode);
+    try {
+      if (typeof loco !== "undefined" && loco) {
+        loco.autoWander = !reducedMotion && !watchMode;
+        if (watchMode) loco.goTo(loco.pos.x, loco.pos.z);
+      }
+    } catch (_) {}
+  }
   const _motionQuery = typeof window.matchMedia === "function"
     ? window.matchMedia("(prefers-reduced-motion: reduce)")
     : null;
@@ -509,7 +523,7 @@ async function mountVessel(canvas, hud) {
     // moves when the user asks her to. Guarded because this can fire from the
     // media-query listener before `loco` is constructed.
     if (typeof loco !== "undefined" && loco) {
-      loco.autoWander = !reducedMotion;
+      loco.autoWander = !reducedMotion && !watchMode;
       if (reducedMotion) loco.goTo(loco.pos.x, loco.pos.z);
     }
   }
@@ -3526,6 +3540,8 @@ async function mountVessel(canvas, hud) {
               lastSpokenLine = text;
               actionQueue.enqueue({ op: "say", text: String(text) });
             }
+          } else if (msg.type === "watch") {
+            applyWatchMode(!!(msg.data && msg.data.on));
           } else if (msg.type === "astra-mood" || msg.type === "mood") {
             setMood((msg.data && msg.data.mood) || msg.data || msg);
           } else if (msg.type === "sleep") {

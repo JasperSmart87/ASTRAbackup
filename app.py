@@ -3245,6 +3245,7 @@ def api_watch():
             with _watch_lock:
                 _WATCH.update({"on": False, "desc": ""})
             log.info("[WATCH] off")
+            push_event("watch", {"on": False})
             try:
                 import watch_hear as _wh  # noqa: PLC0415
                 _wh.set_heard_hook(None)
@@ -3285,6 +3286,8 @@ def api_watch():
             })
         _last_watch_vl_ts = 0.0
         log.info("[WATCH] on: " + str(_WATCH.get("title") or ""))
+        push_event("watch", {"on": True,
+                             "title": str(_WATCH.get("title") or "")})
         try:
             import watch_hear as _wh  # noqa: PLC0415
             _wh.start(ears)

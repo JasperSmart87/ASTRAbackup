@@ -82,16 +82,47 @@ class AstraMouth:
     _LAUGH_RUN = re.compile(
         r"[\"']?\b(?:(?:ha|he|ho)[- ]?){2,}h?[ae]?[!.]*[\"']?", re.I)
 
-    def _sound_pcm(self, name):
+    def _sound_dir(self):
+        d = os.environ.get("ASTRA_SOUND_DIR")
+        if d is not None:
+            return d
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "assets", "sounds")
+
+    def _sound_variants(self, name):
+        """Real recordings first: Jasper auditioned candidates and picked
+        these by ear (2026-08-24), assets/sounds/<name>_<n>.wav. When a
+        sound has no picked sample (hmm, deliberately) the recipe built
+        from her own Piper syllables is the single variant."""
         import numpy as np
         cache = getattr(self, "_sound_cache", None)
         if cache is None:
             cache = self._sound_cache = {}
         if name in cache:
             return cache[name]
+        out = []
+        try:
+            import glob as _g
+            import wave
+            for p in sorted(_g.glob(os.path.join(self._sound_dir(),
+                                                 name + "_*.wav"))):
+                with wave.open(p, "rb") as fh:
+                    if fh.getnchannels() != 1 or fh.getsampwidth() != 2:
+                        continue
+                    sr = fh.getframerate()
+                    raw = fh.readframes(fh.getnframes())
+                if raw:
+                    out.append((np.frombuffer(raw, dtype=np.int16)
+                                .astype(np.float32) / 32768.0, sr))
+        except Exception as _sa:  # noqa: BLE001
+            print(f"[MOUTH] sound assets {name} failed: {_sa}", flush=True)
+        if out:
+            cache[name] = out
+            return out
         recipe = self._SOUND_RECIPES.get(name)
         if not recipe:
-            return None
+            cache[name] = []
+            return []
         syllable, steps = recipe
         try:
             import tempfile
@@ -115,14 +146,21 @@ class AstraMouth:
                 if gap_ms:
                     pieces.append(np.zeros(int(sr * gap_ms / 1000.0),
                                            dtype=np.float32))
-            out = np.concatenate(pieces)
-            out = np.clip(out, -1.0, 1.0)
-            cache[name] = (out, sr)
-            return cache[name]
+            out_pcm = np.concatenate(pieces)
+            out.append((np.clip(out_pcm, -1.0, 1.0), sr))
         except Exception as _se:  # noqa: BLE001
             print(f"[MOUTH] sound {name} build failed: {_se}", flush=True)
-            cache[name] = None
+        cache[name] = out
+        return out
+
+    def _sound_pcm(self, name):
+        got = self._sound_variants(name)
+        if not got:
             return None
+        if len(got) == 1:
+            return got[0]
+        import random
+        return random.choice(got)
 
     def _play_sound(self, name):
         got = self._sound_pcm(name)

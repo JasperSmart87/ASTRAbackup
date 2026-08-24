@@ -66,10 +66,20 @@ if __name__ == "__main__":
 
 
 class SoundOrgan(unittest.TestCase):
-    """Her moments are sounds in her own voice, never read as letters."""
+    """Her moments are sounds: his picked samples first, her own
+    syllables when a sound has none -- never read as letters."""
 
     def setUp(self):
         self.m = object.__new__(M.AstraMouth)
+        self._sd = os.environ.get("ASTRA_SOUND_DIR")
+        os.environ["ASTRA_SOUND_DIR"] = os.path.join(
+            tempfile.gettempdir(), "astra-no-sound-assets")
+
+    def tearDown(self):
+        if self._sd is None:
+            os.environ.pop("ASTRA_SOUND_DIR", None)
+        else:
+            os.environ["ASTRA_SOUND_DIR"] = self._sd
 
     def test_cues_from_all_three_doors(self):
         cues, t = self.m._extract_sound_cues("[[SOUND: laugh]] Good one.")
@@ -109,6 +119,39 @@ class SoundOrgan(unittest.TestCase):
         seg = len(pcm) // 5
         self.assertGreater(float(np.abs(pcm[:seg]).max()),
                            float(np.abs(pcm[-seg:]).max()))
+
+    def test_her_picked_samples_take_the_door(self):
+        d = tempfile.mkdtemp()
+        sr = 22050
+        lens = {}
+        for i, f0 in ((1, 300.0), (2, 500.0)):
+            y = (0.4 * np.sin(2 * np.pi * f0
+                              * np.arange(int(sr * (0.2 + 0.1 * i))) / sr)
+                 ).astype(np.float32)
+            lens[i] = y.size
+            with wave.open(os.path.join(d, f"laugh_{i}.wav"), "wb") as fh:
+                fh.setnchannels(1)
+                fh.setsampwidth(2)
+                fh.setframerate(sr)
+                fh.writeframes((y * 32767).astype(np.int16).tobytes())
+        os.environ["ASTRA_SOUND_DIR"] = d
+        self.m._sound_cache = {}
+        vs = self.m._sound_variants("laugh")   # no piper needed: no render stub
+        self.assertEqual(len(vs), 2)
+        pcm, got_sr = self.m._sound_pcm("laugh")
+        self.assertEqual(got_sr, sr)
+        self.assertIn(len(pcm), set(lens.values()))
+
+    def test_builder_splits_on_silence(self):
+        from tools import sound_assets as sa
+        sr = 22050
+        burst = 0.5 * np.sin(2 * np.pi * 400 * np.arange(int(sr * 0.5)) / sr)
+        gap = np.zeros(int(sr * 0.5))
+        x = np.concatenate([gap, burst, gap, burst, gap]).astype(np.float32)
+        segs = sa.split_segments(x, sr)
+        self.assertEqual(len(segs), 2)
+        for s in segs:
+            self.assertGreaterEqual(s.size / sr, 0.4)
 
     def test_breath_brightness_rises(self):
         import numpy as np

@@ -109,20 +109,34 @@ def measure(pcm, rate: int = 16000, text: str = "") -> Dict[str, Any]:
     return out
 
 
-def learn(sample: Dict[str, Any]) -> Dict[str, Any]:
-    """Running mean of heard speech. Fade-not-forget via EMA."""
+def _ema_into(d: Dict[str, Any], sample: Dict[str, Any]) -> None:
+    n = int(d.get("n") or 0) + 1
+    a = 0.12 if n > 8 else 0.35
+    if sample.get("hz"):
+        d["hz"] = (1 - a) * float(d.get("hz") or 180) + a * float(sample["hz"])
+    if sample.get("wps"):
+        d["wps"] = (1 - a) * float(d.get("wps") or 2.4) + a * float(sample["wps"])
+    if sample.get("rms") is not None:
+        d["rms"] = (1 - a) * float(d.get("rms") or 0.04) + a * float(sample["rms"])
+    d["n"] = n
+    d["updated"] = time.time()
+    d["last_label"] = str(sample.get("label") or "")
+
+
+def learn(sample: Dict[str, Any], speaker: str = "") -> Dict[str, Any]:
+    """Running mean of heard speech. Fade-not-forget via EMA.
+
+    The GLOBAL baseline learns from everyone -- relative words like
+    "high" need a crowd to be relative to. When `speaker` names a known
+    person, their own block learns too (P4->profiles, 2026-08-24):
+    what THEY sound like, kept beside the baseline, uncapped.
+    """
     with _LOCK:
-        n = int(_learned.get("n") or 0) + 1
-        a = 0.12 if n > 8 else 0.35
-        if sample.get("hz"):
-            _learned["hz"] = (1 - a) * float(_learned.get("hz") or 180) + a * float(sample["hz"])
-        if sample.get("wps"):
-            _learned["wps"] = (1 - a) * float(_learned.get("wps") or 2.4) + a * float(sample["wps"])
-        if sample.get("rms") is not None:
-            _learned["rms"] = (1 - a) * float(_learned.get("rms") or 0.04) + a * float(sample["rms"])
-        _learned["n"] = n
-        _learned["updated"] = time.time()
-        _learned["last_label"] = str(sample.get("label") or "")
+        _ema_into(_learned, sample)
+        who = str(speaker or "").strip().lower()
+        if who:
+            people = _learned.setdefault("people", {})
+            _ema_into(people.setdefault(who, {}), sample)
         try:
             fd, tmp = tempfile.mkstemp(dir=_ROOT, suffix=".tmp")
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -151,3 +165,34 @@ def piper_length_scale() -> Optional[float]:
 def snapshot() -> Dict[str, Any]:
     with _LOCK:
         return dict(_learned)
+
+
+def describe(name: str) -> str:
+    """How this person sounds TO HER, relative to everyone she hears.
+    Empty until at least three attributed utterances -- no invented ears."""
+    who = str(name or "").strip().lower()
+    with _LOCK:
+        p = (_learned.get("people") or {}).get(who) or {}
+        if int(p.get("n") or 0) < 3:
+            return ""
+        bits = []
+        g_hz = float(_learned.get("hz") or 180)
+        g_wps = float(_learned.get("wps") or 2.4)
+        g_rms = float(_learned.get("rms") or 0.04)
+        hz, wps, rms = p.get("hz"), p.get("wps"), p.get("rms")
+        if hz:
+            if hz > g_hz * 1.08:
+                bits.append("high")
+            elif hz < g_hz * 0.92:
+                bits.append("low")
+        if wps:
+            if wps > g_wps * 1.15:
+                bits.append("quick")
+            elif wps < g_wps * 0.85:
+                bits.append("slow")
+        if rms is not None:
+            if rms > g_rms * 1.3:
+                bits.append("strong")
+            elif rms < g_rms * 0.7:
+                bits.append("soft")
+        return ", ".join(bits) if bits else "even"

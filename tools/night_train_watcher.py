@@ -65,7 +65,10 @@ def gpu_temp() -> int:
             capture_output=True, text=True, timeout=10).stdout.strip()
         return int(out.splitlines()[0])
     except Exception:
-        return 999
+        # UNKNOWN, not hot: a failed thermometer must never read as
+        # fire. Live 2026-08-24 17:20 -- two nvidia-smi hiccups became
+        # "999C twice" and killed a healthy run at gate probe 97/100.
+        return -1
 
 
 def run_guarded(cmd: list, label: str) -> int:
@@ -81,6 +84,9 @@ def run_guarded(cmd: list, label: str) -> int:
                 proc.kill()
                 log(f"ABORT {label}: she woke -- her card, her turn.")
                 return -1
+            if t < 0:
+                log("thermometer unreadable; not counted as heat")
+                continue
             if t >= ABORT_C:
                 hot += 1
                 log(f"hot check {hot}/2 at {t}C")
@@ -102,7 +108,7 @@ def main() -> int:
             time.sleep(90)  # a crash blip restarts in ~30 s and fails this
             if not awake():
                 t = gpu_temp()
-                if t <= COOL_START_C:
+                if 0 <= t <= COOL_START_C:
                     log(f"window open: asleep, {t}C")
                     break
                 log(f"asleep but warm ({t}C > {COOL_START_C}C); waiting")

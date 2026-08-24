@@ -860,13 +860,29 @@ def _record_utterance(text: str, *, as_chat: bool = False, lipsync: bool | None 
 
 
 def _rest_after(full: str, first: str) -> str:
+    """What the mouth still owes after the streamed prefix.
+    Whitespace-tolerant: streamed clauses join with single spaces
+    while the full text keeps its own layout (P0, 2026-08-24)."""
     text = str(full or "").strip()
-    head = str(first or "").strip()
+    head = " ".join(str(first or "").split())
     if not head:
         return text
-    if text.startswith(head):
-        return text[len(head):].strip()
-    return text
+    i = j = 0
+    while i < len(text) and j < len(head):
+        a, b = text[i], head[j]
+        if a.isspace():
+            while i < len(text) and text[i].isspace():
+                i += 1
+            if b == " ":
+                j += 1
+            continue
+        if a != b:
+            return text
+        i += 1
+        j += 1
+    if j < len(head):
+        return text
+    return text[i:].strip()
 
 
 def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
@@ -902,6 +918,14 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
         brain._after_breath = ""
     except Exception:
         extra = ""
+    try:
+        import token_account as _ta_d  # noqa: PLC0415
+        _ta_d.mark("delivered")
+        _rep = _ta_d.turn_report()
+        if _rep:
+            log.info("[TIMING] " + _rep)
+    except Exception:  # noqa: BLE001
+        pass
     if (not extra) and vocal:
         try:
             import sentence_watch as _sw  # noqa: PLC0415

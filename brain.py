@@ -247,6 +247,23 @@ class Brain:
         self._speaker_how = str(how_known or "")
         self._registry = None
         self._early_spoken = ""
+        self._stream_speech = False
+        try:
+            import token_account as _ta_turn  # noqa: PLC0415
+            _ta_turn.turn_start()
+            _ta_turn.mark("in")
+        except Exception:  # noqa: BLE001
+            pass
+        _rx_model = os.environ.get("ASTRA_REFLEX_MODEL", "").strip()
+        if _rx_model and speak_early:
+            try:
+                from speech_early import is_interjection as _isj  # noqa: PLC0415
+                if _isj(user_text):
+                    threading.Thread(target=self._reflex_ack,
+                                     args=(_rx_model, user_text),
+                                     daemon=True).start()
+            except Exception as _rxe:  # noqa: BLE001
+                log.debug(f"[REFLEX] skipped: {_rxe}")
         # First-line LLM kick stole the GPU and truncated on reasoning.
         # The streamed synthesis call already emits the first clause.
         if False and speak_early:
@@ -459,8 +476,21 @@ class Brain:
         # which is most turns -- and two when I do. The watcher cost two
         # always, so this is the cheaper thing as well as the truer one.
         def _ask(_system: str, _user: str) -> str:
+            import os as _os_se  # noqa: PLC0415
+            from speech_early import ClauseSpeech as _CS  # noqa: PLC0415
             from speech_early import EarlySpeech as _ES  # noqa: PLC0415
-            _ev = _ES(self._emit_early_sentence) if speak_early else None
+            if not speak_early:
+                _ev = None
+            elif _os_se.environ.get("ASTRA_SPEAK_STREAM", "0") == "1":
+                try:
+                    import calling as _cl_se  # noqa: PLC0415
+                    _bud = int(_cl_se.BREATH_COST["brief"]) * 4
+                except Exception:  # noqa: BLE001
+                    _bud = 640
+                self._stream_speech = True
+                _ev = _CS(self._emit_early_sentence, budget_chars=_bud)
+            else:
+                _ev = _ES(self._emit_early_sentence)
 
             def _delta(piece: str) -> None:
                 if _ev is not None:
@@ -697,10 +727,13 @@ class Brain:
         threading.Thread(target=_run, daemon=True, name="astra-first-line").start()
 
     def _emit_early_sentence(self, sentence: str) -> None:
-        if self._early_spoken or not sentence:
+        if not sentence:
             return
-        self._early_spoken = sentence
-        log.info(f"[BRAIN] first sentence while thinking: {sentence[:80]!r}")
+        if self._early_spoken and not getattr(self, "_stream_speech", False):
+            return
+        self._early_spoken = ((self._early_spoken + " " + sentence).strip()
+                              if self._early_spoken else sentence)
+        log.info(f"[BRAIN] speaking while thinking: {sentence[:80]!r}")
         cb = getattr(self, "_on_early_sentence", None)
         if cb is None:
             return
@@ -708,6 +741,28 @@ class Brain:
             cb(sentence)
         except Exception as _ee:  # noqa: BLE001
             log.debug(f"[BRAIN] early sentence skipped: {_ee}")
+
+
+    def _reflex_ack(self, model: str, user_text: str) -> None:
+        """Two-tier speech (P0): an always-warm small model answers an
+        interjection while the main reply composes. Env
+        ASTRA_REFLEX_MODEL, default off; loses the early slot to the
+        main stream if that lands first."""
+        try:
+            import token_account as _ta_rx  # noqa: PLC0415
+            r = self.llm._client.chat.completions.create(
+                model=model,
+                messages=[{"role": "system", "content":
+                           "You are Astra's reflex: reply with one warm "
+                           "spoken word or a tiny phrase. Nothing else."},
+                          {"role": "user", "content": str(user_text)[:200]}],
+                max_tokens=16, temperature=0.6)
+            txt = str(r.choices[0].message.content or "").strip()
+            if txt and not self._early_spoken:
+                _ta_rx.mark("reflex")
+                self._emit_early_sentence(txt[:80])
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[REFLEX] failed: {_e}")
 
     # -------------------------------------------------------- memory probe
     # Phrases that almost always mean "I'm being asked about something

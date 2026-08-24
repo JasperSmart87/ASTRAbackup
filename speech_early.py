@@ -93,3 +93,71 @@ class EarlySpeech:
             self.emit(sent)
         except Exception:
             pass
+
+
+def is_interjection(text: str) -> bool:
+    """A hello is a hello: short social beats a reflex may answer."""
+    t = " ".join(str(text or "").lower().split())
+    if not t or len(t) > 28:
+        return False
+    return bool(re.match(
+        r"^(hi|hiya|hey|hello|yo|good (morning|evening|night|afternoon)|"
+        r"thanks|thank you|ty|ok(ay)?|nice|cool|lol|haha+|wow|night|"
+        r"goodnight|bye|see ya|brb|back|im back|i'm back)[.!?~ ]*$", t))
+
+
+class ClauseSpeech(EarlySpeech):
+    """Every closed clause is spoken as it lands, up to a chars budget.
+
+    One generation, incremental speech -- waiting for the whole reply is
+    how a statue talks (P0, 2026-08-24). The spoken prefix is deduped
+    against the final text in _deliver_reply. Indexing is on the RAW
+    buffer (stable across feeds); tags are stripped per clause instead.
+    """
+
+    def __init__(self, emit, budget_chars: int = 640):
+        super().__init__(emit)
+        self.clauses = []
+        self.budget = max(80, int(budget_chars))
+        self.consumed = 0  # chars of self.buf already turned into speech
+
+    def feed(self, delta: str) -> None:
+        if self.dead or not delta:
+            return
+        self.buf += delta
+        if self.buf.lstrip().startswith("CALL:"):
+            self.dead = True
+            return
+        if _CHANNEL.search(self.buf) and not re.search(r"answer", self.buf, re.I):
+            return
+        try:
+            from calling import is_scaffold_text as _scaf  # noqa: PLC0415
+            from calling import strip_breath_meta as _sbm  # noqa: PLC0415
+        except Exception:
+            def _scaf(_s):
+                return False
+
+            def _sbm(_s):
+                return _s
+        while True:
+            rest = self.buf[self.consumed:].lstrip()
+            pad = len(self.buf) - self.consumed - len(rest)
+            if _OPEN_TAG.search(rest):
+                return  # a tag is still open; wait for it to close
+            end, sent = _clause(rest)
+            if not sent:
+                return
+            if sum(len(c) for c in self.clauses) >= self.budget:
+                self.dead = True  # voice budget spent; the text carries on
+                return
+            self.consumed += pad + end
+            clean = _sbm(_TAG.sub("", sent).strip())
+            if not clean or _scaf(clean) or clean.upper().startswith("BREATH:"):
+                continue
+            self.clauses.append(clean)
+            self.said = True
+            self.spoken = (self.spoken + " " + clean).strip() if self.spoken else clean
+            try:
+                self.emit(clean)
+            except Exception:
+                pass

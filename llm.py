@@ -706,6 +706,11 @@ class LLMClient:
             if first:
                 first = False
                 log.info(f"[LLM] first token {round((time.time() - t0) * 1000, 1)} ms")
+                try:
+                    import token_account as _ta_t  # noqa: PLC0415
+                    _ta_t.mark("first_token")
+                except Exception:
+                    pass
             parts.append(delta)
             try:
                 on_delta(delta)

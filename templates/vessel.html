@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -235,6 +235,22 @@
         font: 12.5px/1.45 "Segoe UI", system-ui, sans-serif;
         box-shadow: 0 6px 24px rgba(0,0,0,0.4); }
     #vessel-caption.on { display: inline-block; }
+    /* Overlay mode: subtitle-grade (the Neuro layout) -- her words big
+       and readable over whatever window she is layered on. */
+    body.mode-overlay #vessel-overlays { bottom: 26px;
+        width: min(94%, 760px); gap: 8px; }
+    body.mode-overlay #vessel-caption {
+        font-size: 21px; line-height: 1.42; font-weight: 600;
+        padding: 12px 20px; border-radius: 14px;
+        background: rgba(8, 10, 16, 0.74);
+        border: 1px solid rgba(200, 180, 230, 0.35);
+        color: #f2ecfd; letter-spacing: 0.01em;
+        text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+        box-shadow: 0 10px 34px rgba(0,0,0,0.55); }
+    body.mode-overlay #vessel-caption::before {
+        content: "ASTRA"; display: block; font-size: 11px;
+        font-weight: 700; letter-spacing: 0.16em;
+        color: rgba(190, 165, 235, 0.9); margin-bottom: 3px; }
     #vessel-body-line { color: rgba(214, 205, 235, 0.66);
         font: 10.5px/1.3 "Consolas", monospace; letter-spacing: 0.04em;
         text-shadow: 0 1px 4px rgba(0,0,0,0.7); }

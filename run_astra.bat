@@ -85,6 +85,12 @@ rem   vision   unchanged: local qwen2-vl-2b in-process (P5.5 block below).
 rem   architect unchanged: qwen2.5-coder-7b + LoRA, cfv champion 0.4425.
 if not defined ASTRA_MODEL set "ASTRA_MODEL=meta-llama-3-8b-instruct"
 rem set "ASTRA_REASONER_MODEL=deepseek-r1-distill-qwen-7b-uncensored-reasoner-i1"
+rem   speech    stream every closed clause to Piper as it lands (P0). Set to 0
+rem             to fall back to first-clause-only.
+if not defined ASTRA_SPEAK_STREAM set "ASTRA_SPEAK_STREAM=1"
+rem   reflex    always-warm tiny model answers interjections while the mouth
+rem             composes. Ships DARK; needs a small model id in LM Studio.
+rem set "ASTRA_REFLEX_MODEL=<small-model-id>"
 
 rem --- P5.5 local adaptable architect ----------------------------------------
 set "ASTRA_ARCHITECT_MODEL_PATH=%ASTRA_MODELS_ROOT%\qwen2.5-coder-7b"

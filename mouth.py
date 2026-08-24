@@ -165,7 +165,7 @@ class AstraMouth:
         peak = float(np.max(np.abs(x)) or 1.0)
         return (x / peak * 0.07).astype(np.float32)
 
-    def _prepend_breath(self, path, kind):
+    def _append_breath(self, path, kind):
         import wave
 
         import numpy as np
@@ -180,7 +180,7 @@ class AstraMouth:
             fh.setnchannels(1)
             fh.setsampwidth(2)
             fh.setframerate(sr)
-            fh.writeframes(breath.tobytes() + raw)
+            fh.writeframes(raw + breath.tobytes())
 
     def _clean_text(self, text):
         text = re.sub(r"\[\[.*?\]\]", "", text)
@@ -233,15 +233,19 @@ class AstraMouth:
             return 0.0
         t0 = time.time()
         self._speak_file(clean_text)
-        # a join = this clause follows the last one closely; breathe
-        # by how the LAST one ended. Never on a fresh utterance.
+        # The breath ends the phrase she just said -- it FILLS the pause
+        # while the next clause is still being made, instead of arriving
+        # late stitched to the front of it (Jasper, 2026-08-24 22:28:
+        # "breaths are used WITH the silence, not instead of it").
+        # Comma -> short inhale; full stop -> full inhale; a settling
+        # breath after the last sentence is human enough to keep.
         try:
-            if (os.environ.get("ASTRA_MOUTH_BREATH", "1") != "0"
-                    and (t0 - float(getattr(self, "_last_end_t", 0.0))
-                         < self._JOIN_GAP_S)):
-                _kind = getattr(self, "_last_end_kind", "")
+            if os.environ.get("ASTRA_MOUTH_BREATH", "1") != "0":
+                _tail = clean_text.rstrip()[-1:]
+                _kind = ("full" if _tail in ".!?" else
+                         ("short" if _tail == "," else ""))
                 if _kind:
-                    self._prepend_breath(self.output_file, _kind)
+                    self._append_breath(self.output_file, _kind)
         except Exception as _bre:  # noqa: BLE001
             print(f"[MOUTH] breath skipped: {_bre}", flush=True)
         _st = float(getattr(self, "_pitch_now", 0.0) or 0.0)
@@ -255,10 +259,6 @@ class AstraMouth:
         print(f"[MOUTH]: wav "
               f"{round((time.time() - t0) * 1000, 1)} ms "
               f"{'played' if dur else 'written'}")
-        self._last_end_t = time.time()
-        _tail = clean_text.rstrip()[-1:] if clean_text.rstrip() else ""
-        self._last_end_kind = ("full" if _tail in ".!?" else
-                               ("short" if _tail == "," else ""))
         return float(dur or 0.0)
 
     def speak_to_file(self, text):

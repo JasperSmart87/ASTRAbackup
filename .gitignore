@@ -13,6 +13,7 @@ astra_workspace/
 astra_archives/
 notes_archive/
 *.wav
+!assets/sounds/*.wav
 llm_response_cache.json
 literature_cache.json
 introspection_log.jsonl

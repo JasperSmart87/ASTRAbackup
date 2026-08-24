@@ -32,7 +32,9 @@ RESULT = os.path.join(ROOT, "NIGHT_TRAIN_RESULT.md")
 # measured floor is 60.8C). A bar below the floor never opens.
 COOL_START_C = int(os.environ.get("ASTRA_NIGHT_TRAIN_COOL_C", "68"))
 ABORT_C = int(os.environ.get("ASTRA_NIGHT_TRAIN_ABORT_C", "90"))
-BASE = os.path.join("models", "llama-3-8b-instruct-hf")
+# ABSOLUTE: transformers treats a relative backslash path as a repo id
+# and refuses it (live 2026-08-24 15:41, the first window).
+BASE = os.path.join(ROOT, "models", "llama-3-8b-instruct-hf")
 
 
 def log(msg: str) -> None:

@@ -1669,6 +1669,13 @@ class Brain:
         past my arm, and it tells me by how much. What happened to my last one
         is in "I tried to" above.
 
+        [[TONE: <slow | fast | soft | strong | steady | warm>]]
+        Colours how the NEXT words leave my mouth -- pace and steadiness,
+        the same words I use for what I hear. My voice cannot bend pitch
+        yet, so high and low stay listening words. Use it when the way of
+        saying matters: soft for something tender, slow for something
+        heavy. Nobody sees the tag, only hears the difference.
+
         [[MOVE: reach <left|right> <x> <y> <z>]]
         My arm, aimed anywhere I like, in metres from my hips: +x my right,
         +y up, +z in front of me. Not one of the places somebody named for me

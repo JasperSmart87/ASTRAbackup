@@ -113,10 +113,53 @@ def main() -> None:
             if msg.message == WM_HOTKEY:
                 apply(not state["on"])
 
+    def dock_to_watch() -> None:
+        """While a Watch sitting is on, sit in the watched window's
+        corner and follow it when it moves. A hand-parked spot is
+        respected until the target window itself moves again."""
+        import json as _json
+        user32 = ctypes.windll.user32
+
+        class RECT(ctypes.Structure):
+            _fields_ = [("left", wintypes.LONG), ("top", wintypes.LONG),
+                        ("right", wintypes.LONG), ("bottom", wintypes.LONG)]
+        last = {"rect": None, "on": False}
+        W, H = 480, 820
+        while True:
+            time.sleep(2.0)
+            try:
+                with urllib.request.urlopen(
+                        "http://127.0.0.1:5000/api/watch", timeout=2) as r:
+                    st = _json.loads(r.read().decode("utf-8", "replace"))
+            except Exception:
+                continue
+            on = bool(st.get("on"))
+            hw = int(st.get("hwnd") or 0)
+            if not on or not hw:
+                last["on"] = False
+                continue
+            rc = RECT()
+            if not user32.GetWindowRect(hw, ctypes.byref(rc)):
+                continue
+            rect = (rc.left, rc.top, rc.right, rc.bottom)
+            if last["on"] and rect == last["rect"]:
+                continue
+            last["on"] = True
+            last["rect"] = rect
+            oh = state["hwnd"] or _hwnd_of(window)
+            state["hwnd"] = oh
+            if not oh:
+                continue
+            x = max(rc.left, rc.right - W - 12)
+            y = max(rc.top, rc.bottom - H - 12)
+            user32.MoveWindow(oh, x, y, W, H, True)
+            print(f"[overlay] docked to the watched window at {x},{y}")
+
     def after_start() -> None:
         state["hwnd"] = _hwnd_of(window)
         apply(False)
         threading.Thread(target=hotkeys, daemon=True).start()
+        threading.Thread(target=dock_to_watch, daemon=True).start()
 
     webview.start(after_start, gui="edgechromium")
 

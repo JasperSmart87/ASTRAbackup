@@ -52,7 +52,12 @@ class VesselChatOverlay(unittest.TestCase):
 
     def test_overlay_is_her_and_caption(self):
         html = _read(os.path.join("templates", "vessel.html"))
-        self.assertIn("body.mode-overlay #vessel-chat,", html)
+        # 2026-08-24 (Jasper): the overlay now carries a slim reply
+        # pill -- type to her over the video, no layout shift. The
+        # LOG stays hidden; the chat panel itself does not.
+        self.assertNotIn("body.mode-overlay #vessel-chat,", html)
+        self.assertIn("body.mode-overlay #vessel-chat.slim", html)
+        self.assertIn("#vessel-chat.slim #vessel-chat-log", html)
         self.assertIn("body.mode-overlay #vessel-sees,", html)
         self.assertIn("body.mode-overlay #vessel-body-line,", html)
         self.assertIn("body.mode-overlay #vessel-thought { display: none !important; }", html)

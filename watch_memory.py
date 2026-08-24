@@ -21,6 +21,13 @@ _ROOT = os.path.dirname(os.path.abspath(__file__))
 EVENTS_PATH = os.path.join(_ROOT, "watch_events.jsonl")
 LIVE_PATH = os.path.join(_ROOT, "watch_session.json")
 MAX_LOOKS = 36
+# Keep the SHAPE of a sitting, not its tail: live 2026-08-23 a 17-minute
+# video kept only the last ~4 minutes of heard lines -- the whole first
+# act (the intro, the lost world, the fairy chest) was evicted before
+# stop() ever ran. Head stays, tail rolls.
+LOOKS_KEEP_HEAD = 8
+HEARD_KEEP_HEAD = 8
+HEARD_KEEP_TAIL = 40
 MAX_LINE = 400
 # ~4 s of Piper. Live 72-char lines were still 6-11 s wav (~10 char/s).
 WATCH_SAY_LIMIT = 44
@@ -125,7 +132,8 @@ def note(line: str) -> bool:
         if looks and _too_like(str(looks[-1].get("text") or ""), text):
             return False
         if len(looks) >= MAX_LOOKS:
-            looks.pop(0)
+            # roll the oldest of the TAIL; the first looks stay
+            del looks[LOOKS_KEEP_HEAD:LOOKS_KEEP_HEAD + 1]
         looks.append({"at": round(time.time(), 3), "text": text})
         if len(looks) == 1 or not str(_session.get("picture") or "").strip():
             _session["picture"] = text[:220]
@@ -148,6 +156,7 @@ def _finish_unlocked() -> Dict[str, Any]:
     started = float(sess.get("started") or now)
     sess["seconds"] = round(max(0.0, now - started), 1)
     sess["n_looks"] = len(sess.get("looks") or [])
+    sess["n_heard"] = int(sess.get("n_heard") or len(sess.get("heard") or []))
     _session = None
     _save_live(None)
     return sess
@@ -203,9 +212,20 @@ def format_event(event: Dict[str, Any]) -> str:
         lines.append("Picture: " + picture)
     qa = event.get("qa") or []
     heard = event.get("heard") or []
+    n_heard = int(event.get("n_heard") or len(heard))
     if heard:
-        lines.append("Heard:")
-        for h in heard[-8:]:
+        lines.append("Heard: kept " + str(len(heard))
+                     + " of " + str(n_heard))
+        head = heard[:3] if len(heard) > 11 else []
+        tail = heard[-8:] if len(heard) > 11 else list(heard)
+        for h in head:
+            bits = str(h.get("text") or "")
+            lab = str(h.get("label") or "")
+            lines.append("  " + bits + ((" [" + lab + "]") if lab else ""))
+        gap = len(heard) - len(head) - len(tail)
+        if gap > 0:
+            lines.append("  ... " + str(gap) + " more ...")
+        for h in tail:
             bits = str(h.get("text") or "")
             lab = str(h.get("label") or "")
             lines.append("  " + bits + ((" [" + lab + "]") if lab else ""))
@@ -280,8 +300,9 @@ def note_heard(text: str, sample: Optional[Dict[str, Any]] = None) -> None:
             "wps": sample.get("wps"),
             "at": time.time(),
         })
-        if len(heard) > 24:
-            del heard[:-24]
+        _session["n_heard"] = int(_session.get("n_heard") or 0) + 1
+        if len(heard) > HEARD_KEEP_HEAD + HEARD_KEEP_TAIL:
+            del heard[HEARD_KEEP_HEAD:-HEARD_KEEP_TAIL]
         _save_live(_session)
 
 

@@ -121,6 +121,9 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001
         log(f"lms unload skipped: {e}")
 
+    # Mouth track: the frame outvoted 8:1 lost the honesty gate once;
+    # boost it so style rides on calibration, not over it.
+    os.environ.setdefault("ASTRA_IDENTITY_FRAME_BOOST", "12")
     rc = run_guarded(
         [VENV_PY, os.path.join("tools", "train_persona.py"),
          "--base", BASE, "--command-ratio", "0"],

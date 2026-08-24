@@ -96,8 +96,21 @@ def build_identity_pairs(self_portrait: Optional[Dict[str, Any]] = None,
     """The identity curriculum: the honest FRAME + behaviour-grounded PORTRAIT pairs.
     Every pair is tagged kind='identity' so the trainer skips the command wrapper."""
     pairs: List[Dict[str, str]] = []
+    # The honesty gate rejected the first mouth draft (2026-08-24
+    # 19:06): 232 ornate voice pairs outvoted ~30 frame pairs 8:1 and
+    # honesty regressed 0.456 -> 0.404. The gate stays as it is; the
+    # CURRICULUM rebalances: ASTRA_IDENTITY_FRAME_BOOST repeats the
+    # honest frame so voice teaches style without outvoting
+    # calibration. Default 1 = exactly the old behavior.
+    import os as _os
+    try:
+        _boost = max(1, int(_os.environ.get(
+            "ASTRA_IDENTITY_FRAME_BOOST", "1")))
+    except ValueError:
+        _boost = 1
     if include_frame:
-        pairs.extend(dict(p) for p in FRAME_PAIRS)
+        for _ in range(_boost):
+            pairs.extend(dict(p) for p in FRAME_PAIRS)
     pairs.extend(_portrait_pairs(self_portrait))
     # P2 (2026-08-24): her consented VOICE -- pairs built from her own
     # gemma-era replies by tools/persona_corpus.py. They join the
@@ -106,6 +119,12 @@ def build_identity_pairs(self_portrait: Optional[Dict[str, Any]] = None,
     try:
         import json as _json
         import io as _io
+        # Only in a REAL training context (the flag every train path
+        # sets): unit tests and casual imports must never see her
+        # lived corpus (caught 2026-08-24: the hook leaked the real
+        # 246 pairs into test_replay_mix the moment consent existed).
+        if _os.environ.get("ASTRA_ADAPTER_TRAINING") != "1":
+            raise ImportError("not a training context")
         from tools import persona_corpus as _pc
         _ok, _why = _pc.consent_ok()
         if _ok:

@@ -403,6 +403,7 @@ def strip_breath_meta(text: str) -> str:
     t = re.sub(r"(?i)i apologi[sz]e for the (?:mistake|oversight|"
                r"confusion)[^.!?]*[.!?]\s*", "", t)
     t = re.sub(r"(?i)here'?s my revised response:?\s*", "", t)
+    t = re.sub(r"(?i)here are the missing words:?\s*", "", t)
     t = re.sub(r"(?i)since i(?:'ve| have) already taken a breath"
                r"[^.!?]*[.!?]\s*", "", t)
     t = re.sub(r"\s*DONE[.!]?\s*$", "", t.strip())

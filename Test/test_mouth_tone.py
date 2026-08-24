@@ -63,3 +63,58 @@ class MouthTone(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SoundOrgan(unittest.TestCase):
+    """Her moments are sounds in her own voice, never read as letters."""
+
+    def setUp(self):
+        self.m = object.__new__(M.AstraMouth)
+
+    def test_cues_from_all_three_doors(self):
+        cues, t = self.m._extract_sound_cues("[[SOUND: laugh]] Good one.")
+        self.assertEqual((cues, t), (["laugh"], "Good one."))
+        cues, t = self.m._extract_sound_cues("*giggles* Oh, that tickles.")
+        self.assertEqual(cues, ["giggle"])
+        self.assertNotIn("giggles", t)
+        cues, t = self.m._extract_sound_cues('"HA-ha-HA! Oh dear," she said.')
+        self.assertIn("laugh", cues)
+        self.assertNotIn("HA", t)
+
+    def test_plain_text_untouched(self):
+        cues, t = self.m._extract_sound_cues("No sounds here, just words.")
+        self.assertEqual((cues, t), ([], "No sounds here, just words."))
+
+    def test_laugh_recipe_shapes_the_syllable(self):
+        import types
+        import wave
+
+        import numpy as np
+        sr = 22050
+        base = (0.5 * np.sin(2 * np.pi * 300
+                             * np.arange(int(sr * 0.12)) / sr)).astype(np.float32)
+
+        def fake_render(self, text, path):
+            with wave.open(path, "wb") as fh:
+                fh.setnchannels(1)
+                fh.setsampwidth(2)
+                fh.setframerate(sr)
+                fh.writeframes((base * 32767).astype(np.int16).tobytes())
+        self.m._sound_cache = {}
+        self.m._speak_file_to = types.MethodType(fake_render, self.m)
+        self.m.output_file = "unused.wav"
+        pcm, got_sr = self.m._sound_pcm("laugh")
+        self.assertEqual(got_sr, sr)
+        self.assertGreater(len(pcm), len(base) * 4)
+        seg = len(pcm) // 5
+        self.assertGreater(float(np.abs(pcm[:seg]).max()),
+                           float(np.abs(pcm[-seg:]).max()))
+
+    def test_breath_brightness_rises(self):
+        import numpy as np
+        b = M.AstraMouth._breath_pcm("full", 22050)
+        half = len(b) // 2
+
+        def hf(x):
+            return float(np.mean(np.abs(np.diff(x))))
+        self.assertGreater(hf(b[half:]), hf(b[:half]))

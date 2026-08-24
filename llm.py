@@ -38,6 +38,19 @@ OFFLINE_REPLY = "I lost that thought. Say it again?"
 # ceilinged by what is actually loaded in VRAM (checked live, never assumed).
 THINK_HEADROOM_TOKENS = int(os.environ.get("ASTRA_THINK_HEADROOM_TOKENS", "768"))
 
+# The reasoner seat (2026-08-24): dream-work prompt types may use a
+# thinking model (ASTRA_REASONER_MODEL); the MOUTH never does. Unset env
+# means every type speaks through the one configured model, exactly as
+# before -- the seat ships dark (campaign invariant: default off).
+_REASONER_PTYPES = ("loom", "oracle", "curator", "paper")
+
+
+def _model_for(ptype: str) -> str:
+    r = os.environ.get("ASTRA_REASONER_MODEL", "").strip()
+    if r and str(ptype or "") in _REASONER_PTYPES:
+        return r
+    return CONFIG.llm.model
+
 import re as _re_channel
 
 _CHANNEL_MARKER = _re_channel.compile(r"<\|?channel\|?>(?:thought\b)?")
@@ -325,6 +338,7 @@ class LLMClient:
             except Exception:  # noqa: BLE001
                 _sys = self.cfg.system_prompt
         _ptype = _prompt_type(_sys)
+        _mdl = _model_for(_ptype)
         _key = _cache_key(_ptype, _sys, prompt)
 
         messages: List[Dict[str, str]] = [{"role": "system", "content": _sys}]
@@ -408,13 +422,14 @@ class LLMClient:
                 if on_delta is not None:
                     try:
                         content = self._stream_chat(
-                            messages, temp, max_tokens, on_delta)
+                            messages, temp, max_tokens, on_delta,
+                            model=_mdl)
                     except Exception as _se:
                         log.debug(f"[LLM] stream failed, one-shot: {_se}")
                         content = None
                     if not content:
                         _kw = dict(
-                            model=self.cfg.llm.model,
+                            model=_mdl,
                             messages=messages,
                             max_tokens=max_tokens or self.cfg.llm.max_tokens,
                             temperature=temp,
@@ -647,11 +662,12 @@ class LLMClient:
             log.error(f"Vision call threw: {e}")
             return f"SYSTEM ERROR: Visual Cortex failed to process image. {e}"
 
-    def _stream_chat(self, messages, temp, max_tokens, on_delta) -> Optional[str]:
+    def _stream_chat(self, messages, temp, max_tokens, on_delta,
+                     model: Optional[str] = None) -> Optional[str]:
         t0 = time.time()
         first = True
         _kw = dict(
-            model=self.cfg.llm.model,
+            model=model or self.cfg.llm.model,
             messages=messages,
             max_tokens=max_tokens or self.cfg.llm.max_tokens,
             temperature=temp,

@@ -998,6 +998,21 @@ def astra_moves(what: str) -> dict:
     if not what:
         return {"error": "empty"}
     _tk = what.split("_")
+    # P1: the world declares the verbs. When the vessel has registered
+    # its actions, the DECLARATION is asked first: a hit dispatches with
+    # validated args, a refusal carries its reason (and reaches me now),
+    # and an unknown shape falls through to the legacy chain unchanged.
+    try:
+        import action_registry as _ar  # noqa: PLC0415
+        if _ar.live():
+            _rop, _rerr = _ar.dispatch(_tk)
+            if _rerr:
+                return {"error": _rerr}
+            if _rop:
+                _remember_motor([_rop])
+                return _enqueue_vessel_intent(_rop)
+    except Exception as _arx:  # noqa: BLE001
+        print(f"[moves] registry path suppressed: {_arx}", flush=True)
     # Task-space vocabulary (touch / step / look at me / practice reach) --
     # parsed in motor_memory so it imports light and tests can reach it.
     try:
@@ -2283,6 +2298,13 @@ def vessel_sees():
         return jsonify({"ok": False, "error": "interoception unavailable"}), 503
     data = request.get_json(silent=True) or {}
     try:
+        try:
+            import action_registry as _ar_note  # noqa: PLC0415
+            _sees = data.get("sees") or {}
+            _ar_note.note(actions=data.get("actions"),
+                          things=_sees.get("things"))
+        except Exception as _are:  # noqa: BLE001
+            log.debug(f"[APP] action registry note skipped: {_are}")
         interoception.note_sees(
             sees=data.get("sees"),
             did=data.get("did"),

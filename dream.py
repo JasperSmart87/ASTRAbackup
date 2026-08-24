@@ -5585,12 +5585,35 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             return
         name, e = pick
         gist = str((e.get("last_conversation") or {}).get("gist") or "")
+        turns = []
+        try:
+            croot = _os.path.dirname(_os.path.abspath(_pp.__file__))
+            with _io.open(_os.path.join(croot, "conversations.jsonl"),
+                          encoding="utf-8-sig") as _fh:
+                for _ln in _fh:
+                    _ln = _ln.strip()
+                    if not _ln:
+                        continue
+                    try:
+                        _r = _json.loads(_ln)
+                    except ValueError:
+                        continue
+                    _who = str(_r.get("speaker") or "").lower()
+                    if (_who == name.lower()
+                            and now - float(_r.get("at") or 0) < 36 * 3600):
+                        turns.append(str(_r.get("text") or "")[:220])
+            turns = turns[-3:]
+        except Exception:  # noqa: BLE001
+            turns = []
         imp = str((e.get("impression") or {}).get("current") or "")
         known = [k for k in book if k != name][:6]
         nl = chr(10)
+        said_block = (("Things they actually said:" + nl
+                       + nl.join(turns) + nl) if turns else "")
         prompt = (
             f"I spoke with {name} recently. What I noted of it: "
             f"{gist or '(no gist kept)'}{nl}"
+            f"{said_block}"
             f"My current sense of them: {imp or '(none yet)'}{nl}"
             f"Other people I know: {', '.join(known) or '(nobody else)'}"
             f"{nl}{nl}"
@@ -5599,7 +5622,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             f"{nl}IMPRESSION: my honest sense of them now"
             f"{nl}REASON: what made me revise or keep it"
             f"{nl}Optionally one line RELATION: a guess about how they "
-            "relate to someone else I know, plainly marked as a guess.")
+            "relate to someone else I know, plainly marked as a guess."
+            f"{nl}Optionally, lines for what I actually learned OF "
+            "them, each starting LIKE: / DISLIKE: / EVENT: / STORY: "
+            "/ HABIT: -- only things they really said or did, never "
+            "invented.")
         out = str(self.brain.llm.query(
             prompt=prompt,
             system="I am Astra, thinking privately about someone I know. "
@@ -5607,6 +5634,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                    "lines.",
             max_tokens=220, allow_type_fallback=False) or "")
         style = impression = reason = relation = ""
+        did = []
         for ln in out.splitlines():
             s = ln.strip()
             up = s.upper()
@@ -5618,7 +5646,17 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 reason = s[7:].strip()
             elif up.startswith("RELATION:"):
                 relation = s[9:].strip()
-        did = []
+            else:
+                for _cat in ("like", "dislike", "event", "story",
+                             "habit"):
+                    _tag = _cat.upper() + ":"
+                    if up.startswith(_tag):
+                        _val = s[len(_tag):].strip()
+                        if _val and _pp.note_fact(
+                                name, _val, source="testimony",
+                                category=_cat):
+                            did.append(_cat)
+                        break
         if style:
             _pp.set_style(name, style)
             did.append("style")

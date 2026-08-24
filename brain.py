@@ -92,6 +92,11 @@ class Brain:
         self.llm = llm
         self.state = state
         self.vessel = vessel
+        try:
+            import people as _pp_hook  # noqa: PLC0415
+            _pp_hook.set_vessel(vessel)
+        except Exception:  # noqa: BLE001
+            pass
         self.artificer = artificer
         self.persona = persona
         self.jurist = jurist

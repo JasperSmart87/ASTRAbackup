@@ -51,6 +51,14 @@ def _model_for(ptype: str) -> str:
         return r
     return CONFIG.llm.model
 
+
+# Only a model that actually THINKS gets the transient room: granted to
+# a non-thinker it is 768 tokens of ramble (live 2026-08-24, the llama
+# mouth wrote out=817 against a brief). Name-matched by seat id.
+import re as _re_think  # module import sits below this block
+_THINKING_PAT = _re_think.compile(
+    r"gemma|deepseek|r1|qwq|reason|think", _re_think.I)
+
 import re as _re_channel
 
 _CHANNEL_MARKER = _re_channel.compile(r"<\|?channel\|?>(?:thought\b)?")
@@ -352,7 +360,8 @@ class LLMClient:
                 messages, reserve=max(_ta.RESERVE_MIN, min(_want, 512)))
             _cap = _ta.cap_output(_pest, _want)
             max_tokens = max(_ta.RESERVE_MIN, _cap)
-            if THINK_HEADROOM_TOKENS > 0:
+            if (THINK_HEADROOM_TOKENS > 0
+                    and _THINKING_PAT.search(_mdl or "")):
                 _ld, _ = _loaded_context(self.cfg.llm.base_url)
                 if _ld > (_pest + max_tokens + 64):
                     max_tokens = min(max_tokens + THINK_HEADROOM_TOKENS,

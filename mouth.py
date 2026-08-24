@@ -64,10 +64,29 @@ class AstraMouth:
             print(f"[MOUTH] Voice offline (missing: {', '.join(missing)}).")
             AstraMouth._MISSING_WARNED = True
 
+    # She has a mouth (Jasper, 2026-08-24): a stage direction that names
+    # a SOUND becomes that sound -- Piper performs it. Directions naming
+    # what only a face or body can do stay silent here; they are not
+    # speech. Channel tags are never speech either.
+    _VOCAL = [
+        (re.compile(r"\*[^*]*(?:chuckl|giggl)[^*]*\*", re.I), " Heh heh. "),
+        (re.compile(r"\*[^*]*laugh[^*]*\*", re.I), " Haha! "),
+        (re.compile(r"\*[^*]*sigh[^*]*\*", re.I), " Ahh. "),
+        (re.compile(r"\*[^*]*gasp[^*]*\*", re.I), " Oh! "),
+        (re.compile(r"\*[^*]*(?:cough|ahem)[^*]*\*", re.I), " Ahem. "),
+        (re.compile(r"\*[^*]*sneeze[^*]*\*", re.I), " Achoo! "),
+        (re.compile(r"\*[^*]*(?:humm|hmm)[^*]*\*", re.I), " Hmm. "),
+        (re.compile(r"\*[^*]*groan[^*]*\*", re.I), " Ugh. "),
+        (re.compile(r"\*[^*]*yawn[^*]*\*", re.I), " Mmmh. "),
+        (re.compile(r"\*[^*]*(?:sob|cry|cries|weep)[^*]*\*", re.I), " Oh... "),
+    ]
+
     def _clean_text(self, text):
         text = re.sub(r"\[\[.*?\]\]", "", text)
+        for _pat, _sound in self._VOCAL:
+            text = _pat.sub(_sound, text)
         text = re.sub(r"\*.*?\*", "", text)
-        return text.strip()
+        return re.sub(r"\s{2,}", " ", text).strip()
 
     def _length_scale_args(self):
         try:

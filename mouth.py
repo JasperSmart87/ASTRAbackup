@@ -81,6 +81,59 @@ class AstraMouth:
         (re.compile(r"\*[^*]*(?:sob|cry|cries|weep)[^*]*\*", re.I), " Oh... "),
     ]
 
+    # P4: her CHOSEN tone. The same words her hearing uses (tone.py
+    # labels), minus pitch: Piper has no pitch control, so high/low stay
+    # heard-only words -- her ears can name what this larynx cannot bend.
+    # A future voice-conversion organ adds pitch; nothing here pretends to.
+    _TONE_WORDS = {
+        "slow":   {"length": 1.18},
+        "fast":   {"length": 0.86},
+        "quick":  {"length": 0.86},
+        "soft":   {"noise_scale": 0.45, "noise_w": 0.55},
+        "strong": {"noise_scale": 0.85},
+        "steady": {"noise_w": 0.40},
+        "warm":   {"length": 1.08, "noise_scale": 0.55},
+    }
+    _TONE_TAG = re.compile(r"\[\[\s*TONE\s*:\s*([^\]]{1,40})\]\]", re.I)
+
+    def _parse_tone(self, text):
+        """Collect [[TONE: ...]] words. _clean_text strips the tags."""
+        words = []
+        for m in self._TONE_TAG.finditer(str(text or "")):
+            words += [w for w in m.group(1).lower().split()
+                      if w in self._TONE_WORDS]
+        return words
+
+    def _tone_args(self, words, base_args):
+        """Fold chosen tone into piper args. Baseline length survives as a
+        factor; chosen words multiply it. Clamped so no word can caricature."""
+        if os.environ.get("ASTRA_MOUTH_TONE", "1") == "0" or not words:
+            return base_args
+        length = 1.0
+        for a in range(len(base_args) - 1):
+            if base_args[a] == "--length_scale":
+                try:
+                    length = float(base_args[a + 1])
+                except ValueError:
+                    pass
+        noise_scale = noise_w = None
+        for w in words:
+            spec = self._TONE_WORDS.get(w) or {}
+            length *= spec.get("length", 1.0)
+            if "noise_scale" in spec:
+                noise_scale = spec["noise_scale"]
+            if "noise_w" in spec:
+                noise_w = spec["noise_w"]
+        out = []
+        length = max(0.70, min(1.40, length))
+        if abs(length - 1.0) > 0.01:
+            out += ["--length_scale", f"{length:.3f}"]
+        if noise_scale is not None:
+            out += ["--noise_scale", f"{max(0.2, min(1.0, noise_scale)):.2f}"]
+        if noise_w is not None:
+            out += ["--noise_w", f"{max(0.2, min(1.0, noise_w)):.2f}"]
+        return out
+
     def _clean_text(self, text):
         text = re.sub(r"\[\[.*?\]\]", "", text)
         for _pat, _sound in self._VOCAL:
@@ -114,11 +167,16 @@ class AstraMouth:
         return []
 
     def speak(self, text):
+        tone_words = self._parse_tone(text)
         clean_text = self._clean_text(text)
         if not clean_text:
             return 0.0
         with self._lock:
-            return self._speak_locked(clean_text)
+            self._tone_now = tone_words
+            try:
+                return self._speak_locked(clean_text)
+            finally:
+                self._tone_now = []
 
     def _speak_locked(self, clean_text):
         if not self.piper_bin or not os.path.exists(self.piper_bin):
@@ -142,7 +200,9 @@ class AstraMouth:
 
     def _base_cmd(self):
         cmd = [self.piper_bin, "--model", self.model]
-        cmd.extend(self._length_scale_args())
+        _base = self._length_scale_args()
+        _chosen = getattr(self, "_tone_now", [])
+        cmd.extend(self._tone_args(_chosen, _base) if _chosen else _base)
         if os.path.exists(self.config):
             cmd.extend(["--config", self.config])
         return cmd

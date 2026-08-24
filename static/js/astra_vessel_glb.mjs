@@ -1044,6 +1044,24 @@ async function mountVessel(canvas, hud) {
     }
     return bits.join("; ");
   }
+  // P1: the world declares the verbs. What this body can be asked to do,
+  // as schemas. The server validates a [[MOVE:]] against THIS declaration,
+  // refuses with the reason, and derives her dream options from it -- a
+  // verb added here appears everywhere with no server change.
+  const VESSEL_ACTIONS = [
+    { name: "look_at", aliases: ["look"], desc: "turn to a thing",
+      params: { id: { type: "thing_id" } }, op: "attend", hold: 2.5 },
+    { name: "go_to", aliases: ["go"], desc: "walk to a thing",
+      params: { id: { type: "thing_id" } }, op: "approach", hold: 6.0 },
+    { name: "take", aliases: ["touch"], desc: "reach for a thing",
+      params: { id: { type: "thing_id" } }, op: "take", hold: 4.0 },
+    { name: "reach", desc: "aim a hand, metres from hips",
+      params: { side: { type: "enum", values: ["left", "right"] },
+                x: { type: "number", min: -1.2, max: 1.2 },
+                y: { type: "number", min: -0.5, max: 1.9 },
+                z: { type: "number", min: -1.2, max: 1.2 } },
+      op: "reach", hold: 3.0 },
+  ];
   function reportSees() {
     const now = performance.now();
     if (now - _seesAt < SEES_PERIOD_MS) return;
@@ -1104,6 +1122,7 @@ async function mountVessel(canvas, hud) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        actions: VESSEL_ACTIONS,
         sees: {
           on,
           because: g ? g.gazeBecause : "",

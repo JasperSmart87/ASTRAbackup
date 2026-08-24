@@ -493,6 +493,16 @@ def seen_moves(body: Any, kind: str) -> List[str]:
     kind = str(kind or "").strip().lower()
     if kind == "settle" or not kind:
         return []
+    # P1: when the vessel has declared its verbs, options come from the
+    # DECLARATION -- a new verb it registers appears in my dreams with
+    # no change here. Dark registry -> the percept walk below, as ever.
+    try:
+        import action_registry as _ar  # noqa: PLC0415
+        _got = _ar.dream_options(kind)
+        if _got is not None:
+            return _got
+    except Exception:  # noqa: BLE001
+        pass
     things = ((body or {}).get("sees") or {}).get("things") or []
     out: List[str] = []
     for t in things:

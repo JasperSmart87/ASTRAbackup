@@ -183,3 +183,6 @@ conversations.jsonl
 # what she has claimed about herself out loud, and whether it held.
 # Hers, like the rest of her record -- encrypted ark, not the code repo.
 claim_checks.jsonl
+
+# promotion backups (virgin -> csm tool)
+_promotion_backup/

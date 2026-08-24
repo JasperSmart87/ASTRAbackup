@@ -1012,6 +1012,24 @@ class Artificer:
             if _see_full:
                 prompt = ("Room in four short sentences: who is there, "
                           "main objects, light, mood.")
+                # Profiles: piggyback a looks-line for a KNOWN face whose
+                # description is stale -- the vision call is already being
+                # paid for; no new call, ever (Jasper's economy law).
+                self._looks_target = ""
+                try:
+                    if _faces:
+                        import people as _pl  # noqa: PLC0415
+                        import time as _tt  # noqa: PLC0415
+                        for _n, _l in _faces:
+                            if _tt.time() - _pl.looks_age(str(_n)) > 7 * 86400:
+                                self._looks_target = str(_n)
+                                prompt += (
+                                    f" Also, one plain sentence: how does "
+                                    f"{self._looks_target} look today? "
+                                    f"Start that sentence with LOOKS:")
+                                break
+                except Exception:  # noqa: BLE001
+                    self._looks_target = ""
             else:
                 _mins = max(1, int((_now_see - _prev_at) // 60))
                 prompt = (
@@ -1026,6 +1044,20 @@ class Artificer:
                     "short sentence."
                 )
         _vision = self.llm.vision(prompt, base64_img, max_tokens=80 if not _see_full else 120)
+        try:
+            _lt = str(getattr(self, "_looks_target", "") or "")
+            if _lt and _vision and "LOOKS:" in _vision:
+                _pre, _, _post = _vision.partition("LOOKS:")
+                _line = _post.strip().splitlines()[0].strip() if _post.strip() else ""
+                if _line:
+                    import people as _pl2  # noqa: PLC0415
+                    _pl2.set_looks(_lt, _line)
+                    log.info(f"[SEE] noted how {_lt} looks today")
+                # the looks-line is for my people book, not the room
+                _vision = _pre.strip()
+                self._looks_target = ""
+        except Exception as _lke:  # noqa: BLE001
+            log.debug(f"[SEE] looks note skipped: {_lke}")
         if (_see_full and _vision and "SYSTEM ERROR" not in _vision
                 and "VISION UNAVAILABLE" not in _vision):
             self._last_see_desc = str(_vision)[:1500]

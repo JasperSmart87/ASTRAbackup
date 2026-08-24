@@ -266,6 +266,14 @@ def note_fact(name: str, text: str, source: str = "observed",
         return True
 
 
+def looks_age(name: str) -> float:
+    """Timestamp of the current looks-line; 0.0 when there is none."""
+    with _LOCK:
+        e = _load().get(str(name or "").strip()) or {}
+        hist = (e.get("looks") or {}).get("history") or []
+        return float(hist[-1].get("at")) if hist else 0.0
+
+
 def set_looks(name: str, text: str) -> bool:
     """How they look, in her words. Full history kept -- recording is free."""
     name = str(name or "").strip()
@@ -431,6 +439,20 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
     return "\n".join(lines)
 
 
+_VESSEL_REF = None
+
+
+def set_vessel(vessel) -> None:
+    """Brain hands over its vessel at boot (weakly held) so biography
+    can search her long-term memory AT QUERY TIME. Never ambient."""
+    global _VESSEL_REF
+    try:
+        import weakref
+        _VESSEL_REF = weakref.ref(vessel)
+    except Exception:  # noqa: BLE001
+        _VESSEL_REF = None
+
+
 def shared_memories(name: str, limit: int = 2) -> List[str]:
     """Sittings this person was part of, from the watch record
     (voice-labeled hearings, who= cues). File-based and cheap; called
@@ -455,6 +477,18 @@ def shared_memories(name: str, limit: int = 2) -> List[str]:
                 out.append(f"watched {t} ({_ago(ev.get('started'))})")
     except Exception:  # noqa: BLE001
         pass
+    if len(out) < max(1, int(limit)) and _VESSEL_REF is not None:
+        try:
+            v = _VESSEL_REF()
+            if v is not None:
+                hit = str(v.search_memory(who, limit=1) or "")
+                for piece in hit.split(" | "):
+                    piece = piece.strip()
+                    if piece and who in piece.lower():
+                        out.append("remembered: " + piece[:160])
+                        break
+        except Exception:  # noqa: BLE001
+            pass
     return out
 
 

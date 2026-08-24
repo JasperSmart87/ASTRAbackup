@@ -1480,6 +1480,18 @@ def audio_capture_loop() -> None:
     """Always-on mic; never drops speech while Astra is busy."""
     global _voice_buffer
     log.info("Audio sensorium online — ears closed until Mic on.")
+    # The turn clock caught her FIRST book-recall paying ~31 s of cold
+    # embedder load (live 2026-08-24 15:16). Warm it at boot, off-thread:
+    # the price is paid while she is still stretching, not mid-question.
+    def _warm_embedder():
+        try:
+            time.sleep(4.0)
+            vessel.search_memory("warm up", limit=1)
+            log.info("[APP] embedder warmed at boot")
+        except Exception as _we:  # noqa: BLE001
+            log.debug(f"[APP] embedder warm-up skipped: {_we}")
+    threading.Thread(target=_warm_embedder, daemon=True,
+                     name="astra-embed-warm").start()
     while True:
         # Closed ears cost nothing and open no device.
         if _ears_deaf():

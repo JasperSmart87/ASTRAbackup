@@ -161,3 +161,64 @@ class ClauseSpeech(EarlySpeech):
                 self.emit(clean)
             except Exception:
                 pass
+
+
+def _walk(full: str, head: str):
+    """Whitespace-tolerant prefix walk. Returns (status, i, j) where i
+    is the index into `full` where the match ended, j into the
+    normalized head: status is "diverged", "head_exhausted" (prefix
+    fully inside full; full[i:] is the unspoken tail) or
+    "full_exhausted" (the stream ran PAST the final text; the overhang
+    is the head's remainder)."""
+    text = str(full or "").strip()
+    h = " ".join(str(head or "").split())
+    i = j = 0
+    while i < len(text) and j < len(h):
+        a, b = text[i], h[j]
+        if a.isspace():
+            while i < len(text) and text[i].isspace():
+                i += 1
+            if b == " ":
+                j += 1
+            continue
+        if b == " ":
+            j += 1
+            continue
+        if a != b:
+            return "diverged", i, j
+        i += 1
+        j += 1
+    if j >= len(h):
+        return "head_exhausted", i, j
+    return "full_exhausted", i, j
+
+
+def plan_delivery(final_text: str, streamed_prefix: str, extra: str,
+                  streaming_on: bool):
+    """What the mouth may REPLAY after clause streaming, and what the
+    chat log must show. One ledger; never a re-read; the log carries at
+    least everything the voice said (Jasper, 2026-08-24).
+
+    Returns (to_play, speak_extra, chat_text, note).
+    """
+    text = str(final_text or "").strip()
+    head = str(streamed_prefix or "").strip()
+    ex = str(extra or "").strip()
+    if not streaming_on or not head:
+        return text, bool(ex), text, "no-stream"
+    status, i, j = _walk(text, head)
+    norm_head = " ".join(head.split()).lower()
+    norm_ex = " ".join(ex.split()).lower()
+    speak_extra = bool(ex) and norm_ex not in norm_head
+    if status == "head_exhausted":
+        tail = text[i:].strip()
+        return tail, speak_extra, text, (f"stream covered {i} chars; "
+                                         f"tail {len(tail)}")
+    if status == "full_exhausted":
+        overhang = head[j:].strip()
+        chat = (text + " " + overhang).strip() if overhang else text
+        return "", speak_extra, chat, (f"stream overran the text by "
+                                       f"{len(overhang)} chars; log keeps them")
+    # diverged: the voice already told the story its own way. Silence
+    # over repetition -- a missed clause costs less than a triple read.
+    return "", speak_extra, text, f"diverged at {i}; not re-reading"

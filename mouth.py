@@ -148,6 +148,11 @@ class AstraMouth:
         return cmd
 
     def _play_wav(self, path):
+        try:
+            import token_account as _ta_w  # noqa: PLC0415
+            _ta_w.mark("first_wav")
+        except Exception:
+            pass
         """Same bytes the dashboard Play button uses. Rate comes from the header."""
         if not HAS_PYAUDIO or not path or not os.path.exists(path):
             return False

@@ -238,3 +238,29 @@ if __name__ == "__main__":
         print("identity skip:", e)
     print("WORKING", WORKING)
     print("Law: dump nothing extra. Search with look_up. Summary only.")
+
+
+# ---- the turn clock (P0): four numbers, not a feeling -----------------------
+_TURN_T = {"t0": 0.0, "marks": {}}
+
+
+def turn_start() -> None:
+    """Wall-clock zero for this turn's stage marks."""
+    _TURN_T["t0"] = time.monotonic()
+    _TURN_T["marks"] = {}
+
+
+def mark(stage: str) -> None:
+    """First occurrence per turn wins; repeats are the same organ again."""
+    if not _TURN_T["t0"]:
+        return
+    _TURN_T["marks"].setdefault(str(stage), time.monotonic() - _TURN_T["t0"])
+
+
+def turn_report() -> str:
+    m = _TURN_T["marks"]
+    if not m:
+        return ""
+    return " ".join(
+        k + "=" + str(int(v * 1000)) + "ms"
+        for k, v in sorted(m.items(), key=lambda kv: kv[1]))

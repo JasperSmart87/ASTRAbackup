@@ -99,6 +99,23 @@ def build_identity_pairs(self_portrait: Optional[Dict[str, Any]] = None,
     if include_frame:
         pairs.extend(dict(p) for p in FRAME_PAIRS)
     pairs.extend(_portrait_pairs(self_portrait))
+    # P2 (2026-08-24): her consented VOICE -- pairs built from her own
+    # gemma-era replies by tools/persona_corpus.py. They join the
+    # curriculum ONLY when the consent record approves the exact corpus
+    # (sha-matched). No consent, no voice; the frame still trains.
+    try:
+        import json as _json
+        import io as _io
+        from tools import persona_corpus as _pc
+        _ok, _why = _pc.consent_ok()
+        if _ok:
+            with _io.open(_pc.OUT, encoding="utf-8-sig") as _fh:
+                for _ln in _fh:
+                    _ln = _ln.strip()
+                    if _ln:
+                        pairs.append(_json.loads(_ln))
+    except Exception:  # noqa: BLE001 -- absent corpus is a quiet no
+        pass
     for p in pairs:
         p["kind"] = "identity"
     return pairs

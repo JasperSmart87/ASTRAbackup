@@ -295,6 +295,7 @@ def note_heard(text: str, sample: Optional[Dict[str, Any]] = None) -> None:
         heard = _session.setdefault("heard", [])
         heard.append({
             "text": line,
+            "voice": str(sample.get("voice") or ""),
             "label": str(sample.get("label") or ""),
             "hz": sample.get("hz"),
             "wps": sample.get("wps"),

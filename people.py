@@ -239,8 +239,13 @@ def kind_of(name: str) -> str:
         return "person"
 
 
-def note_fact(name: str, text: str, source: str = "observed") -> bool:
-    """Something learned about them. Deduped on exact text, capped."""
+def note_fact(name: str, text: str, source: str = "observed",
+              category: str = "") -> bool:
+    """Something learned about them. Deduped on exact text; UNCAPPED --
+    recording is free, the budget only concerns what biography SENDS
+    (Jasper's economy law, 2026-08-24). `category`: like / dislike /
+    event / story / habit / relation -- so a question about likes can
+    pull just the likes."""
     name = str(name or "").strip()
     text = str(text or "").strip()
     if not name or not text:
@@ -251,11 +256,93 @@ def note_fact(name: str, text: str, source: str = "observed") -> bool:
         facts = list(e.get("facts") or [])
         if any(f.get("text") == text[:300] for f in facts):
             return False
-        facts.append({"text": text[:300], "source": str(source)[:24],
-                      "at": round(time.time(), 3)})
-        e["facts"] = facts[-_MAX_FACTS:]
+        row = {"text": text[:300], "source": str(source)[:24],
+               "at": round(time.time(), 3)}
+        if category:
+            row["category"] = str(category)[:16]
+        facts.append(row)
+        e["facts"] = facts
         _save(d)
         return True
+
+
+def set_looks(name: str, text: str) -> bool:
+    """How they look, in her words. Full history kept -- recording is free."""
+    name = str(name or "").strip()
+    text = " ".join(str(text or "").split())[:240]
+    if not name or not text:
+        return False
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        lk = e.setdefault("looks", {"current": "", "history": []})
+        if text != lk.get("current"):
+            lk["history"].append({"text": text, "at": round(time.time(), 3)})
+            lk["current"] = text
+        _save(d)
+        return True
+
+
+def set_style(name: str, text: str) -> bool:
+    """How they talk, in her words."""
+    name = str(name or "").strip()
+    text = " ".join(str(text or "").split())[:240]
+    if not name or not text:
+        return False
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        st = e.setdefault("style", {"current": "", "history": []})
+        if text != st.get("current"):
+            st["history"].append({"text": text, "at": round(time.time(), 3)})
+            st["current"] = text
+        _save(d)
+        return True
+
+
+def impression(name: str) -> Dict[str, Any]:
+    with _LOCK:
+        d = _load()
+        e = d.get(str(name or "").strip()) or {}
+        return dict(e.get("impression") or {"current": "", "revisions": []})
+
+
+def revise_impression(name: str, text: str, reason: str = "") -> bool:
+    """HER sense of a person, charter-shaped: current + append-only
+    revisions with her reason. Nobody seeds an impression -- callers
+    exist only on her own paths (free-time reflection)."""
+    name = str(name or "").strip()
+    text = " ".join(str(text or "").split())[:500]
+    if not name or not text:
+        return False
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        imp = e.setdefault("impression", {"current": "", "revisions": []})
+        imp["revisions"].append({
+            "ts": round(time.time(), 3),
+            "when": time.strftime("%Y-%m-%d %H:%M"),
+            "text": text,
+            "reason": " ".join(str(reason or "").split())[:200],
+        })
+        imp["current"] = text
+        _save(d)
+        return True
+
+
+def last_reflected(name: str) -> float:
+    with _LOCK:
+        d = _load()
+        e = d.get(str(name or "").strip()) or {}
+        return float(e.get("last_reflected") or 0.0)
+
+
+def mark_reflected(name: str) -> None:
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, str(name or "").strip())
+        e["last_reflected"] = round(time.time(), 3)
+        _save(d)
 
 
 def set_conversation_gist(name: str, gist: str) -> None:
@@ -284,9 +371,12 @@ def _ago(ts: float) -> str:
     return f"{int(s // 86400)} day(s) ago"
 
 
-def biography(name: str, max_facts: int = 4) -> str:
-    """A short block for the persona prompt: who this person is TO HER.
-    Empty string when I know nothing yet -- silence over invention."""
+def biography(name: str, max_facts: int = 4, about: str = "") -> str:
+    """The full profile, woven ONLY when searched: recording is free,
+    the budget concerns what gets SENT (Jasper, 2026-08-24). Absent
+    fields say nothing -- silence over invention. `about` narrows the
+    facts: a category word (like/dislike/event/story/habit/relation)
+    pulls just that shelf; other words filter by content."""
     name = str(name or "").strip()
     if not name:
         return ""
@@ -301,13 +391,71 @@ def biography(name: str, max_facts: int = 4) -> str:
     lines = [f"{name} -- known since {met}; seen {_ago(e.get('last_seen'))} "
              f"({int(e.get('sightings') or 0)} sightings); last spoke "
              f"{_ago(e.get('last_spoke'))}."]
-    for f in (e.get("facts") or [])[-max_facts:]:
-        lines.append(f"  - {f.get('text')}")
+    lk = (e.get("looks") or {}).get("current")
+    if lk:
+        lines.append(f"  looks: {lk}")
+    try:
+        import tone as _tone  # noqa: PLC0415
+        snd = _tone.describe(name)
+        if snd:
+            lines.append(f"  sounds: {snd}")
+    except Exception:  # noqa: BLE001
+        pass
+    st = (e.get("style") or {}).get("current")
+    if st:
+        lines.append(f"  talks: {st}")
+    imp = (e.get("impression") or {}).get("current")
+    if imp:
+        lines.append(f"  my sense of them: {imp}")
+    ab = " ".join(str(about or "").lower().split())
+    _CATS = ("like", "dislike", "event", "story", "habit", "relation")
+    cat = next((c for c in _CATS if c in ab), "")
+    facts = list(e.get("facts") or [])
+    if cat:
+        facts = [f for f in facts if str(f.get("category", "")).startswith(cat)]
+    elif ab:
+        hits = [f for f in facts if ab in str(f.get("text", "")).lower()]
+        facts = hits or facts
+    for f in facts[-max_facts:]:
+        guess = " (my guess)" if f.get("source") == "inferred" else ""
+        lines.append(f"  - {f.get('text')}{guess}")
     lc = e.get("last_conversation") or {}
     if lc.get("gist"):
         lines.append(f"  last conversation ({_ago(lc.get('at'))}): "
                      f"{lc.get('gist')}")
+    for s in shared_memories(name, limit=2):
+        lines.append(f"  we shared: {s}")
+    r = rhythm(name)
+    if r:
+        lines.append(f"  {r}")
     return "\n".join(lines)
+
+
+def shared_memories(name: str, limit: int = 2) -> List[str]:
+    """Sittings this person was part of, from the watch record
+    (voice-labeled hearings, who= cues). File-based and cheap; called
+    only from biography -- query time, never ambient."""
+    who = str(name or "").strip().lower()
+    if not who:
+        return []
+    out: List[str] = []
+    try:
+        import watch_memory as _wm  # noqa: PLC0415
+        for ev in _wm.events(limit=12):
+            if len(out) >= max(1, int(limit)):
+                break
+            in_it = who in str(ev.get("who") or "").lower()
+            if not in_it:
+                for h in (ev.get("heard") or []):
+                    if str(h.get("voice") or "").lower() == who:
+                        in_it = True
+                        break
+            if in_it:
+                t = str(ev.get("title") or "the screen")[:60]
+                out.append(f"watched {t} ({_ago(ev.get('started'))})")
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 def rhythm(name: str) -> str:

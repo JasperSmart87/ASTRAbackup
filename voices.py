@@ -402,6 +402,18 @@ def who_is_addressing_me(face: Optional[dict], now: Optional[float] = None
     return None, "could not tell"
 
 
+def _teach_tone(wav, name: str) -> None:
+    """A named utterance teaches that person's tone block (profiles,
+    2026-08-24). Audio-only sample: hz/energy here; words-per-second
+    stays with paths that hold a transcript. Never raises."""
+    try:
+        import tone as _tone  # noqa: PLC0415
+        sample = _tone.measure(wav, rate=16000)
+        _tone.learn(sample, speaker=str(name or ""))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def who_spoke(wav_path: str, seen_name: Optional[str] = None
               ) -> Tuple[Optional[str], str]:
     """Who just spoke, and how I know. Returns (name, how).
@@ -442,9 +454,11 @@ def who_spoke(wav_path: str, seen_name: Optional[str] = None
                     return None, (f"someone in the room with {seen_name}, "
                                   f"voice unfamiliar (sim {sim:.2f})")
             n = enroll(seen_name, emb)
+            _teach_tone(wav, seen_name)
             return seen_name, f"by sight (voice learned, {n} samples)"
         who, score = identify(emb)
         if who:
+            _teach_tone(wav, who)
             return who, f"by voice ({score:.2f})"
         return None, f"an unfamiliar voice (closest {score:.2f})"
     except Exception as _e:  # noqa: BLE001

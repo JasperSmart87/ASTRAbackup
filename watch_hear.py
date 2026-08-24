@@ -401,14 +401,29 @@ def _flush(parts, rate: int, ears) -> None:
                 text = ""
         except Exception:
             pass
+    _voice_name = ""
+    try:
+        # Watch listens for people she KNOWS (Jasper, 2026-08-24):
+        # his voice in a video is still his voice. Higher bar than
+        # the live mic -- compressed audio and music bleed earn
+        # scepticism: confident-or-silent, never a guessed name.
+        import voices as _vv  # noqa: PLC0415
+        _emb = _vv.embed(x)
+        _nm, _sc = _vv.identify(_emb)
+        if _nm and _sc >= 0.86:
+            _voice_name = str(_nm)
+    except Exception:  # noqa: BLE001
+        pass
     try:
         import tone as _tone  # noqa: PLC0415
         sample = _tone.measure(x, rate=stt_rate, text=text)
+        if _voice_name:
+            sample["voice"] = _voice_name
         if emotion:
             sample["label"] = (str(sample.get("label") or "") + " " + emotion).strip()
         if event and event not in ("speech", "noise"):
             sample["label"] = (str(sample.get("label") or "") + " " + event).strip()
-        _tone.learn(sample)
+        _tone.learn(sample, speaker=_voice_name)
     except Exception:
         sample = {"label": emotion or event}
     if text or event:

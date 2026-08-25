@@ -901,7 +901,6 @@ class Brain:
         # and the list held only "verdicts".
         r"|\b(?:your|you|my) (?:own )?(?:\w+ )?(?:record|records|book|books|count|counts|verdict|verdicts|question|questions|note|notes|log|logs|data|ledger)\b"
         r"|\bwhat did you (?:last )?(?:ask|find|see|say|watch)\b"
-        r"|\b(?:watch|watched|watching|youtube|the video|the stream)\b"
         r"|\b(?:does|do) that match\b"
         r"|\bdream cycles?\b"
         # Experiments are part of what I have worked out, and Jasper
@@ -947,7 +946,11 @@ class Brain:
         ("friction", ("paradox", "paradoxes", "contradiction", "tension")),
         ("sleep", ("sleep", "slept", "woke", "waking", "awake", "rest")),
         ("diary", ("diary", "yesterday", "your day")),
-        ("watch", ("watch", "watched", "watching", "youtube",
+        ("humour", ("humour", "humor", "funny", "laugh", "laughs",
+                    "laughed", "laughter", "joke", "jokes", "comedy")),
+        ("body", ("your body", "capab", "module", "organ", "organs",
+                  "senses", "microphone", "camera")),
+        ("watch", ("watched", "watching", "youtube",
                    "the video", "the stream")),
     )
 
@@ -969,6 +972,7 @@ class Brain:
         # shape of the asking rather than its subject, and handing them to
         # the matcher made it hit 224 rows on nothing.
         "able", "internal", "inner", "state", "states", "mind", "now",
+        "also", "else", "develop", "developing", "developed", "sense",
         "question", "questions", "see", "seeing", "seen", "lately",
         "currently", "still", "anything", "something",
         # my own name is not a subject, it is how he addresses me; and "name"
@@ -978,10 +982,30 @@ class Brain:
         "astra", "name", "names", "called",
     }
 
+    # He is TELLING me something, not asking me to verify -- 'what
+    # else can i tell you about your system' opened the watch book and
+    # the MISS script froze a warm moment (live 2026-08-25 12:54).
+    _OFFER_RE = re.compile(
+        r"\b(?:can|let) (?:i|me) tell you\b"
+        r"|\bi(?:'ll| will) tell you\b"
+        r"|\bdid you know\b"
+        r"|\byou can (?:now )?\w+"
+        r"|\byou(?:'re| are) able to\b"
+        r"|\bi(?:'ve| have) (?:made|built|added|given you|been working)\b",
+        re.IGNORECASE)
+    _HARD_CHECK_RE = re.compile(
+        r"\b(?:verify|confirm|double.?check|check)\b|\bhow many\b"
+        r"|\byour (?:own )?(?:records?|books?|ledger|logs?)\b",
+        re.IGNORECASE)
+
     def _auto_recall(self, user_text: str) -> str:
         """Open my books when the demand is a check, whatever the watcher said."""
         text = " ".join(str(user_text or "").split())
         if len(text) < 8 or not self._RECORD_PROBE_RE.search(text):
+            return ""
+        if self._OFFER_RE.search(text) and not self._HARD_CHECK_RE.search(text):
+            log.info("[RECALL] he is telling me something, not asking for "
+                     "a check -- books stay closed.")
             return ""
         low = text.lower()
         book = "learned"

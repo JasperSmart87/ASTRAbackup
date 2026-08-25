@@ -370,13 +370,27 @@ class AstraMouth:
             return 0.0
         with self._lock:
             _d_snd = 0.0
+            self.last_cues = []
             for _cue in sound_cues:
-                _d_snd += float(self._play_sound(_cue) or 0.0)
+                _d = float(self._play_sound(_cue) or 0.0)
+                _d_snd += _d
+                if _d > 0:
+                    # she should KNOW she laughed: report the cue that
+                    # actually made air to whoever holds her context.
+                    self.last_cues.append(_cue)
+                    _hook = getattr(self, "on_sound", None)
+                    if _hook is not None:
+                        try:
+                            _hook(_cue, clean_text)
+                        except Exception as _he:  # noqa: BLE001
+                            print(f"[MOUTH] on_sound failed: {_he}",
+                                  flush=True)
             if not clean_text:
                 return _d_snd
             self._tone_now = tone_words
             try:
-                return self._speak_locked(clean_text)
+                # cue time is air time -- the ears-mute needs the sum
+                return _d_snd + float(self._speak_locked(clean_text) or 0.0)
             finally:
                 self._tone_now = []
 

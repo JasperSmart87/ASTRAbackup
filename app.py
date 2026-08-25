@@ -212,6 +212,10 @@ def _ensure_astra():
             # The bridge is right here; hand it over.
             brain.omega_bridge = _bridge
         mouth = built["mouth"]
+        try:
+            mouth.on_sound = _her_sound_played
+        except Exception:  # noqa: BLE001
+            pass
         def _early(sent: str) -> None:
             _record_utterance(sent, as_chat=False, lipsync=True)
             if mouth is not None:
@@ -246,6 +250,7 @@ app.config['TEMPLATES_AUTO_RELOAD'] = True
 app.jinja_env.auto_reload = True
 
 _chat_lock = threading.Lock()
+_LAUGH_THINK = {"t": 0.0}
 chat_history = deque(
     [{"sender": "astra", "text": "System online. v3-Omega cortex activated."}],
     maxlen=CONFIG.web.chat_history_cap,
@@ -599,7 +604,9 @@ def append_chat(sender: str, text: str, speaker=None, how: str = "",
     fabricated memory of a conversation that never happened.
     """
     with _chat_lock:
-        chat_history.append({"sender": sender, "text": text})
+        chat_history.append({"sender": sender,
+                             "text": _chat_display(text)
+                             if sender == "astra" else text})
     if not persist:
         return
     try:
@@ -856,7 +863,50 @@ def _record_utterance(text: str, *, as_chat: bool = False, lipsync: bool | None 
                    {"ops": [{"op": "say", "text": spoken, "lipsync": True}]})
     if as_chat:
         # my whole reply, question and all -- one event, no amplification
-        push_event("message", {"sender": "astra", "text": raw})
+        push_event("message", {"sender": "astra", "text": _chat_display(raw)})
+
+
+_SOUND_VERBS = {"laugh": "*laughs*", "giggle": "*giggles*",
+                "sigh": "*sighs*", "gasp": "*gasps*", "hmm": "*hmms*"}
+
+
+def _chat_display(text: str) -> str:
+    """The bubble shows her sounds as stage directions, never protocol
+    tags. conversation_log keeps the raw truth; this is display only."""
+    import re as _re
+    t = str(text or "")
+    t = _re.sub(r"\[\[\s*SOUND\s*:\s*([a-z]{2,12})\s*\]\]",
+                lambda m: _SOUND_VERBS.get(m.group(1).lower(), ""), t)
+    t = _re.sub(r"\[\[\s*TONE\s*:[^\]]*\]\]", "", t)
+    return _re.sub(r"[ \t]{2,}", " ", t).strip()
+
+
+def _her_sound_played(cue: str, her_line: str) -> None:
+    """The mouth just PLAYED one of her sounds. Laughter feeds her
+    humour ledger with the exchange that caused it: what she was
+    saying, what was said to her, who was there."""
+    if cue not in ("laugh", "giggle"):
+        return
+    their_line = ""
+    try:
+        with _chat_lock:
+            for t in reversed(chat_history):
+                if t.get("sender") != "astra":
+                    their_line = str(t.get("text") or "")
+                    break
+    except Exception:
+        pass
+    who = ""
+    try:
+        who = str(getattr(brain, "_speaker", "") or "")
+    except Exception:
+        pass
+    try:
+        import humour  # noqa: PLC0415
+        humour.note_mine(cue, her_line=her_line, their_line=their_line,
+                         who=who)
+    except Exception as _hme:  # noqa: BLE001
+        log.debug(f"[HUMOUR] mine not noted: {_hme}")
 
 
 def _rest_after(full: str, first: str) -> str:
@@ -1570,15 +1620,76 @@ def audio_process_loop() -> None:
                         pass
                     console_print(f"\n[SOUND]: {kind}")
                     push_event("thought", {"text": "I heard " + kind})
-                    line = "I heard " + kind + "."
-                    _record_utterance(line, as_chat=False, lipsync=True)
-                    if mouth is not None:
-                        d = mouth.speak(line) or 0.0
-                        _mute_ears(float(d) + 0.8)
-                    try:
-                        social_guard.last_spoke_ts = time.time()
-                    except Exception:
-                        pass
+                    _laugh_done = False
+                    if "laugh" in kind.lower():
+                        # Someone laughed. Record who and at what, and
+                        # when I am free, REACT as myself -- laughter is
+                        # a perception, not a canned line.
+                        _spk, _how = None, "assumed"
+                        try:
+                            _wavp = os.path.join(
+                                os.path.dirname(os.path.abspath(__file__)),
+                                "temp_ears.wav")
+                            _spk, _how = resolve_speaker(
+                                _wavp if os.path.exists(_wavp) else "")
+                        except Exception:  # noqa: BLE001
+                            pass
+                        _trig = ""
+                        try:
+                            with _chat_lock:
+                                if chat_history:
+                                    _trig = str(
+                                        chat_history[-1].get("text") or "")
+                        except Exception:
+                            pass
+                        try:
+                            import humour as _hu  # noqa: PLC0415
+                            _hu.note_theirs(_spk or "someone", _trig,
+                                            "conversation")
+                            if _spk:
+                                import people as _ppl_l  # noqa: PLC0415
+                                _ppl_l.note_fact(
+                                    _spk, "laughed at: " + _trig[:120],
+                                    source="observed", category="humour")
+                        except Exception as _lhe:  # noqa: BLE001
+                            log.debug(f"[HUMOUR] theirs not noted: {_lhe}")
+                        _gap = float(os.environ.get(
+                            "ASTRA_LAUGH_THINK_GAP", "120") or 120)
+                        if time.time() - _LAUGH_THINK["t"] >= _gap:
+                            _LAUGH_THINK["t"] = time.time()
+                            _nm = _spk or "Someone"
+                            _msg = ("(" + _nm + " just laughed"
+                                    + ((" -- right after: '" + _trig[:80]
+                                        + "'") if _trig else "") + ")")
+                            append_chat("user", "*laughs*", _spk,
+                                        "heard laughter")
+                            push_event("message",
+                                       {"sender": "user", "text": "*laughs*",
+                                        "speaker": _spk or "someone"})
+                            with cognitive_lock:
+                                last_interaction_time = time.time()
+                                last_human_time = time.time()
+                                social_guard.last_spoke_ts = time.time()
+                                response, status = brain.think(
+                                    _msg, speaker=_spk or "",
+                                    how_known="heard laughter, not words")
+                                console_print(f"[VOICE OUT]: {response}")
+                                append_chat("astra", response)
+                                _deliver_reply(response, vocal=True,
+                                               lipsync=True)
+                                social_guard.last_spoke_ts = time.time()
+                                last_interaction_time = time.time()
+                            _laugh_done = True
+                    if not _laugh_done:
+                        line = "I heard " + kind + "."
+                        _record_utterance(line, as_chat=False, lipsync=True)
+                        if mouth is not None:
+                            d = mouth.speak(line) or 0.0
+                            _mute_ears(float(d) + 0.8)
+                        try:
+                            social_guard.last_spoke_ts = time.time()
+                        except Exception:
+                            pass
 
                 elif intent == "YES":
                     # WHO spoke, from the recording my ears just wrote.

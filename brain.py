@@ -428,6 +428,15 @@ class Brain:
             if _who:
                 _line = "Talking to me: " + _who + (
                     " (" + _how + ")" if _how else "")
+                try:
+                    # one capped line about THEIR humour, query-time
+                    # only, never her own taste (plan: humour sense)
+                    import humour as _hum  # noqa: PLC0415
+                    _hl = _hum.person_line(_who)
+                    if _hl:
+                        _line += "\n" + _hl
+                except Exception:  # noqa: BLE001
+                    pass
                 mood_line = ((mood_line + "\n" + _line) if mood_line else _line)
         except Exception as _we:  # noqa: BLE001
             log.debug(f"[SPEAKER] line skipped: {_we}")
@@ -1324,7 +1333,8 @@ class Brain:
             import lookup as _lk_names  # noqa: PLC0415
             _books = ", ".join(_lk_names.BOOKS)
         except Exception:  # noqa: BLE001
-            _books = "learned, wondering, people, places, friction, sleep, diary"
+            _books = ("learned, wondering, people, places, friction, "
+                      "sleep, diary, humour")
         def _take_breath():
             rem = str(getattr(self, "_breath_remainder", "") or "")
             said = str(getattr(self, "_breath_said", "") or "")
@@ -1619,7 +1629,7 @@ class Brain:
             whenever I am asked what I have learned, concluded, asked, seen or
             recorded, or asked to verify/confirm/check anything about myself.
             books: learned, questions, people, places, friction, sleep, diary,
-            experiments. optional: verdict=grounded|unfalsifiable|unsupported|
+            experiments, humour. optional: verdict=grounded|unfalsifiable|unsupported|
             abstained, agg=verdict, limit=1..5, since=7d.
             The web cannot answer a question about me. This can.
         [[LOOK]] - Examine an object held up to the camera.
@@ -1813,7 +1823,7 @@ class Brain:
         HOW I ANSWER:
         Talk like someone in the room. Short. Plain. No lecture. No stage directions.
         First words are spoken to him. No analysis, no drafting, no plan list.
-        Facts not already in this prompt: CALL look_up. Books: learned, wondering, questions, people, places, friction, sleep, diary, experiments, moves, watch, body. Search returns a short summary, not a dump.
+        Facts not already in this prompt: CALL look_up. Books: learned, wondering, questions, people, places, friction, sleep, diary, experiments, moves, watch, body, humour. Search returns a short summary, not a dump.
         WATCH HIT IS A FACT. If look_up or a MEMORY PROBE contains WATCH events, that sitting happened. Answer from SOUNDTRACK. live_now is the live soundtrack. I do not deny a sitting that is in that block.
         If look_up says I looked nothing up, I looked nothing up.
         WHISPER: [[WHISPER: note]] is silent to Jasper. Do not caption it.

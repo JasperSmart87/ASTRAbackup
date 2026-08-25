@@ -416,7 +416,8 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
     if imp:
         lines.append(f"  my sense of them: {imp}")
     ab = " ".join(str(about or "").lower().split())
-    _CATS = ("like", "dislike", "event", "story", "habit", "relation")
+    _CATS = ("like", "dislike", "event", "story", "habit", "relation",
+             "humour")
     cat = next((c for c in _CATS if c in ab), "")
     facts = list(e.get("facts") or [])
     if cat:

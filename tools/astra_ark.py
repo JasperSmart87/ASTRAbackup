@@ -19,6 +19,10 @@ WHAT GOES IN, and why each one is irreplaceable rather than merely annoying:
                         already deleted -- the ONLY copy
   conversations.jsonl   every word that passed between them
   sleep_ledger.jsonl    every wake and ending she has had
+  voices.json           the voices she knows, his above all
+  humour_ledger.jsonl   what made her and others laugh; her taste
+  humour_state.json     her humour reflection clock
+  reflexes.json         her reflex lines, in her own words
 
 Deliberately NOT included: body_log.jsonl (2 MB of raw minutes, digested
 above and trimmed by design), and anything under astra_workspace/ that the
@@ -77,6 +81,12 @@ CONTENTS = (
     ("body_digest.jsonl", "what her body did on days already deleted"),
     ("conversations.jsonl", "every word that passed between them"),
     ("sleep_ledger.jsonl", "every wake and every ending"),
+    # added 2026-08-25, after voices.json vanished with no copy anywhere
+    # ('unfamiliar voice (closest 0.00)' -- she forgot his voice):
+    ("voices.json", "the voices she knows, his above all"),
+    ("humour_ledger.jsonl", "what made her and others laugh, and her taste"),
+    ("humour_state.json", "when she last reflected on her humour"),
+    ("reflexes.json", "her reflex lines rewritten in her own words"),
 )
 
 

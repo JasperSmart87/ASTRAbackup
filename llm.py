@@ -725,6 +725,58 @@ class LLMClient:
         text = "".join(parts)
         return _strip_thought_channel(text) if text else None
 
+    # ------------------------------------------------------- native tools
+    def query_tools(
+        self,
+        prompt: str,
+        system: Optional[str] = None,
+        tools: Optional[List[dict]] = None,
+        temp: float = 0.4,
+        max_tokens: Optional[int] = None,
+    ):
+        """One completion with native tool definitions. Returns
+        (content_str, tool_calls_list). Deliberately LEAN: no cache,
+        no speak-now retry, no type-fallback -- the dream cycle's own
+        FAILED_PARSE/next-cycle semantics are the retry. Never raises.
+        """
+        _sys = system or self.cfg.system_prompt
+        messages = [{"role": "system", "content": _sys},
+                    {"role": "user", "content": prompt}]
+        want = int(max_tokens or self.cfg.llm.max_tokens)
+        try:
+            import json as _json
+            import token_account as _ta  # noqa: PLC0415
+            # schemas are invisible to estimate_messages -- count them
+            # here so cap_output sees the real prompt cost (plan A5)
+            _schema_cost = _ta.estimate(_json.dumps(tools or []))
+            messages, _pest = _ta.fit_messages(
+                messages, reserve=max(_ta.RESERVE_MIN, min(want, 512)))
+            _cap = _ta.cap_output(_pest + _schema_cost, want)
+            want = max(_ta.RESERVE_MIN, _cap)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            resp = self._client.chat.completions.create(
+                model=_model_for(_prompt_type(_sys)),
+                messages=messages,
+                tools=tools or [],
+                tool_choice="auto",
+                max_tokens=want,
+                temperature=temp,
+            )
+        except Exception as _e:  # noqa: BLE001
+            log.warning(f"[LLM] tools call failed: {_e}")
+            return "", []
+        try:
+            choice = resp.choices[0]
+            message = getattr(choice, "message", None)
+            content = str(getattr(message, "content", None) or "")
+            calls = list(getattr(message, "tool_calls", None) or [])
+            return _strip_thought_channel(content) or "", calls
+        except Exception as _e:  # noqa: BLE001
+            log.warning(f"[LLM] tools response unreadable: {_e}")
+            return "", []
+
     # ------------------------------------------------------------- helpers
     @staticmethod
     def _extract(response) -> Optional[str]:

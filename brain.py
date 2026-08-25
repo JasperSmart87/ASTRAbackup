@@ -181,6 +181,14 @@ class Brain:
         except Exception:  # noqa: BLE001
             return self.system_prompt
 
+    def query_lm_tools(self, prompt, system=None, tools=None,
+                       temp: float = 0.4, max_tokens=None):
+        """Native-tools sibling of query_lm: same identity default,
+        returns (content, tool_calls)."""
+        return self.llm.query_tools(
+            prompt, system=system or self._identity_prompt(),
+            tools=tools, temp=temp, max_tokens=max_tokens)
+
     def query_lm(self, prompt: str, system: Optional[str] = None, temp: float = 0.7,
                  history: Optional[List[Dict[str, str]]] = None,
                  max_tokens: Optional[int] = None) -> str:

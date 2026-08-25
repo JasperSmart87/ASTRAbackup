@@ -7,6 +7,7 @@ hand back. Rerunnable after any conversion pass.
 """
 from __future__ import annotations
 
+import base64
 import glob
 import io
 import os
@@ -19,6 +20,14 @@ HERS = os.path.join(ROOT, "assets", "sounds_hers")
 CAST = os.path.join(ROOT, "assets", "sounds")
 PEND = os.path.join(ROOT, "assets", "sounds_pending")
 OUT = os.path.join(ROOT, "sound_audition.html")
+
+
+def _data_uri(p: str) -> str:
+    """Embed the wav itself: a self-contained page dodges every
+    file:// loading policy (live 2026-08-25: all players read 0:00)."""
+    with io.open(p, "rb") as fh:
+        return ("data:audio/wav;base64,"
+                + base64.b64encode(fh.read()).decode("ascii"))
 
 
 def _dur(p: str) -> float:
@@ -34,13 +43,12 @@ def main() -> int:
     for hp in sorted(glob.glob(os.path.join(HERS, "*.wav"))):
         name = os.path.basename(hp)
         if os.path.exists(os.path.join(CAST, name)):
-            orig, lane = "assets/sounds/" + name, "cast"
+            orig, lane = _data_uri(os.path.join(CAST, name)), "cast"
         elif os.path.exists(os.path.join(PEND, name)):
-            orig, lane = "assets/sounds_pending/" + name, "pending"
+            orig, lane = _data_uri(os.path.join(PEND, name)), "pending"
         else:
             orig, lane = "", "orphan"
-        rows.append((name, orig, "assets/sounds_hers/" + name, lane,
-                     _dur(hp)))
+        rows.append((name, orig, _data_uri(hp), lane, _dur(hp)))
     if not rows:
         raise SystemExit("[audition page] sounds_hers is empty")
 
@@ -77,13 +85,13 @@ def main() -> int:
     for g in sorted(groups):
         h.append(f"<h2>{g} ({len(groups[g])})</h2><table>")
         for name, orig, hers, lane, d in groups[g]:
-            oa = (f"<audio controls preload='none' src='{orig}'></audio>"
+            oa = (f"<audio controls preload='metadata' src='{orig}'></audio>"
                   if orig else "<span class='lane'>(none)</span>")
             h.append(
                 f"<tr><td class='n'>{name}<br><span class='lane'>{lane}"
                 f" &middot; {d:.2f}s</span></td>"
                 f"<td>{oa}</td>"
-                f"<td><audio controls preload='none' src='{hers}'></audio></td>"
+                f"<td><audio controls preload='metadata' src='{hers}'></audio></td>"
                 f"<td><label><input type='checkbox' class='pick'"
                 f" value='{name}'> hers</label></td></tr>")
         h.append("</table>")

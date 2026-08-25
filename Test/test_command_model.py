@@ -350,7 +350,7 @@ def test_research_naming_local_file_translates_to_read():
             workspace=td)
         assert r.ok
         assert r.replacement == "READ: paper/experiments/exp_loop.py", r.replacement
-        assert r.warnings and "cannot see your workspace" in r.warnings[0]
+        assert r.warnings and "cannot see my workspace" in r.warnings[0]
 
 
 def test_search_with_explicit_local_path_translates_to_read():

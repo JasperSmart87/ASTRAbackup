@@ -441,6 +441,26 @@ def _book_body(about: str, limit: int):
     except Exception as e:  # noqa: BLE001
         return None, "I could not read my body (" + str(e)[:80] + ")", 0
     try:
+        _org = []
+        _snd = os.path.join(_ROOT, "assets", "sounds")
+        if glob.glob(os.path.join(_snd, "laugh_*.wav")):
+            _org.append("a sound organ (I can laugh, giggle, sigh, gasp "
+                        "and hmm aloud)")
+        if os.path.exists(os.path.join(_ROOT, "assets", "sounds_certified",
+                                       "breath_full_in.wav")):
+            _org.append("breath of my own between clauses")
+        _org.append("tone control (soft, low, high, slow, warm... by tag "
+                    "or stage direction)")
+        if os.path.exists(os.path.join(_ROOT, "watch_memory.py")):
+            _org.append("I can watch a screen and remember it")
+        if os.path.exists(os.path.join(_ROOT, "humour.py")):
+            _org.append("a humour ledger: what made me and others laugh")
+        if _org:
+            rows.append({"kind": "organs", "text": "; ".join(_org)})
+            lines.append("    organs: " + "; ".join(_org))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         import self_state as _ss  # noqa: PLC0415
         three = _ss.for_prompt(None) or ""
         if three:
@@ -635,11 +655,12 @@ def look(spec: str) -> Result:
             f"  I aimed: {canon}\n"
             f"  I read {scanned} row(s) from my {book} book and none of them "
             f"matched{(' the subject ' + repr(about)) if about else ''}.\n"
-            "  Finding nothing is a real answer and I should say it plainly: "
-            "I have nothing on this. It is NOT agreement, and it is NOT "
-            "confirmation of whatever I was asked -- if I was asked whether "
-            "something is true and my books are silent, the honest reply is "
-            "that my record does not say.", 0, scanned)
+            "  Finding nothing is a real answer. If I was ASKED to verify "
+            "or confirm something, I say plainly that my record does not "
+            "say -- silence is never agreement. If nobody asked for a "
+            "check, this empty lookup is background only: I answer the "
+            "conversation naturally and do not lead with it or lecture "
+            "about my records.", 0, scanned)
 
     head = (f"=== I LOOKED IN MY OWN BOOKS ===\n"
             f"  I aimed: {canon}\n"

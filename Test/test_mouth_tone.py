@@ -172,6 +172,10 @@ class SoundOrgan(unittest.TestCase):
             ("(gently) Fine.", ["soft"]),
             ("*a soft wind blows through the trees* Night.", []),
             ("*speaks in a warm, steady voice* Here.", ["warm", "steady"]),
+            ("*murmurs* Between us.", ["soft"]),
+            ("*her voice drops* Listen.", ["low"]),
+            ("*drops the cup on the floor* Oops.", []),
+            ("*loudly* Over here!", ["strong"]),
         ]
         for text, want in cases:
             self.assertEqual(self.m._harvest_tone_directions(text), want,

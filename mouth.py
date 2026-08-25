@@ -258,7 +258,7 @@ class AstraMouth:
     # narration like *a soft wind blows* stays untouched.
     _TONE_DIR = re.compile(r"\*([^*]{1,60})\*|\(([^()]{1,60})\)")
     _TONE_ANCHORS = ("tone", "voice", "pitch", "whisper", "volume",
-                     "register")
+                     "register", "speak", "sound", "murmur")
     _TONE_MAP = (
         ("soften", "soft"), ("soft", "soft"), ("gentl", "soft"),
         ("sooth", "soft"), ("quiet", "soft"), ("hush", "soft"),
@@ -273,6 +273,14 @@ class AstraMouth:
         ("strong", "strong"), ("firm", "strong"),
         ("steady", "steady"), ("steadi", "steady"), ("calm", "steady"),
         ("compos", "steady"),
+        # variant vocabulary (his question, 2026-08-25): concept-words
+        # she plausibly reaches for. The anchor/bare-adverb gate keeps
+        # narration safe -- *drops the cup* has no anchor and stays.
+        ("murmur", "soft"), ("mutter", "soft"), ("breath", "soft"),
+        ("drop", "low"), ("sink", "low"), ("husk", "low"),
+        ("mellow", "warm"),
+        ("loud", "strong"), ("boom", "strong"), ("bold", "strong"),
+        ("brisk", "fast"), ("hurr", "fast"), ("excit", "fast"),
     )
 
     def _harvest_tone_directions(self, text):

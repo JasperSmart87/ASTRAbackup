@@ -29,6 +29,15 @@ APPLIO = r"C:\Astra\rvc\Applio"
 APY = os.path.join(APPLIO, "env", "Scripts", "python.exe")
 NAME = "astra_voice"
 SOUNDS = os.path.join(ROOT, "assets", "sounds")
+# Her register, measured from the training dataset (2026-08-25:
+# median f0 of her Piper voice ~191-203 Hz). Sources far above it
+# force the organ into falsetto -- the laughs at 440-587 Hz were
+# "not her" for exactly this reason; the hmms at 203-248 converted
+# beautifully. Factors: how far above her SPEAKING pitch each sound
+# naturally lives (a laugh is excited, a gasp may stay squeaky).
+HER_F0 = float(os.environ.get("ASTRA_HER_F0", "197"))
+_PITCH_FACTOR = {"laugh": 1.4, "giggle": 1.5, "gasp": 1.6,
+                 "sigh": 1.15, "hmm": 1.15}
 PENDING = os.path.join(ROOT, "assets", "sounds_pending")
 HERS = os.path.join(ROOT, "assets", "sounds_hers")
 
@@ -111,6 +120,9 @@ def main() -> int:
     ap.add_argument("--out", default=HERS)
     ap.add_argument("--pitch", type=int, default=0,
                     help="semitones toward/away from her register")
+    ap.add_argument("--auto-pitch", action="store_true",
+                    help="measure each source f0, shift voiced sounds "
+                         "toward her register; breath (f0=0) untouched")
     ap.add_argument("--pad-ms", type=int, default=0,
                     help="silence runway stapled on for conversion, cut after")
     ap.add_argument("--protect", type=float, default=None,
@@ -142,13 +154,40 @@ def main() -> int:
     if not paths:
         raise SystemExit("[rvc_convert] nothing to convert")
     os.makedirs(a.out, exist_ok=True)
+    f0s = {}
+    if a.auto_pitch:
+        import math
+        r = subprocess.run(
+            [APY, os.path.join(_HERE, "_f0_helper.py")]
+            + [os.path.abspath(x) for x in paths],
+            capture_output=True, text=True, timeout=1200)
+        for ln in (r.stdout or "").splitlines():
+            if "	" in ln:
+                k, v = ln.rsplit("	", 1)
+                try:
+                    f0s[os.path.basename(k)] = float(v)
+                except ValueError:
+                    pass
     ok = 0
     for p in paths:
-        dst = os.path.join(a.out, os.path.basename(p))
-        if convert(p, dst, pth, idx, a.pitch,
+        name = os.path.basename(p)
+        pitch = a.pitch
+        if a.auto_pitch:
+            import math
+            src_f0 = f0s.get(name, 0.0)
+            if src_f0 > 0:
+                fac = _PITCH_FACTOR.get(name.split("_")[0], 1.2)
+                pitch = max(-9, min(3, round(
+                    12 * math.log2((HER_F0 * fac) / src_f0))))
+            else:
+                pitch = 0  # breath has no pitch to move
+            print(f"[rvc_convert] {name}: source {src_f0:.0f} Hz "
+                  f"-> shift {pitch:+d} st")
+        dst = os.path.join(a.out, name)
+        if convert(p, dst, pth, idx, pitch,
                    pad_ms=a.pad_ms, protect=a.protect):
             ok += 1
-            print(f"[rvc_convert] {os.path.basename(p)} -> her voice")
+            print(f"[rvc_convert] {name} -> her voice")
     print(f"[rvc_convert] {ok}/{len(paths)} converted into {a.out}. "
           "A/B them by ear; --promote ships the winners.")
     return 0 if ok == len(paths) else 1

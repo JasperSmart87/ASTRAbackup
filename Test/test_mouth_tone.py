@@ -176,10 +176,11 @@ class SoundOrgan(unittest.TestCase):
         b = self.m._breath_pcm("full", sr)
         self.assertAlmostEqual(len(b) / sr, 0.35, places=2)
         self.assertAlmostEqual(float(np.abs(b).max()), 0.08, places=2)
-        # the intake swells: later loudness beats early loudness
+        # pressure equalising (his round-six spec): flow strongest at
+        # the start, dying off -- early loudness beats late loudness
         q = len(b) // 4
-        self.assertGreater(float(np.sqrt(np.mean(b[2 * q:3 * q] ** 2))),
-                           float(np.sqrt(np.mean(b[:q] ** 2))))
+        self.assertGreater(float(np.sqrt(np.mean(b[:q] ** 2))),
+                           float(np.sqrt(np.mean(b[3 * q:] ** 2))))
         # and it is unvoiced turbulence: a leaked 200 Hz tone would be a
         # sharp spike towering over its neighbourhood; broadband breath
         # (even darkened by the stretch) is not

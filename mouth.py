@@ -342,35 +342,34 @@ class AstraMouth:
         dur = 0.35 if kind == "full" else 0.18
         bank = self._her_h_bank(sr)
         if bank:
+            # HIS recipe (round six, his ear): forward h's bright->dark,
+            # RMS-matched, long crossfades, bumps flattened, one smooth
+            # decay -- pressure equalising -- and the last 0.05s clipped.
             need = int(sr * dur)
-            xf = max(8, int(sr * 0.02))
-            parts = [h[::-1].copy() for h in bank]  # dark->bright intake
-            x = parts[0]
+            xf = max(64, int(sr * 0.045))
+            parts = [h / (float(np.sqrt(np.mean(h ** 2))) or 1.0)
+                     for h in reversed(bank)]     # bright -> dark
+            x = parts[0].copy()
             for nxt in parts[1:]:
                 a, b = x[-xf:], nxt[:xf]
                 mix = a * np.linspace(1, 0, xf) + b * np.linspace(0, 1, xf)
                 x = np.concatenate([x[:-xf], mix, nxt[xf:]])
-            if len(x) < need:   # stretch by interpolation, never loop
-                idx = np.linspace(0, len(x) - 1, need)
+            tgt = need + int(sr * 0.05)
+            if len(x) < tgt:   # stretch by interpolation, never loop
+                idx = np.linspace(0, len(x) - 1, tgt)
                 x = np.interp(idx, np.arange(len(x)), x).astype(np.float32)
-            x = x[:need]
-            # his spec: pitch rises SLIGHTLY with the rush, softens at
-            # the end; the full breath keeps the longer tail
-            try:
-                chunks = np.array_split(x, 3)
-                x = np.concatenate([
-                    self._shift_pcm(c, sr, st) if len(c) > 2048 else c
-                    for c, st in zip(chunks, (0.0, 0.7, 1.5))])
-            except Exception:  # noqa: BLE001
-                pass
-            x = x[:need]   # the ramp's vocoder rounding must not grow it
+            x = x[:tgt]
+            env = np.abs(x)
+            win = max(1, int(sr * 0.03))
+            env = np.convolve(env, np.ones(win) / win, mode="same")
+            x = x / np.maximum(env, float(env.max()) * 0.12)
             n2 = len(x)
-            tail = 0.45 if kind == "full" else 0.28
-            nt = int(n2 * tail)
-            env = np.concatenate([
-                np.linspace(0.25, 1.0, n2 - nt),
-                1.0 - 0.85 * (np.linspace(0, 1, nt) ** 1.6)])
-            x = x * env
+            env2 = np.linspace(1.0, 0.12, n2) ** 1.4
+            a2 = max(8, int(sr * 0.02))
+            env2[:a2] *= np.linspace(0.3, 1, a2)
+            x = (x * env2)[:need]
+            f = max(8, int(sr * 0.004))
+            x[-f:] *= np.linspace(1, 0, f)
             peak = float(np.max(np.abs(x)) or 1.0)
             return (x / peak * 0.08).astype(np.float32)
         n = max(64, int(sr * dur))

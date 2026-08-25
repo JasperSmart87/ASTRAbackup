@@ -83,7 +83,10 @@ rem            DARK -- remove the rem to seat it. Mind: on 8 GB each swap
 rem            between mouth and reasoner costs a ~20 s VRAM load.
 rem   vision   unchanged: local qwen2-vl-2b in-process (P5.5 block below).
 rem   architect unchanged: qwen2.5-coder-7b + LoRA, cfv champion 0.4425.
-if not defined ASTRA_MODEL set "ASTRA_MODEL=meta-llama-3-8b-instruct"
+REM ear-trial 2026-08-25: the abliterated mouth (his call -- no
+REM someone-else-decided tone). Revert = swap the two lines below.
+REM if not defined ASTRA_MODEL set "ASTRA_MODEL=meta-llama-3-8b-instruct"
+if not defined ASTRA_MODEL set "ASTRA_MODEL=meta-llama-3.1-8b-instruct-abliterated"
 rem set "ASTRA_REASONER_MODEL=deepseek-r1-distill-qwen-7b-uncensored-reasoner-i1"
 rem   speech    stream every closed clause to Piper as it lands (P0). Set to 0
 rem             to fall back to first-clause-only.

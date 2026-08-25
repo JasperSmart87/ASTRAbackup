@@ -101,6 +101,7 @@ class AstraMouth:
         if name in cache:
             return cache[name]
         out = []
+        names = []
         try:
             import glob as _g
             import wave
@@ -114,10 +115,12 @@ class AstraMouth:
                 if raw:
                     out.append((np.frombuffer(raw, dtype=np.int16)
                                 .astype(np.float32) / 32768.0, sr))
+                    names.append(os.path.basename(p))
         except Exception as _sa:  # noqa: BLE001
             print(f"[MOUTH] sound assets {name} failed: {_sa}", flush=True)
         if out:
             cache[name] = out
+            cache[name + "/files"] = names
             return out
         recipe = self._SOUND_RECIPES.get(name)
         if not recipe:
@@ -157,10 +160,15 @@ class AstraMouth:
         got = self._sound_variants(name)
         if not got:
             return None
-        if len(got) == 1:
-            return got[0]
         import random
-        return random.choice(got)
+        idx = 0 if len(got) == 1 else random.randrange(len(got))
+        files = (getattr(self, "_sound_cache", {}) or {}).get(
+            name + "/files") or []
+        # a wrong-sounding variant must be nameable to be banished
+        print(f"[SOUND] {name} -> "
+              + (files[idx] if idx < len(files) else "(built recipe)"),
+              flush=True)
+        return got[idx]
 
     def _play_sound(self, name):
         got = self._sound_pcm(name)
@@ -191,7 +199,16 @@ class AstraMouth:
                 (re.compile(r"\*[^*]*(?:chuckl|giggl)[^*]*\*", re.I), "giggle"),
                 (re.compile(r"\*[^*]*laugh[^*]*\*", re.I), "laugh"),
                 (re.compile(r"\*[^*]*sigh[^*]*\*", re.I), "sigh"),
-                (re.compile(r"\*[^*]*gasp[^*]*\*", re.I), "gasp")):
+                (re.compile(r"\*[^*]*gasp[^*]*\*", re.I), "gasp"),
+                # she TAUGHT Jasper "(laughs)" while explaining the
+                # module (live 2026-08-25 11:35) -- so it works now.
+                # Exact-word parentheticals only; prose parens survive.
+                (re.compile(r"\(\s*(?:chuckles?|giggles?)\s*\)", re.I),
+                 "giggle"),
+                (re.compile(r"\(\s*laughs?\s*\)", re.I), "laugh"),
+                (re.compile(r"\(\s*sighs?\s*\)", re.I), "sigh"),
+                (re.compile(r"\(\s*gasps?\s*\)", re.I), "gasp"),
+                (re.compile(r"\(\s*hmm+\s*\)", re.I), "hmm")):
             if pat.search(t):
                 cues.append(name)
                 t = pat.sub(" ", t)

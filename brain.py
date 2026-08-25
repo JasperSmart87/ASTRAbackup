@@ -741,6 +741,20 @@ class Brain:
         threading.Thread(target=_run, daemon=True, name="astra-first-line").start()
 
     def _emit_early_sentence(self, sentence: str) -> None:
+        # the ledger rules the voice: never re-speak what the stream
+        # already said (the continue's overlap, live 2026-08-25 11:21)
+        try:
+            if self._early_spoken and getattr(self, "_stream_speech", False):
+                import speech_early as _se_nt  # noqa: PLC0415
+                _tail = _se_nt.novel_tail(self._early_spoken, sentence)
+                if _tail != str(sentence or "").strip():
+                    log.info("[SPEECH] continue overlap trimmed: "
+                             + (_tail[:60] if _tail else "(all heard)"))
+                if not _tail:
+                    return
+                sentence = _tail
+        except Exception:  # noqa: BLE001
+            pass
         if not sentence:
             return
         if self._early_spoken and not getattr(self, "_stream_speech", False):

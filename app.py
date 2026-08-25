@@ -1005,6 +1005,8 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
             log.info("[SPEECH] continue already streamed; heard once")
             try:
                 append_chat("astra", extra)
+                push_event("message", {"sender": "astra",
+                                       "text": _chat_display(extra)})
             except Exception:  # noqa: BLE001
                 pass
             extra = ""
@@ -1017,6 +1019,8 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
             _mute_ears(float(d2) + 0.8)
             try:
                 append_chat("astra", extra)
+                push_event("message", {"sender": "astra",
+                                       "text": _chat_display(extra)})
             except Exception:
                 pass
         try:

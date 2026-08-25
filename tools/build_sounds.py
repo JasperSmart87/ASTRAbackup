@@ -67,6 +67,69 @@ def render(text: str, length_scale: float = 1.0) -> np.ndarray:
     return y
 
 
+_H_CACHE = {}
+
+
+def her_h() -> np.ndarray:
+    """The unvoiced [h] from her own 'ha' -- turbulence shaped by HER
+    vocal tract. Jasper's spec (2026-08-25): an inhale is a gas bottle
+    equalising, a backward h. So breath is built from h, never from
+    synthetic noise -- the whoosh was never hers."""
+    if "h" in _H_CACHE:
+        return _H_CACHE["h"]
+    y = render("ha.", 1.4)
+    n = len(y)
+    fr = max(1, int(SR * 0.01))
+    zcr, eng = [], []
+    for i in range(0, n - fr, fr):
+        seg = y[i:i + fr]
+        zcr.append(float(np.mean(np.abs(np.diff(np.sign(seg))) > 0)))
+        eng.append(float(np.sqrt(np.mean(seg ** 2))))
+    eng = np.array(eng) / (max(eng) or 1.0)
+    cut = n
+    for i in range(1, len(zcr)):
+        if zcr[i] < 0.18 and eng[i] > 0.35:   # voicing begins
+            cut = i * fr
+            break
+    h = y[:max(cut, int(SR * 0.03))].astype(np.float32)
+    h /= float(np.abs(h).max() or 1.0)
+    _H_CACHE["h"] = h
+    return h
+
+
+def _fit(x: np.ndarray, secs: float) -> np.ndarray:
+    """Tile with short crossfades to reach a length; spectrum stays hers."""
+    need = int(secs * SR)
+    if len(x) >= need:
+        return x[:need].copy()
+    xf = max(8, int(SR * 0.012))
+    out = x.copy()
+    while len(out) < need:
+        a, b = out[-xf:], x[:xf]
+        mix = a * np.linspace(1, 0, xf) + b * np.linspace(0, 1, xf)
+        out = np.concatenate([out[:-xf], mix, x[xf:]])
+    return out[:need]
+
+
+def inhale(secs: float = 0.3) -> np.ndarray:
+    """Backward h, swelling into the stop -- negative pressure equalising."""
+    h = _fit(her_h()[::-1].copy(), secs)
+    n = len(h)
+    env = np.minimum(1.0, np.linspace(0.25, 1.15, n))         * np.concatenate([np.ones(int(n * 0.92)),
+                          np.linspace(1, 0, n - int(n * 0.92))])
+    return (h * env).astype(np.float32)
+
+
+def exhale(secs: float = 0.4) -> np.ndarray:
+    """Forward h, relaxing out -- the breath after a laugh."""
+    h = _fit(her_h().copy(), secs)
+    n = len(h)
+    env = np.linspace(1.0, 0.12, n) ** 1.4
+    a = max(8, int(SR * 0.02))
+    env[:a] *= np.linspace(0.3, 1, a)
+    return (h * env).astype(np.float32)
+
+
 def _trim_to(x: np.ndarray, secs: float) -> np.ndarray:
     n = int(secs * SR)
     if len(x) <= n:
@@ -78,7 +141,7 @@ def _trim_to(x: np.ndarray, secs: float) -> np.ndarray:
 
 
 def assemble(rhythm: dict, bank: dict, accent: str, mid: str,
-             weak: str, exhale: bool = True) -> np.ndarray:
+             weak: str, with_exhale: bool = True) -> np.ndarray:
     dur = float(rhythm["dur"]) + 0.35
     out = np.zeros(int(dur * SR), dtype=np.float32)
     for p in rhythm["pulses"]:
@@ -87,14 +150,20 @@ def assemble(rhythm: dict, bank: dict, accent: str, mid: str,
         pool = bank[kind]
         x = pool[min(range(len(pool)),
                      key=lambda i: abs(len(pool[i]) / SR - p["core"]))]
-        x = _trim_to(x, max(0.06, float(p["core"])))
+        x = _trim_to(x, max(0.09, float(p["core"])))
         st = float(np.clip(p.get("st", 0.0), -4, 4))
+        # no two pulses identical: tiny pitch/level/timing jitter kills
+        # the machine-gun of a repeated sample (his ear, round four)
+        rng = np.random.default_rng(hash((rhythm["src"], p["t"])) % (2**32))
+        st += float(rng.uniform(-0.6, 0.6))
+        amp *= float(rng.uniform(0.9, 1.05))
         x = shift(x, st) * amp
-        at = int(float(p["t"]) * SR)
+        at = int(float(p["t"]) * SR) + int(rng.uniform(-0.008, 0.008) * SR)
+        at = max(0, at)
         end = min(len(out), at + len(x))
         out[at:end] += x[: end - at]
-    if exhale:
-        br = _M._breath_pcm("full", SR) * 4.0  # audible exhale, not a whisper
+    if with_exhale:
+        br = exhale(0.38) * 0.5
         at = int((float(rhythm["pulses"][-1]["t"])
                   + float(rhythm["pulses"][-1]["dur"])) * SR)
         end = min(len(out), at + len(br))
@@ -110,6 +179,13 @@ def assemble(rhythm: dict, bank: dict, accent: str, mid: str,
     env = np.convolve(env, np.ones(win) / win, mode="same")
     env = np.maximum(env, np.convolve(env, np.ones(3 * win) / (3 * win),
                                       mode="same") * 1.4)
+    # the bed never fully dies mid-laugh: a real laugh keeps breathing
+    # even between the quiet tail chuckles (spectrogram check, round 5)
+    core_end = int((float(rhythm["pulses"][-1]["t"])
+                    + float(rhythm["pulses"][-1]["dur"])) * SR)
+    floor = float(env.max()) * 0.16
+    env[:min(core_end, len(env))] = np.maximum(
+        env[:min(core_end, len(env))], floor)
     rng = np.random.default_rng(13)
     noise = rng.standard_normal(len(out)).astype(np.float32)
     b, a = _sps.butter(2, [500 / (SR / 2), 3500 / (SR / 2)], btype="band")
@@ -176,9 +252,13 @@ def main() -> int:
         parts = [shift(c, glide * (i / 3.0)) if len(c) > 2048 else c
                  for i, c in enumerate(chunks)]
         y2 = np.concatenate(parts)
-        br = _M._breath_pcm("full", SR) * 3.0
-        y2 = np.concatenate([y2, br])
+        y2 = np.concatenate([y2, exhale(0.3) * 0.4])
         write(name, y2 * (PEAK / float(np.abs(y2).max() or 1.0)))
+
+    # the breaths themselves, exposed for judgment
+    write("breath_short_in", inhale(0.18) * 0.9)
+    write("breath_full_in", inhale(0.34) * 0.9)
+    write("breath_out", exhale(0.4) * 0.9)
 
     print(f"[build] done -> {OUT}")
     return 0

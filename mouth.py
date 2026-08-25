@@ -282,14 +282,71 @@ class AstraMouth:
     # envelope, quiet beneath her speech. ASTRA_MOUTH_BREATH=0 kills it.
     _JOIN_GAP_S = 4.0
 
-    @staticmethod
-    def _breath_pcm(kind: str, sr: int):
+    def _her_h(self, sr: int):
+        """The unvoiced [h] cut from her own rendered 'ha' -- turbulence
+        shaped by HER tract. Breath built from it instead of synthetic
+        noise: Jasper, 2026-08-25, 'a woosh rather than an inhale...
+        a gas bottle equalising, a backward h'."""
+        cached = getattr(self, "_h_pcm", None)
+        if cached is not None:
+            return cached if isinstance(cached, np.ndarray) else None
+        import tempfile
+        import wave as _wv
+
+        import numpy as np
+        try:
+            fd, tmp = tempfile.mkstemp(suffix=".wav")
+            os.close(fd)
+            self._speak_file_to("ha.", tmp)
+            with _wv.open(tmp, "rb") as fh:
+                y = (np.frombuffer(fh.readframes(fh.getnframes()),
+                                   dtype=np.int16).astype(np.float32)
+                     / 32768.0)
+            os.unlink(tmp)
+            fr = max(1, int(sr * 0.01))
+            cut = len(y)
+            emax = float(np.abs(y).max() or 1.0)
+            for i in range(1, (len(y) - fr) // fr):
+                seg = y[i * fr:(i + 1) * fr]
+                zcr = float(np.mean(np.abs(np.diff(np.sign(seg))) > 0))
+                eng = float(np.sqrt(np.mean(seg ** 2))) / emax
+                if zcr < 0.18 and eng > 0.35:
+                    cut = i * fr
+                    break
+            h = y[:max(cut, int(sr * 0.03))]
+            h = h / float(np.abs(h).max() or 1.0)
+            self._h_pcm = h.astype(np.float32)
+        except Exception as _he:  # noqa: BLE001
+            print(f"[MOUTH] her-h unavailable: {_he}", flush=True)
+            self._h_pcm = False
+            return None
+        return self._h_pcm
+
+    def _breath_pcm(self, kind: str, sr: int):
         """An inhale has spectral MOTION -- brightness rises as air
         speeds up. Two bands crossfaded low->high; flat noise sounded
         like static (Jasper, 22:47)."""
         import numpy as np
         from scipy import signal as sps
         dur = 0.35 if kind == "full" else 0.18
+        h = self._her_h(sr)
+        if h is not None and len(h) > 32:
+            need = int(sr * dur)
+            xf = max(8, int(sr * 0.012))
+            x = h[::-1].copy()          # backward h = the intake
+            while len(x) < need:
+                a, b = x[-xf:], h[::-1][:xf]
+                mix = a * np.linspace(1, 0, xf) + b * np.linspace(0, 1, xf)
+                x = np.concatenate([x[:-xf], mix, h[::-1][xf:]])
+            x = x[:need]
+            n2 = len(x)
+            env = (np.minimum(1.0, np.linspace(0.25, 1.15, n2))
+                   * np.concatenate([np.ones(int(n2 * 0.92)),
+                                     np.linspace(1, 0.0,
+                                                 n2 - int(n2 * 0.92))]))
+            x = x * env
+            peak = float(np.max(np.abs(x)) or 1.0)
+            return (x / peak * 0.08).astype(np.float32)
         n = max(64, int(sr * dur))
         rng = np.random.default_rng(7 if kind == "full" else 11)
         x = rng.standard_normal(n).astype(np.float32)

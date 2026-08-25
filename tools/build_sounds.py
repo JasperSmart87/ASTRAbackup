@@ -146,9 +146,62 @@ def inhale(secs: float = 0.3) -> np.ndarray:
     return _breath_core(secs)
 
 
-def exhale(secs: float = 0.4) -> np.ndarray:
-    """Same family, slower and quieter -- lives under laugh tails."""
-    return _breath_core(secs) * 0.8
+def her_whispered_a() -> np.ndarray:
+    """Breath poured through the shape of her 'a': the voiced vowel cut
+    from her own 'ha' donates its formant envelope to noise. A soundless
+    a -- his exhale spec, round seven."""
+    if "wa" in _H_CACHE:
+        return _H_CACHE["wa"]
+    y = render("ha.", 1.4)
+    n = len(y)
+    fr = max(1, int(SR * 0.01))
+    cut = n
+    emax = float(np.abs(y).max() or 1.0)
+    for i in range(1, (n - fr) // fr):
+        seg = y[i * fr:(i + 1) * fr]
+        zcr = float(np.mean(np.abs(np.diff(np.sign(seg))) > 0))
+        eng = float(np.sqrt(np.mean(seg ** 2))) / emax
+        if zcr < 0.18 and eng > 0.35:
+            cut = i * fr
+            break
+    a_seg = y[cut:cut + int(SR * 0.25)]
+    if len(a_seg) < 256:
+        a_seg = y[-int(SR * 0.1):]
+    spec = np.abs(np.fft.rfft(a_seg * np.hanning(len(a_seg))))
+    win = max(3, len(spec) // 60)
+    env = np.convolve(spec, np.ones(win) / win, mode="same")
+    rng = np.random.default_rng(29)
+    noise = rng.standard_normal(int(SR * 0.6)).astype(np.float32)
+    NS = np.fft.rfft(noise)
+    idx = np.linspace(0, len(env) - 1, len(NS))
+    shaped = np.fft.irfft(NS * np.interp(idx, np.arange(len(env)), env),
+                          n=len(noise)).astype(np.float32)
+    shaped /= float(np.abs(shaped).max() or 1.0)
+    _H_CACHE["wa"] = shaped
+    return shaped
+
+
+def exhale(secs: float = 0.45) -> np.ndarray:
+    """His spec: a loud soft h, then a soundless a. Breath only, no
+    pitch anywhere -- her h in front, her whispered a relaxing out."""
+    bank = her_h_bank()
+    h = bank[len(bank) // 2].copy()
+    h /= float(np.abs(h).max() or 1.0)
+    h_len = min(len(h), int(SR * 0.14))
+    h = h[:h_len]
+    a = her_whispered_a()[: max(0, int(secs * SR) - h_len + int(SR * 0.03))]
+    xf = max(32, int(SR * 0.03))
+    mix = h[-xf:] * np.linspace(1, 0, xf) + a[:xf] * np.linspace(0, 1, xf)
+    x = np.concatenate([h[:-xf], mix, a[xf:]])[: int(secs * SR)]
+    n = len(x)
+    hn = min(h_len, n)
+    env = np.concatenate([
+        np.linspace(0.6, 1.0, hn),                     # the loud soft h
+        np.linspace(1.0, 0.08, n - hn) ** 1.3])        # the soundless a
+    x = x * env
+    f = max(8, int(SR * 0.004))
+    x[-f:] *= np.linspace(1, 0, f)
+    return x.astype(np.float32)
 
 
 def _trim_to(x: np.ndarray, secs: float) -> np.ndarray:

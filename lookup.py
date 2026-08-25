@@ -65,7 +65,7 @@ _ROOT = os.path.dirname(os.path.abspath(__file__))
 # what was allowed -- a question I cannot ask should tell me what I can.
 BOOKS = ("learned", "wondering", "questions", "people", "places",
          "friction", "sleep", "diary", "experiments", "moves", "watch",
-         "body")
+         "body", "humour")
 VERDICTS = ("grounded", "unfalsifiable", "unsupported", "abstained",
             "unchecked")
 FIELDS = ("book", "about", "verdict", "limit", "agg", "since")
@@ -502,6 +502,21 @@ def _book_experiments(about: str, limit: int):
     return out, "\n".join(lines), len(files)
 
 
+def _book_humour(about: str, limit: int):
+    """What I find funny and what others do -- from real laughter,
+    distilled only by me. Never trimmed at the source; capped here."""
+    _ = about, limit
+    try:
+        import humour as _hmo  # noqa: PLC0415
+        d = _hmo.digest()
+    except Exception as e:  # noqa: BLE001
+        return None, "I could not open my humour book (" + str(e)[:80] + ")", 0
+    lines = ["    " + ln for ln in d.splitlines() if ln.strip()]
+    if not lines:
+        return [], "    no one has laughed near me yet", 0
+    return [{"kind": "humour", "text": d}], "\n".join(lines), len(lines)
+
+
 _BOOKS = {
     "learned": None,          # handled specially: it takes verdict and since
     "questions": None,        # alias of learned
@@ -515,6 +530,7 @@ _BOOKS = {
     "moves": _book_moves,
     "watch": _book_watch,
     "body": _book_body,
+    "humour": _book_humour,
 }
 
 

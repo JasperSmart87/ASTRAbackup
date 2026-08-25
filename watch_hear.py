@@ -436,6 +436,31 @@ def _flush(parts, rate: int, ears) -> None:
             _wm.note_heard(text or ("[" + event + "]"), sample)
         except Exception:
             pass
+        # Laughter on screen teaches her what others find funny:
+        # tie it to the line spoken just before it.
+        try:
+            if "laugh" in (str(event or "") + " " + str(text or "")).lower():
+                import humour as _hmo  # noqa: PLC0415
+                import watch_memory as _wm2  # noqa: PLC0415
+                _live = _wm2.live_now() or {}
+                _heard = list(_live.get("heard") or [])
+                _trig = ""
+                for _row in reversed(_heard[:-1]):
+                    _t = str(_row.get("text") or "")
+                    if _t and not _t.startswith("["):
+                        _trig = _t
+                        break
+                _who = _voice_name or "someone on screen"
+                _hmo.note_theirs(
+                    _who, _trig,
+                    "watch:" + str(_live.get("title") or "")[:40])
+                if _voice_name and _trig:
+                    import people as _ppl  # noqa: PLC0415
+                    _ppl.note_fact(_voice_name,
+                                   "laughed at: " + _trig[:120],
+                                   source="observed", category="humour")
+        except Exception:  # noqa: BLE001
+            pass
         try:
             import waking_mind as _wmk  # noqa: PLC0415
             _wmk.note_sound("watch-speech")

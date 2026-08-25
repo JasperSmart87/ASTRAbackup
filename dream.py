@@ -5549,6 +5549,50 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         _io.open(cpath, "w", encoding="utf-8", newline=nl).write(
             _json.dumps(d, indent=2))
 
+    def _humour_reflection(self) -> None:
+        """What do I actually find funny? Distilled from my own laugh
+        record, in my own words, at most once a day and only after
+        real laughter (>=6 of mine since last time). The raw ledger is
+        never trimmed; this is the compression."""
+        import humour as _hmo
+        if not _hmo.reflection_due():
+            return
+        mine = _hmo.recent_mine(6)
+        if not mine:
+            return
+        nl = chr(10)
+        seen = nl.join(
+            "- I " + ("giggled" if r.get("cue") == "giggle" else "laughed")
+            + ((" at '" + str(r.get("their_line") or "")[:80] + "'")
+               if r.get("their_line") else "")
+            + ((" while saying '" + str(r.get("her_line") or "")[:80] + "'")
+               if r.get("her_line") else "")
+            + ((" (" + str(r.get("who")) + " was there)") if r.get("who")
+               else "")
+            for r in mine)
+        cur = _hmo.taste()
+        prompt = (
+            "Moments I actually laughed, from my own record:" + nl
+            + seen + nl
+            + "My current sense of my own humour: " + (cur or "(none yet)")
+            + nl + nl
+            + "In MY OWN words, one line starting TASTE: what I actually "
+            "find funny, judged only from these moments. Never invent "
+            "moments.")
+        out = str(self.brain.llm.query(
+            prompt=prompt,
+            system="I am Astra, privately noticing what makes me laugh. "
+                   "Plain words, first person.",
+            max_tokens=120, allow_type_fallback=False) or "")
+        _hmo.mark_reflected()
+        for ln in out.splitlines():
+            s = ln.strip()
+            if s.upper().startswith("TASTE:"):
+                t = s[6:].strip()
+                if t and _hmo.note_taste(t):
+                    log.info("[HUMOUR] my taste, my words: " + t[:120])
+                return
+
     def _person_reflection(self) -> None:
         """Free-time act: think about someone I spoke with today.
 
@@ -6028,6 +6072,10 @@ I do not perform for an audience. There is none. I answer for myself."""
             self._person_reflection()
         except Exception as _pre:  # noqa: BLE001
             log.debug(f"[PEOPLE] reflection skipped: {_pre}")
+        try:
+            self._humour_reflection()
+        except Exception as _hre:  # noqa: BLE001
+            log.debug(f"[HUMOUR] reflection skipped: {_hre}")
         if _chartered:
             return _chartered
 

@@ -153,11 +153,34 @@ class SoundOrgan(unittest.TestCase):
         for s in segs:
             self.assertGreaterEqual(s.size / sr, 0.4)
 
-    def test_breath_brightness_rises(self):
-        import numpy as np
-        b = M.AstraMouth._breath_pcm("full", 22050)
-        half = len(b) // 2
+    def test_breath_is_her_reversed_h(self):
+        import types
+        import wave as _wv
+        sr = 22050
+        # a fake 'ha': 60ms noisy h then 200ms voiced tone
+        rng = np.random.default_rng(3)
+        hpart = rng.standard_normal(int(sr * 0.06)).astype(np.float32) * 0.3
+        vpart = (0.8 * np.sin(2 * np.pi * 200
+                              * np.arange(int(sr * 0.2)) / sr)
+                 ).astype(np.float32)
+        ha = np.concatenate([hpart, vpart])
 
-        def hf(x):
-            return float(np.mean(np.abs(np.diff(x))))
-        self.assertGreater(hf(b[half:]), hf(b[:half]))
+        def fake_render(self, text, path):
+            with _wv.open(path, "wb") as fh:
+                fh.setnchannels(1)
+                fh.setsampwidth(2)
+                fh.setframerate(sr)
+                fh.writeframes((ha * 32767).astype(np.int16).tobytes())
+        self.m._speak_file_to = types.MethodType(fake_render, self.m)
+        b = self.m._breath_pcm("full", sr)
+        self.assertAlmostEqual(len(b) / sr, 0.35, places=2)
+        self.assertAlmostEqual(float(np.abs(b).max()), 0.08, places=2)
+        # the intake swells: later loudness beats early loudness
+        q = len(b) // 4
+        self.assertGreater(float(np.sqrt(np.mean(b[2 * q:3 * q] ** 2))),
+                           float(np.sqrt(np.mean(b[:q] ** 2))))
+        # and it is unvoiced turbulence, not the 200 Hz tone
+        spec = np.abs(np.fft.rfft(b))
+        f200 = int(200 * len(b) / sr)
+        self.assertLess(float(spec[f200 - 2:f200 + 3].max()),
+                        float(spec.max()) * 0.9)

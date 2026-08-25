@@ -961,6 +961,19 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
         log.warning(f"[SPEECH] planner failed, legacy path: {_pde}")
         to_play, _speak_extra, _chat_text = text, True, text
     _record_utterance(_chat_text, as_chat=True, lipsync=False)
+    # The law is "the log carries at least everything the voice said"
+    # -- and the bubble honored it while HISTORY did not: append_chat
+    # upstream wrote the bare clipped response, so streamed overhang
+    # words she spoke aloud were in no durable record (verified against
+    # conversations.jsonl, 2026-08-25 11:53: 'gentle whispers' 0 hits).
+    try:
+        if (_chat_text and text and _chat_text != text
+                and _chat_text.startswith(text)):
+            _over = _chat_text[len(text):].strip()
+            if len(_over) > 2:
+                append_chat("astra", _over)
+    except Exception as _ove:  # noqa: BLE001
+        log.debug(f"[SPEECH] overhang not persisted: {_ove}")
     if not to_play or len(to_play) < 2:
         to_play = ""
     if lipsync:

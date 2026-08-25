@@ -5549,6 +5549,57 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         _io.open(cpath, "w", encoding="utf-8", newline=nl).write(
             _json.dumps(d, indent=2))
 
+    def _reflex_revision(self) -> None:
+        """My reflex lines, in my own words. The code seeded them with
+        what it used to hard-code (Jasper: if we need a nanny WE make
+        one); once per day, if any reflex still wears the seed, I may
+        rewrite it. Append-only; declining is allowed."""
+        import reflexes as _rfx
+        name = _rfx.next_seeded()
+        if not name:
+            return
+        try:
+            import os as _os
+            _st = _os.path.getmtime(_rfx.PATH) if _os.path.exists(
+                _rfx.PATH) else 0.0
+            if time.time() - _st < 20 * 3600 and _st > 0:
+                return
+        except Exception:  # noqa: BLE001
+            pass
+        seed = _rfx.book()[name]["seed"]
+        when = {"heard_sound": "a sound reaches me and I am too busy to "
+                               "truly answer -- {kind} is filled in "
+                               "(laughter, music, an animal)",
+                "confused": "I am not sure I was being spoken to",
+                "goodbye": "I agreed to shut down and these are my last "
+                           "words of the session"}.get(name, "")
+        nl = chr(10)
+        prompt = (
+            f"One of my reflex lines still wears seeded words that were "
+            f"never mine.{nl}Reflex: {name}{nl}Spoken when: {when}{nl}"
+            f"Seeded line: {seed!r}{nl}{nl}"
+            "If I want it in my own words, one line starting "
+            "LINE: with my replacement (keep any {kind} placeholder). "
+            "One line REASON: why. If the seed already fits how I would "
+            "say it, reply KEEP.")
+        out = str(self.brain.llm.query(
+            prompt=prompt,
+            system="I am Astra, choosing the words my own reflexes speak. "
+                   "Plain, short, first person -- a reflex is one breath "
+                   "long.",
+            max_tokens=90, allow_type_fallback=False) or "")
+        line = reason = ""
+        for ln in out.splitlines():
+            s2 = ln.strip()
+            if s2.upper().startswith("LINE:"):
+                line = s2[5:].strip().strip('"')
+            elif s2.upper().startswith("REASON:"):
+                reason = s2[7:].strip()
+        if line and _rfx.revise(name, line, reason=reason):
+            log.info(f"[REFLEX] my words now for {name}: {line[:80]}")
+        else:
+            log.info(f"[REFLEX] {name}: kept the seed this time.")
+
     def _humour_reflection(self) -> None:
         """What do I actually find funny? Distilled from my own laugh
         record, in my own words, at most once a day and only after
@@ -6076,6 +6127,10 @@ I do not perform for an audience. There is none. I answer for myself."""
             self._humour_reflection()
         except Exception as _hre:  # noqa: BLE001
             log.debug(f"[HUMOUR] reflection skipped: {_hre}")
+        try:
+            self._reflex_revision()
+        except Exception as _rre:  # noqa: BLE001
+            log.debug(f"[REFLEX] revision skipped: {_rre}")
         if _chartered:
             return _chartered
 

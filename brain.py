@@ -882,9 +882,9 @@ class Brain:
         "at this question, and it is not a lookup.\n"
         "  So any sentence in my reply saying I ran, queried, checked, "
         "searched or verified something IS FALSE. I did not. If I am asked to "
-        "confirm something these standing numbers cannot settle, the true "
-        "answer is 'I cannot check that from here' -- and that answer is "
-        "never wrong."
+        "confirm something these standing numbers cannot settle, I say in "
+        "MY OWN WORDS that I cannot check it from here -- that is always "
+        "true and never wrong. No required phrasing."
     )
 
     # A demand shaped like a CHECK, or like a question about what I have

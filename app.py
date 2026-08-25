@@ -881,6 +881,27 @@ def _chat_display(text: str) -> str:
     return _re.sub(r"[ \t]{2,}", " ", t).strip()
 
 
+def _note_inbound_laughter(text: str, who: str) -> None:
+    """He typed ha ha ha or laughed into the mic as words -- that
+    IS laughter at whatever she just said (ledger gap, live
+    2026-08-25: three typed laughs, zero rows)."""
+    try:
+        import humour  # noqa: PLC0415
+        if not humour.looks_like_laughter(text):
+            return
+        trig = ""
+        with _chat_lock:
+            for t in reversed(chat_history):
+                if t.get("sender") == "astra":
+                    trig = str(t.get("text") or "")
+                    break
+        humour.note_theirs(who or "Jasper", trig, "conversation")
+        log.info(f"[HUMOUR] {who or 'Jasper'} laughed "
+                 f"(typed/spoken words)")
+    except Exception as _ile:  # noqa: BLE001
+        log.debug(f"[HUMOUR] inbound laughter not noted: {_ile}")
+
+
 def _her_sound_played(cue: str, her_line: str) -> None:
     """The mouth just PLAYED one of her sounds. Laughter feeds her
     humour ledger with the exchange that caused it: what she was
@@ -1727,6 +1748,7 @@ def audio_process_loop() -> None:
                     _label = f"{_spk} ({_how})" if _spk else f"someone ({_how})"
                     console_print(f"\n[VOICE IN] {_label}: {user_voice}")
                     append_chat("user", user_voice, _spk, _how)
+                    _note_inbound_laughter(user_voice, _spk or "")
                     push_event("message", {"sender": "user", "text": user_voice,
                                            "speaker": _spk or "someone"})
                     try:
@@ -1984,6 +2006,7 @@ def chat():
             _lat = float(last_introduced.get("at") or 0.0)
             if _li and (time.time() - _lat) < 1800.0:
                 _tspk, _thow = _li, "assumed, they introduced themselves earlier"
+    _note_inbound_laughter(user_message, _tspk or "")
     append_chat("user", user_message, _tspk, _thow,
                 persist=not is_watch_ping)
     try:

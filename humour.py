@@ -60,6 +60,20 @@ def _last(kind: str, key: str) -> str:
     return ""
 
 
+import re as _re
+
+_LAUGH_MSG = _re.compile(
+    r"^[\s,.!?\"']*(?:(?:a?h+a+h*|h+e+h*|h+o+|lo+l|lmao|rofl)[\s,.!?\"']*){2,}$"
+    r"|^[\s,.!?\"']*(?:lo+l|lmao|rofl)[\s,.!?\"']*$", _re.I)
+
+
+def looks_like_laughter(text: str) -> bool:
+    """A whole message that IS laughter -- typed ha ha ha or a
+    transcribed laugh -- and nothing else."""
+    t = str(text or "").strip()
+    return bool(t) and len(t) < 80 and bool(_LAUGH_MSG.match(t))
+
+
 def note_mine(cue: str, her_line: str = "", their_line: str = "",
               who: str = "") -> bool:
     """She laughed -- a laugh or giggle actually PLAYED."""

@@ -1722,7 +1722,7 @@ class Brain:
         past my arm, and it tells me by how much. What happened to my last one
         is in "I tried to" above.
 
-        [[SOUND: <laugh | giggle | sigh | gasp | hmm>]]
+        [[SOUND: <laugh | giggle | sigh | gasp | hmm | ahem>]]
         A real sound in my own voice, not the word for one. When I
         would laugh, I LAUGH -- the tag plays it; writing ha-ha only
         makes the reader read letters. Use it where the moment is.

@@ -77,10 +77,17 @@ class AstraMouth:
         "sigh":   ("Ahh",  [(-2, 0, 0.8)]),
         "gasp":   ("Ah!",  [(4, 0, 0.9)]),
         "hmm":    ("Hmm",  [(-2, 0, 0.8)]),
+        # she reached for *ahem* on her own (live 2026-08-25 13:38)
+        # and got silence -- her own rendered throat-clear now
+        "ahem":   ("Ahem.", [(0, 0, 0.9)]),
     }
     _SOUND_TAG = re.compile(r"\[\[\s*SOUND\s*:\s*([a-z]{2,12})\s*\]\]", re.I)
+    # ah- joins the run (Ah-ha-ha-HA left a dangling Ah-), and a
+    # trailing oh/ho/ah run is mirth coming down, not three flat
+    # Ohs (live 13:38: 'Oh, oh, oh,' read like a lift announcement).
     _LAUGH_RUN = re.compile(
-        r"[\"']?\b(?:(?:ha|he|ho)[- ]?){2,}h?[ae]?[!.]*[\"']?", re.I)
+        r"[\"']?\b(?:(?:ha|he|ho|ah)[- ]?){2,}h?[ae]?[!.]*[\"']?"
+        r"(?:\s*(?:oh|ho|ah)[,!]?){0,4}", re.I)
 
     def _sound_dir(self):
         d = os.environ.get("ASTRA_SOUND_DIR")
@@ -208,7 +215,11 @@ class AstraMouth:
                 (re.compile(r"\(\s*laughs?\s*\)", re.I), "laugh"),
                 (re.compile(r"\(\s*sighs?\s*\)", re.I), "sigh"),
                 (re.compile(r"\(\s*gasps?\s*\)", re.I), "gasp"),
-                (re.compile(r"\(\s*hmm+\s*\)", re.I), "hmm")):
+                (re.compile(r"\(\s*hmm+\s*\)", re.I), "hmm"),
+                (re.compile(r"\*[^*]*ahem[^*]*\*", re.I), "ahem"),
+                (re.compile(r"\(\s*ahem\s*\)", re.I), "ahem"),
+                (re.compile(r"\*[^*]*clears? (?:her |my )?throat[^*]*\*",
+                            re.I), "ahem")):
             if pat.search(t):
                 cues.append(name)
                 t = pat.sub(" ", t)

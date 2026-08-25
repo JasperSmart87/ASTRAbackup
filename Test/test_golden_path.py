@@ -115,6 +115,9 @@ class _CycleState:
             "step": 1,
             "history": [],
             "active": True,
+            # the tether (2026-08-07): obligations only preempt on a
+            # project somebody asked for -- this rig models exactly that
+            "origin": "directive",
         }
 
     def load_project(self):
@@ -284,7 +287,8 @@ class _GoldenBrain:
         system_text = (system or "").lower()
         if "proofreader" in system_text:
             return "KEEP"
-        if "research scientist" in system_text:
+        if ("research scientist" in system_text
+                or "engineer repairing" in system_text):
             self.prompts.append(prompt)
             if self.architect_replies:
                 self.last_scripted = self.architect_replies.pop(0)
@@ -359,6 +363,12 @@ class GoldenRig:
         )
         self.monkeypatch.setenv("ASTRA_ACTOR_COUPLING", "0")
         self.monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
+        # B4 starvation (empty SI queue -> mode=self_improve) reshapes
+        # the architect into the engineer's room; this rig scripts the
+        # PROJECT loop, so isolate SI like the lifecycle suite does.
+        import continuity as _cont
+        self.monkeypatch.setattr(_cont, "_si_queue_starvation",
+                                 lambda workspace="": None)
 
         # CRASH-PROOF RESTORE. atexit + try/finally cannot survive a hard
         # kill (the 2026-08-11 OOM kills were SIGKILL-class), and a run

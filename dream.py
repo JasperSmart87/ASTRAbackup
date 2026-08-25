@@ -7719,7 +7719,46 @@ I do not perform for an audience. There is none. I answer for myself."""
         _arch_system = ("I am a careful engineer repairing my own mind."
                         if _si_cycle else
                         "I am a careful, curious research scientist.")
-        raw_response = self.brain.query_lm(step_prompt, system=_arch_system, temp=_arch_temp, max_tokens=8192)
+        # ASTRA_DREAM_NATIVE_TOOLS (2026-08-25): the command arrives as
+        # a trained tool call; the prose frame stays exactly as it was
+        # (post-error gate, actor, goal_stack all read it). OFF -> the
+        # prose path below is byte-identical.
+        _native_calls = None
+        if os.environ.get("ASTRA_DREAM_NATIVE_TOOLS", "0") == "1":
+            try:
+                import command_tools as _ct  # noqa: PLC0415
+                try:
+                    _tool_allowed = sorted(_all_verb_set)
+                except NameError:
+                    _tool_allowed = ["READ", "GREP", "DOCS", "HYPOTHESIZE",
+                                     "EXPERIMENT", "RECORD", "WRITE",
+                                     "PATCH", "CONTINUITY", "SELF_IMPROVE"]
+                _tool_allowed = sorted(set(_tool_allowed) | {
+                    "READ", "GREP", "DOCS", "DEBUG", "INSTALL", "FORGE",
+                    "EXECUTE_TOOL", "SELF_IMPROVE", "CONTINUITY"})
+                _tool_note = (
+                    "\n>>> COMMAND VIA TOOL CALL: keep the whole frame "
+                    "(OBSERVATION..EXPECTED OUTCOME) as prose, but emit "
+                    "the COMMAND itself ONLY as a tool call -- one call, "
+                    "or several calls in order for a chain. Do not write "
+                    "FINAL COMMAND as text.\n")
+                _content, _calls = self.brain.query_lm_tools(
+                    step_prompt + _tool_note, system=_arch_system,
+                    tools=_ct.schemas(_tool_allowed),
+                    temp=_arch_temp, max_tokens=8192)
+                raw_response = _content or ""
+                _native_calls = _calls
+                log.info(f"[TOOLS] architect returned "
+                         f"{len(_calls)} tool call(s)")
+            except Exception as _nte:  # noqa: BLE001
+                log.warning(f"[TOOLS] native path failed, prose "
+                            f"fallback: {_nte}")
+                _native_calls = None
+                raw_response = self.brain.query_lm(
+                    step_prompt, system=_arch_system, temp=_arch_temp,
+                    max_tokens=8192)
+        else:
+            raw_response = self.brain.query_lm(step_prompt, system=_arch_system, temp=_arch_temp, max_tokens=8192)
         log.info("[ARCHITECT'S INNER MONOLOGUE]\n" + raw_response.strip())
         
         # 6. THE ROBUST EXTRACTION ENGINE (Bulletproof Tag Hunting)
@@ -7728,6 +7767,16 @@ I do not perform for an audience. There is none. I answer for myself."""
         # We search for the command using regex to handle messy formatting
         thought_frame = parse_thought_frame(raw_response)
         command = thought_frame.command
+        if _native_calls:
+            try:
+                import command_tools as _ct2  # noqa: PLC0415
+                _tc_cmd = _ct2.calls_to_command(_native_calls)
+                if _tc_cmd:
+                    # prose FINAL COMMAND (if any) yields to the call
+                    command = _tc_cmd
+                    log.info("[TOOLS] " + _tc_cmd[:160])
+            except Exception as _cce:  # noqa: BLE001
+                log.warning(f"[TOOLS] reconstruction failed: {_cce}")
         thought = thought_frame.summary() or "Analyzing environment..."
 
         if not command:

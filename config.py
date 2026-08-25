@@ -776,6 +776,7 @@ class FlagsConfig:
         ("ASTRA_CORPUS_VERB_GATE", "1"),
         ("ASTRA_PATCH_WHOLEFILE", "1"),   # one-pipe PATCH (file|body) -> whole-file rewrite (my native register)
         ("ASTRA_ACTOR_COUPLING", "1"),  # Phase 4: critic picks among CANDIDATE ACTIONS (default ON for AASI)
+        ("ASTRA_DREAM_NATIVE_TOOLS", "0"),  # dream architect emits the command as a trained tool call; prose frame unchanged
         ("ASTRA_SI_AUTO_SHADOW", "1"),  # D3: auto multi_shadow when shadow_candidates ready during SI
         ("ASTRA_CAP_WEIGHT", "0.7"),  # A2: capability_score weight in composite delta
         ("ASTRA_REG_WEIGHT", "0.3"),  # A2: graded suite weight in composite delta

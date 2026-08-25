@@ -340,6 +340,30 @@ class AstraMouth:
         import numpy as np
         from scipy import signal as sps
         dur = 0.35 if kind == "full" else 0.18
+        # A certified breath is a FROZEN FILE Jasper approved -- never a
+        # fresh synthesis. Piper rolls new dice every render; a rebuild
+        # destroyed his certified take once (2026-08-25). His ear pins
+        # the exact bytes; synthesis below is only the fallback.
+        try:
+            import wave as _wvc
+            _cert = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), "assets",
+                "sounds_certified",
+                "breath_full_in.wav" if kind == "full"
+                else "breath_short_in.wav")
+            _ck = getattr(self, "_cert_breath", {})
+            if kind not in _ck and os.path.exists(_cert):
+                with _wvc.open(_cert, "rb") as fh:
+                    _y = (np.frombuffer(fh.readframes(fh.getnframes()),
+                                        dtype=np.int16).astype(np.float32)
+                          / 32768.0)
+                _pk = float(np.abs(_y).max() or 1.0)
+                _ck[kind] = (_y / _pk * 0.08).astype(np.float32)
+                self._cert_breath = _ck
+            if kind in _ck:
+                return _ck[kind]
+        except Exception as _ce:  # noqa: BLE001
+            print(f"[MOUTH] certified breath unreadable: {_ce}", flush=True)
         bank = self._her_h_bank(sr)
         if bank:
             # HIS recipe (round six, his ear): forward h's bright->dark,

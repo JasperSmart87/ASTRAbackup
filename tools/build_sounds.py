@@ -279,10 +279,19 @@ def write(name: str, x: np.ndarray) -> None:
     print(f"[build] {name}: {len(x) / SR:.2f}s")
 
 
+CERT = os.path.join(ROOT, "assets", "sounds_certified")
+
+
 def main() -> int:
+    """NEVER touches assets/sounds_certified. Piper renders are
+    non-deterministic (VITS samples noise), so a rebuild rolls new
+    dice on every sound -- which destroyed Jasper's certified inhale
+    on 2026-08-25. A verdict attaches to a FILE; certified files are
+    frozen and only he moves them."""
     if not (os.path.exists(PIPER) and os.path.exists(MODEL)):
         raise SystemExit("[build] piper/model missing")
     os.makedirs(OUT, exist_ok=True)
+    os.makedirs(CERT, exist_ok=True)
     for old in glob.glob(os.path.join(OUT, "*.wav")):
         os.unlink(old)
 

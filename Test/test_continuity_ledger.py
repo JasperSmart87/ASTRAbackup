@@ -1,6 +1,7 @@
 import json
 
 from continuity import ContinuityLedger, derive_obligation, format_obligation_for_prompt
+import continuity as continuity_module
 from outcome import Outcome
 
 
@@ -100,7 +101,7 @@ def test_repair_obligation_chains_to_record_after_successful_target_experiment_r
         "ERROR: failed\nDEBUG OUTPUT:\nException : RuntimeError: boom\n"
         "File      : paper/experiments/exp_demo.py\n[OUTCOME]: RUNTIME_FAILED",
         "Step 4 [EXPERIMENT]: EXPERIMENT: exp_demo -> "
-        "SUCCESS: EXPERIMENT 'exp_demo' ran.\n[OUTCOME]: EXPERIMENT_RAN",
+        "SUCCESS: EXPERIMENT 'exp_demo' ran.\nSTDOUT: t=0.42\n[OUTCOME]: EXPERIMENT_RAN",
     ]
 
     obligation = derive_obligation(history)
@@ -113,6 +114,9 @@ def test_successful_experiment_without_claim_requires_hypothesis_first():
     history = [
         "Step 2 [EXPERIMENT]: EXPERIMENT: exp_signal -> "
         "SUCCESS: EXPERIMENT 'exp_signal' ran (saved as paper/experiments/exp_signal.py). "
+        # a recordable number is required since the 2026-07-31
+        # no-phantom-RECORD fix
+        "STDOUT: signal_mean=0.83\n"
         "RESULT_REF: paper/figures/exp_signal_result.json.\n"
         "[OUTCOME]: EXPERIMENT_RAN"
     ]
@@ -130,6 +134,7 @@ def test_successful_experiment_requires_record_until_recorded():
     history = [
         "Step 2 [EXPERIMENT]: EXPERIMENT: exp_c1_signal -> "
         "SUCCESS: EXPERIMENT 'exp_c1_signal' ran (saved as paper/experiments/exp_c1_signal.py). "
+        "STDOUT: signal=1.7\n"
         "RESULT_REF: paper/figures/exp_c1_signal_result.json.\n"
         "[OUTCOME]: EXPERIMENT_RAN"
     ]
@@ -318,7 +323,7 @@ def test_successful_experiment_record_obligation_uses_stdout_result_hint():
 def test_successful_experiment_record_obligation_uses_open_claim_id():
     history = [
         "Step 2 [EXPERIMENT]: EXPERIMENT: exp_c7_signal -> "
-        "SUCCESS: EXPERIMENT 'exp_c7_signal' ran.\n[OUTCOME]: EXPERIMENT_RAN"
+        "SUCCESS: EXPERIMENT 'exp_c7_signal' ran.\nSTDOUT: signal=2.4\n[OUTCOME]: EXPERIMENT_RAN"
     ]
     claims = [{
         "id": "C7",
@@ -519,14 +524,18 @@ def test_uncertain_claim_with_evidence_requires_more_evidence_not_reverify():
     assert "VERIFY: C4" not in prompt
 
 
-def test_ledger_records_bounded_events_and_active_obligation(tmp_path):
+def test_ledger_records_bounded_events_and_active_obligation(tmp_path, monkeypatch):
+    # B4: an empty SI queue elevates mode=self_improve by design;
+    # this test is about the ledger's bounds and derived obligation.
+    monkeypatch.setattr(continuity_module, "_si_queue_starvation",
+                        lambda workspace="": None)
     ledger = ContinuityLedger(str(tmp_path))
     project = {
         "title": "Continuity Test",
         "step": 3,
         "history": [
             "Step 2 [EXPERIMENT]: EXPERIMENT: exp_signal -> "
-            "SUCCESS: EXPERIMENT 'exp_signal' ran.\n[OUTCOME]: EXPERIMENT_RAN"
+            "SUCCESS: EXPERIMENT 'exp_signal' ran.\nSTDOUT: signal_mean=0.83\n[OUTCOME]: EXPERIMENT_RAN"
         ],
     }
     outcome = Outcome(

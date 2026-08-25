@@ -90,6 +90,17 @@ class SoundOrgan(unittest.TestCase):
         cues, t = self.m._extract_sound_cues('"HA-ha-HA! Oh dear," she said.')
         self.assertIn("laugh", cues)
         self.assertNotIn("HA", t)
+        # the convention SHE invented while explaining the module
+        cues, t = self.m._extract_sound_cues("(laughs) Too good.")
+        self.assertEqual(cues, ["laugh"])
+        self.assertNotIn("laughs", t)
+        cues, t = self.m._extract_sound_cues("Wait (hmm) let me think.")
+        self.assertEqual(cues, ["hmm"])
+        # prose parentheses survive untouched
+        cues, t = self.m._extract_sound_cues(
+            "(this is just an aside) with words.")
+        self.assertEqual(cues, [])
+        self.assertIn("aside", t)
 
     def test_plain_text_untouched(self):
         cues, t = self.m._extract_sound_cues("No sounds here, just words.")

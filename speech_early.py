@@ -163,6 +163,56 @@ class ClauseSpeech(EarlySpeech):
                 pass
 
 
+def novel_tail(spoken: str, clause: str, min_overlap: int = 12) -> str:
+    """What of `clause` the voice has NOT already said.
+
+    The breath-continue regenerates from the clip point and its stream
+    re-spoke a sentence the main stream had already said (live
+    2026-08-25 11:21, the repeat). Find the longest suffix of the
+    spoken ledger that prefixes this clause (whitespace/case
+    tolerant); if it is substantial, speak only the remainder from
+    the next word boundary. Returns "" when nothing new remains.
+    """
+    sp = " ".join(str(spoken or "").split()).lower()
+    cl = " ".join(str(clause or "").split()).lower()
+    if not sp or not cl:
+        return str(clause or "").strip()
+    best = 0
+    limit = min(len(sp), len(cl))
+    for k in range(limit, min_overlap - 1, -1):
+        if sp.endswith(cl[:k]):
+            best = k
+            break
+    if not best:
+        return str(clause or "").strip()
+    raw = str(clause or "").strip()
+    # map the normalized overlap length back onto the raw clause by
+    # walking raw and counting normalized characters
+    cnt = i = 0
+    prev_space = True
+    while i < len(raw) and cnt < best:
+        ch = raw[i]
+        if ch.isspace():
+            if not prev_space:
+                cnt += 1
+            prev_space = True
+        else:
+            cnt += 1
+            prev_space = False
+        i += 1
+    rest = raw[i:].lstrip()
+    if 0 < len(rest) and not rest[0].isalnum():
+        rest = rest.lstrip("'\").,;:!?- ")
+    if len(rest) < 3:
+        return ""
+    # advance to a word boundary so no clause starts mid-word
+    if i > 0 and i < len(raw) and not raw[i - 1].isspace():
+        sp_i = rest.find(" ")
+        if 0 <= sp_i < 20:
+            rest = rest[sp_i + 1:]
+    return rest.strip()
+
+
 def _walk(full: str, head: str):
     """Whitespace-tolerant prefix walk. Returns (status, i, j) where i
     is the index into `full` where the match ended, j into the

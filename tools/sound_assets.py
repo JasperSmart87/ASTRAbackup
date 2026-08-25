@@ -224,6 +224,18 @@ def main() -> int:
         lines.append(f"  <{url}>")
         print(f"[sound_assets] {fname}: {len(kept)} variant(s) "
               + ", ".join(f"{d:.2f}s" for _, d in kept))
+    # banished variants stay banished across rebuilds: one filename per
+    # line in assets/sounds_certified/EXCLUDE.txt (his ear names them
+    # from the [SOUND] log line).
+    _exc = os.path.join(ROOT, "assets", "sounds_certified", "EXCLUDE.txt")
+    if os.path.exists(_exc):
+        for ln in io.open(_exc, encoding="utf-8-sig").read().splitlines():
+            ln = ln.strip()
+            tgt = os.path.join(OUT, ln)
+            if ln and os.path.exists(tgt):
+                os.unlink(tgt)
+                lines.append(f"- {ln} -- BANISHED (EXCLUDE.txt)")
+                print(f"[sound_assets] banished: {ln}")
     # his locked choices overlay whatever was just built: certified
     # files are frozen ground and always win (2026-08-25).
     cert_cast = os.path.join(ROOT, "assets", "sounds_certified", "cast")

@@ -270,6 +270,20 @@ def clip_to_budget(text, budget_tokens):
     if len(t) <= cap:
         return t
     parts = re.split(r"(?<=[.!?])\s+", t)
+    # 'The A.I.' is not a sentence: re-glue splits after abbreviations
+    # and initials so the clip never ends mid-thought (Jasper predicted
+    # it, 2026-08-25; same veto as speech_early's clause scanner).
+    try:
+        from speech_early import _false_stop as _fs  # noqa: PLC0415
+        glued = []
+        for _p in parts:
+            if glued and _fs(glued[-1]):
+                glued[-1] = glued[-1] + " " + _p
+            else:
+                glued.append(_p)
+        parts = glued
+    except Exception:  # noqa: BLE001
+        pass
     out = []
     n = 0
 

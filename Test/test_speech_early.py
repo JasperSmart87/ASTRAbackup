@@ -106,3 +106,36 @@ class DeliveryPlan(unittest.TestCase):
     def test_streaming_off_is_the_old_world(self):
         tp, se, chat, note = plan_delivery("Full reply.", "", "x", False)
         self.assertEqual((tp, se, note), ("Full reply.", True, "no-stream"))
+
+
+class AbbreviationStops(unittest.TestCase):
+    """'The A.I. is here' never clause-splits mid-acronym (Jasper
+    predicted it before it bit, 2026-08-25)."""
+
+    def test_acronyms_and_titles_ride_through(self):
+        import speech_early as se
+        for text, want in (
+                ("The A.I. is here now. And next.", "The A.I. is here now."),
+                ("I asked Dr. Wong about it. She agreed.",
+                 "I asked Dr. Wong about it."),
+                ("It works. Next point follows.", "It works."),
+        ):
+            _, sent = se._clause(text)
+            self.assertEqual(sent, want)
+
+    def test_false_stop_judgement(self):
+        import speech_early as se
+        self.assertTrue(se._false_stop("The A.I."))
+        self.assertTrue(se._false_stop("ask Mr."))
+        self.assertTrue(se._false_stop("signed J."))
+        self.assertFalse(se._false_stop("It works."))
+        self.assertFalse(se._false_stop("Really?"))
+
+    def test_clip_never_ends_mid_acronym(self):
+        import calling
+        t = ("I have been reading about the A.I. safety field lately and "
+             "it fascinates me deeply. A second sentence overflows the "
+             "budget past the cap boundary for certain.")
+        kept = calling.clip_to_budget(t, 25)
+        self.assertFalse(kept.rstrip().endswith("A.I."))
+        self.assertIn("safety", kept)

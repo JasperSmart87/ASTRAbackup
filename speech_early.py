@@ -29,18 +29,48 @@ def visible_so_far(buf: str) -> str:
     return vis.strip()
 
 
+_ABBREV = {"mr", "mrs", "ms", "dr", "prof", "sgt", "capt", "st", "vs",
+           "etc", "fig", "approx", "dept", "min", "max", "vol", "ver"}
+
+
+def _false_stop(sent: str) -> bool:
+    """A dot that ends an abbreviation is not a sentence end.
+
+    'The A.I. is here' must not clause-split (and full-breathe) after
+    'A.I.' -- Jasper predicted this one before it bit (2026-08-25).
+    Veto when the final token is a single letter (an initial), carries
+    an internal dot (A.I., e.g., i.e.), or is a known title.
+    """
+    if not sent or sent[-1] not in ".!?":
+        return False
+    if sent[-1] in "!?":
+        return False
+    words = sent[:-1].split()
+    if not words:
+        return False
+    tok = words[-1].lower().rstrip(".")
+    return (len(tok) == 1 and tok.isalpha()) or ("." in tok)         or tok in _ABBREV
+
+
 def _clause(rest: str) -> tuple:
     hits = []
     for rx in (_STOP, _COMMA, _LINE):
+        pos = 0
         m = rx.search(rest)
+        # a vetoed stop keeps scanning past the abbreviation
+        while m is not None and rx is _STOP and _false_stop(
+                m.group(1).strip()):
+            pos = pos + m.end()
+            m = rx.search(rest[pos:])
         if not m:
             continue
-        sent = m.group(1).strip()
+        sent = (rest[:pos] + m.group(1)).strip() if pos else m.group(1).strip()
+        end = pos + m.end()
         if sent.startswith("[") or sent.startswith("{") or sent.startswith("CALL"):
             continue
         if sent.upper().startswith("BREATH:"):
             continue
-        hits.append((m.end(), sent))
+        hits.append((end, sent))
     if not hits:
         return 0, ""
     hits.sort(key=lambda x: x[0])

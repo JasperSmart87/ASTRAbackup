@@ -70,64 +70,82 @@ def render(text: str, length_scale: float = 1.0) -> np.ndarray:
 _H_CACHE = {}
 
 
-def her_h() -> np.ndarray:
-    """The unvoiced [h] from her own 'ha' -- turbulence shaped by HER
-    vocal tract. Jasper's spec (2026-08-25): an inhale is a gas bottle
-    equalising, a backward h. So breath is built from h, never from
-    synthetic noise -- the whoosh was never hers."""
-    if "h" in _H_CACHE:
-        return _H_CACHE["h"]
-    y = render("ha.", 1.4)
-    n = len(y)
-    fr = max(1, int(SR * 0.01))
-    zcr, eng = [], []
-    for i in range(0, n - fr, fr):
-        seg = y[i:i + fr]
-        zcr.append(float(np.mean(np.abs(np.diff(np.sign(seg))) > 0)))
-        eng.append(float(np.sqrt(np.mean(seg ** 2))))
-    eng = np.array(eng) / (max(eng) or 1.0)
-    cut = n
-    for i in range(1, len(zcr)):
-        if zcr[i] < 0.18 and eng[i] > 0.35:   # voicing begins
-            cut = i * fr
-            break
-    h = y[:max(cut, int(SR * 0.03))].astype(np.float32)
-    h /= float(np.abs(h).max() or 1.0)
-    _H_CACHE["h"] = h
-    return h
+def her_h_bank() -> list:
+    """Distinct [h] onsets cut from different syllables of hers -- the h
+    before 'a' is colored differently than before 'ee' or 'oo'. A breath
+    chains DIFFERENT h's instead of looping one: looping was the stutter
+    (Jasper, round five)."""
+    if "bank" in _H_CACHE:
+        return _H_CACHE["bank"]
+    bank = []
+    for text in ("ha.", "heh.", "hih.", "hee.", "hoo."):
+        y = render(text, 1.4)
+        n = len(y)
+        fr = max(1, int(SR * 0.01))
+        cut = n
+        emax = float(np.abs(y).max() or 1.0)
+        for i in range(1, (n - fr) // fr):
+            seg = y[i * fr:(i + 1) * fr]
+            zcr = float(np.mean(np.abs(np.diff(np.sign(seg))) > 0))
+            eng = float(np.sqrt(np.mean(seg ** 2))) / emax
+            if zcr < 0.18 and eng > 0.35:
+                cut = i * fr
+                break
+        h = y[:max(cut, int(SR * 0.03))].astype(np.float32)
+        h /= float(np.abs(h).max() or 1.0)
+        spec = np.abs(np.fft.rfft(h))
+        cent = float(np.sum(spec * np.arange(len(spec))) / (spec.sum() or 1))
+        bank.append((cent, h))
+    bank.sort(key=lambda t: t[0])   # dark -> bright
+    _H_CACHE["bank"] = [h for _, h in bank]
+    return _H_CACHE["bank"]
 
 
-def _fit(x: np.ndarray, secs: float) -> np.ndarray:
-    """Tile with short crossfades to reach a length; spectrum stays hers."""
-    need = int(secs * SR)
-    if len(x) >= need:
-        return x[:need].copy()
-    xf = max(8, int(SR * 0.012))
-    out = x.copy()
-    while len(out) < need:
-        a, b = out[-xf:], x[:xf]
+def _chain(parts: list, secs: float) -> np.ndarray:
+    """Crossfade-concat distinct segments, then stretch (never loop)."""
+    xf = max(8, int(SR * 0.02))
+    out = parts[0].copy()
+    for nxt in parts[1:]:
+        a, b = out[-xf:], nxt[:xf]
         mix = a * np.linspace(1, 0, xf) + b * np.linspace(0, 1, xf)
-        out = np.concatenate([out[:-xf], mix, x[xf:]])
+        out = np.concatenate([out[:-xf], mix, nxt[xf:]])
+    need = int(secs * SR)
+    if len(out) < need:
+        idx = np.linspace(0, len(out) - 1, need)
+        out = np.interp(idx, np.arange(len(out)), out).astype(np.float32)
     return out[:need]
 
 
 def inhale(secs: float = 0.3) -> np.ndarray:
-    """Backward h, swelling into the stop -- negative pressure equalising."""
-    h = _fit(her_h()[::-1].copy(), secs)
-    n = len(h)
-    env = np.minimum(1.0, np.linspace(0.25, 1.15, n))         * np.concatenate([np.ones(int(n * 0.92)),
-                          np.linspace(1, 0, n - int(n * 0.92))])
-    return (h * env).astype(np.float32)
+    """His spec (2026-08-25): a backward h whose pitch rises SLIGHTLY
+    with the rush, softening at the end -- and the long inhale keeps a
+    longer tail. Chain dark->bright, ramp +0..+1.5 st in thirds, then
+    an envelope that rises and lands soft."""
+    bank = her_h_bank()
+    x = _chain([h[::-1].copy() for h in bank], secs)
+    chunks = np.array_split(x, 3)
+    x = np.concatenate([shift(c, st) if len(c) > 2048 else c
+                        for c, st in zip(chunks, (0.0, 0.7, 1.5))])
+    x = x[:int(secs * SR)]
+    n = len(x)
+    tail = 0.45 if secs > 0.25 else 0.28   # long breath, longer tail
+    nt = int(n * tail)
+    env = np.concatenate([
+        np.linspace(0.25, 1.0, n - nt),
+        1.0 - 0.85 * (np.linspace(0, 1, nt) ** 1.6)])
+    return (x * env).astype(np.float32)
 
 
 def exhale(secs: float = 0.4) -> np.ndarray:
-    """Forward h, relaxing out -- the breath after a laugh."""
-    h = _fit(her_h().copy(), secs)
-    n = len(h)
+    """Forward h's, bright to dark, relaxing out."""
+    bank = her_h_bank()
+    parts = [h.copy() for h in reversed(bank)]
+    x = _chain(parts, secs)
+    n = len(x)
     env = np.linspace(1.0, 0.12, n) ** 1.4
     a = max(8, int(SR * 0.02))
     env[:a] *= np.linspace(0.3, 1, a)
-    return (h * env).astype(np.float32)
+    return (x * env).astype(np.float32)
 
 
 def _trim_to(x: np.ndarray, secs: float) -> np.ndarray:
@@ -233,14 +251,34 @@ def main() -> int:
         rhythm = json.load(io.open(rp, encoding="utf-8-sig"))
         write(name, assemble(rhythm, bank, acc, mid, weak))
 
-    # hmms: straight from her mouth -- clean nasal onset by construction
-    for name, text, ls, st in (
-            ("hmm_1", "Hmm.", 2.0, 0.0),
-            ("hmm_2", "Hmmm.", 2.6, -1.0),
-            ("hmm_3", "Hmm?", 1.9, 0.0),
-            ("hmm_4", "Mm-hmm.", 1.5, 0.0)):
-        y = render(text, ls)
-        y = shift(y, st)
+    # hmms: ONE clean render, then the nasal hold is extended by
+    # looping its steady middle with long crossfades -- a sustained hum
+    # is periodic, so the loop is seamless where breath was a stutter.
+    # 'Hmmm' typed out made piper re-articulate: M M M, not Mmmm
+    # (Jasper, round six).
+    def hummed(hold_s: float, st: float = 0.0, text: str = "Hmm.") -> np.ndarray:
+        y = render(text, 1.2)
+        n = len(y)
+        # steady middle: the middle third is the hold
+        a, b = n // 3, 2 * n // 3
+        mid = y[a:b]
+        xf = max(64, int(SR * 0.04))
+        hold = mid.copy()
+        while len(hold) < int(hold_s * SR):
+            p1, p2 = hold[-xf:], mid[:xf]
+            mix = p1 * np.linspace(1, 0, xf) + p2 * np.linspace(0, 1, xf)
+            hold = np.concatenate([hold[:-xf], mix, mid[xf:]])
+        out = np.concatenate([y[:a], hold[:int(hold_s * SR)], y[b:]])
+        if abs(st) > 0.05:
+            out = shift(out, st)
+        return out
+
+    for name, hold_s, st in (
+            ("hmm_1", 0.25, 0.0),
+            ("hmm_2", 0.55, -1.0),
+            ("hmm_3", 0.30, 1.0),
+            ("hmm_4", 0.45, -0.5)):
+        y = hummed(hold_s, st)
         write(name, y * (PEAK / float(np.abs(y).max() or 1.0)))
 
     # sighs: her 'ahh' with a falling glide and a breath tail

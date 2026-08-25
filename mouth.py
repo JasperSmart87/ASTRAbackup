@@ -282,45 +282,56 @@ class AstraMouth:
     # envelope, quiet beneath her speech. ASTRA_MOUTH_BREATH=0 kills it.
     _JOIN_GAP_S = 4.0
 
-    def _her_h(self, sr: int):
-        """The unvoiced [h] cut from her own rendered 'ha' -- turbulence
-        shaped by HER tract. Breath built from it instead of synthetic
-        noise: Jasper, 2026-08-25, 'a woosh rather than an inhale...
-        a gas bottle equalising, a backward h'."""
-        cached = getattr(self, "_h_pcm", None)
+    def _her_h_bank(self, sr: int):
+        """Distinct [h] onsets from different syllables of hers. A
+        breath CHAINS different h's; looping one was a stutter
+        (Jasper, 2026-08-25 round five). None on any failure."""
+        cached = getattr(self, "_h_bank", None)
         if cached is not None:
-            return cached if isinstance(cached, np.ndarray) else None
+            return cached if isinstance(cached, list) else None
         import tempfile
         import wave as _wv
 
         import numpy as np
+        bank = []
         try:
-            fd, tmp = tempfile.mkstemp(suffix=".wav")
-            os.close(fd)
-            self._speak_file_to("ha.", tmp)
-            with _wv.open(tmp, "rb") as fh:
-                y = (np.frombuffer(fh.readframes(fh.getnframes()),
-                                   dtype=np.int16).astype(np.float32)
-                     / 32768.0)
-            os.unlink(tmp)
-            fr = max(1, int(sr * 0.01))
-            cut = len(y)
-            emax = float(np.abs(y).max() or 1.0)
-            for i in range(1, (len(y) - fr) // fr):
-                seg = y[i * fr:(i + 1) * fr]
-                zcr = float(np.mean(np.abs(np.diff(np.sign(seg))) > 0))
-                eng = float(np.sqrt(np.mean(seg ** 2))) / emax
-                if zcr < 0.18 and eng > 0.35:
-                    cut = i * fr
-                    break
-            h = y[:max(cut, int(sr * 0.03))]
-            h = h / float(np.abs(h).max() or 1.0)
-            self._h_pcm = h.astype(np.float32)
+            for text in ("ha.", "heh.", "hee."):
+                fd, tmp = tempfile.mkstemp(suffix=".wav")
+                os.close(fd)
+                self._speak_file_to(text, tmp)
+                with _wv.open(tmp, "rb") as fh:
+                    y = (np.frombuffer(fh.readframes(fh.getnframes()),
+                                       dtype=np.int16).astype(np.float32)
+                         / 32768.0)
+                os.unlink(tmp)
+                fr = max(1, int(sr * 0.01))
+                cut = len(y)
+                emax = float(np.abs(y).max() or 1.0)
+                for k in range(1, (len(y) - fr) // fr):
+                    seg = y[k * fr:(k + 1) * fr]
+                    zcr = float(np.mean(np.abs(np.diff(np.sign(seg))) > 0))
+                    eng = float(np.sqrt(np.mean(seg ** 2))) / emax
+                    if zcr < 0.18 and eng > 0.35:
+                        cut = k * fr
+                        break
+                h = y[:max(cut, int(sr * 0.03))]
+                pk = float(np.abs(h).max() or 1.0)
+                if pk > 0.001:
+                    bank.append(h / pk)
+            if not bank:
+                raise RuntimeError("no h extracted")
+            spec_cent = []
+            for h in bank:
+                sp = np.abs(np.fft.rfft(h))
+                spec_cent.append(float(np.sum(sp * np.arange(len(sp)))
+                                       / (sp.sum() or 1)))
+            self._h_bank = [h for _, h in sorted(
+                zip(spec_cent, bank), key=lambda t: t[0])]
         except Exception as _he:  # noqa: BLE001
             print(f"[MOUTH] her-h unavailable: {_he}", flush=True)
-            self._h_pcm = False
+            self._h_bank = False
             return None
-        return self._h_pcm
+        return self._h_bank
 
     def _breath_pcm(self, kind: str, sr: int):
         """An inhale has spectral MOTION -- brightness rises as air
@@ -329,21 +340,36 @@ class AstraMouth:
         import numpy as np
         from scipy import signal as sps
         dur = 0.35 if kind == "full" else 0.18
-        h = self._her_h(sr)
-        if h is not None and len(h) > 32:
+        bank = self._her_h_bank(sr)
+        if bank:
             need = int(sr * dur)
-            xf = max(8, int(sr * 0.012))
-            x = h[::-1].copy()          # backward h = the intake
-            while len(x) < need:
-                a, b = x[-xf:], h[::-1][:xf]
+            xf = max(8, int(sr * 0.02))
+            parts = [h[::-1].copy() for h in bank]  # dark->bright intake
+            x = parts[0]
+            for nxt in parts[1:]:
+                a, b = x[-xf:], nxt[:xf]
                 mix = a * np.linspace(1, 0, xf) + b * np.linspace(0, 1, xf)
-                x = np.concatenate([x[:-xf], mix, h[::-1][xf:]])
+                x = np.concatenate([x[:-xf], mix, nxt[xf:]])
+            if len(x) < need:   # stretch by interpolation, never loop
+                idx = np.linspace(0, len(x) - 1, need)
+                x = np.interp(idx, np.arange(len(x)), x).astype(np.float32)
             x = x[:need]
+            # his spec: pitch rises SLIGHTLY with the rush, softens at
+            # the end; the full breath keeps the longer tail
+            try:
+                chunks = np.array_split(x, 3)
+                x = np.concatenate([
+                    self._shift_pcm(c, sr, st) if len(c) > 2048 else c
+                    for c, st in zip(chunks, (0.0, 0.7, 1.5))])
+            except Exception:  # noqa: BLE001
+                pass
+            x = x[:need]   # the ramp's vocoder rounding must not grow it
             n2 = len(x)
-            env = (np.minimum(1.0, np.linspace(0.25, 1.15, n2))
-                   * np.concatenate([np.ones(int(n2 * 0.92)),
-                                     np.linspace(1, 0.0,
-                                                 n2 - int(n2 * 0.92))]))
+            tail = 0.45 if kind == "full" else 0.28
+            nt = int(n2 * tail)
+            env = np.concatenate([
+                np.linspace(0.25, 1.0, n2 - nt),
+                1.0 - 0.85 * (np.linspace(0, 1, nt) ** 1.6)])
             x = x * env
             peak = float(np.max(np.abs(x)) or 1.0)
             return (x / peak * 0.08).astype(np.float32)

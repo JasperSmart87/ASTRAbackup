@@ -59,7 +59,8 @@ class SiPromptShape(unittest.TestCase):
 
     def test_engineer_identity_and_arc_grammar(self):
         p = _render()
-        self.assertIn("engineer of your own mind", p)
+        # her prompts speak in HER person (955e104 family)
+        self.assertIn("engineer of my own mind", p)
         self.assertIn("SELF_IMPROVE: --post", p)
         self.assertIn("PATCH: <same_file>", p)
         self.assertIn("--rollback", p)
@@ -101,7 +102,7 @@ class SiBranchWiring(unittest.TestCase):
             "+ self._preoccupation_block() + _legal_moves_constraint"), 2)
 
     def test_system_string_matches_the_room(self):
-        self.assertIn("engineer repairing your own mind", self.src)
+        self.assertIn("engineer repairing my own mind", self.src)
         self.assertIn("careful, curious research scientist", self.src)
 
     def test_config_flag_defaults_on(self):

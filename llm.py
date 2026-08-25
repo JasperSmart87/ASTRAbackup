@@ -102,6 +102,12 @@ _CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 _TYPE_MARKERS: list[tuple[str, str]] = [
     ("architect",  "architect"),
+    # the dream architect's actual system strings (dream.py) never
+    # contain the word "architect" -- they typed as "generic", landed
+    # in the wrong cache bucket, and took the speak-now retry
+    # indiscriminately (survey 2026-08-25).
+    ("architect",  "research scientist"),
+    ("architect",  "engineer repairing"),
     ("oracle",     "oracle"),
     ("jurist",     "jurist"),
     ("verifier",   "verif"),
@@ -742,6 +748,12 @@ class LLMClient:
         choice = response.choices[0]
         message = getattr(choice, "message", None)
         content = getattr(message, "content", None) if message else None
+        # A structured reply is not an empty reply: content may be
+        # null while message.tool_calls carries the whole answer.
+        # Returning None here fired the speak-now prose retry and
+        # discarded the calls (native-tools knit, 2026-08-25).
+        if getattr(message, "tool_calls", None):
+            return _strip_thought_channel(str(content)) if content else ""
         if content is None or str(content).strip() in ("", "None"):
             _reasoning = getattr(message, "reasoning_content", None) if message else None
             _finish = str(getattr(choice, "finish_reason", "") or "")

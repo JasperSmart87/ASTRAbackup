@@ -37,11 +37,12 @@ MAX_SEG_S = 2.60     # a laugh mid-conversation should not run 9 s
 PAD_S = 0.06
 MAX_VARIANTS = 10    # per raw file
 
-# Picks he liked except for the voice (his only issue, 2026-08-24):
-# they stage in assets/sounds_pending, which the mouth never reads, and
-# reach the cast only through rvc_convert + his A/B -- in HER voice.
-RVC_ONLY = {"hmm_various.mp3", "gasp_surprised_set.mp3",
-            "gasp_high_pitched.mp3"}
+# The her-voice gate is LIFTED (Jasper, 2026-08-25 morning): after the
+# RVC and built rounds, "the rest just use the originals, they frankly
+# sound better." Originals ship for everything; his two locked
+# her-voice picks live in assets/sounds_certified/cast and overlay the
+# build below. Nothing stages in pending any more.
+RVC_ONLY = set()
 
 # raw file -> (sound name, pixabay page, credit)
 SOURCES = {
@@ -223,6 +224,15 @@ def main() -> int:
         lines.append(f"  <{url}>")
         print(f"[sound_assets] {fname}: {len(kept)} variant(s) "
               + ", ".join(f"{d:.2f}s" for _, d in kept))
+    # his locked choices overlay whatever was just built: certified
+    # files are frozen ground and always win (2026-08-25).
+    cert_cast = os.path.join(ROOT, "assets", "sounds_certified", "cast")
+    if os.path.isdir(cert_cast):
+        for cf in sorted(glob.glob(os.path.join(cert_cast, "*.wav"))):
+            shutil.copy2(cf, os.path.join(OUT, os.path.basename(cf)))
+            lines.append(f"- **{os.path.basename(cf)}** -- CERTIFIED "
+                         "(his locked her-voice pick; overlays the build)")
+            print(f"[sound_assets] certified overlay: {os.path.basename(cf)}")
     io.open(os.path.join(OUT, "README.md"), "w", encoding="utf-8",
             newline="\n").write("\n".join(lines) + "\n")
     print(f"[sound_assets] library: " + ", ".join(

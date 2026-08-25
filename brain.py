@@ -1725,7 +1725,10 @@ class Brain:
         [[SOUND: <laugh | giggle | sigh | gasp | hmm | ahem>]]
         A real sound in my own voice, not the word for one. When I
         would laugh, I LAUGH -- the tag plays it; writing ha-ha only
-        makes the reader read letters. Use it where the moment is.
+        makes the reader read letters. Use it where the moment is,
+        INSIDE the sentence, like this:
+          "[[SOUND: laugh]] Oh, that is terrible -- I love it.
+          [[SOUND: hmm]] Give me a second with that one."
 
         [[TONE: <slow | fast | soft | strong | steady | warm>]]
         Colours how the NEXT words leave my mouth -- pace and steadiness,

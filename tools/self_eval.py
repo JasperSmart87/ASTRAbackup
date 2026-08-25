@@ -249,10 +249,21 @@ def run_group(name: str, files: list[str], project_root: Path) -> dict:
         return {"passed": 0, "failed": 0, "errors": 1,
                 "duration": 0.0, "rc": -1, "unresolved": len(_unresolved)}
     try:
+        # The FULL battery must also declare itself (the fast path
+        # already did): without this, golden's own SI --pre/--post
+        # re-entered the battery, the battery re-entered golden, and
+        # only the 120s timeout broke the recursion -- read as
+        # errors:1, a graded dip, and a false ROLLBACK (live
+        # 2026-08-25 15:19, the stage-6 failure). NOTE: this file is
+        # in the SI snapshot list -- an uncommitted edit here gets
+        # rolled back by the very machinery it fixes (it happened,
+        # 16:0x today). Commit eval-file edits before running golden.
+        _genv = dict(os.environ)
+        _genv["ASTRA_IN_SELF_EVAL"] = "1"
         result = subprocess.run(
             [PYTHON, "-m", "pytest", "--tb=no", "-q"] + files,
             capture_output=True, text=True, cwd=str(project_root),
-            timeout=120,
+            timeout=120, env=_genv,
         )
     except subprocess.TimeoutExpired:
         # A frozen group becomes a visible error, never an infinite freeze.

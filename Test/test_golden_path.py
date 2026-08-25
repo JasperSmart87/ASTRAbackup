@@ -19,10 +19,13 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
-# Nested under self_checkpoint --pre/--post: do not re-enter (recursion).
-if os.environ.get("ASTRA_IN_FAST_EVAL", "").strip() == "1":
+# Nested under ANY self-eval (fast path or full battery): do not
+# re-enter -- golden runs real SI --pre/--post, which runs the
+# battery, which would run golden again (recursion; live 2026-08-25).
+if (os.environ.get("ASTRA_IN_FAST_EVAL", "").strip() == "1"
+        or os.environ.get("ASTRA_IN_SELF_EVAL", "").strip() == "1"):
     pytest.skip(
-        "nested under SI evaluate_fast — golden path not re-entered",
+        "nested under self-eval — golden path not re-entered",
         allow_module_level=True,
     )
 

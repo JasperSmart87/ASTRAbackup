@@ -102,8 +102,10 @@ def her_h_bank() -> list:
 
 
 def _chain(parts: list, secs: float) -> np.ndarray:
-    """Crossfade-concat distinct segments, then stretch (never loop)."""
-    xf = max(8, int(SR * 0.02))
+    """RMS-matched segments, long crossfades, internal bumps flattened:
+    the seams were the stutter (Jasper, round six)."""
+    parts = [p / (float(np.sqrt(np.mean(p ** 2))) or 1.0) for p in parts]
+    xf = max(64, int(SR * 0.045))
     out = parts[0].copy()
     for nxt in parts[1:]:
         a, b = out[-xf:], nxt[:xf]
@@ -113,39 +115,40 @@ def _chain(parts: list, secs: float) -> np.ndarray:
     if len(out) < need:
         idx = np.linspace(0, len(out) - 1, need)
         out = np.interp(idx, np.arange(len(out)), out).astype(np.float32)
-    return out[:need]
+    out = out[:need]
+    # envelope conformance: divide out the chain's own lumpy envelope
+    env = np.abs(out)
+    win = max(1, int(SR * 0.03))
+    env = np.convolve(env, np.ones(win) / win, mode="same")
+    out = out / np.maximum(env, float(env.max()) * 0.12)
+    return (out / (float(np.abs(out).max()) or 1.0)).astype(np.float32)
 
 
-def inhale(secs: float = 0.3) -> np.ndarray:
-    """His spec (2026-08-25): a backward h whose pitch rises SLIGHTLY
-    with the rush, softening at the end -- and the long inhale keeps a
-    longer tail. Chain dark->bright, ramp +0..+1.5 st in thirds, then
-    an envelope that rises and lands soft."""
+def _breath_core(secs: float) -> np.ndarray:
+    """HIS recipe, found by his ear in round six: the forward
+    bright-to-dark chain with the smooth decay envelope -- breath_out
+    -- IS the inhale ('pressure equalising': flow strongest at the
+    start, dying as it settles), with the last 0.05 s clipped off."""
     bank = her_h_bank()
-    x = _chain([h[::-1].copy() for h in bank], secs)
-    chunks = np.array_split(x, 3)
-    x = np.concatenate([shift(c, st) if len(c) > 2048 else c
-                        for c, st in zip(chunks, (0.0, 0.7, 1.5))])
-    x = x[:int(secs * SR)]
-    n = len(x)
-    tail = 0.45 if secs > 0.25 else 0.28   # long breath, longer tail
-    nt = int(n * tail)
-    env = np.concatenate([
-        np.linspace(0.25, 1.0, n - nt),
-        1.0 - 0.85 * (np.linspace(0, 1, nt) ** 1.6)])
-    return (x * env).astype(np.float32)
-
-
-def exhale(secs: float = 0.4) -> np.ndarray:
-    """Forward h's, bright to dark, relaxing out."""
-    bank = her_h_bank()
-    parts = [h.copy() for h in reversed(bank)]
-    x = _chain(parts, secs)
+    x = _chain([h.copy() for h in reversed(bank)], secs + 0.05)
     n = len(x)
     env = np.linspace(1.0, 0.12, n) ** 1.4
     a = max(8, int(SR * 0.02))
     env[:a] *= np.linspace(0.3, 1, a)
-    return (x * env).astype(np.float32)
+    x = x * env
+    x = x[: int(secs * SR)]                    # the clip he asked for
+    f = max(8, int(SR * 0.004))                # 4 ms anti-click, inaudible
+    x[-f:] *= np.linspace(1, 0, f)
+    return x.astype(np.float32)
+
+
+def inhale(secs: float = 0.3) -> np.ndarray:
+    return _breath_core(secs)
+
+
+def exhale(secs: float = 0.4) -> np.ndarray:
+    """Same family, slower and quieter -- lives under laugh tails."""
+    return _breath_core(secs) * 0.8
 
 
 def _trim_to(x: np.ndarray, secs: float) -> np.ndarray:

@@ -56,24 +56,51 @@ def _ffmpeg() -> str:
     raise SystemExit("[rvc_convert] ffmpeg not found")
 
 
-def convert(src: str, dst: str, pth: str, idx: str, pitch: int) -> bool:
+def convert(src: str, dst: str, pth: str, idx: str, pitch: int,
+            pad_ms: int = 0, protect: float = None) -> bool:
+    """pad_ms: silence stapled to both ends BEFORE conversion and cut
+    off after -- the f0 tracker gets runway, so the onset of a short
+    clip stops landing garbled (his ear, 2026-08-25: 'most start with
+    the wrong sound'). protect: RVC's guard for breathy/unvoiced
+    parts; lower protects more."""
     tmp = dst + ".rvc.wav"
+    src_in = os.path.abspath(src)
+    padded = ""
+    if pad_ms > 0:
+        padded = os.path.abspath(dst + ".pad.wav")
+        r0 = subprocess.run(
+            [_ffmpeg(), "-v", "error", "-y", "-i", src_in,
+             "-af", f"adelay={pad_ms},apad=pad_dur={pad_ms / 1000.0}",
+             padded], capture_output=True)
+        if r0.returncode == 0 and os.path.exists(padded):
+            src_in = padded
+        else:
+            padded = ""
     cmd = [APY, "core.py", "infer",
-           "--input-path", os.path.abspath(src),
+           "--input-path", src_in,
            "--output-path", os.path.abspath(tmp),
            "--pth-path", pth, "--index-path", idx,
            "--pitch", str(pitch), "--export-format", "WAV"]
+    if protect is not None:
+        cmd += ["--protect", str(protect)]
     r = subprocess.run(cmd, cwd=APPLIO, capture_output=True, text=True,
                        timeout=600)
     if r.returncode != 0 or not os.path.exists(tmp):
         print(f"[rvc_convert] FAILED {os.path.basename(src)}: "
               f"{(r.stderr or r.stdout or '').strip()[-300:]}")
         return False
-    # back to her mouth's native format (22050 mono s16)
-    r2 = subprocess.run([_ffmpeg(), "-v", "error", "-y", "-i", tmp,
-                         "-ac", "1", "-ar", "22050", "-sample_fmt", "s16",
-                         os.path.abspath(dst)], capture_output=True)
+    # back to her mouth's native format (22050 mono s16); the pad,
+    # having done its runway job, is cut back off here.
+    af = ["-ac", "1", "-ar", "22050", "-sample_fmt", "s16"]
+    if pad_ms > 0:
+        _t = pad_ms / 1000.0
+        af = ["-af", f"atrim=start={_t},asetpts=PTS-STARTPTS,"
+              f"areverse,atrim=start={_t},asetpts=PTS-STARTPTS,areverse"] + af
+    r2 = subprocess.run([_ffmpeg(), "-v", "error", "-y", "-i", tmp]
+                        + af + [os.path.abspath(dst)], capture_output=True)
     os.unlink(tmp)
+    if pad_ms > 0 and padded and os.path.exists(padded):
+        os.unlink(padded)
     return r2.returncode == 0 and os.path.exists(dst)
 
 
@@ -84,6 +111,10 @@ def main() -> int:
     ap.add_argument("--out", default=HERS)
     ap.add_argument("--pitch", type=int, default=0,
                     help="semitones toward/away from her register")
+    ap.add_argument("--pad-ms", type=int, default=0,
+                    help="silence runway stapled on for conversion, cut after")
+    ap.add_argument("--protect", type=float, default=None,
+                    help="RVC unvoiced-protection (lower = protect more)")
     ap.add_argument("--promote", action="store_true",
                     help="copy sounds_hers over assets/sounds (after the A/B)")
     a = ap.parse_args()
@@ -114,7 +145,8 @@ def main() -> int:
     ok = 0
     for p in paths:
         dst = os.path.join(a.out, os.path.basename(p))
-        if convert(p, dst, pth, idx, a.pitch):
+        if convert(p, dst, pth, idx, a.pitch,
+                   pad_ms=a.pad_ms, protect=a.protect):
             ok += 1
             print(f"[rvc_convert] {os.path.basename(p)} -> her voice")
     print(f"[rvc_convert] {ok}/{len(paths)} converted into {a.out}. "

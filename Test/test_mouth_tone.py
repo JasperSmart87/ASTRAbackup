@@ -172,6 +172,7 @@ class SoundOrgan(unittest.TestCase):
                 fh.setframerate(sr)
                 fh.writeframes((ha * 32767).astype(np.int16).tobytes())
         self.m._speak_file_to = types.MethodType(fake_render, self.m)
+        self.m._h_bank = None
         b = self.m._breath_pcm("full", sr)
         self.assertAlmostEqual(len(b) / sr, 0.35, places=2)
         self.assertAlmostEqual(float(np.abs(b).max()), 0.08, places=2)
@@ -179,8 +180,11 @@ class SoundOrgan(unittest.TestCase):
         q = len(b) // 4
         self.assertGreater(float(np.sqrt(np.mean(b[2 * q:3 * q] ** 2))),
                            float(np.sqrt(np.mean(b[:q] ** 2))))
-        # and it is unvoiced turbulence, not the 200 Hz tone
+        # and it is unvoiced turbulence: a leaked 200 Hz tone would be a
+        # sharp spike towering over its neighbourhood; broadband breath
+        # (even darkened by the stretch) is not
         spec = np.abs(np.fft.rfft(b))
         f200 = int(200 * len(b) / sr)
+        hood = spec[max(0, f200 - 30):f200 + 30]
         self.assertLess(float(spec[f200 - 2:f200 + 3].max()),
-                        float(spec.max()) * 0.9)
+                        float(np.median(hood)) * 12.0)

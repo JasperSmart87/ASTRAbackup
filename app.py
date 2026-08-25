@@ -1625,7 +1625,8 @@ def audio_process_loop() -> None:
 
                 if intent == "EXIT":
                     console_print(f"\n[VOICE IN]: {user_voice}")
-                    mouth.speak("Goodbye, Jasper. Shutting down.")
+                    import reflexes as _rfx  # noqa: PLC0415
+                    mouth.speak(_rfx.get("goodbye"))
                     os._exit(0)
 
                 elif intent == "SOUND":
@@ -1698,7 +1699,8 @@ def audio_process_loop() -> None:
                                 last_interaction_time = time.time()
                             _laugh_done = True
                     if not _laugh_done:
-                        line = "I heard " + kind + "."
+                        import reflexes as _rfx  # noqa: PLC0415
+                        line = _rfx.get("heard_sound", kind=kind)
                         _record_utterance(line, as_chat=False, lipsync=True)
                         if mouth is not None:
                             d = mouth.speak(line) or 0.0
@@ -1758,7 +1760,8 @@ def audio_process_loop() -> None:
 
                 elif intent == "CONFUSED":
                     with cognitive_lock:
-                        msg = "I'm sorry, were you talking to me?"
+                        import reflexes as _rfx  # noqa: PLC0415
+                        msg = _rfx.get("confused")
                         append_chat("astra", msg)
                         push_event("message", {"sender": "astra", "text": msg})
                         mouth.speak(msg)

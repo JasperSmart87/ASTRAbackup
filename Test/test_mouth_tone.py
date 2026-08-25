@@ -164,6 +164,38 @@ class SoundOrgan(unittest.TestCase):
         for s in segs:
             self.assertGreaterEqual(s.size / sr, 0.4)
 
+    def test_her_directions_are_tone(self):
+        cases = [
+            ("*softens tone* You are kind.", ["soft"]),
+            ("*lowers her voice* Between us.", ["low"]),
+            ("*softly* I know.", ["soft"]),
+            ("(gently) Fine.", ["soft"]),
+            ("*a soft wind blows through the trees* Night.", []),
+            ("*speaks in a warm, steady voice* Here.", ["warm", "steady"]),
+        ]
+        for text, want in cases:
+            self.assertEqual(self.m._harvest_tone_directions(text), want,
+                             text)
+
+    def test_tone_rides_the_flow(self):
+        import types
+        seen = []
+        m = self.m
+        m._lock = __import__("threading").Lock()
+        m._sound_cache = {}
+        m._speak_locked = types.MethodType(
+            lambda s, t: seen.append(list(getattr(s, "_tone_now", []))) or 1.0,
+            m)
+        m._last_end_t = __import__("time").time()   # inside the flow
+        m.speak("*softens tone* First clause,")
+        m._last_end_t = __import__("time").time()
+        m.speak("and the second follows.")
+        m._last_end_t = 0.0                          # utterance long over
+        m.speak("A brand new thought.")
+        self.assertEqual(seen[0], ["soft"])   # the direction's own clause
+        self.assertEqual(seen[1], ["soft"])   # carried across the flow
+        self.assertEqual(seen[2], [])         # fresh utterance, clean slate
+
     def test_breath_masks_the_render_gap(self):
         import time as _t
         import types

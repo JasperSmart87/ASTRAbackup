@@ -1,6 +1,8 @@
 import dataclasses
 from pathlib import Path
 
+import continuity as continuity_module
+import research_request as research_request_module
 import dream as dream_module
 from config import AstraConfig
 
@@ -12,6 +14,10 @@ class CycleState:
             "step": 1,
             "history": [],
             "active": True,
+            # The tether (2026-08-07): science obligations only preempt
+            # on a project somebody ASKED for. These tests model exactly
+            # that -- a directed project's lifecycle.
+            "origin": "directive",
         }
 
     def load_project(self):
@@ -179,6 +185,11 @@ def _cycle_config(tmp_path):
 
 def test_dream_cycle_replays_command_outcome_goal_stack_and_next_prompt(tmp_path, monkeypatch):
     monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
+    # B4 starvation (empty SI queue -> mode=self_improve) reshapes
+    # the architect into the engineer's room; these tests exercise
+    # the PROJECT loop, so isolate SI exactly like omega above.
+    monkeypatch.setattr(continuity_module, "_si_queue_starvation",
+                        lambda workspace="": None)
     cfg = _cycle_config(tmp_path)
     brain = CycleBrain(Path(cfg.project.workspace), Path(cfg.project.tools_dir))
     Path(cfg.project.workspace, "roadmap.txt").write_text(
@@ -229,6 +240,11 @@ def test_dream_cycle_replays_command_outcome_goal_stack_and_next_prompt(tmp_path
 
 def test_failed_chain_with_successful_first_step_does_not_advance_project(tmp_path, monkeypatch):
     monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
+    # B4 starvation (empty SI queue -> mode=self_improve) reshapes
+    # the architect into the engineer's room; these tests exercise
+    # the PROJECT loop, so isolate SI exactly like omega above.
+    monkeypatch.setattr(continuity_module, "_si_queue_starvation",
+                        lambda workspace="": None)
     cfg = _cycle_config(tmp_path)
     brain = CycleBrain(Path(cfg.project.workspace), Path(cfg.project.tools_dir))
     brain.architect_replies = [
@@ -255,16 +271,24 @@ def test_failed_chain_with_successful_first_step_does_not_advance_project(tmp_pa
 
     result = sub._advance_project()
 
-    assert "SUCCESS: registered hypothesis" in result
-    assert "invalid Python before write" in result
-    assert "[CHAIN HALTED at step 2]" in result
+    # Chains preflight as a WHOLE now: an invalid later step means
+    # no step executes -- stronger than the old register-then-halt
+    # contract (the bad chain registers nothing at all).
+    assert "ABORTED BY PREFLIGHT" in result
+    assert "My EXPERIMENT has 1 problem" in result
+    assert "Step 2" in result
     assert brain.state.project["step"] == 1
-    assert any("[OUTCOME]: COMMAND_FAILED" in item for item in brain.state.project["history"])
+    assert any("[OUTCOME]: PREFLIGHT_ABORTED" in item for item in brain.state.project["history"])
     assert not any(m["status"] == "INSIGHT" for m in brain.vessel.memories)
 
 
 def test_placeholder_experiment_chain_aborts_in_preflight(tmp_path, monkeypatch):
     monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
+    # B4 starvation (empty SI queue -> mode=self_improve) reshapes
+    # the architect into the engineer's room; these tests exercise
+    # the PROJECT loop, so isolate SI exactly like omega above.
+    monkeypatch.setattr(continuity_module, "_si_queue_starvation",
+                        lambda workspace="": None)
     cfg = _cycle_config(tmp_path)
     brain = CycleBrain(Path(cfg.project.workspace), Path(cfg.project.tools_dir))
     brain.architect_replies = [
@@ -300,6 +324,11 @@ def test_placeholder_experiment_chain_aborts_in_preflight(tmp_path, monkeypatch)
 
 def test_repairable_failure_suppresses_hobby_roll(tmp_path, monkeypatch):
     monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
+    # B4 starvation (empty SI queue -> mode=self_improve) reshapes
+    # the architect into the engineer's room; these tests exercise
+    # the PROJECT loop, so isolate SI exactly like omega above.
+    monkeypatch.setattr(continuity_module, "_si_queue_starvation",
+                        lambda workspace="": None)
     monkeypatch.setattr(dream_module.random, "random", lambda: 0.0)
     cfg = _cycle_config(tmp_path)
     brain = CycleBrain(Path(cfg.project.workspace), Path(cfg.project.tools_dir))
@@ -334,6 +363,11 @@ def test_repairable_failure_suppresses_hobby_roll(tmp_path, monkeypatch):
 
 def test_repair_target_history_reaches_next_architect_prompt(tmp_path, monkeypatch):
     monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
+    # B4 starvation (empty SI queue -> mode=self_improve) reshapes
+    # the architect into the engineer's room; these tests exercise
+    # the PROJECT loop, so isolate SI exactly like omega above.
+    monkeypatch.setattr(continuity_module, "_si_queue_starvation",
+                        lambda workspace="": None)
     cfg = _cycle_config(tmp_path)
     brain = CycleBrain(Path(cfg.project.workspace), Path(cfg.project.tools_dir))
     # Ticket 4: repair latches on forged instruments under astra_tools/.
@@ -382,11 +416,20 @@ def test_repair_target_history_reaches_next_architect_prompt(tmp_path, monkeypat
 
 def test_successful_experiment_continuity_obligation_reaches_prompt(tmp_path, monkeypatch):
     monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
+    # B4 starvation (empty SI queue -> mode=self_improve) reshapes
+    # the architect into the engineer's room; these tests exercise
+    # the PROJECT loop, so isolate SI exactly like omega above.
+    monkeypatch.setattr(continuity_module, "_si_queue_starvation",
+                        lambda workspace="": None)
     cfg = _cycle_config(tmp_path)
     brain = CycleBrain(Path(cfg.project.workspace), Path(cfg.project.tools_dir))
     brain.state.project["history"] = [
         "Step 1 [EXPERIMENT]: EXPERIMENT: exp_signal -> "
         "SUCCESS: EXPERIMENT 'exp_signal' ran (saved as paper/experiments/exp_signal.py). "
+        # A recordable measurement is required since 2026-07-31: no
+        # claim AND no number must not latch RECORD (it walled
+        # EXPERIMENT forever, live).
+        "STDOUT: signal_mean=0.83\n"
         "RESULT_REF: paper/figures/exp_signal_result.json.\n"
         "[OUTCOME]: EXPERIMENT_RAN",
     ]
@@ -412,11 +455,18 @@ def test_successful_experiment_continuity_obligation_reaches_prompt(tmp_path, mo
     assert brain.prompts
     assert "ACTIVE OBLIGATION: RECORD EXPERIMENT RESULT" in brain.prompts[0]
     assert "Required next move: HYPOTHESIZE:" in brain.prompts[0]
-    assert "latest result from experiment exp_signal" in brain.prompts[0]
+    # the obligation now carries the experiment and its actual number
+    assert "Experiment: exp_signal" in brain.prompts[0]
+    assert "signal_mean=0.83" in brain.prompts[0]
 
 
 def test_cite_research_obligation_suppresses_hobby_roll(tmp_path, monkeypatch):
     monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
+    # B4 starvation (empty SI queue -> mode=self_improve) reshapes
+    # the architect into the engineer's room; these tests exercise
+    # the PROJECT loop, so isolate SI exactly like omega above.
+    monkeypatch.setattr(continuity_module, "_si_queue_starvation",
+                        lambda workspace="": None)
     monkeypatch.setattr(dream_module.random, "random", lambda: 0.0)
     cfg = _cycle_config(tmp_path)
     brain = CycleBrain(Path(cfg.project.workspace), Path(cfg.project.tools_dir))
@@ -452,6 +502,11 @@ def test_cite_research_obligation_suppresses_hobby_roll(tmp_path, monkeypatch):
 
 def test_gather_evidence_obligation_suppresses_hobby_roll(tmp_path, monkeypatch):
     monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
+    # B4 starvation (empty SI queue -> mode=self_improve) reshapes
+    # the architect into the engineer's room; these tests exercise
+    # the PROJECT loop, so isolate SI exactly like omega above.
+    monkeypatch.setattr(continuity_module, "_si_queue_starvation",
+                        lambda workspace="": None)
     monkeypatch.setattr(dream_module.random, "random", lambda: 0.0)
     cfg = _cycle_config(tmp_path)
     brain = CycleBrain(Path(cfg.project.workspace), Path(cfg.project.tools_dir))
@@ -483,6 +538,16 @@ def test_gather_evidence_obligation_suppresses_hobby_roll(tmp_path, monkeypatch)
 
 def test_research_action_advances_project_and_records_literature_outcome(tmp_path, monkeypatch):
     monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
+    # Research is request-gated now (research_request.py,
+    # 2026-08-10); this test predates the gate and exercises the
+    # RESEARCH outcome path itself, so model the knob being off.
+    monkeypatch.setattr(research_request_module, "gated",
+                        lambda: False)
+    # B4 starvation (empty SI queue -> mode=self_improve) reshapes
+    # the architect into the engineer's room; these tests exercise
+    # the PROJECT loop, so isolate SI exactly like omega above.
+    monkeypatch.setattr(continuity_module, "_si_queue_starvation",
+                        lambda workspace="": None)
     cfg = _cycle_config(tmp_path)
     brain = CycleBrain(Path(cfg.project.workspace), Path(cfg.project.tools_dir))
     brain.architect_replies = [
@@ -512,6 +577,11 @@ def test_research_action_advances_project_and_records_literature_outcome(tmp_pat
 
 def test_continuity_status_output_is_preserved_in_project_history(tmp_path, monkeypatch):
     monkeypatch.setattr(dream_module, "HAS_OMEGA", False)
+    # B4 starvation (empty SI queue -> mode=self_improve) reshapes
+    # the architect into the engineer's room; these tests exercise
+    # the PROJECT loop, so isolate SI exactly like omega above.
+    monkeypatch.setattr(continuity_module, "_si_queue_starvation",
+                        lambda workspace="": None)
     cfg = _cycle_config(tmp_path)
     brain = CycleBrain(Path(cfg.project.workspace), Path(cfg.project.tools_dir))
     long_tail = " ".join(f"detail{i}" for i in range(120))

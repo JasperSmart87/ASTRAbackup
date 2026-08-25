@@ -171,7 +171,9 @@ def test_project_synthesis_has_computability_reality_check():
     import os
     src = open(os.path.join(_repo_root(),
                             "dream.py"), encoding="utf-8").read()
-    assert "REALITY CHECK -- your laboratory is a Python interpreter" in src
+    # 955e104 rewrote her prompts into first person; the contract is
+    # the reality check itself, in HER voice.
+    assert "REALITY CHECK -- my laboratory is a Python interpreter" in src
     assert "what EXPERIMENT" in src
 
 

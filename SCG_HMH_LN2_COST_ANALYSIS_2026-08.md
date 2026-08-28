@@ -301,5 +301,199 @@ of them requires cutting metal.
 
 ---
 
+## 10. Does it improve the efficiency of the SCG-HMH itself?
+
+Yes — but in one specific sense, and it is worth being precise about which.
+
+**Nothing in the module touches the HTS windings, the flux-pinned bearings, or the MHD channel.**
+Gross conversion efficiency is unchanged. The entire gain is net-versus-gross: the generator keeps more
+of what it already makes. That is not a small thing, but it is a balance-of-plant gain, not a
+conversion gain.
+
+### 10.1 The exchange rate — the number that matters
+
+The cleanest way to state what the module does to the parent machine is as an **exchange rate**:
+watts of generator output consumed per watt of heat leaking into the 77 K jackets.
+
+One litre of LN2 absorbs `199.2 kJ/kg × 0.8066 kg/L` = **160.7 kJ** (0.0446 kWh) as it boils. So one
+watt of steady heat leak boils **0.0224 L/h**, and that boil-off has to be re-liquefied at the plant's SEC:
+
+| SEC | Exchange rate |
+|---|---:|
+| 1.75 kWh/L — baseline small plant | **39.2 W out per W leaked** |
+| 1.40 kWh/L — module projected, worst | 31.4 W/W |
+| 1.05 kWh/L — module projected, best | 23.5 W/W |
+| 0.65 kWh/L — allocated w/ surplus cold | 14.6 W/W |
+
+**Calculated.** The module's contribution to SCG-HMH efficiency, in one line: **it moves the exchange
+rate from ~39 W/W to ~24–31 W/W.**
+
+### 10.2 What that rate reprices
+
+Seen through the exchange rate, two decisions already in the spec stop being thermal-management
+choices and become *efficiency* choices — and they are worth more than they look:
+
+- **The warm-side drive motor** (Table 2: "Motor is not in the cold box"). A 5 kW motor at η = 0.92
+  dissipates 435 W. Inside the cold box that is **17.0 kW of generator output — 3.4× the motor's own
+  shaft power.** On the warm side of the standoff it is zero. That single line is worth more to net
+  efficiency than any conceivable efficiency improvement to the motor itself.
+- **The ZTA thermal-break rod.** Every watt the rod does *not* conduct is worth **39 W** of generator
+  output at baseline SEC, 24 W once the module runs. The ceramic pays for itself on the electrical
+  ledger, not just the thermal one.
+
+### 10.3 Sensitivity to generator rating — this decides whether it matters
+
+At an illustrative 10 L/h duty the baseline cryogenic parasitic is 17.5 kW:
+
+| SCG-HMH rating | Parasitic | Gain @1.40 | Gain @1.05 | Gain @0.65 |
+|---:|---:|---:|---:|---:|
+| 50 kW | 35.0% | +7.00 pp | +14.00 pp | +22.00 pp |
+| 100 kW | 17.5% | +3.50 pp | +7.00 pp | +11.00 pp |
+| 250 kW | 7.0% | +1.40 pp | +2.80 pp | +4.40 pp |
+| 1 MW | 1.75% | +0.35 pp | +0.70 pp | +1.10 pp |
+| 5 MW | 0.35% | +0.07 pp | +0.14 pp | +0.22 pp |
+| 20 MW | 0.087% | +0.018 pp | +0.035 pp | +0.055 pp |
+
+**Calculated**, on an assumed duty. Transformative on a small machine, a rounding error on a large one
+— and because HTS heat leak scales sub-linearly with rating (current leads, surface area, torque tube),
+the parasitic fraction *falls* as the machine grows. **This is a small-machine technology.**
+
+> **Scale correction.** The table above bottoms out at 50 kW. The parent machine's public record —
+> [SCG-HMH Single-Module Bench-Scale Prototype](https://zenodo.org/records/19171590) — states a target
+> of **sustained net output > 50 W after all parasitic losses**. That is three orders of magnitude
+> below the smallest row here, so every figure in this table is far too coarse for the bench prototype.
+> Section 11 reworks it at the real scale. (zenodo.org is blocked by this environment's egress proxy;
+> the record was read via search-result summaries only, so its architecture is reported, not verified.)
+
+### 10.4 The two levers compound
+
+Section 6 argued the litres are the bigger lever. That is not a competing recommendation — the two
+multiply, because `P_cryo = SEC × Q`:
+
+| SEC cut | Duty cut | P_cryo remaining | Total cut |
+|---:|---:|---:|---:|
+| 40% | — | 60.0% | 40.0% |
+| — | 50% | 50.0% | 50.0% |
+| 40% | 30% | 42.0% | 58.0% |
+| 40% | 50% | **30.0%** | **70.0%** |
+
+**Calculated.** Doing both gets the cryogenic parasitic to 30% of baseline. Note it is 70%, not 90% —
+the levers multiply, they do not add.
+
+### 10.5 What the parent machine actually is
+
+The module specification never describes the generator. The public record does. As reported:
+
+- a **0.2 m dia × 0.4 m tall HTS flux-pinned rotor at up to 120,000 rpm**
+- LN2 vapor **expands through a near-frictionless turbine** on YBCO HTS magnetic bearings, then is
+  ionised by a low-duty-cycle Marx generator into a **cold non-equilibrium nitrogen plasma (30–80 S/m)**
+  feeding the MHD channel
+- target **net electrical output > 50 W after all parasitic losses**
+- stated purpose: fuel-free conversion of **low-grade waste heat** to electricity
+
+That single fact — the nitrogen is the *working fluid*, not just a coolant — changes what this module is.
+It is not balance of plant. **It is the cycle's own compression leg.**
+
+---
+
+## 11. The module as the cycle's back-work leg
+
+The SCG-HMH cycle runs: LN2 → waste heat boils it → vapor expands through the turbine → ionised →
+MHD channel → warm nitrogen → **must be re-pressurised**. That last leg is exactly what this module does.
+
+### 11.1 Rankine, not Brayton — the largest single contribution
+
+The robust way to state the gain needs no estimate of what the turbine delivers. It is a statement about
+the **requirement** the turbine and MHD channel must meet:
+
+| Side B mode | Specific work | Gross work needed to break even |
+|---|---:|---:|
+| Mode V — compress cold vapor, 8 → 35 bar | 116.2 kJ/kg | **> 116.2 kJ/kg** |
+| Mode L — pump liquid, 35 → 150 bar | 20.1 kJ/kg | **> 20.1 kJ/kg** |
+
+**Calculated.** Mode L drops the break-even requirement by **5.78×**. This is the Rankine-versus-Brayton
+distinction — pump a liquid instead of compressing a gas — and it is the classic reason steam plants
+beat gas turbines on back-work ratio. **It is the single largest thing this module does for the parent
+machine, and the specification never frames it that way.**
+
+Against the spec's own 25–45 kJ/kg expander placeholder (*not* a figure from the SCG-HMH record — the
+real turbine plus MHD extraction may differ):
+
+| Gross work | Mode V back-work ratio | Mode L back-work ratio |
+|---:|---:|---:|
+| 25 kJ/kg | 4.65 — dead | 0.80 — 20% of gross survives |
+| 35 kJ/kg | 3.32 — dead | 0.57 — 43% survives |
+| 45 kJ/kg | 2.58 — dead | 0.45 — 55% survives |
+
+### 11.2 The internal heat budget at 50 W net
+
+Every watt dissipated *inside* the 77 K volume — bearing AC loss, windage at 120,000 rpm, conduction,
+radiation — must be pumped back out at the exchange rate of §10.1:
+
+| SEC | Exchange rate | Internal heat budget before the liquefier eats all 50 W |
+|---|---:|---:|
+| 1.75 kWh/L | 39.2 W/W | **1.28 W** |
+| 1.40 kWh/L | 31.4 W/W | 1.59 W |
+| 1.05 kWh/L | 23.5 W/W | **2.13 W** |
+| 0.65 kWh/L | 14.6 W/W | 3.43 W |
+
+**Calculated.** The module raises the internal heat budget from 1.28 W to 2.13 W — **+67%**. On a machine
+whose entire thermal budget is order 1–2 W, that headroom is not a nicety; it is the design constraint.
+
+**Corollary worth acting on:** at 1–2 W of heat lift, a litres-per-hour *liquefier* is the wrong class of
+machine. That duty is served by a Stirling or pulse-tube cryocooler drawing tens of watts. The swashplate
+module is sized for a machine two to three orders of magnitude larger — it is the *production* design,
+not the bench-prototype design.
+
+### 11.3 The closure condition — a condition, not a verdict
+
+If the nitrogen is re-liquefied on board and the heat source is near ambient, there is a hard
+thermodynamic constraint that any reviewer will raise, so it is better surfaced now with the arithmetic.
+
+A reversible engine running `T_h → T_c` whose cold sink is maintained by a reversible refrigerator
+rejecting to `T_h` produces **exactly zero** net work:
+
+```
+W_eng = Q_h (1 − T_c/T_h)
+W_ref = Q_c (T_h − T_c)/T_c = Q_h (1 − T_c/T_h)
+W_eng − W_ref = 0        exactly, for all T_h, T_c
+```
+
+That is an identity, not an approximation. You cannot gain by refrigerating your own cold sink. The heat
+source therefore has to be genuinely hotter than whatever the refrigerator rejects to:
+
+| Source temperature | W_eng | W_ref (rev.) | Net (rev.) | Max liquefier Carnot multiple |
+|---:|---:|---:|---:|---:|
+| 313 K (40 °C) | 0.753 | 0.689 | +0.063 | **1.09×** |
+| 373 K (100 °C) | 0.793 | 0.579 | +0.214 | 1.37× |
+| 423 K (150 °C) | 0.817 | 0.510 | +0.307 | 1.60× |
+| 500 K | 0.845 | 0.432 | +0.414 | 1.96× |
+| 700 K | 0.889 | 0.308 | +0.581 | 2.89× |
+| 900 K | 0.914 | 0.240 | +0.674 | 3.81× |
+
+**Calculated.** The last column assumes a *reversible* engine. A real turbine plus MHD channel at ~30% of
+Carnot divides that allowance by ~3.3 — giving **0.41× at 373 K, 0.59× at 500 K, 1.14× at 900 K**. A
+Carnot multiple below 1.0 is not achievable by anything.
+
+For reference: this module is projected at 6.3–8.4× Carnot, the best large industrial plants reach ~2.4×,
+and the spec's own baseline small plant is 10.5×.
+
+**Read this as a condition, not a verdict.** It bites *only* on the closed-loop, near-ambient-source
+reading. If the LN2 is supplied from outside — liquefied off-peak elsewhere, the machine discharging it
+like a liquid-air energy store — none of it applies, and the module is then the *charging* plant whose
+SEC sets round-trip efficiency. That is a legitimate and well-established architecture.
+
+Which reading is correct is not determinable from the module specification, and the Zenodo record could
+not be fetched directly. **Three answers close it:**
+
+1. **Is the loop closed?** Is the nitrogen re-liquefied on board, or supplied from outside?
+2. **What is the heat source temperature?** "Low-grade" spans 313–423 K, and the allowance changes by 1.5×
+   across that range.
+3. **What is the measured internal heat load** at 120,000 rpm — bearing AC loss plus windage? Against a
+   1–2 W budget this is the number that decides the machine.
+
+---
+
 *Analysis performed against `SCG-HMH-LN2-AXIAL-FINAL-2026-08`. All recomputation in
-`scripts/scg_hmh_cost_check.py`; run it to reproduce every figure above.*
+`scripts/scg_hmh_cost_check.py` (sections 0-9) and `scripts/scg_hmh_efficiency.py` (section 10);
+run them to reproduce every figure above.*

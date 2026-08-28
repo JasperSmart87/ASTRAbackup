@@ -478,22 +478,157 @@ Carnot multiple below 1.0 is not achievable by anything.
 For reference: this module is projected at 6.3–8.4× Carnot, the best large industrial plants reach ~2.4×,
 and the spec's own baseline small plant is 10.5×.
 
-**Read this as a condition, not a verdict.** It bites *only* on the closed-loop, near-ambient-source
-reading. If the LN2 is supplied from outside — liquefied off-peak elsewhere, the machine discharging it
-like a liquid-air energy store — none of it applies, and the module is then the *charging* plant whose
-SEC sets round-trip efficiency. That is a legitimate and well-established architecture.
+> **RESOLVED, 2026-08-28.** Asked directly, the answer came back: the loop is
+> **~99.6% closed** and the heat source is **ambient waste heat**. That selects the
+> constrained branch. Section 12 works it.
 
-Which reading is correct is not determinable from the module specification, and the Zenodo record could
-not be fetched directly. **Three answers close it:**
+---
 
-1. **Is the loop closed?** Is the nitrogen re-liquefied on board, or supplied from outside?
-2. **What is the heat source temperature?** "Low-grade" spans 313–423 K, and the allowance changes by 1.5×
-   across that range.
-3. **What is the measured internal heat load** at 120,000 rpm — bearing AC loss plus windage? Against a
-   1–2 W budget this is the number that decides the machine.
+## 12. The closed-loop, ambient-source case
+
+### 12.1 The allowance identity
+
+The condition in §11.3 collapses to a single expression. Deriving rather than asserting it:
+
+```
+Engine:     W_eng = Q_h (1 − T_c/T_h)
+Cold sink:  Q_c   = Q_h · T_c/T_h,  which the liquefier must lift back to T_0
+Liquefier:  W_ref = Q_c (T_0 − T_c)/T_c = Q_h (T_0 − T_c)/T_h
+
+            W_eng / W_ref  =  (T_h − T_c) / (T_0 − T_c)
+```
+
+That ratio is **the maximum Carnot multiple the liquefier may have** before net work
+goes negative — assuming a *reversible* engine.
+
+| Source T_h | Allowance |
+|---:|---:|
+| **293.15 K — ambient** | **1.00×** |
+| 313 K (40 °C) | 1.09× |
+| 373 K (100 °C) | 1.37× |
+| 500 K | 1.96× |
+| 900 K | 3.81× |
+
+**Calculated.** At an ambient source the allowance is *exactly* 1.00× — a reversible
+liquefier, or nothing. This module is projected at 6.3–8.4× Carnot, and the best large
+industrial plants in the world reach ~2.4×.
+
+### 12.2 Kelvin-Planck, stated for this machine
+
+The identity is a special case of something more direct. Draw the control volume around
+the **whole** SCG-HMH. With the heat source at ambient and the liquefier rejecting to
+ambient, the machine exchanges heat with **one reservoir**, at T_0. The 77 K sink is not
+a second reservoir — it is internal, manufactured by the machine itself, and its heat
+also ends up in the ambient.
+
+A cyclic device exchanging heat with a single reservoir cannot produce net work. That is
+the Kelvin-Planck statement of the second law. It is not a modelling assumption, an
+efficiency estimate, or something better components fix.
+
+```
+reversible engine     W_eng =  0.736125 Q_h
+reversible liquefier  W_ref =  0.736125 Q_h
+net                          +0.000000 Q_h
+```
+
+**Exactly zero at full reversibility**, and every real irreversibility is a loss against
+that zero. So the 99.6% closure makes the recirculation cheap — which is a real and good
+result — but it cannot make the cycle net-positive. **The 0.4% is not the gap that needs
+closing. The missing temperature difference is.**
+
+Put the other way: solving the identity for the source temperature this architecture
+would need, at the module's *own* projected liquefier performance —
+
+| Case | Required T_h |
+|---|---:|
+| 6.3× Carnot liquefier, **reversible** engine | **1437 K** (1164 °C) |
+| 8.4× Carnot liquefier, reversible engine | 1890 K (1617 °C) |
+| 6.3× Carnot liquefier, engine at 50% Carnot | 2796 K |
+| 6.3× Carnot liquefier, engine at 30% Carnot | 4609 K |
+
+**Calculated.** 1437 K is combustion-flame territory. This is not a gap that better
+bearings, tighter seals or a smarter valve plate closes.
+
+### 12.3 What survives, and it is a lot
+
+Everything in §§1–10 is about the *module*, and none of it depends on where the heat
+comes from. It all stands:
+
+- the Rankine-versus-Brayton insight — pump the liquid, don't compress the gas — **5.78×**
+  lower back-work requirement
+- the exchange rate, 39.2 → 23.5 W/W, and the +67% internal heat budget
+- the frame-sizing and displacement analysis
+- the availability case for oil-free, solenoid-free cold-box design
+
+That is good cryogenic engineering and it transfers to any machine that has to make or
+keep liquid nitrogen. What does not survive is the *energy-source* claim attached to it.
+
+### 12.4 The 0.4% — actionable now, whatever the architecture
+
+Recirculated fluid only needs **pumping** (20.1 kJ/kg, Mode L). Makeup has to be
+**liquefied from ambient**, which is the expensive duty. Per kg of circulating flow, at
+the module's best projected SEC:
+
+| Open fraction | Makeup liquefaction | vs Mode L pump work |
+|---:|---:|---:|
+| 1.00% | 46.9 kJ/kg | 233% |
+| **0.40% — as stated** | **18.7 kJ/kg** | **93%** |
+| 0.20% | 9.4 kJ/kg | 47% |
+| 0.10% | 4.7 kJ/kg | 23% |
+| 0.04% | 1.9 kJ/kg | 9% |
+
+**Calculated.** At 0.4%, makeup costs **93% of the entire recirculation leg for 0.4% of
+the mass**. Closing the loop from 99.6% to 99.9% cuts that term by 75% — and it is the
+single highest-leverage mechanical change available, on any reading of the architecture.
+
+### 12.5 The plasma is a line item too
+
+Independent of the thermodynamics. Nitrogen's W-value is ~35 eV per ion pair, and a kg
+of N₂ holds 2.15 × 10²⁵ molecules:
+
+| Ionisation fraction | Energy per pass | vs Mode L pump work |
+|---:|---:|---:|
+| 10⁻⁶ | 0.12 kJ/kg | 1% |
+| 10⁻⁵ | 1.21 kJ/kg | 6% |
+| 10⁻⁴ | 12.05 kJ/kg | 60% |
+| 10⁻³ | 120.55 kJ/kg | 600% |
+
+**Calculated.** And it is paid **every pass**, not once — the plasma recombines. The
+required duty cycle follows from the recombination time at the channel's density, and
+that measurement is what prices the Marx generator against the "after all parasitic
+losses" claim. At 30–80 S/m the ionisation fraction is the number to pin down first.
+
+### 12.6 The reframe that keeps the work
+
+If the LN2 is **charged elsewhere and discharged here**, §12.2 does not apply at all —
+the nitrogen becomes an energy carrier rather than a claim on ambient heat, and this
+becomes liquid-air energy storage, which is real, commercial, and well-established.
+
+| Charge SEC | Discharge at 40% of exergy | Round trip |
+|---|---|---:|
+| 1.05 kWh/L (small plant) | 0.067 kWh/L | 6.3% |
+| 0.50 kWh/L (large LAES) | 0.067 kWh/L | 13.3% |
+| 0.30 kWh/L (large LAES) | 0.067 kWh/L | 22.2% |
+
+**Calculated**, LN2 exergy = 0.1665 kWh/L (this is `w_min` from §3.5, seen from the other
+side). Small-plant SEC is what kills it — exactly the §6 finding. As storage, the
+architecture wants **scale**, not a bench module.
+
+### 12.7 The one question that changes the answer
+
+**Is there any real temperature difference available?** "Ambient waste heat" at 293 K
+gives an allowance of exactly 1.00×. But a compressor aftercooler, an engine jacket, a
+data-centre exhaust, a solar-thermal loop — anything at 40–150 °C — is a genuine second
+reservoir and moves the machine from *forbidden* to merely *very hard*. The 313 K row
+still only allows 1.09×, so the source needs to be as hot as can be found, and the
+liquefier as close to reversible as money buys.
+
+If the answer is "there is no ΔT, the source really is the ambient air", then the
+architecture cannot produce net output and no amount of module refinement changes that.
+Better to know now than after the ring rig.
 
 ---
 
 *Analysis performed against `SCG-HMH-LN2-AXIAL-FINAL-2026-08`. All recomputation in
-`scripts/scg_hmh_cost_check.py` (sections 0-9) and `scripts/scg_hmh_efficiency.py` (section 10);
-run them to reproduce every figure above.*
+`scripts/scg_hmh_cost_check.py` (sections 0-9) and `scripts/scg_hmh_efficiency.py` (sections 10-11)
+and `scripts/scg_hmh_closed_loop.py` (section 12); run them to reproduce every figure above.*

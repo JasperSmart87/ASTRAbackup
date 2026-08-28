@@ -614,21 +614,99 @@ becomes liquid-air energy storage, which is real, commercial, and well-establish
 side). Small-plant SEC is what kills it — exactly the §6 finding. As storage, the
 architecture wants **scale**, not a bench module.
 
-### 12.7 The one question that changes the answer
+### 12.7 The one question that changes the answer — answered
 
-**Is there any real temperature difference available?** "Ambient waste heat" at 293 K
-gives an allowance of exactly 1.00×. But a compressor aftercooler, an engine jacket, a
-data-centre exhaust, a solar-thermal loop — anything at 40–150 °C — is a genuine second
-reservoir and moves the machine from *forbidden* to merely *very hard*. The 313 K row
-still only allows 1.09×, so the source needs to be as hot as can be found, and the
-liquefier as close to reversible as money buys.
+**Is there any real temperature difference available?** Yes: the machine plugs into a
+**data centre**. That is a genuine second reservoir, and it moves the analysis from a
+generic bound to real numbers. Section 13.
 
-If the answer is "there is no ΔT, the source really is the ambient air", then the
-architecture cannot produce net output and no amount of module refinement changes that.
-Better to know now than after the ring rig.
+---
+
+## 13. The data-centre case
+
+### 13.1 The allowance, with real temperatures
+
+Data-centre heat comes off at a known range, and the rejection side matters too, so both
+are swept:
+
+| Source | T_h | Reject 293 K | Reject 273 K | Reject 263 K |
+|---|---:|---:|---:|---:|
+| Hot-aisle return, air-cooled | 303 K · 30 °C | 1.046× | 1.153× | 1.215× |
+| Rear-door HX return | 308 K · 35 °C | 1.069× | 1.179× | 1.242× |
+| **Direct liquid cooling return** | **318 K · 45 °C** | **1.115×** | 1.230× | 1.296× |
+| High-density DLC return | 333 K · 60 °C | 1.185× | 1.307× | 1.377× |
+| Best-case modern DLC | 343 K · 70 °C | 1.231× | 1.358× | **1.431×** |
+
+**Calculated.** The absolute ceiling anywhere in that grid — best-case DLC heat, rejecting
+into a −10 °C winter — is **1.43×**.
+
+The module is projected at 6.3–8.4× Carnot. At the realistic case (45 °C, rejecting to
+ambient) it is **5.6× too inefficient**. And the best liquefier ever built, at ~2.4×, is
+still **2.2× too inefficient**. The gap is not between this module and a better module.
+
+### 13.2 The deep sink buys exactly nothing — shown, not asserted
+
+Take 1 unit of heat at 45 °C and spend it two ways:
+
+| | Result |
+|---|---:|
+| **A** — reject straight to ambient at 293 K | W = **0.0781 Q_h** (Carnot η = 7.81%) |
+| **B** — reject to a 77 K sink the machine manufactures | W_eng 0.7567 − W_ref 0.6786 = **0.0781 Q_h** |
+
+**Calculated. Identical.** Deepening the sink from 293 K to 77 K lifts engine efficiency
+from 7.8% to 75.7% — nearly tenfold — and the refrigeration to hold that sink costs
+*exactly* the difference. This is the §12.1 identity made concrete, and it is the whole
+problem in one line: **the architecture's core move is the one move that cannot pay.**
+
+### 13.3 With real components
+
+| Approach | Output |
+|---|---:|
+| Plain ORC at 45% of Carnot | **+3.52%** of the heat as power |
+| SCG-HMH: engine at 30% Carnot, liquefier at 6.3× | **−404.8%** of the heat as power |
+
+**Calculated.** An off-the-shelf organic Rankine cycle returns ~3.5% of data-centre waste
+heat as electricity. This architecture consumes 4× the heat input as electricity. For it
+to merely break even, the liquefier would have to reach **0.335× Carnot — three times
+better than reversible.** That is not a design gap; it is outside the second law.
+
+### 13.4 Where data-centre heat *does* pay
+
+In liquid-air energy storage, low-grade heat is not the energy source — it **superheats
+the expanding nitrogen on discharge**. Expansion work scales with inlet temperature, so
+the waste heat becomes free extra output at the moment of discharge:
+
+| Source | Expansion work |
+|---|---:|
+| Hot-aisle, 30 °C | ×1.034 (+3.4%) |
+| Rear-door HX, 35 °C | ×1.051 (+5.1%) |
+| DLC return, 45 °C | ×1.085 (+8.5%) |
+| High-density DLC, 60 °C | ×1.136 (+13.6%) |
+| Best-case DLC, 70 °C | ×1.170 (+17.0%) |
+
+**Calculated.** This is exactly what commercial LAES plants do with low-grade heat, and it
+is real, free and worth having. It is a *boost to a storage cycle*, not a power source.
+
+### 13.5 The honest data-centre menu
+
+| Option | Return | Note |
+|---|---|---|
+| Heat reuse — district heat, absorption chilling | ~100% of heat delivered as heat | what the industry actually does |
+| ORC heat-to-power at 45 °C | 3.5% of heat as power | **the benchmark any new machine must beat** |
+| Cool an HTS asset — DC busbar, SMES, fault-current limiter | §§1–10 apply in full | **where this module is genuinely good** |
+| LN2 storage, waste heat as discharge superheat | +8.5% expansion work at 45 °C | where manufactured cold does pay |
+
+Rows three and four are the ones worth pursuing, and both keep the module. A data centre
+has a real appetite for ride-through power and peak shaving, and it is one of the few
+places an HTS asset plausibly earns its cryogenics. On either of those the entire
+cost-and-efficiency analysis in §§1–11 applies unchanged — the Rankine-versus-Brayton
+back-work result, the exchange rate, the frame sizing, the availability case.
+
+What does not work is the heat-to-power claim, and no refinement of the swashplate
+changes that.
 
 ---
 
 *Analysis performed against `SCG-HMH-LN2-AXIAL-FINAL-2026-08`. All recomputation in
 `scripts/scg_hmh_cost_check.py` (sections 0-9) and `scripts/scg_hmh_efficiency.py` (sections 10-11)
-and `scripts/scg_hmh_closed_loop.py` (section 12); run them to reproduce every figure above.*
+and `scripts/scg_hmh_closed_loop.py` (sections 12-13); run them to reproduce every figure above.*

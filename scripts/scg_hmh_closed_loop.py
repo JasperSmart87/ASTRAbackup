@@ -17,6 +17,9 @@ the architecture would actually require.
 Sections D and F are independent of all that and are actionable either way:
 D prices the 0.4% makeup, F prices the plasma.
 
+UPDATE: the source has since been named -- a data centre. Sections G and H work
+that case with real temperatures instead of the generic bound.
+
 Usage:  python3 scripts/scg_hmh_closed_loop.py
 """
 
@@ -37,10 +40,15 @@ def rule(t):
     print(f"\n{t}\n{'-' * len(t)}")
 
 
-def allowance(t_h):
+def allowance_at(t_h, t_0=T_AMB):
     """Max Carnot multiple a liquefier may have before net work goes negative,
-    assuming a reversible engine. Derivation in section A."""
-    return (t_h - T_LN2) / (T_AMB - T_LN2)
+    assuming a reversible engine. t_0 is where the liquefier rejects its heat.
+    Derivation in section A."""
+    return (t_h - T_LN2) / (t_0 - T_LN2)
+
+
+def allowance(t_h):
+    return allowance_at(t_h, T_AMB)
 
 
 # --- A ---------------------------------------------------------------------
@@ -123,3 +131,63 @@ for a in (1e-6, 1e-5, 1e-4, 1e-3):
 print("\n  Paid EVERY PASS, not once: the plasma recombines. The required duty cycle")
 print("  follows from the recombination time at the channel's density -- which is the")
 print("  measurement that prices the Marx generator against 'after all parasitic losses'.")
+
+
+# --- G ---------------------------------------------------------------------
+rule("G. The source, named: a data centre")
+DC = [("Hot-aisle return, air-cooled", 303),
+      ("Rear-door HX return", 308),
+      ("Direct liquid cooling return", 318),
+      ("High-density DLC return", 333),
+      ("Best-case modern DLC", 343)]
+print("  Allowance = (T_h - T_c)/(T_0 - T_c). A colder rejection temperature helps,")
+print("  so the rejection side is swept too:\n")
+print(f"  {'source':<31}{'T_h':>6}{'reject 293 K':>14}{'reject 273 K':>14}{'reject 263 K':>14}")
+for name, t_h in DC:
+    row = f"  {name:<31}{t_h:>4} K "
+    for t_0 in (T_AMB, 273.0, 263.0):
+        row += f"{allowance_at(t_h, t_0):>12.3f}x "
+    print(row)
+ceiling = max(allowance_at(t, 263.0) for _, t in DC)
+real = allowance_at(318.0, T_AMB)
+print(f"\n  Absolute ceiling anywhere in that grid: {ceiling:.2f}x")
+print(f"  Module projected: 6.3-8.4x Carnot. Best plant ever built: ~2.4x.")
+print(f"  At the realistic case (45 C, reject to 293 K) the allowance is {real:.3f}x, so the")
+print(f"  module is {6.3 / real:.1f}x too inefficient -- and the world's best liquefier is still")
+print(f"  {2.4 / real:.1f}x too inefficient.")
+
+rule("G2. The deep sink buys nothing -- shown on the 45 C case")
+t_h, q_h = 318.0, 1.0
+w_direct = q_h * (1 - T_AMB / t_h)
+w_eng2 = q_h * (1 - T_LN2 / t_h)
+q_c2 = q_h * T_LN2 / t_h
+w_ref2 = q_c2 * (T_AMB - T_LN2) / T_LN2
+print(f"  A: reject straight to ambient   W = {w_direct:.4f} Q_h   (Carnot eta {100 * w_direct:.2f}%)")
+print(f"  B: reject to a manufactured 77 K sink")
+print(f"       W_eng {w_eng2:.4f} - W_ref {w_ref2:.4f} = {w_eng2 - w_ref2:.4f} Q_h")
+print(f"\n  {w_direct:.4f} vs {w_eng2 - w_ref2:.4f}: identical. Deepening the sink from 293 K to 77 K")
+print(f"  lifts engine efficiency from {100 * w_direct:.1f}% to {100 * w_eng2:.1f}%, and holding it costs")
+print("  exactly the difference. The identity, made concrete.")
+
+rule("G3. Real components, same 45 C source")
+orc = 0.45 * w_direct
+scg = 0.30 * w_eng2 - 6.3 * w_ref2
+print(f"  plain ORC at 45% of Carnot                  {orc:+.4f} Q_h  ({100 * orc:+.2f}% of heat as power)")
+print(f"  SCG-HMH, engine 30% Carnot, liquefier 6.3x  {scg:+.4f} Q_h  ({100 * scg:+.1f}% of heat as power)")
+print(f"\n  To merely break even the liquefier would have to reach {0.30 * w_eng2 / w_ref2:.3f}x Carnot,")
+print(f"  i.e. {w_ref2 / (0.30 * w_eng2):.1f}x BETTER than reversible. That is not a design gap.")
+
+# --- H ---------------------------------------------------------------------
+rule("H. Where data-centre heat DOES pay: superheat on discharge")
+print("  In liquid-air storage, low-grade heat is not the energy source -- it superheats")
+print("  the expanding nitrogen. Expansion work scales with inlet temperature:\n")
+for name, t_h in DC:
+    print(f"    {name:<31}{t_h - 273.15:>5.0f} C   expansion work x {t_h / T_AMB:.3f}"
+          f"  (+{100 * (t_h / T_AMB - 1):.1f}%)")
+print("\n  Free, real, and exactly what commercial LAES plants do with waste heat.\n")
+print("  The honest data-centre menu:")
+for a, b in (("Heat reuse (district heat, absorption chill)", "~100% of the heat delivered as heat"),
+             ("ORC heat-to-power at 45 C", f"{100 * orc:.1f}% of the heat as power -- the benchmark"),
+             ("Cool an HTS asset (busbar, SMES, FCL)", "sections 1-10 apply in full"),
+             ("LN2 storage, waste heat as superheat", f"+{100 * (318 / T_AMB - 1):.1f}% expansion work at 45 C")):
+    print(f"    {a:<45} {b}")

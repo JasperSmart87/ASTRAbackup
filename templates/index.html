@@ -386,6 +386,7 @@
         <button class="navbtn" id="nav-vessel" onclick="showPage('vessel')">Vessel</button>
         <button class="navbtn" id="nav-glass" onclick="showPage('glass')">Glass Mind</button>
         <button class="navbtn" id="nav-paper" onclick="showPage('paper')">Paper</button>
+        <button class="navbtn" id="nav-paint" onclick="showPage('paint')">Paint</button>
         <button class="navbtn" id="nav-subconscious" onclick="showPage('subconscious')">Subconscious<span class="dot" id="sub-dot"></span></button>
         <button class="navbtn" id="nav-debug" onclick="showPage('debug')">Debug</button>
         <span style="flex:1"></span>
@@ -555,6 +556,30 @@
         </section>
 
         <!-- DEBUG -->
+        <section class="page" id="page-paint">
+            <div style="padding:18px;display:flex;flex-direction:column;gap:14px;height:100%;box-sizing:border-box;overflow:auto;">
+                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                    <button class="nav-ctrl-btn" id="easel-btn" onclick="askToPaint()"
+                            title="Ask her whether she wants to paint. Yes opens a canvas and asks what she wants to draw; no closes it.">Ask her to paint</button>
+                    <span id="paint-status" style="opacity:.85;">&mdash;</span>
+                </div>
+                <div id="paint-answer" style="min-height:1.2em;opacity:.9;font-style:italic;"></div>
+                <div style="opacity:.6;font-size:12px;line-height:1.5;">
+                    Pressing this asks her whether she wants to paint. If she says yes it
+                    opens a canvas and asks what she wants to draw &mdash; her answer, not
+                    ours. If she says no it closes. She then paints what she decides,
+                    looking at it between strokes, and saves it when she considers it
+                    finished. Saved work lands in astra_workspace/brush/paintings/.
+                </div>
+                <div style="display:flex;align-items:center;justify-content:center;
+                            background:var(--panel,#111);border:1px solid var(--border,#333);
+                            border-radius:8px;padding:10px;flex:0 0 auto;min-height:240px;">
+                    <img id="paint-canvas" alt="her canvas"
+                         style="max-width:100%;max-height:56vh;image-rendering:auto;display:none;">
+                    <div id="paint-empty" style="opacity:.45;">nothing on the easel</div>
+                </div>
+            </div>
+        </section>
         <section class="page" id="page-debug">
 
             <!-- Control Panel -->
@@ -793,6 +818,65 @@
         }
 
         // ── PRIMARY NAV ───────────────────────────────────────────────────
+
+        // ---- Paint -------------------------------------------------------
+        // Polls only while the Paint tab is open. The button ASKS her whether
+        // she wants to paint; neither it nor this page ever says what.
+        // #paint-status is the easel and is repolled; #paint-answer is what she
+        // said when last asked and is left alone, so a poll cannot overwrite
+        // her answer with a state that reads like a different one.
+        let _paintTimer = null;
+        async function refreshPaint(){
+            try{
+                const r = await fetch('/api/brush/state');
+                const s = await r.json();
+                const img = document.getElementById('paint-canvas');
+                const empty = document.getElementById('paint-empty');
+                const btn = document.getElementById('easel-btn');
+                const st  = document.getElementById('paint-status');
+                if(!btn.disabled) btn.textContent = 'Ask her to paint';
+                if(s.open){
+                    st.textContent = `painting "${s.title}" \u2014 ${s.width}\u00d7${s.height}, ${s.strokes} stroke(s)`;
+                }else if(s.offered){
+                    st.textContent = 'the easel is open to her; she has not started anything';
+                }else{
+                    st.textContent = 'the easel is put away';
+                }
+                if(s.has_png){
+                    img.src = '/api/brush/canvas.png?t=' + Date.now();
+                    img.style.display=''; empty.style.display='none';
+                }else{
+                    img.style.display='none'; empty.style.display='';
+                }
+            }catch(e){ /* dashboard must not break if she is mid-write */ }
+        }
+        async function askToPaint(){
+            const btn = document.getElementById('easel-btn');
+            const ans = document.getElementById('paint-answer');
+            btn.disabled = true; const was = btn.textContent;
+            btn.textContent = 'asking her\u2026';
+            ans.textContent = 'waiting for her answer\u2026';
+            try{
+                const r = await fetch('/api/brush/ask',{method:'POST',
+                    headers:{'Content-Type':'application/json'}, body:'{}'});
+                const s = await r.json();
+                if(s.busy){ ans.textContent = s.wants === true
+                    ? 'she said yes, but went back to thinking before naming it'
+                    : 'she is mid-thought \u2014 nothing was asked; try again in a moment'; }
+                else if(s.error){ ans.textContent = 'could not ask her: ' + s.error; }
+                else if(s.wants === true){
+                    ans.textContent = s.open
+                        ? 'she said yes \u2014 she wants to paint "' + (s.subject||'') + '"'
+                        : 'she said yes, but the canvas did not open';
+                }
+                else if(s.wants === false){ ans.textContent = 'she said no'; }
+                else { ans.textContent = 'her answer was neither yes nor no, so '
+                                       + 'nothing was opened \u2014 she said: "'
+                                       + (s.said||'').slice(0,160) + '"'; }
+            }catch(e){ ans.textContent = 'could not ask her'; }
+            btn.disabled = false; btn.textContent = was;
+            refreshPaint();
+        }
         function showPage(name){
             currentPage=name;
             document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -806,6 +890,9 @@
             if(name==='glass'){const f=document.getElementById('glass-frame'); if(!f.src && f.dataset.src) f.src=f.dataset.src;}
             if(name==='paper'){const f=document.getElementById('paper-frame'); if(!f.src && f.dataset.src) f.src=f.dataset.src;}
             if(name==='debug'){loadDebugStats(); loadDebugConfig(); syncPauseBtn();}
+            // poll the canvas only while it is being watched
+            if(_paintTimer){clearInterval(_paintTimer); _paintTimer=null;}
+            if(name==='paint'){refreshPaint(); _paintTimer=setInterval(refreshPaint,3000);}
         }
         // Ask her. Nothing stops yet -- her next reply decides, and the
         // console prints whether she used the word or declined.

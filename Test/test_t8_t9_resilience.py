@@ -161,15 +161,29 @@ class DreamWatcherResilience(unittest.TestCase):
             app.cognitive_lock = FakeLock()
             # Bounded no-op sleep: a future regression that stops the watcher
             # reaching run_cycle must FAIL here, never hang the whole suite.
+            #
+            # The guard derives from BaseException on purpose. app.py wraps one
+            # of its sleep sites in `except Exception: pass` (app.py:1511-1516),
+            # so an AssertionError raised in there would be silently eaten and
+            # the guard would under-count. That branch is unreachable today, but
+            # a BaseException cannot be swallowed by the codebase's blanket
+            # handlers, so the guard stays honest if it ever becomes reachable.
             spins = {"n": 0}
+
+            class _SpinGuard(BaseException):
+                pass
 
             def _no_sleep(_s):
                 spins["n"] += 1
                 if spins["n"] > 200:
-                    raise AssertionError(
+                    raise _SpinGuard(
                         "dream_watcher spun 200x without reaching run_cycle")
 
-            app.time = _types.SimpleNamespace(time=_time.time, sleep=_no_sleep)
+            # Copy the WHOLE time module surface, overriding only sleep. A
+            # 2-attribute SimpleNamespace was a trap: app.py also calls
+            # time.strftime (app.py:2924), and an AttributeError there would be
+            # swallowed by app.py's broad handlers and look like a logic bug.
+            app.time = _types.SimpleNamespace(**{**vars(_time), "sleep": _no_sleep})
             app.push_event = lambda kind, payload=None: events.append((kind, payload))
             app.watch_status = lambda: {"on": False}
             _wm.is_asleep = lambda *a, **k: True

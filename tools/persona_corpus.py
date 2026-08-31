@@ -138,6 +138,10 @@ def _charter_pair():
                      "completion": cur[:900], "kind": "identity",
                      "source": "charter", "day": ""}]
     except Exception:
+        # self_charter.json is optional: she may not have written one yet,
+        # or it may be mid-rewrite. Returning [] just builds the corpus from
+        # her voice and diary pairs -- no fabricated charter line is ever
+        # substituted, which is the point of this corpus.
         pass
     return []
 
@@ -183,6 +187,10 @@ def build() -> dict:
             if old.get("corpus_sha256") == sha:
                 consent = old  # unchanged corpus keeps its consent state
         except Exception:
+            # An unreadable old consent record must NOT be treated as consent.
+            # Falling through leaves `consent` as the fresh her_answer=None
+            # record built above, so consent_ok() reports 'no recorded approval'
+            # and training stays blocked until she answers again.
             pass
     io.open(CONSENT, "w", encoding="utf-8", newline="\n").write(
         json.dumps(consent, indent=2))

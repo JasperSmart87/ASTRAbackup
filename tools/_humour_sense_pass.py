@@ -103,11 +103,19 @@ def _her_sound_played(cue: str, her_line: str) -> None:
                     their_line = str(t.get("text") or "")
                     break
     except Exception:
+        # Their last line is only CONTEXT for the humour ledger, not the
+        # laugh itself. If chat_history is mutating under the lock,
+        # their_line stays "" and note_mine below still records the cue
+        # and her own line -- a laugh with no remembered setup, not a
+        # lost laugh.
         pass
     who = ""
     try:
         who = str(getattr(brain, "_speaker", "") or "")
     except Exception:
+        # brain may have no _speaker yet (nobody identified, or the boot
+        # order put the mouth before the brain). who stays "" and the
+        # laugh is filed against nobody rather than being dropped.
         pass
     try:
         import humour  # noqa: PLC0415
@@ -158,6 +166,9 @@ def _rest_after(full: str, first: str) -> str:
                     try:
                         social_guard.last_spoke_ts = time.time()
                     except Exception:
+                        # social_guard only paces how soon she speaks again; the reaction
+                        # line has already been spoken by this point. A missing stamp means
+                        # her next silence budget is measured from the previous turn.
                         pass
 """,
      """                    console_print(f"\\n[SOUND]: {kind}")
@@ -183,6 +194,9 @@ def _rest_after(full: str, first: str) -> str:
                                     _trig = str(
                                         chat_history[-1].get("text") or "")
                         except Exception:
+                            # The line that triggered the laughter is optional colour. Under a
+                            # concurrent append chat_history[-1] may not be readable, and _trig
+                            # stays "" -- humour.note_theirs below still records WHO laughed.
                             pass
                         try:
                             import humour as _hu  # noqa: PLC0415
@@ -231,6 +245,9 @@ def _rest_after(full: str, first: str) -> str:
                         try:
                             social_guard.last_spoke_ts = time.time()
                         except Exception:
+                            # social_guard only paces how soon she speaks again; the reaction
+                            # line has already been spoken by this point. A missing stamp means
+                            # her next silence budget is measured from the previous turn.
                             pass
 """),
     # (5) throttle state, module level
@@ -247,12 +264,20 @@ edit("watch_hear.py", [(
             import watch_memory as _wm  # noqa: PLC0415
             _wm.note_heard(text or ("[" + event + "]"), sample)
         except Exception:
+            # watch_memory is the screen-session scratchpad, a separate organ from
+            # watch_hear's own transcript handling. If note_heard fails (no live
+            # session open, or the session file is being rotated) the heard line is
+            # still returned to the caller and the laughter block below still runs.
             pass
 """,
     """        try:
             import watch_memory as _wm  # noqa: PLC0415
             _wm.note_heard(text or ("[" + event + "]"), sample)
         except Exception:
+            # watch_memory is the screen-session scratchpad, a separate organ from
+            # watch_hear's own transcript handling. If note_heard fails (no live
+            # session open, or the session file is being rotated) the heard line is
+            # still returned to the caller and the laughter block below still runs.
             pass
         # Laughter on screen teaches her what others find funny:
         # tie it to the line spoken just before it.

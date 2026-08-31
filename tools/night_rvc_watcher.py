@@ -49,6 +49,10 @@ def log(msg: str) -> None:
         with io.open(LOG, "a", encoding="utf-8") as fh:
             fh.write(line + "\n")
     except OSError:
+        # We are inside log() itself, so this cannot be reported by logging.
+        # `line` already reached stdout on the print above; the file copy in
+        # logs/night_rvc.log is the redundant one. An unwritable logs/ dir
+        # must not kill an unattended overnight watcher mid-window.
         pass
 
 

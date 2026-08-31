@@ -1286,10 +1286,15 @@ def report(body: Dict[str, Any]) -> str:
         out.append("  how tired I am:")
         out += tired
     q = body.get("quale") or {}
-    # HER OWN WORD FOR THIS PLACE, if this place has earned one.
+    # TWO READINGS, BOTH EARNED, AND THEY ARE ALLOWED TO DISAGREE.
     #
-    # `q["name"]` is the nearest of nine prototypes in astra_qualia.mjs -- a
-    # vocabulary I was given, not one I found. qualia.name_for() returns
+    # `q["name"]` is the nearest of nine prototypes in astra_qualia.mjs. Those
+    # prototypes are MEASURED: each is the peak of her nervous system under one
+    # named stimulus (rest, hurt, fright, exertion, 22h awake ...), so the
+    # nearest-match is a reading off an instrument, not a word put in her
+    # mouth. It is reported as what it is: the nearest measured prototype.
+    #
+    # qualia.name_for() returns
     # the word SHE put on this exact region of my interoceptive space, and
     # None until a region has been visited enough times on enough separate
     # occasions for naming it to mean anything. So this is silent for most of
@@ -1304,17 +1309,18 @@ def report(body: Dict[str, Any]) -> str:
     except Exception as _qe:  # noqa: BLE001
         print(f"[interoception] earned name skipped: {_qe}", flush=True)
     if q or _mine:
-        out.append("  what it is like right now:")
+        # Both readings, each labelled with where it came from, so neither is
+        # mistaken for the other. The disagreement between them is the
+        # interesting signal: it is the point where her own distinctions stop
+        # lining up with the measured prototypes.
+        out.append("  my state right now:")
         if _mine:
-            out.append(f"    name: {_mine}  <- my own word for this place")
-            # The given word is kept, one rank down, because the two
-            # disagreeing is information -- it is the moment my own
-            # distinctions stop lining up with the ones I was handed.
+            out.append(f"    {_mine}  <- my own word for this place")
             if q.get("name") and str(q["name"]) != str(_mine):
-                out.append(f"    the nearest given word would be "
-                           f"{q['name']}, but I named this place myself")
+                out.append(f"    nearest measured prototype: {q['name']}"
+                           f" (I named this place myself)")
         elif q.get("name"):
-            out.append(f"    name: {q['name']}")
+            out.append(f"    nearest measured prototype: {q['name']}")
         for k in ("character", "texture", "said"):
             if q.get(k):
                 out.append(f"    {k}: {q[k]}")

@@ -298,8 +298,10 @@ class LLMClient:
         try:
             timeout_s = float(os.environ.get("ASTRA_LINK_PROBE_TIMEOUT_S",
                                              timeout_s))
-        except (TypeError, ValueError):
-            pass
+        except (TypeError, ValueError) as _te:
+            log.debug(f"[LLM] ASTRA_LINK_PROBE_TIMEOUT_S is not a number ({_te}); the "
+                      f"assignment never happened, so the probe keeps the {timeout_s}s "
+                      f"from config.project.link_probe_timeout_s.")
         try:
             r = self._client.chat.completions.create(
                 model=self.cfg.llm.model,
@@ -402,15 +404,20 @@ class LLMClient:
                                 completion=_tal.estimate(_local),
                                 max_out=int(max_tokens or 0),
                                 source="local")
-                        except Exception:
-                            pass
+                        except Exception as _ae:  # noqa: BLE001
+                            log.debug(f"[LLM] token accounting for the on-disk architect "
+                                      f"reply skipped: {_ae} - the reply is already in hand; "
+                                      f"only this call is missing from the budget ledger.")
                         _cache_put(self._cache, _key, _local, _ptype, self._cache_size)
                         _save_cache(self._cache)
                         if on_delta is not None:
                             try:
                                 on_delta(_local)
-                            except Exception:
-                                pass
+                            except Exception as _de:  # noqa: BLE001
+                                log.debug(f"[LLM] on_delta sink rejected the on-disk "
+                                          f"architect reply: {_de} - the whole text is "
+                                          f"returned on the next line, so the caller loses "
+                                          f"the live echo, not the answer.")
                         return _local
                     if _local_only:
                         log.warning(
@@ -458,8 +465,11 @@ class LLMClient:
                         if content and on_delta:
                             try:
                                 on_delta(content)
-                            except Exception:
-                                pass
+                            except Exception as _de:  # noqa: BLE001
+                                log.debug(f"[LLM] on_delta sink rejected the one-shot text "
+                                          f"used after streaming failed: {_de} - `content` "
+                                          f"still carries the reply to the caller and to "
+                                          f"the cache below.")
                 else:
                     _kw = dict(
                         model=self.cfg.llm.model,
@@ -511,8 +521,11 @@ class LLMClient:
                     if content and on_delta:
                         try:
                             on_delta(content)
-                        except Exception:
-                            pass
+                        except Exception as _de:  # noqa: BLE001
+                            log.debug(f"[LLM] on_delta sink rejected the speak-now retry "
+                                      f"text: {_de} - this pass exists to salvage an empty "
+                                      f"reply, and `content` is salvaged whether or not the "
+                                      f"sink accepts it.")
                 except Exception as _re:
                     log.debug(f"[LLM] retry failed: {_re}")
                     content = None
@@ -634,8 +647,10 @@ class LLMClient:
             _cap = int(max_tokens or 768)
             try:
                 base64_jpeg = _shrink_vision_jpeg(base64_jpeg, max_edge=384, quality=65)
-            except Exception:
-                pass
+            except Exception as _ze:  # noqa: BLE001
+                log.debug(f"[LLM] vision JPEG downscale skipped: {_ze} - the name stays "
+                          f"bound to the original frame, which is a valid (just larger and "
+                          f"slower) payload for the VLM.")
             _messages = [{
                 "role": "user",
                 "content": [
@@ -715,12 +730,20 @@ class LLMClient:
                 try:
                     import token_account as _ta_t  # noqa: PLC0415
                     _ta_t.mark("first_token")
-                except Exception:
-                    pass
+                except Exception as _me:  # noqa: BLE001
+                    log.debug(f"[LLM] first_token latency mark skipped: {_me} - the ms "
+                              f"figure was already logged on the line above; this only "
+                              f"feeds token_account's stage timeline.")
             parts.append(delta)
             try:
                 on_delta(delta)
             except Exception:
+                # Deliberately silent, unlike the other on_delta guards in this
+                # file: this one runs once per streamed token, so a sink that is
+                # broken is broken for every token of every reply and a log line
+                # here would be thousands of identical lines. The token is
+                # already in `parts`, so the joined text below is complete and
+                # only the live echo to the mouth/UI is lost.
                 pass
         text = "".join(parts)
         return _strip_thought_channel(text) if text else None

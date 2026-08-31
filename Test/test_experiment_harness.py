@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -156,7 +157,13 @@ def test_experiment_syntax_preflight_reports_line_and_column(tmp_path):
 
     result = harness._execute_architect_command("EXPERIMENT: bad_syntax | def nope(:\n    pass")
 
-    assert "invalid Python before write" in result
+    # run16 folded the dedicated "invalid Python before write"
+    # preflight into the one static batch (dream_exec.py:5737-5753), so
+    # that literal is stale while the contract is not. The refusal must
+    # still be an ERROR that names the parse failure AND its position --
+    # the position is what stops her guessing blind at the next cycle.
+    assert result.lstrip().upper().startswith("ERROR")
+    assert re.search(r"syntax error \(line \d+, col \d+\)", result)
     assert "line 1, col" in result
     assert not (tmp_path / "paper" / "experiments" / "exp_bad_syntax.py").exists()
     data = artifact(tmp_path, "bad_syntax")

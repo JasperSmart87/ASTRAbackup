@@ -128,6 +128,9 @@ edit("app.py", [
             try:
                 append_chat("astra", extra)
             except Exception:
+                # The bubble echo is cosmetic; conversation_log already holds the
+                # line and the mouth has already spoken it. A failed append_chat or
+                # push_event must not swallow the continuation she just said out loud.
                 pass
 """,
      """            d2 = mouth.speak(extra) or 0.0
@@ -137,6 +140,9 @@ edit("app.py", [
                 push_event("message", {"sender": "astra",
                                        "text": _chat_display(extra)})
             except Exception:
+                # The bubble echo is cosmetic; conversation_log already holds the
+                # line and the mouth has already spoken it. A failed append_chat or
+                # push_event must not swallow the continuation she just said out loud.
                 pass
 """),
 ])

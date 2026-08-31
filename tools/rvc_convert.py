@@ -167,6 +167,10 @@ def main() -> int:
                 try:
                     f0s[os.path.basename(k)] = float(v)
                 except ValueError:
+                    # _f0_helper.py prints one 'path<TAB>f0' line per clip, but also its
+                    # own diagnostics; a line whose right half is not a float is not an
+                    # f0 reading. Skipping it leaves f0s without that clip, so the loop
+                    # below keeps the operator's --pitch for it instead of guessing.
                     pass
     ok = 0
     for p in paths:

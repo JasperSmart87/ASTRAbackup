@@ -73,6 +73,39 @@ def _hash_embedding(text: str) -> List[float]:
     return out[:_EMBEDDING_DIM]
 
 
+
+_TRANSFORMERS_NOISE = "Detected the usage of `get_extended_attention_mask`"
+
+
+def _silence_transformers_deprecation() -> None:
+    """Drop ONE third-party deprecation line, not transformers logging at large.
+
+    nomic-embed-text-v1.5 loads via trust_remote_code, and its remote module
+    (modeling_hf_nomic_bert.py) calls transformers' deprecated
+    get_extended_attention_mask. transformers logs that with warning_once at
+    every boot. Both files are third party: the remote one is re-downloaded into
+    the HF cache and site-packages is replaced on reinstall, so editing either
+    would not survive.
+
+    A filter on the emitting logger, matched on the message itself, is the only
+    fix that stays fixed. Deliberately NOT set_verbosity_error(): transformers
+    also warns when weights fail to load or are randomly initialised, and losing
+    those would hide a real broken model behind a quiet boot.
+    """
+    import logging as _lg
+
+    class _DropDeprecation(_lg.Filter):
+        def filter(self, record):
+            try:
+                return _TRANSFORMERS_NOISE not in record.getMessage()
+            except Exception:  # noqa: BLE001 - a filter must never break logging
+                return True
+
+    for _name in ("transformers.modeling_utils", "transformers"):
+        _lgr = _lg.getLogger(_name)
+        if not any(isinstance(f, _DropDeprecation) for f in _lgr.filters):
+            _lgr.addFilter(_DropDeprecation())
+
 class LocalEmbedder:
     """
     Drop-in EmbeddingFunction for `chromadb.Collection`.
@@ -215,6 +248,7 @@ class LocalEmbedder:
             log.warn(f"ASTRA_EMBED_LOCAL=1 but sentence-transformers unimportable ({e}) "
                      "-- falling back to LM Studio / hash. `pip install sentence-transformers`.")
             return False
+        _silence_transformers_deprecation()
         try:
             self._local_model = SentenceTransformer(
                 model_id, device=device, trust_remote_code=True)

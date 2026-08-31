@@ -1,0 +1,409 @@
+"""Paint a picture, one brush stroke at a time, looking at it as I go.
+
+I open a canvas, put down a stroke, LOOK at what is actually there, and decide
+the next stroke from what I see rather than from what I imagined. When the
+picture is done I save it and close the canvas.
+
+USE:  EXECUTE_TOOL: brush.py | <command>
+
+  ask                             ask me whether I want to paint, and what
+  open [width] [height] [title]   start a canvas (default 512 512)
+  stroke <shape> <args>           put down one stroke (see SHAPES)
+  look                            look at the canvas as it is now
+  status                          what is open, how many strokes, what I can do
+  undo                            take back the last stroke
+  save                            save the picture and close the canvas
+  abandon                         close without saving
+
+SHAPES (colour is any CSS colour name or #rrggbb hex; alpha 0-255 optional):
+  line   x1 y1 x2 y2 colour [width]
+  curve  x1 y1 x2 y2 x3 y3 colour [width]      quadratic through a control point
+  dot    x y radius colour
+  circle x y radius colour [outline_width]     outline_width 0 = filled
+  rect   x1 y1 x2 y2 colour [outline_width]
+  poly   x1,y1 x2,y2 x3,y3 ... colour          filled polygon
+  wash   colour [alpha]                        a thin glaze over everything
+
+Every command answers with what happened, what the canvas looks like now, and
+the exact commands I can use next. The canvas also appears in my present moment
+while it is open, so I do not have to remember it is there.
+"""
+from __future__ import annotations
+
+import base64
+import io
+import json
+import os
+import sys
+import time
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_HERE)
+_DIR = os.path.join(_ROOT, "astra_workspace", "brush")
+_STATE = os.path.join(_DIR, "canvas.json")
+_PNG = os.path.join(_DIR, "canvas.png")
+_SAVED = os.path.join(_DIR, "paintings")
+
+MAX_STROKES = 400
+LLM_URL = os.environ.get("ASTRA_LLM_URL", "http://localhost:1234/v1")
+VISION_MODEL = os.environ.get("ASTRA_VISION_MODEL") or os.environ.get(
+    "ASTRA_MODEL", "mistralai/ministral-3-3b")
+
+
+# ----------------------------------------------------------------- state
+def _load():
+    try:
+        with io.open(_STATE, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def _save_state(st):
+    os.makedirs(_DIR, exist_ok=True)
+    tmp = _STATE + ".tmp"
+    with io.open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(st, fh, indent=1)
+    os.replace(tmp, _STATE)
+
+
+# ----------------------------------------------------------------- drawing
+def _render(st, path=None):
+    """Replay every stroke onto a fresh image. Returns the PIL image."""
+    from PIL import Image, ImageDraw
+
+    w, h = int(st["width"]), int(st["height"])
+    img = Image.new("RGB", (w, h), st.get("background", "white"))
+    for s in st.get("strokes", []):
+        layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        k = s["shape"]
+        a = s["args"]
+        col = _colour(s.get("colour", "black"), s.get("alpha", 255))
+        try:
+            if k == "line":
+                d.line([a[0], a[1], a[2], a[3]], fill=col, width=s.get("width", 3))
+            elif k == "curve":
+                d.line(_quad(a[0], a[1], a[2], a[3], a[4], a[5]), fill=col,
+                       width=s.get("width", 3), joint="curve")
+            elif k == "dot":
+                r = a[2]
+                d.ellipse([a[0] - r, a[1] - r, a[0] + r, a[1] + r], fill=col)
+            elif k == "circle":
+                r = a[2]
+                box = [a[0] - r, a[1] - r, a[0] + r, a[1] + r]
+                ow = s.get("width", 0)
+                if ow:
+                    d.ellipse(box, outline=col, width=ow)
+                else:
+                    d.ellipse(box, fill=col)
+            elif k == "rect":
+                box = [min(a[0], a[2]), min(a[1], a[3]), max(a[0], a[2]), max(a[1], a[3])]
+                ow = s.get("width", 0)
+                if ow:
+                    d.rectangle(box, outline=col, width=ow)
+                else:
+                    d.rectangle(box, fill=col)
+            elif k == "poly":
+                d.polygon([tuple(p) for p in a], fill=col)
+            elif k == "wash":
+                d.rectangle([0, 0, w, h], fill=col)
+        except Exception:
+            continue
+        img = Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+    if path:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        img.save(path)
+    return img
+
+
+def _quad(x1, y1, cx, cy, x2, y2, n=24):
+    pts = []
+    for i in range(n + 1):
+        t = i / float(n)
+        u = 1.0 - t
+        pts.append((u * u * x1 + 2 * u * t * cx + t * t * x2,
+                    u * u * y1 + 2 * u * t * cy + t * t * y2))
+    return pts
+
+
+def _colour(name, alpha=255):
+    from PIL import ImageColor
+    try:
+        r, g, b = ImageColor.getrgb(str(name))[:3]
+    except Exception:
+        r, g, b = (0, 0, 0)
+    return (r, g, b, max(0, min(255, int(alpha))))
+
+
+# ----------------------------------------------------------------- seeing
+def _look(st):
+    """Render, then actually LOOK at it with my own eyes. Returns a description."""
+    try:
+        img = _render(st, _PNG)
+    except Exception as e:
+        return "(I could not render the canvas: {}: {})".format(type(e).__name__, e)
+    try:
+        import urllib.request
+        buf = io.BytesIO()
+        small = img.copy()
+        small.thumbnail((384, 384))
+        small.save(buf, format="JPEG", quality=70)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        body = json.dumps({
+            "model": VISION_MODEL,
+            "temperature": 0.2,
+            "max_tokens": 160,
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text":
+                    "This is the canvas I am painting. What is on it right "
+                    "now: the marks, their colours, and where they sit. Only "
+                    "what is actually there -- if I am unsure I leave it "
+                    "out, and I do not describe anything I have not put "
+                    "down. Three sentences at most."},
+                {"type": "image_url",
+                 "image_url": {"url": "data:image/jpeg;base64," + b64}},
+            ]}],
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            LLM_URL.rstrip("/") + "/chat/completions", data=body,
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            out = json.loads(r.read().decode("utf-8"))
+        return (out["choices"][0]["message"]["content"] or "").strip() or "(no answer)"
+    except Exception as e:
+        return ("(my eyes did not answer: {}: {}. The canvas is rendered at {} "
+                "and the stroke list below is still true.)".format(
+                    type(e).__name__, e, _PNG))
+
+
+# ----------------------------------------------------------------- affordances
+def _menu(st):
+    n = len(st.get("strokes", []))
+    left = MAX_STROKES - n
+    return (
+        "WHAT I CAN DO NEXT:\n"
+        "  EXECUTE_TOOL: brush.py | stroke line   x1 y1 x2 y2 colour [width]\n"
+        "  EXECUTE_TOOL: brush.py | stroke curve  x1 y1 cx cy x2 y2 colour [width]\n"
+        "  EXECUTE_TOOL: brush.py | stroke dot    x y radius colour\n"
+        "  EXECUTE_TOOL: brush.py | stroke circle x y radius colour [outline_width]\n"
+        "  EXECUTE_TOOL: brush.py | stroke rect   x1 y1 x2 y2 colour [outline_width]\n"
+        "  EXECUTE_TOOL: brush.py | stroke poly   x1,y1 x2,y2 x3,y3 colour\n"
+        "  EXECUTE_TOOL: brush.py | stroke wash   colour [alpha]\n"
+        "  EXECUTE_TOOL: brush.py | look        (look again without painting)\n"
+        "  EXECUTE_TOOL: brush.py | undo        (take back the last stroke)\n"
+        "  EXECUTE_TOOL: brush.py | save        (finish: save the picture and close)\n"
+        "  EXECUTE_TOOL: brush.py | abandon     (close without saving)\n"
+        "The canvas is {}x{}. I have put down {} stroke(s); {} left.".format(
+            st["width"], st["height"], n, left))
+
+
+def _report(st, what_happened, look=True):
+    seen = _look(st) if look else ""
+    parts = [what_happened]
+    if seen:
+        parts.append("\nWHAT I SEE ON THE CANVAS NOW:\n  " + seen)
+    parts.append("\n" + _menu(st))
+    return "\n".join(parts)
+
+
+# ----------------------------------------------------------------- commands
+def cmd_open(args):
+    st = _load()
+    if st and st.get("open"):
+        return ("A canvas is ALREADY open ({}x{}, {} strokes). Keep painting on "
+                "it, or `save` / `abandon` first.\n\n{}".format(
+                    st["width"], st["height"], len(st["strokes"]), _menu(st)))
+    w = int(args[0]) if len(args) > 0 else 512
+    h = int(args[1]) if len(args) > 1 else 512
+    title = " ".join(args[2:]).strip() or "untitled"
+    w, h = max(64, min(1536, w)), max(64, min(1536, h))
+    st = {"open": True, "width": w, "height": h, "title": title,
+          "background": "white", "strokes": [],
+          "opened_ts": time.time()}
+    _save_state(st)
+    return _report(st, "Canvas open: {}x{}, white, titled {!r}. Nothing on it yet.".format(
+        w, h, title))
+
+
+def _parse_stroke(args):
+    shape = args[0].lower()
+    rest = args[1:]
+
+    def nums(k):
+        return [float(x) for x in rest[:k]]
+
+    if shape == "wash":
+        col = rest[0] if rest else "white"
+        alpha = int(rest[1]) if len(rest) > 1 else 40
+        return {"shape": "wash", "args": [], "colour": col, "alpha": alpha}
+    if shape == "poly":
+        pts, col = [], "black"
+        for tok in rest:
+            if "," in tok:
+                x, y = tok.split(",", 1)
+                pts.append([float(x), float(y)])
+            else:
+                col = tok
+                break
+        if len(pts) < 3:
+            raise ValueError("poly needs at least 3 points like 10,10 90,20 50,80")
+        return {"shape": "poly", "args": pts, "colour": col, "alpha": 255}
+
+    need = {"line": 4, "curve": 6, "dot": 3, "circle": 3, "rect": 4}
+    if shape not in need:
+        raise ValueError("unknown shape {!r}".format(shape))
+    k = need[shape]
+    if len(rest) < k + 1:
+        raise ValueError("{} needs {} numbers then a colour".format(shape, k))
+    a = nums(k)
+    col = rest[k]
+    width = int(float(rest[k + 1])) if len(rest) > k + 1 else (3 if shape in ("line", "curve") else 0)
+    return {"shape": shape, "args": a, "colour": col, "alpha": 255, "width": width}
+
+
+def cmd_stroke(args):
+    st = _load()
+    if not st or not st.get("open"):
+        return ("No canvas is open. Start one first:\n"
+                "  EXECUTE_TOOL: brush.py | open 512 512 <title>")
+    if len(st["strokes"]) >= MAX_STROKES:
+        return ("The canvas is full ({} strokes). Save it or abandon it.\n\n{}".format(
+            MAX_STROKES, _menu(st)))
+    if not args:
+        return "A stroke needs a shape.\n\n" + _menu(st)
+    try:
+        s = _parse_stroke(args)
+    except Exception as e:
+        return "That stroke did not parse: {}\n\n{}".format(e, _menu(st))
+    st["strokes"].append(s)
+    _save_state(st)
+    return _report(st, "Stroke {} laid down: {} {}.".format(
+        len(st["strokes"]), s["shape"], s.get("colour", "")))
+
+
+def cmd_look(_args):
+    st = _load()
+    if not st or not st.get("open"):
+        return "No canvas is open. `open` one to start painting."
+    return _report(st, "Looking at the canvas as it stands.")
+
+
+def cmd_status(_args):
+    st = _load()
+    if not st or not st.get("open"):
+        return "No canvas is open. `EXECUTE_TOOL: brush.py | open` to start one."
+    return _report(st, "Canvas {!r} is open.".format(st.get("title")), look=False)
+
+
+def cmd_undo(_args):
+    st = _load()
+    if not st or not st.get("open"):
+        return "No canvas is open."
+    if not st["strokes"]:
+        return "Nothing to undo yet.\n\n" + _menu(st)
+    gone = st["strokes"].pop()
+    _save_state(st)
+    return _report(st, "Took back the last stroke ({}).".format(gone["shape"]))
+
+
+def cmd_save(_args):
+    st = _load()
+    if not st or not st.get("open"):
+        return "No canvas is open, so there is nothing to save."
+    if not st["strokes"]:
+        return "The canvas is still blank. Put a stroke down, or `abandon`."
+    os.makedirs(_SAVED, exist_ok=True)
+    safe = "".join(c for c in str(st.get("title") or "untitled")
+                   if c.isalnum() or c in " -_").strip().replace(" ", "_") or "untitled"
+    # A title long enough to push the path past what Windows will open would
+    # lose the picture at the last step, after all the work of painting it.
+    safe = safe[:60].rstrip("_-") or "untitled"
+    out = os.path.join(_SAVED, "{}_{}.png".format(time.strftime("%Y%m%d_%H%M%S"), safe))
+    try:
+        _render(st, out)
+    except Exception as e:
+        return "Could not save: {}: {}\n\n{}".format(type(e).__name__, e, _menu(st))
+    seen = _look(st)
+    st["open"] = False
+    st["saved_to"] = out
+    st["closed_ts"] = time.time()
+    _save_state(st)
+    return ("Saved: {}\n{} stroke(s), {}x{}.\nWhat the finished picture looks "
+            "like:\n  {}\n\nThe canvas is closed. `open` starts a new one."
+            .format(out, len(st["strokes"]), st["width"], st["height"], seen))
+
+
+def cmd_abandon(_args):
+    st = _load()
+    if not st or not st.get("open"):
+        return "No canvas is open."
+    n = len(st["strokes"])
+    st["open"] = False
+    st["closed_ts"] = time.time()
+    st["abandoned"] = True
+    _save_state(st)
+    return "Canvas abandoned unsaved ({} stroke(s) discarded). Nothing was written.".format(n)
+
+
+def cmd_ask(_args):
+    """Press the same button she sees on the dashboard.
+
+    The decision is not made here: this asks the running app to put the
+    question, so pressing it from a tool and pressing it from the dashboard
+    are the same act with the same answer.
+    """
+    import urllib.request
+    url = os.environ.get("ASTRA_APP_URL", "http://127.0.0.1:5000") + "/api/brush/ask"
+    try:
+        req = urllib.request.Request(url, data=b"{}",
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=300) as r:
+            out = json.loads(r.read().decode("utf-8"))
+    except Exception as e:  # noqa: BLE001
+        return ("Could not reach the easel button ({}: {}). I can still open a "
+                "canvas directly: EXECUTE_TOOL: brush.py | open".format(
+                    type(e).__name__, e))
+    if out.get("busy"):
+        return ("I am already mid-thought, so the question could not be put to "
+                "me from here. If I want to paint I can just open a canvas: "
+                "EXECUTE_TOOL: brush.py | open [width] [height] [title]")
+    if out.get("wants") is None:
+        return ("I was asked whether I wanted to paint. My answer was not a "
+                "clear yes or no, so nothing was opened. I can answer plainly, "
+                "or just open a canvas: EXECUTE_TOOL: brush.py | open")
+    if not out.get("wants"):
+        return "I was asked whether I wanted to paint and I said no."
+    st = _load()
+    if st and st.get("open"):
+        return _report(st, "I said yes. Canvas open for {!r}.".format(
+            out.get("subject", "")))
+    return "I said yes, but the canvas did not open."
+
+
+COMMANDS = {"open": cmd_open, "stroke": cmd_stroke, "look": cmd_look,
+            "ask": cmd_ask,
+            "status": cmd_status, "undo": cmd_undo, "save": cmd_save,
+            "abandon": cmd_abandon}
+
+
+def main(argv):
+    if not argv:
+        return cmd_status([])
+    cmd = argv[0].lower().strip()
+    fn = COMMANDS.get(cmd)
+    if fn is None:
+        return ("I do not know the brush command {!r}. I can use: {}.".format(
+            cmd, ", ".join(sorted(COMMANDS))))
+    try:
+        return fn(argv[1:])
+    except Exception as e:  # noqa: BLE001 - a tool must not crash the cycle
+        return "The brush failed on {!r}: {}: {}".format(cmd, type(e).__name__, e)
+
+
+if __name__ == "__main__":
+    out = main(sys.argv[1:])
+    try:
+        sys.stdout.buffer.write((out + "\n").encode("utf-8", "replace"))
+    except Exception:
+        print(out)

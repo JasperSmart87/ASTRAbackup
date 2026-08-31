@@ -209,8 +209,12 @@ class Persona:
                     data["score"] = max(
                         5.0, min(95.0, float(data["score"]) + jitter)
                     )
-                except Exception:
-                    pass
+                except Exception as _jit_e:  # noqa: BLE001
+                    log.debug(
+                        f"[PERSONA] Could not de-tie trait '{name}' "
+                        f"(non-numeric score?); it keeps its shared score "
+                        f"and may fade with the cluster: {_jit_e}"
+                    )
 
     def _apply_trait_shift(self, traits: Dict[str, Dict[str, Any]],
                            exhibited: Optional[str], new_trait: Optional[str],
@@ -240,8 +244,11 @@ class Persona:
                     if self._frontier is not None:
                         try:
                             self._frontier.observe_shift(name, -rate, is_decay=True)
-                        except Exception:
-                            pass
+                        except Exception as _fr_e:  # noqa: BLE001
+                            log.debug(
+                                f"[PERSONA] Frontier missed the decay of '{name}'; "
+                                f"the trait score itself is already updated: {_fr_e}"
+                            )
                     if data["score"] <= 0:
                         log.info(f"Trait '{name}' faded into the subconscious.")
                         del traits[name]
@@ -258,15 +265,21 @@ class Persona:
                              "Medium": self.cfg.boost_medium}.get(intensity, self.cfg.boost_low)
                 boost = self._gate.apply_to_boost(raw_boost, gate) if self._gate else raw_boost
                 traits[key]["score"] = min(100, traits[key]["score"] + boost)
-            if gated:
-                log.debug(f"[PERSONA] Trait '{key}' boost {raw_boost:.1f}→{boost:.1f} "
-                          f"(gate={gate:.3f})")
-            # Notify frontier of positive shift on this trait (if it's a frontier member)
-            if self._frontier is not None:
-                try:
-                    self._frontier.observe_shift(key, boost)
-                except Exception:
-                    pass
+                # Both of these were OUTSIDE this else: and referenced raw_boost
+                # and boost, which are only assigned here. On the already-faded
+                # branch above that is an UnboundLocalError -- swallowed by the
+                # frontier try/except, and a hard crash in the `if gated:` log.
+                # Neither means anything without a boost, so both belong here.
+                if gated:
+                    log.debug(f"[PERSONA] Trait '{key}' boost {raw_boost:.1f}→{boost:.1f} "
+                              f"(gate={gate:.3f})")
+                # Notify frontier of positive shift (if it's a frontier member)
+                if self._frontier is not None:
+                    try:
+                        self._frontier.observe_shift(key, boost)
+                    except Exception as _fe:  # noqa: BLE001
+                        log.debug(f"[PERSONA] frontier observe_shift('{key}') "
+                                  f"skipped: {type(_fe).__name__}: {_fe}")
 
         # 3. Novelty injection — also gated: low trust suppresses new traits emerging.
         # "None"/"null" are LLM non-answers, not traits (live 2026-07-09 14:30:

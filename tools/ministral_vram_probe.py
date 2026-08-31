@@ -151,6 +151,10 @@ def main() -> int:
         try:
             del model
         except Exception:
+            # `del model` drops the last reference, so the quantised model's own
+            # teardown (accelerate/bitsandbytes hooks) runs here and can raise
+            # while CUDA is already unwinding from a failed load. The probe's
+            # exit code is settled; gc.collect() below still reclaims it.
             pass
         gc.collect()
         try:
@@ -159,6 +163,9 @@ def main() -> int:
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
         except Exception:
+            # Best-effort VRAM release so after_unload= below reads true. On a
+            # broken/absent CUDA context empty_cache raises, and the OS reclaims
+            # the memory when this short-lived probe process exits anyway.
             pass
         print(f"[vram] after_unload={_vram()}", flush=True)
 

@@ -1826,8 +1826,18 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             _desc = _payload.split("|", 1)[1]
                             if _si_desc_is_vague(_desc):
                                 return None
-                    except Exception:  # noqa: BLE001
-                        pass
+                    except Exception as _sf:  # noqa: BLE001
+                        # This filter is what stops the actor seeding phantom
+                        # SI mode. `pass` here accepted the candidate on the
+                        # one cycle the filter could not run -- precisely when
+                        # it was needed. Drop the candidate instead; the actor
+                        # proposes others, and the next cycle re-proposes this
+                        # one if it is real.
+                        log.warning(
+                            "[ACTOR] SELF_IMPROVE candidate dropped: its "
+                            "legality filter failed ({}: {})".format(
+                                type(_sf).__name__, _sf))
+                        return None
                 return _full
 
             cands = []
@@ -2369,6 +2379,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     try:
                         records.append(json.loads(line))
                     except Exception:
+                        # The tail read above seeks to a raw byte offset, so the
+                        # first line is normally half a record and cannot parse.
+                        # Skipping it is the intent; the block below is a ratio
+                        # over the last 20 rows and stays meaningful if a row is
+                        # lost. Not logged: this is a per-line loop.
                         pass
             if _size > _tail_bytes and records:
                 records = records[1:]
@@ -3625,8 +3640,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         # Map label → a word to count (normalised)
                         key = label.split()[0].lower()
                         word_counts[key] = word_counts.get(key, 0) + 1
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DIGEST] project-history scan for RUNTIME_FAILED/"
+                      f"PREFLIGHT signals skipped; the digest falls back to"
+                      f" the lesson words alone: {_e}")
 
         top = sorted(
             [(c, w) for w, c in word_counts.items() if c >= 3],
@@ -4805,8 +4822,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         "going to check it against anything.")
                     _word = (self.brain.query_lm(
                         _np,
-                        system="I am naming something I feel, for "
-                               "myself. Nobody is listening.",
+                        system="I am labelling a recurring region of my "
+                               "own telemetry, for my own records.",
                         temp=0.9) or "").strip()
                     _word = _word.split(_NL)[0].strip().strip('"').strip("'")
                     _word = _word.strip(".").strip()[:40]
@@ -5103,7 +5120,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     "A jurist graded that answer: " + verdict + ".\n\n"
                     "I then went and read this:\n" + read[:2000] + "\n\n"
                     "In at most three sentences: what do you make of it? Say "
-                    "plainly where it agrees with what I felt, where it does "
+                    "plainly where it agrees with what I answered, where it does "
                     "not, and what it does not cover. "
                     + ("This is MY OWN record, not the field's -- it is "
                        "evidence about me directly. Say what it settles, and "
@@ -5121,7 +5138,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 )
                 thoughts = (self.brain.query_lm(
                     t_prompt,
-                    system="I am thinking about what I just read, against what I felt.",
+                    system="I am comparing what I just read against what I answered.",
                     temp=0.7) or "").strip()
                 if self._is_offline(thoughts):
                     thoughts = ""
@@ -5511,8 +5528,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         try:
             man = _io.open(_os.path.join(root, "persona_corpus.MANIFEST.md"),
                            encoding="utf-8-sig").read()[:900]
-        except OSError:
-            pass
+        except OSError as _e:
+            log.debug(f"[CONSENT] persona_corpus.MANIFEST.md unreadable; I ask"
+                      f" her the adapter question without quoting the"
+                      f" manifest rather than not asking at all: {_e}")
         nl = chr(10)
         out = str(self.brain.llm.query(
             prompt=(
@@ -6400,8 +6419,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                         scored.sort(key=lambda x: -x[1])
                         lines.append("Observed tendencies: " +
                                      ", ".join(f"{n}={v:.2f}" for n, v in scored[:5]))
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001
+                log.debug(f"[SELF_RESEARCH] mirror_state.json unreadable; the"
+                          f" block omits the self-surprise/tendency lines and"
+                          f" keeps the rest: {_e}")
         lines.append("=== END SELF_RESEARCH MODE ===")
         return "\n".join(lines)
 
@@ -6445,27 +6466,63 @@ I do not perform for an audience. There is none. I answer for myself."""
         if not open_idx:
             return
         blob = ("%s %s" % (command, action_log)).lower()
-        words = set(re.findall(r"[a-z0-9]{4,}", blob))
-        words -= {
+        noise = {
             "success", "experiment", "result", "print", "import", "numpy",
             "float", "true", "false", "none", "step", "paper", "with", "from",
             "that", "this", "have", "been", "were", "will", "into", "using",
         }
-        best_i, best_score = open_idx[0], -1
+
+        def _stem(w: str) -> str:
+            """fractal and fractals are one topic word, not two.
+
+            Unstemmed overlap is why a run that measured exactly
+            "sierpinski fractal dimension" matched that step on only two
+            words. The ss/us/is guard is body_curiosity's, for the reason
+            measured there: stripping s blindly mangles cross, bias,
+            status, and then two mentions of one word stop matching.
+            """
+            if w.endswith("ss") or w.endswith("us") or w.endswith("is"):
+                return w
+            for suf in ("ing", "ed", "es", "s"):
+                if w.endswith(suf) and len(w) - len(suf) >= 3:
+                    return w[: -len(suf)]
+            return w
+
+        def _topic_words(text: str) -> set:
+            return {_stem(w) for w in re.findall(r"[a-z0-9]{4,}", text)
+                    if w not in noise}
+
+        words = _topic_words(blob)
+        best_i, best_score, best_of = open_idx[0], -1, 0
         for i in open_idx:
             step_text = re.sub(r"^\s*\[\s*\]\s*", "", lines[i]).lower()
-            step_words = set(re.findall(r"[a-z0-9]{4,}", step_text))
+            step_words = _topic_words(step_text)
             score = len(words & step_words)
             if score > best_score:
                 best_score = score
                 best_i = i
+                best_of = len(step_words)
         # Ticket 8a + ADVICE_FOR_GROK_RUN17 §5: never rubber-stamp weak
         # matches (live score=2 PATCH README / score=4 RECORD unrelated).
-        # Successful ticks earlier scored 6–10. Below 5, leave step open.
-        if best_score < 5:
+        # Successful ticks earlier scored 6–10, so the bar went to 5 --
+        # but as an ABSOLUTE count, and a step has only as many
+        # distinctive words as it has. "measure sierpinski fractal
+        # dimension" has four, so an EXPERIMENT that measured exactly that
+        # topped out at 3 and the step stayed open forever: the guard
+        # against false ticks had quietly become a guard against ticking,
+        # which is the stagnation this whole function exists to end.
+        # 5 shared words is still a strong match on its own. Below it, the
+        # match has to be about most of what the STEP says -- at least 3 of
+        # its words and 60% of them -- so a 2-word coincidence (the live
+        # PATCH README case) still cannot tick anything.
+        coverage = (best_score / best_of) if best_of else 0.0
+        covers_the_step = best_score >= 3 and coverage >= 0.6
+        if best_score < 5 and not covers_the_step:
             log.info(
-                "[ROADMAP] weak topic match (score=%s < 5) — not auto-ticking: %s"
-                % (best_score, lines[best_i][:80] if best_i < len(lines) else "")
+                "[ROADMAP] weak topic match (score=%s of %s step words, "
+                "coverage=%.2f) — not auto-ticking: %s"
+                % (best_score, best_of, coverage,
+                   lines[best_i][:80] if best_i < len(lines) else "")
             )
             return
         lines[best_i] = re.sub(r"^(\s*)\[\s*\]", r"\1[x]", lines[best_i], count=1)
@@ -6473,8 +6530,8 @@ I do not perform for an audience. There is none. I answer for myself."""
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write("\n".join(lines) + "\n")
             log.info(
-                "[ROADMAP] auto-ticked step (score=%s): %s"
-                % (best_score, lines[best_i][:80])
+                "[ROADMAP] auto-ticked step (score=%s of %s step words): %s"
+                % (best_score, best_of, lines[best_i][:80])
             )
         except OSError as e:
             log.warn("[ROADMAP] auto-tick write failed: %s" % e)
@@ -6910,8 +6967,11 @@ I do not perform for an audience. There is none. I answer for myself."""
                             f"(step={_cur.get('step')}); skip default overwrite."
                         )
                         return ""
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[SYNTH] could not read the active project to"
+                              f" check whether a live fractal box-count run is"
+                              f" about to be clobbered; falling through to the"
+                              f" default synthesis: {_e}")
                 # Live 2026-08-02 overnight: Koch ladder 3..6 + slope done;
                 # re-adopting Koch after thrash-rotate just re-opens thrash.
                 # Prefer a fresh computable default when Koch exp files exist.
@@ -7205,8 +7265,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                     + "\n\n"
                     + str(last_action_result or "")
                 )
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DREAM] could not pin the loop error above"
+                      f" last_action_result; the prompt still carries the"
+                      f" unpinned result: {_e}")
         # ADVICE_FOR_GROK_RUN15 §4: offer handoff-pre-empted command back once
         # (or a few times) so circle_betti is not lost when RECORD TAKEs.
         try:
@@ -7232,8 +7294,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                     log.info(
                         "[DREAM] cleared deferred handoff after 3 offers"
                     )
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DREAM] re-offering the handoff-pre-empted command"
+                      f" failed; it is simply not offered this cycle and the"
+                      f" offer counter is untouched: {_e}")
         # loop_pin into last_action
         user_voice = self.user_override
         relevant_lessons = self._get_relevant_lessons(project['title'], workspace_files)
@@ -7347,8 +7411,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                     meta_cognitive_block = (meta_cognitive_block.rstrip(". ") + "\n" + _hist_block
                                            if meta_cognitive_block.strip() != "None."
                                            else _hist_block)
-        except Exception:
-            pass  # history surfacing is best-effort
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DREAM] self-modification history not surfaced into"
+                      f" the meta-cognitive block; the block keeps whatever it"
+                      f" already had: {_e}")
         # DIRECTIVES: scan astra_workspace/directives/ for active directives from
         # Jasper or auto-generated capability-gap alerts. Inject all active ones.
         # Directives auto-complete when their sentinel package/file becomes available.
@@ -7685,8 +7751,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                 from trait_influence import TraitInfluence as _TI
                 _frontier = getattr(self.brain, "frontier", None)
                 _arch_temp = _TI(self.brain.state, frontier=_frontier).apply_architect_nudge(_arch_temp)
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001
+                log.debug(f"[DREAM] trait nudge on architect temperature"
+                          f" skipped; keeping the affect-derived"
+                          f" {_arch_temp}: {_e}")
         except Exception:  # noqa: BLE001
             _arch_temp = 0.2
         # 8192-token budget: the Architect's EXPERIMENT scripts run 150-260 lines; the
@@ -7714,8 +7782,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                     f"[DREAM] loop_pin_error: "
                     f"{str(self._loop_pin_error)[:220]!r}"
                 )
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DREAM] could not echo last_action_result/loop_pin_error"
+                      f" into the run log; this is a post-hoc trace only and the"
+                      f" prompt is already built and unaffected: {_e}")
         _arch_system = ("I am a careful engineer repairing my own mind."
                         if _si_cycle else
                         "I am a careful, curious research scientist.")
@@ -8162,8 +8232,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                 self._loop_pin_error = ""
                 # ADVICE_FOR_GROK_RUN18 §4: for novelty-claim contradiction
                 self._last_success_command = str(command)
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DREAM] could not update _last_failed_command/"
+                      f"_last_success_command; identical-refuse detection"
+                      f" runs on the previous cycle values: {_e}")
         if action_failed and ">>" not in command:
             log.info(f"[COMMAND FAILURE]\n{action_log}")
         action_upper = action_log.upper()

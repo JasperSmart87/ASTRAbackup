@@ -489,7 +489,21 @@ class OmegaBridge:
         if not obligation:
             return None
         mode = obligation.get("mode")
-        if mode not in {"repair", "record_experiment", "cite_research", "verify_claim", "gather_evidence"}:
+        # An unlisted mode used to return None, which switched the ENTIRE
+        # continuity layer off rather than just skipping this mode. That is
+        # fail-open in the worst place: "self_improve" is not in the set, and
+        # it is the mode chosen whenever the SI queue is absent, so on a fresh
+        # or restored tree enforcement was simply not running.
+        #
+        # self_improve now has its own entry in `allowed` below. Any OTHER
+        # unknown mode still cannot be enforced -- there is no verb set for it
+        # -- but that is a reason to say so, not to stop enforcing.
+        _ENFORCED_MODES = {"repair", "record_experiment", "cite_research",
+                           "verify_claim", "gather_evidence", "self_improve"}
+        if mode not in _ENFORCED_MODES:
+            log.warning(f"[OMEGA_BRIDGE] obligation mode {mode!r} has no verb "
+                        f"policy; continuity enforcement is not applied this "
+                        f"cycle. Add it to _ENFORCED_MODES and to `allowed`.")
             return None
 
         verb_match = self._COMMAND_VERB_RE.match(str(command or ""))
@@ -518,6 +532,12 @@ class OmegaBridge:
             "cite_research": {"CITE"} | setup_verbs,
             "verify_claim": {"VERIFY"} | setup_verbs,
             "gather_evidence": {"RESEARCH", "SEARCH", "HYPOTHESIZE", "EXPERIMENT"} | setup_verbs,
+            # self_improve was absent, so it fell to the .get default of an
+            # empty set -- which is why it could not simply be added to the
+            # whitelist above without blocking every verb. These are the verbs
+            # an SI obligation is actually discharged with.
+            "self_improve": {"SELF_IMPROVE", "PATCH", "READ", "GREP",
+                             "GENERATE_SI_CANDIDATES"} | setup_verbs,
         }.get(mode, set())
         # HYPOTHESIZE allowed in record_experiment/cite_research only when no
         # claim_id yet (must create a claim to bind). Item-2 (2026-07-27): once
@@ -943,6 +963,11 @@ class OmegaBridge:
                 _command_ran = bool(action_log) and (
                     (_idle_baseline is None) or (action_log != _idle_baseline))
             _fresh_outcome = _command_ran and bool(action_log)
+            # Weaker than _fresh_outcome: "this cycle did something", whether or
+            # not the architect was the one who did it. Used only to decide
+            # whether the cycle left EVIDENCE worth keeping -- never to grade.
+            _not_idle = bool(action_log) and (
+                (_idle_baseline is None) or (action_log != _idle_baseline))
 
             if handle is not None and _auto_outcome and _grade_autonomous_on():
                 # My own question-tied computation ran. That IS an outcome
@@ -994,9 +1019,22 @@ class OmegaBridge:
             if _fresh_outcome:
                 self._inject_read_snapshot(state, action_log)
                 self._inject_repair_snapshot(state, action_log)
+                self._harvest_corpus_arc(handle, action_log, state)   # P5.0
                 # Structured per-cycle introspection record for pattern_aggregator.
                 self._write_introspection_log(handle, action_log, report, state)
-                self._harvest_corpus_arc(handle, action_log, state)   # P5.0
+            elif _not_idle:
+                # A cycle that DID something but produced no graded outcome --
+                # a curiosity experiment that raised, a tool that refused. It is
+                # not idle, and it is exactly the failure pattern_aggregator
+                # exists to mine, but its calibration fields would be
+                # meaningless: there is no forecast to score. Measured: 205
+                # dream cycles overnight and the file was never created at all,
+                # while 55 of 99 curiosity experiments errored.
+                #
+                # So write the evidence and NOTHING that pretends to be a
+                # measurement: graded=False and the calibration fields null.
+                self._write_introspection_log(None, action_log, None, state,
+                                              graded=False)
             # C1 (rewritten 2026-07-14 -- "treat the cause"): the project TITLE is no
             # longer reinforced as a value every cycle. For months this line fed the raw
             # title into the value engine, so a project that ran N cycles minted a
@@ -1808,10 +1846,19 @@ class OmegaBridge:
             bored = False
             _thrashing = False
             obligation_exhausted = False
-            # Live 2026-08-02: never complete a newborn on global paper state
-            # or a pre-ticked poison roadmap left from a FINAL COMMAND title.
+            # Live 2026-08-02: never complete a newborn on GLOBAL PAPER STATE.
+            # _inquiry_exhausted reads paper-wide claims/evidence, which cannot
+            # honestly judge a project this young, so it stays suppressed.
             inquiry_done = False
-            roadmap_done = False
+            # roadmap_done is NOT suppressed. The header above is explicit --
+            # "POSITIVE completions (roadmap done, inquiry resolved) stay valid
+            # at any age" -- and clearing it here reversed that: a newborn whose
+            # roadmap is genuinely, fully ticked could never conclude, so it sat
+            # active with nothing left to do until a give-up trigger aged in.
+            # The other half of the 2026-08-02 concern, a pre-ticked POISON
+            # roadmap inherited from a "FINAL COMMAND"/"DRAFT QUESTION:
+            # EXPERIMENT"/"LINE OF INQUIRY RESOLVED" title, is already handled
+            # ~20 lines above, where both flags are cleared regardless of age.
         # Never rotate as "resolved" on the same cycle as already_measured /
         # known_result — force_next novel EXPERIMENT must get a turn.
         try:
@@ -2447,8 +2494,15 @@ class OmegaBridge:
             # one-shot: never re-harvest a stale command next cycle
             self._last_arc_command = ""
 
-    def _write_introspection_log(self, handle, action_log: str, report, state) -> None:
+    def _write_introspection_log(self, handle, action_log: str, report, state,
+                                 graded: bool = True) -> None:
         """Append one JSONL record per dream cycle to introspection_log.jsonl.
+
+        graded=False writes an EVIDENCE-ONLY row: the outcome text, with every
+        calibration field null. Used for a cycle that did something but produced
+        no forecast to score, so pattern_aggregator can mine the failure while
+        the critic and mirror statistics stay clean of rows that were never
+        actually measured.
 
         Fields:
           ts               — Unix timestamp
@@ -2555,9 +2609,30 @@ class OmegaBridge:
             except Exception as _crit_il:  # noqa: BLE001
                 log.warning(f"[CRITIC] introspection fields skipped: {_crit_il}")
 
+            # pattern_aggregator._journal_blobs() mines each record for the
+            # keys "stderr" / "traceback" / "error" / "detail" / "text". The
+            # record used to carry none of them, so a record it DID read
+            # yielded no blobs and propose() could not build an SI task. The
+            # cycle's own result is the evidence: carry it under "error" when
+            # it failed, and keep the full text under "text" either way so the
+            # traceback splitter has something to work with.
+            _al = str(action_log or "")
+            _looks_failed = any(
+                _m in _al for _m in (
+                    "Traceback (most recent call last)", "ERROR:", "BLOCKED:",
+                    "Error:", "error:", "FAILED", "Exception"))
+            if not graded:
+                # evidence only: nothing here may look like a measurement
+                predicted_verb = actual_verb = ""
+                surprise = valence = confidence = mismatch = None
+                baseline = mirror_score = None
+                critic_expected = critic_advantage = critic_snapshot = None
             record = {
                 "ts":               _time.time(),
                 "cycle":            self._cycle_count,
+                "graded":           bool(graded),
+                "text":             _al[:4000],
+                "error":            _al[:4000] if _looks_failed else "",
                 "predicted_verb":   predicted_verb,
                 "actual_verb":      actual_verb,
                 "self_surprise":    surprise,

@@ -105,6 +105,9 @@ class AstraEars:
             print("[EARS]: input device "
                   f"{info.get('name')!r} (index {info.get('index')})")
         except Exception:
+            # Only the diagnostic naming which mic PortAudio chose; a host with no
+            # default input device cannot answer that. The audio.open() below is
+            # the call that must really succeed, and it is left free to raise.
             pass
         self._stream = self.audio.open(
             format=self.format, channels=self.channels,
@@ -121,6 +124,10 @@ class AstraEars:
             stream.stop_stream()
             stream.close()
         except Exception:
+            # self._stream was already cleared above, so this handle is
+            # unreachable either way. A stream PortAudio has already invalidated
+            # (headset unplugged) errors on stop/close, and the next listen()
+            # just opens a fresh one.
             pass
 
     def listen(self, should_stop=None):
@@ -254,6 +261,9 @@ class AstraEars:
             try:
                 self._write_wav(frames, "temp_ears.wav")
             except Exception:
+                # temp_ears.wav is the copy app.py hands to resolve_speaker(); the
+                # draft transcript is already accepted and returned on the next line,
+                # so a failed write costs a 'who spoke' guess, never the words.
                 pass
             return text
         text, info = self._decode(frames, final=True)
@@ -266,6 +276,9 @@ class AstraEars:
         try:
             self._write_wav(frames, "temp_ears.wav")
         except Exception:
+            # Dumping the finished utterance for speaker recognition. If the write
+            # fails, resolve_speaker() finds no wav and attribution falls back to
+            # 'assumed' -- the transcript below is returned unchanged.
             pass
         if text:
             return text
@@ -353,6 +366,10 @@ class AstraEars:
                     segments, info = _run(False)
                     text = " ".join([segment.text for segment in segments]).strip()
                 except Exception:
+                    # This is already the retry with VAD off, run because the first pass
+                    # came back wordless. If Whisper errors on the second run too, keep
+                    # the empty text from the first: the caller then treats the clip as
+                    # silence instead of the listen loop dying on a bad buffer.
                     pass
             return text, info
         finally:

@@ -188,7 +188,10 @@ class SourcePins(unittest.TestCase):
         i = self.src.index('_ob_mode in {"repair", "record_experiment", "cite_research",')
         body = self.src[i:i + 900]
         self.assertIn("_project_is_directed", body)
-        self.assertIn("does not take her time", body)
+        # First-person rewrite of her own log line ("her time" -> "my
+        # time").  The invariant is that the gate SAYS it is declining
+        # to spend her time on an unasked project, not the pronoun.
+        self.assertRegex(body, r"does not take (?:my|her) time")
 
     def test_self_improve_obligation_is_not_gated(self):
         # AASI is the Goal; SI arcs keep their claim regardless of origin.
@@ -215,8 +218,14 @@ class SourcePins(unittest.TestCase):
         self.assertIn("retiring it", body)
 
     def test_curiosity_compute_is_tied_to_her_question(self):
-        i = self.src.index("curiosity_compute")
-        body = self.src[i:i + 3000]
+        # Scope the slice to the method the block lives in rather than to
+        # a magic character count.  The block outgrew the old 3000-char
+        # window (comments), which pushed the execution site out of view
+        # while the wiring this pins never moved.
+        m = self.src.index("def _pursue_curiosity")
+        end = self.src.find("\n    def ", m)
+        i = self.src.index("curiosity_compute", m)
+        body = self.src[i:end if end != -1 else len(self.src)]
         # runs through the ordinary chain (arbiter-visible), named after qid
         self.assertIn("_execute_command_chain", body)
         self.assertIn("curio_", body)

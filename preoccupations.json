@@ -52656,7 +52656,7 @@
     "subject": "Does reaching something resolve ambiguity more often than just sitting still?",
     "first_seen": 1786610477.488,
     "last_touched": 1787492475.972,
-    "last_moved": 1788170994.976,
+    "last_moved": 1788189133.685,
     "touches": 28,
     "tags": [
       "ambiguity",
@@ -52676,42 +52676,42 @@
       {
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
-        "ts": 1788170575.108
+        "ts": 1788188950.041
       },
       {
         "kind": "acted",
         "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788170576.542
+        "ts": 1788188951.786
       },
       {
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
-        "ts": 1788170578.007
+        "ts": 1788188953.491
       },
       {
         "kind": "acted",
         "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788170988.951
+        "ts": 1788189126.913
       },
       {
         "kind": "acted",
         "detail": "the urge stayed, but what it feels like changed: braced -> restless",
-        "ts": 1788170990.295
+        "ts": 1788189128.549
       },
       {
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
-        "ts": 1788170991.895
+        "ts": 1788189130.274
       },
       {
         "kind": "acted",
         "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788170993.514
+        "ts": 1788189131.936
       },
       {
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
-        "ts": 1788170994.976
+        "ts": 1788189133.685
       }
     ],
     "state": "resolving",

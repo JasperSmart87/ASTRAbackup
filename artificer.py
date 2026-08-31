@@ -80,8 +80,10 @@ def _atomic_write_text(path: str, text: str) -> None:
         if os.path.exists(tmp):
             try:
                 os.remove(tmp)
-            except OSError:
-                pass
+            except OSError as _rme:
+                log.debug(f"[WRITE] temp file {tmp} could not be cleaned up "
+                          f"after a failed atomic write of {path}; the write "
+                          f"error itself is re-raised below: {_rme}")
         raise
 
 _CODE_WRAPPERS = ("```python", "```", '"""python', "'''python")
@@ -1399,8 +1401,10 @@ class Artificer:
                     "\n--- EXHIBIT B: ACCUMULATED PRIOR RESEARCH ---\n"
                     f"{prior[:800]}\n"
                 )
-        except Exception:
-            pass
+        except Exception as _pne:  # noqa: BLE001
+            log.debug(f"[EVIDENCE] prior research notes could not be recalled "
+                      f"for this claim; the pack goes out without EXHIBIT B "
+                      f"rather than not at all: {_pne}")
 
         return (
             "=== OFFICIAL EVIDENCE PACK ===\n"
@@ -1454,6 +1458,35 @@ class Artificer:
             safe = "/".join(parts)
 
         full_path = os.path.join(self.workspace, *parts) if parts else self.workspace
+
+        # Containment is checked on the RESOLVED path, not the textual one.
+        # Everything above is textual -- reject absolute, reject a ".."
+        # component, strip odd characters -- and a directory junction or
+        # symlink INSIDE the workspace defeats all of it: `foo/x.py` is a
+        # perfectly innocent-looking relative path even when `foo` is a
+        # junction to C:\. Windows lets an unprivileged process create one
+        # (mklink /J), and she writes and executes code in here, so the
+        # sandbox has to hold against a link she could make herself.
+        # realpath resolves the link; normcase makes the compare correct on
+        # a case-insensitive filesystem.
+        try:
+            _ws_real = os.path.normcase(os.path.realpath(self.workspace))
+            _fp_real = os.path.normcase(os.path.realpath(full_path))
+            if _fp_real != _ws_real and not _fp_real.startswith(_ws_real + os.sep):
+                log.warning(
+                    f"PATH ESCAPE BLOCKED | requested={filename} | "
+                    f"resolved={_fp_real} | outside={_ws_real}"
+                )
+                raise ValueError("Path escapes the workspace.")
+        except ValueError:
+            raise
+        except OSError as _e:
+            # realpath can fail on a broken link or a path too long. Fail
+            # CLOSED: an unresolvable path is exactly the case we cannot
+            # vouch for, so refuse it rather than let it through unchecked.
+            log.warning(f"PATH RESOLVE FAILED | requested={filename} | {_e}")
+            raise ValueError("Path could not be resolved safely.")
+
         log.info(
             f"PATH RESOLVE | requested={filename} | "
             f"safe={safe} | full={full_path}"
@@ -1653,8 +1686,10 @@ class Artificer:
                     run_out = str((data or {}).get("run_output") or "").upper()
                     if "FAILED" in run_out or "TRACEBACK" in run_out or "ERROR:" in run_out:
                         return True
-        except Exception:
-            pass
+        except Exception as _afe:  # noqa: BLE001
+            log.debug(f"[WRITE] paper artifact for {filename} unreadable; "
+                      f"treating its last run as NOT failed, which keeps the "
+                      f"shrink guard on -- the conservative side: {_afe}")
         return False
 
     def delete_document(self, filename: str) -> str:
@@ -2000,8 +2035,11 @@ class Artificer:
             with open(file_path, "r", encoding="utf-8", errors="replace") as _f:
                 _prev = _f.read()
             _atomic_write_text(file_path + ".prev", _prev)
-        except OSError:
-            pass  # new file: nothing to preserve
+        except OSError as _pve:
+            log.debug(f"[ARTIFICER] tool-gate: no previous copy of "
+                      f"{os.path.basename(file_path)} to snapshot (new "
+                      f"instrument, or the .prev write failed), so a failed "
+                      f"selftest will delete it instead of restoring: {_pve}")
         _atomic_write_text(file_path, new_content)
         if '__main__' not in new_content:
             return None                     # no selftest to run -- accept
@@ -2010,13 +2048,41 @@ class Artificer:
                 [sys.executable, file_path], capture_output=True, text=True,
                 encoding="utf-8", errors="replace", timeout=60,
                 cwd=os.path.dirname(os.path.dirname(file_path)))
-        except subprocess.TimeoutExpired:
-            log.warning(f"[ARTIFICER] tool-gate selftest timeout for "
-                        f"{os.path.basename(file_path)} -- accepting write.")
-            return None
-        except Exception as _ge:  # noqa: BLE001
-            log.warning(f"[ARTIFICER] tool-gate selftest skipped: {_ge}")
-            return None
+        except (subprocess.TimeoutExpired, Exception) as _ge:  # noqa: BLE001
+            # The selftest is the gate. "Could not run the selftest" is not
+            # "the selftest passed": accepting the write here installed an
+            # unverified instrument that the next experiment would import.
+            # Restore the previous version if there is one, delete the
+            # unverified file if there is not, and say which happened --
+            # the old path claimed a restore either way.
+            _kind = ("timeout" if isinstance(_ge, subprocess.TimeoutExpired)
+                     else type(_ge).__name__)
+            _restored = False
+            if _prev is not None:
+                try:
+                    _atomic_write_text(file_path, _prev)
+                    _restored = True
+                except OSError as _re:
+                    log.warning(f"[ARTIFICER] could not restore {file_path}: {_re}")
+            else:
+                try:
+                    os.remove(file_path)
+                except OSError as _rm:
+                    log.warning(f"[ARTIFICER] unverified tool left on disk "
+                                f"{file_path}: {_rm}")
+            log.warning(f"[ARTIFICER] tool-gate selftest could not run "
+                        f"({_kind}) for {os.path.basename(file_path)} -- "
+                        f"write REJECTED.")
+            return (
+                f"BLOCKED: the selftest for {os.path.basename(file_path)} "
+                f"could not be run ({_kind}), so the tool is unverified. "
+                + ("The previous working version has been restored."
+                   if _restored else
+                   "There was no previous version, so the unverified file "
+                   "was removed.")
+                + " Simplify the selftest under `if __name__ == '__main__':` "
+                  "and FORGE again."
+            )
         if _r.returncode != 0:
             if _prev is not None:
                 _atomic_write_text(file_path, _prev)
@@ -2026,8 +2092,11 @@ class Artificer:
                 # be imported by a later experiment. (Run 63)
                 try:
                     os.remove(file_path)
-                except OSError:
-                    pass
+                except OSError as _dle:
+                    log.warning(f"[ARTIFICER] tool-gate could not delete "
+                                f"{os.path.basename(file_path)} after it failed "
+                                f"its own selftest -- the broken instrument is "
+                                f"still on disk and importable: {_dle}")
             _tail = (_r.stderr or _r.stdout or "").strip()[-500:]
             return (f"ERROR: my change to the INSTRUMENT "
                     f"{os.path.basename(file_path)} fails its own selftest -- "
@@ -2502,6 +2571,10 @@ class Artificer:
             ast.parse(clean)
             return clean
         except SyntaxError:
+            # Doesn't parse yet, so it may be a one-line write with literal
+            # backslash-n / backslash-t in it: fall through to the escape
+            # recovery below, which only swaps the body in if the decoded
+            # version parses. A genuine syntax error still surfaces there.
             pass
 
         # Body doesn't parse. ONLY try escape recovery if the source contains
@@ -2565,6 +2638,10 @@ class Artificer:
             ast.parse(code)
             return code, ""
         except SyntaxError:
+            # Doesn't parse as-is, so an indentation rescue is worth trying:
+            # carry on to the dedent strategies below. If neither candidate
+            # parses, the body is returned untouched and the real syntax
+            # error reaches the caller unchanged.
             pass
 
         import textwrap
@@ -2585,6 +2662,10 @@ class Artificer:
                         f"auto-dedented {stripped} leading space(s) from "
                         f"the whole body (it was uniformly over-indented)")
             except SyntaxError:
+                # Uniform dedent did not make it parse, so the body was not
+                # simply over-indented as a whole. Drop this candidate --
+                # dedented_all is never returned -- and try the tail-only
+                # strategy below.
                 pass
 
         # ── Strategy 2: first line at col 0, tail uniformly indented ─────
@@ -2610,6 +2691,10 @@ class Artificer:
                             f"the rest were uniformly indented — likely a "
                             f"bleed from my inner-monologue formatting)")
                 except SyntaxError:
+                    # Dedenting the tail did not make it parse either, so
+                    # indentation was not the real fault. Fall through to the
+                    # return below, which hands back the original body so the
+                    # caller reports the true error, not one this rescue made.
                     pass
 
         # No safe fix. Return original; let the real syntax error surface.

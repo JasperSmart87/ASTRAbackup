@@ -68,8 +68,9 @@ def _log_vram(tag: str) -> None:
             return
         free, total = torch.cuda.mem_get_info()
         log.info(f"[ARCHITECT_LOCAL] VRAM {tag}: free={free/1e9:.2f}G total={total/1e9:.2f}G")
-    except Exception:
-        pass
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[ARCHITECT_LOCAL] VRAM probe ({tag}) unavailable: {_e} - torch/CUDA "
+                  f"missing or busy; this line only narrates VRAM, it never changes it.")
 
 
 class LocalArchitect:
@@ -410,8 +411,10 @@ class LocalArchitect:
                         import gc as _gc
                         _gc.collect()
                         torch.cuda.empty_cache()
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001
+                log.debug(f"[ARCHITECT_LOCAL] pre-prefill VRAM reclaim skipped: {_e} - this "
+                          f"is a rescue for a near-full card, not a precondition; generate() "
+                          f"below still runs and a genuine OOM lands in its own handler.")
             # transformers 5.x: apply_chat_template returns a BatchEncoding (dict),
             # not a bare tensor -- enc.shape then raised a *bare* AttributeError
             # (empty message). Ask for the dict explicitly, move each tensor to the
@@ -486,12 +489,17 @@ class LocalArchitect:
                 if getattr(torch, "cuda", None) and torch.cuda.is_available():
                     try:
                         torch.cuda.synchronize()
-                    except Exception:
-                        pass
+                    except Exception as _se:  # noqa: BLE001
+                        log.debug(f"[ARCHITECT_LOCAL] synchronize after a failed generate "
+                                  f"skipped: {_se} - a context already poisoned by the OOM/"
+                                  f"CUBLAS fault above commonly refuses it, and the "
+                                  f"unload+retry_after branch below is the real recovery.")
                     torch.cuda.empty_cache()
                 _log_vram("after_generate_fail")
-            except Exception:
-                pass
+            except Exception as _ce:  # noqa: BLE001
+                log.debug(f"[ARCHITECT_LOCAL] post-failure VRAM cleanup skipped: {_ce} - "
+                          f"generate has already failed and we return None to fall back to "
+                          f"LM Studio; the cuda_poison branch below still drops the weights.")
             # After CUDA OOM / CUBLAS poison the resident weights are unsafe.
             # Drop them so the next call reloads clean (or fails soft).
             if cuda_poison:
@@ -526,16 +534,24 @@ class LocalArchitect:
             if getattr(torch, "cuda", None) and torch.cuda.is_available():
                 try:
                     torch.cuda.synchronize()
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[ARCHITECT_LOCAL] synchronize during unload skipped: {_e} - "
+                              f"unload also runs on already-poisoned contexts (post-OOM, and "
+                              f"before a SEE borrows the card), where it is expected to fail; "
+                              f"self._model was dereferenced before this try either way.")
                 try:
                     torch.cuda.empty_cache()
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[ARCHITECT_LOCAL] empty_cache during unload skipped: {_e} - "
+                              f"the 7B's blocks stay cached in torch, so the vision model "
+                              f"borrowing this GPU may find too little and return None "
+                              f"rather than take the process down.")
                 try:
                     torch.cuda.ipc_collect()
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[ARCHITECT_LOCAL] ipc_collect during unload skipped: {_e} - "
+                              f"it reclaims cross-process handles this single-process load "
+                              f"never makes; the weights are already dereferenced above.")
             log.info("[ARCHITECT_LOCAL] architect unloaded (GPU freed); will reload on next use.")
             _log_vram("after_unload")
         except Exception as e:  # noqa: BLE001

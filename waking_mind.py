@@ -59,6 +59,11 @@ def note_light(mean: float, peak: float = 255.0, now: Optional[float] = None) ->
                 + (" dark" if dark else " lit")
             )
         except Exception:
+            # Only the 8-second camera-brightness trace. The logger is
+            # imported here rather than at module scope, so a failure is
+            # usually the import itself and there is nothing left to report
+            # it to; the dark/lit bookkeeping just below is what actually
+            # drives sleep and it runs regardless.
             pass
     bar = _dark_bar()
     if float(mean) > bar * 1.8:
@@ -109,6 +114,8 @@ def wake(why: str = "") -> None:
         from log import get_logger  # noqa: PLC0415
         get_logger("WAKE").info("[SLEEP] woke (" + str(why or "stir") + ")")
     except Exception:
+        # She is already awake: _env was flipped above, before this line.
+        # Losing the announcement must never put her back to sleep.
         pass
 
 
@@ -136,6 +143,9 @@ def env_sleep_tick(now: Optional[float] = None, watch_on: bool = False) -> bool:
             get_logger("WAKE").info(
                 "[SLEEP] dark and quiet — falling asleep to recover")
         except Exception:
+            # asleep/asleep_at are already set above and the `return True`
+            # below still tells the caller she went under. Only the
+            # announcement of it was lost.
             pass
         return True
     return False
@@ -218,6 +228,10 @@ def beat(body: Optional[dict] = None, *, remember: str = "",
                 if practising:
                     rem = "practising " + str(practising[0].get("name") or "")
         except Exception:
+            # Recall only supplies the optional "holding: ..." clause. These
+            # three are imported here, not at module scope, because cues
+            # imports waking_mind back; if any of them is absent or mid-write
+            # the beat still reports what she sees, wants and will do next.
             pass
 
     bits = [see]

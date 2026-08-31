@@ -137,8 +137,9 @@ def stop() -> None:
     if q is not None:
         try:
             q.put_nowait(None)
-        except queue.Full:
-            pass
+        except queue.Full as _qe:
+            log.debug("[WATCH HEAR] stop: sentinel not queued, "
+                      "worker still chewing a segment: " + str(_qe))
     if w is not None:
         w.join(timeout=2.0)
     _q = None
@@ -302,8 +303,9 @@ def _loop(ears) -> None:
     try:
         stream.stop_stream()
         stream.close()
-    except Exception:
-        pass
+    except Exception as _te:  # noqa: BLE001
+        log.debug("[WATCH HEAR] loopback stream teardown: "
+                  + str(_te)[:120])
     pa.terminate()
     log.info("[WATCH HEAR] off")
 
@@ -399,8 +401,9 @@ def _flush(parts, rate: int, ears) -> None:
             if _wm.is_weak_heard(text):
                 log.info("[WATCH HEAR] skip weak STT: " + str(text)[:60])
                 text = ""
-        except Exception:
-            pass
+        except Exception as _we:  # noqa: BLE001
+            log.debug("[WATCH HEAR] watch_memory own/weak-line filter "
+                      "unavailable, line kept as heard: " + str(_we)[:120])
     _voice_name = ""
     try:
         # Watch listens for people she KNOWS (Jasper, 2026-08-24):
@@ -412,8 +415,9 @@ def _flush(parts, rate: int, ears) -> None:
         _nm, _sc = _vv.identify(_emb)
         if _nm and _sc >= 0.86:
             _voice_name = str(_nm)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _ve:  # noqa: BLE001
+        log.debug("[WATCH HEAR] voice id skipped, speaker stays "
+                  "unnamed: " + str(_ve)[:120])
     try:
         import tone as _tone  # noqa: PLC0415
         sample = _tone.measure(x, rate=stt_rate, text=text)
@@ -434,8 +438,9 @@ def _flush(parts, rate: int, ears) -> None:
         try:
             import watch_memory as _wm  # noqa: PLC0415
             _wm.note_heard(text or ("[" + event + "]"), sample)
-        except Exception:
-            pass
+        except Exception as _ne:  # noqa: BLE001
+            log.debug("[WATCH HEAR] heard line not written to watch_memory: "
+                      + str(_ne)[:120])
         # Laughter on screen teaches her what others find funny:
         # tie it to the line spoken just before it.
         try:
@@ -459,17 +464,20 @@ def _flush(parts, rate: int, ears) -> None:
                     _ppl.note_fact(_voice_name,
                                    "laughed at: " + _trig[:120],
                                    source="observed", category="humour")
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _le:  # noqa: BLE001
+            log.debug("[WATCH HEAR] laughter not tied back to a line: "
+                      + str(_le)[:120])
         try:
             import waking_mind as _wmk  # noqa: PLC0415
             _wmk.note_sound("watch-speech")
-        except Exception:
-            pass
+        except Exception as _ke:  # noqa: BLE001
+            log.debug("[WATCH HEAR] waking_mind sound nudge skipped: "
+                      + str(_ke)[:120])
         hook = _heard_hook
         line = str(text or "").strip()
         if hook and line and not line.startswith("["):
             try:
                 threading.Thread(target=hook, args=(line,), daemon=True).start()
-            except Exception:
-                pass
+            except Exception as _he:  # noqa: BLE001
+                log.debug("[WATCH HEAR] heard-hook thread not started: "
+                          + str(_he)[:120])

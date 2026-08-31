@@ -203,6 +203,10 @@ method = '''
             man = _io.open(_os.path.join(root, "persona_corpus.MANIFEST.md"),
                            encoding="utf-8-sig").read()[:900]
         except OSError:
+            # The manifest is an excerpt shown with the consent question, not
+            # the question itself: the prompt below still states plainly what
+            # is proposed and that it is a removable draft. Asking with man=""
+            # beats silently skipping her turn to answer for another day.
             pass
         nl = chr(10)
         out = str(self.brain.llm.query(

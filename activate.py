@@ -39,6 +39,12 @@ import novel_queue as _novel_q
 try:
     _novel_q.ensure_seeded()
 except Exception:
+    # Import-time warm-up only: ensure_seeded() just materialises the durable
+    # novel_queue state file so the first cycle doesn't pay for it. Every reader
+    # (_novel_from_queue / peek_novel) calls load_state() itself, so a cold-boot
+    # failure here (state file locked by another Astra process, workspace not
+    # writable yet) costs nothing. No logger exists at this point -- get_logger
+    # is imported on the next line -- so this one stays a commented pass.
     pass
 from log import get_logger
 from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
@@ -167,11 +173,31 @@ def _make_enforce(core: V4Core):
     def v4_enforce(self, original_exec, command, *args, **kwargs):
         """Same contract as OmegaBridge._enforce_continuity_obligation:
         return None to pass through, or a result string to short-circuit."""
+        # Verbs that must stay legal even when the law cannot be read:
+        # without them a broken arbiter would be unfixable from inside.
+        _REPAIR_VERBS = {"READ", "GREP", "DEBUG", "LINT", "PATCH",
+                         "CONTINUITY", "DOCS"}
         try:
             directive = core.arbiter.current() or _live_directive(core)
         except Exception as e:  # noqa: BLE001
-            log.debug(f"arbiter unavailable, passing through: {e}")
-            return None
+            # The arbiter IS the law. "Could not consult it" is not
+            # "permitted": this used to return None, so every command ran
+            # unchecked for as long as the outage lasted, and at DEBUG
+            # level nobody saw it. Refuse, loudly, but leave the repair
+            # verbs open so the outage can be diagnosed and fixed.
+            _v = _verb_of(command)
+            log.warning(f"[V4] arbiter unavailable ({type(e).__name__}: "
+                        f"{e}) -- enforcement is failing CLOSED; only "
+                        f"{sorted(_REPAIR_VERBS)} are legal until it "
+                        f"answers again")
+            if _v in _REPAIR_VERBS:
+                return None
+            return (
+                f"BLOCKED: I cannot reach my own arbiter right now "
+                f"({type(e).__name__}), so I cannot tell whether {_v} is "
+                f"legal this cycle. I am not running it unchecked. "
+                f"Diagnose the law first: READ or DEBUG, then PATCH."
+            )
         if directive.mode == "free":
             return None
         verb = _verb_of(command)
@@ -198,8 +224,16 @@ def _make_enforce(core: V4Core):
                     return self._continuity_rejection(
                         verb, directive.mode, directive.required,
                         "placeholder evidence is not durable research progress")
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as _pe:  # noqa: BLE001
+                # A placeholder check that could not run has not passed.
+                # `pass` here let the placeholder through on exactly the
+                # cycle the guard broke -- refuse instead.
+                log.warning(f"[V4] placeholder guard failed for {verb}: "
+                            f"{type(_pe).__name__}: {_pe} -- refusing")
+                return self._continuity_rejection(
+                    verb, directive.mode, directive.required,
+                    "the placeholder-evidence guard could not be evaluated, "
+                    "so this evidence is unverified")
             if verb == "PATCH":
                 teaching = deliberator.precheck_patch(
                     _patch_precheck_root(core, command), command)
@@ -1015,8 +1049,11 @@ def _wrap_executor(core: V4Core) -> None:
                     if _peek and _peek.strip() == _fn.strip():
                         _novel_from_queue(core, pop=True)
                         _novel_q.reset_stall()
-                except Exception:
-                    pass
+                except Exception as _pop_e:  # noqa: BLE001
+                    log.debug(
+                        "[NOVELTY] marking forced EXPERIMENT as taken from the "
+                        f"durable queue skipped: {_pop_e}"
+                    )
                 command = _set_exec(sanitizer.clean_command(_fn))
                 # Let arbiter allow this EXPERIMENT even under record_experiment.
                 core._force_novel_experiment = True
@@ -2031,8 +2068,11 @@ def _wrap_executor(core: V4Core) -> None:
                             "stale_research",
                         )
                         _orc.note_epistemic_stall(_stalled)
-                except Exception:
-                    pass
+                except Exception as _stall_e:  # noqa: BLE001
+                    log.debug(
+                        "[NOVELTY] oracle epistemic-stall note skipped: "
+                        f"{_stall_e}"
+                    )
         except Exception as _ne:  # noqa: BLE001
             log.debug(f"[NOVELTY] clamp skipped: {_ne}")
         return result
@@ -2051,14 +2091,20 @@ def _known_experiment_names(core: Optional["V4Core"] = None) -> set:
                 names.add(str(v).strip().lower())
             if k:
                 names.add(str(k).strip().lower())
-    except Exception:
-        pass
+    except Exception as _sig_e:  # noqa: BLE001
+        log.debug(
+            "[NOVELTY] live ran_signature_names unreadable, known-name set "
+            f"stays partial: {_sig_e}"
+        )
     try:
         for n in (getattr(core, "ran_this_session", None) or ()):
             if n:
                 names.add(str(n).strip().lower())
-    except Exception:
-        pass
+    except Exception as _sess_e:  # noqa: BLE001
+        log.debug(
+            "[NOVELTY] ran_this_session unreadable, known-name set stays "
+            f"partial: {_sess_e}"
+        )
     # Also scan persisted workspace state if live maps empty after restart.
     try:
         import json as _json_kn
@@ -2078,8 +2124,11 @@ def _known_experiment_names(core: Optional["V4Core"] = None) -> set:
                     names.add(str(_v).strip().lower())
                 if _k:
                     names.add(str(_k).strip().lower())
-    except Exception:
-        pass
+    except Exception as _disk_e:  # noqa: BLE001
+        log.debug(
+            "[NOVELTY] persisted v4_state ran_signature_names scan skipped "
+            f"(post-restart names may be missed): {_disk_e}"
+        )
     return names
 
 
@@ -3209,8 +3258,11 @@ def _wrap_trust_frontier(core: "V4Core") -> None:
                 if current < 0.75:          # only vouch if not already high
                     itrust.vouch("jasper", boost=5.0)
                     log.info("[V4] Pre-vouched 'jasper' in InterlocutorTrust.")
-            except Exception:
-                pass
+            except Exception as _vouch_e:  # noqa: BLE001
+                log.debug(
+                    "[V4] boot pre-vouch of 'jasper' skipped, trust stays at its "
+                    f"learned value: {_vouch_e}"
+                )
 
         # Try auto-graduate any already-mature frontier sub-groups on boot
         if frontier is not None:

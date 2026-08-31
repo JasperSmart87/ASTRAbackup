@@ -408,6 +408,18 @@ class Brain:
                 body_block = ""
         except Exception as _be:  # noqa: BLE001
             log.debug(f"[BRAIN] body unavailable for synthesis: {_be}")
+        # A canvas open in astra_tools/brush.py runs as a SUBPROCESS, so
+        # nothing about it would otherwise reach this prompt: I would lay a
+        # stroke and by the next cycle not know the canvas existed. While
+        # one is open it belongs in the present moment, with the commands
+        # to carry on or finish. Silent when nothing is open.
+        try:
+            import brush_state as _brush  # noqa: PLC0415
+            _bb = _brush.block()
+            if _bb:
+                body_block = (body_block + chr(10) + _bb) if body_block else _bb
+        except Exception as _pe:  # noqa: BLE001
+            log.debug(f"[BRAIN] brush state unavailable: {_pe}")
         # AND WHAT MY BOOKS SAY, not only what my body is doing.
         #
         # 2026-08-19: asked to check a change against my own verdict counts, I
@@ -562,8 +574,9 @@ class Brain:
                 )
                 _rounds = max(int(_rounds or 2), 3)
                 log.info("[BREATH] more requested; extra passes=" + str(_rounds))
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[BREATH] asks_for_more check skipped; answering the"
+                      f" turn as written with the default pass count: {_e}")
 
         if self._registry is not None and self._registry.names():
             import calling as _cl_s  # noqa: PLC0415
@@ -611,8 +624,10 @@ class Brain:
                 ) or ""
                 try:
                     _more = _cl_b2.strip_calls(_more)
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[BREATH] strip_calls left the continuation text"
+                              f" as-is; strip_scaffold/clip below still run on"
+                              f" it: {_e}")
                 _more = _cl_b2.strip_scaffold(_more)
                 _more = _cl_b2.strip_breath_meta(_more)
                 _more = _cl_b2.clip_to_budget(_more, _cl_b2.BREATH_COST["brief"])
@@ -1207,8 +1222,9 @@ class Brain:
                 _sk.score("recall_when_asked",
                           ok=bool(_asked) if existed else True,
                           error="" if _asked or not existed else "miss")
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001
+                log.debug(f"memory probe: recall_when_asked skill scoring"
+                          f" skipped; the recall itself already happened: {_e}")
         except Exception as e:  # noqa: BLE001
             log.debug(f"memory probe: remind failed: {e}")
         have_watch = bool(watch_text.strip())
@@ -1218,8 +1234,10 @@ class Brain:
             _skm.observe_method("check_before_speak", _cid, ok=True)
             if not have_verified and not have_dialogue and not have_watch:
                 _skm.observe_method("say_i_dont_know", _cid, ok=True)
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"memory probe: check_before_speak/say_i_dont_know"
+                      f" bookkeeping skipped; the probe answer below is"
+                      f" unaffected: {_e}")
 
         if not have_verified and not have_dialogue and not have_watch:
             # Nothing matched anywhere. Honest answer: "I don't have that."

@@ -213,8 +213,8 @@ def _tick(brain: Any) -> Optional[str]:
         st.update({"phase": "held", "felt": felt, "held_cycles": 0,
                    "episode_ts": now, "integration": None})
         _save(st)
-        log.info(f"[ACCEPT][FEEL] something is here (magnitude {mag:.2f}): "
-                 f"{where}. I feel it before anything is done about it.")
+        log.info(f"[ACCEPT][SIGNAL] signal present (magnitude {mag:.2f}): "
+                 f"{where}. Registered before anything is done about it.")
         log.info("[ACCEPT][ALLOW] held, not fixed. In my own words: it is "
                  "valid data, and it is allowed to be here.")
         return "acceptance: feeling"

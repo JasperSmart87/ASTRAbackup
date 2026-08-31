@@ -55,8 +55,9 @@ def _log_vram(tag: str) -> None:
         _lg.getLogger(__name__).info(
             f"[VISION_LOCAL] VRAM {tag}: free={free/1e9:.2f}G total={total/1e9:.2f}G"
         )
-    except Exception:
-        pass
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[VISION_LOCAL] VRAM probe ({tag}) unavailable: {_e} - torch/CUDA "
+                  f"missing or mid-teardown; this line is telemetry, not a step.")
 
 
 def _evict_architect_enabled() -> bool:
@@ -147,16 +148,22 @@ class LocalVision:
             if getattr(torch, "cuda", None) and torch.cuda.is_available():
                 try:
                     torch.cuda.synchronize()
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[VISION_LOCAL] synchronize before free skipped: {_e} - the "
+                              f"VLM's last kernels may still be draining; the frees below "
+                              f"still run and the model refs are already dropped.")
                 try:
                     torch.cuda.empty_cache()
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[VISION_LOCAL] empty_cache skipped: {_e} - the VLM's blocks "
+                              f"stay in torch's pool, so the architect's next reload may "
+                              f"find less free VRAM and fall back to LM Studio.")
                 try:
                     torch.cuda.ipc_collect()
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[VISION_LOCAL] ipc_collect skipped: {_e} - it only reclaims "
+                              f"cross-process handles, which this in-process VLM never "
+                              f"creates; nothing is leaked by not running it.")
             log.info("[VISION_LOCAL] vision model freed (VRAM returned to the architect).")
             _log_vram("after_vision_free_hard")
         except Exception as e:  # noqa: BLE001

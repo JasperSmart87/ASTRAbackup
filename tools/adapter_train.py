@@ -205,6 +205,10 @@ def format_training_text(
             if rendered:
                 return str(rendered)
         except Exception:
+            # apply_chat_template runs arbitrary Jinja from the base model's
+            # chat_template; a tekken/qwen template that rejects this two-turn
+            # shape must not abort the whole training run. Falling through to
+            # the plain framing below trains a usable, if less native, adapter.
             pass  # fall through to plain framing
     if kind == "identity":
         return f"{prompt}\n{completion}{eos_token}"

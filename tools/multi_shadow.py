@@ -59,9 +59,21 @@ def _suite_score(ev: Dict[str, Any]) -> float:
 def _rank_score(ev: Dict[str, Any]) -> float:
     """U1 ranking surface: capability_score when present, else suite score.
 
-    Gradient A2 will populate capability_score on the eval JSON. Until then
-    rank falls back to suite score (flat plane — same as before, but the
-    sort key is now explicit and pluggable).
+    The capability number must be measured FOR THE CANDIDATE BEING RANKED.
+    self_eval already attaches one to its own JSON (from the
+    tools/capability_score.json overlay, or a live battery run under
+    ASTRA_CAP_LIVE=1), so `ev` is the only honest source of it here.
+
+    This used to fall back to reading that overlay file directly. The overlay
+    is a single stale number on disk that does not change while a race is
+    running, so every candidate was handed the SAME rank_score: rank_delta came
+    out identically +0.0000, no candidate could ever clear MIN_MARGIN on the
+    rank surface, and race() could never promote anything at all. It also
+    masked a broken eval -- when self_eval failed and returned score 0.0 with
+    no capability_score, the constant made the failure rank as baseline. A rank
+    surface that does not vary with the candidate is not a rank surface, so a
+    candidate whose eval reported no capability_score is ranked on its own
+    suite score, which is the fallback this docstring always promised.
     """
     if ev is None:
         return 0.0
@@ -70,15 +82,6 @@ def _rank_score(ev: Dict[str, Any]) -> float:
             return float(ev["capability_score"])
         except (TypeError, ValueError) as _e:
             print(f"[multi_shadow.py] suppressed: {_e}", flush=True)
-    # Optional overlay file written by a capability battery runner
-    try:
-        cap_path = Path(__file__).parent / "capability_score.json"
-        if cap_path.is_file():
-            data = json.loads(cap_path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and data.get("score") is not None:
-                return float(data["score"])
-    except Exception as _e:
-        print(f"[multi_shadow.py] suppressed: {_e}", flush=True)
     return _suite_score(ev)
 
 
@@ -173,10 +176,14 @@ def race(candidate_dir: str, dry_run: bool = False) -> Dict[str, Any]:
     baseline    = baseline_ev.get("score", 0.0)
     print(f"[multi_shadow] Baseline: {baseline:.4f} ({baseline_ev.get('passed')}/{baseline_ev.get('total')} tests)")
     baseline_rank = _rank_score(baseline_ev)
+    # Name the surface we ACTUALLY rank on. The mere presence of the overlay
+    # file on disk no longer means capability is the rank key -- only the eval
+    # result carrying a capability_score does (see _rank_score). Reporting
+    # "capability_score" while ranking on suite score put a false rank_key into
+    # every report row.
     rank_key_name = (
         "capability_score"
         if baseline_ev.get("capability_score") is not None
-        or (Path(__file__).parent / "capability_score.json").is_file()
         else "suite_score"
     )
     print(f"[multi_shadow] Rank key: {rank_key_name} (baseline_rank={baseline_rank:.4f})")

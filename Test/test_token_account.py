@@ -80,8 +80,21 @@ class TokenAccount(unittest.TestCase):
         self.assertIn("640 characters", ta.call_notice(160))
         with open(os.path.join(_ROOT, "config.py"), encoding="utf-8") as fh:
             cfg = fh.read()
-        self.assertIn('ASTRA_MAX_TOKENS", "512"', cfg)
+        # 512 was the per-model default for an earlier served model.
+        # Jasper re-tuned it to 2048/8192 for ministral-3-3b on
+        # 2026-08-31 after a measured A/B (config.py:95-113), so the
+        # literal rotted. These budgets are per-model by design; what
+        # must never drift is that BOTH stay env-overridable knobs with
+        # concrete numeric defaults, and that the output cap leaves room
+        # to answer inside the working context -- the exact failure the
+        # old 2048/512 pair caused (her prompt alone measured ~2391
+        # tokens, so the budget sat below it and she replied empty).
+        self.assertRegex(cfg, r'ASTRA_MAX_TOKENS",\s*"\d+"')
+        self.assertRegex(cfg, r'ASTRA_WORKING_CONTEXT",\s*"\d+"')
         self.assertIn("working_context", cfg)
+        from config import CONFIG
+        self.assertGreater(CONFIG.llm.max_tokens, 0)
+        self.assertLess(CONFIG.llm.max_tokens, CONFIG.llm.working_context)
 
     def test_lookup_str_caps_at_800(self):
         from lookup import Result

@@ -2,6 +2,7 @@
 """ADVICE_FOR_GROK_RUN15: RepEng hard-disable, deadline, handoff deferral."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 
@@ -34,7 +35,11 @@ def test_deferred_offer_format():
     """Surface text matches run15 advice shape."""
     dream = Path("dream.py").read_text(encoding="utf-8")
     assert "handoff pre-empted this" in dream
-    assert "re-issue if you still want it" in dream
+    # dream.py:7237 says '...if I still want it': the banner is addressed
+    # to herself, like the rest of her surface copy. The invariant is that
+    # the pre-empted command is handed back WITH the offer to re-issue it,
+    # so match the offer and leave the pronoun free.
+    assert re.search(r"re-issue if \w+ still want it", dream)
 
 
 def test_static_listcomp_still_ok_run14():

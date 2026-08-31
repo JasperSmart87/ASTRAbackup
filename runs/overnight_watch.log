@@ -378,3 +378,8 @@
 [12:11:57] [NIGHT] check temp=86 pids=[22596] log=overnight_20260802_115053.log
 [12:14:58] [NIGHT] check temp=89 pids=[22596] log=overnight_20260802_115053.log
 [12:14:58] [NIGHT] GPU hot 89C (streak 1/2)
+[11:39:27] [NIGHT] pid scan failed (powershell missing) - reporting no app.py pids this check
+[11:39:27] [NIGHT] overnight_meta.json unreadable (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)) - falling back to newest overnight_*.log
+[11:39:27] [NIGHT] watch state unreadable (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)) - restart/pause counts and cooling deadline start from zero
+[11:39:27] [NIGHT] watch state save failed ([Errno 2] No such file or directory: 'C:\\Astra\\ASTRA-main\\runs\\_smoke_nodir\\x\\state.json') - this check is not remembered across a watcher restart
+[11:39:27] [NIGHT] empty force_next_move cleanup skip: simulated

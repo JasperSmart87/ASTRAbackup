@@ -76,6 +76,10 @@ class ClauseSpeech(EarlySpeech):
             try:
                 self.emit(clean)
             except Exception:
+                # emit() is the mouth callback for one clause. If speaking this
+                # clause fails, the loop must keep consuming self.buf -- the full
+                # text reply is delivered separately by _deliver_reply, so the
+                # worst case is a silent clause, not a stalled stream.
                 pass
 '''
 assert "class ClauseSpeech" not in src

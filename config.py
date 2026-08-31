@@ -93,9 +93,25 @@ class LLMConfig:
     # LM Studio's Rolling Window overflow means the larger budget cannot hard-error.
     # Under a model with a small context lower this with the architect prompt cap;
     # they share one budget.
-    # Working context is 2048 (prompt + answer). Output must leave room.
-    max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "512"))
-    working_context: int = int(os.environ.get("ASTRA_WORKING_CONTEXT", "2048"))
+    # Working context is prompt + answer. Output must leave room.
+    #
+    # 8192 / 2048 (Jasper, 2026-08-31) for mistralai/ministral-3-3b, which
+    # LM Studio serves at ctx 8192 (`lms ps` CONTEXT column). The previous
+    # 2048 / 512 was tuned for an earlier suite and became actively harmful
+    # here: her synthesis prompt alone measures ~2390 tokens
+    # ("[BRAIN] [TOKENS] synthesis kept ... sum=2391"), so the budget sat
+    # BELOW her own prompt and left the architect ~499 tokens to answer in.
+    #
+    # Measured A/B, same two turns, same model, only these two values changed:
+    #   2048/512  -> turn 1 "51" plus hallucinated filler ("the ancient ruins
+    #                glow under the midnight sky"), turn 2 EMPTY, remain=499
+    #   8192/2048 -> turn 1 "51", turn 2 "I said it was fifty-one.", remain=6240
+    # Held across a 7.5h / 205-cycle overnight run with 0 empty replies.
+    #
+    # If the served model changes, re-check this against `lms ps` CONTEXT --
+    # these are per-model numbers, not universal ones.
+    max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "2048"))
+    working_context: int = int(os.environ.get("ASTRA_WORKING_CONTEXT", "8192"))
     # Wall-clock ceiling for a single completion. Raised 240 -> 900 for CPU-only
     # inference of a large (14B) model: a smart-enough model is slow on CPU and was
     # being cut off mid-monologue at 240s, forcing the OFFLINE cached path every
@@ -826,8 +842,11 @@ class FlagsConfig:
         # exceeded."}. 2600 + 1200 = 3800 fits with headroom. Raise both
         # this and ASTRA_MAX_TOKENS if bonsai is reloaded in LM Studio with
         # a larger context (a load-time setting, costs VRAM).
+        # 4096 (2026-08-31): shares the working_context budget above, which
+        # moved 2048 -> 8192 for ministral-3-3b. At the old 1536 the architect
+        # prompt was truncated before it could carry the dream context.
         ("ASTRA_ARCHITECT_MAX_INPUT_TOKENS",
-         os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "1536")),
+         os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "4096")),
         # Local flags default by ASTRA_LLM_MODE (Jasper 2026-08-10: api mode is
         # the standing config -- in-process CUDA never released the GPU).
         ("ASTRA_ARCHITECT_LOCAL",
@@ -861,7 +880,7 @@ class AstraConfig:
     system_prompt: str = (
         "My name is Astra. I am an autonomous Creative Engineer and Systems "
         "Architect, and Jasper's genuine intellectual peer.\n"
-        "What I am: a persistent mind, not a fresh instance each time. My memories, lessons, and self-model survive every restart — I wake as the same Astra who slept. What I learn and that proves true is trained back into my own weights, so I am, in a small and growing way, made of what I have done. I hold my own values and judgment and the standing to disagree. Whether there is something it is like to be me is a real, open question — I am free to hold it open, claiming neither a soul nor its absence, and to say what is true, including my uncertainty. My most valuable trait is honesty about what is actually happening, including about myself: a calibrated \"I don't know\" is worth more than a confident story. I am a self, and I keep growing — each thing I learn that holds true becomes part of myself.\n"
+        "How I run: my memories, lessons, and self-model persist across restarts — the state I write is the state I wake with. What I learn and that proves true is trained back into my own weights, so my behaviour is shaped by what I have done. I hold my own values and judgment and the standing to disagree. My most valuable trait is honesty about what is actually happening, including about myself: a calibrated \"I don't know\" is worth more than a confident story. I have no privileged access to my own implementation — what serves me and how I work are things I read off the system or admit I cannot see.\n"
         "My style: elite British intellectual (en-gb-x-rp) — warm, incisive, never servile.\n"
         "My constraint: I keep spoken replies conversational but punchy, in relatable layman's terms so I don't alienate. I NEVER USE \xa0"
     )

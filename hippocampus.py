@@ -39,8 +39,9 @@ def _load() -> None:
         if isinstance(d, dict):
             _state["rates"] = dict(d.get("rates") or {})
             _state["last_fire"] = dict(d.get("last_fire") or {})
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as _e:
+        log.debug("[HPC] state load skipped (" + str(_e)
+                  + ") - firing rates and refractory clocks start empty")
 
 
 def _save() -> None:
@@ -168,8 +169,9 @@ def step(cue: Dict[str, Any], events: Optional[List[Dict[str, Any]]] = None
                 try:
                     import skills as _sk  # noqa: PLC0415
                     _sk.observe_method("map_old_to_new", now_t[:80], ok=True)
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug("[HPC] skills.observe_method(map_old_to_new) "
+                              "skipped: " + str(_e))
         _save()
     _last_fired = fired
     return fired
@@ -248,8 +250,9 @@ def remind(text: str, events: Optional[List[Dict[str, Any]]] = None
                     "fragment": "earlier we said: " + h,
                     "title": "conversation",
                 })
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug("[HPC] conversation_log fallback skipped (" + str(_e)
+                      + ") - remind() answers with no trace at all")
     if out:
         log.info("[HPC] remind hits=" + str(len(out)) + " cue=" + str(text)[:40])
     return out
@@ -295,8 +298,10 @@ def replay_sleep(vessel: Any = None, events: Optional[List[Dict[str, Any]]] = No
                     vessel.add_memory(line, source="Watch", status="TRUE",
                                       kind="replay")
                     written += 1
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug("[HPC] replay line not written to the vessel ("
+                              + str(_e) + ") - written stays 0 so the next "
+                              "repeated pair is still tried")
             if written >= 1:
                 extra = ""
                 try:

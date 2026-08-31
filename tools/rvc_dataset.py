@@ -90,6 +90,10 @@ def her_sentences() -> list:
                 if ln:
                     rows.append(json.loads(ln).get("completion", ""))
     except OSError:
+        # persona_corpus.jsonl only exists once tools/persona_corpus.py has
+        # run. Without it `rows` stays empty and the dataset is built from
+        # the EXPRESSIVE + PHONEME_RICH lines alone -- shorter, so main()
+        # reports it by returning 1 when the total falls under 600s.
         pass
     seen, out = set(), []
     for text in rows:

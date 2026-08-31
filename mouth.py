@@ -56,6 +56,9 @@ class AstraMouth:
                 cfg = json.load(fh)
             self._rate = int(cfg.get("audio", {}).get("sample_rate") or 22050)
         except Exception:
+            # No voice config beside the .onnx (or a truncated one): keep the
+            # 22050 Hz rate en_GB-alba-medium was trained at, so playback is the
+            # right speed instead of chipmunked.
             pass
         self._check_assets()
 
@@ -339,6 +342,9 @@ class AstraMouth:
                 try:
                     length = float(base_args[a + 1])
                 except ValueError:
+                    # base_args is built by _length_scale_args, which always formats the
+                    # scale with f"{x:.3f}"; a non-numeric one could only come from a
+                    # hand-built arg list, and tone still folds onto the 1.0 baseline.
                     pass
         noise_scale = noise_w = None
         pitch = 0.0
@@ -541,6 +547,9 @@ class AstraMouth:
                 if abs(_ls - 1.0) > 0.01:
                     return ["--length_scale", f"{_ls:.3f}"]
         except Exception:  # noqa: BLE001
+            # interoception is an optional organ and its body file may be absent
+            # or half-written on a cold start; with no tiredness reading she
+            # speaks at the voice's own pace instead of slowing for weariness.
             pass
         try:
             import tone as _tone  # noqa: PLC0415
@@ -548,6 +557,9 @@ class AstraMouth:
             if _tls:
                 return ["--length_scale", f"{_tls:.3f}"]
         except Exception:
+            # tone.py is optional too, and piper_length_scale reads state that may
+            # not exist yet; returning the empty arg list below leaves piper at its
+            # default rate, which is the correct uncoloured voice.
             pass
         return []
 
@@ -771,6 +783,8 @@ class AstraMouth:
             import token_account as _ta_w  # noqa: PLC0415
             _ta_w.mark("first_wav")
         except Exception:
+            # token_account only stamps a latency marker for the dashboard.
+            # Losing that statistic must never stop her from playing the wav.
             pass
         """Same bytes the dashboard Play button uses. Rate comes from the header."""
         if not HAS_PYAUDIO or not path or not os.path.exists(path):
@@ -807,16 +821,25 @@ class AstraMouth:
                     stream.stop_stream()
                     stream.close()
                 except Exception:
+                    # Playback has already finished (or the output device vanished
+                    # mid-clip, which is usually why we are here); PortAudio then errors
+                    # on stop/close and there is nothing left to salvage.
                     pass
             if pa is not None:
                 try:
                     pa.terminate()
                 except Exception:
+                    # terminate() can fail when the host API already tore down under us.
+                    # Every _play_wav opens its own PyAudio(), so a refused teardown
+                    # costs one leaked handle, not the next line she speaks.
                     pass
             if wf is not None:
                 try:
                     wf.close()
                 except Exception:
+                    # The wav was opened read-only; a failing close means the file is
+                    # already gone or unreadable, which the caller has learned anyway
+                    # from the 0.0 duration returned above.
                     pass
 
     def _speak_raw(self, clean_text):
@@ -852,6 +875,10 @@ class AstraMouth:
                     proc.stdin.write(clean_text.encode("utf-8"))
                     proc.stdin.close()
                 except Exception:
+                    # Piper exited before swallowing the whole line, so its stdin is a
+                    # broken pipe. This is a daemon feeder thread: raising would only
+                    # print a stray traceback, and the reader loop below already ends
+                    # on piper's stdout EOF.
                     pass
 
             feeder = threading.Thread(target=_feed, daemon=True)
@@ -872,6 +899,9 @@ class AstraMouth:
             try:
                 proc.kill()
             except Exception:
+                # Piper may have exited already -- often that is why we landed in
+                # this handler -- and kill() then raises. Either way the process is
+                # gone and we fall through to return False so speak() renders to file.
                 pass
             return False
         finally:
@@ -880,11 +910,18 @@ class AstraMouth:
                     stream.stop_stream()
                     stream.close()
                 except Exception:
+                    # Raw streaming is torn down after the chunk loop broke, possibly
+                    # because the device died mid-utterance; a failing stop/close must
+                    # not mask the heard/False result the caller needs.
                     pass
             if pa is not None:
                 try:
                     pa.terminate()
                 except Exception:
+                    # This PyAudio instance is local to _speak_raw; if
+                    # terminate() errors it is dropped with the frame
+                    # anyway, and speak() still gets its rendered-file
+                    # fallback.
                     pass
 
     def _play_breath_file(self, kind):
@@ -912,7 +949,29 @@ class AstraMouth:
             cache[kind] = path
         return self._play_wav(path)
 
-    def _speak_file(self, clean_text):
+    def _speak_file(self, clean_text) -> bool:
+        """Render clean_text to self.output_file. Returns True if a wav landed.
+
+        The stale-audio bug this guards against: piper writes to output_file, and
+        the caller immediately does `_play_wav(self.output_file)` (mouth.py:655).
+        If the render failed and the PREVIOUS utterance's wav was still sitting
+        there, she replayed the previous sentence, printed "[MOUTH]: wav ...
+        played" as though it were fresh, and returned that stale duration -- which
+        also drives the ears-mute window, so she deafened herself for the wrong
+        length of time. She said words she had not been asked to say.
+
+        So the old file is removed FIRST. A failed render then leaves nothing to
+        play, `_play_wav` returns False for a missing path (mouth.py:790), and
+        the turn is silent. Silence is the honest failure here; the wrong
+        sentence is not.
+        """
+        try:
+            if os.path.exists(self.output_file):
+                os.remove(self.output_file)
+        except OSError as _re:
+            # Locked by the player from the previous utterance. Rendering over it
+            # may still succeed; if it does not, the guard below catches it.
+            print(f"[MOUTH] could not clear stale wav: {_re}", flush=True)
         try:
             cmd = self._base_cmd() + ["--output_file", self.output_file]
             proc = subprocess.Popen(
@@ -922,5 +981,11 @@ class AstraMouth:
                 stderr=subprocess.DEVNULL,
             )
             proc.communicate(input=clean_text.encode("utf-8"), timeout=60)
-        except Exception:
-            pass
+        except Exception as _pe:  # noqa: BLE001 - the mouth never raises at a caller
+            print(f"[MOUTH] render FAILED, staying silent: "
+                  f"{type(_pe).__name__}: {_pe}", flush=True)
+            return False
+        if not os.path.exists(self.output_file):
+            print("[MOUTH] render produced no wav, staying silent.", flush=True)
+            return False
+        return True

@@ -25,6 +25,9 @@ def log(msg: str) -> None:
         with open(RUNS / "overnight_watch.log", "a", encoding="utf-8") as f:
             f.write(line + "\n")
     except Exception:
+        # The print above already carried this line to the console; a locked
+        # or full runs/ dir costs the on-disk copy, not the watch. There is
+        # nowhere to report it either -- this IS log().
         pass
 
 def gpu_temp() -> int | None:
@@ -53,8 +56,8 @@ def find_app_pids() -> list[int]:
         for tok in out.split():
             if tok.isdigit():
                 pids.append(int(tok))
-    except Exception:
-        pass
+    except Exception as _e:  # noqa: BLE001
+        log(f"pid scan failed ({_e}) - reporting no app.py pids this check")
     return list(dict.fromkeys(pids))
 
 def kill_app() -> None:
@@ -121,8 +124,9 @@ def latest_log() -> Path | None:
             p = Path(json.loads(META.read_text(encoding="utf-8")).get("log") or "")
             if p.is_file():
                 return p
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log(f"overnight_meta.json unreadable ({_e}) - falling back to "
+                "newest overnight_*.log")
     cands = sorted(RUNS.glob("overnight_*.log"), key=lambda x: x.stat().st_mtime, reverse=True)
     return cands[0] if cands else None
 
@@ -137,15 +141,17 @@ def load_state() -> dict:
     if STATE.is_file():
         try:
             return json.loads(STATE.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log(f"watch state unreadable ({_e}) - restart/pause counts and "
+                "cooling deadline start from zero")
     return {"restarts": 0, "pauses": 0, "last_action": "", "fixes": []}
 
 def save_state(st: dict) -> None:
     try:
         STATE.write_text(json.dumps(st, indent=2), encoding="utf-8")
-    except Exception:
-        pass
+    except Exception as _e:  # noqa: BLE001
+        log(f"watch state save failed ({_e}) - this check is not remembered "
+            "across a watcher restart")
 
 
 def ensure_koch_ladder_force() -> None:
@@ -220,8 +226,8 @@ def apply_safe_fixes(st: dict, text: str) -> None:
         fp = ROOT / "tools" / ".force_next_move.txt"
         if fp.is_file() and not fp.read_text(encoding="utf-8").strip():
             fp.unlink()
-    except Exception:
-        pass
+    except Exception as _e:  # noqa: BLE001
+        log(f"empty force_next_move cleanup skip: {_e}")
 
 def needs_restart(text: str) -> str | None:
     if not text.strip():

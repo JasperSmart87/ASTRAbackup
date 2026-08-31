@@ -47,16 +47,40 @@ matplotlib==3.10.9             # headless only — plt.savefig(), never plt.show
 sympy==1.14.0
 ripser                         # persistent homology (Vietoris-Rips) — her TDA staple
 
-# ---- Heavy ML / local embeddings (OPTIONAL; large, often GPU) -------------
+# ---- Local embeddings + CUDA (REQUIRED as of 2026-08-31) ------------------
 # Her experiments occasionally reach for these. The CORE app does NOT need them:
 # embeddings come from the LM Studio endpoint (embedder.py), not a local model.
 # torch is a multi-GB, platform/CUDA-specific build — install the matching wheel
 # from pytorch.org rather than pinning the dev box's CUDA build. Uncomment to add:
-# sentence-transformers==5.5.1
-# transformers==5.8.1
-# torch                         # dev .venv has 2.12.0+cu121
+# These stopped being optional. config.py sets ASTRA_EMBED_LOCAL=1, and without
+# sentence-transformers + einops the embedder SILENTLY falls back to LM Studio.
+# That second model then trips LM Studio unloadPreviousJITModelOnLoad, which
+# evicts her CHAT model mid-conversation: her next completion 400s and llm.py
+# serves a "[CACHED - API offline]" reply, which its own comment calls
+# "a lie in a conversation". Keeping embeddings in-process removes the trigger.
+# einops is required too: nomic-embed-text-v1.5 loads via trust_remote_code and
+# without einops that load fails back to the same broken path, silently.
+sentence-transformers
+einops
+transformers
+
+# torch: CPU is enough for embeddings (ASTRA_EMBED_LOCAL_DEVICE=cpu keeps the
+# GPU whole for LM Studio). CUDA is only needed for ASTRA_LLM_MODE=local,
+# tools/adapter_train.py, and the local vision/architect paths.
+#   CPU  : pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   CUDA : pip install "torch==2.6.0+cu124" --index-url https://download.pytorch.org/whl/cu124
+# TRAP: a bare `pip install torch --index-url ...` is a NO-OP when any torch is
+# already installed, and --upgrade does not help because the cu124 index tops out
+# at 2.6.0. Pin the exact version or nothing happens, and it still exits 0.
+torch
 
 # ---- Test tooling (dev only; not required to run ASTRA) -------------------
 # Not currently installed in .venv. Needed for test_core_modules.py and the
 # coder TEST: verb. Unpinned — install the current release.
+# pytest-timeout is NOT optional in practice: one hanging test takes the whole
+# 1890-test run with it and reports nothing. Run the suite as
+#   pytest -q --timeout=90 --timeout-method=thread
+# Measured 2026-08-31: a test spinning in dream_watcher swallowed the last ~390
+# tests, so "1455 passed, 58 failed" was a truncated tally, not a result.
 pytest
+pytest-timeout

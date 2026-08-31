@@ -1,65 +1,80 @@
 """
-conftest.py — Pytest configuration and shared fixtures for ASTRA tests.
+conftest.py — Pytest fixtures shared across the ASTRA suite.
 
-Provides reusable test fixtures for:
-- Mock LLM client (deterministic responses)
-- Temporary workspace directories
-- In-memory memory store (no ChromaDB dependency)
-- Mock state managers
-- Configuration overrides
+Restored 2026-08-31. Every fixture here previously had ZERO users and several
+could not have worked:
+
+  * test_config assigned to AstraConfig, which is @dataclass(frozen=True) — it
+    raised FrozenInstanceError on its first line of real work. It also took a
+    `monkeypatch` argument it never used, and returned a detached object no
+    module under test would ever read, so its docstring's promise to
+    "monkeypatch CONFIG" was false.
+  * in_memory_vessel disagreed with the real Vessel on all four methods
+    (add_memory's first parameter is `content`, not `text`; get_by_status takes
+    a limit; update_metadata takes raw_verdict/history), so a test written
+    against it would pass while the production call failed.
+  * mock_llm.query omitted max_tokens / allow_type_fallback / on_delta, so it
+    raised TypeError on any caller passing them.
+  * mock_llm_chain used `lambda **kwargs`, which rejects the ordinary
+    positional call style used throughout the codebase.
+
+Fixtures are exercised by Test/test_core_modules.py so this file cannot silently
+rot again.
 """
 
-import pytest
-import tempfile
+import dataclasses
 import shutil
+import sys
+import tempfile
 from pathlib import Path
-from typing import Generator, Dict, Any, List
-from unittest.mock import Mock, MagicMock
+from typing import Any, Dict, Generator, List
+from unittest.mock import Mock
+
+import pytest
 
 
 # ==================================================================================
-# LLM Fixtures (Deterministic Responses)
+# LLM Fixtures (deterministic, no server)
 # ==================================================================================
 
 @pytest.fixture
 def mock_llm():
-    """Mock LLM client that returns deterministic responses."""
+    """Mock LLMClient. Signatures match the real llm.LLMClient exactly."""
     mock = Mock()
-
-    # Default responses for common queries
     responses = {
         "test": "Mock LLM response for test prompt",
-        "code": "def test(): pass",
+        "code": "def test(): return 1",
         "error": "Error response from mock LLM",
     }
 
-    def query(prompt: str, system: str = None, temp: float = 0.7, history=None) -> str:
-        # Simple matching: return response if key is in prompt
+    def query(prompt, system=None, temp=0.7, history=None, max_tokens=None,
+              allow_type_fallback=True, on_delta=None):
         for key, response in responses.items():
-            if key in prompt.lower():
+            if key in str(prompt).lower():
                 return response
         return "Default mock LLM response"
 
-    def vision(prompt: str, base64_jpeg: str, temp: float = None) -> str:
+    def vision(prompt, base64_jpeg, temp=None, max_tokens=None):
         return "Mock vision response: image processing disabled for tests"
 
     mock.query = query
     mock.vision = vision
+    mock.probe = lambda timeout_s=None: True
+    mock.online = True
     return mock
 
 
 @pytest.fixture
 def mock_llm_chain():
-    """Mock LLM that returns sequential responses (useful for multi-turn)."""
-    responses = iter([
-        "First response",
-        "Second response",
-        "Third response",
-    ])
+    """Mock LLM returning sequential responses, for multi-turn paths.
 
+    Accepts positional AND keyword calls — the codebase uses both.
+    """
+    responses = iter(["First response", "Second response", "Third response"])
     mock = Mock()
-    mock.query = lambda **kwargs: next(responses, "Fallback response")
-    mock.vision = lambda **kwargs: "Mock vision"
+    mock.query = lambda *a, **k: next(responses, "Fallback response")
+    mock.vision = lambda *a, **k: "Mock vision"
+    mock.probe = lambda timeout_s=None: True
     return mock
 
 
@@ -69,12 +84,7 @@ def mock_llm_chain():
 
 @pytest.fixture
 def temp_workspace() -> Generator[Path, None, None]:
-    """
-    Create a temporary workspace directory that's cleaned up after the test.
-
-    Yields:
-        Path object pointing to temporary directory
-    """
+    """A temporary workspace directory, removed afterwards."""
     workspace = Path(tempfile.mkdtemp(prefix="astra_test_"))
     try:
         yield workspace
@@ -84,84 +94,64 @@ def temp_workspace() -> Generator[Path, None, None]:
 
 @pytest.fixture
 def workspace_with_files(temp_workspace) -> Generator[Path, None, None]:
-    """Create a workspace with some sample files for testing."""
-    # Create sample files
-    (temp_workspace / "test.py").write_text("def hello(): return 'world'\n")
-    (temp_workspace / "data.txt").write_text("Sample data for testing\n")
+    """A workspace pre-populated with a few files."""
+    (temp_workspace / "test.py").write_text("def hello(): return 'world'\n", encoding="utf-8")
+    (temp_workspace / "data.txt").write_text("Sample data for testing\n", encoding="utf-8")
     (temp_workspace / "subdir").mkdir()
-    (temp_workspace / "subdir" / "nested.txt").write_text("Nested file\n")
-
+    (temp_workspace / "subdir" / "nested.txt").write_text("Nested file\n", encoding="utf-8")
     yield temp_workspace
 
 
 # ==================================================================================
-# Memory/Vessel Fixtures
+# Memory / Vessel Fixtures
 # ==================================================================================
 
 @pytest.fixture
 def in_memory_vessel():
-    """
-    In-memory mock of the Vessel (memory store) without ChromaDB dependency.
+    """In-memory stand-in for Vessel, with NO ChromaDB.
 
-    Supports:
-    - add_memory()
-    - get_context_box()
-    - get_by_status()
-    - update_metadata()
+    Method signatures deliberately mirror vessel.Vessel (vessel.py:154, 209, 298,
+    338). If they drift apart, a test can pass here and fail in production, which
+    is exactly what the previous version did.
     """
     class InMemoryVessel:
         def __init__(self):
             self.memories: List[Dict[str, Any]] = []
             self._id_counter = 0
 
-        def add_memory(
-            self,
-            text: str,
-            source: str = "test",
-            status: str = "TRUE"
-        ) -> str:
-            """Add a memory and return its ID."""
-            mem_id = f"test_{self._id_counter}"
+        def add_memory(self, content: str, source: str = "System",
+                       status: str = "TRUE", **kwargs: Any) -> str:
+            mem_id = "test_{}".format(self._id_counter)
             self._id_counter += 1
-            self.memories.append({
-                "id": mem_id,
-                "text": text,
-                "source": source,
-                "status": status,
-                "salience": 1.0,
-            })
+            rec = {"id": mem_id, "content": content, "source": source,
+                   "status": status, "salience": 1.0}
+            rec.update(kwargs)
+            self.memories.append(rec)
             return mem_id
 
-        def get_context_box(
-            self,
-            query: str,
-            status_filter: str = None,
-            limit: int = 3
-        ) -> str:
-            """Retrieve memories matching query."""
-            matching = [
-                m for m in self.memories
-                if (status_filter is None or m["status"] == status_filter)
-            ]
-            return "\n".join(m["text"] for m in matching[:limit])
+        def get_context_box(self, query: str, status_filter: str = "TRUE",
+                            limit: int = 5) -> str:
+            matching = [m for m in self.memories
+                        if status_filter is None or m["status"] == status_filter]
+            return "\n".join(m["content"] for m in matching[:limit])
 
-        def get_by_status(self, status: str) -> Dict[str, List]:
-            """Get all memories with a given status."""
-            matching = [m for m in self.memories if m["status"] == status]
+        def get_by_status(self, status: str, limit: int = 10) -> Dict[str, Any]:
+            matching = [m for m in self.memories if m["status"] == status][:limit]
             if not matching:
                 return {"ids": [], "documents": [], "metadatas": []}
             return {
                 "ids": [m["id"] for m in matching],
-                "documents": [m["text"] for m in matching],
-                "metadatas": [{"source": m.get("source", "")} for m in matching],
+                "documents": [m["content"] for m in matching],
+                "metadatas": [{"source": m.get("source", ""),
+                               "status": m.get("status", ""),
+                               "salience": m.get("salience", 1.0)} for m in matching],
             }
 
-        def update_metadata(self, mem_id: str, status: str, note: str) -> None:
-            """Update a memory's status."""
+        def update_metadata(self, mem_id: str, raw_verdict: str, history: str) -> None:
             for m in self.memories:
                 if m["id"] == mem_id:
-                    m["status"] = status
-                    m["note"] = note
+                    m["status"] = raw_verdict
+                    m["history"] = history
                     break
 
     return InMemoryVessel()
@@ -173,13 +163,10 @@ def in_memory_vessel():
 
 @pytest.fixture
 def mock_state():
-    """Mock state manager."""
+    """Mock StateManager."""
     mock = Mock()
-    mock.load_project = Mock(return_value={
-        "title": "Test Project",
-        "goal": "Test goal",
-        "progress": 0,
-    })
+    mock.load_project = Mock(return_value={"title": "Test Project",
+                                           "goal": "Test goal", "progress": 0})
     mock.get_ego = Mock(return_value="Test Ego Profile")
     mock.save_project = Mock(return_value=None)
     return mock
@@ -190,25 +177,63 @@ def mock_state():
 # ==================================================================================
 
 @pytest.fixture
-def test_config(temp_workspace, monkeypatch):
+def test_config(temp_workspace):
+    """A CONFIG pointed at temp dirs, REBOUND everywhere for the test's duration.
+
+    Two things the previous version got wrong:
+
+    1. AstraConfig is frozen, so it must be REBUILT with dataclasses.replace,
+       not mutated. Env-var monkeypatching does not work either: config.py reads
+       os.environ in the class body, so the defaults are fixed at import time and
+       a fresh AstraConfig() would still see the old values.
+
+    2. Returning the new object is not enough — modules bind `CONFIG` at import,
+       so they keep the old one. We rebind config.CONFIG and sweep sys.modules
+       for every module holding the old object, then restore in `finally` with a
+       second sweep keyed on the NEW object, which also catches modules imported
+       DURING the test.
     """
-    Create a test configuration that points to temporary directories.
+    import config as _config
 
-    Monkeypatches CONFIG to use test paths.
-    """
-    from config import CONFIG, AstraConfig
+    old = _config.CONFIG
+    cfg = dataclasses.replace(
+        old,
+        project=dataclasses.replace(
+            old.project,
+            workspace=str(temp_workspace),
+            tools_dir=str(temp_workspace / "tools"),
+            archives_dir=str(temp_workspace / "archives"),
+        ),
+    )
+    for d in (cfg.project.workspace, cfg.project.tools_dir, cfg.project.archives_dir):
+        Path(d).mkdir(parents=True, exist_ok=True)
 
-    # Create config override
-    test_cfg = AstraConfig()
-    test_cfg.project.workspace = str(temp_workspace)
-    test_cfg.project.tools_dir = str(temp_workspace / "tools")
-    test_cfg.project.archives_dir = str(temp_workspace / "archives")
+    def _rebind(want, new):
+        """Point every module holding `want` at `new`.
 
-    # Ensure directories exist
-    Path(test_cfg.project.tools_dir).mkdir(parents=True, exist_ok=True)
-    Path(test_cfg.project.archives_dir).mkdir(parents=True, exist_ok=True)
+        The getattr itself must be guarded: sys.modules holds None entries, and
+        some modules define a lazy module __getattr__ that raises on an unknown
+        name (direct_model's torchvision stub raises ModuleNotFoundError). An
+        unguarded sweep therefore blew up BEFORE the yield, so the finally below
+        never ran and CONFIG was left pointing at a deleted temp directory.
+        """
+        for mod in list(sys.modules.values()):
+            if mod is None:
+                continue
+            try:
+                if getattr(mod, "CONFIG", None) is want:
+                    mod.CONFIG = new
+            except Exception:  # noqa: BLE001 - a hostile module must not break the sweep
+                continue
 
-    return test_cfg
+    _config.CONFIG = cfg
+    _rebind(old, cfg)
+    try:
+        yield cfg
+    finally:
+        _config.CONFIG = old
+        # Keyed on the NEW object, so modules imported DURING the test are caught too.
+        _rebind(cfg, old)
 
 
 # ==================================================================================
@@ -217,37 +242,26 @@ def test_config(temp_workspace, monkeypatch):
 
 @pytest.fixture
 def capture_logs(caplog):
-    """Fixture to capture and assert on log messages."""
+    """Assert on log output."""
     class LogCapture:
         def __init__(self, caplog):
             self.caplog = caplog
 
         def assert_logged(self, message: str, level: str = "INFO") -> bool:
-            """Check if a message was logged at the given level."""
-            for record in self.caplog.records:
-                if message in record.message and record.levelname == level:
-                    return True
-            return False
+            return any(message in r.message and r.levelname == level
+                       for r in self.caplog.records)
 
         def get_messages(self) -> List[str]:
-            """Get all logged messages."""
             return [r.message for r in self.caplog.records]
 
     return LogCapture(caplog)
 
 
 # ==================================================================================
-# Markers for Test Organization
+# Markers
 # ==================================================================================
 
 def pytest_configure(config):
-    """Register custom pytest markers."""
-    config.addinivalue_line(
-        "markers", "slow: marks tests as slow (deselect with '-m \"not slow\"')"
-    )
-    config.addinivalue_line(
-        "markers", "integration: marks tests as integration tests"
-    )
-    config.addinivalue_line(
-        "markers", "performance: marks tests that measure performance"
-    )
+    """Register markers. 'slow' is also in pytest.ini; re-registering is a no-op."""
+    config.addinivalue_line("markers", "integration: marks tests as integration tests")
+    config.addinivalue_line("markers", "performance: marks tests that measure performance")

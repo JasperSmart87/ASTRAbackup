@@ -838,7 +838,12 @@
                 const r = await fetch('/api/brush/ask',{method:'POST',
                     headers:{'Content-Type':'application/json'}, body:'{}'});
                 const s = await r.json();
-                if(s.hers === false){ ans.textContent = s.wants === true
+                if(s.resumed){
+                    // nothing was asked: her canvas was already open
+                    ans.textContent = 'carrying on with "' + (s.subject||'')
+                        + '" \u2014 ' + (s.strokes||0) + ' stroke(s) so far';
+                }
+                else if(s.hers === false){ ans.textContent = s.wants === true
                     ? 'she said yes, but the model dropped before she named it \u2014 nothing opened'
                     : 'the model did not answer, so nothing was asked of her (cached stand-in)'; }
                 else if(s.busy){ ans.textContent = s.wants === true

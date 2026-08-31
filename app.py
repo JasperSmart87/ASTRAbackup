@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import sys as _sys
 import os as _os
+import re as _re_brush
 
 # ONE app module, not two.
 #
@@ -3629,6 +3630,160 @@ def _ask_her(question, wait_s: float = 2.0):
         cognitive_lock.release()
 
 
+def _brush(*args, timeout=180):
+    """Run one brush command as she would, and hand back what it printed."""
+    _tool = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
+                          "astra_tools", "brush.py")
+    import subprocess as _sp
+    try:
+        r = _sp.run([_sys.executable, _tool] + [str(a) for a in args],
+                    capture_output=True, text=True, timeout=timeout)
+        return ((r.stdout or "") + (r.stderr or "")).strip()
+    except Exception as _be:  # noqa: BLE001
+        return "brush failed: {}: {}".format(type(_be).__name__, _be)
+
+
+# Markdown-tolerant: she writes **EXECUTE_TOOL**: through her own voice, and
+# that is the same intent. Refusing it on formatting would be pedantry.
+_STROKE_RE = _re_brush.compile(
+    r"[*_`]*\s*EXECUTE_TOOL\s*[*_`]*\s*:\s*[*_`]*\s*"
+    r"brush\.py\s*[*_`]*\s*\|\s*stroke\s+(.+)", _re_brush.I)
+
+
+def _strokes_in(text):
+    """Every stroke command she wrote, in the order she wrote them.
+
+    Only EXECUTE_TOOL lines count. Prose about what she might paint is not a
+    stroke, and inventing one from it would be painting for her.
+    """
+    out = []
+    for line in str(text or "").splitlines():
+        m = _STROKE_RE.search(line)
+        if m:
+            arg = m.group(1).strip().strip("`").strip()
+            if arg:
+                out.append(arg.split())
+    return out
+
+
+def _says_finished(text):
+    """Has she said the picture is done?
+
+    Deliberately narrow: a bare word, or her own save command. "I could stop
+    soon" is not finishing, and treating it as such would take the decision
+    off her.
+    """
+    s = " ".join(str(text or "").split()).lower()
+    if "brush.py | save" in s or "brush.py|save" in s:
+        return True
+    # "I have not finished yet" carries the word and means the opposite.
+    # Stopping there would end the picture on the one sentence saying it is
+    # not done, which is the reading that must never win.
+    if _re_brush.search(r"\b(not|isn\'?t|aren\'?t|never)\s+(yet\s+)?"
+                        r"(finished|done|complete\w*)\b", s):
+        return False
+    return bool(_re_brush.search(r"\b(finished|done|complete|it is done|"
+                                 r"that is enough|no more)\b", s))
+
+
+def _paint_until_finished(title, max_rounds=12, max_strokes=60):
+    """Look, stroke, look again -- until she says it is finished.
+
+    The same shape as the breath continuation in brain.py: do a piece, show her
+    the result, ask whether there is more. Bounds end the loop and save what is
+    there; they never declare the picture finished for her.
+    """
+    import brush_state as _bs
+    laid = 0
+    refused = []          # what the last round would not take, and why
+    try:
+        for _round in range(1, max_rounds + 1):
+            st = _bs.canvas()
+            if not st or not st.get("open"):
+                log.info("[BRUSH] canvas closed mid-paint; stopping.")
+                return
+            seen = _brush("look")
+            _back = ""
+            if refused:
+                # Without this she writes the same rejected colour again, and
+                # the loop fails identically forever while looking busy.
+                _back = ("\n\nMy last strokes that did NOT go down, and why:\n  "
+                         + "\n  ".join(refused[:4])
+                         + "\nI use a colour from the list, or a #rrggbb value.\n")
+            ask = (
+                "I am painting: {!r}. This is my canvas as it stands.\n\n{}{}\n\n"
+                "I put down the next strokes now, as EXECUTE_TOOL lines, one per "
+                "line -- as many as this stage of the picture needs. If the "
+                "picture is finished I say FINISHED instead and put down no "
+                "more."
+            ).format(title, seen, _back)
+            # Her chat identity suppresses tool syntax by design -- "Talk like
+            # someone in the room. No stage directions" -- and brain.py strips
+            # calls out of chat replies elsewhere. Measured: through that
+            # identity she wrote prose with **EXECUTE_TOOL** buried in it; with
+            # the prompt below she wrote clean command lines. The picture is
+            # still entirely hers; only the form of the answer is constrained.
+            _paint_sys = (
+                "I am painting. I answer ONLY with EXECUTE_TOOL lines, one per "
+                "line, and nothing else -- no explanation, no commentary, no "
+                "markdown. Each line is exactly:\n"
+                "EXECUTE_TOOL: brush.py | stroke <shape> <numbers> <colour>\n"
+                "Numbers are separated by spaces. The colour is one I have been "
+                "given or a #rrggbb value. If the picture is finished I answer "
+                "with the single word FINISHED and nothing else."
+            )
+            try:
+                with cognitive_lock:
+                    reply = brain.query_lm(ask, system=_paint_sys, temp=0.8)
+            except Exception as _qe:  # noqa: BLE001
+                log.warning("[BRUSH] asking for the next stroke failed: {}".format(_qe))
+                return
+            if not _reply_is_hers(reply):
+                log.warning("[BRUSH] the model did not answer for the next "
+                            "stroke; leaving the canvas as it is.")
+                return
+
+            cmds = _strokes_in(reply)
+            if not cmds:
+                if _says_finished(reply):
+                    log.info("[BRUSH] she says it is finished after {} stroke(s).".format(laid))
+                    break
+                log.info("[BRUSH] round {}: no stroke and no FINISHED; stopping "
+                         "rather than guessing.".format(_round))
+                break
+
+            refused = []
+            for c in cmds:
+                if laid >= max_strokes:
+                    log.info("[BRUSH] stroke bound reached ({}).".format(max_strokes))
+                    break
+                res = _brush("stroke", *c)
+                _first = (res or "").splitlines()[0] if res else ""
+                _no = ("did not parse" in _first.lower()
+                       or "do not have a colour" in (res or "").lower()
+                       or "failed" in _first.lower()[:40])
+                if _no:
+                    refused.append("{}  ->  {}".format(" ".join(c)[:60],
+                                                       _first[:100]))
+                    log.info("[BRUSH] refused: {} :: {}".format(
+                        " ".join(c)[:60], _first[:100]))
+                    continue
+                laid += 1
+                push_event("brush_stroke", {"n": laid, "cmd": " ".join(c)})
+            if laid >= max_strokes:
+                break
+            if _says_finished(reply):
+                log.info("[BRUSH] she finished on the same breath as her last strokes.")
+                break
+
+        out = _brush("save")
+        log.info("[BRUSH] {} stroke(s) down. {}".format(
+            laid, (out or "").splitlines()[0][:160] if out else "saved"))
+        push_event("brush_done", {"strokes": laid})
+    except Exception as _pe:  # noqa: BLE001
+        log.warning("[BRUSH] painting stopped: {}: {}".format(type(_pe).__name__, _pe))
+
+
 def _read_yes_no(text):
     """True / False / None -- None means her answer could not be read.
 
@@ -3676,6 +3831,23 @@ def api_brush_ask():
     try:
         import brush_state as _bs
         import subprocess as _sp
+
+        # An open canvas is a yes she already gave. Asking again puts a settled
+        # question back to her -- and a "no" to it reads as refusing her own
+        # picture, which is not what she would be answering. Measured live:
+        # she named "A storm over twilight." at 21:40, and the next press asked
+        # whether she wanted to paint at all. Resume instead.
+        _already = _bs.canvas()
+        if _already and _already.get("open"):
+            _t = str(_already.get("title") or "")
+            _n = len(_already.get("strokes") or [])
+            log.info("[BRUSH] canvas already open ({!r}, {} stroke(s)) - "
+                     "resuming rather than re-asking.".format(_t, _n))
+            threading.Thread(target=_paint_until_finished, args=(_t,),
+                             daemon=True).start()
+            return jsonify({"asked": False, "resumed": True, "wants": True,
+                            "subject": _t, "strokes": _n, "open": True,
+                            "painting": True})
 
         q1 = ("Do you want to paint something right now? Answer with just "
               "yes or no.")
@@ -3765,9 +3937,16 @@ def api_brush_ask():
         else:
             log.info("[BRUSH] she said yes and named {!r}, but the easel still "
                      "carries {!r} (work already on it).".format(title, _on_easel))
+        if _opened:
+            # She has a canvas and a subject; painting is hers to do now. On a
+            # thread so the button returns at once and the Paint panel, which
+            # polls every 3s already, shows the strokes arriving.
+            _th_p = threading.Thread(target=_paint_until_finished,
+                                     args=(_on_easel,), daemon=True)
+            _th_p.start()
         return jsonify({"asked": True, "wants": True, "said": a1,
                         "subject": _on_easel, "requested": title,
-                        "adopted": _adopted, "open": _opened,
+                        "adopted": _adopted, "open": _opened, "painting": _opened,
                         "tool": ((_r.stdout or "") + (_r.stderr or ""))[:400]})
     except Exception as _ae:  # noqa: BLE001
         log.warning("[BRUSH] ask failed: {}: {}".format(type(_ae).__name__, _ae))

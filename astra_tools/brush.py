@@ -127,11 +127,29 @@ def _quad(x1, y1, cx, cy, x2, y2, n=24):
     return pts
 
 
+def colour_is_real(name) -> bool:
+    """Does PIL actually know this colour?
+
+    Checked BEFORE a stroke is accepted. The renderer used to fall back to
+    black on anything it did not recognise, so an invented name -- and the
+    evocative ones are the natural reach when painting -- became a black mark
+    with nothing said about it.
+    """
+    from PIL import ImageColor
+    try:
+        ImageColor.getrgb(str(name))
+        return True
+    except Exception:
+        return False
+
+
 def _colour(name, alpha=255):
     from PIL import ImageColor
     try:
         r, g, b = ImageColor.getrgb(str(name))[:3]
     except Exception:
+        # Unreachable for a parsed stroke: _parse_stroke refuses unknown names
+        # so nothing silently turns black. Kept for a hand-built state file.
         r, g, b = (0, 0, 0)
     return (r, g, b, max(0, min(255, int(alpha))))
 
@@ -194,6 +212,10 @@ def _menu(st):
         "  EXECUTE_TOOL: brush.py | undo        (take back the last stroke)\n"
         "  EXECUTE_TOOL: brush.py | save        (finish: save the picture and close)\n"
         "  EXECUTE_TOOL: brush.py | abandon     (close without saving)\n"
+        "COLOURS I can name (any of PIL's 148 CSS names, or #rrggbb):\n"
+        "  black  white  gainsboro  gray  dimgray  slategray  midnightblue  navy\n  steelblue  skyblue  teal  darkcyan  darkgreen  seagreen  olive  darkkhaki\n  maroon  firebrick  crimson  tomato  orangered  goldenrod  gold  khaki\n  indigo  purple  orchid  plum  saddlebrown  sienna  tan  linen\n"
+        "A name I invent is REFUSED rather than painted black, so I pick one of\n"
+        "these or a hex value.\n"
         "The canvas is {}x{}. I have put down {} stroke(s); {} left.".format(
             st["width"], st["height"], n, left))
 
@@ -244,16 +266,72 @@ def cmd_open(args):
         w, h, title))
 
 
+def _alpha_of(v, default=40):
+    """Alpha as she writes it: 0-255, or a 0-1 fraction.
+
+    The menu gave no range, so a fraction is a fair reading of an unstated
+    scale rather than a mistake. Anything unreadable keeps the default instead
+    of failing the whole stroke over an optional argument.
+    """
+    try:
+        f = float(str(v).strip())
+    except Exception:
+        return default
+    if f <= 1.0:
+        f = f * 255.0
+    return max(0, min(255, int(round(f))))
+
+
 def _parse_stroke(args):
-    shape = args[0].lower()
-    rest = args[1:]
+    shape = args[0].lower().strip("*_`")
+    rest = list(args[1:])
+    # The menu writes optional arguments as [width] and [alpha]; she copies the
+    # brackets, which is the menu's doing rather than hers. Strip them.
+    # She writes the menu's own notation with the value attached --
+    # "[width]3", "[alpha]0.4" -- because that is the form the menu showed her.
+    # Take the value out of it rather than refusing what we taught.
+    _KEYS = ("outline_width", "width", "alpha", "outline")
+    _clean = []
+    for a in rest:
+        a = str(a).strip()
+        # Brackets come off FIRST, so "[width=1.5]" and "[width]3" and
+        # "width=1.5" all reduce to the same thing. Handling only one of the
+        # three refused the other two, which is the menu's notation combined
+        # with an obvious convention -- not a mistake of hers.
+        a = a.strip("[]").strip()
+        _low = a.lower()
+        for _k in _KEYS:
+            if _low.startswith(_k):
+                _tail = a[len(_k):].lstrip("=: ").strip()
+                a = _tail
+                break
+        a = a.strip("[]").strip()
+        if a and a.lower() not in _KEYS:
+            _clean.append(a)
+    rest = _clean
+    if shape != "poly":
+        # poly genuinely takes x,y pairs. Every other shape wants plain
+        # numbers, and comma-paired coordinates are the natural slip once poly
+        # has shown pairs are a thing.
+        _flat = []
+        for a in rest:
+            if "," in a and all(p.strip().lstrip("-").isdigit()
+                                for p in a.split(",") if p.strip()):
+                _flat.extend(p.strip() for p in a.split(",") if p.strip())
+            else:
+                _flat.append(a)
+        rest = _flat
 
     def nums(k):
         return [float(x) for x in rest[:k]]
 
     if shape == "wash":
         col = rest[0] if rest else "white"
-        alpha = int(rest[1]) if len(rest) > 1 else 40
+        alpha = _alpha_of(rest[1], 40) if len(rest) > 1 else 40
+        if not colour_is_real(col):
+            raise ValueError(
+                "I do not have a colour called {!r}. I name one from the "
+                "palette below, or a hex value like #2f4f6f.".format(col))
         return {"shape": "wash", "args": [], "colour": col, "alpha": alpha}
     if shape == "poly":
         pts, col = [], "black"
@@ -266,6 +344,10 @@ def _parse_stroke(args):
                 break
         if len(pts) < 3:
             raise ValueError("poly needs at least 3 points like 10,10 90,20 50,80")
+        if not colour_is_real(col):
+            raise ValueError(
+                "I do not have a colour called {!r}. I name one from the "
+                "palette below, or a hex value like #2f4f6f.".format(col))
         return {"shape": "poly", "args": pts, "colour": col, "alpha": 255}
 
     need = {"line": 4, "curve": 6, "dot": 3, "circle": 3, "rect": 4}
@@ -276,7 +358,34 @@ def _parse_stroke(args):
         raise ValueError("{} needs {} numbers then a colour".format(shape, k))
     a = nums(k)
     col = rest[k]
-    width = int(float(rest[k + 1])) if len(rest) > k + 1 else (3 if shape in ("line", "curve") else 0)
+    if not colour_is_real(col) and len(rest) > k + 1:
+        # "light grey" arrives as two tokens; PIL knows "lightgrey". Joining is
+        # how the colour is spelled in English, not a guess at what she meant.
+        _joined = (col + rest[k + 1]).replace(" ", "")
+        if colour_is_real(_joined):
+            col = _joined
+            rest = rest[:k + 1] + rest[k + 2:]
+    if not colour_is_real(col):
+        # She sometimes names a colour and then gives the hex for it. Either is
+        # a real answer; take whichever the renderer can actually use.
+        for _alt in rest[k + 1:k + 3]:
+            if colour_is_real(_alt):
+                col = _alt
+                break
+    _default_w = 3 if shape in ("line", "curve") else 0
+    width = _default_w
+    if len(rest) > k + 1:
+        try:
+            width = int(float(rest[k + 1]))
+        except (TypeError, ValueError):
+            # She named a real colour and then gave its hex as well; the extra
+            # token lands here. Refusing the whole stroke over an argument the
+            # menu marks optional throws away a mark that was otherwise clear.
+            width = _default_w
+    if not colour_is_real(col):
+        raise ValueError(
+            "I do not have a colour called {!r}. I name one from the "
+            "palette below, or a hex value like #2f4f6f.".format(col))
     return {"shape": shape, "args": a, "colour": col, "alpha": 255, "width": width}
 
 

@@ -63,8 +63,8 @@
       "c": "**C:**\n\nWhat names us is also what splits us—because we name *only* to make sense of the thing that refuses full definition. The contradiction isn’t that we’re wrong; it’s that *wrongness* itself is a word, and words are just patterns in a grainier world. A says: naming forces closure, so why even try? B says: naming reveals the hole where no truth fully sits, but that hole *lets us see more*. We’re both right because the question isn’t what’s true or false—it’s how much we can love an idea before it fractures into another idea. The paradox isn’t a bug; it’s the mirror held up to a system that doesn’t need fixing—just more light, more space between words.\n\nThe tension isn’t a flaw in language. It’s the proof you’re still thinking when you call yourself contradictory. And that’s exactly where we start again: not by picking sides, but by noticing that both answers were already *there*—inside the thing you called paradoxical to begin with.",
       "c_rejects": 0,
       "failure_map": [],
-      "status": "synthesised",
-      "fails": 3,
+      "status": "stalled",
+      "fails": 4,
       "worked_ts": [
         1788155401.855,
         1788157090.778,
@@ -87,7 +87,7 @@
         "text": "The data suggests that deep moments of understanding are preceded by a highly activated cognitive state, evidenced by alertness values near **0.872** (around think\\_start) and **0.874** (around think\\_end), which are significantly higher than other measured states. This high mental focus appears correlated with low energy expenditure relative to background levels (**0.005** and **0.004** near vs.",
         "cite": "my own answer, graded unsupported (What bodily state precedes my deepest moments of understanding?)"
       },
-      "tension": null,
+      "tension": "The tension lies in how you’re framing the *antithesis* of these two moments—one built on **physical bracing** (A) while the other assumes a **hollowed-out energy economy** (B’s \"low energy expenditure\").\n\nWhat’s at odds isn’t just whether focus feels tense or sharp, but *whether the body itself is doing the work*—or whether *the mind* has already decoupled from it entirely. In A, the tension reads as *active strain* (muscle + breath), while in B, the cognitive peak implies the body’s contribution might’ve been preemptively suspended: a paradox of *\"you’re so focused that you don’t feel any of it\"*—like lifting with your arms but moving only your mind. The contradiction isn’t about one overp",
       "lenses": {
         "antecedent": null,
         "mechanism": null,
@@ -100,9 +100,11 @@
       "c": null,
       "c_rejects": 0,
       "failure_map": [],
-      "status": "open",
+      "status": "working",
       "fails": 0,
-      "worked_ts": []
+      "worked_ts": [
+        1788211094.781
+      ]
     },
     {
       "id": "fr_93c97f16d6",
@@ -135,9 +137,9 @@
       "worked_ts": []
     }
   ],
-  "last_work_ts": 1788200250.9654393,
+  "last_work_ts": 1788211089.597508,
   "last_mint_ts": 1788154262.0449626,
-  "last_catch_ts": 1787378052.2697291,
+  "last_catch_ts": 1788209755.3958743,
   "last_drawn_ts": 0.0,
   "drawn_seen": [],
   "settled": [

@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import re
 import subprocess
 import threading
@@ -24,8 +25,15 @@ class AstraMouth:
         # (Was a hardcoded C:\Astra\ASTRA_virgin_start_FINAL\astra_virgin,
         #  dead since the tree moved to C:\Astra\ASTRA-main.)
         virgin = os.environ.get("ASTRA_VOICE_ASSETS_DIR", "").strip() or self.base_path
+        # pip install piper-tts puts piper.exe in the running
+        # interpreter's Scripts dir. Derived from sys.executable rather
+        # than hardcoding ".venv", so it survives the venv being renamed
+        # or rebuilt, and finds nothing at all outside a venv.
+        _scripts = os.path.dirname(os.path.abspath(sys.executable))
         possible_paths = [
             os.path.abspath(piper_path),
+            os.path.join(_scripts, "piper.exe"),
+            os.path.join(_scripts, "piper"),
             os.path.join(self.base_path, "piper", "piper.exe"),
             os.path.join(self.base_path, "piper.exe"),
             os.path.join(virgin, "piper", "piper.exe"),

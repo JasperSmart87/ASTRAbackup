@@ -95,6 +95,16 @@ accelerate
 bitsandbytes
 repeng
 
+# ---- Voice (piper TTS) ----------------------------------------------------
+# mouth.py shells out to piper.exe. The pip package installs one into the
+# venv's Scripts dir and aliases every flag mouth.py builds (--model,
+# --config, --length_scale, --noise_scale, --noise_w, --output_file), so it
+# is a drop-in for the standalone binary this code was written against.
+# The VOICE ITSELF is not pip-installable and is gitignored (.gitignore:61):
+# en_GB-alba-medium.onnx + .onnx.json must be placed beside mouth.py, or
+# pointed at with ASTRA_VOICE_ASSETS_DIR. Without them: "Voice offline".
+piper-tts
+
 # ---- Test tooling (dev only; not required to run ASTRA) -------------------
 # Not currently installed in .venv. Needed for test_core_modules.py and the
 # coder TEST: verb. Unpinned — install the current release.

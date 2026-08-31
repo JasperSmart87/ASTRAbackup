@@ -20,7 +20,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.3346545703243811,
+      "a": 0.42394687416564214,
       "updated": 1787488833.5533848,
       "_open": 1787488833.5533848
     },
@@ -44,7 +44,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.3346545703243811,
+      "a": 0.42394687416564214,
       "updated": 1787488833.5700004,
       "_open": 1787488833.5700004
     },
@@ -53,15 +53,15 @@
       "name": "speak_short",
       "note": "speak two short sentences under 220 characters",
       "cue": {},
-      "n_try": 537,
-      "n_ok": 529,
+      "n_try": 539,
+      "n_ok": 531,
       "last_error": "",
       "latency_ema": 0.0,
       "stage": "associative",
-      "salience": 0.05,
-      "residency": "COLD",
+      "salience": 0.51,
+      "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788170826.6203144
+      "updated": 1788205317.3700902
     },
     "recall_when_asked": {
       "id": "recall_when_asked",
@@ -83,18 +83,16 @@
       "name": "wait_then_speak",
       "note": "wait_then_speak",
       "cue": {},
-      "n_try": 195,
-      "n_ok": 195,
+      "n_try": 198,
+      "n_ok": 198,
       "last_error": "",
-      "latency_ema": 0.016889698282631874,
+      "latency_ema": 0.01811995469796971,
       "stage": "autonomous",
-      "salience": 2.6399999999999983,
+      "salience": 3.0,
       "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788204133.752905,
+      "updated": 1788205849.5386863,
       "contents": [
-        "bf0dd1e6-c264-4bbb-893f-011dd969c19e",
-        "35361706-e17b-4cb9-bc49-f4a8dacba9e5",
         "6296913a-131a-418e-8f6f-b41450b64d7f",
         "8c47117c-0dbb-4bc4-9520-d92419aa0701",
         "57b23d7f-a70c-43d3-afb9-16ab9b7f699a",
@@ -116,7 +114,9 @@
         "9e3ff703-3183-4453-ac24-bea76ae1cb69",
         "fc89e6b8-a3de-494c-8021-9633edecb8b7",
         "5d0bcd59-4437-4468-821e-7be11e7ec074",
-        "d25ff3b4-e393-4c13-a5ea-60286a317396"
+        "d25ff3b4-e393-4c13-a5ea-60286a317396",
+        "11f02ad2-5244-4d2f-89ef-8f6c56bba66a",
+        "978ecb12-bb98-4666-beee-ad36b1565081"
       ],
       "kind": "method"
     },
@@ -146,15 +146,15 @@
       "name": "map_old_to_new",
       "note": "map_old_to_new",
       "cue": {},
-      "n_try": 62,
-      "n_ok": 62,
+      "n_try": 63,
+      "n_ok": 63,
       "last_error": "",
-      "latency_ema": 0.015290802729000432,
+      "latency_ema": 0.014303515561728524,
       "stage": "autonomous",
-      "salience": 1.8399999999999985,
+      "salience": 2.1599999999999984,
       "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788203946.6283472,
+      "updated": 1788205607.977204,
       "contents": [
         "crystal0",
         "Neuro-Sama YouTube"
@@ -199,7 +199,7 @@
         "Self-Aware AI Neuro-Sama - YouTube",
         "Cozy - YouTube"
       ],
-      "n_seen": 2878,
+      "n_seen": 2937,
       "salience": 3.0,
       "residency": "ACTIVE"
     },

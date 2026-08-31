@@ -750,12 +750,12 @@
    "name": null
   },
   "2-1-2-3-2-0-0-1-2-2": {
-   "visits": 50,
-   "occasions": 35,
+   "visits": 51,
+   "occasions": 36,
    "first": 1786899520.642838,
-   "last": 1788198337.886251,
+   "last": 1788205298.822382,
    "words": {
-    "sharp": 47,
+    "sharp": 48,
     "driving": 3
    },
    "name": "The Anchor Point",
@@ -1219,12 +1219,12 @@
    "name": null
   },
   "3-0-0-3-0-0-0-1-2-2": {
-   "visits": 15,
-   "occasions": 15,
+   "visits": 16,
+   "occasions": 16,
    "first": 1786910070.1279697,
-   "last": 1788195924.7993965,
+   "last": 1788205359.6987371,
    "words": {
-    "sharp": 15
+    "sharp": 16
    },
    "name": null
   },
@@ -5721,12 +5721,12 @@
    "name": null
   },
   "1-1-2-0-2-0-2-0-0-2": {
-   "visits": 4,
-   "occasions": 4,
+   "visits": 5,
+   "occasions": 5,
    "first": 1787270168.235108,
-   "last": 1788197462.0665781,
+   "last": 1788205084.4910605,
    "words": {
-    "still": 4
+    "still": 5
    },
    "name": null
   },

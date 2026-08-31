@@ -52656,7 +52656,7 @@
     "subject": "Does reaching something resolve ambiguity more often than just sitting still?",
     "first_seen": 1786610477.488,
     "last_touched": 1788211676.314,
-    "last_moved": 1788212325.502,
+    "last_moved": 1788213081.599,
     "touches": 29,
     "tags": [
       "ambiguity",
@@ -52674,31 +52674,6 @@
     ],
     "movements": [
       {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788211676.314
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788211851.717
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge stayed, but what it feels like changed: braced -> restless",
-        "ts": 1788211854.513
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge to move is gone after moving",
-        "ts": 1788211856.823
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788211858.95
-      },
-      {
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
         "ts": 1788211861.098
@@ -52712,6 +52687,31 @@
         "kind": "acted",
         "detail": "the urge changed: 'to be touched' -> 'to be left alone'",
         "ts": 1788212325.502
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1788213076.266
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge stayed, but what it feels like changed: braced -> restless",
+        "ts": 1788213077.605
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge to move is gone after moving",
+        "ts": 1788213078.934
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1788213080.264
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge to move is gone after moving",
+        "ts": 1788213081.599
       }
     ],
     "state": "resolving",

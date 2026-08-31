@@ -207,7 +207,9 @@ def _menu(st):
         "  EXECUTE_TOOL: brush.py | stroke circle x y radius colour [outline_width]\n"
         "  EXECUTE_TOOL: brush.py | stroke rect   x1 y1 x2 y2 colour [outline_width]\n"
         "  EXECUTE_TOOL: brush.py | stroke poly   x1,y1 x2,y2 x3,y3 colour\n"
-        "  EXECUTE_TOOL: brush.py | stroke wash   colour [alpha]\n"
+        "  EXECUTE_TOOL: brush.py | stroke wash   colour [alpha 0-255]\n"
+        "      -- a wash covers the WHOLE canvas INCLUDING everything I have\n"
+        "         already painted. Every one mutes the marks under it.\n"
         "  EXECUTE_TOOL: brush.py | look        (look again without painting)\n"
         "  EXECUTE_TOOL: brush.py | undo        (take back the last stroke)\n"
         "  EXECUTE_TOOL: brush.py | save        (finish: save the picture and close)\n"
@@ -216,8 +218,11 @@ def _menu(st):
         "  black  white  gainsboro  gray  dimgray  slategray  midnightblue  navy\n  steelblue  skyblue  teal  darkcyan  darkgreen  seagreen  olive  darkkhaki\n  maroon  firebrick  crimson  tomato  orangered  goldenrod  gold  khaki\n  indigo  purple  orchid  plum  saddlebrown  sienna  tan  linen\n"
         "A name I invent is REFUSED rather than painted black, so I pick one of\n"
         "these or a hex value.\n"
-        "The canvas is {}x{}. I have put down {} stroke(s); {} left.".format(
-            st["width"], st["height"], n, left))
+        "The canvas is {}x{}. I have put down {} stroke(s); {} left.\n"
+        "{} glaze(s) laid so far, with {} mark(s) sitting on top of the last "
+        "one -- another wash would put those under it.".format(
+            st["width"], st["height"], n, left,
+            _wash_tally(st)[0], _wash_tally(st)[1]))
 
 
 def _report(st, what_happened, look=True):
@@ -264,6 +269,23 @@ def cmd_open(args):
     _save_state(st)
     return _report(st, "Canvas open: {}x{}, white, titled {!r}. Nothing on it yet.".format(
         w, h, title))
+
+
+def _wash_tally(st):
+    """(washes laid, marks under the last wash) -- what a new wash would cost.
+
+    Only marks that come AFTER the last wash are still fully visible; anything
+    before it is already glazed. So the number that matters when deciding
+    whether to wash again is how much fresh work is about to go under.
+    """
+    ss = (st or {}).get("strokes") or []
+    washes = sum(1 for s in ss if s.get("shape") == "wash")
+    fresh = 0
+    for s in reversed(ss):
+        if s.get("shape") == "wash":
+            break
+        fresh += 1
+    return washes, fresh
 
 
 def _alpha_of(v, default=40):
@@ -328,6 +350,17 @@ def _parse_stroke(args):
     if shape == "wash":
         col = rest[0] if rest else "white"
         alpha = _alpha_of(rest[1], 40) if len(rest) > 1 else 40
+        _st_now = _load()
+        _w, _fresh = _wash_tally(_st_now)
+        # Washing a bare canvas as a ground is free -- nothing under it to
+        # lose. The damage is glazing over work, again and again, without
+        # being able to see the accumulation.
+        if _w >= 3 and _fresh > 0:
+            raise ValueError(
+                "I have already glazed the whole canvas {} times, and {} "
+                "mark(s) would go under another one. That is what flattened "
+                "the last picture. I paint marks instead, or `undo` back to "
+                "the glaze I want.".format(_w, _fresh))
         if not colour_is_real(col):
             raise ValueError(
                 "I do not have a colour called {!r}. I name one from the "

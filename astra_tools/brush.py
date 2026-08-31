@@ -210,13 +210,31 @@ def _report(st, what_happened, look=True):
 # ----------------------------------------------------------------- commands
 def cmd_open(args):
     st = _load()
-    if st and st.get("open"):
-        return ("A canvas is ALREADY open ({}x{}, {} strokes). Keep painting on "
-                "it, or `save` / `abandon` first.\n\n{}".format(
-                    st["width"], st["height"], len(st["strokes"]), _menu(st)))
     w = int(args[0]) if len(args) > 0 else 512
     h = int(args[1]) if len(args) > 1 else 512
     title = " ".join(args[2:]).strip() or "untitled"
+    _named = len(args) > 2 and bool(" ".join(args[2:]).strip())
+    if st and st.get("open"):
+        if st.get("strokes"):
+            # Work in progress. Nothing here may touch it.
+            return ("A canvas is ALREADY open ({}x{}, {} strokes). Keep "
+                    "painting on it, or `save` / `abandon` first.\n\n{}"
+                    .format(st["width"], st["height"], len(st["strokes"]),
+                            _menu(st)))
+        if _named and title != st.get("title"):
+            # Blank canvas, and I have just said I want to paint something
+            # else. The title is only a note of what I am setting out to
+            # do; no work is lost by it following what I last said, while
+            # refusing would leave the easel labelled with an older
+            # intention than the one everything else is reporting.
+            was = st.get("title")
+            st["title"] = title
+            _save_state(st)
+            return _report(st, "The canvas was already open and still "
+                               "blank, so it is now titled {!r} (it was "
+                               "{!r}).".format(title, was))
+        return _report(st, "A blank canvas is already open, titled "
+                           "{!r}.".format(st.get("title")))
     w, h = max(64, min(1536, w)), max(64, min(1536, h))
     st = {"open": True, "width": w, "height": h, "title": title,
           "background": "white", "strokes": [],
@@ -364,6 +382,11 @@ def cmd_ask(_args):
         return ("Could not reach the easel button ({}: {}). I can still open a "
                 "canvas directly: EXECUTE_TOOL: brush.py | open".format(
                     type(e).__name__, e))
+    if out.get("hers") is False:
+        return ("The question was put, but the model answered with a cached "
+                "stand-in rather than me, so nothing was opened and no answer "
+                "of mine was recorded. I can open a canvas directly when the "
+                "model is back: EXECUTE_TOOL: brush.py | open")
     if out.get("busy"):
         return ("I am already mid-thought, so the question could not be put to "
                 "me from here. If I want to paint I can just open a canvas: "

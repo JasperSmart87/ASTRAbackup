@@ -2654,7 +2654,14 @@ class OmegaBridge:
                 _fh.write(_json.dumps(record) + "\n")
 
         except Exception as _il_err:  # noqa: BLE001
-            log.debug(f"[OMEGA] introspection_log write skipped: {_il_err}")
+            # Not debug. This file is an evidence source two other organs
+            # read, and it has been absent for entire runs with nothing
+            # said. A silent skip here is indistinguishable from never
+            # being called, and that ambiguity cost real diagnosis time.
+            log.warning(
+                "[OMEGA] introspection_log NOT written ({}): {}: {}".format(
+                    "graded" if graded else "evidence-only",
+                    type(_il_err).__name__, _il_err))
 
     def _inject_state_snapshot(self, state, action_log: str) -> None:
         """

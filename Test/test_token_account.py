@@ -1,4 +1,4 @@
-"""Working context is 2048. Prompt + answer must fit."""
+"""One working context, shared by config and the trimmer. Prompt + answer fit."""
 from __future__ import annotations
 
 import os
@@ -13,13 +13,24 @@ import token_account as ta  # noqa: E402
 
 
 class TokenAccount(unittest.TestCase):
-    def test_working_is_2048(self):
-        self.assertEqual(ta.WORKING, 2048)
-        self.assertIn("2048", ta.NOTICE)
+    def test_working_matches_config(self):
+        """The trimmer and config must not disagree about the budget.
+
+        They read the same env var and once carried different fallbacks
+        (8192 in config.py, 2048 here), so with nothing set the trimmer ran
+        at a quarter of the configured context and cut history that did not
+        need cutting. Pinning one half could never catch that; the
+        agreement is the invariant.
+        """
+        from config import CONFIG
+        self.assertEqual(ta.WORKING, CONFIG.llm.working_context)
+        self.assertGreater(ta.WORKING, 0)
+        # what she is told must be what is enforced
+        self.assertIn(str(ta.WORKING), ta.NOTICE)
 
     def test_cap_leaves_room_for_answer(self):
         out = ta.cap_output(1800, 8560)
-        self.assertLessEqual(1800 + out, 2048 + 16)
+        self.assertLessEqual(1800 + out, ta.WORKING + 16)
         self.assertGreaterEqual(out, ta.RESERVE_MIN)
 
     def test_fit_drops_history(self):
@@ -45,7 +56,7 @@ class TokenAccount(unittest.TestCase):
         body = fitted[0]["content"]
         self.assertIn("IDENTITY", body)
         self.assertIn("HOW I ANSWER", body)
-        self.assertIn("trimmed to 2048", body)
+        self.assertIn("trimmed to {}".format(ta.WORKING), body)
 
     def test_fit_keeps_recent_talk(self):
         sys = "IDENTITY. " + ("dump " * 1500) + " HOW I ANSWER: be brief."
@@ -76,7 +87,13 @@ class TokenAccount(unittest.TestCase):
         self.assertIn("_after_breath", brain)
         self.assertIn("clip_with_remainder", brain)
         self.assertNotIn("This spoken turn: at most two short sentences", brain)
-        self.assertIn("2048", ta.NOTICE)
+        self.assertIn(str(ta.WORKING), ta.NOTICE)
+        # And she is actually TOLD, in the prompt she answers from.
+        # NOTICE stated a budget for months while being imported by
+        # nothing, so the string existing is not evidence she knows it.
+        self.assertIn("_budget_line", brain)
+        self.assertIn("MY LIMITS", brain)
+        self.assertIn("{_budget_line}", brain)
         self.assertIn("640 characters", ta.call_notice(160))
         with open(os.path.join(_ROOT, "config.py"), encoding="utf-8") as fh:
             cfg = fh.read()

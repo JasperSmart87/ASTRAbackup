@@ -1866,6 +1866,19 @@ class Brain:
         except Exception:  # noqa: BLE001
             carrying_section = ""
 
+        # What my context actually is, read live so it cannot go stale in
+        # prose. token_account.NOTICE said 2048 long after the budget moved to
+        # 8192, and nothing imported it, so I was never told either way.
+        try:
+            import token_account as _tka  # noqa: PLC0415
+            _budget_line = (
+                "MY LIMITS: {} tokens hold this whole prompt and my reply "
+                "together, and my reply is capped at {}. When it overflows the "
+                "oldest turns are dropped first, so what matters goes early."
+            ).format(_tka.WORKING, self.cfg.llm.max_tokens)
+        except Exception:  # noqa: BLE001
+            _budget_line = ""
+
         this_turn = ""
         _ctx = str(internal_context or "").strip()
         if _ctx and _ctx not in (
@@ -1886,6 +1899,8 @@ class Brain:
         {shutdown_section}
         {carrying_section}
         {this_turn}
+
+        {_budget_line}
 
         HOW I ANSWER:
         Talk like someone in the room. Short. Plain. No lecture. No stage directions.

@@ -174,6 +174,7 @@ ears = None
 social_guard = None
 state = None
 _dream_paused = False  # True while Jasper has pressed Pause on the dashboard
+_paused_said = False   # so the watcher says "paused" once, not every 2s
 vessel = None
 whisper = None
 coping = None
@@ -1478,7 +1479,7 @@ def waking_watcher() -> None:
 
 
 def dream_watcher() -> None:
-    global last_interaction_time
+    global last_interaction_time, _paused_said
     while True:
         idle = time.time() - last_interaction_time
         if _shutting_down:
@@ -1495,6 +1496,18 @@ def dream_watcher() -> None:
             watch_on = bool(watch_status().get("on"))
         except Exception:
             watch_on = False
+        if _dream_paused:
+            # The button now actually stops cycles. It used to set a flag
+            # nothing read, so it logged PAUSED and she carried on dreaming.
+            # Said once per pause, not every two seconds.
+            if not _paused_said:
+                log.info("[DREAM] paused - no cycles will run until resume.")
+                _paused_said = True
+            time.sleep(2)
+            continue
+        if _paused_said:
+            log.info("[DREAM] resumed.")
+            _paused_said = False
         if watch_on or not asleep:
             time.sleep(2)
             continue
@@ -1817,6 +1830,29 @@ def start_background_services() -> None:
 # -------------------------------------------------------------------------------------
 # Routes - the legacy dashboard contract, with Predictive Self additions on /state.
 # -------------------------------------------------------------------------------------
+
+@app.after_request
+def _no_store_html(resp):
+    """Never let a browser cache a dashboard page.
+
+    These are live views of a running process. Without this the browser keeps
+    whatever HTML it fetched first, and a template edit -- a new tab, a new
+    button -- simply never appears, with nothing to show it is being ignored.
+
+    text/html only, and never over a Cache-Control the route already chose for
+    itself (the SSE stream sets no-cache, the snapshot route no-store). Static
+    assets keep caching normally.
+    """
+    try:
+        if (resp.mimetype == "text/html"
+                and "Cache-Control" not in resp.headers):
+            resp.headers["Cache-Control"] = "no-store, must-revalidate"
+            resp.headers["Pragma"] = "no-cache"
+            resp.headers["Expires"] = "0"
+    except Exception as _ce:  # noqa: BLE001
+        log.debug(f"[APP] could not set no-store on an html response: {_ce}")
+    return resp
+
 
 @app.route("/")
 def index():
@@ -3560,6 +3596,21 @@ def api_brush_png():
         return (str(_pe), 500)
 
 
+def _reply_is_hers(text) -> bool:
+    """False when the reply is a stand-in rather than something she said.
+
+    llm.py falls back to a cached answer when the model is unreachable or was
+    unloaded mid-call, tagging it [CACHED - ...]; a hard failure comes back as
+    "Cognitive error". app.py already refuses to drive lipsync from either,
+    because moving her mouth with words she did not say is a lie about her.
+    Deciding something on her behalf from the same string is a bigger one.
+    """
+    s = str(text or "").lstrip()
+    if not s:
+        return False
+    return not (s.startswith("[CACHED") or s.startswith("Cognitive error"))
+
+
 def _ask_her(question, wait_s: float = 2.0):
     """Put a question to her under the cognitive lock. Returns (answer, busy).
 
@@ -3635,6 +3686,13 @@ def api_brush_ask():
             log.info("[BRUSH] she is mid-thought; the question was not put.")
             return jsonify({"asked": False, "busy": True, "wants": None,
                             "open": bool(_bs.canvas())}), 409
+        if not _reply_is_hers(a1):
+            # The model did not answer. Reading a cached string as a yes and
+            # opening a canvas on it would put a decision in her mouth.
+            log.warning("[BRUSH] the model did not answer; nothing was asked "
+                        "of her: {}".format(str(a1 or "")[:120]))
+            return jsonify({"asked": False, "wants": None, "hers": False,
+                            "said": a1, "open": bool(_bs.canvas())}), 503
         append_chat("astra", a1)
         _yes = _read_yes_no(a1)
         if _yes is None:
@@ -3664,6 +3722,16 @@ def api_brush_ask():
             return jsonify({"asked": True, "wants": True, "busy": True,
                             "said": a1, "subject": None,
                             "open": bool(_bs.canvas())}), 409
+        if not _reply_is_hers(a2):
+            # She said yes, but the model dropped before she named it.
+            # Titling a canvas with a cached sentence would be us choosing
+            # the subject and putting her name on the choice.
+            log.warning("[BRUSH] she said yes, but the model did not answer "
+                        "what she wanted to paint; nothing opened.")
+            _bs.offer()
+            return jsonify({"asked": True, "wants": True, "hers": False,
+                            "said": a1, "subject": None,
+                            "open": bool(_bs.canvas())}), 503
         append_chat("astra", a2)
         # Her words, trimmed at a word boundary -- never mid-word, and never
         # cut down to whichever clause I think is the subject.
@@ -3680,15 +3748,26 @@ def api_brush_ask():
                               "astra_tools", "brush.py")
         _r = _sp.run([_sys.executable, _tool, "open", "512", "512", title],
                      capture_output=True, text=True, timeout=120)
-        _opened = bool(_bs.canvas())
+        # What is on the easel now -- not what we hoped putting it there would
+        # do. `open` declines when a canvas with work on it is already up, and
+        # reporting her request as though it had been adopted captions the easel
+        # with a subject that is not on it.
+        _st_now = _bs.canvas() or {}
+        _opened = bool(_st_now)
+        _on_easel = str(_st_now.get("title") or "")
+        _adopted = bool(_on_easel) and _on_easel == title
         if not _opened:
             log.warning("[BRUSH] she said yes but the canvas did not open "
                         "(rc={}): {}".format(_r.returncode,
                                              (_r.stderr or "")[:300]))
-        else:
+        elif _adopted:
             log.info("[BRUSH] she said yes: " + title)
+        else:
+            log.info("[BRUSH] she said yes and named {!r}, but the easel still "
+                     "carries {!r} (work already on it).".format(title, _on_easel))
         return jsonify({"asked": True, "wants": True, "said": a1,
-                        "subject": title, "open": _opened,
+                        "subject": _on_easel, "requested": title,
+                        "adopted": _adopted, "open": _opened,
                         "tool": ((_r.stdout or "") + (_r.stderr or ""))[:400]})
     except Exception as _ae:  # noqa: BLE001
         log.warning("[BRUSH] ask failed: {}: {}".format(type(_ae).__name__, _ae))

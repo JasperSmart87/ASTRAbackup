@@ -18,7 +18,7 @@ class BreathContinue(unittest.TestCase):
         n = ta.call_notice(160)
         self.assertIn("640 characters", n)
         self.assertIn("160 tokens", n)
-        self.assertIn("2048", n)
+        self.assertIn(str(ta.WORKING), n)
 
     def test_clip_keeps_remainder(self):
         long = "This is a full sentence. " * 50

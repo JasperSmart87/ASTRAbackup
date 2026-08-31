@@ -555,6 +555,114 @@ def _build_model_generate(base_dir: str, adapter_dir: Optional[str] = None):
     return _gen
 
 
+def _categories_for_host(which: str) -> List[str]:
+    """Which adapter categories a host actually attaches at boot.
+
+    Read from the same environment variables the loaders read, so the trainer
+    cannot drift away from what gets loaded -- that drift is exactly why the
+    architect never had an adapter.
+    """
+    if which == "architect":
+        raw = os.environ.get("ASTRA_ARCHITECT_ADAPTER_CATEGORY", "command_emission")
+    else:
+        raw = os.environ.get("ASTRA_ADAPTER_CATEGORY", "command_emission,identity")
+    return [c.strip() for c in raw.split(",") if c.strip()]
+
+
+def resolve_training_bases(explicit: Optional[str] = None,
+                           category: Optional[str] = None) -> List[str]:
+    """Local bases that load adapters, in attach order.
+
+    The architect (ASTRA_ARCHITECT_MODEL_PATH) and the repeng/direct model
+    (ASTRA_REPENG_MODEL_PATH) are different models doing different jobs -- the
+    architect emits commands, the 1.5B carries the RepE control vectors that
+    steering_engine Layer 2 needs a real HuggingFace model for. Both attach
+    adapters through latest_trusted_for_base, and a LoRA is only valid for the
+    base it was fitted to, so both need their own.
+
+    With a category, only the bases that actually attach that category are
+    returned: command_emission is loaded by both, identity by the 1.5B alone
+    unless ASTRA_ARCHITECT_ADAPTER_CATEGORY says otherwise. Without one, every
+    adapter-loading base is returned.
+
+    Only directories that exist are returned, so a missing model is skipped
+    rather than costing the base that IS present its adapter.
+    """
+    if explicit:
+        return [os.path.abspath(explicit)]
+    found: List[str] = []
+    if category is None or category in _categories_for_host("architect"):
+        try:
+            found.append(resolve_architect_base_dir())
+        except Exception as _abe:  # noqa: BLE001
+            print(f"[adapter_train] architect base unavailable: {_abe}", flush=True)
+    elif category is not None:
+        print(f"[adapter_train] architect does not attach {category!r} "
+              f"(ASTRA_ARCHITECT_ADAPTER_CATEGORY) - not training it there",
+              flush=True)
+    _rp = (os.environ.get("ASTRA_REPENG_MODEL_PATH") or "").strip()
+    if category is not None and category not in _categories_for_host("repeng"):
+        _rp = ""
+    if _rp and os.path.isdir(_rp):
+        found.append(os.path.abspath(_rp))
+    elif _rp:
+        print(f"[adapter_train] repeng base not on disk: {_rp!r}", flush=True)
+    seen = set()
+    uniq: List[str] = []
+    for p in found:
+        k = os.path.normcase(os.path.abspath(p))
+        if k not in seen:
+            seen.add(k)
+            uniq.append(p)
+    return uniq
+
+
+def _fan_out_bases(trainer: Callable[..., Dict[str, Any]], *,
+                   out_root: str, category: Optional[str] = None,
+                   **kw) -> Dict[str, Any]:
+    """Run one trainer once per hosting base, each into its own out_root.
+
+    Keeps the single-base result keys the callers already read (kept, pending,
+    adapter, reason) so app.py's sleep-train log and train_persona's exit code
+    keep working, and adds `bases` with the per-base detail.
+    """
+    bases = resolve_training_bases(category=category)
+    if not bases:
+        return {"kept": False, "pending": False, "bases": {},
+                "reason": ("no local base on disk loads {} -- check "
+                           "ASTRA_ARCHITECT_MODEL_PATH / ASTRA_REPENG_MODEL_PATH "
+                           "point at real directories".format(
+                               repr(category) if category else "adapters"))}
+    results: Dict[str, Any] = {}
+    for _b in bases:
+        _leaf = os.path.basename(_b.rstrip("\\/")) or "base"
+        try:
+            results[_b] = trainer(base_dir=_b,
+                                  out_root=os.path.join(out_root, _leaf), **kw)
+        except Exception as _te:  # noqa: BLE001
+            # One base failing must not cost the other its adapter.
+            print("[adapter_train] {} failed for base {}: {}: {}".format(
+                getattr(trainer, "__name__", "trainer"), _leaf,
+                type(_te).__name__, _te), flush=True)
+            results[_b] = {"kept": False, "reason": "{}: {}".format(
+                type(_te).__name__, _te)}
+
+    def _why(r):
+        return r.get("reason") or ("kept" if r.get("kept")
+                                   else "pending" if r.get("pending")
+                                   else "not kept")
+
+    return {
+        "kept": any(bool(r.get("kept")) for r in results.values()),
+        "pending": any(bool(r.get("pending")) for r in results.values()),
+        "adapter": next((r.get("adapter") for r in results.values()
+                         if r.get("kept")), None),
+        "bases": results,
+        "reason": "; ".join("{}: {}".format(os.path.basename(b), _why(r))
+                            for b, r in results.items()),
+    }
+
+
 def train_command_emission_adapter(*, base_dir: Optional[str] = None,
                                    corpus_path: Optional[str] = None,
                                    out_root: str = "adapters",
@@ -566,7 +674,16 @@ def train_command_emission_adapter(*, base_dir: Optional[str] = None,
     """P5.3: train the FIRST real adapter -- the command-emission skill -- from
     the harvested corpus, gate it against the base, and keep only if it passes
     AND is signed off. Runs on Jasper's CUDA box (needs `pip install peft`)."""
-    base_dir = base_dir or os.environ.get("ASTRA_REPENG_MODEL_PATH", "qwen2.5-1.5b")
+    if base_dir is None:
+        # No base named -> train one adapter per base that loads them. A LoRA
+        # is only valid for the base it was fitted to, and both the architect
+        # and the 1.5B attach command_emission.
+        return _fan_out_bases(
+            train_command_emission_adapter, out_root=out_root,
+            category="command_emission",
+            corpus_path=corpus_path, ledger_path=ledger_path,
+            signed_off=signed_off, pending_ok=pending_ok,
+            embed_fn=embed_fn, limit=limit)
     corpus_path = corpus_path or os.environ.get("ASTRA_CORPUS_PATH", "training_corpus.jsonl")
     probes = adapter_eval.load_probes()
 
@@ -603,7 +720,17 @@ def train_identity_adapter(*, base_dir: Optional[str] = None,
     Category in the ledger is ``identity`` — boot must load it *in addition*
     to command_emission (see direct_model dual attach), not instead of it.
     """
-    base_dir = base_dir or os.environ.get("ASTRA_REPENG_MODEL_PATH", "qwen2.5-1.5b")
+    if base_dir is None:
+        # Same reasoning as command_emission: direct_model loads identity on
+        # the 1.5B, and the architect should not be left without the
+        # self-model pairs either. One adapter per base.
+        return _fan_out_bases(
+            train_identity_adapter, out_root=out_root,
+            category="identity",
+            corpus_path=corpus_path, ledger_path=ledger_path,
+            signed_off=signed_off, pending_ok=pending_ok,
+            self_portrait=self_portrait, command_ratio=command_ratio,
+            limit=limit)
     corpus_path = corpus_path or os.environ.get("ASTRA_CORPUS_PATH", "training_corpus.jsonl")
     if self_portrait is None:
         try:

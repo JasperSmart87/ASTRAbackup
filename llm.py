@@ -32,7 +32,7 @@ OFFLINE_REPLY = "I lost that thought. Say it again?"
 
 # gemma-4-e4b cannot have its thinking disabled (the LM Studio toggle never
 # binds), and thinking spends OUTPUT tokens without ever entering the working
-# context. A budget clipped to the 2048 working law therefore starves the
+# context. A budget clipped to the working-context law therefore starves the
 # answer: live 2026-08-23 21:21, three calls in a row spent the whole budget
 # reasoning and she had nothing to say. Thought gets its own transient room,
 # ceilinged by what is actually loaded in VRAM (checked live, never assumed).
@@ -62,6 +62,42 @@ _THINKING_PAT = _re_think.compile(
 import re as _re_channel
 
 _CHANNEL_MARKER = _re_channel.compile(r"<\|?channel\|?>(?:thought\b)?")
+
+
+def _is_client_error(exc: Exception) -> bool:
+    """True when the server rejected OUR request rather than being unreachable.
+
+    4xx means the link is fine and the payload was not. 408 and 429 are
+    excluded: a timeout or a rate limit is worth backing off from and is
+    closer to an outage than to a malformed body.
+    """
+    code = getattr(exc, "status_code", None)
+    if code is None:
+        code = getattr(getattr(exc, "response", None), "status_code", None)
+    if code is None:
+        import re as _re_ce
+        m = _re_ce.search(r"[Ee]rror code:\s*(\d{3})", str(exc))
+        if m:
+            code = int(m.group(1))
+    try:
+        code = int(code)
+    except (TypeError, ValueError):
+        return False
+    return 400 <= code < 500 and code not in (408, 429)
+
+
+def _ta_working() -> int:
+    """The working-context budget actually in force, for log lines.
+
+    Read at call time rather than baked into the message: these warnings fire
+    when something was cut, and a stale number sends the reader hunting for a
+    limit that never applied.
+    """
+    try:
+        import token_account as _ta_w  # noqa: PLC0415
+        return int(_ta_w.WORKING)
+    except Exception:  # noqa: BLE001
+        return 0
 
 
 def _strip_thought_channel(text):
@@ -586,16 +622,27 @@ class LLMClient:
             return ""
 
         except Exception as e:  # noqa: BLE001 — deliberately broad; LLM must never crash the agent
-            log.error(f"Text completion failed: {e}")
-            self._online = False
+            # A 4xx is not an outage. The server answered; it rejected what we
+            # sent. Calling that OFFLINE hid a malformed-request bug behind a
+            # connectivity story for days, complete with "Neural link restored"
+            # one second later.
+            _bad_request = _is_client_error(e)
+            if _bad_request:
+                log.error(f"[LLM] REQUEST REJECTED (link is up, we sent "
+                          f"something the server would not accept): {e}")
+            else:
+                log.error(f"Text completion failed: {e}")
+                self._online = False
+            _why = "request rejected" if _bad_request else "API offline"
+            _tag = "[CACHED — bad request]" if _bad_request else "[CACHED — API offline]"
             # Try to serve a cached response
             cached = _cache_get(self._cache, _key)
             if cached:
-                log.warning(f"[LLM] OFFLINE — serving cached {_ptype} response.")
-                return f"[CACHED — API offline] {cached}"
+                log.warning(f"[LLM] {_why} — serving cached {_ptype} response.")
+                return f"{_tag} {cached}"
             # type-wide cache fallback: last successful reply of same prompt type
             if not allow_type_fallback:
-                log.warning(f"[LLM] OFFLINE — {_ptype} may not borrow another "
+                log.warning(f"[LLM] {_why} — {_ptype} may not borrow another "
                             f"answer; saying so instead.")
                 return OFFLINE_REPLY
             try:
@@ -607,12 +654,12 @@ class LLMClient:
                 if _typed:
                     _typed.sort(key=lambda x: x[0], reverse=True)
                     log.warning(
-                        f"[LLM] OFFLINE — serving type-wide cached {_ptype} response."
+                        f"[LLM] {_why} — serving type-wide cached {_ptype} response."
                     )
-                    return f"[CACHED — API offline / type-fallback] {_typed[0][1]}"
+                    return f"{_tag[:-1]} / type-fallback] {_typed[0][1]}"
             except Exception as _cf:  # noqa: BLE001
                 log.debug(f"[LLM] type-wide cache fallback skipped: {_cf}")
-            log.warning("[LLM] OFFLINE — no cache hit. Returning sentinel.")
+            log.warning(f"[LLM] {_why} — no cache hit. Returning sentinel.")
             return OFFLINE_REPLY
 
     # -------------------------------------------------------------- vision
@@ -848,7 +895,7 @@ class LLMClient:
                     f"[LLM] TRUNCATED MID-THOUGHT: the whole output budget "
                     f"went on reasoning ({len(str(_reasoning))} chars of "
                     f"thinking, no answer). request prompt={_pt} tok "
-                    f"out={_ct} tok (working 2048). "
+                    f"out={_ct} tok (working {_ta_working()}). "
                     f"LM Studio loaded={_ld or '?'} of {_mx or '?'} "
                     f"(VRAM window, not this request).")
             elif _finish == "length":
@@ -856,7 +903,7 @@ class LLMClient:
                 _ld, _mx = _loaded_context(CONFIG.llm.base_url)
                 log.warning(
                     f"[LLM] TRUNCATED: request prompt={_pt} tok out={_ct} tok "
-                    f"(working 2048). LM Studio loaded={_ld or '?'} of "
+                    f"(working {_ta_working()}). LM Studio loaded={_ld or '?'} of "
                     f"{_mx or '?'} (VRAM window, not this request).")
             return None
         return _strip_thought_channel(content)

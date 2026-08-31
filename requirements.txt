@@ -74,6 +74,27 @@ transformers
 # at 2.6.0. Pin the exact version or nothing happens, and it still exits 0.
 torch
 
+# ---- Adapter training / LoRA (needed for the self-improvement arc) ---------
+# Without these tools/adapter_train.py raises TrainingUnavailable, which reads as
+# "training is off" rather than "training was never installed". The arc looked
+# configured for months and could not have run.
+#   peft          LoRA itself                        (verified 0.20.0)
+#   accelerate    transformers Trainer backend       (verified 1.14.0)
+#   bitsandbytes  4-bit QLoRA; without it a 3B base   (verified 0.50.2)
+#                 will not fit in 8GB VRAM
+#   repeng        steering_engine Layer 2 control     (verified 0.4.0)
+#                 vectors -- boot logs "RepE active"
+#                 whether or not this is present
+# Measured 2026-08-31 on an RTX 4060 8.6GB, both bases training:
+#   ministral-3-3b-bf16  peak 4.63 GB   qwen2.5-1.5b  peak 2.34 GB
+# NOTE: repeng pins numpy<2, against opencv-python's declared numpy>=2. Every
+# module ASTRA imports at boot was checked and works at numpy 1.26.4, but her
+# camera runs through opencv -- look here first if vision ever misbehaves.
+peft
+accelerate
+bitsandbytes
+repeng
+
 # ---- Test tooling (dev only; not required to run ASTRA) -------------------
 # Not currently installed in .venv. Needed for test_core_modules.py and the
 # coder TEST: verb. Unpinned — install the current release.

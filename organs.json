@@ -1,6 +1,6 @@
 {
-  "signature": "191311556005640781",
-  "at": 1788147252.905,
+  "signature": "-9031710017470693830",
+  "at": 1788197772.706,
   "voiced": [
     "acceptance",
     "affect",
@@ -19,6 +19,7 @@
     "body_log",
     "body_trust",
     "brain",
+    "brush_state",
     "calibration",
     "calling",
     "charter",
@@ -83,6 +84,7 @@
     "body_log": "a memory of her own body longer than two minutes",
     "body_trust": "something that can be lost",
     "brain": "The conscious loop: Perception → Routing → Synthesis → Response",
+    "brush_state": "What the brush is doing, for my present moment",
     "calibration": "Bayesian Belief Calibration",
     "calling": "my own function calling",
     "charter": "The self she writes over her starting point",
@@ -181,6 +183,7 @@
     "trust_gate": "Combines interlocutor trust + self-trust into one gate value",
     "v4_state": "canonical implementation lives in astra_v4/v4_state.py",
     "values": "Independent Value Emergence (RFE-Core2 Tier 3 inspired)",
+    "verify_improvements": "does this ASTRA install actually work? A real, runnable health check",
     "vessel": "Astra's permanent experiential ledger (ChromaDB) + live working memory",
     "vessel_dev": "vessel_dev.py - standalone dev server for the 3D vessel page",
     "vessel_overlay": "Desktop overlay: Astra as a layer over other windows (YouTube Music, etc)",

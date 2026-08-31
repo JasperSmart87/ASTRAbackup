@@ -10,7 +10,7 @@
         "settled": 1
       },
       "looked for a face": {
-        "tried": 16,
+        "tried": 17,
         "settled": 10
       },
       "curious": {
@@ -18,8 +18,8 @@
         "settled": 0
       }
     },
-    "unmet_streak": 10,
-    "last": 1788162229.411
+    "unmet_streak": 11,
+    "last": 1788200422.284
   },
   "shift": {
     "moves": {
@@ -32,15 +32,15 @@
         "settled": 7
       },
       "curious": {
-        "tried": 236,
-        "settled": 149
+        "tried": 240,
+        "settled": 152
       },
       "lookRight": {
-        "tried": 18,
-        "settled": 8
+        "tried": 19,
+        "settled": 9
       },
       "look at crystal0": {
-        "tried": 59,
+        "tried": 60,
         "settled": 0
       },
       "look at ball": {
@@ -57,7 +57,7 @@
       }
     },
     "unmet_streak": 0,
-    "last": 1788196972.111
+    "last": 1788203941.18
   },
   "reach": {
     "moves": {
@@ -70,7 +70,7 @@
         "settled": 0
       },
       "offer": {
-        "tried": 162,
+        "tried": 163,
         "settled": 24
       },
       "asked out loud": {
@@ -82,8 +82,8 @@
         "settled": 0
       },
       "reach crystal3": {
-        "tried": 1,
-        "settled": 0
+        "tried": 2,
+        "settled": 1
       },
       "reach viewer": {
         "tried": 1,
@@ -94,13 +94,13 @@
         "settled": 0
       }
     },
-    "unmet_streak": 66,
-    "last": 1788196967.205
+    "unmet_streak": 1,
+    "last": 1788203937.347
   },
   "settle": {
     "moves": {
       "sit": {
-        "tried": 76,
+        "tried": 77,
         "settled": 18
       },
       "rest": {
@@ -108,16 +108,16 @@
         "settled": 15
       },
       "listen": {
-        "tried": 409,
-        "settled": 163
+        "tried": 413,
+        "settled": 164
       },
       "left alone": {
-        "tried": 230,
-        "settled": 31
+        "tried": 232,
+        "settled": 33
       }
     },
-    "unmet_streak": 7,
-    "last": 1788160397.691
+    "unmet_streak": 0,
+    "last": 1788200190.318
   },
   "sound": {
     "moves": {

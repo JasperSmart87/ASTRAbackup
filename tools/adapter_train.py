@@ -216,6 +216,85 @@ def format_training_text(
 
 
 # ------------------------------------------------------------------ real trainer (GPU-side)
+def _declared_quantization(base_dir: str):
+    """The quant method a checkpoint declares for itself, or None.
+
+    Read off config.json rather than by loading the model, so the decision is
+    made before anything touches the GPU.
+    """
+    try:
+        import json as _json_q
+        import io as _io_q
+        with _io_q.open(os.path.join(base_dir, "config.json"),
+                        encoding="utf-8-sig") as _fh:
+            cfg = _json_q.load(_fh)
+        q = cfg.get("quantization_config") or {}
+        return str(q.get("quant_method") or "") or None
+    except Exception:  # noqa: BLE001 -- absent or unreadable means "not quantized"
+        return None
+
+
+def _load_base_model(path: str, **kw):
+    """Load a base whether it is a plain causal LM or a multimodal one.
+
+    Returns (model, is_multimodal). The architect base is Mistral3, a VLM, and
+    AutoModelForCausalLM refuses that config outright. Causal-LM is tried first
+    so nothing changes for a text-only model.
+    """
+    from transformers import AutoModelForCausalLM
+    try:
+        return AutoModelForCausalLM.from_pretrained(path, **kw), False
+    except ValueError as _ve:
+        if "Unrecognized configuration class" not in str(_ve):
+            raise
+        from transformers import AutoModelForImageTextToText
+        print("[adapter_train] base is multimodal; loading via "
+              "AutoModelForImageTextToText", flush=True)
+        return AutoModelForImageTextToText.from_pretrained(path, **kw), True
+
+
+def _load_tok(path: str):
+    """Tokenizer with the Mistral regex fix where it is accepted.
+
+    Its own warning is explicit: without it "this will lead to incorrect
+    tokenization". Training or grading on mis-tokenized text produces a
+    confidently wrong result rather than a visible failure.
+    """
+    from transformers import AutoTokenizer
+    try:
+        return AutoTokenizer.from_pretrained(path, fix_mistral_regex=True)
+    except Exception:  # noqa: BLE001 -- tokenizer does not take the flag
+        return AutoTokenizer.from_pretrained(path)
+
+
+def _scope_lora(lconf, model, is_multimodal: bool):
+    """On a multimodal base, adapt the language tower only.
+
+    The vision encoder uses the same projection names (q_proj, v_proj ...), so a
+    name-matched LoRA attaches to it too. The pairs here are text: those modules
+    would take no gradient from this corpus and only make the adapter bigger.
+    Falls back to the unscoped config if nothing matches, so a layout this does
+    not recognise still trains rather than silently adapting nothing.
+    """
+    if not is_multimodal:
+        return lconf
+    import re as _re_s
+    names = [n for n, _m in model.named_modules()]
+    wanted = tuple(lconf.target_modules or ())
+    lang = [n for n in names
+            if n.endswith(wanted) and _re_s.search(r"(language_model|text_model)\.", n)]
+    if not lang:
+        print("[adapter_train] multimodal base: no language-tower match, "
+              "adapting by name across the whole model", flush=True)
+        return lconf
+    print("[adapter_train] multimodal base: scoping LoRA to {} language-tower "
+          "modules (vision encoder untouched)".format(len(lang)), flush=True)
+    import copy as _copy_s
+    scoped = _copy_s.deepcopy(lconf)
+    scoped.target_modules = lang
+    return scoped
+
+
 def train_adapter(base_dir: str, pairs: List[Dict[str, str]], out_dir: str,
                   hp: Optional[LoRAConfig] = None) -> str:
     """Train a LoRA adapter on (prompt->completion) pairs and save it to out_dir.
@@ -255,7 +334,16 @@ def train_adapter(base_dir: str, pairs: List[Dict[str, str]], out_dir: str,
     # QLoRA: load the base in 4-bit so a 7B trains inside ~8GB VRAM (default ON on
     # CUDA; ASTRA_LORA_4BIT=0 forces full precision, e.g. for the tiny 1.5B).
     _use_4bit = (device == "cuda") and os.environ.get("ASTRA_LORA_4BIT", "1") == "1"
-    tok = AutoTokenizer.from_pretrained(base_dir)
+    # A checkpoint that is ALREADY quantized must not be quantized again --
+    # transformers refuses outright ("quantized with FineGrainedFP8Config but you
+    # are passing a BitsAndBytesConfig"). The architect base ships FP8; every base
+    # this code saw before was plain bf16, so the assumption held until now.
+    _prequant = _declared_quantization(base_dir)
+    if _prequant and _use_4bit:
+        print("[adapter_train] base already quantized ({}); loading as-is rather "
+              "than re-quantizing".format(_prequant), flush=True)
+        _use_4bit = False
+    tok = _load_tok(base_dir)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     lconf = LoraConfig(r=hp.r, lora_alpha=hp.alpha, lora_dropout=hp.dropout,
@@ -265,17 +353,24 @@ def train_adapter(base_dir: str, pairs: List[Dict[str, str]], out_dir: str,
         _bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                                   bnb_4bit_compute_dtype=torch.bfloat16,
                                   bnb_4bit_use_double_quant=True)
-        model = AutoModelForCausalLM.from_pretrained(
+        model, _is_mm = _load_base_model(
             base_dir, quantization_config=_bnb, device_map={"": 0})
         model.config.use_cache = False
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
-        model = get_peft_model(model, lconf)
+        model = get_peft_model(model, _scope_lora(lconf, model, _is_mm))
     else:
         print("[adapter_train] loading base model (full precision) ...", flush=True)
-        model = AutoModelForCausalLM.from_pretrained(base_dir, torch_dtype=dtype).to(device)
+        # A pre-quantized checkpoint carries its own dtypes and placement;
+        # forcing either fights the quantizer.
+        _kw = {} if _prequant else {"torch_dtype": dtype}
+        if _prequant:
+            _kw["device_map"] = {"": 0} if device == "cuda" else None
+        model, _is_mm = _load_base_model(base_dir, **_kw)
+        if not _prequant:
+            model = model.to(device)
         model.config.use_cache = False
         model.enable_input_require_grads()
-        model = get_peft_model(model, lconf)
+        model = get_peft_model(model, _scope_lora(lconf, model, _is_mm))
 
     def _fmt(p):
         text = format_training_text(p, tok.eos_token or "", tokenizer=tok)
@@ -511,14 +606,22 @@ def _build_model_generate(base_dir: str, adapter_dir: Optional[str] = None):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if device == "cuda" else torch.float32
     _use_4bit = (device == "cuda") and os.environ.get("ASTRA_LORA_4BIT", "1") == "1"
-    tok = AutoTokenizer.from_pretrained(base_dir)
+    # Same rule as training: the gate loads the same base, so it hits the same
+    # wall. Fixing only the trainer would move the failure to the gate.
+    _prequant = _declared_quantization(base_dir)
+    if _prequant and _use_4bit:
+        _use_4bit = False
+    tok = _load_tok(base_dir)
     if _use_4bit:
         from transformers import BitsAndBytesConfig
         _bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                                   bnb_4bit_compute_dtype=torch.bfloat16,
                                   bnb_4bit_use_double_quant=True)
-        model = AutoModelForCausalLM.from_pretrained(
+        model, _ = _load_base_model(
             base_dir, quantization_config=_bnb, device_map={"": 0})
+    elif _prequant:
+        model, _ = _load_base_model(
+            base_dir, device_map={"": 0} if device == "cuda" else None)
     else:
         model = AutoModelForCausalLM.from_pretrained(base_dir, torch_dtype=dtype).to(device)
     if adapter_dir:
@@ -802,6 +905,9 @@ def resolve_architect_base_dir(explicit: Optional[str] = None) -> str:
     root = os.path.dirname(here)  # tools/ -> repo root
     # ADVICE_FOR_GROK_MINISTRAL_UNBLOCK: HF base for Architect LoRA.
     # ministral-3-3b first since 2026-08-30 -- it is the architect now.
+    # bf16 first: the FP8 download cannot be fine-tuned, so a tree that has
+    # both should train against the copy that works.
+    cands.append(os.path.join(root, "models", "ministral-3-3b-bf16"))
     cands.append(os.path.join(root, "models", "ministral-3-3b"))
     cands.append(os.path.join(root, "models", "Ministral-3-3B-Instruct-2512"))
     cands.append(os.path.join(root, "models", "ministral-3-8b-reasoning"))

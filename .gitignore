@@ -37,6 +37,11 @@ interoception.json
 identity.json
 # what sleep_ledger leaves out for her to read on waking
 continuity_note.txt
+# how long she asked to sleep for. A one-shot handoff: dream.py writes it as
+# she lies down, run_astra.bat's :night_wait reads it and DELETES it on wake.
+# It only survives a run if she was killed before the batch consumed it, so a
+# committed copy is always a stale timer from someone else's crash.
+.wake_after_sec
 # scratch target the shadow-edit tests write and do not clean up
 tools/_ms_selftest_target*.py
 # the body suites point their state at a .test.json sibling

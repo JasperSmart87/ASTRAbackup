@@ -2960,7 +2960,11 @@ def api_whitelist_action():
                 "file": target,
                 "approved_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                 "approved_by": "Jasper (dashboard, from my own recurring-gap proposal)",
-                "revalidate": False,
+                # Marked for revalidation: an approval is not permanent.
+                # test_grader_immutable requires it of every entry, beside the
+                # tests saying self_eval.py and self_checkpoint.py may never be
+                # whitelisted at all.
+                "revalidate": True,
             })
             _tmp = _awp + ".tmp"
             with open(_tmp, "w", encoding="utf-8") as _f:

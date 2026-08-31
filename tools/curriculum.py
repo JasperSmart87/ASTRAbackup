@@ -771,7 +771,8 @@ def _ensure_sandbox_whitelisted(target: str) -> None:
             "file": target,
             "approved_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "approved_by": "curriculum.emit_si_queue",
-            "revalidate": False,
+            # A machine-added entry least of all gets a permanent approval.
+            "revalidate": True,
             "note": "X1 SI sandbox — low blast, curriculum training",
         })
         APPROVED_WL.write_text(

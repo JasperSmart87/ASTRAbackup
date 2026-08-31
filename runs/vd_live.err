@@ -1,0 +1,32 @@
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:8099
+Press CTRL+C to quit
+127.0.0.1 - - [03/Aug/2026 12:58:18] "GET /state HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 12:58:18] "GET /dev/health HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 12:58:18] "GET /dev/health HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 12:58:18] "GET /state HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 12:58:18] "POST /dev/mood HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 12:58:18] "GET /stream HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 12:58:18] "GET /stream HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 12:58:18] "POST /dev/say HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 12:58:19] "GET /dev/health HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 12:58:20] "GET /state HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 12:58:22] "POST /dev/mood HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 12:58:22] "POST /dev/say HTTP/1.1" 200 -
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:8099
+Press CTRL+C to quit
+127.0.0.1 - - [03/Aug/2026 13:03:25] "GET /state HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:26] "GET /dev/health HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:26] "GET /state HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:26] "GET /dev/health HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:26] "POST /dev/mood HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:26] "GET /stream HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:26] "POST /dev/say HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:27] "GET /dev/health HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:28] "GET /state HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:30] "POST /dev/mood HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:30] "GET /stream HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:30] "POST /dev/say HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:30] "GET /state HTTP/1.1" 200 -
+127.0.0.1 - - [03/Aug/2026 13:03:30] "GET /dev/health HTTP/1.1" 200 -

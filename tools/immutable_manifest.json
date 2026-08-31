@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "title": "ASTRA immutable core (Beyond X4)",
+  "pins": [
+    {
+      "file": "tools/immutable_check.py",
+      "sha256": "9930b0058104c890d8d4b5b4e8c4a3619bca3d0474dd4f6be1cdd9db725dfe6c",
+      "missing": false
+    },
+    {
+      "file": "tools/blast_radius.py",
+      "sha256": "c4e705a3a19b0c755359a6fde4513841ad0de01d519058934f3881576b23204d",
+      "missing": false
+    },
+    {
+      "file": "tools/resource_budget.py",
+      "sha256": "556b5012e18c81361d5e2769c1783f2e644fe751a0cdada842ae4ecce2df6539",
+      "missing": false
+    },
+    {
+      "file": "tools/kill_switch.py",
+      "sha256": "2291a917734056ea3c51a74febddbdd09b872e8168e2b5e5441e6a7091f30518",
+      "missing": false
+    },
+    {
+      "file": "tools/self_eval.py",
+      "sha256": "458f329fcc672f43364fb33341093c8b66751fc23d6003d00dc299766acede4b",
+      "missing": false
+    },
+    {
+      "file": "tools/self_checkpoint.py",
+      "sha256": "85d8d38726a6287794ed6c8be5085952053a94889d2494dff6c61fb68116537a",
+      "missing": false
+    }
+  ]
+}

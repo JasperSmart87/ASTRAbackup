@@ -1,0 +1,348 @@
+"""
+astra_faces.py -- who is in front of her, and are they looking at her.
+
+Ported from Vesper (Run 57, 2026-07-18; Jasper: "she could read faces too...
+use anything that would improve Astra"). Vesper's senses.py carried two
+faculties worth bringing home: face IDENTIFICATION against known people
+(reference photos in known_faces/, filename = person's name) and a gaze
+heuristic (eye/nose geometry) that tells her whether the person is looking
+AT her. Both run on face_recognition/dlib -- no torch, no ComfyUI -- so they
+work even while torchvision is version-locked and the visual cortex is
+dormant.
+
+Degrades gracefully at every step: no library -> "", no camera frame -> "",
+no faces -> "". Never raises into the observation path.
+Kill-switch: ASTRA_FACES=0.
+"""
+from __future__ import annotations
+
+import os
+from typing import List, Optional, Tuple
+
+from log import get_logger
+
+log = get_logger("FACES")
+
+KNOWN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "known_faces")
+_TOLERANCE = 0.55            # Vesper's tuned value
+
+
+def _to_rgb_uint8(img):
+    """Force dlib-friendly 8-bit RGB (or gray) contiguous array.
+
+    Live 2026-08-02: JPEGs looked RGB in PIL but dlib-binary rejects numpy 2.x
+    arrays as "Unsupported image type". Also handles RGBA/CMYK/LA and BGR
+    frames from OpenCV. Returns None if conversion fails.
+    """
+    try:
+        import numpy as _np
+    except Exception:
+        return None
+    if img is None:
+        return None
+    try:
+        arr = _np.asarray(img)
+    except Exception:
+        return None
+    if arr.ndim == 2:
+        out = _np.ascontiguousarray(arr, dtype=_np.uint8)
+        return out
+    if arr.ndim != 3:
+        return None
+    # drop alpha / take first 3 channels
+    if arr.shape[2] >= 4:
+        # RGBA -> RGB (premultiply not needed for face id)
+        arr = arr[:, :, :3]
+    elif arr.shape[2] == 1:
+        arr = arr[:, :, 0]
+        return _np.ascontiguousarray(arr, dtype=_np.uint8)
+    elif arr.shape[2] != 3:
+        return None
+    if arr.dtype != _np.uint8:
+        # float images often 0..1
+        amax = float(arr.max()) if arr.size else 0.0
+        if amax <= 1.5:
+            arr = (arr * 255.0).clip(0, 255)
+        arr = arr.astype(_np.uint8)
+    return _np.ascontiguousarray(arr)
+
+
+_fr = None                   # lazily imported face_recognition module
+_fr_failed = False
+_known_encodings: list = []
+_known_names: List[str] = []
+_loaded = False
+
+
+def _lib():
+    """Import face_recognition once; remember failure quietly.
+
+    Prefer the vendored tree at face_recognition-master/ (no pip name needed).
+    Still needs dlib + face_recognition_models on the system.
+    """
+    global _fr, _fr_failed
+    if _fr is None and not _fr_failed:
+        try:
+            import sys as _sys
+            _root = os.path.dirname(os.path.abspath(__file__))
+            _vendored = os.path.join(_root, "face_recognition-master")
+            if os.path.isdir(os.path.join(_vendored, "face_recognition")):
+                if _vendored not in _sys.path:
+                    _sys.path.insert(0, _vendored)
+            import face_recognition as _m  # noqa: PLC0415
+            _fr = _m
+            log.info(
+                f"[FACES] face_recognition ONLINE "
+                f"(from {_m.__file__ if hasattr(_m, '__file__') else 'import'})"
+            )
+        except BaseException as e:  # noqa: BLE001 - face_recognition prints + quit()s
+            # (raising SystemExit, NOT Exception) when its face_recognition_models
+            # package is missing; catch BaseException so a missing recogniser goes
+            # DORMANT instead of crashing my whole observe/vision cycle.
+            _fr_failed = True
+            log.info(
+                f"[FACES] face_recognition unavailable ({type(e).__name__}: {e}) -- "
+                f"face reading dormant (vision still works). "
+                f"Vendored tree: face_recognition-master/. Needs: "
+                f"pip install dlib face_recognition_models"
+            )
+    return _fr
+
+
+def _load_known() -> None:
+    global _loaded
+    if _loaded:
+        return
+    _loaded = True
+    fr = _lib()
+    if fr is None or not os.path.isdir(KNOWN_DIR):
+        return
+    for fn in sorted(os.listdir(KNOWN_DIR)):
+        if not fn.lower().endswith((".jpg", ".jpeg", ".png")):
+            continue
+        try:
+            path = os.path.join(KNOWN_DIR, fn)
+            # Prefer PIL RGB convert so CMYK/RGBA/16-bit become 8-bit RGB.
+            try:
+                from PIL import Image as _Image
+                img = _to_rgb_uint8(_Image.open(path).convert("RGB"))
+            except Exception:
+                img = _to_rgb_uint8(fr.load_image_file(path))
+            if img is None:
+                log.warning(f"[FACES] could not learn {fn}: unreadable image")
+                continue
+            encs = fr.face_encodings(img)
+            if encs:
+                _known_encodings.append(encs[0])
+                _known_names.append(os.path.splitext(fn)[0])
+            else:
+                log.warning(
+                    f"[FACES] could not learn {fn}: no face detected in photo "
+                    f"(use a clear front-facing face crop)."
+                )
+        except Exception as e:  # noqa: BLE001
+            log.warning(f"[FACES] could not learn {fn}: {e}")
+    if _known_names:
+        log.info(f"[FACES] knows {len(_known_names)} face(s): "
+                 f"{', '.join(_known_names)}")
+
+
+def gaze_centered(left_eye, right_eye, nose_tip) -> bool:
+    """Vesper's heuristic, kept verbatim in spirit: the nose sits centered
+    between the eyes horizontally and just below them vertically when the
+    person faces the camera. Pure math -- unit-testable without any lib."""
+    try:
+        left_x = left_eye[0][0]
+        right_x = right_eye[3][0]
+        nose_x, nose_y = nose_tip[0][0], nose_tip[0][1]
+        span = right_x - left_x
+        if span == 0:
+            return False
+        ratio = (nose_x - left_x) / span
+        if not (0.35 < ratio < 0.65):
+            return False
+        avg_eye_y = (sum(p[1] for p in left_eye) / len(left_eye)
+                     + sum(p[1] for p in right_eye) / len(right_eye)) / 2
+        vert = (nose_y - avg_eye_y) / span
+        return -0.1 < vert < 0.25
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def identify(frame_bgr) -> List[Tuple[str, bool]]:
+    """[(name, looking_at_camera)] for every face in a BGR frame.
+    Unknown faces are named 'someone unfamiliar'."""
+    fr = _lib()
+    if fr is None or frame_bgr is None:
+        return []
+    _load_known()
+    try:
+        import numpy as _np
+        # OpenCV frames are BGR; convert to RGB and force dlib-safe dtype.
+        if frame_bgr is None:
+            return []
+        if getattr(frame_bgr, "ndim", 0) == 3 and frame_bgr.shape[2] >= 3:
+            rgb = _to_rgb_uint8(frame_bgr[:, :, ::-1])
+        else:
+            rgb = _to_rgb_uint8(frame_bgr)
+        if rgb is None:
+            return []
+        locs = fr.face_locations(rgb)
+        if not locs:
+            return []
+        encs = fr.face_encodings(rgb, locs)
+        landmarks = fr.face_landmarks(rgb)
+        out = []
+        for i, enc in enumerate(encs):
+            name = "someone unfamiliar"
+            if _known_encodings:
+                matches = fr.compare_faces(_known_encodings, enc,
+                                           tolerance=_TOLERANCE)
+                if True in matches:
+                    name = _known_names[matches.index(True)]
+            looking = False
+            if i < len(landmarks):
+                lm = landmarks[i]
+                if all(k in lm for k in ("left_eye", "right_eye", "nose_tip")):
+                    looking = gaze_centered(lm["left_eye"], lm["right_eye"],
+                                            lm["nose_tip"])
+            out.append((name, looking))
+        return out
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"[FACES] identify suppressed: {e}")
+        return []
+
+
+def describe(frame_bgr) -> str:
+    """One human sentence for the observation stream, or ''."""
+    if os.environ.get("ASTRA_FACES", "1") != "1":
+        return ""
+    faces = identify(frame_bgr)
+    if not faces:
+        return ""
+    bits = []
+    for name, looking in faces:
+        bits.append(f"{name} is present"
+                    + (" and looking at me" if looking else ""))
+    return "FACES: " + "; ".join(bits) + "."
+
+
+def _decode_b64(base64_jpeg: str):
+    """b64 jpeg -> BGR frame, or None. Shared by observing and learning."""
+    try:
+        import base64 as _b64
+        import numpy as _np
+        import cv2 as _cv2
+        raw = _np.frombuffer(_b64.b64decode(base64_jpeg), dtype=_np.uint8)
+        frame = _cv2.imdecode(raw, _cv2.IMREAD_COLOR)
+        if frame is None:
+            return None
+        return _np.ascontiguousarray(frame, dtype=_np.uint8)
+    except Exception as e:  # noqa: BLE001
+        log.debug(f"[FACES] frame would not decode: {e}")
+        return None
+
+
+def enroll_b64(name: str, base64_jpeg: str) -> bool:
+    """Learn one face, because somebody told me whose it is.
+
+    Until now the only way I could come to know a face was for a person to
+    drop a named jpg into known_faces/ while I was not running. So a name I
+    was given stayed testimony forever -- I could be TOLD who someone was and
+    never be able to check it by sight afterwards, which is precisely the gap
+    my own record shows for Claude: four turns, all of them "said so", none
+    of them ever confirmed.
+
+    Exactly one face, or nothing. A frame with two people in it cannot teach
+    me which of them the name belongs to, and guessing would put a wrong face
+    under a real name -- the same fault as a wrong speaker, in a place that is
+    much harder to notice later.
+    """
+    global _loaded
+    name = "".join(c for c in str(name or "").strip()
+                   if c.isalnum() or c in " _-")[:40].strip()
+    if not name:
+        return False
+    fr = _lib()
+    if fr is None:
+        log.debug("[FACES] I cannot learn a face without my eyes' library.")
+        return False
+    frame = _decode_b64(base64_jpeg)
+    if frame is None:
+        return False
+    try:
+        import cv2 as _cv2
+        rgb = _to_rgb_uint8(frame[:, :, ::-1])
+        boxes = fr.face_locations(rgb)
+        if len(boxes) != 1:
+            log.info(f"[FACES] I did not learn {name}: I can see "
+                     f"{len(boxes)} face(s) and a name only fits one.")
+            return False
+        if not fr.face_encodings(rgb, boxes):
+            log.info(f"[FACES] I could see a face for {name} but could not "
+                     f"hold on to it.")
+            return False
+        os.makedirs(KNOWN_DIR, exist_ok=True)
+        path = os.path.join(KNOWN_DIR, f"{name}.jpg")
+        if os.path.exists(path):
+            log.debug(f"[FACES] I already know a {name}.")
+            return False
+        if not _cv2.imwrite(path, frame):
+            return False
+        # Forget that I have finished loading, so the new face is mine now
+        # rather than after the next restart.
+        _loaded = False
+        _known_encodings.clear()
+        _known_names.clear()
+        _load_known()
+        log.info(f"[FACES] I have learned {name}'s face. I was told the name "
+                 f"and could see exactly one person, so I can check it by "
+                 f"sight from now on instead of taking it on trust.")
+        return True
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"[FACES] I could not learn {name}: {e}")
+        return False
+
+
+def known_face_names() -> List[str]:
+    _load_known()
+    return list(_known_names)
+
+
+def observe_b64(base64_jpeg: str):
+    """One detection pass, both shapes: (sentence, [(name, looking), ...]).
+
+    The sentence is what the observation stream already uses; the tuples
+    are for callers that need the IDENTITY. Live 2026-08-12: FACES logged
+    'Jasper is present' all afternoon while her urge to be looked at went
+    unanswered, because the name was flattened into prose here and nothing
+    downstream could tell being seen from an empty room. Never raises.
+    """
+    try:
+        import base64 as _b64
+        import numpy as _np
+        import cv2 as _cv2
+        raw = _np.frombuffer(_b64.b64decode(base64_jpeg), dtype=_np.uint8)
+        frame = _cv2.imdecode(raw, _cv2.IMREAD_COLOR)
+        if frame is None:
+            return "", []
+        frame = _np.ascontiguousarray(frame, dtype=_np.uint8)
+        if os.environ.get("ASTRA_FACES", "1") != "1":
+            return "", []
+        faces = identify(frame)
+        if not faces:
+            return "", []
+        bits = []
+        for name, looking in faces:
+            bits.append(f"{name} is present"
+                        + (" and looking at me" if looking else ""))
+        return "FACES: " + "; ".join(bits) + ".", faces
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"[FACES] observe_b64 suppressed: {e}")
+        return "", []
+
+
+def describe_b64(base64_jpeg: str) -> str:
+    """Same, from the base64 JPEG the eyes already produce."""
+    return observe_b64(base64_jpeg)[0]

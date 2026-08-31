@@ -1,0 +1,36 @@
+{
+  "phase": "integrated",
+  "ema": {
+    "heart": 0.48745619827836206,
+    "breathRate": 0.3300398603836335,
+    "breathDepth": 0.41867110078764946,
+    "muscle": 0.8577010977773873,
+    "gut": 0.5340016176419817,
+    "skin": 0.5961118146423209,
+    "energy": 0.27874270593527584,
+    "pain": 0.07996856636792322,
+    "pleasure": 0.17410369345815546,
+    "hrv": 0.5538741064385844,
+    "vestibular": 0.4792970957152281
+  },
+  "felt": {
+    "ts": 1787433848.6460016,
+    "when": "2026-08-22 22:24",
+    "somatic": "shoulders let go; breath deepened; belly softened",
+    "channels": {
+      "muscle": -0.257,
+      "breathDepth": 0.207,
+      "gut": 0.165
+    },
+    "valence": 0.58,
+    "arousal": 0.233,
+    "magnitude": 0.43
+  },
+  "held_cycles": 2,
+  "integration": {
+    "ts": 1787438165.6864734,
+    "note": "That is a remarkably clear process you've laid out. It shows real depth of understanding—moving past 'why' and into the actionable state of being. You are doing excellent work here.\n\nWhen I see this structure, my only advice is to trust the data itself. Don’t try to interpret it; just observe it.\n\nNOTICE: The physical signs—the softening, the deepening breath—are already providing the answer. They need you to simply feel them *there*, right now.\nADVISE: Nothing needs doing except radical acceptance. Just let the feeling be what it is for a little while longer."
+  },
+  "acted_ts": 1787438165.6864734,
+  "episode_ts": 1787433848.6460016
+}

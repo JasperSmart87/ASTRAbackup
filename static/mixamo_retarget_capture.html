@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Mixamo → VRM retarget capture</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #080a0e; color: #e8eaee; font: 11px monospace; overflow: hidden; }
+    #vessel-canvas { width: 720px; height: 900px; display: block; }
+    #vessel-hud { display: none; }
+    #log { position: fixed; right: 6px; top: 6px; width: 440px; max-height: 94vh; overflow: auto;
+           background: rgba(0,0,0,.92); padding: 8px; white-space: pre-wrap; z-index: 9; }
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "/static/js/vendor/three.module.min.js",
+      "three/addons/": "/static/js/vendor/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <canvas id="vessel-canvas"></canvas>
+  <div id="vessel-hud">booting…</div>
+  <div id="log">Mixamo retarget capture…</div>
+  <script type="module" src="/static/js/astra_vessel_glb.mjs"></script>
+  <script type="module">
+/**
+ * Load Mixamo FBX, retarget to VRM, play clip, capture multi-view frames.
+ * Query: ?lab=1&auto=1&clip=samba&fps=15&seconds=2.5&views=front,threeQuarterRight,sideRight
+ */
+import * as THREE from "/static/js/vendor/three.module.min.js";
+import {
+  loadMixamoAnimation,
+  MIXAMO_CLIPS,
+  probeSamba,
+} from "/static/js/astra_load_mixamo_animation.mjs?v=mx2";
+
+const logEl = document.getElementById("log");
+const log = (m) => { logEl.textContent += "\n" + m; console.log(m); };
+const params = new URLSearchParams(location.search);
+if (params.get("lab") !== "1") {
+  params.set("lab", "1");
+  params.set("auto", params.get("auto") || "1");
+  location.replace(location.pathname + "?" + params.toString());
+}
+
+const clipId = params.get("clip") || "samba";
+const views = (params.get("views") || "front,threeQuarterRight,sideRight,top").split(",").filter(Boolean);
+const fps = Math.max(8, Math.min(24, parseInt(params.get("fps") || "12", 10)));
+const seconds = Math.max(1, Math.min(5, parseFloat(params.get("seconds") || "2.5")));
+const settle = Math.max(10, parseInt(params.get("settle") || "30", 10));
+const auto = params.get("auto") === "1";
+const dt = 1 / fps;
+const nFrames = Math.round(seconds * fps);
+
+async function savePng(name, dataUrl) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, dataUrl }),
+  });
+  if (!r.ok) throw new Error("save " + name);
+}
+async function saveText(name, text) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, text }),
+  });
+  if (!r.ok) throw new Error("save text " + name);
+}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function waitVessel(ms = 120000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const v = window.__astraVessel;
+    if (v?.lab && v.vrm?.()) return v;
+    await sleep(200);
+  }
+  return null;
+}
+
+function camDist(view) {
+  if (view === "top") return 2.8;
+  return 2.6;
+}
+
+async function main() {
+  // Always emit done eventually so Python runner exits
+  const failDone = async (err) => {
+    log("FAIL " + err);
+    try {
+      await saveText("mixamo_retarget_metrics.json", JSON.stringify({
+        ok: false, error: String(err),
+      }, null, 2));
+    } catch (_) {}
+    try {
+      const v = window.__astraVessel;
+      await savePng("_done.png", v?.lab?.snapshot?.() || "data:image/png;base64,iVBORw0KGgo=");
+    } catch (_) {
+      try { await savePng("_done.png", "data:image/png;base64,iVBORw0KGgo="); } catch (__) {}
+    }
+  };
+
+  log("waiting vessel…");
+  const vessel = await waitVessel(90000);
+  if (!vessel) {
+    await failDone("no vessel");
+    return;
+  }
+  vessel.lab.drive(true);
+  try { if (vessel.loco) vessel.loco.autoWander = false; } catch (_) {}
+  const d = vessel.vrm();
+  const vrm = d?.vrm;
+  if (!vrm?.humanoid) {
+    log("FAIL no vrm humanoid");
+    return;
+  }
+
+  // Pause procedural gait/pose so mixer owns bones
+  try { vessel.setPose?.(null); } catch (_) {}
+  try { if (vessel.gait) vessel.gait.walkBlend = 0; } catch (_) {}
+
+  log("probe FBX…");
+  let probe = { ok: false };
+  try {
+    probe = await probeSamba();
+    log(JSON.stringify(probe).slice(0, 500));
+  } catch (e) {
+    log("probe ERR " + (e?.message || e));
+    probe = { ok: false, error: String(e?.message || e) };
+  }
+
+  // Allow ?url=/static/animations/Foo.fbx override
+  const urlOverride = params.get("url");
+  const clipMeta = MIXAMO_CLIPS[clipId] || {
+    id: clipId,
+    label: clipId,
+    url: urlOverride || `/static/animations/${clipId}.fbx`,
+  };
+  if (urlOverride) clipMeta.url = urlOverride;
+  log("retarget " + clipMeta.url + " id=" + clipMeta.id);
+
+  // Preflight: HEAD the FBX so missing files fail fast
+  try {
+    const head = await fetch(clipMeta.url, { method: "HEAD" });
+    if (!head.ok) {
+      await failDone(`FBX missing HTTP ${head.status}: ${clipMeta.url}`);
+      return;
+    }
+    log("fbx ok size=" + (head.headers.get("content-length") || "?"));
+  } catch (e) {
+    await failDone("FBX fetch fail: " + (e?.message || e));
+    return;
+  }
+  let result;
+  try {
+    result = await loadMixamoAnimation(clipMeta.url, vrm, "mixamo_" + clipId);
+  } catch (e) {
+    log("RETARGET FAIL " + (e?.stack || e?.message || e));
+    await saveText("mixamo_retarget_metrics.json", JSON.stringify({
+      ok: false, error: String(e?.message || e), stack: String(e?.stack || ""), probe,
+    }, null, 2));
+    // still write done so runner exits
+    await savePng("_done.png", vessel.lab.snapshot());
+    return;
+  }
+
+  log("tracks=" + result.trackCount + " bones=" + result.mappedBones.length
+    + " core=" + (result.coreCoverage * 100).toFixed(0) + "%");
+  log("notes: " + (result.notes || []).join(" | "));
+
+  // Mixer on VRM scene; humanoid tracks target normalized nodes
+  const mixer = new THREE.AnimationMixer(vrm.scene);
+  const action = mixer.clipAction(result.clip);
+  action.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+
+  // Disable competing writers during capture
+  const prevUpdate = vessel.lab.step;
+  // Use mixer time via manual update in loop
+
+  for (let i = 0; i < settle; i++) {
+    mixer.update(1 / 60);
+    try { vrm.update(1 / 60); } catch (_) {}
+    vessel.lab.step(1 / 60);
+  }
+
+  let frame = 0;
+  for (const view of views) {
+    try { vessel.lab.camera(view, camDist(view)); } catch (_) {
+      try { vessel.lab.camera("front", 2.6); } catch (__) {}
+    }
+    vessel.lab.resize?.(720, 900);
+    for (let f = 0; f < nFrames; f++) {
+      mixer.update(dt);
+      try { vrm.update(dt); } catch (_) {}
+      // still step lab for camera/render pipeline
+      try { vessel.lab.step(0); } catch (_) {}
+      d.vrm?.scene?.updateWorldMatrix?.(true, true);
+      const snap = vessel.lab.snapshot();
+      const name = `mixamo_${clipId}_${view}_${String(f + 1).padStart(3, "0")}.png`;
+      await savePng(name, snap);
+      frame++;
+      if (f % 8 === 0) log(`${view} f=${f + 1}/${nFrames}`);
+    }
+  }
+
+  await saveText("mixamo_retarget_metrics.json", JSON.stringify({
+    ok: true,
+    clipId,
+    duration: result.duration,
+    trackCount: result.trackCount,
+    mappedBones: result.mappedBones,
+    unmappedSample: result.unmappedTracks,
+    hipsScale: result.hipsScale,
+    coreCoverage: result.coreCoverage,
+    notes: result.notes,
+    frames: frame,
+    views,
+    fps,
+    seconds,
+  }, null, 2));
+
+  await savePng("_done.png", vessel.lab.snapshot());
+  document.title = "MX_DONE";
+  log("DONE frames=" + frame);
+}
+
+if (auto) {
+  main().catch(async (e) => {
+    log("ERR " + (e?.stack || e));
+    try {
+      await saveText("mixamo_retarget_metrics.json", JSON.stringify({
+        ok: false, error: String(e?.message || e), stack: String(e?.stack || ""),
+      }, null, 2));
+      await savePng("_done.png", "data:image/png;base64,iVBORw0KGgo=");
+    } catch (_) {}
+  });
+  // hard timeout safety
+  setTimeout(async () => {
+    if (document.title !== "MX_DONE") {
+      log("HARD TIMEOUT");
+      try {
+        await saveText("mixamo_retarget_metrics.json", JSON.stringify({
+          ok: false, error: "hard timeout 120s",
+        }, null, 2));
+        await savePng("_done.png", "data:image/png;base64,iVBORw0KGgo=");
+      } catch (_) {}
+    }
+  }, 120000);
+}
+  </script>
+</body>
+</html>

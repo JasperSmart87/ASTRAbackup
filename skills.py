@@ -1,0 +1,368 @@
+"""Procedural skills: try, error, reward, fade, do not forget.
+
+Doya: cerebellum = error, basal ganglia = what worked, cortex = cue bind.
+Fitts: cognitive → associative → autonomous.
+Unused skills get cold. Asked or cued, they still run.
+"""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import threading
+import time
+from typing import Any, Dict, List, Optional
+
+from log import get_logger
+
+log = get_logger("SKILL")
+
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+PATH = os.path.join(_ROOT, "skills.json")
+_LOCK = threading.RLock()
+
+FADE = 0.04
+FLOOR = 0.05
+ASSOCIATIVE_OK = 3
+AUTONOMOUS_OK = 8
+EXPLORE = 0.15
+SEED = (
+    ("watch_window", "watch a window and keep looks as one sitting"),
+    ("stop_watch", "close a watch sitting so it is written"),
+    ("speak_short", "speak two short sentences under 220 characters"),
+    ("recall_when_asked", "when asked, surface a sitting that exists"),
+)
+
+
+def _blank(name: str, note: str) -> Dict[str, Any]:
+    return {
+        "id": name,
+        "name": name,
+        "note": note,
+        "cue": {},
+        "n_try": 0,
+        "n_ok": 0,
+        "last_error": "",
+        "latency_ema": 0.0,
+        "stage": "cognitive",
+        "salience": 1.0,
+        "residency": "ACTIVE",
+        "a": 0.0,
+        "updated": 0.0,
+        "contents": [],
+        "kind": "method",
+    }
+
+
+def _load() -> Dict[str, Any]:
+    try:
+        with open(PATH, encoding="utf-8") as fh:
+            d = json.load(fh)
+        if isinstance(d, dict) and isinstance(d.get("skills"), dict):
+            return d
+    except (OSError, ValueError):
+        pass
+    return {"skills": {}}
+
+
+def _save(d: Dict[str, Any]) -> None:
+    fd, tmp = tempfile.mkstemp(dir=_ROOT, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(d, fh, indent=2)
+            fh.flush()
+        os.replace(tmp, PATH)
+    except OSError as e:
+        log.debug("[SKILL] save skipped: " + str(e))
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
+def _ensure() -> Dict[str, Any]:
+    d = _load()
+    skills = d.setdefault("skills", {})
+    d.setdefault("domains", {})
+    for name, note in SEED:
+        if name not in skills:
+            skills[name] = _blank(name, note)
+    return d
+
+
+def get(name: str) -> Dict[str, Any]:
+    with _LOCK:
+        d = _ensure()
+        rec = (d.get("skills") or {}).get(name)
+        return dict(rec) if isinstance(rec, dict) else _blank(name, name)
+
+
+def try_skill(name: str, cue: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Begin an attempt. Binds the current cue (cortex)."""
+    with _LOCK:
+        d = _ensure()
+        rec = d["skills"].setdefault(name, _blank(name, name))
+        rec["n_try"] = int(rec.get("n_try") or 0) + 1
+        rec["updated"] = time.time()
+        rec["salience"] = min(3.0, float(rec.get("salience") or 1.0) + 0.15)
+        rec["residency"] = "ACTIVE"
+        rec["_open"] = time.time()
+        if cue:
+            rec["cue"] = {
+                "where": str(cue.get("where") or cue.get("title") or "")[:160],
+                "sense": str(cue.get("sense") or ""),
+                "title": str(cue.get("title") or "")[:160],
+                "tokens": list(cue.get("tokens") or [])[:24],
+            }
+        d["skills"][name] = rec
+        _save(d)
+        return dict(rec)
+
+
+def _stage_of(rec: Dict[str, Any]) -> str:
+    ok = int(rec.get("n_ok") or 0)
+    tries = max(1, int(rec.get("n_try") or 1))
+    rate = ok / float(tries)
+    transfer = len(set(rec.get("contents") or []))
+    if ok >= AUTONOMOUS_OK and rate >= 0.7 and transfer >= 2:
+        return "autonomous"
+    if (ok >= ASSOCIATIVE_OK and rate >= 0.5) or (ok >= 2 and transfer >= 2):
+        return "associative"
+    return "cognitive"
+
+
+def score(name: str, ok: bool, error: str = "", latency_s: float = 0.0,
+          vessel: Any = None) -> Dict[str, Any]:
+    """Error (miss) or reward (hit). Fade-not-forget stays in the record."""
+    with _LOCK:
+        d = _ensure()
+        rec = d["skills"].setdefault(name, _blank(name, name))
+        opened = float(rec.pop("_open", 0) or 0)
+        if opened <= 0:
+            rec["n_try"] = int(rec.get("n_try") or 0) + 1
+        if latency_s <= 0 and opened > 0:
+            latency_s = max(0.0, time.time() - opened)
+        if ok:
+            rec["n_ok"] = int(rec.get("n_ok") or 0) + 1
+            rec["last_error"] = ""
+            rec["salience"] = min(3.0, float(rec.get("salience") or 1.0) + 0.25)
+        else:
+            rec["last_error"] = str(error or "miss")[:160]
+            rec["salience"] = max(FLOOR, float(rec.get("salience") or 1.0) - 0.05)
+        ema = float(rec.get("latency_ema") or 0.0)
+        rec["latency_ema"] = (0.7 * ema + 0.3 * latency_s) if ema else latency_s
+        old = str(rec.get("stage") or "cognitive")
+        rec["stage"] = _stage_of(rec)
+        rec["updated"] = time.time()
+        rec["residency"] = "ACTIVE"
+        d["skills"][name] = rec
+        _save(d)
+    tag = "ok" if ok else "error: " + str(error or "miss")
+    log.info("[SKILL] " + name + " " + tag
+             + " n=" + str(rec.get("n_ok")) + "/" + str(rec.get("n_try"))
+             + " stage=" + str(rec.get("stage")))
+    if rec.get("stage") != old and rec.get("stage") in ("associative", "autonomous"):
+        _promote(rec, vessel)
+    return dict(rec)
+
+
+def _promote(rec: Dict[str, Any], vessel: Any) -> None:
+    if vessel is None:
+        return
+    line = ("I can " + str(rec.get("note") or rec.get("name"))
+            + " (stage " + str(rec.get("stage")) + ", "
+            + str(rec.get("n_ok")) + " ok).")
+    try:
+        vessel.add_memory(line, source="Skill", status="SKILL",
+                          kind=str(rec.get("name") or ""))
+        log.info("[SKILL] promoted " + str(rec.get("name")))
+    except Exception as e:  # noqa: BLE001
+        log.debug("[SKILL] promote skipped: " + str(e))
+
+
+def fade(amount: float = FADE) -> None:
+    """Disuse. Cold, not gone."""
+    with _LOCK:
+        d = _ensure()
+        for rec in (d.get("skills") or {}).values():
+            if not isinstance(rec, dict):
+                continue
+            sal = max(FLOOR, float(rec.get("salience") or 1.0) - amount)
+            rec["salience"] = sal
+            if sal <= FLOOR + 0.001:
+                res = str(rec.get("residency") or "ACTIVE")
+                rec["residency"] = ("COLD" if res == "WARM" else
+                                    "WARM" if res == "ACTIVE" else "COLD")
+            rec["a"] = float(rec.get("a") or 0.0) * 0.85
+        _save(d)
+
+
+def remind(text: str) -> List[Dict[str, Any]]:
+    """Asked or cued. Ignores how cold the skill is."""
+    needle = set(str(text or "").lower().replace("-", " ").split())
+    needle = {w for w in needle if len(w) > 2}
+    with _LOCK:
+        d = _ensure()
+        hits = []
+        for rec in (d.get("skills") or {}).values():
+            if not isinstance(rec, dict):
+                continue
+            blob = " ".join([
+                str(rec.get("name") or ""),
+                str(rec.get("note") or ""),
+                str((rec.get("cue") or {}).get("title") or ""),
+                str((rec.get("cue") or {}).get("where") or ""),
+            ]).lower()
+            words = set(blob.replace("-", " ").split())
+            if needle and len(needle & words) >= 1:
+                rec["salience"] = min(3.0, float(rec.get("salience") or 1.0) + 0.2)
+                rec["residency"] = "ACTIVE"
+                hits.append(dict(rec))
+        if hits:
+            _save(d)
+        hits.sort(key=lambda r: float(r.get("salience") or 0), reverse=True)
+        return hits[:4]
+
+
+def drive(cue: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """Ambient: raise `a` when current cues match a skill. May fire thought."""
+    cue = cue or {}
+    tokens = set(str(t).lower() for t in (cue.get("tokens") or []) if t)
+    title = str(cue.get("title") or cue.get("where") or "").lower()
+    fired = []
+    with _LOCK:
+        d = _ensure()
+        for rec in (d.get("skills") or {}).values():
+            if not isinstance(rec, dict):
+                continue
+            ct = set(str(t).lower() for t in ((rec.get("cue") or {}).get("tokens") or []))
+            stitle = str((rec.get("cue") or {}).get("title") or rec.get("name") or "").lower()
+            ov = 0.0
+            if tokens and ct:
+                ov = len(tokens & ct) / float(len(tokens | ct))
+            if title and stitle and (stitle in title or title in stitle):
+                ov = min(1.0, ov + 0.4)
+            a = 0.82 * float(rec.get("a") or 0.0) + 0.55 * ov
+            rec["a"] = max(0.0, min(1.0, a))
+            if rec["a"] >= 0.72 and str(rec.get("stage")) != "cognitive":
+                fired.append(dict(rec))
+        _save(d)
+    return fired[:2]
+
+
+def replay(vessel: Any = None) -> str:
+    """Sleep: if a skill succeeded this life, keep one SKILL line."""
+    with _LOCK:
+        d = _ensure()
+        best = None
+        for rec in (d.get("skills") or {}).values():
+            if not isinstance(rec, dict):
+                continue
+            if int(rec.get("n_ok") or 0) >= ASSOCIATIVE_OK:
+                if best is None or int(rec["n_ok"]) > int(best.get("n_ok") or 0):
+                    best = rec
+    if best is None:
+        return "replay: no practised skill yet"
+    _promote(best, vessel)
+    return "replay: " + str(best.get("name"))
+
+
+_HOW = (
+    (("chat", "comment", "answers", "reply", "talks to"), "wait_then_speak", ""),
+    (("camera", "viewer", "looking at you", "looks at the camera"), "attend_viewer", ""),
+    (("pause", "waits", "then speaks", "then talks"), "wait_then_speak", ""),
+    (("remember", "look up", "checks"), "check_before_speak", ""),
+)
+
+_DOMAIN = (
+    (("piano", "keyboard", "keys", "sonata"), "piano", "keys"),
+    (("chess", "pawn", "checkmate"), "chess", "board"),
+    (("cook", "recipe", "kitchen", "pan"), "cooking", "kitchen"),
+    (("minecraft", "gameplay", "lets play", "playthrough"), "game", ""),
+    (("youtube", "stream", "vtuber", "neuro"), "stream", ""),
+)
+
+
+def observe_method(name: str, content_id: str, ok: bool, error: str = "") -> Dict[str, Any]:
+    """Same method, maybe new content. Transfer is unique content_ids."""
+    cid = str(content_id or "").strip()[:80]
+    rec = try_skill(name)
+    with _LOCK:
+        d = _ensure()
+        rec = d["skills"].setdefault(name, _blank(name, name))
+        contents = list(rec.get("contents") or [])
+        if cid and cid not in contents:
+            contents.append(cid)
+            rec["contents"] = contents[-24:]
+        d["skills"][name] = rec
+        _save(d)
+    return score(name, ok=ok, error=error)
+
+
+def _slug(text: str) -> str:
+    words = [w for w in "".join(ch.lower() if ch.isalnum() else " " for ch in text).split()
+             if len(w) > 2][:3]
+    return "_".join(words) or "watched"
+
+
+def birth_domain(name: str, how: str = "", missing: str = "",
+                 title: str = "") -> Dict[str, Any]:
+    """Anything on screen can start a domain. Motor ok only if missing is empty."""
+    name = _slug(name)[:40]
+    with _LOCK:
+        d = _ensure()
+        doms = d.setdefault("domains", {})
+        rec = doms.get(name) or {
+            "name": name,
+            "how": [],
+            "missing": str(missing or ""),
+            "titles": [],
+            "n_seen": 0,
+            "salience": 1.0,
+            "residency": "ACTIVE",
+        }
+        rec["n_seen"] = int(rec.get("n_seen") or 0) + 1
+        rec["salience"] = min(3.0, float(rec.get("salience") or 1.0) + 0.1)
+        if how:
+            hs = list(rec.get("how") or [])
+            if how not in hs:
+                hs.append(how[:80])
+            rec["how"] = hs[-12:]
+        if missing and not rec.get("missing"):
+            rec["missing"] = missing
+        if title:
+            ts = list(rec.get("titles") or [])
+            t = title[:80]
+            if t not in ts:
+                ts.append(t)
+            rec["titles"] = ts[-8:]
+        doms[name] = rec
+        d["domains"] = doms
+        _save(d)
+    log.info("[SKILL] domain=" + name
+             + ((" how=" + how) if how else "")
+             + ((" missing=" + missing) if rec.get("missing") else ""))
+    return dict(rec)
+
+
+def observe_how(look: str, title: str = "", sitting_id: str = "") -> Dict[str, Any]:
+    """From a look: run-now method and/or a new domain. Any sitting."""
+    blob = (str(look or "") + " " + str(title or "")).lower()
+    how_name = ""
+    for needles, method, _m in _HOW:
+        if any(n in blob for n in needles):
+            how_name = method
+            observe_method(method, sitting_id or title or method, ok=True)
+            break
+    domain = ""
+    missing = ""
+    for needles, dname, miss in _DOMAIN:
+        if any(n in blob for n in needles):
+            domain = dname
+            missing = miss
+            break
+    if not domain:
+        domain = _slug(title or look or "watched")
+    rec = birth_domain(domain, how=how_name, missing=missing, title=title)
+    return {"how": how_name, "domain": rec.get("name"), "missing": rec.get("missing")}
+

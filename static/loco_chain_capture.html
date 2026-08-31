@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Loco chain: turn L/R → walk → stop</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #080a0e; color: #e8eaee; font: 11px monospace; overflow: hidden; }
+    #vessel-canvas { width: 720px; height: 900px; display: block; }
+    #vessel-hud { display: none; }
+    #log { position: fixed; right: 6px; top: 6px; width: 420px; max-height: 94vh; overflow: auto;
+           background: rgba(0,0,0,.92); padding: 8px; white-space: pre-wrap; z-index: 9; }
+  </style>
+  <script type="importmap">
+  { "imports": {
+      "three": "/static/js/vendor/three.module.min.js",
+      "three/addons/": "/static/js/vendor/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <canvas id="vessel-canvas"></canvas>
+  <div id="vessel-hud">booting…</div>
+  <div id="log">loco chain capture…</div>
+  <script type="module" src="/static/js/astra_vessel_glb.mjs"></script>
+  <script type="module">
+/**
+ * Capture turnLeft / turnRight / walk / stop chains for visual gate.
+ *
+ * Sequences:
+ *   turnLeft  — face +Z, goTo left-rear → must pivot left then walk
+ *   turnRight — face +Z, goTo right-rear → pivot right then walk
+ *   walkStop  — walk toward target then arrive/stop plant
+ *
+ * Query: ?lab=1&auto=1&fps=12&seconds=2.5&views=front,threeQuarterRight,sideRight
+ */
+const logEl = document.getElementById("log");
+const log = (m) => { logEl.textContent += "\n" + m; console.log(m); };
+const params = new URLSearchParams(location.search);
+if (params.get("lab") !== "1") {
+  params.set("lab", "1");
+  params.set("auto", params.get("auto") || "1");
+  location.replace(location.pathname + "?" + params.toString());
+}
+
+const views = (params.get("views") || "front,threeQuarterRight,sideRight").split(",").filter(Boolean);
+const fps = Math.max(8, Math.min(20, parseInt(params.get("fps") || "12", 10)));
+const seconds = Math.max(1.5, Math.min(4, parseFloat(params.get("seconds") || "2.5")));
+const auto = params.get("auto") === "1";
+const dt = 1 / fps;
+const nFrames = Math.round(seconds * fps);
+
+async function savePng(name, dataUrl) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, dataUrl }),
+  });
+  if (!r.ok) throw new Error("save " + name);
+}
+async function saveText(name, text) {
+  const r = await fetch("/dev/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, text }),
+  });
+  if (!r.ok) throw new Error("save text " + name);
+}
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function waitVessel(ms = 120000) {
+  const t0 = performance.now();
+  while (performance.now() - t0 < ms) {
+    const v = window.__astraVessel;
+    if (v?.lab && v.vrm?.()) return v;
+    await sleep(200);
+  }
+  return null;
+}
+
+const SEQUENCES = [
+  {
+    id: "turnLeft",
+    // Face +Z, target almost 180 left-back → force turnLeft body
+    setup(v) {
+      v.setPose(null);
+      v.loco.autoWander = false;
+      v.loco.pos.set(0, 0, 0);
+      v.loco.yaw = 0; // face +Z
+      v.loco.speed = 0;
+      v.loco.walkBlend = 0;
+      v.loco.state = "idle";
+      v.loco.stateFor = 0;
+      v.loco.turnSign = 0;
+      v.goTo(-2.8, 0.4); // nearly pure left (heading ~ -1.4 rad from +Z)
+    },
+  },
+  {
+    id: "turnRight",
+    setup(v) {
+      v.setPose(null);
+      v.loco.autoWander = false;
+      v.loco.pos.set(0, 0, 0);
+      v.loco.yaw = 0;
+      v.loco.speed = 0;
+      v.loco.walkBlend = 0;
+      v.loco.state = "idle";
+      v.loco.stateFor = 0;
+      v.loco.turnSign = 0;
+      v.goTo(2.8, 0.4);
+    },
+  },
+  {
+    id: "walkStop",
+    setup(v) {
+      v.setPose(null);
+      v.loco.autoWander = false;
+      v.loco.pos.set(0, 0, 1.6);
+      v.loco.yaw = Math.PI; // face −Z
+      v.loco.speed = 0;
+      v.loco.walkBlend = 0;
+      v.loco.state = "idle";
+      v.loco.stateFor = 0;
+      // Close target so she walks then must STOP within the clip
+      v.goTo(0, 0.3);
+    },
+  },
+];
+
+async function captureSeq(vessel, seq, view) {
+  const lab = vessel.lab;
+  seq.setup(vessel);
+  // Warm so state machine enters turn (but not so long that turn finishes)
+  for (let i = 0; i < 18; i++) lab.step(1 / 60);
+  log(`  warm state=${vessel.loco?.state} turn=${vessel.loco?.turnSign} blend=${(vessel.loco?.walkBlend || 0).toFixed(2)}`);
+  lab.camera(view, 2.8);
+  lab.resize(720, 900);
+  const states = [];
+  for (let f = 1; f <= nFrames; f++) {
+    lab.step(dt);
+    try {
+      lab.camera(view, 2.8);
+    } catch (_) {}
+    lab.render?.();
+    const st = (typeof vessel.loco?.debug === "function"
+      ? vessel.loco.debug()
+      : (typeof vessel.loco?.frame === "function" ? vessel.loco.frame() : {})) || {};
+    if (f === 1 || f === Math.floor(nFrames / 2) || f === nFrames) {
+      states.push({
+        f,
+        state: st.state,
+        blend: st.blend,
+        turnSign: st.turnSign,
+        speed: st.speed,
+        yaw: st.yaw,
+      });
+    }
+    const name = `loco_${seq.id}_${view}_${String(f).padStart(3, "0")}.png`;
+    await savePng(name, lab.snapshot());
+  }
+  log(`  ${seq.id}/${view} states=${JSON.stringify(states.map((s) => s.state + "@" + s.f))}`);
+  return states;
+}
+
+async function main() {
+  log("waiting vessel…");
+  const vessel = await waitVessel();
+  if (!vessel) {
+    log("FAIL no vessel");
+    await savePng("_done.png", "data:image/png;base64,iVBORw0KGgo=");
+    return;
+  }
+  vessel.lab.drive(true);
+  vessel.setFollow(false);
+  try { vessel.loco.autoWander = false; } catch (_) {}
+
+  const report = { fps, seconds, nFrames, views, sequences: {} };
+  for (const seq of SEQUENCES) {
+    log("=== " + seq.id);
+    report.sequences[seq.id] = { views: {} };
+    for (const view of views) {
+      const states = await captureSeq(vessel, seq, view);
+      report.sequences[seq.id].views[view] = states;
+    }
+  }
+
+  await saveText("loco_chain_metrics.json", JSON.stringify(report, null, 2));
+  await savePng("_done.png", vessel.lab.snapshot());
+  log("DONE");
+  document.title = "LOCO_DONE";
+}
+
+if (auto) {
+  main().catch(async (e) => {
+    log("ERR " + (e?.stack || e));
+    try {
+      await saveText("loco_chain_metrics.json", JSON.stringify({ ok: false, error: String(e) }));
+      await savePng("_done.png", "data:image/png;base64,iVBORw0KGgo=");
+    } catch (_) {}
+  });
+}
+  </script>
+</body>
+</html>

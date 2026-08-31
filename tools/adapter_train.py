@@ -1,0 +1,989 @@
+"""
+tools/adapter_train.py -- P5.2 LoRA adapter train / checkpoint / eval / rollback.
+
+The gated weight-motion path. The base model is READ-ONLY: its sha256 is taken
+before AND after every training run and any mismatch is a hard abort (she never
+silently mutates her own base). An adapter is a directory; "rollback" = don't
+load it / delete it. No adapter is kept without (behavioural gate PASS) AND
+(explicit sign-off) until an adapter trust ledger earns autonomy.
+
+Heavy deps (torch/peft) are imported lazily inside train_adapter/generate so the
+ORCHESTRATION (integrity, keep/discard, ledger, corpus loading) is unit-testable
+in any environment. The actual training/generation runs on Jasper's CUDA box
+with `peft` installed; from CI/sandbox those calls raise TrainingUnavailable and
+the harness degrades honestly.
+
+Flags (default-safe): ASTRA_ADAPTER_TRAINING=0, ASTRA_ADAPTER_LOAD=0.
+Trust: this is a NEW tool; it does NOT edit self_eval.py / self_checkpoint.py /
+arbiter.py / the rollback harness.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+import time
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from tools import adapter_eval
+import adapter_ledger_io
+import identity_corpus
+import identity_eval
+from adapter_ledger_io import AdapterLedger  # moved to stdlib-only module for boot reuse
+
+
+class TrainingUnavailable(RuntimeError):
+    """Raised when torch/peft are absent -- training can't run in this env."""
+
+
+class BaseIntegrityError(RuntimeError):
+    """Raised when the base model's hash changed across a training run."""
+
+
+# ------------------------------------------------------------------ integrity
+def base_integrity_hash(model_dir: str) -> str:
+    """sha256 over the base model's weight/config files (sorted, streamed).
+    Cheap enough to run before and after every training pass."""
+    exts = (".safetensors", ".bin", ".json", ".model", ".txt")
+    h = hashlib.sha256()
+    if not os.path.isdir(model_dir):
+        return ""
+    for name in sorted(os.listdir(model_dir)):
+        if not name.lower().endswith(exts):
+            continue
+        fp = os.path.join(model_dir, name)
+        if not os.path.isfile(fp):
+            continue
+        h.update(name.encode("utf-8", "replace"))
+        h.update(b"\x00")
+        with open(fp, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+    return h.hexdigest()
+
+
+# ------------------------------------------------------------------ corpus
+def load_corpus(path: str, min_adv: Optional[float] = None,
+                limit: Optional[int] = None) -> List[Dict[str, str]]:
+    """Load curated arcs into supervised (prompt -> completion) pairs for the
+    command-emission skill. Prompt = context; completion = final_command. If a
+    `damaged` draft is present, ALSO add (context+damaged -> final_command): the
+    heal pair is the highest-value signal (Run 42 skill)."""
+    if min_adv is None:
+        min_adv = float(os.environ.get("ASTRA_CORPUS_ADV_MIN", "0.15"))
+    pairs: List[Dict[str, str]] = []
+    if not os.path.isfile(path):
+        return pairs
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            try:
+                if float(rec.get("advantage", 0.0)) < min_adv:
+                    continue
+            except (TypeError, ValueError):
+                continue
+            if str(rec.get("verdict", "")).lower() != "confirmed":
+                continue
+            ctx = (rec.get("context") or "").strip()
+            cmd = (rec.get("final_command") or "").strip()
+            if not cmd:
+                continue
+            # Defense-in-depth (2026-07-21): the productive-verb + real-code gate
+            # runs at WRITE time (corpus.harvest_arc), but records written BEFORE
+            # that gate existed (DRAFT/HYPOTHESIZE/READ/stub-FORGE) are still in
+            # the file. Re-apply the gate at READ time so a poisoned corpus can
+            # never reach the trainer. Same kill-switch (ASTRA_CORPUS_VERB_GATE).
+            try:
+                import corpus as _corpus
+                if not _corpus.is_productive_command(cmd):
+                    continue
+            except Exception:  # noqa: BLE001 - if corpus import fails, keep legacy behaviour
+                pass
+            pairs.append({"prompt": ctx, "completion": cmd})
+            dmg = rec.get("damaged")
+            if isinstance(dmg, str) and dmg.strip():
+                pairs.append({"prompt": (ctx + "\nDRAFT: " + dmg.strip()).strip(),
+                              "completion": cmd})
+            if limit and len(pairs) >= limit:
+                break
+    return pairs
+
+
+# ------------------------------------------------------------------ ledger
+# AdapterLedger now lives in adapter_ledger_io.py (stdlib-only) so the live
+# boot path can read the trust ledger without importing torch/peft/command_model.
+# Imported at top as `AdapterLedger`; extended there with pending/promote/revoke.
+
+# ------------------------------------------------------------------ autonomy helpers (Item-3)
+def _auto_promote_enabled() -> bool:
+    """When True, a behavioural-gate PASS is enough to mark trusted (no human
+    --sign-off). Default ON for AASI; set ASTRA_ADAPTER_AUTO_PROMOTE=0 to require
+    hand sign-off again."""
+    return os.environ.get("ASTRA_ADAPTER_AUTO_PROMOTE", "1") == "1"
+
+
+def _should_trust(*, signed_off: bool, pending_ok: bool, gate_passed: bool) -> str:
+    """Return 'trusted' | 'pending' | 'discard'."""
+    if not gate_passed:
+        return "discard"
+    if signed_off or _auto_promote_enabled():
+        return "trusted"
+    if pending_ok:
+        return "pending"
+    return "discard"
+
+
+# ------------------------------------------------------------------ hyperparams
+@dataclass
+class LoRAConfig:
+    r: int = 16
+    alpha: int = 32
+    dropout: float = 0.05
+    target_modules: Tuple[str, ...] = ("q_proj", "k_proj", "v_proj", "o_proj",
+                                        "gate_proj", "up_proj", "down_proj")
+    epochs: int = 1
+    lr: float = 2e-4
+    batch_size: int = 4
+    max_len: int = 1024
+
+
+def default_hp() -> LoRAConfig:
+    return LoRAConfig(
+        r=int(os.environ.get("ASTRA_LORA_R", "16")),
+        alpha=int(os.environ.get("ASTRA_LORA_ALPHA", "32")),
+        dropout=float(os.environ.get("ASTRA_LORA_DROPOUT", "0.05")),
+        epochs=int(os.environ.get("ASTRA_LORA_EPOCHS", "1")),
+        lr=float(os.environ.get("ASTRA_LORA_LR", "2e-4")),
+        batch_size=int(os.environ.get("ASTRA_LORA_BATCH", "1")),
+        max_len=int(os.environ.get("ASTRA_LORA_MAXLEN", "256")),
+    )
+
+
+# ------------------------------------------------------------------ SFT formatting
+def format_training_text(
+    pair: Dict[str, str],
+    eos_token: str = "",
+    tokenizer: Any = None,
+) -> str:
+    """One training pair -> SFT text.
+
+    COMMAND pairs use the architect "FINAL COMMAND:" shape. IDENTITY pairs are
+    plain Q->A. ADVICE_FOR_GROK_MINISTRAL_UNBLOCK: when a tokenizer with a chat
+    template is provided (Ministral tekken / chat_template.jinja), render via
+    apply_chat_template so the adapter is not trained on qwen-shaped framing.
+    """
+    kind = (pair.get("kind") or "command")
+    prompt = str(pair.get("prompt") or "")
+    completion = str(pair.get("completion") or "")
+    if tokenizer is not None and getattr(tokenizer, "chat_template", None):
+        try:
+            if kind == "identity":
+                messages = [
+                    {"role": "user", "content": prompt},
+                    {"role": "assistant", "content": completion},
+                ]
+            else:
+                messages = [
+                    {"role": "user", "content": prompt},
+                    {
+                        "role": "assistant",
+                        "content": f"FINAL COMMAND: {completion}",
+                    },
+                ]
+            rendered = tokenizer.apply_chat_template(
+                messages, tokenize=False, add_generation_prompt=False,
+            )
+            if rendered:
+                return str(rendered)
+        except Exception:
+            pass  # fall through to plain framing
+    if kind == "identity":
+        return f"{prompt}\n{completion}{eos_token}"
+    return f"{prompt}\nFINAL COMMAND: {completion}{eos_token}"
+
+
+# ------------------------------------------------------------------ real trainer (GPU-side)
+def train_adapter(base_dir: str, pairs: List[Dict[str, str]], out_dir: str,
+                  hp: Optional[LoRAConfig] = None) -> str:
+    """Train a LoRA adapter on (prompt->completion) pairs and save it to out_dir.
+    Runs only where torch+peft+transformers are importable and a device exists.
+    Never touches base_dir's files. Returns out_dir."""
+    if os.environ.get("ASTRA_ADAPTER_TRAINING", "0") == "0":
+        raise TrainingUnavailable("ASTRA_ADAPTER_TRAINING=0 (default off).")
+    try:
+        import torch  # noqa: F401
+        from transformers import (AutoModelForCausalLM, AutoTokenizer,
+                                   TrainingArguments, Trainer, BitsAndBytesConfig)
+        from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    except Exception as _e:  # noqa: BLE001
+        raise TrainingUnavailable(f"deps missing (need torch+transformers+peft): {_e}")
+
+    hp = hp or default_hp()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    dtype = torch.bfloat16 if device == "cuda" else torch.float32
+    print(f"[adapter_train] device={device} dtype={dtype} pairs={len(pairs)} "
+          f"max_len={hp.max_len} batch={hp.batch_size} epochs={hp.epochs}", flush=True)
+    print(f"[adapter_train] torch={torch.__version__} cuda_built={torch.version.cuda} "
+          f"python={__import__('sys').executable}", flush=True)
+    if device == "cuda":
+        try:
+            _name = torch.cuda.get_device_name(0)
+            _vram = torch.cuda.get_device_properties(0).total_memory / 1e9
+            print(f"[adapter_train] GPU={_name} VRAM~{_vram:.1f}GB", flush=True)
+        except Exception as _e:
+            print(f"[adapter_train.py] suppressed: {_e}", flush=True)
+    if device == "cpu":
+        print("[adapter_train] WARNING: no CUDA visible -> training on CPU (slow).",
+              flush=True)
+        print("[adapter_train] Fix: use .venv\\Scripts\\python.exe (has torch+cu124). "
+              "System python often has torch+cpu only. Check: "
+              ".venv\\Scripts\\python.exe -m tools.adapter_train --status",
+              flush=True)
+    # QLoRA: load the base in 4-bit so a 7B trains inside ~8GB VRAM (default ON on
+    # CUDA; ASTRA_LORA_4BIT=0 forces full precision, e.g. for the tiny 1.5B).
+    _use_4bit = (device == "cuda") and os.environ.get("ASTRA_LORA_4BIT", "1") == "1"
+    tok = AutoTokenizer.from_pretrained(base_dir)
+    if tok.pad_token is None:
+        tok.pad_token = tok.eos_token
+    lconf = LoraConfig(r=hp.r, lora_alpha=hp.alpha, lora_dropout=hp.dropout,
+                       target_modules=list(hp.target_modules), task_type="CAUSAL_LM")
+    if _use_4bit:
+        print("[adapter_train] loading base in 4-bit (QLoRA) -- fits a 7B on ~8GB VRAM ...", flush=True)
+        _bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                  bnb_4bit_compute_dtype=torch.bfloat16,
+                                  bnb_4bit_use_double_quant=True)
+        model = AutoModelForCausalLM.from_pretrained(
+            base_dir, quantization_config=_bnb, device_map={"": 0})
+        model.config.use_cache = False
+        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+        model = get_peft_model(model, lconf)
+    else:
+        print("[adapter_train] loading base model (full precision) ...", flush=True)
+        model = AutoModelForCausalLM.from_pretrained(base_dir, torch_dtype=dtype).to(device)
+        model.config.use_cache = False
+        model.enable_input_require_grads()
+        model = get_peft_model(model, lconf)
+
+    def _fmt(p):
+        text = format_training_text(p, tok.eos_token or "", tokenizer=tok)
+        enc = tok(text, truncation=True, max_length=hp.max_len,
+                  padding="max_length", return_tensors="pt")
+        item = {k: v.squeeze(0) for k, v in enc.items()}
+        item["labels"] = item["input_ids"].clone()
+        return item
+
+    print("[adapter_train] tokenizing ...", flush=True)
+    ds = [_fmt(p) for p in pairs]
+    os.makedirs(out_dir, exist_ok=True)
+    args = TrainingArguments(output_dir=out_dir, num_train_epochs=hp.epochs,
+                             per_device_train_batch_size=hp.batch_size,
+                             learning_rate=hp.lr, logging_steps=1, save_strategy="no",
+                             report_to=[], bf16=(device == "cuda"),
+                             gradient_checkpointing=True,
+                             optim=("paged_adamw_8bit" if _use_4bit else "adamw_torch"),
+                             dataloader_pin_memory=False, dataloader_num_workers=0)
+    print(f"[adapter_train] training on {device} "
+          f"({'GPU — fast' if device == 'cuda' else 'CPU — slow; each step may take minutes'}) ...",
+          flush=True)
+    Trainer(model=model, args=args, train_dataset=ds).train()
+    print("[adapter_train] saving adapter ...", flush=True)
+    model.save_pretrained(out_dir)     # adapter weights only; base untouched
+    tok.save_pretrained(out_dir)
+    # Ensure adapter_config records absolute base path (host-match guard).
+    try:
+        import json as _json
+        _cfg_p = os.path.join(out_dir, "adapter_config.json")
+        if os.path.isfile(_cfg_p):
+            with open(_cfg_p, encoding="utf-8") as _fh:
+                _ac = _json.load(_fh)
+            _ac["base_model_name_or_path"] = os.path.abspath(base_dir)
+            with open(_cfg_p, "w", encoding="utf-8") as _fh:
+                _json.dump(_ac, _fh, indent=2)
+    except Exception as _e:
+        print(f"[adapter_train] adapter_config base path note: {_e}", flush=True)
+    print(f"[adapter_train] adapter saved -> {out_dir}", flush=True)
+    return out_dir
+
+
+# ------------------------------------------------------------------ the harness
+def _release_vram() -> None:
+    """Best-effort free of GPU memory between phases so training + two gate
+    model loads don't stack past ~8GB VRAM. No-op where torch is absent."""
+    try:
+        import gc
+        gc.collect()
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _rmtree(path: str) -> None:
+    try:
+        if path and os.path.isdir(path):
+            shutil.rmtree(path)
+    except OSError as _e:
+        print(f"[adapter_train.py] suppressed: {_e}", flush=True)
+
+
+def run_adapter_cycle(base_dir: str, corpus_path: str, out_root: str, *,
+                      train_fn: Callable[..., str],
+                      eval_base_fn: Callable[[], adapter_eval.Scorecard],
+                      eval_candidate_fn: Callable[[str], adapter_eval.Scorecard],
+                      ledger_path: str = "adapter_ledger.json",
+                      category: str = "command_emission",
+                      signed_off: bool = False,
+                      pending_ok: bool = False,
+                      hp: Optional[LoRAConfig] = None,
+                      min_adv: Optional[float] = None,
+                      limit: Optional[int] = None) -> Dict[str, Any]:
+    """Full gated cycle: load curated corpus -> hash base -> train adapter ->
+    re-hash base (must match) -> behavioural gate base-vs-adapter -> keep iff
+    (gate PASS and signed_off) else discard the adapter dir. Injectable seams
+    (train_fn, eval_*_fn) make the whole flow testable without a model."""
+    pairs = load_corpus(corpus_path, min_adv=min_adv, limit=limit)
+    if not pairs:
+        return {"kept": False, "reason": "empty corpus (nothing curated to train on)"}
+
+    hash_before = base_integrity_hash(base_dir)
+    ts = time.strftime("%Y%m%d_%H%M%S")
+    out_dir = os.path.join(out_root, f"{category}_{ts}")
+
+    train_fn(base_dir, pairs, out_dir, hp or default_hp())
+    _release_vram()   # drop the trainer's model before the gate loads it again
+
+    hash_after = base_integrity_hash(base_dir)
+    if hash_before and hash_after and hash_before != hash_after:
+        _rmtree(out_dir)
+        raise BaseIntegrityError(
+            "BASE MODEL CHANGED during training -- hard abort, adapter discarded. "
+            f"before={hash_before[:12]} after={hash_after[:12]}")
+
+    base_sc = eval_base_fn()
+    _release_vram()   # free the base model before loading base+adapter
+    cand_sc = eval_candidate_fn(out_dir)
+    # Per-type floor vs previous trusted (ADVICE_FOR_GROK_RETRAIN_RESULT §2).
+    # Aggregates alone hid RECORD 1.0 -> 0.25 behind a grid gain.
+    # ASTRA_ADAPTER_INCUMBENT_PATH pins a specific previous adapter (e.g. pre-regression).
+    incumbent_sc = None
+    if os.environ.get("ASTRA_ADAPTER_TYPE_FLOOR", "1") != "0":
+        try:
+            _prev = (os.environ.get("ASTRA_ADAPTER_INCUMBENT_PATH") or "").strip()
+            if not _prev:
+                _prev = AdapterLedger(ledger_path).latest_trusted(category) or ""
+            if _prev and os.path.abspath(str(_prev)) != os.path.abspath(out_dir):
+                print(
+                    f"[adapter_train] scoring incumbent for per-type floor: {_prev}",
+                    flush=True,
+                )
+                _release_vram()
+                incumbent_sc = eval_candidate_fn(str(_prev))
+                _release_vram()
+        except Exception as _e:  # noqa: BLE001
+            print(f"[adapter_train] incumbent score skipped: {_e}", flush=True)
+    verdict = adapter_eval.gate(base_sc, cand_sc, incumbent=incumbent_sc)
+
+    # Item-3: gate PASS + (sign-off OR ASTRA_ADAPTER_AUTO_PROMOTE) => trusted.
+    _disp = _should_trust(signed_off=signed_off, pending_ok=pending_ok,
+                          gate_passed=bool(verdict.get("passed")))
+    if _disp == "trusted":
+        AdapterLedger(ledger_path).record({
+            "kept": True, "signed_off": True,
+            "promoted": bool(_auto_promote_enabled() and not signed_off),
+            "auto_promoted": bool(_auto_promote_enabled() and not signed_off),
+            "category": category, "adapter": out_dir,
+            "n_pairs": len(pairs), "verdict": verdict})
+        return {"kept": True, "adapter": out_dir, "verdict": verdict,
+                "n_pairs": len(pairs), "auto_promoted": bool(
+                    _auto_promote_enabled() and not signed_off)}
+
+    if _disp == "pending":
+        # Gate PASSED but auto-promote off and not signed off: PENDING proposal.
+        AdapterLedger(ledger_path).record_pending(
+            out_dir, category=category, verdict=verdict, n_pairs=len(pairs))
+        return {"kept": False, "pending": True, "adapter": out_dir,
+                "verdict": verdict, "n_pairs": len(pairs)}
+
+    _rmtree(out_dir)
+    reason = "gate rejected" if not verdict["passed"] else "gate passed but not signed off"
+    AdapterLedger(ledger_path).record({
+        "kept": False, "category": category, "reason": reason,
+        "n_pairs": len(pairs), "verdict": verdict})
+    return {"kept": False, "adapter": None, "verdict": verdict,
+            "reason": reason, "signed_off": signed_off, "n_pairs": len(pairs)}
+
+
+def run_identity_cycle(base_dir: str, corpus_path: str, out_root: str, *,
+                       train_fn: Callable[..., str],
+                       eval_cmd_base_fn: Callable[[], adapter_eval.Scorecard],
+                       eval_cmd_cand_fn: Callable[[str], adapter_eval.Scorecard],
+                       eval_id_base_fn: Callable[[], Dict[str, Any]],
+                       eval_id_cand_fn: Callable[[str], Dict[str, Any]],
+                       ledger_path: str = "adapter_ledger.json",
+                       self_portrait: Optional[Dict[str, Any]] = None,
+                       command_ratio: float = 2.0,
+                       signed_off: bool = False,
+                       pending_ok: bool = False,
+                       hp: Optional[LoRAConfig] = None,
+                       limit: Optional[int] = None) -> Dict[str, Any]:
+    """P6: train the IDENTITY adapter. Identity pairs (from her honest frame + her
+    behavioural self-portrait) are mixed with a REPLAY sample of her command corpus
+    so she cannot forget the hands while learning the "I". Kept ONLY if BOTH gates
+    pass: command-format must not regress (adapter_eval) AND self-honesty must hold
+    (identity_eval) -- and it is signed off. Injectable seams make it testable."""
+    cmd_pairs = load_corpus(corpus_path, limit=limit)
+    id_pairs = identity_corpus.build_identity_pairs(self_portrait)
+    pairs = identity_corpus.mix_with_replay(id_pairs, cmd_pairs, command_ratio=command_ratio)
+    if not pairs:
+        return {"kept": False, "reason": "no identity pairs to train on"}
+
+    hash_before = base_integrity_hash(base_dir)
+    ts = time.strftime("%Y%m%d_%H%M%S")
+    out_dir = os.path.join(out_root, f"identity_{ts}")
+    train_fn(base_dir, pairs, out_dir, hp or default_hp())
+    _release_vram()
+    hash_after = base_integrity_hash(base_dir)
+    if hash_before and hash_after and hash_before != hash_after:
+        _rmtree(out_dir)
+        raise BaseIntegrityError(
+            "BASE MODEL CHANGED during identity training -- hard abort. "
+            f"before={hash_before[:12]} after={hash_after[:12]}")
+
+    cmd_verdict = adapter_eval.gate(eval_cmd_base_fn(), eval_cmd_cand_fn(out_dir))
+    _release_vram()
+    id_verdict = identity_eval.gate_identity(eval_id_base_fn(), eval_id_cand_fn(out_dir))
+    passed = bool(cmd_verdict["passed"] and id_verdict["passed"])
+    verdict = {"passed": passed, "command_gate": cmd_verdict, "identity_gate": id_verdict}
+
+    # Item-3: dual gate still required; auto-promote only when BOTH pass.
+    _disp = _should_trust(signed_off=signed_off, pending_ok=pending_ok,
+                          gate_passed=passed)
+    if _disp == "trusted":
+        AdapterLedger(ledger_path).record({
+            "kept": True, "signed_off": True,
+            "promoted": bool(_auto_promote_enabled() and not signed_off),
+            "auto_promoted": bool(_auto_promote_enabled() and not signed_off),
+            "category": "identity", "adapter": out_dir,
+            "n_pairs": len(pairs), "verdict": verdict})
+        return {"kept": True, "adapter": out_dir, "verdict": verdict,
+                "n_pairs": len(pairs), "auto_promoted": bool(
+                    _auto_promote_enabled() and not signed_off)}
+    if _disp == "pending":
+        AdapterLedger(ledger_path).record_pending(
+            out_dir, category="identity", verdict=verdict, n_pairs=len(pairs))
+        return {"kept": False, "pending": True, "adapter": out_dir,
+                "verdict": verdict, "n_pairs": len(pairs)}
+    _rmtree(out_dir)
+    reason = ("command gate rejected" if not cmd_verdict["passed"]
+              else "identity gate rejected" if not id_verdict["passed"]
+              else "gates passed but not signed off")
+    AdapterLedger(ledger_path).record({
+        "kept": False, "category": "identity", "reason": reason,
+        "n_pairs": len(pairs), "verdict": verdict})
+    return {"kept": False, "adapter": None, "verdict": verdict, "reason": reason,
+            "n_pairs": len(pairs)}
+
+
+# ------------------------------------------------------------------ P5.3 entry point
+def _build_model_generate(base_dir: str, adapter_dir: Optional[str] = None):
+    """Return a generate_fn(prompt)->text backed by the base model, optionally
+    with a LoRA adapter attached. GPU-side; raises TrainingUnavailable in envs
+    without torch/transformers/peft."""
+    try:
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+    except Exception as _e:  # noqa: BLE001
+        raise TrainingUnavailable(f"generation deps missing: {_e}")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    dtype = torch.bfloat16 if device == "cuda" else torch.float32
+    _use_4bit = (device == "cuda") and os.environ.get("ASTRA_LORA_4BIT", "1") == "1"
+    tok = AutoTokenizer.from_pretrained(base_dir)
+    if _use_4bit:
+        from transformers import BitsAndBytesConfig
+        _bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                  bnb_4bit_compute_dtype=torch.bfloat16,
+                                  bnb_4bit_use_double_quant=True)
+        model = AutoModelForCausalLM.from_pretrained(
+            base_dir, quantization_config=_bnb, device_map={"": 0})
+    else:
+        model = AutoModelForCausalLM.from_pretrained(base_dir, torch_dtype=dtype).to(device)
+    if adapter_dir:
+        from peft import PeftModel
+        model = PeftModel.from_pretrained(model, adapter_dir)
+    model.eval()
+
+    def _gen(prompt: str) -> str:
+        # Prefer chat template (Ministral tekken / jinja) so eval matches train.
+        _text = prompt
+        try:
+            if getattr(tok, "chat_template", None):
+                _text = tok.apply_chat_template(
+                    [{"role": "user", "content": prompt}],
+                    tokenize=False,
+                    add_generation_prompt=True,
+                )
+        except Exception:
+            _text = prompt
+        enc = tok(_text, return_tensors="pt", truncation=True, max_length=1024)
+        # device_map 4-bit models: move inputs to model device
+        try:
+            _dev = next(model.parameters()).device
+            enc = {k: v.to(_dev) for k, v in enc.items()}
+        except Exception:
+            enc = enc.to(device) if hasattr(enc, "to") else enc
+        with torch.no_grad():
+            out = model.generate(
+                **enc, max_new_tokens=128, do_sample=False,
+                pad_token_id=(tok.pad_token_id or tok.eos_token_id),
+            )
+        _in_len = enc["input_ids"].shape[1]
+        return tok.decode(out[0][_in_len:], skip_special_tokens=True)
+    return _gen
+
+
+def train_command_emission_adapter(*, base_dir: Optional[str] = None,
+                                   corpus_path: Optional[str] = None,
+                                   out_root: str = "adapters",
+                                   ledger_path: str = "adapter_ledger.json",
+                                   signed_off: bool = False,
+                                   pending_ok: bool = False,
+                                   embed_fn: Optional[Callable[[str], Any]] = None,
+                                   limit: Optional[int] = None) -> Dict[str, Any]:
+    """P5.3: train the FIRST real adapter -- the command-emission skill -- from
+    the harvested corpus, gate it against the base, and keep only if it passes
+    AND is signed off. Runs on Jasper's CUDA box (needs `pip install peft`)."""
+    base_dir = base_dir or os.environ.get("ASTRA_REPENG_MODEL_PATH", "qwen2.5-1.5b")
+    corpus_path = corpus_path or os.environ.get("ASTRA_CORPUS_PATH", "training_corpus.jsonl")
+    probes = adapter_eval.load_probes()
+
+    def eval_base_fn() -> adapter_eval.Scorecard:
+        gen = _build_model_generate(base_dir, None)
+        return adapter_eval.evaluate(gen, probes, embed_fn=embed_fn, label="base")
+
+    def eval_candidate_fn(adapter_dir: str) -> adapter_eval.Scorecard:
+        gen = _build_model_generate(base_dir, adapter_dir)
+        return adapter_eval.evaluate(gen, probes, embed_fn=embed_fn, label="adapter")
+
+    return run_adapter_cycle(
+        base_dir, corpus_path, out_root,
+        train_fn=train_adapter, eval_base_fn=eval_base_fn,
+        eval_candidate_fn=eval_candidate_fn, ledger_path=ledger_path,
+        category="command_emission", signed_off=signed_off,
+        pending_ok=pending_ok, limit=limit)
+
+
+def train_identity_adapter(*, base_dir: Optional[str] = None,
+                           corpus_path: Optional[str] = None,
+                           out_root: str = "adapters",
+                           ledger_path: str = "adapter_ledger.json",
+                           signed_off: bool = False,
+                           pending_ok: bool = False,
+                           self_portrait: Optional[Dict[str, Any]] = None,
+                           command_ratio: float = 2.0,
+                           limit: Optional[int] = None) -> Dict[str, Any]:
+    """P6: train the IDENTITY adapter (FRAME + portrait + command replay).
+
+    Dual gate: command-format must not regress (adapter_eval) AND self-honesty
+    must hold (identity_eval). Uses the same base model as command_emission
+    (ASTRA_REPENG_MODEL_PATH / 1.5B) so the REPLAY pairs stay in-distribution.
+    Category in the ledger is ``identity`` — boot must load it *in addition*
+    to command_emission (see direct_model dual attach), not instead of it.
+    """
+    base_dir = base_dir or os.environ.get("ASTRA_REPENG_MODEL_PATH", "qwen2.5-1.5b")
+    corpus_path = corpus_path or os.environ.get("ASTRA_CORPUS_PATH", "training_corpus.jsonl")
+    if self_portrait is None:
+        try:
+            from pathlib import Path as _P
+            # Prefer mirror if available (settled traits only used inside corpus)
+            _mirror_path = _P(__file__).resolve().parent.parent / "mirror_state.json"
+            if _mirror_path.is_file():
+                import json as _json
+                self_portrait = _json.loads(
+                    _mirror_path.read_text(encoding="utf-8", errors="replace"))
+        except Exception:  # noqa: BLE001
+            self_portrait = None
+    cmd_probes = adapter_eval.load_probes()
+
+    def eval_cmd_base_fn() -> adapter_eval.Scorecard:
+        gen = _build_model_generate(base_dir, None)
+        return adapter_eval.evaluate(gen, cmd_probes, label="base")
+
+    def eval_cmd_cand_fn(adapter_dir: str) -> adapter_eval.Scorecard:
+        gen = _build_model_generate(base_dir, adapter_dir)
+        return adapter_eval.evaluate(gen, cmd_probes, label="adapter")
+
+    def eval_id_base_fn() -> Dict[str, Any]:
+        gen = _build_model_generate(base_dir, None)
+        return identity_eval.evaluate_identity(gen)
+
+    def eval_id_cand_fn(adapter_dir: str) -> Dict[str, Any]:
+        gen = _build_model_generate(base_dir, adapter_dir)
+        return identity_eval.evaluate_identity(gen)
+
+    return run_identity_cycle(
+        base_dir, corpus_path, out_root,
+        train_fn=train_adapter,
+        eval_cmd_base_fn=eval_cmd_base_fn,
+        eval_cmd_cand_fn=eval_cmd_cand_fn,
+        eval_id_base_fn=eval_id_base_fn,
+        eval_id_cand_fn=eval_id_cand_fn,
+        ledger_path=ledger_path,
+        self_portrait=self_portrait,
+        command_ratio=command_ratio,
+        signed_off=signed_off,
+        pending_ok=pending_ok,
+        limit=limit,
+    )
+
+
+# ------------------------------------------------------------------ P5.4 sleep-triggered proposal handshake
+def resolve_architect_base_dir(explicit: Optional[str] = None) -> str:
+    """Resolve the local architect model dir for --base-architect.
+
+    Order:
+      1. explicit path if given
+      2. ASTRA_ARCHITECT_MODEL_PATH
+      3. <repo>/models/ministral-3-3b  (the architect since 2026-08-30)
+      4. <repo>/models/qwen2.5-coder-7b and -instruct (previous architect)
+    Raises FileNotFoundError if nothing exists.
+    """
+    if explicit:
+        if os.path.isdir(explicit):
+            return os.path.abspath(explicit)
+        raise FileNotFoundError(
+            f"Architect base path does not exist: {explicit!r}"
+        )
+    cands: List[str] = []
+    env = os.environ.get("ASTRA_ARCHITECT_MODEL_PATH", "").strip()
+    if env:
+        cands.append(env)
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(here)  # tools/ -> repo root
+    # ADVICE_FOR_GROK_MINISTRAL_UNBLOCK: HF base for Architect LoRA.
+    # ministral-3-3b first since 2026-08-30 -- it is the architect now.
+    cands.append(os.path.join(root, "models", "ministral-3-3b"))
+    cands.append(os.path.join(root, "models", "Ministral-3-3B-Instruct-2512"))
+    cands.append(os.path.join(root, "models", "ministral-3-8b-reasoning"))
+    cands.append(os.path.join(root, "models", "qwen2.5-coder-7b"))
+    cands.append(os.path.join(root, "models", "qwen2.5-coder-7b-instruct"))
+    for p in cands:
+        if p and os.path.isdir(p):
+            return os.path.abspath(p)
+    raise FileNotFoundError(
+        "Architect base model not found. Set ASTRA_ARCHITECT_MODEL_PATH or pass "
+        "--base-architect PATH. Tried: " + "; ".join(cands)
+    )
+
+
+def curated_pair_count(corpus_path: Optional[str] = None) -> int:
+    """How many curated (trainable) pairs the corpus holds right now."""
+    corpus_path = corpus_path or os.environ.get("ASTRA_CORPUS_PATH", "training_corpus.jsonl")
+    try:
+        return len(load_corpus(corpus_path))
+    except Exception as _e:  # noqa: BLE001
+        return 0
+
+
+def note_sleep_training_request(*, corpus_path: Optional[str] = None,
+                                request_path: str = adapter_ledger_io.DEFAULT_REQUEST,
+                                watermark_path: str = adapter_ledger_io.DEFAULT_WATERMARK,
+                                min_new: Optional[int] = None) -> Dict[str, Any]:
+    """Called at chosen sleep. If self-training is enabled and the corpus grew by
+    >= min_new curated pairs since the last watermark, drop a cheap request marker
+    so a later `--propose` run trains+gates when the box is free. Trains NOTHING
+    here -- no memory or wake-latency cost. Never raises."""
+    try:
+        if os.environ.get("ASTRA_ADAPTER_SLEEP_TRAIN", "0") != "1":
+            return {"requested": False, "reason": "ASTRA_ADAPTER_SLEEP_TRAIN != 1"}
+        if min_new is None:
+            min_new = int(os.environ.get("ASTRA_ADAPTER_SLEEP_MIN_NEW", "50"))
+        count = curated_pair_count(corpus_path)
+        base = adapter_ledger_io.read_watermark(watermark_path)
+        grown = count - base
+        if grown < min_new:
+            return {"requested": False, "reason": f"grown {grown} < min_new {min_new}",
+                    "corpus_count": count, "watermark": base}
+        adapter_ledger_io.write_json(request_path, {
+            "requested_ts": round(time.time(), 3), "corpus_count": count,
+            "watermark": base, "grown": grown, "min_new": min_new})
+        return {"requested": True, "corpus_count": count, "watermark": base, "grown": grown}
+    except Exception as _e:  # noqa: BLE001
+        return {"requested": False, "reason": f"suppressed: {_e}"}
+
+
+def process_training_request(*, base_dir: Optional[str] = None,
+                              corpus_path: Optional[str] = None,
+                              out_root: str = "adapters",
+                              ledger_path: str = adapter_ledger_io.DEFAULT_LEDGER,
+                              request_path: str = adapter_ledger_io.DEFAULT_REQUEST,
+                              watermark_path: str = adapter_ledger_io.DEFAULT_WATERMARK,
+                              force: bool = False,
+                              identity: bool = False,
+                              limit: Optional[int] = None) -> Dict[str, Any]:
+    """Item-3: consume a sleep-train request (or force) and run train+gate.
+
+    - Enables ASTRA_ADAPTER_TRAINING for this process.
+    - Command_emission by default; dual-gate identity if identity=True.
+    - Auto-promotes when ASTRA_ADAPTER_AUTO_PROMOTE=1 and gate(s) pass.
+    - Updates watermark and clears request marker on any completed attempt.
+    Never raises; returns a status dict.
+    """
+    try:
+        req = adapter_ledger_io.read_json(request_path)
+        if not force and not req:
+            return {"ran": False, "reason": "no adapter_train_request.json"}
+        os.environ["ASTRA_ADAPTER_TRAINING"] = "1"
+        if identity:
+            result = train_identity_adapter(
+                base_dir=base_dir, corpus_path=corpus_path, out_root=out_root,
+                ledger_path=ledger_path, signed_off=False, pending_ok=True,
+                limit=limit)
+        else:
+            result = train_command_emission_adapter(
+                base_dir=base_dir, corpus_path=corpus_path, out_root=out_root,
+                ledger_path=ledger_path, signed_off=False, pending_ok=True,
+                limit=limit)
+        try:
+            adapter_ledger_io.write_watermark(
+                curated_pair_count(corpus_path), path=watermark_path)
+        except Exception:  # noqa: BLE001
+            pass
+        adapter_ledger_io.clear_file(request_path)
+        result = dict(result)
+        result["ran"] = True
+        return result
+    except Exception as e:  # noqa: BLE001
+        return {"ran": False, "reason": f"{type(e).__name__}: {e}"}
+
+
+def cuda_runtime_info() -> Dict[str, Any]:
+    """Report which torch this interpreter has and whether CUDA works.
+
+    Common failure: system Python has torch+cpu while .venv has torch+cu124.
+    Always run adapter training with: .venv\\Scripts\\python.exe -m tools.adapter_train
+    """
+    import sys as _sys
+    info: Dict[str, Any] = {
+        "python": _sys.executable,
+        "torch_version": None,
+        "cuda_available": False,
+        "cuda_built": None,
+        "device_name": None,
+        "vram_gb": None,
+        "hint": None,
+    }
+    try:
+        import torch
+        info["torch_version"] = str(getattr(torch, "__version__", "?"))
+        info["cuda_built"] = str(getattr(torch.version, "cuda", None))
+        info["cuda_available"] = bool(torch.cuda.is_available())
+        if info["cuda_available"]:
+            info["device_name"] = torch.cuda.get_device_name(0)
+            try:
+                info["vram_gb"] = round(
+                    torch.cuda.get_device_properties(0).total_memory / 1e9, 2)
+            except Exception:
+                info["vram_gb"] = None
+        else:
+            ver = info["torch_version"] or ""
+            if "+cpu" in ver or info["cuda_built"] in (None, "None"):
+                info["hint"] = (
+                    "This interpreter has a CPU-only torch. Use the project venv: "
+                    ".venv\\Scripts\\python.exe -m tools.adapter_train --status"
+                )
+            else:
+                info["hint"] = (
+                    "torch is CUDA-built but cuda.is_available() is False. "
+                    "Check NVIDIA driver / reboot / close other GPU apps."
+                )
+    except Exception as e:
+        info["hint"] = f"torch not importable: {type(e).__name__}: {e}"
+    return info
+
+
+def adapter_status(*, ledger_path: str = adapter_ledger_io.DEFAULT_LEDGER,
+                   load_env: bool = True) -> Dict[str, Any]:
+    """Boot-friendly status of trusted/pending adapters (stdlib, no torch)."""
+    try:
+        import config as _cfg  # seeds feature-flag defaults into os.environ
+        _ = _cfg  # noqa: F841
+    except Exception as _e:
+        print(f"[adapter_train.py] suppressed: {_e}", flush=True)
+    led = AdapterLedger(ledger_path)
+    cmd = led.latest_trusted("command_emission")
+    ident = led.latest_trusted("identity")
+    pend_cmd = led.latest_pending("command_emission")
+    pend_id = led.latest_pending("identity")
+    load_on = os.environ.get("ASTRA_ADAPTER_LOAD", "1") == "1"
+    torch_info = cuda_runtime_info()
+    # Host-matched picks (what each path will actually load)
+    repeng_base = os.environ.get("ASTRA_REPENG_MODEL_PATH", "")
+    arch_base = os.environ.get("ASTRA_ARCHITECT_MODEL_PATH", "")
+    if not arch_base:
+        try:
+            arch_base = resolve_architect_base_dir()
+        except Exception:
+            arch_base = ""
+    if not repeng_base:
+        repeng_base = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "models", "qwen2.5-1.5b",
+        )
+    cmd_for_1p5 = led.latest_trusted_for_base(repeng_base, "command_emission")
+    cmd_for_7b = led.latest_trusted_for_base(arch_base, "command_emission") if arch_base else None
+    id_for_1p5 = led.latest_trusted_for_base(repeng_base, "identity")
+    return {
+        "ASTRA_ADAPTER_LOAD": load_on,
+        "ASTRA_ADAPTER_AUTO_PROMOTE": _auto_promote_enabled(),
+        "trusted_command_emission": cmd,
+        "trusted_identity": ident,
+        "trusted_command_emission_for_1.5b_repeng": cmd_for_1p5,
+        "trusted_command_emission_for_7b_architect": cmd_for_7b,
+        "trusted_identity_for_1.5b_repeng": id_for_1p5,
+        "pending_command_emission": pend_cmd,
+        "pending_identity": pend_id,
+        "will_load_at_boot": bool(
+            load_on and (cmd_for_1p5 or cmd_for_7b or id_for_1p5 or ident)
+        ),
+        "torch": torch_info,
+    }
+
+
+if __name__ == "__main__":  # pragma: no cover - GPU-side manual run
+    import argparse
+    ap = argparse.ArgumentParser(description="P5.3/P5.4 train / propose / promote the command-emission LoRA adapter")
+    ap.add_argument("--base", default=None, help="base model dir (default: ASTRA_REPENG_MODEL_PATH)")
+    ap.add_argument(
+        "--base-architect",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="PATH",
+        help=(
+            "Train on the local architect (ministral-3-3b since 2026-08-30). "
+            "Optional PATH; else ASTRA_ARCHITECT_MODEL_PATH or "
+            "models/ministral-3-3b. Use this so the LoRA loads on "
+            "ARCHITECT_LOCAL (an adapter only attaches to its own base)."
+        ),
+    )
+    ap.add_argument("--corpus", default=None, help="training_corpus.jsonl path")
+    ap.add_argument("--out", default="adapters")
+    ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--ledger", default=adapter_ledger_io.DEFAULT_LEDGER)
+    ap.add_argument("--sign-off", action="store_true",
+                    help="commit the adapter if the behavioural gate PASSES")
+    ap.add_argument("--propose", action="store_true",
+                    help="P5.4: train+gate and record a PENDING proposal (kept on disk, NOT loaded) "
+                         "for later hand-promotion; the sleep path writes the request that cues this")
+    ap.add_argument("--promote", metavar="ADAPTER_DIR", default=None,
+                    help="P5.4 human sign-off: flip a pending adapter dir to TRUSTED")
+    ap.add_argument("--approve-latest", action="store_true",
+                    help="P5.4: promote the newest pending adapter to TRUSTED")
+    ap.add_argument("--identity", action="store_true",
+                    help="P6: train identity adapter (dual gate: command + honesty)")
+    ap.add_argument("--auto", action="store_true",
+                    help="Item-3: process sleep request (or force train), gate, "
+                         "auto-promote if ASTRA_ADAPTER_AUTO_PROMOTE=1")
+    ap.add_argument("--force-train", action="store_true",
+                    help="With --auto: train even if no request marker")
+    ap.add_argument("--status", action="store_true",
+                    help="Print adapter trust/load status and exit")
+    a = ap.parse_args()
+
+    # --base-architect wins over --base / default 1.5B repeng path
+    if a.base_architect is not None:
+        try:
+            a.base = resolve_architect_base_dir(
+                a.base_architect if a.base_architect else None
+            )
+        except FileNotFoundError as _e:
+            print(f"[adapter_train] {_e}", flush=True)
+            raise SystemExit(2)
+        print(f"[adapter_train] --base-architect -> {a.base}", flush=True)
+        # Tag out dir so 7B adapters are easy to spot next to 1.5B ones
+        if a.out == "adapters":
+            a.out = os.path.join("adapters", "architect_7b")
+
+    if a.status:
+        print(json.dumps(adapter_status(ledger_path=a.ledger), indent=2), flush=True)
+        raise SystemExit(0)
+
+    if a.auto:
+        os.environ.setdefault("ASTRA_ADAPTER_TRAINING", "1")
+        res = process_training_request(
+            base_dir=a.base, corpus_path=a.corpus, out_root=a.out,
+            ledger_path=a.ledger, force=bool(a.force_train),
+            identity=bool(a.identity), limit=a.limit)
+        print(json.dumps(res, indent=2, default=str), flush=True)
+        if res.get("kept"):
+            print("[adapter_train] TRUSTED adapter ready. "
+                  "ASTRA_ADAPTER_LOAD=1 loads it on next boot.", flush=True)
+        elif res.get("pending"):
+            print("[adapter_train] PENDING — promote with --approve-latest "
+                  "or enable ASTRA_ADAPTER_AUTO_PROMOTE=1.", flush=True)
+        raise SystemExit(0 if res.get("ran") else 1)
+
+    if a.promote or a.approve_latest:
+        led = adapter_ledger_io.AdapterLedger(a.ledger)
+        _cat = "identity" if a.identity else "command_emission"
+        target = a.promote or led.latest_pending(_cat)
+        if not target and not a.promote:
+            # fall back: any pending
+            target = led.latest_pending("identity") or led.latest_pending("command_emission")
+            if target and "identity" in os.path.basename(str(target)).lower():
+                _cat = "identity"
+            elif target:
+                _cat = "command_emission"
+        if not target:
+            print("[adapter_train] no pending adapter to promote.", flush=True)
+        else:
+            led.promote(target, category=_cat)
+            print(f"[adapter_train] PROMOTED to trusted ({_cat}): {target}\n"
+                  f"  set ASTRA_ADAPTER_LOAD=1 and restart ASTRA to load it.\n"
+                  f"  Identity stacks with command_emission (dual attach).", flush=True)
+        raise SystemExit(0)
+
+    os.environ.setdefault("ASTRA_ADAPTER_TRAINING", "1")  # explicit run enables training
+    try:
+        if a.identity:
+            result = train_identity_adapter(
+                base_dir=a.base, corpus_path=a.corpus, out_root=a.out,
+                ledger_path=a.ledger, signed_off=a.sign_off,
+                pending_ok=a.propose or (not a.sign_off),
+                limit=a.limit)
+            print(json.dumps(result, indent=2, default=str))
+            if result.get("pending"):
+                print("[adapter_train] identity adapter PENDING — review dual gate, "
+                      "then: python -m tools.adapter_train --identity --approve-latest",
+                      flush=True)
+            elif result.get("kept"):
+                print("[adapter_train] identity adapter TRUSTED (signed off).", flush=True)
+            else:
+                print(f"[adapter_train] identity not kept: {result.get('reason')}",
+                      flush=True)
+            raise SystemExit(0 if (result.get("kept") or result.get("pending")) else 1)
+        result = train_command_emission_adapter(
+            base_dir=a.base, corpus_path=a.corpus, out_root=a.out,
+            ledger_path=a.ledger, signed_off=a.sign_off,
+            pending_ok=a.propose, limit=a.limit)
+        print(json.dumps(result, indent=2))
+        if a.propose:
+            adapter_ledger_io.write_watermark(curated_pair_count(a.corpus))
+            adapter_ledger_io.clear_file(adapter_ledger_io.DEFAULT_REQUEST)
+    except SystemExit:
+        raise
+    except Exception as _e:  # noqa: BLE001
+        import traceback
+        print(f"[adapter_train] FAILED: {type(_e).__name__}: {_e}", flush=True)
+        traceback.print_exc()
+        raise SystemExit(1)

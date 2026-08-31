@@ -1,0 +1,21 @@
+{
+  "pids": [
+    {
+      "cmd": "vessel_dev.py",
+      "pid": 10516,
+      "log": "runs\\vd_boot.log",
+      "err": "runs\\vd_boot.err"
+    },
+    {
+      "cmd": "app.py",
+      "pid": 20908,
+      "log": "runs\\ap_boot.log",
+      "err": "runs\\ap_boot.err"
+    }
+  ],
+  "t": 1785945334.8565025,
+  "started": "2026-08-05T16:55:34",
+  "py": "C:\\Users\\Jaspe\\AppData\\Local\\Programs\\Python\\Python310\\python.exe",
+  "root": "C:\\Users\\Jaspe\\.grok\\worktrees\\astra-virgin-start-final-astra-virgin\\astra",
+  "method": "Win32_Process.Create"
+}

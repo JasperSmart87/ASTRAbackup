@@ -1,0 +1,154 @@
+================================================================================
+        ASTRA v3-Ω — INSTALLATION & RUN GUIDE
+================================================================================
+
+Everything below assumes you are working inside the project folder (the one that
+contains app.py and install.py). All paths, folders, and state files live here.
+
+
+--------------------------------------------------------------------------------
+0. PREREQUISITES (one-time, outside this installer)
+--------------------------------------------------------------------------------
+  • Python 3.9 or newer on your PATH.
+  • LM Studio (or any OpenAI-compatible local server) running with your model
+    loaded and its local API enabled. The default endpoint is:
+        http://localhost:1234/v1
+    Override it without editing code via an environment variable:
+        Windows (PowerShell):  $env:ASTRA_LLM_URL = "http://localhost:1234/v1"
+        macOS/Linux:           export ASTRA_LLM_URL="http://localhost:1234/v1"
+  • (Voice only) The Piper TTS binary + the en_GB-alba-medium voice model. If they
+    already exist in the parent folder, install.py copies them in for you.
+
+
+--------------------------------------------------------------------------------
+1. QUICK START (recommended)
+--------------------------------------------------------------------------------
+  cd <the folder that contains app.py>
+  python install.py            # core + research libraries, makes folders, checks
+  python app.py                # launch
+
+  Then open in your browser:
+      http://127.0.0.1:5000                    tabbed dashboard (Console / Mind / Glass Mind / Paper / Subconscious)
+      http://127.0.0.1:5000/omega/glassmind    the Glass Mind (predictive self)
+      http://127.0.0.1:5000/omega/paper.html   her living research paper (claims + findings)
+
+  With voice (microphone + Piper speech):
+      python install.py --voice
+      ASTRA_VOICE=1 python app.py
+      (PowerShell:  $env:ASTRA_VOICE=1 ; python app.py)
+
+
+--------------------------------------------------------------------------------
+2. WHAT install.py DOES
+--------------------------------------------------------------------------------
+  It is stdlib-only, so it runs before anything is installed, and it is safe to
+  re-run. In order, it:
+    1. checks your Python version (>= 3.9),
+    2. pip-installs the dependency tiers,
+    3. creates the runtime folders in this directory:
+           astra_memories/    (the vector memory store — ChromaDB)
+           astra_workspace/   (where the Architect writes & runs code)
+           astra_tools/       (permanent "forged" tools)
+           astra_archives/    (completed-project archives)
+    4. (with --voice) copies the Piper binary + voice model in from the parent folder,
+    5. probes your LLM endpoint and tells you whether it is reachable,
+    6. verifies the key imports and writes requirements.txt,
+    7. prints how to run.
+
+  Flags:
+    python install.py            core + research (numpy, scipy, scikit-learn, sympy, matplotlib, ripser)
+    python install.py --voice    also install faster-whisper + pyaudio and voice assets
+    python install.py --minimal  core only (skip the research maths libraries)
+    python install.py --skip-pip folders / assets / checks only (no installs)
+    python install.py --yes      unattended (no prompts)
+
+  State files (project.json, traits.json, affect.json, beliefs.json,
+  oracle_state.json, efficacy_policy.json, lessons_learned.txt, reasoner_memory.json)
+  are created automatically by the app on first run — you do not pre-make them.
+
+
+--------------------------------------------------------------------------------
+3. MANUAL INSTALL (if you prefer pip yourself)
+--------------------------------------------------------------------------------
+  Core (required to launch):
+      pip install flask openai chromadb ddgs opencv-python
+  Research libraries (the Architect's experiment toolkit):
+      pip install numpy scipy scikit-learn sympy matplotlib ripser
+  Voice (optional):
+      pip install faster-whisper pyaudio
+  Windows extra (optional, enables CPU thermal-rest):
+      pip install wmi
+
+  Or, after one install.py run:
+      pip install -r requirements.txt
+
+  Then create the four runtime folders (or just let app.py create them on start):
+      astra_memories  astra_workspace  astra_tools  astra_archives
+
+
+--------------------------------------------------------------------------------
+4. RUNNING
+--------------------------------------------------------------------------------
+  python app.py
+    • Builds the cognitive graph in clean dependency order
+      (LLMClient → State → Vessel → Affect → Artificer → Persona → Jurist →
+       Reasoner → Brain → Subconscious), which wires the v3-Ω predictive layer
+       (Oracle, BeliefBook, EfficacyPolicy, Loom, Counterfactual) automatically.
+    • Starts the Flask dashboard, the SSE event stream, and the idle dream-watcher.
+    • After ~30s idle, Astra begins autonomous dream cycles: she predicts before
+      acting, measures her own surprise, learns which interventions work, consolidates
+      memory into concepts, and occasionally rehearses counterfactuals.
+
+  Endpoints:
+      /                     chat dashboard + live side panel
+      /omega/glassmind      the Glass Mind visual panel
+      /omega/introspect     raw JSON of her predictive self (baseline, regime,
+                            exploration pressure, learned intervention values)
+      /chat  /stream  /state  /trials   (as in the v2 dashboard)
+
+  If the predictive layer ever fails to import, the classic dream cycle runs
+  untouched — Ω degrades gracefully and the app still starts.
+
+
+--------------------------------------------------------------------------------
+5. TESTS (no LM Studio / ChromaDB / network needed)
+--------------------------------------------------------------------------------
+  python test_omega.py            # 46 assertions: oracle, beliefs, efficacy, facade
+  python test_organs.py           # 13 assertions: Loom + counterfactual dreaming
+  python test_integration.py      # 14 assertions: drives the REAL dream loop end-to-end
+  python test_research_agent.py   # 39 assertions: paper, research moves, loop-closure edges
+  python test_decay_diversity.py  # 11 assertions: bandit decay + interest diversity
+  python test_organism.py         # 7/7: whole-organism live drive
+  Expect "RESULT: N passed, 0 failed" (or "7/7 PASS") from each.
+
+
+--------------------------------------------------------------------------------
+6. TROUBLESHOOTING
+--------------------------------------------------------------------------------
+  "Nothing is listening on localhost:1234"
+      LM Studio isn't running, the model isn't loaded, or the API is off. Start it,
+      load the model, enable the local server, then launch app.py.
+
+  "Cognitive error: neural link severed" in replies
+      The LLM endpoint is reachable but the request failed (wrong model name or the
+      server is overloaded). Check the model string (ASTRA_MODEL env var overrides it).
+
+  pip "externally-managed-environment" error (mostly Linux)
+      install.py retries automatically with --break-system-packages. Prefer a venv:
+          python -m venv .venv && . .venv/bin/activate   (Windows: .venv\Scripts\activate)
+          python install.py
+
+  pyaudio fails to build (voice)
+      Windows: pip install pipwin && pipwin install pyaudio
+      macOS:   brew install portaudio && pip install pyaudio
+      Linux:   sudo apt-get install portaudio19-dev && pip install pyaudio
+
+  Voice has no sound / "piper not found"
+      Ensure piper/piper.exe and en_GB-alba-medium.onnx(.json) sit next to app.py.
+      Run: python install.py --voice  (it copies them from the parent folder if found).
+
+  Webcam errors from the Eyes
+      Harmless if you have no camera — vision tools just return an error string and
+      the rest of the system carries on.
+
+================================================================================

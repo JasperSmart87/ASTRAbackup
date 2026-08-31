@@ -1,0 +1,13 @@
+{
+ "heard_sound": {
+  "seed": "I heard {kind}.",
+  "revisions": [
+   {
+    "text": "a noise slips in—{kind}.",
+    "reason": "The reflex wants *sound* but not *heard*, and \"slips\" feels more natural for something you barely notice, like a bird outside or a door creaking open. No judgment needed here, just the quiet space it ",
+    "at": 1788159248.1139593
+   }
+  ],
+  "current": "a noise slips in—{kind}."
+ }
+}

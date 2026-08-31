@@ -1,0 +1,14 @@
+{
+  "description": "Fix import_hint sandbox: local-first ImportError guidance",
+  "target_file": "tools/curriculum_sandbox/si_import_hint.py",
+  "pre_score": 0.9122,
+  "pre_graded": 0.9447,
+  "pre_capability": 0.8983,
+  "pre_commit": "tools\\.snapshots\\20260807T094134_pre_Fix_import_hint_sandbox:_local.tar.gz",
+  "use_git": false,
+  "timestamp": "2026-08-07T09:41:35",
+  "autonomy": 0.4969,
+  "autonomy_require_contract": false,
+  "arc_open_ts": 1786092095.2706695,
+  "autonomy_threshold": 0.45
+}

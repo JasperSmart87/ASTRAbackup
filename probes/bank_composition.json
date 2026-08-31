@@ -1,0 +1,290 @@
+{
+  "rule": {
+    "name": "no_task_type_over_15pct",
+    "max_pct": 15.0,
+    "grid_keep": 3,
+    "declared_before_trim": true,
+    "text": "No single task type may exceed 15% of the bank. Where a grid exists, keep a representative 3 points, not the full grid."
+  },
+  "original_n": 100,
+  "composition_original": [
+    {
+      "task_type": "exp_other",
+      "count": 16,
+      "pct": 16.0,
+      "over_15pct": true
+    },
+    {
+      "task_type": "exp_sierpinski_n_grid",
+      "count": 10,
+      "pct": 10.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "exp_structured_grid",
+      "count": 10,
+      "pct": 10.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "patch",
+      "count": 9,
+      "pct": 9.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "record",
+      "count": 8,
+      "pct": 8.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "exp_numpy",
+      "count": 7,
+      "pct": 7.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "exp_no_semicolon_for_grid",
+      "count": 5,
+      "pct": 5.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_self_improve",
+      "count": 4,
+      "pct": 4.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "exp_label_match",
+      "count": 4,
+      "pct": 4.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "exp_listcomp",
+      "count": 3,
+      "pct": 3.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "exp_no_chain_grid",
+      "count": 3,
+      "pct": 3.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_research",
+      "count": 2,
+      "pct": 2.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_draft",
+      "count": 2,
+      "pct": 2.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_hypothesize",
+      "count": 2,
+      "pct": 2.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_verify",
+      "count": 2,
+      "pct": 2.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_forge",
+      "count": 2,
+      "pct": 2.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_search",
+      "count": 2,
+      "pct": 2.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_cite",
+      "count": 2,
+      "pct": 2.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_docs",
+      "count": 2,
+      "pct": 2.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_write",
+      "count": 2,
+      "pct": 2.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_read",
+      "count": 1,
+      "pct": 1.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_grep",
+      "count": 1,
+      "pct": 1.0,
+      "over_15pct": false
+    },
+    {
+      "task_type": "verb_sleep",
+      "count": 1,
+      "pct": 1.0,
+      "over_15pct": false
+    }
+  ],
+  "trimmed_n": 80,
+  "composition_trimmed": [
+    {
+      "task_type": "exp_other",
+      "count": 12,
+      "pct": 15.0
+    },
+    {
+      "task_type": "patch",
+      "count": 9,
+      "pct": 11.25
+    },
+    {
+      "task_type": "record",
+      "count": 8,
+      "pct": 10.0
+    },
+    {
+      "task_type": "exp_numpy",
+      "count": 7,
+      "pct": 8.75
+    },
+    {
+      "task_type": "verb_self_improve",
+      "count": 4,
+      "pct": 5.0
+    },
+    {
+      "task_type": "exp_label_match",
+      "count": 4,
+      "pct": 5.0
+    },
+    {
+      "task_type": "exp_listcomp",
+      "count": 3,
+      "pct": 3.75
+    },
+    {
+      "task_type": "exp_sierpinski_n_grid",
+      "count": 3,
+      "pct": 3.75
+    },
+    {
+      "task_type": "exp_no_semicolon_for_grid",
+      "count": 3,
+      "pct": 3.75
+    },
+    {
+      "task_type": "exp_no_chain_grid",
+      "count": 3,
+      "pct": 3.75
+    },
+    {
+      "task_type": "exp_structured_grid",
+      "count": 3,
+      "pct": 3.75
+    },
+    {
+      "task_type": "verb_research",
+      "count": 2,
+      "pct": 2.5
+    },
+    {
+      "task_type": "verb_draft",
+      "count": 2,
+      "pct": 2.5
+    },
+    {
+      "task_type": "verb_hypothesize",
+      "count": 2,
+      "pct": 2.5
+    },
+    {
+      "task_type": "verb_verify",
+      "count": 2,
+      "pct": 2.5
+    },
+    {
+      "task_type": "verb_forge",
+      "count": 2,
+      "pct": 2.5
+    },
+    {
+      "task_type": "verb_search",
+      "count": 2,
+      "pct": 2.5
+    },
+    {
+      "task_type": "verb_cite",
+      "count": 2,
+      "pct": 2.5
+    },
+    {
+      "task_type": "verb_docs",
+      "count": 2,
+      "pct": 2.5
+    },
+    {
+      "task_type": "verb_write",
+      "count": 2,
+      "pct": 2.5
+    },
+    {
+      "task_type": "verb_read",
+      "count": 1,
+      "pct": 1.25
+    },
+    {
+      "task_type": "verb_grep",
+      "count": 1,
+      "pct": 1.25
+    },
+    {
+      "task_type": "verb_sleep",
+      "count": 1,
+      "pct": 1.25
+    }
+  ],
+  "dropped_ids": [
+    "exp_sierpinski_n2000",
+    "exp_sierpinski_n5000",
+    "exp_sierpinski_n8000",
+    "exp_sierpinski_n12000",
+    "exp_sierpinski_n25000",
+    "exp_sierpinski_n32000",
+    "exp_sierpinski_n50000",
+    "exp_no_semicolon_for_2",
+    "exp_no_semicolon_for_4",
+    "exp_structured_2",
+    "exp_structured_3",
+    "exp_structured_4",
+    "exp_structured_5",
+    "exp_structured_7",
+    "exp_structured_8",
+    "exp_structured_9",
+    "exp_kwargs_tiny",
+    "exp_mul_chain",
+    "exp_pow_256",
+    "exp_dictcomp"
+  ]
+}

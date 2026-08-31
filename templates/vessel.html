@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Astra — Vessel</title>
+  <style>
+    :root {
+      --bg: #080a0e;
+      --text: #e8eaee;
+      --muted: #8b919c;
+      --border: rgba(140,160,190,0.14);
+      --accent: #ffb7d5;
+      --font: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; width: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); overflow: hidden; }
+    #wrap { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #vessel-canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; touch-action: none; background: #080a0e; }
+    #chrome {
+      position: absolute; left: 0; right: 0; top: 0;
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 12px 14px;
+      background: linear-gradient(to bottom, rgba(8,10,14,0.85), transparent);
+      pointer-events: none; z-index: 2;
+    }
+    #chrome > * { pointer-events: auto; }
+    .title {
+      font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--accent); font-weight: 700;
+    }
+    #vessel-hud { font-size: 11px; color: var(--muted); letter-spacing: 0.06em; }
+    #vessel-action {
+      font-size: 10px; color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: rgba(18,22,30,0.7);
+    }
+    #vessel-mood-line { font-size: 10px; color: var(--muted); font-style: italic; letter-spacing: 0.03em; }
+    .sep { flex: 1; }
+    .btn {
+      border: 1px solid var(--border); background: rgba(18,22,30,0.85);
+      color: var(--muted); font: 600 10px/1 var(--font); letter-spacing: 0.1em;
+      text-transform: uppercase; padding: 8px 12px; border-radius: 999px;
+      cursor: pointer; min-height: 36px;
+    }
+    .btn:hover { color: var(--text); border-color: rgba(180,200,230,0.35); }
+    /* WCAG 2.4.7 — the design overrides borders on every control, so the
+       default focus ring is effectively invisible against #080a0e. This is a
+       deliberate, high-contrast indicator that does not shift layout. */
+    .btn:focus-visible,
+    [data-vessel-model]:focus-visible,
+    #vessel-canvas:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      color: var(--text);
+    }
+    /* Keyboard users only: never show it for mouse clicks. */
+    .btn:focus:not(:focus-visible) { outline: none; }
+
+    /* WCAG 2.3.3 — kill DOM-level animation for users who ask for it.
+       The 3D scene is damped separately in astra_vessel_glb.mjs. */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    /* Screen-reader-only text: present to AT, invisible on screen. */
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    .btn[data-on="1"] { color: #080a0e; background: var(--accent); border-color: transparent; }
+    #vessel-error {
+      display: none; position: absolute; inset: 12% 8%; z-index: 5;
+      background: rgba(20,10,14,0.94); border: 1px solid #b54a4a; border-radius: 12px;
+      padding: 18px; color: #ffb4b4; font-size: 12px; line-height: 1.55; white-space: pre-wrap;
+      overflow: auto; max-height: 70%;
+    }
+    #model-panel {
+      position: absolute; left: 12px; right: 12px; bottom: 36px;
+      display: none; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2;
+    }
+    body.lab-on #model-panel { display: flex; }
+    #model-panel > * { pointer-events: auto; }
+    #model-label {
+      font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--accent); font-weight: 700;
+    }
+    #model-label span { color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0.04em; }
+    #model-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+    .model-btn { min-height: 32px; padding: 6px 10px; font-size: 9px; }
+    #vrm-panel { display: flex; flex-direction: column; gap: 6px; }
+    #vrm-panel[hidden] { display: none; }
+    #pose-label, #spring-label, #interact-label {
+      font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--accent); font-weight: 700;
+    }
+    #pose-label span, #spring-label span:not([role]), #interact-label span:not([role]) {
+      color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0.04em;
+    }
+    #pose-strip { display: flex; flex-wrap: wrap; gap: 4px; max-height: 84px; overflow: auto; }
+    #pose-strip .btn, #spring-strip .btn, #interact-strip .btn { min-height: 26px; padding: 4px 8px; font-size: 9px; }
+    #spring-strip, #interact-strip { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: middle; }
+    #hint {
+      position: absolute; bottom: 12px; left: 14px; right: 14px; z-index: 2;
+      font-size: 10px; color: var(--muted); letter-spacing: 0.04em; opacity: 0.85; pointer-events: none;
+    }
+    #vessel-debug {
+      display: none; position: absolute; right: 12px; top: 52px; z-index: 4;
+      width: 300px; max-height: 72%; overflow: auto;
+      background: rgba(10,13,18,0.92); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: 10px; line-height: 1.5; color: var(--muted);
+      white-space: pre-wrap; word-break: break-word;
+    }
+    body.debug-on #vessel-debug { display: block; }
+    #vessel-debug b { color: var(--accent); font-weight: 700; letter-spacing: 0.08em; }
+    #debug-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+    #debug-actions .btn { padding: 5px 8px; font-size: 9px; min-height: 26px; }
+    html.mode-companion body,
+    body.mode-companion { background: transparent; }
+    body.mode-companion #chrome { display: none; }
+    body.mode-companion #model-panel { display: none; }
+    body.mode-companion #hint { display: none; }
+    body.mode-companion #wrap { background: radial-gradient(ellipse at 50% 70%, #141a24 0%, #080a0e 70%); }
+    body.mode-companion #vessel-canvas { background: transparent; }
+
+    /* Desktop overlay — she sits on top of other programs (YouTube Music, etc). */
+    html.mode-overlay,
+    body.mode-overlay,
+    body.mode-overlay #wrap { background: transparent !important; }
+    body.mode-overlay #chrome,
+    body.mode-overlay #model-panel,
+    body.mode-overlay #hint,
+    body.mode-overlay #vessel-debug,
+    body.mode-overlay #vessel-sees,
+    body.mode-overlay #vessel-body-line,
+    body.mode-overlay #vessel-thought { display: none !important; }
+    body.mode-overlay #vessel-canvas { background: transparent !important; }
+    body.mode-overlay #vessel-overlays { bottom: 64px; width: min(90%, 560px); }
+    /* Slim reply pill: over the video, no log, no layout shift. */
+    body.mode-overlay #vessel-chat.slim {
+        left: 50%; top: auto; bottom: 10px; transform: translateX(-50%);
+        width: min(94%, 560px); background: none; padding: 0;
+        pointer-events: none; }
+    body.mode-overlay #vessel-chat.slim #vessel-chat-log,
+    body.mode-overlay #vessel-chat.slim #vessel-chat-toggle,
+    body.mode-overlay #vessel-chat.slim #vessel-chat-wait {
+        display: none !important; }
+    body.mode-overlay #vessel-chat.slim #vessel-chat-form {
+        pointer-events: auto; display: flex; gap: 6px; }
+    body.mode-overlay #vessel-chat.slim #vessel-chat-input {
+        flex: 1; background: rgba(8, 10, 16, 0.78);
+        border: 1px solid rgba(200, 180, 230, 0.35); border-radius: 999px;
+        color: #f2ecfd; padding: 9px 16px; font: 14px/1.3 "Segoe UI",
+        system-ui, sans-serif; outline: none; }
+    body.mode-overlay #vessel-chat.slim #vessel-chat-send {
+        border-radius: 999px; padding: 9px 14px; }
+
+    /* Chat layer. Glass over the room, Neuro-style. Does not drive the body. */
+    #vessel-chat {
+      position: absolute; left: 0; top: 52px; bottom: 0; z-index: 40;
+      width: min(340px, 38vw); display: flex; flex-direction: column;
+      pointer-events: none;
+      background: linear-gradient(90deg, rgba(8,10,14,0.92) 0%,
+        rgba(8,10,14,0.72) 55%, rgba(8,10,14,0.15) 100%);
+      padding: 8px 14px 12px 12px;
+    }
+    #vessel-chat[data-open="0"] { width: auto; background: none; padding: 8px 12px; }
+    #vessel-chat[data-open="0"] #vessel-chat-log,
+    #vessel-chat[data-open="0"] #vessel-chat-form,
+    #vessel-chat[data-open="0"] #vessel-chat-wait { display: none; }
+    #vessel-chat-toggle {
+      pointer-events: auto; align-self: flex-start; margin-bottom: 8px;
+      border: 1px solid var(--border); background: rgba(18,22,30,0.7);
+      color: var(--accent); font: 600 10px/1 var(--font); letter-spacing: 0.1em;
+      text-transform: uppercase; padding: 6px 10px; border-radius: 999px; cursor: pointer;
+    }
+    #vessel-chat-log {
+      pointer-events: auto; flex: 1; overflow: auto; min-height: 0;
+      display: flex; flex-direction: column; gap: 7px;
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 100%);
+    }
+    .vchat-line { font: 12.5px/1.4 "Segoe UI", system-ui, sans-serif;
+      text-shadow: 0 1px 6px rgba(0,0,0,0.85); max-width: 100%; }
+    .vchat-who { display: block; font: 600 9px/1 var(--font); letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+    .vchat-text { color: var(--text); white-space: pre-wrap; word-break: break-word; }
+    .vchat-user .vchat-who { color: #9ec4ff; }
+    .vchat-user .vchat-text { color: #c9daf8; }
+    .vchat-astra .vchat-who { color: var(--accent); }
+    .vchat-system .vchat-text { color: var(--muted); font-style: italic; }
+    #vessel-chat-wait { font: 10px/1.3 var(--font); color: var(--muted);
+      letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 0; }
+    #vessel-chat-form {
+      pointer-events: auto; display: flex; gap: 6px; margin-top: 8px;
+    }
+    #vessel-chat-input {
+      flex: 1; min-height: 36px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(10,13,20,0.78); color: var(--text);
+      font: 13px/1.3 "Segoe UI", system-ui, sans-serif; padding: 8px 10px;
+    }
+    #vessel-chat-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    #vessel-chat-send {
+      border: 1px solid var(--border); background: rgba(18,22,30,0.85);
+      color: var(--accent); font: 600 10px/1 var(--font); letter-spacing: 0.1em;
+      text-transform: uppercase; padding: 8px 12px; border-radius: 10px; cursor: pointer;
+    }
+    #vessel-chat-send:disabled { opacity: 0.45; cursor: default; }
+    /* Rail is the dashboard portrait — still show a compact talk layer. */
+    body.mode-rail #vessel-chat {
+      display: flex !important; top: auto; left: 0; right: 0; bottom: 0;
+      width: 100%; height: 46%; padding: 4px 6px 6px;
+      background: linear-gradient(to top, rgba(8,10,14,0.94), rgba(8,10,14,0.08));
+    }
+    body.mode-rail #vessel-chat-toggle { display: none; }
+    body.mode-rail #vessel-chat-input { min-height: 28px; font-size: 12px; padding: 5px 8px; }
+    body.mode-rail #vessel-chat-send { padding: 5px 8px; font-size: 9px; }
+    body.mode-rail .vchat-line { font-size: 11px; }
+    #vessel-thought {
+      display: none;
+      pointer-events: none;
+      font: italic 10px/1.3 "Segoe UI", system-ui, sans-serif;
+      color: #a898b0; text-shadow: 0 1px 6px rgba(0,0,0,0.85);
+      padding: 0 2px 4px; max-height: 2.8em; overflow: hidden; max-width: 92%;
+    }
+    body.debug-on #vessel-thought { display: block; }
+    @media (max-width: 720px) {
+      #vessel-chat { width: min(100%, 100vw); top: auto; height: 38%;
+        background: linear-gradient(to top, rgba(8,10,14,0.88), rgba(8,10,14,0.2)); }
+    }
+
+    /* RAIL MODE — she IS the portrait.
+     *
+     * The console showed a still photo with a CSS "breathe" keyframe bobbing it
+     * up and down. She has a nervous system that owns her breath now, so the
+     * fake one had to go: the rail runs the real vessel and the rise and fall
+     * you see is the rate her body is actually running at.
+     *
+     * Everything that makes sense on a full page and not in a 220 px column is
+     * hidden rather than removed, so /vessel keeps working exactly as before
+     * and this is purely a presentation mode. */
+    #vessel-overlays { position: absolute; left: 50%; bottom: 14px;
+        transform: translateX(-50%); width: min(92%, 640px); text-align: center;
+        pointer-events: none; z-index: 30; display: flex;
+        flex-direction: column; gap: 5px; align-items: center; }
+    #vessel-caption { display: none; max-width: 100%;
+        background: rgba(10, 13, 20, 0.82); border: 1px solid rgba(200,180,230,0.28);
+        border-radius: 10px; padding: 7px 12px; color: #e6def6;
+        font: 12.5px/1.45 "Segoe UI", system-ui, sans-serif;
+        box-shadow: 0 6px 24px rgba(0,0,0,0.4); }
+    #vessel-caption.on { display: inline-block; }
+    /* Overlay mode: subtitle-grade (the Neuro layout) -- her words big
+       and readable over whatever window she is layered on. */
+    body.mode-overlay #vessel-overlays { bottom: 26px;
+        width: min(94%, 760px); gap: 8px; }
+    body.mode-overlay #vessel-caption {
+        font-size: 21px; line-height: 1.42; font-weight: 600;
+        padding: 12px 20px; border-radius: 14px;
+        background: rgba(8, 10, 16, 0.74);
+        border: 1px solid rgba(200, 180, 230, 0.35);
+        color: #f2ecfd; letter-spacing: 0.01em;
+        text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+        box-shadow: 0 10px 34px rgba(0,0,0,0.55); }
+    body.mode-overlay #vessel-caption::before {
+        content: "ASTRA"; display: block; font-size: 11px;
+        font-weight: 700; letter-spacing: 0.16em;
+        color: rgba(190, 165, 235, 0.9); margin-bottom: 3px; }
+    #vessel-body-line { color: rgba(214, 205, 235, 0.66);
+        font: 10.5px/1.3 "Consolas", monospace; letter-spacing: 0.04em;
+        text-shadow: 0 1px 4px rgba(0,0,0,0.7); }
+    #vessel-body-line:empty { display: none; }
+    #vessel-sees { color: #c8e6c8; font: 11px/1.35 "Consolas", monospace;
+        letter-spacing: 0.03em; text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+        max-width: 100%; white-space: pre-wrap; }
+    #vessel-sees:empty { display: none; }
+    body:not(.lab-on):not(.debug-on) #vessel-sees,
+    body:not(.lab-on):not(.debug-on) #vessel-body-line { display: none !important; }
+    body.mode-rail #vessel-sees { font-size: 10px; }
+    body.mode-rail #vessel-overlays { bottom: 8px; width: 94%; }
+    body.mode-rail #vessel-caption { font-size: 11px; padding: 5px 9px; }
+    body.mode-rail #vessel-body-line { font-size: 9.5px; }
+    body.mode-rail { background: transparent; overflow: hidden; }
+    body.mode-rail #chrome,
+    body.mode-rail #model-panel,
+    body.mode-rail #vessel-debug,
+    body.mode-rail #hint,
+    body.mode-rail #vessel-error { display: none !important; }
+    body.mode-rail #wrap { position: fixed; inset: 0; margin: 0; padding: 0;
+                           border: 0; border-radius: 0; }
+    body.mode-rail #vessel-canvas { width: 100vw !important; height: 100vh !important;
+                                    border: 0; border-radius: 0; display: block; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/static/js/vendor/three.module.min.js",
+      "three/addons/": "/static/js/vendor/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var mode = q.get("mode") || "room";
+      document.documentElement.dataset.vesselMode = mode;
+      document.documentElement.classList.add("mode-" + mode);
+      document.body.classList.add("mode-" + mode);
+      if (q.get("lab") === "1") {
+        document.documentElement.classList.add("lab-on");
+        document.body.classList.add("lab-on");
+      }
+      if (q.get("debug") === "1") {
+        document.documentElement.classList.add("debug-on");
+        document.body.classList.add("debug-on");
+      }
+    })();
+  </script>
+  <div id="wrap">
+    <!-- WCAG 1.1.1 / 2.1.1: the canvas IS the content, so it needs a name and
+         must be reachable by keyboard. tabindex="0" makes it focusable; the
+         handler below gives arrow keys the same power as double-clicking. -->
+    <canvas id="vessel-canvas" tabindex="0" role="img"
+            aria-label="Astra, a three-dimensional avatar, moving in a room. Use arrow keys to move her, Home to stop."></canvas>
+    <p class="sr-only" id="canvas-help">
+      Arrow keys or W A S D move Astra. Home stops her. Her current state is
+      announced in the status area.
+    </p>
+    <div id="vessel-error" role="alert"></div>
+    <div id="chrome">
+      <span class="title">Vessel · Astra</span>
+      <!-- WCAG 4.1.3: these change as she acts. Without a live region a screen
+           reader user gets no indication anything happened at all. -->
+      <span id="vessel-hud" role="status" aria-live="polite" aria-atomic="true">booting…</span>
+      <span id="vessel-action" role="status" aria-live="polite" aria-atomic="true">—</span>
+      <span id="vessel-mood-line" aria-live="polite" aria-atomic="true"></span>
+      <span class="sep"></span>
+      <button class="btn" id="vessel-follow" data-on="1" type="button" aria-pressed="true">Follow: on</button>
+      <button class="btn" id="vessel-wander" type="button">New path</button>
+      <!-- Research is asked for, not self-started. Self-tasked research never
+           converged: the world is inexhaustible, so there was always another
+           query that felt like progress. One click opens one request; it is
+           spent by her next RESEARCH and expires on its own. -->
+      <button class="btn" id="vessel-research" type="button"
+              title="Ask her to research something (leave blank for open-ended)">Research</button>
+    </div>
+    <div id="model-panel">
+      <div id="model-label">Model · <span>VRoid VRM / GLB</span></div>
+      <div id="model-strip" role="group" aria-label="Choose model">
+        <button class="btn model-btn" type="button" data-vessel-model="vrm">Astra (VRM)</button>
+        <button class="btn model-btn" type="button" data-vessel-model="realistic">Realistic (RPM)</button>
+        <button class="btn model-btn" type="button" data-vessel-model="anime">Anime (GLB)</button>
+      </div>
+      <!-- VRM-only controls. Hidden unless a VRM is loaded, because the pose
+           library and spring solver belong to the VRM runtime. -->
+      <div id="vrm-panel" hidden>
+        <div id="pose-label">Pose · <span id="pose-current">mood-driven</span></div>
+        <div id="pose-strip" role="group" aria-label="Choose pose"></div>
+        <div id="spring-label">Physics ·
+          <span id="spring-count"></span>
+          <span id="spring-strip" role="group" aria-label="Physics feel"></span>
+        </div>
+        <div id="interact-label">Interact ·
+          <span id="interact-strip" role="group" aria-label="Social gestures"></span>
+        </div>
+      </div>
+    </div>
+    <!-- What she says / feels, as words. Deliberately OUTSIDE #chrome so
+         rail mode keeps it: the dashboard pane is where Jasper watches her
+         most, and it used to show a mute wide shot. -->
+    <div id="vessel-chat" data-open="0">
+      <button class="btn" id="vessel-chat-toggle" type="button" aria-pressed="false">Chat · hidden</button>
+      <div id="vessel-chat-log" aria-live="polite"></div>
+      <div id="vessel-chat-wait" hidden>thinking…</div>
+      <form id="vessel-chat-form">
+        <input id="vessel-chat-input" type="text" autocomplete="off"
+               maxlength="2000" placeholder="talk to her" aria-label="Message Astra" />
+        <button id="vessel-chat-send" type="submit">Send</button>
+      </form>
+    </div>
+    <div id="vessel-overlays">
+      <div id="vessel-thought" aria-live="polite"></div>
+      <div id="vessel-caption"></div>
+      <div id="vessel-sees"></div>
+      <div id="vessel-body-line"></div>
+    </div>
+    <div id="vessel-debug"></div>
+    <div id="hint" title="Anime GLB uses meshopt compression (decoder bundled). Hard-refresh if load fails.">
+Drag to orbit · scroll to zoom · click her to touch · press-and-move to pull her · double-click floor to walk · ?debug=1 diagnostics</div>
+  </div>
+  <script src="/static/js/astra_mood.js"></script>
+  <script type="module" src="/static/js/astra_vessel_glb.mjs?v=vrm9"></script>
+  <script type="module" src="/static/js/astra_vessel_chat.mjs?v=chat4"></script>
+
+  <!-- Keyboard control (WCAG 2.1.1).
+       "Double-click the floor to walk" was the only way to direct her, which is
+       mouse-only and unreachable for keyboard and switch users. Arrows/WASD
+       move her relative to the camera's facing, so "up" means "away from me"
+       regardless of how the orbit control is rotated. -->
+  <script>
+  (function () {
+    var STEP = 1.4;                       // metres per press
+    function activeVessel() { return window.__astraVessel || null; }
+    function announce(msg) {
+      var hud = document.getElementById("vessel-hud");
+      if (hud) hud.textContent = msg;
+    }
+    document.addEventListener("keydown", function (e) {
+      var v = activeVessel();
+      if (!v || e.altKey || e.ctrlKey || e.metaKey) return;
+      // Never hijack typing.
+      var el = document.activeElement;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+
+      var dx = 0, dz = 0, handled = true;
+      switch (e.key) {
+        case "ArrowUp": case "w": case "W": dz = 1; break;
+        case "ArrowDown": case "s": case "S": dz = -1; break;
+        case "ArrowLeft": case "a": case "A": dx = -1; break;
+        case "ArrowRight": case "d": case "D": dx = 1; break;
+        case "Home": v.halt(); announce("stopped"); e.preventDefault(); return;
+        default: handled = false;
+      }
+      if (!handled) return;
+      e.preventDefault();
+      // Move relative to where the viewer is looking from, not world axes —
+      // world-axis movement is disorienting once the camera has been orbited.
+      var yaw = 0;
+      try { yaw = v.loco ? v.loco.yaw : 0; } catch (_) { yaw = 0; }
+      var sin = Math.sin(yaw), cos = Math.cos(yaw);
+      v.nudge((dx * cos + dz * sin) * STEP, (-dx * sin + dz * cos) * STEP);
+      announce("walking");
+    });
+  })();
+  </script>
+
+  <!-- VRM controls: pose library + spring feel. Built from whatever the
+       loaded model actually exposes, so the panel stays empty (and hidden)
+       on the GLB models, which have neither. -->
+  <script>
+  (function () {
+    var panel = document.getElementById("vrm-panel");
+    var poseStrip = document.getElementById("pose-strip");
+    var springStrip = document.getElementById("spring-strip");
+    var interactStrip = document.getElementById("interact-strip");
+    var current = document.getElementById("pose-current");
+    var built = false;
+
+    function mark(strip, value, attr) {
+      strip.querySelectorAll("button").forEach(function (b) {
+        b.dataset.on = b.getAttribute(attr) === value ? "1" : "0";
+      });
+    }
+
+    function build(v) {
+      poseStrip.innerHTML = "";
+      springStrip.innerHTML = "";
+      interactStrip.innerHTML = "";
+      // "Auto" hands the pose back to the mood/cognitive state.
+      [["", "Auto"]].concat(v.poses().map(function (p) { return [p, p]; }))
+        .forEach(function (pair) {
+          var b = document.createElement("button");
+          b.className = "btn"; b.type = "button";
+          b.textContent = pair[1];
+          b.setAttribute("data-pose", pair[0]);
+          b.addEventListener("click", function () {
+            v.setPose(pair[0] || null);
+            current.textContent = pair[0] || "mood-driven";
+            mark(poseStrip, pair[0], "data-pose");
+          });
+          poseStrip.appendChild(b);
+        });
+      mark(poseStrip, "", "data-pose");
+
+      ["soft", "natural", "firm", "off"].forEach(function (feel) {
+        var b = document.createElement("button");
+        b.className = "btn"; b.type = "button";
+        b.textContent = feel;
+        b.setAttribute("data-feel", feel);
+        b.addEventListener("click", function () {
+          v.setSpringFeel(feel);
+          mark(springStrip, feel, "data-feel");
+        });
+        springStrip.appendChild(b);
+      });
+      mark(springStrip, "natural", "data-feel");
+
+      [
+        ["fist_bump", "Fist bump"],
+        ["high_five", "High five"],
+        ["wave", "Wave"],
+        ["bow", "Bow"],
+        ["nod", "Nod"],
+        ["celebrate", "Celebrate"]
+      ].forEach(function (pair) {
+        var b = document.createElement("button");
+        b.className = "btn"; b.type = "button";
+        b.textContent = pair[1];
+        b.setAttribute("data-interact", pair[0]);
+        b.addEventListener("click", function () {
+          if (v.interact) v.interact(pair[0]);
+          current.textContent = pair[1];
+        });
+        interactStrip.appendChild(b);
+      });
+      built = true;
+    }
+
+    setInterval(function () {
+      var v = window.__astraVessel;
+      if (!v) return;
+      var isVrm = !!(v.vrm && v.vrm());
+      panel.hidden = !isVrm;
+      if (!isVrm) { built = false; return; }
+      if (!built) {
+        build(v);
+        var s = v.vrm().summary();
+        document.getElementById("spring-count").textContent =
+          s.springs + " springs · " + s.humanoidBones + " bones";
+      }
+    }, 400);
+  })();
+  </script>
+
+  <!-- Diagnostics overlay: ?debug=1 -------------------------------------
+       Surfaces the live state of the locomotion machine and the face
+       controller, plus which blend-shape channels actually bound on the
+       loaded model. If Astra looks wrong, this says whether the cause is
+       "the model has no such morph" or "the controller is misdriving it". -->
+  <script>
+  (function () {
+    if (new URLSearchParams(location.search).get("debug") !== "1") return;
+    document.body.classList.add("debug-on");
+    var el = document.getElementById("vessel-debug");
+
+    var actions = document.createElement("div");
+    actions.id = "debug-actions";
+    [
+      ["Say", function (v) { v.say("Hello Jasper, this is a test of the lipsync and the gesture timeline. Does it read as speech?"); }],
+      ["Look at me", function (v) { v.lookAtViewer(4); }],
+      ["Fist bump", function (v) { if (v.interact) v.interact("fist_bump"); }],
+      ["Wave chain", function (v) {
+        if (v.enqueue) v.enqueue([
+          { op: "pose", id: "wave", hold: 1.0 },
+          { op: "say", text: "Hi — good to see you." },
+          { op: "clearPose" }
+        ]);
+      }],
+      ["Happy", function (v) { v.setMood({ valence: 0.8, arousal: 0.6, curiosity: 0.7, cognitive_state: "idle" }); }],
+      ["Sad", function (v) { v.setMood({ valence: -0.7, arousal: -0.2, curiosity: 0.1, cognitive_state: "idle" }); }],
+      ["Thinking", function (v) { v.setMood({ valence: 0.1, arousal: 0.3, curiosity: 0.8, cognitive_state: "thinking" }); }],
+      ["Dreaming", function (v) { v.setMood({ valence: 0.2, arousal: -0.4, curiosity: 0.3, cognitive_state: "dreaming" }); }],
+      ["Pivot 180", function (v) { v.goTo(-v.loco.pos.x, -v.loco.pos.z); }],
+      ["Stop", function (v) { v.goTo(v.loco.pos.x, v.loco.pos.z); }],
+    ].forEach(function (pair) {
+      var b = document.createElement("button");
+      b.className = "btn";
+      b.type = "button";
+      b.textContent = pair[0];
+      b.addEventListener("click", function () {
+        if (window.__astraVessel) pair[1](window.__astraVessel);
+      });
+      actions.appendChild(b);
+    });
+
+    var pre = document.createElement("div");
+    el.appendChild(pre);
+    el.appendChild(actions);
+
+    function fmt(o, indent) {
+      indent = indent || "";
+      if (o === null || o === undefined) return String(o);
+      if (typeof o !== "object") return String(o);
+      if (Array.isArray(o)) return "[" + o.join(", ") + "]";
+      var out = [];
+      for (var k in o) {
+        var v = o[k];
+        if (v && typeof v === "object" && !Array.isArray(v)) {
+          out.push(indent + k + ":\n" + fmt(v, indent + "  "));
+        } else {
+          out.push(indent + k + ": " + fmt(v, indent));
+        }
+      }
+      return out.join("\n");
+    }
+
+    setInterval(function () {
+      if (!window.__astraVessel) { pre.textContent = "waiting for vessel…"; return; }
+      var d = window.__astraVessel.debug();
+      pre.innerHTML =
+        "<b>MODEL</b>\n" + d.model + (d.usingClips ? " (baked clips)" : " (procedural)") +
+        "\n\n<b>LOCOMOTION</b>\n" + fmt(d.loco) +
+        "\n\n<b>VRM</b>\n" + fmt(d.vrm) +
+        "\n\n<b>QUEUE</b>\n" + fmt(d.queue) +
+        "\n\n<b>SPEECH</b>\n" + (d.lastSpeech || "(none)") +
+        "\n\n<b>FACE</b>\n" + fmt(d.face) +
+        "\n\n<b>BINDING</b>\n" + fmt(window.__astraVessel.getFace()) +
+        "\n\n<b>RIG</b>\n" + fmt(d.rig);
+    }, 120);
+  })();
+  </script>
+</body>
+</html>

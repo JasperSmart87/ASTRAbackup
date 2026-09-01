@@ -934,6 +934,80 @@ def test_an_impossible_action_is_named_before_a_cold_model_is(sandbox):
     assert "before I will say" not in out
 
 
+# ------------------------------------------- what she actually tried to paint
+# Taken verbatim from astra_workspace/brush/sensorimotor.jsonl for
+# 20260901_200529_Soft_firelight_ghost_fingers_on_velvet: 21 strokes landed and
+# 17 intentions were refused. These are the refused ones. Real inputs, because a
+# parser test written from imagination tests the imagination.
+HER_REFUSED = [
+    ["dot", "250", "480", "15", '"#D2B48C"', "[8]"],
+    ["curve", "50", "300", "120", "290", "250", "450", '"#FFEAA7"', "[12]"],
+    ["curve", "200", "150", "400", "80", "300", "250", '"#FFD700"', "[12]"],
+    ["line", "100", "250", "300", "220", '"#BDB6A5"', "[10]"],
+    ["curve", "380", "120", "450", "180", "370", "280", '"#FF69B4"', "[8]"],
+    ["line", "320", "200", "280", "300", '"#FFD700"', "[8]"],
+    ["curve", "350", "90", "270", "60", "190", "100", '"#FF4500"', "[10]"],
+    ["line", "300", "190", "350", "140", '"#FFA07A"', "[12]"],
+    ["curve", "160", "300", "250", "280", "340", "310", '"#E6E6FA"', "[10]"],
+]
+
+
+def test_a_quoted_colour_is_the_same_colour(sandbox):
+    """Eleven of her seventeen refusals in one painting were this.
+
+    Every one was a real hex value refused for the quotes around it. The parser
+    already forgives brackets, backticks and key=value because those come from
+    how the menu shows things; quoting a literal is the same kind of slip, and
+    #FFD700 is exactly as valid either way.
+    """
+    for raw in HER_REFUSED:
+        s = brush._parse_stroke(list(raw))          # must not raise
+        assert s["colour"].startswith("#"), raw
+        assert '"' not in s["colour"] and "'" not in s["colour"]
+    plain = brush._parse_stroke(["dot", "10", "10", "5", "#FFD700"])
+    quoted = brush._parse_stroke(["dot", "10", "10", "5", '"#FFD700"'])
+    assert plain["colour"] == quoted["colour"]
+
+
+def test_a_quoted_colour_actually_paints(sandbox):
+    _open_canvas()
+    out = brush.cmd_stroke(["dot", "40", "40", "12", '"#FFD700"'])
+    assert "laid down" in out
+    assert len(brush._load()["strokes"]) == 1
+    assert brush._load()["strokes"][0]["colour"] == "#FFD700"
+
+
+def test_poly_accepts_the_coordinates_she_wrote(sandbox):
+    """poly 90 20 105 30 115 25 105 45 colour coral -- flat numbers, and the
+    menu's own word 'colour' echoed back. An even run of plain numbers is
+    unambiguously pairs."""
+    s = brush._parse_stroke(["poly", "90", "20", "105", "30", "115", "25",
+                             "105", "45", "colour", "coral", "[4]"])
+    assert s["shape"] == "poly"
+    assert len(s["args"]) == 4
+    assert s["args"][0] == [90.0, 20.0]
+    assert s["colour"] == "coral"
+
+
+def test_comma_pairs_still_work_for_poly(sandbox):
+    """The flat-number path must not break the documented form."""
+    s = brush._parse_stroke(["poly", "10,10", "90,20", "50,80", "teal"])
+    assert len(s["args"]) == 3 and s["colour"] == "teal"
+
+
+def test_a_genuinely_wrong_stroke_is_still_refused(sandbox):
+    """Forgiveness is for how things are written, not for what is missing.
+
+    Two of her refusals were a curve given four numbers when it needs six.
+    That is a real error and it must stay refused -- otherwise the parser is
+    guessing at a shape she did not describe.
+    """
+    with pytest.raises(Exception):
+        brush._parse_stroke(["curve", "120", "480", "350", "460", "firebrick"])
+    with pytest.raises(Exception):
+        brush._parse_stroke(["dot", "10", "10", "5", "moonsilver"])
+
+
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):
     """The sandbox fixture is load-bearing, so it is asserted, not assumed."""
     real = os.path.join(os.path.dirname(os.path.dirname(

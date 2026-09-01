@@ -36,15 +36,15 @@
         "settled": 9
       },
       "curious": {
-        "tried": 274,
-        "settled": 174
+        "tried": 277,
+        "settled": 176
       },
       "lookRight": {
         "tried": 19,
         "settled": 9
       },
       "look at crystal0": {
-        "tried": 72,
+        "tried": 73,
         "settled": 0
       },
       "look at ball": {
@@ -61,7 +61,7 @@
       }
     },
     "unmet_streak": 0,
-    "last": 1788288881.905
+    "last": 1788289970.07
   },
   "reach": {
     "moves": {
@@ -74,7 +74,7 @@
         "settled": 1
       },
       "offer": {
-        "tried": 177,
+        "tried": 178,
         "settled": 26
       },
       "asked out loud": {
@@ -98,8 +98,8 @@
         "settled": 0
       }
     },
-    "unmet_streak": 7,
-    "last": 1788288878.584
+    "unmet_streak": 8,
+    "last": 1788289966.625
   },
   "settle": {
     "moves": {
@@ -108,12 +108,12 @@
         "settled": 20
       },
       "rest": {
-        "tried": 82,
-        "settled": 15
+        "tried": 83,
+        "settled": 16
       },
       "listen": {
-        "tried": 421,
-        "settled": 172
+        "tried": 422,
+        "settled": 173
       },
       "left alone": {
         "tried": 232,
@@ -121,7 +121,7 @@
       }
     },
     "unmet_streak": 0,
-    "last": 1788289869.742
+    "last": 1788290404.735
   },
   "sound": {
     "moves": {

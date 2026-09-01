@@ -491,8 +491,14 @@ def _alpha_of(v, default=40):
     return max(0, min(255, int(round(f))))
 
 
+# Quotes round a value are what writing a literal looks like. #FFD700 is the
+# same colour either way, and she lost 11 strokes in one painting to the
+# difference.
+_STRIP = "[]\"'*_`"
+
+
 def _parse_stroke(args):
-    shape = args[0].lower().strip("*_`")
+    shape = args[0].lower().strip(_STRIP)
     rest = list(args[1:])
     # The menu writes optional arguments as [width] and [alpha]; she copies the
     # brackets, which is the menu's doing rather than hers. Strip them.
@@ -507,14 +513,14 @@ def _parse_stroke(args):
         # "width=1.5" all reduce to the same thing. Handling only one of the
         # three refused the other two, which is the menu's notation combined
         # with an obvious convention -- not a mistake of hers.
-        a = a.strip("[]").strip()
+        a = a.strip(_STRIP).strip()
         _low = a.lower()
         for _k in _KEYS:
             if _low.startswith(_k):
                 _tail = a[len(_k):].lstrip("=: ").strip()
                 a = _tail
                 break
-        a = a.strip("[]").strip()
+        a = a.strip(_STRIP).strip()
         if a and a.lower() not in _KEYS:
             _clean.append(a)
     rest = _clean
@@ -555,6 +561,25 @@ def _parse_stroke(args):
         return {"shape": "wash", "args": [], "colour": col, "alpha": alpha}
     if shape == "poly":
         pts, col = [], "black"
+        # She writes the menu's own word back at us -- "poly x,y x,y colour red"
+        # -- so the label is not a coordinate and not a colour.
+        rest = [tok for tok in rest if tok.lower() != "colour"]
+        if not any("," in tok for tok in rest):
+            # Flat coordinates: "90 20 105 30 115 25". An even run of plain
+            # numbers is unambiguously pairs, and refusing it throws away a
+            # shape that was entirely clear.
+            _nums, _tail = [], []
+            for tok in rest:
+                if _tail:
+                    _tail.append(tok)
+                    continue
+                try:
+                    _nums.append(float(tok))
+                except (TypeError, ValueError):
+                    _tail.append(tok)
+            if len(_nums) >= 6 and len(_nums) % 2 == 0:
+                rest = (["{},{}".format(_nums[i], _nums[i + 1])
+                         for i in range(0, len(_nums), 2)] + _tail)
         for tok in rest:
             if "," in tok:
                 x, y = tok.split(",", 1)

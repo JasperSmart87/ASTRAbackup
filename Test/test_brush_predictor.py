@@ -820,23 +820,6 @@ def test_a_reused_description_always_belongs_to_that_exact_image(sandbox,
     assert brush._look(brush._load()) == "second canvas"
 
 
-def test_the_attention_judgement_is_recorded_but_never_acts(sandbox):
-    """`worth_looking` is a guess that has not been gated, so it may report
-    and it may not suppress. Nothing reads it to skip a look."""
-    _open_canvas()
-    brush.cmd_stroke(["dot", "40", "40", "12", "teal"])
-    s = cs.read()
-    assert "worth_looking" in s["attention"]
-    assert "why" in s["attention"]
-    with open(os.path.join(os.path.dirname(os.path.dirname(
-            os.path.abspath(brush.__file__))), "astra_tools", "brush.py"),
-            encoding="utf-8") as _fh:
-        src = _fh.read()
-    assert "worth_looking" not in src, (
-        "brush.py reads worth_looking -- an ungated judgement must not decide "
-        "when she opens her eyes")
-
-
 # ------------------------------------------------- intention and effect
 def test_a_refused_stroke_is_recorded_as_something_that_did_not_happen(sandbox):
     """The log must hold what she tried, not only what the world allowed.

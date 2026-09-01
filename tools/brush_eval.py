@@ -552,8 +552,9 @@ def report_attention(path):
         g["best"], g["best_ratio"], ATTENTION_BAR))
     print("\nVERDICT: {}".format(
         "a signal may direct her looking" if g.get("pass") else
-        "NOTHING has earned it -- `worth_looking` stays unwired, and looking\n"
-        "         stays on the schedule the paint loop already uses"))
+        "NOTHING has earned it -- looking stays on the schedule the paint\n"
+        "         loop already uses. The advisory field this gate was written\n"
+        "         to judge has been removed; canvas_state.py keeps the record."))
     return 0 if g.get("pass") else 1
 
 

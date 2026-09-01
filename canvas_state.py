@@ -17,9 +17,12 @@ is written faithfully every cycle, is displayed, and NOTHING reads it to decide
 anything. A state that only describes is decoration. So this ships with a
 consumer that measurably changes behaviour -- _look reuses its answer when the
 pixels are byte-identical, which cannot lose information and does save a real
-network call -- and a second, harder judgement (should I spend a look at all?)
-which HAS now been gated and FAILED, so it is computed, recorded and read by
-nothing. The numbers are below.
+network call.
+
+A second, harder judgement (should I spend a look at all?) was built here,
+gated, failed, and has been DELETED rather than left computed and unread. The
+measurement that killed it is kept below, because that record is the only thing
+that stops the next attempt being made blind.
 
 Distinct from brush_state.py, which turns canvas.json into prose for the
 present moment. This one is for machinery.
@@ -37,19 +40,23 @@ _STATE = os.path.join(_DIR, "canvas_state.json")
 
 SCHEMA_VERSION = 1
 
-# A stroke that moves the canvas less than this has changed nothing worth
-# re-describing in words. Used only to REPORT an attention recommendation; it
-# does not suppress anything yet.
-LOOK_CHANGE_EPS = 0.01
-LOOK_SURPRISE_EPS = 0.08
-
-# Why worth_looking is computed and then ignored.
+# --------------------------------------- attention: attempted, gated, removed
+#
+# There was a second field here, `worth_looking`, with LOOK_CHANGE_EPS = 0.01
+# and LOOK_SURPRISE_EPS = 0.08 behind it, reporting "little changed and I was
+# close, so looking again would probably tell me nothing new". It was written
+# into the state on every stroke and read by nothing, and a test grepped
+# brush.py to keep it that way. It is gone. This is what removed it -- kept in
+# full, because an empty space teaches nobody and the next person to want
+# attention here should start from the numbers, not from the idea.
 #
 # Attention means spending a costly look where it will do the most good. That
-# only works if something can say, BEFORE the stroke, that the model is about
-# to be wrong. Four candidates were tested against 89 real strokes
-# (tools/brush_eval.py --attention), scored on how much of the total error a
-# fixed budget of looks catches when ranked by each:
+# only works if something can say, BEFORE the fact, that the model is about to
+# be wrong. Candidates were scored on how much of the total error a fixed
+# budget of looks catches when ranked by each -- gate 10, bar 1.5x the best
+# fixed schedule (tools/brush_eval.py --attention).
+#
+# Four cheap pre-action proxies, 89 real strokes:
 #
 #   signal          corr    20% budget   30% budget   vs best schedule
 #   disagreement   +0.305      27%          37%            0.79x
@@ -68,13 +75,8 @@ LOOK_SURPRISE_EPS = 0.08
 # gate lacked that baseline and passed it at 1.57x, which was my measuring
 # stick being too weak, not a result.
 #
-# Nothing beats a fixed schedule. So there is no attention here yet, only a
-# metronome, and `worth_looking` does not get to decide when she opens her
-# eyes. A test greps brush.py to keep it unwired.
-#
-# Both of those were then tried, on 3x the data, and both failed too.
-#
-# A real uncertainty estimate, not a proxy (309 washes):
+# Then real uncertainty estimates rather than proxies, on 3x the data
+# (309 washes), and both failed too:
 #
 #   learned_error  a model of her own unreliability, features -> |error|,
 #                  fitted prequentially            corr +0.054   0.76x
@@ -101,12 +103,25 @@ LOOK_SURPRISE_EPS = 0.08
 #
 # Worse than the metronome. Concentrating looks early is worth more than
 # choosing well within later bands, and the residual signal is too faint to pay
-# for the spreading. Attention is NOT demonstrated and worth_looking stays
-# unwired.
+# for the spreading. Attention was NOT demonstrated.
+#
+# And the particular rule `worth_looking` used could not have passed even in
+# principle, which is the sharpest reason it is gone rather than merely
+# unwired. It thresholded `surprise` -- the REALISED error of the stroke just
+# taken. Ranking by realised error is the `perfect` row above: the ceiling of
+# every policy that reads the answer. Perfect catches 42% against
+# front-loading 36% (1.17x) on 89 strokes, and 40% against 32% (1.25x) on 309.
+# Both are under the 1.5x bar. No threshold on that quantity can clear a gate
+# its own oracle fails, so the field was not a hypothesis awaiting evidence --
+# it was already refuted by the evidence sitting next to it.
+#
+# So looking stays on the schedule the paint loop already uses, and the only
+# attention in this file is `settled`: identical pixels, reuse the words.
 #
 # The one honest opening: corr rose +0.431 -> +0.562 going from 101 to 309
-# washes. The signal is real and strengthening, so at a much larger scale this
-# may flip. Re-run the gate; it is built to be re-run.
+# washes. The signal is real and strengthening, so at a much larger scale a
+# genuine pre-action estimate may flip. Re-run gate 10 before rebuilding any of
+# this -- it exists to be re-run, and it is cheaper than the field was.
 
 
 # ------------------------------------------------------------------ marks
@@ -218,33 +233,29 @@ def _canvas_id(st):
 def attention(change, error, pixels_sha, looked_sha, looked_text):
     """Would looking tell me anything?
 
-    Two layers, and only the first is allowed to act.
+    One answer, and it is allowed to act:
 
-    settled       the pixels are byte-identical to what was last described, so
-                  the answer cannot have changed. Reusing it loses nothing.
-                  THIS one is wired in.
-    worth_looking a judgement, and a MEASURED FAILURE. Reported, read by
-                  nothing. See below.
+    settled   the pixels are byte-identical to what was last described, so the
+              answer cannot have changed. Reusing it loses nothing and saves
+              the one genuinely expensive call in the loop. _look reads this.
+
+    Everything else here is measurement: recorded, not judged. There was a
+    cleverer second answer once -- see the record at the top of this file for
+    what it measured and why it is not here.
     """
     settled = bool(pixels_sha and looked_sha and pixels_sha == looked_sha)
     surprise = None
     if isinstance(error, dict):
         surprise = error.get("mean")
-    quiet = ((change is not None and change < LOOK_CHANGE_EPS)
-             and (surprise is None or surprise < LOOK_SURPRISE_EPS))
     return {
         "pixels_sha256": pixels_sha,
         "described_sha256": looked_sha,
         "settled": settled,
         "change_since_look": change,
         "surprise": surprise,
-        # Advisory only. Nothing reads this to skip a look.
-        "worth_looking": (not settled) and (not quiet),
         "why": ("the canvas is exactly as it was when I last described it"
                 if settled else
-                "little changed and I was close, so looking again would "
-                "probably tell me nothing new" if quiet else
-                "enough changed, or I was wrong enough, to be worth looking"),
+                "the canvas has moved since I last described it"),
         "last_description": looked_text,
     }
 

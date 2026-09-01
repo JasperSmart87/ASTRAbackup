@@ -1,36 +1,6 @@
 {
  "movement": [
   {
-   "ts": 1788284844.759,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788284852.022,
-   "kind": "moved",
-   "text": "I wanted to move. I did offer. Then: the urge stayed, but what it feels like changed: braced -> restless.",
-   "ref": ""
-  },
-  {
-   "ts": 1788284853.169,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge to move is gone after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788284854.288,
-   "kind": "moved",
-   "text": "I wanted to move. I did look at crystal0. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788284855.398,
-   "kind": "moved",
-   "text": "I wanted to move. I did lookLeft. Then: the urge to move is gone after moving.",
-   "ref": ""
-  },
-  {
    "ts": 1788288871.039,
    "kind": "moved",
    "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
@@ -238,41 +208,41 @@
    "ts": 1788292117.147,
    "kind": "moved",
    "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293835.659,
+   "kind": "moved",
+   "text": "I wanted to move. I did lookRight. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293844.191,
+   "kind": "moved",
+   "text": "I wanted to move. I did offer. Then: the urge stayed, but what it feels like changed: braced -> restless.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293845.317,
+   "kind": "moved",
+   "text": "I wanted to move. I did handsHips. Then: the urge to move is gone after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293846.45,
+   "kind": "moved",
+   "text": "I wanted to move. I did look at crystal0. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293847.556,
+   "kind": "moved",
+   "text": "I wanted to move. I did curious. Then: the urge to move is gone after moving.",
    "ref": ""
   }
  ],
  "urge": [
   {
-   "ts": 1788284844.759,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788284852.022,
-   "kind": "moved",
-   "text": "I wanted to move. I did offer. Then: the urge stayed, but what it feels like changed: braced -> restless.",
-   "ref": ""
-  },
-  {
-   "ts": 1788284853.169,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge to move is gone after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788284854.288,
-   "kind": "moved",
-   "text": "I wanted to move. I did look at crystal0. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788284855.398,
-   "kind": "moved",
-   "text": "I wanted to move. I did lookLeft. Then: the urge to move is gone after moving.",
-   "ref": ""
-  },
-  {
    "ts": 1788288871.039,
    "kind": "moved",
    "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
@@ -480,6 +450,36 @@
    "ts": 1788292117.147,
    "kind": "moved",
    "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293835.659,
+   "kind": "moved",
+   "text": "I wanted to move. I did lookRight. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293844.191,
+   "kind": "moved",
+   "text": "I wanted to move. I did offer. Then: the urge stayed, but what it feels like changed: braced -> restless.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293845.317,
+   "kind": "moved",
+   "text": "I wanted to move. I did handsHips. Then: the urge to move is gone after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293846.45,
+   "kind": "moved",
+   "text": "I wanted to move. I did look at crystal0. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293847.556,
+   "kind": "moved",
+   "text": "I wanted to move. I did curious. Then: the urge to move is gone after moving.",
    "ref": ""
   }
  ],
@@ -969,12 +969,6 @@
  ],
  "lookright": [
   {
-   "ts": 1786437992.572,
-   "kind": "moved",
-   "text": "I wanted to move. I did lookRight. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
    "ts": 1786438333.763,
    "kind": "moved",
    "text": "I wanted to move. I did lookRight. Then: the urge is still there, unchanged, after moving.",
@@ -1207,15 +1201,15 @@
    "kind": "moved",
    "text": "I wanted to move. I did lookRight. Then: the urge to move is gone after moving.",
    "ref": ""
+  },
+  {
+   "ts": 1788293835.659,
+   "kind": "moved",
+   "text": "I wanted to move. I did lookRight. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
   }
  ],
  "offer": [
-  {
-   "ts": 1788175964.253,
-   "kind": "moved",
-   "text": "I wanted to move. I did offer. Then: the urge stayed, but what it feels like changed: braced -> restless.",
-   "ref": ""
-  },
   {
    "ts": 1788176247.965,
    "kind": "moved",
@@ -1449,15 +1443,15 @@
    "kind": "moved",
    "text": "I wanted to move. I did offer. Then: the urge stayed, but what it feels like changed: braced -> restless.",
    "ref": ""
+  },
+  {
+   "ts": 1788293844.191,
+   "kind": "moved",
+   "text": "I wanted to move. I did offer. Then: the urge stayed, but what it feels like changed: braced -> restless.",
+   "ref": ""
   }
  ],
  "curious": [
-  {
-   "ts": 1788211321.216,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge changed: 'to move' -> 'to be left alone'.",
-   "ref": ""
-  },
   {
    "ts": 1788211598.33,
    "kind": "moved",
@@ -1691,15 +1685,15 @@
    "kind": "moved",
    "text": "I wanted to move. I did curious. Then: the urge to move is gone after moving.",
    "ref": ""
+  },
+  {
+   "ts": 1788293847.556,
+   "kind": "moved",
+   "text": "I wanted to move. I did curious. Then: the urge to move is gone after moving.",
+   "ref": ""
   }
  ],
  "handships": [
-  {
-   "ts": 1787028416.097,
-   "kind": "moved",
-   "text": "I wanted to move. I did handsHips. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
   {
    "ts": 1787031252.671,
    "kind": "moved",
@@ -1932,6 +1926,12 @@
    "ts": 1788291975.335,
    "kind": "moved",
    "text": "I wanted to move. I did handsHips. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293845.317,
+   "kind": "moved",
+   "text": "I wanted to move. I did handsHips. Then: the urge to move is gone after moving.",
    "ref": ""
   }
  ],
@@ -3807,12 +3807,6 @@
  ],
  "lookatcrystal0": [
   {
-   "ts": 1788176250.707,
-   "kind": "moved",
-   "text": "I wanted to move. I did look at crystal0. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
    "ts": 1788176520.363,
    "kind": "moved",
    "text": "I wanted to move. I did look at crystal0. Then: the urge is still there, unchanged, after moving.",
@@ -4042,6 +4036,12 @@
   },
   {
    "ts": 1788291986.18,
+   "kind": "moved",
+   "text": "I wanted to move. I did look at crystal0. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788293846.45,
    "kind": "moved",
    "text": "I wanted to move. I did look at crystal0. Then: the urge is still there, unchanged, after moving.",
    "ref": ""

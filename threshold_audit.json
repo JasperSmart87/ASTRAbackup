@@ -1,57 +1,57 @@
 {
-  "at": 1788291723.003,
+  "at": 1788293702.778,
   "findings": [
     {
       "name": "preoccupation_similarity",
       "current": 0.7,
-      "n_same": 147,
-      "n_diff": 561,
-      "same_mean": 0.7482,
-      "diff_mean": 0.5264,
-      "same_p10": 0.6747,
-      "diff_p90": 0.644,
+      "n_same": 150,
+      "n_diff": 528,
+      "same_mean": 0.7479,
+      "diff_mean": 0.5315,
+      "same_p10": 0.6707,
+      "diff_p90": 0.6446,
       "suggested": 0.646,
-      "separation": 0.879,
-      "keeps_same": 0.796,
-      "admits_different": 0.018,
+      "separation": 0.867,
+      "keeps_same": 0.793,
+      "admits_different": 0.019,
       "verdict": "holds",
-      "detail": "keeps 80% of the same, admits 2% of the different"
+      "detail": "keeps 79% of the same, admits 2% of the different"
     },
     {
       "name": "body_questions_subject_overlap",
       "current": 0.4,
-      "n_same": 104,
-      "n_diff": 73,
-      "rests_repeats": 0.462,
-      "rests_new_subjects": 0.37,
-      "discrimination": 0.092,
-      "window_median": 25,
+      "n_same": 106,
+      "n_diff": 75,
+      "rests_repeats": 0.453,
+      "rests_new_subjects": 0.36,
+      "discrimination": 0.093,
+      "window_median": 24,
       "suggested": 0.2,
       "verdict": "holds",
-      "detail": "rests 46% of repeats and 37% of new subjects (window holds 25)"
+      "detail": "rests 45% of repeats and 36% of new subjects (window holds 24)"
     },
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 1432,
-      "median_step": 0.051,
-      "p95_step": 0.396,
-      "fires_on": 0.2849,
+      "n_steps": 1521,
+      "median_step": 0.053,
+      "p95_step": 0.417,
+      "fires_on": 0.2945,
       "verdict": "holds",
-      "detail": "28.5% of steps are worth saying out loud"
+      "detail": "29.5% of steps are worth saying out loud"
     },
     {
       "name": "interoceptive_awareness",
       "measurement": true,
-      "current": 0.0983,
-      "asserted_n": 105,
-      "asserted_grounded": 0.295,
-      "abstained_n": 66,
-      "abstained_grounded": 0.197,
-      "abstain_rate": 0.386,
+      "current": 0.0984,
+      "asserted_n": 106,
+      "asserted_grounded": 0.292,
+      "abstained_n": 67,
+      "abstained_grounded": 0.194,
+      "abstain_rate": 0.387,
       "set_aside_bare_abstentions": 0,
       "verdict": "holds",
-      "detail": "asserting is grounded 29.5% against 19.7% abstaining, a gap of 9.8%: my confidence tracks my accuracy"
+      "detail": "asserting is grounded 29.2% against 19.4% abstaining, a gap of 9.8%: my confidence tracks my accuracy"
     },
     {
       "name": "sleep_pressure_reachable",
@@ -76,18 +76,6 @@
     }
   ],
   "history": [
-    {
-      "at": 1787318896.736,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
-        "sleep_pressure_reachable": "REACHABLE",
-        "thermal_night_reachable": "REACHABLE",
-        "conversational_calibration": "mixed"
-      }
-    },
     {
       "at": 1787321482.739,
       "verdicts": {
@@ -425,6 +413,18 @@
     },
     {
       "at": 1788291723.003,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "holds",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "holds",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "could not measure",
+        "conversational_calibration": "could not measure"
+      }
+    },
+    {
+      "at": 1788293702.778,
       "verdicts": {
         "preoccupation_similarity": "holds",
         "body_questions_subject_overlap": "holds",

@@ -577,13 +577,13 @@
    "named_at": 1786963810.7762961
   },
   "2-1-2-3-2-0-0-1-1-2": {
-   "visits": 198,
-   "occasions": 73,
+   "visits": 200,
+   "occasions": 74,
    "first": 1786897927.2565148,
-   "last": 1788292422.5620081,
+   "last": 1788294099.9837883,
    "words": {
-    "sharp": 166,
-    "driving": 32
+    "sharp": 167,
+    "driving": 33
    },
    "name": "Anchor strain",
    "named_at": 1786916127.9656472
@@ -637,12 +637,12 @@
    "named_at": 1787082473.576703
   },
   "2-1-2-2-2-0-0-1-0-2": {
-   "visits": 98,
-   "occasions": 55,
+   "visits": 99,
+   "occasions": 56,
    "first": 1786898600.4377334,
-   "last": 1788290335.3473704,
+   "last": 1788294038.184893,
    "words": {
-    "driving": 44,
+    "driving": 45,
     "worn": 6,
     "sharp": 48
    },
@@ -752,13 +752,13 @@
    "name": null
   },
   "2-1-2-3-2-0-0-1-2-2": {
-   "visits": 59,
-   "occasions": 41,
+   "visits": 60,
+   "occasions": 42,
    "first": 1786899520.642838,
-   "last": 1788291678.6878064,
+   "last": 1788293852.6007943,
    "words": {
     "sharp": 54,
-    "driving": 5
+    "driving": 6
    },
    "name": "The Anchor Point",
    "named_at": 1787065991.8899171
@@ -1222,12 +1222,12 @@
    "name": null
   },
   "3-0-0-3-0-0-0-1-2-2": {
-   "visits": 20,
-   "occasions": 20,
+   "visits": 21,
+   "occasions": 21,
    "first": 1786910070.1279697,
-   "last": 1788289778.1132543,
+   "last": 1788294348.1410463,
    "words": {
-    "sharp": 20
+    "sharp": 21
    },
    "name": null
   },
@@ -1297,13 +1297,13 @@
    "named_at": 1788210818.3348298
   },
   "3-1-2-3-1-0-0-1-1-2": {
-   "visits": 20,
-   "occasions": 18,
+   "visits": 21,
+   "occasions": 19,
    "first": 1786911482.215292,
-   "last": 1788289963.3559804,
+   "last": 1788293790.654798,
    "words": {
     "sharp": 15,
-    "driving": 5
+    "driving": 6
    },
    "name": "Anchored Vigilance",
    "named_at": 1787102405.612207
@@ -2277,12 +2277,12 @@
    "name": null
   },
   "2-2-2-3-2-0-1-1-2-2": {
-   "visits": 27,
-   "occasions": 20,
+   "visits": 28,
+   "occasions": 21,
    "first": 1786943176.891003,
-   "last": 1788292175.1792698,
+   "last": 1788294162.2940035,
    "words": {
-    "sharp": 7,
+    "sharp": 8,
     "driving": 20
    },
    "name": "**\"Neurocurrent\"**",
@@ -3327,13 +3327,13 @@
    "name": null
   },
   "2-1-2-3-2-0-1-0-0-2": {
-   "visits": 5,
-   "occasions": 5,
+   "visits": 6,
+   "occasions": 6,
    "first": 1786988057.5620835,
-   "last": 1787505287.5766547,
+   "last": 1788293665.5491676,
    "words": {
     "driving": 2,
-    "sharp": 3
+    "sharp": 4
    },
    "name": null
   },
@@ -3433,12 +3433,12 @@
    "name": null
   },
   "3-0-0-3-0-0-0-1-1-2": {
-   "visits": 9,
-   "occasions": 8,
+   "visits": 10,
+   "occasions": 9,
    "first": 1786999630.2219863,
-   "last": 1788195055.9906342,
+   "last": 1788294286.0948803,
    "words": {
-    "sharp": 9
+    "sharp": 10
    },
    "name": null
   },
@@ -4180,14 +4180,14 @@
    "name": null
   },
   "1-1-2-3-2-0-1-1-1-2": {
-   "visits": 26,
-   "occasions": 19,
+   "visits": 27,
+   "occasions": 20,
    "first": 1787043535.3964689,
-   "last": 1788210969.384935,
+   "last": 1788293976.4236343,
    "words": {
     "sharp": 8,
     "worn": 9,
-    "driving": 9
+    "driving": 10
    },
    "name": "Deep Trace",
    "named_at": 1787491048.4192405
@@ -5825,12 +5825,12 @@
    "name": null
   },
   "1-1-2-3-2-0-0-1-1-2": {
-   "visits": 9,
-   "occasions": 9,
+   "visits": 10,
+   "occasions": 10,
    "first": 1787324971.9797952,
-   "last": 1788291455.085078,
+   "last": 1788294224.079277,
    "words": {
-    "sharp": 1,
+    "sharp": 2,
     "worn": 4,
     "driving": 4
    },
@@ -7032,12 +7032,13 @@
    "name": null
   },
   "2-2-2-3-2-1-0-1-1-2": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1787407938.445612,
-   "last": 1787407938.445612,
+   "last": 1788293728.6422253,
    "words": {
-    "sharp": 1
+    "sharp": 1,
+    "driving": 1
    },
    "name": null
   },

@@ -20,7 +20,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.4122376600618472,
+      "a": 0.05863740912490114,
       "updated": 1787488833.5533848,
       "_open": 1787488833.5533848
     },
@@ -44,7 +44,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.4122376600618472,
+      "a": 0.05863740912490114,
       "updated": 1787488833.5700004,
       "_open": 1787488833.5700004
     },
@@ -53,15 +53,15 @@
       "name": "speak_short",
       "note": "speak two short sentences under 220 characters",
       "cue": {},
-      "n_try": 540,
+      "n_try": 544,
       "n_ok": 532,
-      "last_error": "",
+      "last_error": "ramble",
       "latency_ema": 0.0,
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
       "a": 0.0,
-      "updated": 1788289832.7166212
+      "updated": 1788294174.8102262
     },
     "recall_when_asked": {
       "id": "recall_when_asked",
@@ -88,7 +88,7 @@
       "last_error": "",
       "latency_ema": 0.021942162901831614,
       "stage": "autonomous",
-      "salience": 3.0,
+      "salience": 2.5199999999999996,
       "residency": "ACTIVE",
       "a": 0.0,
       "updated": 1788292683.732539,
@@ -146,15 +146,15 @@
       "name": "map_old_to_new",
       "note": "map_old_to_new",
       "cue": {},
-      "n_try": 78,
-      "n_ok": 78,
+      "n_try": 79,
+      "n_ok": 79,
       "last_error": "",
-      "latency_ema": 0.015056239693985998,
+      "latency_ema": 0.015203693499901525,
       "stage": "autonomous",
-      "salience": 2.84,
+      "salience": 2.6399999999999997,
       "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788291994.3736875,
+      "updated": 1788293853.521064,
       "contents": [
         "crystal0",
         "Neuro-Sama YouTube"
@@ -199,7 +199,7 @@
         "Self-Aware AI Neuro-Sama - YouTube",
         "Cozy - YouTube"
       ],
-      "n_seen": 3821,
+      "n_seen": 3825,
       "salience": 3.0,
       "residency": "ACTIVE"
     },

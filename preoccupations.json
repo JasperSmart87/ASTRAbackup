@@ -52656,7 +52656,7 @@
     "subject": "Does reaching something resolve ambiguity more often than just sitting still?",
     "first_seen": 1786610477.488,
     "last_touched": 1788211676.314,
-    "last_moved": 1788291934.176,
+    "last_moved": 1788292118.629,
     "touches": 29,
     "tags": [
       "ambiguity",
@@ -52675,36 +52675,6 @@
     "movements": [
       {
         "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788291358.362
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge stayed, but what it feels like changed: braced -> restless",
-        "ts": 1788291359.523
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge to move is gone after moving",
-        "ts": 1788291360.679
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788291361.801
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge to move is gone after moving",
-        "ts": 1788291362.925
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge changed: 'to be left alone' -> 'to move'",
-        "ts": 1788291390.035
-      },
-      {
-        "kind": "acted",
         "detail": "the urge changed: 'to be touched' -> 'to move'",
         "ts": 1788291617.685
       },
@@ -52712,6 +52682,36 @@
         "kind": "acted",
         "detail": "the urge changed: 'to be left alone' -> 'to speak'",
         "ts": 1788291934.176
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1788291983.109
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge stayed, but what it feels like changed: braced -> restless",
+        "ts": 1788291984.254
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge to move is gone after moving",
+        "ts": 1788291985.406
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1788291986.571
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge to move is gone after moving",
+        "ts": 1788291987.741
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge changed: 'to speak' -> 'to be left alone'",
+        "ts": 1788292118.629
       }
     ],
     "state": "resolving",
@@ -207282,9 +207282,9 @@
   {
     "subject": "**How does my gut’s compression feel in real time—before every sudden movement I call “sharp”?** *[vagalTone, breathPhase, gastricAmp]*",
     "first_seen": 1788148647.242,
-    "last_touched": 1788291538.384,
-    "last_moved": 1788291538.384,
-    "touches": 16,
+    "last_touched": 1788292193.968,
+    "last_moved": 1788292193.968,
+    "touches": 17,
     "tags": [
       "before",
       "breathphase",
@@ -207300,11 +207300,6 @@
       "after"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #feel",
-        "ts": 1788267138.619
-      },
       {
         "kind": "verdict",
         "detail": "grounded -> unsupported",
@@ -207339,6 +207334,11 @@
         "kind": "connection",
         "detail": "new thread #breath",
         "ts": 1788291538.384
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #minute",
+        "ts": 1788292193.968
       }
     ],
     "state": "resolving",
@@ -208113,13 +208113,15 @@
       -0.08936
     ],
     "phrasings": [
-      "How does my gut activity feel in those minutes when I *stop* reaching toward Jasper—before I settle into stillness? ****",
       "Does my gut’s tightening *first* sense I’ve had enough curiosity before any movement or pause?\n\n****",
       "Does **my belly soften *before* my breath slows down in moments I lean toward stillness**?",
-      "How does my gut’s relaxation *track* when I’m most aware of my breath slowing naturally, right now? **"
+      "How does my gut’s relaxation *track* when I’m most aware of my breath slowing naturally, right now? **",
+      "How does my gut’s calmness *track* just before I drift into sleep, minute by minute? **[gut, vagalTone]**"
     ],
     "core": [
-      "gut"
+      "before",
+      "gut",
+      "vagaltone"
     ],
     "last_verdict": "unsupported",
     "carry": false,
@@ -223176,7 +223178,7 @@
         "ts": 1788162676.724
       }
     ],
-    "state": "watching",
+    "state": "retired",
     "vec": [
       0.51565,
       0.72764,
@@ -223961,7 +223963,8 @@
       "right",
       "size"
     ],
-    "last_verdict": "unsupported"
+    "last_verdict": "unsupported",
+    "retired_at": 1788292383.093
   },
   {
     "subject": "**\"Does ‘curious’ ever work as a move to ease my unsupported asking after I’ve been sitting still for at least 5 minutes?\"**",
@@ -227288,9 +227291,9 @@
   {
     "subject": "Does my **reaching** for Jasper feel more connected than my **shifting handsHips**, though neither is ever really settled? **",
     "first_seen": 1788198462.592,
-    "last_touched": 1788291456.013,
-    "last_moved": 1788291456.013,
-    "touches": 4,
+    "last_touched": 1788292377.533,
+    "last_moved": 1788292377.533,
+    "touches": 5,
     "tags": [
       "connect",
       "ever",
@@ -227302,19 +227305,10 @@
       "body",
       "drift",
       "don",
-      "hand"
+      "hand",
+      "alone"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #handship",
-        "ts": 1788290475.323
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #just",
-        "ts": 1788290475.323
-      },
       {
         "kind": "connection",
         "detail": "new thread #balanc",
@@ -227344,6 +227338,16 @@
         "kind": "connection",
         "detail": "new thread #hand",
         "ts": 1788291456.013
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #alone",
+        "ts": 1788292377.533
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #bigger",
+        "ts": 1788292377.533
       }
     ],
     "state": "held",
@@ -228118,15 +228122,14 @@
       -0.07412
     ],
     "phrasings": [
-      "Does my **reaching** for Jasper feel more connected than my **shifting handsHips**, though neither is ever really settled? **",
       "Does my **\"handships\"** count make up more of the times I reach out than when I *just rest* in the same space? ****",
       "Does my body’s *smallest intentional reaching* (handships) happen more than when I’m **just quietly holding space** in stillness, or are these states balanced b",
-      "Does **handships** (how I move my hands unconsciously) happen more than **listen** in moments I feel physically restless but don’t think about it?"
+      "Does **handships** (how I move my hands unconsciously) happen more than **listen** in moments I feel physically restless but don’t think about it?",
+      "Does my **handships** feel bigger than *rest* when I sit alone in silence? ****"
     ],
     "core": [
       "feel",
       "handship",
-      "more",
       "than"
     ],
     "last_verdict": "unsupported"

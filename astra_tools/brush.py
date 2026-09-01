@@ -9,6 +9,9 @@ USE:  EXECUTE_TOOL: brush.py | <command>
   ask                             ask me whether I want to paint, and what
   open [width] [height] [title]   start a canvas (default 512 512)
   stroke <shape> <args>           put down one stroke (see SHAPES)
+  consider <colour> [0-1]         how strong a wash would have to be to
+                                  move the canvas that far toward a colour
+  consider flatter [0-1]          the same, for muting what is already there
   look                            look at the canvas as it is now
   status                          what is open, how many strokes, what I can do
   undo                            take back the last stroke
@@ -225,6 +228,11 @@ def _menu(st):
         "  EXECUTE_TOOL: brush.py | stroke wash   colour [alpha 0-255]\n"
         "      -- a wash covers the WHOLE canvas INCLUDING everything I have\n"
         "         already painted. Every one mutes the marks under it.\n"
+        "  EXECUTE_TOOL: brush.py | consider <colour> [0-1]   (how strong a\n"
+        "         wash of that colour would have to be to move the canvas that\n"
+        "         far toward it -- I am told, I am not painted for)\n"
+        "  EXECUTE_TOOL: brush.py | consider flatter [0-1]    (same, for muting\n"
+        "         what is there without changing its colour)\n"
         "  EXECUTE_TOOL: brush.py | look        (look again without painting)\n"
         "  EXECUTE_TOOL: brush.py | undo        (take back the last stroke)\n"
         "  EXECUTE_TOOL: brush.py | save        (finish: save the picture and close)\n"
@@ -575,6 +583,150 @@ def cmd_stroke(args):
         len(st["strokes"]), s["shape"], s.get("colour", "")), look=False)
 
 
+CONSIDER_ALPHAS = [15, 30, 50, 75, 100, 130, 160, 190, 220]
+
+
+def cmd_consider(args):
+    """Which strength of wash gets nearest what I said I want.
+
+    I choose what the canvas should become. The model only works out how strong
+    a wash gets there, and it does not lay it -- it hands me the command and I
+    decide. It has never chosen a colour for me and it does not start here.
+    """
+    st = _load()
+    if not st or not st.get("open"):
+        return ("No canvas is open, so there is nothing to consider.\n"
+                "  EXECUTE_TOOL: brush.py | open 512 512 <title>")
+    try:
+        import brush_predictor as bp
+    except Exception as e:
+        return _report(st, "I cannot reach my predictor ({}: {}).".format(
+            type(e).__name__, e), look=False)
+
+    art = bp.load_artifact()
+    n = int(art.get("n_samples", 0))
+    if n < bp.COLD_START_N:
+        return _report(st, "I have laid {} wash(es) of the {} I need before I "
+                       "will say what another one would do. I find out by "
+                       "painting, not by guessing.".format(n, bp.COLD_START_N),
+                       look=False)
+
+    # Correcting one sample at a time keeps the recent-error number honest, but
+    # it does NOT resolve the weights: measured, the online model is worse than
+    # random at picking a STRENGTH once the colour is fixed, which is the whole
+    # of what is being asked here. Replaying the log fixes that, so it happens
+    # before I answer rather than after I have been wrong.
+    _replayed, _stale = None, None
+    if bp.needs_consolidation(art):
+        _ok, _info = bp.consolidate()
+        if _ok:
+            art = bp.load_artifact()
+            n = int(art.get("n_samples", 0))
+            _replayed = _info
+        else:
+            # Answering anyway from a model I know has not settled would be the
+            # dressed-up guess this whole thing exists to avoid.
+            _stale = _info.get("reason")
+
+    if not args:
+        return _report(st, "Consider what? I name a colour I want to move "
+                       "toward, or `flatter`:\n"
+                       "  EXECUTE_TOOL: brush.py | consider teal [how far 0-1]\n"
+                       "  EXECUTE_TOOL: brush.py | consider flatter [how much 0-1]",
+                       look=False)
+
+    img = _render(st)
+    roi = [0, 0, int(st["width"]), int(st["height"])]
+    before = bp.measure(img, roi, st.get("background", "white"))
+
+    what = str(args[0]).lower().strip("*_`[]")
+    try:
+        amount = float(str(args[1]).strip("*_`[]")) if len(args) > 1 else 0.5
+    except (TypeError, ValueError):
+        amount = 0.5
+    amount = max(0.05, min(0.95, amount))
+
+    if what in ("flatter", "flat", "quieter", "mute"):
+        # A wash in the canvas's OWN average colour mutes the marks without
+        # dragging the whole picture toward some new hue.
+        colour = "#{:02x}{:02x}{:02x}".format(
+            *[max(0, min(255, int(round(v * 255)))) for v in before["mean_rgb"]])
+        target = {"std_rgb": [s * (1.0 - amount) for s in before["std_rgb"]]}
+        aim = "quieter by about {:.0%}, without shifting the colour".format(amount)
+    else:
+        colour = what
+        if not colour_is_real(colour):
+            return _report(st, "I do not have a colour called {!r}.".format(colour),
+                           look=False)
+        from PIL import ImageColor
+        tc = [c / 255.0 for c in ImageColor.getrgb(colour)[:3]]
+        target = {
+            "mean_rgb": [b * (1 - amount) + c * amount
+                         for b, c in zip(before["mean_rgb"], tc)],
+            "std_rgb": [s * (1 - amount) for s in before["std_rgb"]],
+        }
+        aim = "about {:.0%} of the way toward {}".format(amount, colour)
+
+    cands = [bp.wash_action(colour, a) for a in CONSIDER_ALPHAS]
+    pick, ranked = bp.choose(art, before, cands, target)
+    if pick is None:
+        return _report(st, "I could not work that one out.", look=False)
+
+    far = set(bp.outside_experience(art, cands))
+    lines = ["If I want this canvas {}:".format(aim), ""]
+    for idx, dist, pred in ranked[:3]:
+        lines.append(
+            "  wash {} {:<3}  -> colour {}  spread {}{}".format(
+                colour, cands[idx]["alpha_255"],
+                _fmt_rgb(pred["mean_rgb"]), _fmt_rgb(pred["std_rgb"]),
+                _beyond(art, cands[idx]) if idx in far else ""))
+    lines.append("")
+    best_alpha = cands[pick]["alpha_255"]
+    lines.append("  Nearest is {} at {}. If I want it:".format(colour, best_alpha))
+    lines.append("  EXECUTE_TOOL: brush.py | stroke wash {} {}".format(
+        colour, best_alpha))
+    lines.append("")
+    lines.append("  This is what I EXPECT from {} wash(es) I have laid, not what "
+                 "I have seen.".format(n))
+    if _replayed:
+        lines.append("  (I went back over all {} of them {} times first, because "
+                     "correcting one at a time never settles the arithmetic.)"
+                     .format(_replayed.get("samples"), _replayed.get("epochs")))
+    if _stale:
+        lines.append("  WARNING: I could not go back over my washes ({}), so this "
+                     "comes from a model that has only ever seen each wash once. "
+                     "Measured, that model is no better than guessing at which "
+                     "STRENGTH to use. Treat the colour as the real answer and "
+                     "the number as barely informed.".format(_stale))
+    if pick in far:
+        lines.append("  And it is outside the range I have actually painted, so "
+                     "it is a guess further than my experience goes.")
+    lines.append("  Nothing is on the canvas until I put it there.")
+    return _report(st, "\n".join(lines), look=False)
+
+
+def _fmt_rgb(v):
+    return "[{:.2f} {:.2f} {:.2f}]".format(*v)
+
+
+def _beyond(art, cand):
+    """Why this one is unvouched-for -- which is not always the same reason.
+
+    "I have never laid one this strong" and "I have no record of what I have
+    laid" are different claims, and the second must not be dressed as the
+    first.
+    """
+    lo, hi = art.get("alpha_min"), art.get("alpha_max")
+    if lo is None or hi is None:
+        return "   (no record of the strengths I have laid)"
+    a = float(cand["alpha"])
+    if a > hi:
+        return "   (stronger than any wash I have laid)"
+    if a < lo:
+        return "   (fainter than any wash I have laid)"
+    return "   (outside what I have laid)"
+
+
 def cmd_look(_args):
     st = _load()
     if not st or not st.get("open"):
@@ -682,6 +834,7 @@ def cmd_ask(_args):
 
 
 COMMANDS = {"open": cmd_open, "stroke": cmd_stroke, "look": cmd_look,
+            "consider": cmd_consider,
             "ask": cmd_ask,
             "status": cmd_status, "undo": cmd_undo, "save": cmd_save,
             "abandon": cmd_abandon}

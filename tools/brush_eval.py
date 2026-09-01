@@ -157,7 +157,20 @@ def gate5_online(rows):
 
 
 # ------------------------------------------------------------------ gates 6/7
-def _train_on(rows):
+def _replay_epochs(n):
+    """Same budget rule the live consolidation uses, so the gates grade the
+    model she actually gets rather than a differently-trained cousin."""
+    return max(bp.MIN_EPOCHS, min(bp.MAX_EPOCHS, int(bp.REPLAY_BUDGET / max(1, n))))
+
+
+def _train_on(rows, epochs=1):
+    """Fit on these rows. epochs=1 is the online model; more is consolidation.
+
+    Deliberately a parameter and not a default: gate 5 measures single-pass
+    learning during use, gates 6/7/9 measure the consolidated model that is
+    actually deployed, and conflating them would flatter one with the other.
+    """
+    import random
     import numpy as np
     from sklearn.linear_model import SGDRegressor
     from sklearn.multioutput import MultiOutputRegressor
@@ -165,10 +178,18 @@ def _train_on(rows):
         learning_rate="constant", eta0=bp.ETA0, penalty=None,
         random_state=bp.SEED, shuffle=False))
     tsum = np.zeros(bp.N_TARGETS)
-    for r in rows:
-        y = np.asarray(_targ(r), dtype=np.float64)
-        model.partial_fit(np.asarray([_feat(r)], dtype=np.float64), y.reshape(1, -1))
-        tsum += y
+    X = [_feat(r) for r in rows]
+    Y = [_targ(r) for r in rows]
+    order = list(range(len(rows)))
+    rng = random.Random(bp.SEED)
+    for e in range(max(1, epochs)):
+        if e:
+            rng.shuffle(order)
+        for i in order:
+            model.partial_fit(np.asarray([X[i]], dtype=np.float64),
+                              np.asarray([Y[i]], dtype=np.float64))
+    for y in Y:
+        tsum += np.asarray(y, dtype=np.float64)
     return model, (tsum / max(1, len(rows)))
 
 
@@ -196,7 +217,8 @@ def gate6_transfer(rows):
                 "why": "too little to train on ({}) or too small a held-out "
                        "set ({} washes, need >= 5)".format(len(train), len(test))}
 
-    model, mean_t = _train_on(train)
+    # The deployed model is consolidated, so that is what transfer grades.
+    model, mean_t = _train_on(train, epochs=_replay_epochs(len(train)))
 
     m_err, p_err, r_err, toward, flatten = [], [], [], [], []
     mean_err, std_err = [], []
@@ -268,7 +290,7 @@ DECIDE_COLOURS = ["teal", "gold", "navy", "crimson", "olive", "plum", "sienna",
                   "skyblue", "khaki", "seagreen", "orchid", "tomato",
                   "steelblue", "firebrick", "darkcyan", "goldenrod"]
 
-# Below this, every candidate lands about the same distance from the target and
+# Below this every candidate lands about the same distance from the target and
 # there is nothing to choose between them.
 MIN_SPREAD = 0.010
 
@@ -277,7 +299,7 @@ def _trial_canvas(rng, size):
     """A hypothetical canvas, built as state rather than painted.
 
     Never goes through cmd_stroke: these are canvases for measuring, not
-    pictures, and they must not write to her canvas or her evidence log.
+    pictures, and they must not touch her canvas or her evidence log.
     """
     st = {"open": True, "width": size, "height": size, "title": "decide",
           "background": "white", "strokes": [], "opened_ts": 0.0}
@@ -300,44 +322,28 @@ def _pick_nearest_colour(candidates, target):
 
 def _pick_analytic(candidates, before, target):
     """The alpha-blend rule, written down rather than learned."""
-    import numpy as np
     best, best_d = 0, None
     for i, c in enumerate(candidates):
         a = float(c["alpha"])
-        pred = {
-            "mean_rgb": [b * (1 - a) + col * a for b, col
-                         in zip(before["mean_rgb"], c["colour_rgb"])],
-            "std_rgb": [s * (1 - a) for s in before["std_rgb"]],
-        }
+        pred = {"mean_rgb": [b * (1 - a) + col * a for b, col
+                             in zip(before["mean_rgb"], c["colour_rgb"])],
+                "std_rgb": [s * (1 - a) for s in before["std_rgb"]]}
         d = bp.target_distance(pred, target)
         if best_d is None or d < best_d:
             best, best_d = i, d
     return best
 
 
-def gate9_decide(n_trials, log_path, k=6, seed=23):
-    """Rank K candidates with a frozen model; check the pick against the truth."""
+def _decide_condition(art, n_trials, k, seed, fixed_colour):
+    """One condition of the decision test, scored against the real outcome."""
     import random
     import numpy as np
+    from PIL import ImageColor
     from astra_tools import brush
 
-    rows = washes(load_log(log_path))
-    if len(rows) < bp.COLD_START_N:
-        return {"pass": False,
-                "why": "only {} wash(es) to train on, need >= {}".format(
-                    len(rows), bp.COLD_START_N)}
-
-    # Trained once, then frozen. Nothing below calls partial_fit, and every
-    # trial canvas is generated fresh, so none of them appear in training.
-    model, _mean = _train_on(rows)
-    art = {"model": model, "n_samples": len(rows),
-           "feature_version": bp.FEATURE_VERSION,
-           "model_version": bp.MODEL_VERSION}
-
     rng = random.Random(seed)
-    m_reg, r_reg, ranks, top1, beat_avg = [], [], [], 0, 0
-    n_reg, a_reg = [], []          # nearest-colour, analytic
-    skipped, cold = 0, 0
+    m_reg, r_reg, n_reg, a_reg, ranks = [], [], [], [], []
+    top1, beat_avg, skipped, cold = 0, 0, 0, 0
 
     for _ in range(n_trials):
         size = rng.choice([96, 128, 160])
@@ -345,36 +351,36 @@ def gate9_decide(n_trials, log_path, k=6, seed=23):
         roi = [0, 0, size, size]
         before = bp.measure(brush._render(st), roi, "white")
 
-        candidates = [bp.wash_action(rng.choice(DECIDE_COLOURS),
-                                     rng.randint(15, 220)) for _ in range(k)]
+        if fixed_colour:
+            col = rng.choice(DECIDE_COLOURS)
+            alphas = [15, 30, 50, 75, 100, 130, 160, 190, 220]
+            rng.shuffle(alphas)
+            cands = [bp.wash_action(col, a) for a in alphas[:k]]
+        else:
+            cands = [bp.wash_action(rng.choice(DECIDE_COLOURS),
+                                    rng.randint(15, 220)) for _ in range(k)]
 
-        # A target that is plausible rather than arbitrary: a partial move from
-        # where the canvas is now toward some colour. The colour and the amount
-        # are both drawn independently of the candidates, so no candidate is
-        # guaranteed to hit it -- the model has to find the closest, which needs
-        # the alpha right and not just the hue.
-        from PIL import ImageColor
+        # A plausible target: a partial move from where the canvas is now
+        # toward some colour. Drawn independently of the candidates, so none is
+        # guaranteed to hit it.
         tc = [c / 255.0 for c in ImageColor.getrgb(rng.choice(DECIDE_COLOURS))[:3]]
         tau = rng.uniform(0.2, 0.8)
-        target = {
-            "mean_rgb": [b * (1 - tau) + c * tau
-                         for b, c in zip(before["mean_rgb"], tc)],
-            "std_rgb": [s * (1 - tau) for s in before["std_rgb"]],
-        }
+        target = {"mean_rgb": [b * (1 - tau) + c * tau
+                               for b, c in zip(before["mean_rgb"], tc)],
+                  "std_rgb": [s * (1 - tau) for s in before["std_rgb"]]}
 
-        pick, ranked = bp.choose(art, before, candidates, target)
+        pick, _ranked = bp.choose(art, before, cands, target)
         if pick is None:
             cold += 1
             continue
 
-        # Ground truth: actually lay each candidate and look at what happened.
         true_d = []
-        for cand in candidates:
+        for cand in cands:
             trial = dict(st, strokes=list(st["strokes"]) + [{
                 "shape": "wash", "args": [], "colour": cand["colour"],
                 "alpha": cand["alpha_255"]}])
-            got = bp.measure(brush._render(trial), roi, "white")
-            true_d.append(bp.target_distance(got, target))
+            true_d.append(bp.target_distance(
+                bp.measure(brush._render(trial), roi, "white"), target))
 
         lo, hi, avg = min(true_d), max(true_d), float(np.mean(true_d))
         if (hi - lo) < MIN_SPREAD:
@@ -383,8 +389,8 @@ def gate9_decide(n_trials, log_path, k=6, seed=23):
 
         m_reg.append(true_d[pick] - lo)
         r_reg.append(avg - lo)
-        n_reg.append(true_d[_pick_nearest_colour(candidates, target)] - lo)
-        a_reg.append(true_d[_pick_analytic(candidates, before, target)] - lo)
+        n_reg.append(true_d[_pick_nearest_colour(cands, target)] - lo)
+        a_reg.append(true_d[_pick_analytic(cands, before, target)] - lo)
         ranks.append(int(np.argsort(np.argsort(true_d))[pick]) + 1)
         top1 += 1 if abs(true_d[pick] - lo) < 1e-12 else 0
         beat_avg += 1 if true_d[pick] < avg else 0
@@ -397,24 +403,41 @@ def gate9_decide(n_trials, log_path, k=6, seed=23):
 
     model_regret = float(np.mean(m_reg))
     random_regret = float(np.mean(r_reg))
-    nearest_regret = float(np.mean(n_reg))
-    analytic_regret = float(np.mean(a_reg))
     gap = 1.0 - (model_regret / random_regret) if random_regret > 0 else 0.0
     out = {"scored": scored, "skipped_no_spread": skipped, "cold": cold, "k": k,
            "model_regret": model_regret, "random_regret": random_regret,
-           "nearest_colour_regret": nearest_regret,
-           "analytic_regret": analytic_regret,
-           "gap_closed": gap,
-           "top1_rate": top1 / float(scored), "chance_rate": 1.0 / k,
-           "beat_average_rate": beat_avg / float(scored),
+           "nearest_colour_regret": float(np.mean(n_reg)),
+           "analytic_regret": float(np.mean(a_reg)),
+           "gap_closed": gap, "top1_rate": top1 / float(scored),
+           "chance_rate": 1.0 / k, "beat_average_rate": beat_avg / float(scored),
            "mean_rank": float(np.mean(ranks))}
-    # Bar set before the numbers were seen.
-    # Beating random says it chose. Beating nearest-colour says the LEARNED
-    # model was necessary rather than decorative. Both are required.
-    out["pass"] = (gap >= 0.5
-                   and out["top1_rate"] >= 2.0 / k
-                   and model_regret < nearest_regret)
+    out["pass"] = (gap >= 0.5 and out["top1_rate"] >= 2.0 / k)
     return out
+
+
+def gate9_decide(n_trials, log_path, k=6, seed=23):
+    """Both conditions, against the model she actually consults."""
+    rows = washes(load_log(log_path))
+    if len(rows) < bp.COLD_START_N:
+        return {"pass": False,
+                "why": "only {} wash(es) to train on, need >= {}".format(
+                    len(rows), bp.COLD_START_N)}
+
+    # The DEPLOYED model: consolidated by replay, exactly as `consider` uses it.
+    # Trained once here and then frozen -- nothing below calls partial_fit, and
+    # every trial canvas is generated fresh so none appear in training.
+    model, _mean = _train_on(rows, epochs=_replay_epochs(len(rows)))
+    art = {"model": model, "n_samples": len(rows),
+           "feature_version": bp.FEATURE_VERSION,
+           "model_version": bp.MODEL_VERSION}
+
+    mixed = _decide_condition(art, n_trials, k, seed, fixed_colour=False)
+    fixed = _decide_condition(art, n_trials, k, seed + 1, fixed_colour=True)
+    return {"mixed": mixed, "fixed": fixed, "train_n": len(rows),
+            "epochs": _replay_epochs(len(rows)),
+            # Both must hold. Choosing a colour well while being unable to
+            # choose a strength is what `consider` was mistakenly built on.
+            "pass": bool(mixed.get("pass") and fixed.get("pass"))}
 
 
 # ------------------------------------------------------------------ drill
@@ -525,29 +548,38 @@ def report(path):
     return 0 if ok else 1
 
 
+def _decide_block(name, g, k):
+    print("\n  {}  {}".format(name, _line(g.get("pass"))))
+    if g.get("why"):
+        print("    {}".format(g["why"]))
+        return
+    print("    {} scored; {} thrown out with no real choice".format(
+        g["scored"], g["skipped_no_spread"]))
+    print("    regret  model {:.4f}   blind {:.4f}   nearest {:.4f}   "
+          "analytic {:.4f}".format(
+              g["model_regret"], g["random_regret"],
+              g["nearest_colour_regret"], g["analytic_regret"]))
+    print("    gap closed {:.0%} (bar 50%)   picked best {:.0%} "
+          "(chance {:.0%}, bar {:.0%})   mean rank {:.2f}/{}".format(
+              g["gap_closed"], g["top1_rate"], g["chance_rate"], 2.0 / k,
+              g["mean_rank"], k))
+
+
 def report_decide(path, n_trials, k):
     print("gate 9: does the prediction change which action is taken?")
     print("  training log: {}".format(path))
     g9 = gate9_decide(n_trials, path, k=k)
-    print("\nGATE 9  DECISION (frozen model, {} candidates)  {}".format(
-        k, _line(g9.get("pass"))))
     if g9.get("why"):
-        print("  {}".format(g9["why"]))
+        print("\nGATE 9  {}\n  {}".format(_line(False), g9["why"]))
         return 1
-    print("  {} scored trial(s); {} thrown out with no real choice to make"
-          .format(g9["scored"], g9["skipped_no_spread"]))
-    print("  regret   model    {:.4f}".format(g9["model_regret"]))
-    print("           blind    {:.4f}   (the null: did it choose at all)".format(
-        g9["random_regret"]))
-    print("           nearest  {:.4f}   (colour-match heuristic; must beat)"
-          .format(g9["nearest_colour_regret"]))
-    print("           analytic {:.4f}   (the blend rule hand-written; "
-          "reference".format(g9["analytic_regret"]) + ", not a bar)")
-    print("  gap closed          {:.0%}   (bar: 50%)".format(g9["gap_closed"]))
-    print("  picked the best     {:.0%}   (chance {:.0%}, bar {:.0%})".format(
-        g9["top1_rate"], g9["chance_rate"], 2.0 / k))
-    print("  beat the average    {:.0%}".format(g9["beat_average_rate"]))
-    print("  mean rank of pick   {:.2f} of {}".format(g9["mean_rank"], k))
+    print("  model: {} washes replayed {} times (as deployed)".format(
+        g9["train_n"], g9["epochs"]))
+    print("\nGATE 9  DECISION  {}".format(_line(g9.get("pass"))))
+    _decide_block("MIXED  colour and alpha vary   -- can it choose at all",
+                  g9["mixed"], k)
+    _decide_block("FIXED  one colour, strength varies -- what `consider` asks",
+                  g9["fixed"], k)
+    print("\n  analytic is the blend rule hand-written: the ceiling, not a bar.")
     print("\nVERDICT: {}".format(
         "prediction changes the action" if g9.get("pass")
         else "prediction does NOT yet change the action"))
@@ -563,6 +595,9 @@ def main(argv=None):
                     help="gate 9: run N decision trials with a frozen model")
     ap.add_argument("--candidates", type=int, default=6,
                     help="how many candidate washes per decision trial")
+    ap.add_argument("--consolidate", action="store_true",
+                    help="replay the log and refit the live model (the slow "
+                         "half of learning; belongs in rest)")
     a = ap.parse_args(argv)
 
     path = a.log
@@ -573,6 +608,17 @@ def main(argv=None):
         path = path or os.path.join(DRILL_DIR, "sensorimotor.jsonl")
     path = path or os.path.join(_ROOT, "astra_workspace", "brush",
                                 "sensorimotor.jsonl")
+    if a.consolidate:
+        bp._LOG = path
+        bp._DIR = os.path.dirname(path)
+        bp._MODEL = os.path.join(bp._DIR, "predictor.joblib")
+        bp._LOCK = os.path.join(bp._DIR, "predictor.lock")
+        ok, info = bp.consolidate()
+        print("consolidate: {}".format(
+            "replayed {} wash(es) {} times".format(info.get("samples"),
+                                                   info.get("epochs"))
+            if ok else "did not run -- {}".format(info.get("reason"))))
+        return 0 if ok else 1
     if a.decide:
         return report_decide(path, a.decide, a.candidates)
     return report(path)

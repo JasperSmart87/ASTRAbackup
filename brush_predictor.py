@@ -233,6 +233,7 @@ def _blank():
         "n_samples": 0,
         "target_sum": [0.0] * N_TARGETS,
         "recent": [],
+        "consolidated_at": 0,
         "alpha_min": None,
         "alpha_max": None,
         "last_feedback": None,
@@ -356,6 +357,9 @@ def outside_experience(art, candidates, margin=0.10):
     """
     lo, hi = art.get("alpha_min"), art.get("alpha_max")
     if lo is None or hi is None:
+        # No record of what has been laid. Everything is unvouched-for, which
+        # is NOT the same claim as "stronger than anything I have laid" --
+        # callers must not word it that way.
         return list(range(len(candidates)))
     out = []
     for i, c in enumerate(candidates):
@@ -436,6 +440,112 @@ def update(before, action, observed, n_washes_before, scored=None):
     except Exception as e:
         info["reason"] = "{}: {}".format(type(e).__name__, e)
         return False, info
+
+
+# ------------------------------------------------------- consolidation
+# Enough replay to fit the weights, without the cost growing without bound as
+# the log does. ~6000 updates total, spread over however many samples exist.
+REPLAY_BUDGET = 6000
+MIN_EPOCHS, MAX_EPOCHS = 10, 60
+
+
+def wash_rows(path=None):
+    """Valid wash observations from the log, oldest first."""
+    rows = []
+    try:
+        with io.open(path or _LOG, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                r = json.loads(line)
+                if ((r.get("action") or {}).get("shape") == "wash"
+                        and (r.get("meta") or {}).get("valid_observation")
+                        and r.get("observed") and r.get("before")):
+                    rows.append(r)
+    except Exception:
+        return []
+    rows.sort(key=lambda r: (r.get("meta") or {}).get("timestamp") or 0.0)
+    return rows
+
+
+def consolidate(path=None, epochs=None):
+    """Replay the log and refit. The slow half of learning.
+
+    The online step corrects immediately and is what recent error reports on.
+    It cannot, on its own, resolve 22 weights from ~100 single-sample updates --
+    measured, the alpha interactions stay near zero and every strength of a
+    colour predicts nearly the same thing. Replaying fixes that.
+
+    Refits from scratch rather than continuing, so the result depends on the
+    evidence and not on the order it happened to arrive in. Returns
+    (ok, info).
+    """
+    import random
+    info = {"reason": None}
+    try:
+        import joblib
+        import numpy as np
+        from filelock import FileLock, Timeout
+    except Exception as e:
+        info["reason"] = "{}: {}".format(type(e).__name__, e)
+        return False, info
+
+    rows = wash_rows(path)
+    if len(rows) < COLD_START_N:
+        info["reason"] = "only {} wash(es) logged".format(len(rows))
+        return False, info
+
+    n = len(rows)
+    if epochs is None:
+        epochs = max(MIN_EPOCHS, min(MAX_EPOCHS, int(REPLAY_BUDGET / n)))
+
+    X = [features(r["before"], r["action"],
+                  (r.get("meta") or {}).get("n_washes_before") or 0) for r in rows]
+    Y = [target_vector(r["observed"]) for r in rows]
+    alphas = [float(r["action"].get("alpha", 0.0)) for r in rows]
+
+    model = _new_model()
+    order = list(range(n))
+    rng = random.Random(SEED)
+    for e in range(epochs):
+        if e:
+            rng.shuffle(order)
+        for i in order:
+            model.partial_fit(np.asarray([X[i]], dtype=np.float64),
+                              np.asarray([Y[i]], dtype=np.float64))
+
+    os.makedirs(_DIR, exist_ok=True)
+    try:
+        with FileLock(_LOCK, timeout=LOCK_TIMEOUT):
+            art = load_artifact()
+            art["model"] = model
+            art["n_samples"] = n
+            art["consolidated_at"] = n
+            art["target_sum"] = [float(s) for s in np.asarray(Y).sum(axis=0)]
+            art["alpha_min"] = min(alphas)
+            art["alpha_max"] = max(alphas)
+            art["epochs"] = epochs
+            tmp = _MODEL + ".tmp"
+            joblib.dump(art, tmp)
+            os.replace(tmp, _MODEL)
+    except Timeout:
+        info["reason"] = "lock busy after {}s".format(LOCK_TIMEOUT)
+        return False, info
+    except Exception as e:
+        info["reason"] = "{}: {}".format(type(e).__name__, e)
+        return False, info
+
+    info.update({"samples": n, "epochs": epochs})
+    return True, info
+
+
+def needs_consolidation(art, slack=0):
+    """Has enough new evidence arrived to be worth replaying?"""
+    n = int(art.get("n_samples", 0))
+    if n < COLD_START_N:
+        return False
+    return (n - int(art.get("consolidated_at", 0))) > slack
 
 
 # --------------------------------------------------------------- the log

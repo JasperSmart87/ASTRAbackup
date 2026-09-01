@@ -43,6 +43,11 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(brush, "_STATE", str(d / "canvas.json"))
     monkeypatch.setattr(brush, "_PNG", str(d / "canvas.png"))
     monkeypatch.setattr(brush, "_SAVED", str(d / "paintings"))
+    # No test may reach for the vision model. Every cmd_open was paying ~2.5s
+    # for a refused connection, which is both slow and a dependency on whether
+    # LM Studio happens to be up. The fast path under test never looks anyway.
+    monkeypatch.setattr(brush, "_look",
+                        lambda st, img=None: "(eyes are not used in tests)")
     return d
 
 
@@ -480,6 +485,179 @@ def test_choosing_never_lays_a_stroke(sandbox):
 
     assert len(brush._load()["strokes"]) == n_before
     assert len(_read_log(sandbox)) == log_before
+
+
+# --------------------------------------------------- consolidation / consider
+def _practise(n_canvases=8):
+    """Experience across several canvases, marks and washes interleaved.
+
+    Washing one canvas over and over teaches only wash-over-flat: after the
+    first couple there is nothing left to mute, so the model never sees a wash
+    land on real contrast. That skew already spoiled the drill data once, and a
+    test built the same way teaches the same wrong lesson.
+    """
+    cols = ["teal", "gold", "navy", "crimson", "olive", "seagreen"]
+    laid = 0
+    for c in range(n_canvases):
+        brush.cmd_open(["96", "96", "practise {}".format(c)])
+        for r in range(3):          # _wash_tally allows three per canvas
+            brush.cmd_stroke(["dot", str(18 + r * 26), str(22 + r * 24),
+                              str(9 + r * 5), cols[(c + r) % len(cols)]])
+            brush.cmd_stroke(["wash", cols[(c + r + 2) % len(cols)],
+                              str(_SPREAD[laid % len(_SPREAD)])])
+            laid += 1
+        brush.cmd_abandon([])
+
+
+def _marks_then_washes(n_canvases=8):
+    """Practise, then open a fresh canvas with contrast on it to advise about."""
+    _practise(n_canvases)
+    _open_canvas()
+    brush.cmd_stroke(["dot", "30", "30", "15", "navy"])
+    brush.cmd_stroke(["dot", "68", "62", "17", "crimson"])
+
+
+def _mean_of(pred):
+    return sum(pred["mean_rgb"]) / 3.0
+
+
+def test_online_alone_cannot_tell_one_strength_from_another(sandbox):
+    """The defect, pinned. This is why `consider` consolidates first.
+
+    One pass per sample cannot resolve 22 weights, so the alpha interactions
+    stay near zero and a faint wash and a heavy one predict almost the same
+    canvas. Measured on the decision task that difference is the whole task:
+    gap -8%, top-1 7% against 11% chance -- worse than guessing.
+    """
+    _open_canvas()
+    _marks_then_washes()
+    st = brush._load()
+    before = bp.measure(brush._render(st), [0, 0, 96, 96], "white")
+    art = bp.load_artifact()
+    assert int(art["consolidated_at"]) == 0, "online only, never replayed"
+
+    faint = bp.predict(art, before, bp.wash_action("teal", 20), 0)
+    heavy = bp.predict(art, before, bp.wash_action("teal", 230), 0)
+    online_spread = abs(_mean_of(faint) - _mean_of(heavy))
+
+    ok, info = bp.consolidate()
+    assert ok, info
+    art2 = bp.load_artifact()
+    faint2 = bp.predict(art2, before, bp.wash_action("teal", 20), 0)
+    heavy2 = bp.predict(art2, before, bp.wash_action("teal", 230), 0)
+    replayed_spread = abs(_mean_of(faint2) - _mean_of(heavy2))
+
+    assert replayed_spread > online_spread, (
+        "replay did not separate the strengths: {:.4f} -> {:.4f}".format(
+            online_spread, replayed_spread))
+
+
+def test_after_replay_a_heavier_wash_lands_nearer_its_own_colour(sandbox):
+    """The directional truth a chooser needs: more teal means more teal."""
+    _open_canvas()
+    _marks_then_washes()
+    assert bp.consolidate()[0]
+    st = brush._load()
+    before = bp.measure(brush._render(st), [0, 0, 96, 96], "white")
+    art = bp.load_artifact()
+
+    from PIL import ImageColor
+    teal = [c / 255.0 for c in ImageColor.getrgb("teal")[:3]]
+
+    def distance_to_teal(alpha):
+        p = bp.predict(art, before, bp.wash_action("teal", alpha), 0)
+        return sum(abs(a - b) for a, b in zip(p["mean_rgb"], teal)) / 3.0
+
+    assert distance_to_teal(230) < distance_to_teal(20)
+
+
+def test_consolidate_refuses_below_cold_start(sandbox):
+    _open_canvas()
+    brush.cmd_stroke(["wash", "teal", "40"])
+    ok, info = bp.consolidate()
+    assert ok is False
+    assert "wash" in info["reason"]
+
+
+def test_consolidate_records_the_range_it_has_actually_laid(sandbox):
+    _open_canvas()
+    _marks_then_washes()
+    assert bp.consolidate()[0]
+    art = bp.load_artifact()
+    assert art["alpha_min"] == pytest.approx(20 / 255.0, abs=1e-6)
+    assert art["alpha_max"] == pytest.approx(230 / 255.0, abs=1e-6)
+    assert bp.needs_consolidation(art) is False
+
+
+def test_consider_refuses_while_cold(sandbox):
+    _open_canvas()
+    out = brush.cmd_consider(["teal"])
+    assert "before I will say" in out
+    # The menu always lists `stroke wash`, so its presence proves nothing. What
+    # must be absent is a recommendation.
+    assert "Nearest is" not in out
+    assert "If I want this canvas" not in out
+
+
+def test_consider_hands_back_a_command_and_lays_nothing(sandbox):
+    """It advises. She paints. That division is the whole design."""
+    _open_canvas()
+    _marks_then_washes()
+    st_before = brush._load()
+    n_before = len(st_before["strokes"])
+    log_before = len(_read_log(sandbox))
+
+    out = brush.cmd_consider(["teal", "0.4"])
+    assert "EXECUTE_TOOL: brush.py | stroke wash teal" in out
+    assert "Nothing is on the canvas until I put it there." in out
+    assert len(brush._load()["strokes"]) == n_before, "consider laid a stroke"
+    assert len(_read_log(sandbox)) == log_before, "consider wrote a tuple"
+
+
+def test_consider_refuses_a_colour_it_does_not_have(sandbox):
+    _open_canvas()
+    _marks_then_washes()
+    assert "do not have a colour" in brush.cmd_consider(["moonsilver"])
+
+
+def test_consider_says_when_it_replayed(sandbox):
+    _open_canvas()
+    _marks_then_washes()
+    out = brush.cmd_consider(["teal", "0.4"])
+    assert "went back over" in out, "it must say the model was replayed"
+
+
+def test_consider_advice_matches_what_actually_happens(sandbox):
+    """End to end: take its recommendation and check the canvas agrees."""
+    _open_canvas()
+    _marks_then_washes()
+    st = brush._load()
+    roi = [0, 0, 96, 96]
+    before = bp.measure(brush._render(st), roi, "white")
+    brush.cmd_consider(["teal", "0.4"])          # forces consolidation
+    art = bp.load_artifact()
+
+    from PIL import ImageColor
+    tc = [c / 255.0 for c in ImageColor.getrgb("teal")[:3]]
+    amount = 0.4
+    target = {"mean_rgb": [b * (1 - amount) + c * amount
+                           for b, c in zip(before["mean_rgb"], tc)],
+              "std_rgb": [s * (1 - amount) for s in before["std_rgb"]]}
+    cands = [bp.wash_action("teal", a) for a in brush.CONSIDER_ALPHAS]
+    pick, _ = bp.choose(art, before, cands, target)
+
+    truth = []
+    for c in cands:
+        trial = dict(st, strokes=list(st["strokes"]) + [
+            {"shape": "wash", "args": [], "colour": "teal",
+             "alpha": c["alpha_255"]}])
+        truth.append(bp.target_distance(
+            bp.measure(brush._render(trial), roi, "white"), target))
+
+    order = sorted(range(len(truth)), key=lambda i: truth[i])
+    assert pick in order[:3], (
+        "advised {} but the three nearest are {}".format(
+            cands[pick]["alpha_255"], [cands[i]["alpha_255"] for i in order[:3]]))
 
 
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):

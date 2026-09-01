@@ -156,9 +156,13 @@ def run_contract_file(path: Path, *, timeout: int = 60) -> Dict[str, Any]:
             "mode": "pytest",
         }
     except subprocess.TimeoutExpired:
-        return {"ok": False, "rc": -1, "out": "timeout", "mode": "pytest"}
+        # no_result: the contract did not run. Distinct from ok=False, which
+        # means it ran and failed. must_fail_before treats those opposite ways.
+        return {"ok": False, "no_result": True, "rc": -1,
+                "out": "timeout after {}s".format(timeout), "mode": "pytest"}
     except Exception as e:
-        return {"ok": False, "rc": -2, "out": str(e), "mode": "error"}
+        return {"ok": False, "no_result": True, "rc": -2,
+                "out": str(e), "mode": "error"}
 
 
 def lint_file(path: Path, *, target_file: str = "", symbol: str = "") -> Tuple[bool, List[str]]:
@@ -190,6 +194,19 @@ def verify_pre(
         }
     result = run_contract_file(path)
     if must_fail_before:
+        # A contract that never ran has not failed as required. Reading a
+        # timeout as "correctly failed" lets a contract that proves nothing
+        # through the gate built to catch exactly that -- and the SI machinery
+        # then trusts it as evidence the fix was real.
+        if result.get("no_result"):
+            return {
+                "ok": False,
+                "stage": "must_fail_before",
+                "detail": ("contract did not run ({}), so it has not failed "
+                           "as required -- this is an absent result, not a "
+                           "passing gate").format(result.get("out", "no result")),
+                "run": result,
+            }
         # must NOT pass before patch
         if result.get("ok"):
             return {

@@ -3800,12 +3800,28 @@ def _read_yes_no(text):
     s = " ".join(str(text or "").split()).lower()
     pos = _re.search(
         r"\b(yes|yeah|yep|yup|sure|ok|okay|alright|absolutely|of course|"
-        r"i'?d like|i would like|i'?d love|i want to|i will|i'?ll paint|"
-        r"let'?s|go on then|why not)\b", s)
+        r"i'?d like|i would like|i'?d love|i would love|i want to|i will|"
+        r"i'?ll paint|let'?s|go on then|why not)\b", s)
     neg = _re.search(
-        r"\b(no|nope|nah|not right now|not now|not today|not really|"
+        r"\b(no|nope|nah|never|not right now|not now|not today|not really|"
         r"no thanks|no thank you|i'?d rather not|i would rather not|"
         r"rather not|i don'?t|i do not|maybe later|another time)\b", s)
+    # Uncertainty is a THIRD answer, and it has to be looked for on purpose:
+    # "sure" sits inside "not sure", so without this "I am not sure" matched
+    # the affirmative, met no competing marker, and returned a confident True.
+    # A canvas then opened on the one reply that is explicitly not a clear yes.
+    unc = _re.search(
+        r"\b(not sure|unsure|not certain|uncertain|i don'?t know|"
+        r"i do not know|hard to say|can'?t decide|cannot decide|"
+        r"not decided|no idea|not really sure)\b", s)
+    # <=, not <: the uncertainty patterns are supersets of the markers
+    # they contain, so they TIE with them -- "i don't know" starts where
+    # "i don't" starts, "not really sure" where "not really" starts, "no
+    # idea" where "no" starts. Strict < let the shorter, less specific
+    # reading win and all three came out as a flat refusal.
+    if unc and (pos is None or unc.start() <= pos.start()) \
+            and (neg is None or unc.start() <= neg.start()):
+        return None
     if pos and neg:
         return pos.start() < neg.start()
     if pos:

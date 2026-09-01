@@ -1,0 +1,139 @@
+"""The path from what she says to what gets painted.
+
+Three functions in app.py stand between her reply and the canvas, and none of
+them had a test:
+
+    _read_yes_no    decides whether a canvas opens at all
+    _says_finished  decides when the painting stops
+    _strokes_in     decides what actually gets painted
+
+_read_yes_no had a real fault: "sure" sits inside "not sure", so
+
+    _read_yes_no("I am not sure")  ->  True
+
+and /api/brush/ask opens a canvas on True. cmd_ask has an entire branch for
+"my answer was not a clear yes or no, so nothing was opened" -- and the one
+reply that is explicitly not a clear yes was the one most confidently read as
+one.
+
+These import app.py for real rather than re-implementing it, so they track the
+function that actually runs. Two existing tests already do the same.
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+app = pytest.importorskip("app")
+brush = pytest.importorskip("astra_tools.brush")
+
+
+# ------------------------------------------------------------ did she agree?
+YES_NO = [
+    # plain
+    ("yes", True), ("no", False), ("Yes please", True), ("no thank you", False),
+    ("sure", True), ("absolutely", True), ("nope", False),
+    ("I would love to", True), ("maybe later", False), ("not right now", False),
+    # a refusal with no marker at all before this
+    ("never", False),
+    # uncertainty is a THIRD answer, not a yes and not a no
+    ("I am not sure", None), ("not really sure", None), ("I don't know", None),
+    ("hard to say", None), ("no idea", None), ("I cannot decide", None),
+    # whichever marker comes first still wins
+    ("yes but not now", True), ("no, actually yes", False),
+    ("yes, I am not sure but yes", True),
+    # nothing to read
+    ("", None), ("purple", None), (None, None),
+]
+
+
+@pytest.mark.parametrize("reply,expected", YES_NO)
+def test_reading_her_answer(reply, expected):
+    assert app._read_yes_no(reply) is expected
+
+
+def test_not_sure_is_never_read_as_yes():
+    """The regression this was written for.
+
+    "sure" is inside "not sure". The affirmative matched it, nothing in the
+    negative pattern covered it, and it returned a clean True -- opening a
+    canvas on the one answer that most clearly was not consent.
+    """
+    for hedge in ("I am not sure", "not really sure", "I'm not sure about it",
+                  "I don't know", "no idea", "hard to say"):
+        assert app._read_yes_no(hedge) is None, hedge
+
+
+def test_a_hedge_beats_the_shorter_marker_inside_it():
+    """"i don't know" starts where "i don't" starts and "no idea" where "no"
+    starts, so they tie. The more specific reading is what she said."""
+    assert app._read_yes_no("I don't know") is None
+    assert app._read_yes_no("no idea") is None
+    assert app._read_yes_no("not really sure") is None
+    # but a plain refusal is still a refusal
+    assert app._read_yes_no("I don't want to") is False
+    assert app._read_yes_no("no") is False
+
+
+# ------------------------------------------------------- is she finished?
+@pytest.mark.parametrize("reply,expected", [
+    ("FINISHED", True), ("finished", True), ("FINISHED.", True),
+    ("I am finished", True), ("The picture is finished", True),
+    ("I think it is finished now", True), ("done", True), ("I am done", True),
+    # the ones that matter: stopping her early would end a painting she is
+    # still making
+    ("I have not finished", False), ("not finished yet", False),
+    ("unfinished", False), ("", False),
+])
+def test_reading_whether_she_is_finished(reply, expected):
+    assert bool(app._says_finished(reply)) is expected
+
+
+# --------------------------------------------------- what does she want painted
+def test_strokes_are_read_out_of_how_she_actually_writes(tmp_path):
+    """End to end: her reply -> _strokes_in -> _parse_stroke.
+
+    She writes markdown -- bold, backticks, numbered and bulleted lists -- and
+    quotes her hex values. Every one of these must reach the canvas.
+    """
+    import json
+    state = tmp_path / "canvas.json"
+    state.write_text(json.dumps({
+        "open": True, "width": 512, "height": 512, "title": "t",
+        "background": "white", "strokes": [], "opened_ts": 0.0}), encoding="utf-8")
+    old, brush._STATE = brush._STATE, str(state)
+    try:
+        cases = [
+            ("**EXECUTE_TOOL: brush.py | stroke dot 10 10 5 teal**", "teal"),
+            ("`EXECUTE_TOOL: brush.py | stroke dot 10 10 5 teal`", "teal"),
+            ('EXECUTE_TOOL: brush.py | stroke dot 10 10 5 "#FFD700"', "#FFD700"),
+            ("1. EXECUTE_TOOL: brush.py | stroke dot 10 10 5 teal", "teal"),
+            ("- EXECUTE_TOOL: brush.py | stroke dot 10 10 5 teal", "teal"),
+            ("EXECUTE_TOOL: brush.py | stroke curve 1 2 3 4 5 6 dark sea green",
+             "darkseagreen"),
+        ]
+        for reply, colour in cases:
+            cmds = app._strokes_in(reply)
+            assert cmds, "no stroke found in {!r}".format(reply)
+            assert brush._parse_stroke(list(cmds[0]))["colour"] == colour, reply
+    finally:
+        brush._STATE = old
+
+
+def test_only_strokes_are_taken_as_strokes():
+    """`look` and `save` are not marks. Reading them as strokes would paint
+    something she never asked for."""
+    assert app._strokes_in("EXECUTE_TOOL: brush.py | look") == []
+    assert app._strokes_in("EXECUTE_TOOL: brush.py | save") == []
+    assert app._strokes_in("I am thinking about what to paint") == []
+
+
+def test_several_strokes_in_one_reply_are_all_taken():
+    reply = ("EXECUTE_TOOL: brush.py | stroke dot 10 10 5 teal\n"
+             "EXECUTE_TOOL: brush.py | stroke line 1 2 3 4 navy")
+    got = app._strokes_in(reply)
+    assert [c[0] for c in got] == ["dot", "line"]

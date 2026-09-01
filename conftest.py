@@ -89,30 +89,38 @@ def _isolate_her_state(tmp_path_factory):
     reason a suite cannot run.
     """
     import importlib
+    import pathlib
 
     swapped = []
-    # Only modules whose path is a module constant can be redirected here.
-    # preoccupations (app.py), knowledge_tags.json (friction.py), body_log
-    # (astra_tools/body.py) and body_anticipation (dream.py) build theirs
-    # inline at the call site, so isolating them would mean editing her
-    # runtime modules -- a bigger step than fixing test config, and not one to
-    # take quietly. A full suite still writes those four.
+    # Every writer of her state resolves its path as a module constant, so all
+    # of this is test configuration -- no runtime module is changed. (An
+    # earlier version of this comment said four of them built paths inline and
+    # could not be isolated; those were the READ sites.)
     for mod_name, attr, fname in (
             ("tone", "PATH", "tone_memory.json"),
             ("skills", "PATH", "skills.json"),
             # her learned action values: the epsilon-greedy bandit in
             # dream._act_on_urge, and the only closed non-LLM learner she has
             ("motor_memory", "STATE_PATH", "motor_memory.json"),
-            ("knowledge_tags", "STATE_PATH", "knowledge_tags.json")):
+            ("knowledge_tags", "STATE_PATH", "knowledge_tags.json"),
+            ("knowledge_tags", "COUNTS_PATH", "knowledge_tag_counts.json"),
+            ("preoccupations", "STATE_PATH", "preoccupations.json"),
+            ("body_log", "LOG_PATH", "body_log.jsonl"),
+            ("interoception", "ANTICIPATION_PATH", "body_anticipation.jsonl"),
+            ("interoception", "STATE_PATH", "interoception.json")):
         try:
             mod = importlib.import_module(mod_name)
         except Exception:  # noqa: BLE001
             continue
         if not hasattr(mod, attr):
             continue
+        old = getattr(mod, attr)
         tmp = tmp_path_factory.mktemp("her_state") / fname
-        swapped.append((mod, attr, getattr(mod, attr)))
-        setattr(mod, attr, str(tmp))
+        # Match the type being replaced. Some of these are pathlib.Path
+        # (_ROOT / "x") and some are str (os.path.join); handing a str to code
+        # that calls .exists() or uses "/" would break it.
+        swapped.append((mod, attr, old))
+        setattr(mod, attr, tmp if isinstance(old, pathlib.Path) else str(tmp))
     try:
         yield
     finally:

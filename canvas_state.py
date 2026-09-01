@@ -72,10 +72,41 @@ LOOK_SURPRISE_EPS = 0.08
 # metronome, and `worth_looking` does not get to decide when she opens her
 # eyes. A test greps brush.py to keep it unwired.
 #
-# What would change this: more data (89 strokes is thin), or a real uncertainty
-# estimate rather than a proxy -- prediction intervals, or an ensemble whose
-# spread is fitted rather than assumed. Re-run the gate; it is built to be
-# re-run.
+# Both of those were then tried, on 3x the data, and both failed too.
+#
+# A real uncertainty estimate, not a proxy (309 washes):
+#
+#   learned_error  a model of her own unreliability, features -> |error|,
+#                  fitted prequentially            corr +0.054   0.76x
+#   ensemble_sd    5 models on bootstrap resamples,
+#                  spread of their predictions     corr +0.562   0.89x
+#
+# learned_error learns essentially nothing. ensemble_sd is the best signal
+# found anywhere here -- and still loses to front-loading.
+#
+# The decisive test, because correlation was never the question. Hold time
+# roughly constant and ask whether the signal beats chance INSIDE a band of
+# similar model maturity, where block membership already encodes everything
+# time knows:
+#
+#   block          1      2      3      4      5     mean
+#   vs random   1.16x  1.05x  1.08x  1.09x  1.35x   1.14x
+#
+# So there IS residual per-stroke information -- 14% better than chance within
+# a band. Then spend an actual budget on it:
+#
+#   20% of strokes looked at   front-loaded only            32%
+#                              blocks, signal within them   28%
+#                              perfect                      40%
+#
+# Worse than the metronome. Concentrating looks early is worth more than
+# choosing well within later bands, and the residual signal is too faint to pay
+# for the spreading. Attention is NOT demonstrated and worth_looking stays
+# unwired.
+#
+# The one honest opening: corr rose +0.431 -> +0.562 going from 101 to 309
+# washes. The signal is real and strengthening, so at a much larger scale this
+# may flip. Re-run the gate; it is built to be re-run.
 
 
 # ------------------------------------------------------------------ marks

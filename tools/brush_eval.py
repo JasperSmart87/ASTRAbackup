@@ -1,0 +1,392 @@
+"""Grade the wash forward model against the bar the plan set for it.
+
+Three gates, and they are meant to be able to fail:
+
+  5  ONLINE (prequential)  Before each wash, predict; score that prediction
+                           against two baselines built only from what was known
+                           at that moment; THEN learn from it. Measures learning
+                           during use. Not a held-out result and not reported as
+                           one.
+  6  TRANSFER (frozen)     Split strictly BY CANVAS: train on the earlier ~80%,
+                           freeze, then score the held-out canvases with NO
+                           further learning. Also checks the two directional
+                           claims -- mean_rgb moves toward the wash colour, and
+                           std_rgb falls as alpha rises.
+  7  ABLATION              The same held-out canvases with no trained model. If
+                           the numbers barely move, the model is decorative.
+
+Everything is recomputed by replaying sensorimotor.jsonl in timestamp order, so
+the verdict depends on the evidence file and not on whatever the live model
+happens to hold right now.
+
+    python tools/brush_eval.py                grade astra_workspace/brush/
+    python tools/brush_eval.py --drill 40     lay real washes in a sandbox first
+    python tools/brush_eval.py --log PATH     grade some other log
+
+--drill exists because the gates need washes spread across several canvases,
+colours, alphas and levels of existing contrast, and a log that lacks that
+spread can pass while having learned one narrow routine. Drill strokes are real
+-- real renders, real pixels, the production cmd_stroke path -- they are simply
+not a painting. They go to a sandbox and never touch her canvas.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import io
+import os
+import sys
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_HERE)
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+import brush_predictor as bp  # noqa: E402
+
+DRILL_DIR = os.path.join(_ROOT, "astra_workspace", "brush", "drill")
+
+
+# ------------------------------------------------------------------ loading
+def load_log(path):
+    rows = []
+    try:
+        with io.open(path, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if line:
+                    rows.append(json.loads(line))
+    except FileNotFoundError:
+        return []
+    return rows
+
+
+def washes(rows):
+    """Valid wash observations, oldest first. Nothing else can grade this model."""
+    out = [r for r in rows
+           if (r.get("action") or {}).get("shape") == "wash"
+           and (r.get("meta") or {}).get("valid_observation")
+           and r.get("observed")]
+    out.sort(key=lambda r: (r.get("meta") or {}).get("timestamp") or 0.0)
+    return out
+
+
+def _feat(r):
+    return bp.features(r["before"], r["action"],
+                       (r.get("meta") or {}).get("n_washes_before") or 0)
+
+
+def _targ(r):
+    return bp.target_vector(r["observed"])
+
+
+# ------------------------------------------------------------------ variation
+def variation(rows):
+    """Is there enough spread here for a result to mean anything?"""
+    import numpy as np
+    if not rows:
+        return {"canvases": 0, "n": 0, "enough": False,
+                "why": ["no valid wash observations"]}
+    canvases = {(r.get("meta") or {}).get("canvas_id") for r in rows}
+    alphas = np.asarray([r["action"]["alpha"] for r in rows])
+    cols = np.asarray([r["action"]["colour_rgb"] for r in rows])
+    contrast = np.asarray([sum(r["before"]["std_rgb"]) / 3.0 for r in rows])
+    why = []
+    if len(canvases) < 3:
+        why.append("only {} canvas(es) -- need >= 3".format(len(canvases)))
+    if len(rows) < 30:
+        why.append("only {} washes -- need >= 30".format(len(rows)))
+    if float(alphas.max() - alphas.min()) < 0.25:
+        why.append("alpha spans only {:.2f}".format(float(alphas.ptp())))
+    if float(cols.std(axis=0).mean()) < 0.10:
+        why.append("wash colours barely vary")
+    if float(contrast.max() - contrast.min()) < 0.05:
+        why.append("before-contrast barely varies")
+    # A healthy min..max hid the real problem: the mass sat near zero because
+    # nearly every wash was laid over another wash. What matters is how many
+    # washes actually land on a canvas with marks still showing.
+    busy = float((contrast > 0.08).mean())
+    if busy < 0.25:
+        why.append("only {:.0%} of washes land on a canvas with marks still "
+                   "showing -- need >= 25%, or the model only ever learns "
+                   "wash-over-wash".format(busy))
+    return {"canvases": len(canvases), "n": len(rows),
+            "alpha_range": [float(alphas.min()), float(alphas.max())],
+            "contrast_range": [float(contrast.min()), float(contrast.max())],
+            "over_marks": busy,
+            "enough": not why, "why": why}
+
+
+# ------------------------------------------------------------------ gate 5
+def gate5_online(rows):
+    """Predict, score against causal baselines, THEN learn. In that order."""
+    import numpy as np
+    from sklearn.linear_model import SGDRegressor
+    from sklearn.multioutput import MultiOutputRegressor
+
+    model = MultiOutputRegressor(SGDRegressor(
+        learning_rate="constant", eta0=bp.ETA0, penalty=None,
+        random_state=bp.SEED, shuffle=False))
+    seen, tsum = 0, np.zeros(bp.N_TARGETS)
+    m_err, p_err, r_err = [], [], []
+
+    for r in rows:
+        x = np.asarray([_feat(r)], dtype=np.float64)
+        y = np.asarray(_targ(r), dtype=np.float64)
+        if seen >= bp.COLD_START_N:
+            pred = np.clip(model.predict(x)[0], 0.0, 1.0)
+            m_err.append(float(np.abs(pred - y).mean()))
+            p_err.append(float(np.abs(np.asarray(bp.target_vector(r["before"]))
+                                      - y).mean()))
+            r_err.append(float(np.abs((tsum / seen) - y).mean()))
+        model.partial_fit(x, y.reshape(1, -1))
+        seen += 1
+        tsum += y
+
+    if not m_err:
+        return {"scored": 0, "pass": False,
+                "why": "never got past cold start ({} of {})".format(
+                    seen, bp.COLD_START_N)}
+    out = {"scored": len(m_err),
+           "model_mae": float(np.mean(m_err)),
+           "persistence_mae": float(np.mean(p_err)),
+           "running_mean_mae": float(np.mean(r_err))}
+    out["pass"] = (out["model_mae"] < out["persistence_mae"]
+                   and out["model_mae"] < out["running_mean_mae"])
+    return out
+
+
+# ------------------------------------------------------------------ gates 6/7
+def _train_on(rows):
+    import numpy as np
+    from sklearn.linear_model import SGDRegressor
+    from sklearn.multioutput import MultiOutputRegressor
+    model = MultiOutputRegressor(SGDRegressor(
+        learning_rate="constant", eta0=bp.ETA0, penalty=None,
+        random_state=bp.SEED, shuffle=False))
+    tsum = np.zeros(bp.N_TARGETS)
+    for r in rows:
+        y = np.asarray(_targ(r), dtype=np.float64)
+        model.partial_fit(np.asarray([_feat(r)], dtype=np.float64), y.reshape(1, -1))
+        tsum += y
+    return model, (tsum / max(1, len(rows)))
+
+
+def gate6_transfer(rows):
+    """Freeze, then score a canvas the model has never seen. No partial_fit."""
+    import numpy as np
+    order, seen = [], set()
+    for r in rows:
+        cid = (r.get("meta") or {}).get("canvas_id")
+        if cid not in seen:
+            seen.add(cid)
+            order.append(cid)
+    if len(order) < 2:
+        return {"pass": False, "why": "need >= 2 canvases to hold one out"}
+
+    # The last ~20% of canvases, never fewer than two. A single held-out
+    # canvas gave a 3-wash test set, and a correlation over three points says
+    # nothing either way.
+    n_held = max(2, int(round(len(order) * 0.2)))
+    held = set(order[-n_held:])
+    train = [r for r in rows if (r.get("meta") or {}).get("canvas_id") not in held]
+    test = [r for r in rows if (r.get("meta") or {}).get("canvas_id") in held]
+    if len(train) < bp.COLD_START_N or len(test) < 5:
+        return {"pass": False,
+                "why": "too little to train on ({}) or too small a held-out "
+                       "set ({} washes, need >= 5)".format(len(train), len(test))}
+
+    model, mean_t = _train_on(train)
+
+    m_err, p_err, r_err, toward, flatten = [], [], [], [], []
+    mean_err, std_err = [], []
+    for r in test:
+        y = np.asarray(_targ(r), dtype=np.float64)
+        pred = np.clip(model.predict(
+            np.asarray([_feat(r)], dtype=np.float64))[0], 0.0, 1.0)
+        m_err.append(float(np.abs(pred - y).mean()))
+        # Kept apart because one good half can hide a bad half: mean_rgb was
+        # near perfect while std_rgb was badly under-predicted, and a single
+        # averaged MAE said nothing about it.
+        mean_err.append(float(np.abs(pred[0:3] - y[0:3]).mean()))
+        std_err.append(float(np.abs(pred[3:6] - y[3:6]).mean()))
+        p_err.append(float(np.abs(np.asarray(bp.target_vector(r["before"]))
+                                  - y).mean()))
+        r_err.append(float(np.abs(mean_t - y).mean()))
+
+        # Claim 1: the patch moves TOWARD the wash colour.
+        b = np.asarray(r["before"]["mean_rgb"])
+        c = np.asarray(r["action"]["colour_rgb"])
+        toward.append(bool(np.abs(pred[0:3] - c).mean() <= np.abs(b - c).mean() + 1e-9))
+        # Claim 2: predicted spread falls as alpha rises.
+        flatten.append((float(r["action"]["alpha"]), float(pred[3:6].mean())))
+
+    corr = 0.0
+    if len(flatten) >= 3:
+        a = np.asarray([f[0] for f in flatten])
+        s = np.asarray([f[1] for f in flatten])
+        if a.std() > 1e-9 and s.std() > 1e-9:
+            corr = float(np.corrcoef(a, s)[0, 1])
+
+    out = {"held_out_canvases": sorted(held), "train_n": len(train),
+           "test_n": len(test),
+           "model_mae": float(np.mean(m_err)),
+           "mean_rgb_mae": float(np.mean(mean_err)),
+           "std_rgb_mae": float(np.mean(std_err)),
+           "persistence_mae": float(np.mean(p_err)),
+           "running_mean_mae": float(np.mean(r_err)),
+           "moves_toward_wash_colour": float(np.mean(toward)),
+           "alpha_vs_predicted_std_corr": corr}
+    out["pass"] = (out["model_mae"] < out["persistence_mae"]
+                   and out["model_mae"] < out["running_mean_mae"]
+                   and out["moves_toward_wash_colour"] >= 0.9
+                   and corr < -0.3)
+    return out
+
+
+def gate7_ablation(rows, transfer):
+    """No trained model, same held-out canvas. The gap is what the model is worth."""
+    import numpy as np
+    held = set(transfer.get("held_out_canvases") or [])
+    test = [r for r in rows if (r.get("meta") or {}).get("canvas_id") in held]
+    if not test or "model_mae" not in transfer:
+        return {"pass": False, "why": "no transfer result to compare against"}
+    cold = bp.load_artifact()
+    assert cold is not None
+    # Cold start refuses to predict at all, so the honest ablation number is the
+    # best you can do with no model: the persistence baseline.
+    base = float(np.mean([
+        np.abs(np.asarray(bp.target_vector(r["before"]))
+               - np.asarray(_targ(r))).mean() for r in test]))
+    gap = base - transfer["model_mae"]
+    return {"no_model_mae": base, "with_model_mae": transfer["model_mae"],
+            "improvement": gap, "pass": gap > 0.01}
+
+
+# ------------------------------------------------------------------ drill
+def drill(n_canvases):
+    """Real strokes through the real path, in a sandbox, spread on purpose."""
+    import random
+    from astra_tools import brush
+
+    os.makedirs(DRILL_DIR, exist_ok=True)
+    bp._DIR = DRILL_DIR
+    bp._MODEL = os.path.join(DRILL_DIR, "predictor.joblib")
+    bp._LOCK = os.path.join(DRILL_DIR, "predictor.lock")
+    bp._LOG = os.path.join(DRILL_DIR, "sensorimotor.jsonl")
+    brush._DIR = DRILL_DIR
+    brush._STATE = os.path.join(DRILL_DIR, "canvas.json")
+    brush._PNG = os.path.join(DRILL_DIR, "canvas.png")
+    brush._SAVED = os.path.join(DRILL_DIR, "paintings")
+
+    rng = random.Random(11)
+    cols = ["teal", "gold", "navy", "crimson", "olive", "plum", "sienna",
+            "skyblue", "khaki", "seagreen", "orchid", "tomato"]
+    laid = 0
+    for c in range(n_canvases):
+        size = rng.choice([96, 128, 160])
+        brush.cmd_open([str(size), str(size), "drill {}".format(c)])
+        # Marks and washes INTERLEAVED. Laying every mark first and then
+        # washing repeatedly meant almost every wash after the first landed on
+        # an already-flat canvas, and the model learned "a wash leaves the
+        # canvas uniform" -- true of that routine, false of painting.
+        for _round in range(rng.randint(2, 4)):
+            for _ in range(rng.randint(1, 6)):
+                x, y = rng.randint(5, size - 5), rng.randint(5, size - 5)
+                brush.cmd_stroke(["dot", str(x), str(y),
+                                  str(rng.randint(4, 22)), rng.choice(cols)])
+            # _wash_tally refuses a 4th glaze over fresh marks, so a canvas
+            # holds at most three of these. That guard stays; the drill simply
+            # opens more canvases instead of arguing with it.
+            brush.cmd_stroke(["wash", rng.choice(cols),
+                              str(rng.randint(15, 220))])
+            laid += 1
+        brush.cmd_abandon([])
+    return laid
+
+
+# ------------------------------------------------------------------ report
+def _line(ok):
+    return "PASS" if ok else "FAIL"
+
+
+def report(path):
+    rows = load_log(path)
+    ws = washes(rows)
+    print("log: {}".format(path))
+    print("  {} record(s), {} valid wash observation(s)".format(len(rows), len(ws)))
+
+    var = variation(ws)
+    print("\nDATA VARIATION  {}".format(_line(var["enough"])))
+    print("  canvases={} washes={}".format(var["canvases"], var["n"]))
+    if var.get("alpha_range"):
+        print("  alpha {:.2f}..{:.2f}   before-contrast {:.3f}..{:.3f}".format(
+            var["alpha_range"][0], var["alpha_range"][1],
+            var["contrast_range"][0], var["contrast_range"][1]))
+        print("  washes laid over visible marks: {:.0%}".format(
+            var.get("over_marks", 0.0)))
+    for w in var["why"]:
+        print("  thin: {}".format(w))
+    if not var["enough"]:
+        print("\n  Gates 5-7 are NOT reportable on this log. A model can pass")
+        print("  them on a narrow repeated routine and generalise to nothing.")
+
+    g5 = gate5_online(ws)
+    print("\nGATE 5  ONLINE (prequential)  {}".format(_line(g5.get("pass"))))
+    if g5.get("why"):
+        print("  {}".format(g5["why"]))
+    else:
+        print("  scored {} wash(es) after cold start".format(g5["scored"]))
+        print("  model {:.4f}   persistence {:.4f}   running-mean {:.4f}".format(
+            g5["model_mae"], g5["persistence_mae"], g5["running_mean_mae"]))
+
+    g6 = gate6_transfer(ws)
+    print("\nGATE 6  TRANSFER (frozen)  {}".format(_line(g6.get("pass"))))
+    if g6.get("why"):
+        print("  {}".format(g6["why"]))
+    else:
+        print("  held out {} canvas(es) -- {} washes; trained on {}".format(
+            len(g6["held_out_canvases"]), g6["test_n"], g6["train_n"]))
+        print("  model {:.4f}   persistence {:.4f}   running-mean {:.4f}".format(
+            g6["model_mae"], g6["persistence_mae"], g6["running_mean_mae"]))
+        print("  mean_rgb {:.4f}   std_rgb {:.4f}".format(
+            g6["mean_rgb_mae"], g6["std_rgb_mae"]))
+        print("  moves toward the wash colour: {:.0%}".format(
+            g6["moves_toward_wash_colour"]))
+        print("  alpha vs predicted std correlation: {:+.3f}  (want negative)"
+              .format(g6["alpha_vs_predicted_std_corr"]))
+
+    g7 = gate7_ablation(ws, g6)
+    print("\nGATE 7  ABLATION  {}".format(_line(g7.get("pass"))))
+    if g7.get("why"):
+        print("  {}".format(g7["why"]))
+    else:
+        print("  no model {:.4f}   with model {:.4f}   improvement {:+.4f}".format(
+            g7["no_model_mae"], g7["with_model_mae"], g7["improvement"]))
+
+    ok = var["enough"] and g5.get("pass") and g6.get("pass") and g7.get("pass")
+    print("\nVERDICT: {}".format(
+        "the wash forward model learns and transfers" if ok
+        else "NOT demonstrated"))
+    return 0 if ok else 1
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--drill", type=int, default=0,
+                    help="lay real washes across N sandbox canvases first")
+    ap.add_argument("--log", default=None, help="which sensorimotor.jsonl to grade")
+    a = ap.parse_args(argv)
+
+    path = a.log
+    if a.drill:
+        n = drill(a.drill)
+        print("drill: {} wash(es) across {} canvas(es) -> {}\n".format(
+            n, a.drill, DRILL_DIR))
+        path = path or os.path.join(DRILL_DIR, "sensorimotor.jsonl")
+    return report(path or os.path.join(_ROOT, "astra_workspace", "brush",
+                                       "sensorimotor.jsonl"))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

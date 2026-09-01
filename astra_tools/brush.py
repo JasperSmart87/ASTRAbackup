@@ -24,9 +24,13 @@ SHAPES (colour is any CSS colour name or #rrggbb hex; alpha 0-255 optional):
   poly   x1,y1 x2,y2 x3,y3 ... colour          filled polygon
   wash   colour [alpha]                        a thin glaze over everything
 
-Every command answers with what happened, what the canvas looks like now, and
-the exact commands I can use next. The canvas also appears in my present moment
-while it is open, so I do not have to remember it is there.
+Every command answers with what happened and the exact commands I can use
+next. `look` is where I actually SEE the canvas: a stroke does not stop to
+look, so a run of strokes goes down at render speed instead of waiting on my
+eyes between every one of them. A stroke answers with numbers -- including
+what I predicted a wash would do and what it actually did. The canvas also
+appears in my present moment while it is open, so I do not have to remember it
+is there.
 """
 from __future__ import annotations
 
@@ -39,6 +43,10 @@ import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
+if _ROOT not in sys.path:
+    # Run as `python astra_tools/brush.py`, so sys.path[0] is astra_tools/ and
+    # brush_predictor (repo root, beside brush_state) would not import.
+    sys.path.insert(0, _ROOT)
 _DIR = os.path.join(_ROOT, "astra_workspace", "brush")
 _STATE = os.path.join(_DIR, "canvas.json")
 _PNG = os.path.join(_DIR, "canvas.png")
@@ -155,10 +163,17 @@ def _colour(name, alpha=255):
 
 
 # ----------------------------------------------------------------- seeing
-def _look(st):
-    """Render, then actually LOOK at it with my own eyes. Returns a description."""
+def _look(st, img=None):
+    """Render, then actually LOOK at it with my own eyes. Returns a description.
+
+    `img` is a canvas that has already been rendered. Each brush command is its
+    own process, so nothing caches BETWEEN strokes -- but within one stroke the
+    after-image was just rendered to measure it, and rendering the same thing a
+    third time to look at it is pure waste.
+    """
     try:
-        img = _render(st, _PNG)
+        if img is None:
+            img = _render(st, _PNG)
     except Exception as e:
         return "(I could not render the canvas: {}: {})".format(type(e).__name__, e)
     try:
@@ -220,18 +235,119 @@ def _menu(st):
         "these or a hex value.\n"
         "The canvas is {}x{}. I have put down {} stroke(s); {} left.\n"
         "{} glaze(s) laid so far, with {} mark(s) sitting on top of the last "
-        "one -- another wash would put those under it.".format(
+        "one -- another wash would put those under it.\n{}".format(
             st["width"], st["height"], n, left,
-            _wash_tally(st)[0], _wash_tally(st)[1]))
+            _wash_tally(st)[0], _wash_tally(st)[1], _sm_feedback()))
 
 
-def _report(st, what_happened, look=True):
-    seen = _look(st) if look else ""
+def _report(st, what_happened, look=True, img=None):
+    seen = _look(st, img) if look else ""
     parts = [what_happened]
     if seen:
         parts.append("\nWHAT I SEE ON THE CANVAS NOW:\n  " + seen)
     parts.append("\n" + _menu(st))
     return "\n".join(parts)
+
+
+# ------------------------------------------------- what a stroke will do
+# Measured off the pixels, never off my own description of them. _look() says
+# what the canvas looks like in words; none of that reaches this path.
+def _sm_feedback():
+    """The predictor's recent error for the menu, or silence if unreadable."""
+    try:
+        import brush_predictor as bp
+        return bp.feedback_line()
+    except Exception:
+        return ""
+
+
+def _sm_capture(st, s):
+    """Render, measure, and predict -- all BEFORE anything is mutated.
+
+    Never raises. A stroke I meant to make matters more than my measurement of
+    it, so a failure here is recorded as an invalid observation and the stroke
+    goes down regardless.
+    """
+    cap = {"ok": False, "reason": None, "bp": None}
+    try:
+        import brush_predictor as bp
+    except Exception as e:
+        cap["reason"] = "{}: {}".format(type(e).__name__, e)
+        return cap
+    cap["bp"] = bp
+    try:
+        img = _render(st)
+        cap["roi"] = bp.stroke_roi(st, s)
+        cap["before"] = bp.measure(img, cap["roi"], st.get("background", "white"))
+        cap["action"] = bp.action_of(st, s)
+        cap["n_washes_before"] = _wash_tally(st)[0]
+        art = bp.load_artifact()
+        cap["sample_count_before"] = int(art.get("n_samples", 0))
+        cap["model_version"] = art.get("model_version")
+        # v1 predicts WASH only. Other shapes are recorded with predicted null:
+        # future data, not evidence about the wash model.
+        cap["predicted"] = (
+            bp.predict(art, cap["before"], cap["action"], cap["n_washes_before"])
+            if s.get("shape") == "wash" else None)
+        cap["before_sha"] = bp.pixels_sha256(img)
+        cap["ok"] = True
+    except Exception as e:
+        cap["reason"] = "{}: {}".format(type(e).__name__, e)
+    return cap
+
+
+def _sm_error(pred, obs):
+    d = {"mean_rgb": [abs(a - b) for a, b in zip(pred["mean_rgb"], obs["mean_rgb"])],
+         "std_rgb": [abs(a - b) for a, b in zip(pred["std_rgb"], obs["std_rgb"])]}
+    d["coverage"] = abs(pred["coverage"] - obs["coverage"])
+    flat = d["mean_rgb"] + d["std_rgb"] + [d["coverage"]]
+    d["mean"] = sum(flat) / float(len(flat))
+    return d
+
+
+def _sm_settle(st, s, cap, after_img):
+    """Measure the result, learn from it, then write down what happened.
+
+    The locked update runs before the tuple is appended: `model_updated` is a
+    record of what actually happened, so it cannot be written until it has.
+    """
+    bp = cap.get("bp")
+    if bp is None:
+        return
+    observed = error = scored = None
+    updated = False
+    reason = cap.get("reason")
+    try:
+        if cap.get("ok") and after_img is not None:
+            observed = bp.measure(after_img, cap["roi"],
+                                  st.get("background", "white"))
+            if cap.get("predicted"):
+                error = _sm_error(cap["predicted"], observed)
+                scored = {"model_mae": error["mean"],
+                          "predicted_mean_rgb": cap["predicted"]["mean_rgb"],
+                          "observed_mean_rgb": observed["mean_rgb"]}
+            if s.get("shape") == "wash":
+                updated, info = bp.update(cap["before"], cap["action"], observed,
+                                          cap["n_washes_before"], scored)
+                if not updated and info.get("reason"):
+                    reason = info["reason"]
+        elif after_img is None and not reason:
+            reason = "the after-image did not render"
+    except Exception as e:
+        reason = "{}: {}".format(type(e).__name__, e)
+    valid = bool(cap.get("ok") and observed is not None)
+    try:
+        after_sha = bp.pixels_sha256(after_img) if after_img is not None else None
+        bp.log_tuple(bp.make_record(
+            st, len(st.get("strokes", [])), cap.get("before"),
+            cap.get("action"), cap.get("predicted"), observed, error,
+            cap.get("model_version"), cap.get("sample_count_before"),
+            cap.get("n_washes_before"), cap.get("roi") or [0, 0, 0, 0],
+            cap.get("before_sha"), after_sha, updated,
+            valid=valid, invalid_reason=None if valid else reason))
+    except Exception:
+        # The log is evidence, not control flow. It never breaks a stroke.
+        pass
 
 
 # ----------------------------------------------------------------- commands
@@ -436,10 +552,27 @@ def cmd_stroke(args):
         s = _parse_stroke(args)
     except Exception as e:
         return "That stroke did not parse: {}\n\n{}".format(e, _menu(st))
+    # 1-3: render the canvas as it stands, measure the patch this stroke will
+    # touch, and say what I think the stroke will do to it -- before it does.
+    cap = _sm_capture(st, s)
+    # 4: the stroke goes down.
     st["strokes"].append(s)
     _save_state(st)
+    # 5: render the result once. This same image is measured, and then handed
+    # to _report so looking at it does not render it again.
+    try:
+        after_img = _render(st, _PNG)
+    except Exception:
+        after_img = None
+    # 6-8: measure, learn under the lock, write the tuple.
+    _sm_settle(st, s, cap, after_img)
+    # 9: numbers only. NO look -- a stroke never waits on the vision model.
+    # _paint_until_finished calls `look` once per round, which is where I am
+    # actually deciding anything; looking again after every individual stroke
+    # cost seconds each and told me nothing I would act on until the round
+    # ended anyway.
     return _report(st, "Stroke {} laid down: {} {}.".format(
-        len(st["strokes"]), s["shape"], s.get("colour", "")))
+        len(st["strokes"]), s["shape"], s.get("colour", "")), look=False)
 
 
 def cmd_look(_args):
@@ -481,10 +614,12 @@ def cmd_save(_args):
     safe = safe[:60].rstrip("_-") or "untitled"
     out = os.path.join(_SAVED, "{}_{}.png".format(time.strftime("%Y%m%d_%H%M%S"), safe))
     try:
-        _render(st, out)
+        _finished = _render(st, out)
     except Exception as e:
         return "Could not save: {}: {}\n\n{}".format(type(e).__name__, e, _menu(st))
-    seen = _look(st)
+    # The picture has just been rendered to be saved; looking at it is looking
+    # at THAT image, not a reason to build it a second time.
+    seen = _look(st, _finished)
     st["open"] = False
     st["saved_to"] = out
     st["closed_ts"] = time.time()

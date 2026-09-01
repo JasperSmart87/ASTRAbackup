@@ -146,15 +146,15 @@
       "name": "map_old_to_new",
       "note": "map_old_to_new",
       "cue": {},
-      "n_try": 71,
-      "n_ok": 71,
+      "n_try": 72,
+      "n_ok": 72,
       "last_error": "",
-      "latency_ema": 0.012040845368630575,
+      "latency_ema": 0.012330454856185932,
       "stage": "autonomous",
-      "salience": 1.65,
+      "salience": 2.05,
       "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788280651.9744167,
+      "updated": 1788282461.8984065,
       "contents": [
         "crystal0",
         "Neuro-Sama YouTube"
@@ -199,7 +199,7 @@
         "Self-Aware AI Neuro-Sama - YouTube",
         "Cozy - YouTube"
       ],
-      "n_seen": 3409,
+      "n_seen": 3413,
       "salience": 3.0,
       "residency": "ACTIVE"
     },

@@ -675,6 +675,22 @@ def cmd_consider(args):
         return _report(st, "I cannot reach my predictor ({}: {}).".format(
             type(e).__name__, e), look=False)
 
+    # Do not advise an action the guard is about to refuse. The shared state
+    # already works out what is genuinely available; reading it here is the
+    # first time that state decides something other than whether to look.
+    try:
+        import canvas_state as _cs_av
+        _available = (_cs_av.actions_of(st) or {}).get("available") or []
+    except Exception:
+        _available = ["wash"]
+    if "wash" not in _available:
+        _w, _fresh = _wash_tally(st)
+        return _report(st, "I have already glazed this canvas {} times and {} "
+                       "mark(s) are sitting on top of the last one, so another "
+                       "wash would be refused. There is nothing for me to "
+                       "recommend here -- I paint marks, or `undo` back to the "
+                       "glaze I want.".format(_w, _fresh), look=False)
+
     art = bp.load_artifact()
     n = int(art.get("n_samples", 0))
     if n < bp.COLD_START_N:
@@ -738,22 +754,6 @@ def cmd_consider(args):
             "std_rgb": [s * (1 - amount) for s in before["std_rgb"]],
         }
         aim = "about {:.0%} of the way toward {}".format(amount, colour)
-
-    # Do not advise an action the guard is about to refuse. The shared state
-    # already works out what is genuinely available; reading it here is the
-    # first time that state decides something other than whether to look.
-    try:
-        import canvas_state as _cs_av
-        _available = (_cs_av.actions_of(st) or {}).get("available") or []
-    except Exception:
-        _available = ["wash"]
-    if "wash" not in _available:
-        _w, _fresh = _wash_tally(st)
-        return _report(st, "I have already glazed this canvas {} times and {} "
-                       "mark(s) are sitting on top of the last one, so another "
-                       "wash would be refused. There is nothing for me to "
-                       "recommend here -- I paint marks, or `undo` back to the "
-                       "glaze I want.".format(_w, _fresh), look=False)
 
     cands = [bp.wash_action(colour, a) for a in CONSIDER_ALPHAS]
     pick, ranked = bp.choose(art, before, cands, target)

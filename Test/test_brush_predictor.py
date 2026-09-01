@@ -915,6 +915,25 @@ def test_consider_will_not_advise_a_wash_that_would_be_refused(sandbox):
     assert "Nearest is" not in out, "it recommended an impossible action"
 
 
+def test_an_impossible_action_is_named_before_a_cold_model_is(sandbox):
+    """Two truths, and the world's one does not wait on mine.
+
+    Cold, on a canvas where a wash would be refused, it used to answer "I have
+    laid 3 of the 12 I need". True, and the less useful truth: the action is
+    impossible whatever my model knows.
+    """
+    _open_canvas()
+    for i in range(3):
+        brush.cmd_stroke(["dot", str(20 + i * 20), "40", "8", "gold"])
+        brush.cmd_stroke(["wash", "teal", str(40 + i * 20)])
+    brush.cmd_stroke(["dot", "90", "90", "10", "navy"])
+    assert bp.load_artifact()["n_samples"] < bp.COLD_START_N, "still cold"
+
+    out = brush.cmd_consider(["crimson", "0.4"])
+    assert "would be refused" in out
+    assert "before I will say" not in out
+
+
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):
     """The sandbox fixture is load-bearing, so it is asserted, not assumed."""
     real = os.path.join(os.path.dirname(os.path.dirname(

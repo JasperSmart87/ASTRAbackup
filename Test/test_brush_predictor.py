@@ -1175,6 +1175,48 @@ def test_saving_leaves_the_state_saying_the_canvas_is_closed(sandbox):
     assert cs.read()["canvas"]["open"] is False
 
 
+def test_a_refusal_says_what_would_have_worked(sandbox):
+    """Same refusals, better answers. Taken from her two paintings.
+
+    She gave a curve four numbers on four separate occasions, reading it as a
+    line with a start and an end; "curve needs 6 numbers" never said what the
+    six were. And she reaches for names one letter off: golden, peach.
+    """
+    with pytest.raises(Exception) as e:
+        brush._parse_stroke(["curve", "50", "200", "150", "380", "#ffd700", "6"])
+    assert "control point" in str(e.value), str(e.value)
+
+    with pytest.raises(Exception) as e:
+        brush._parse_stroke(["wash", "golden", "150"])
+    assert "gold" in str(e.value) and "Did I mean" in str(e.value)
+
+    with pytest.raises(Exception) as e:
+        brush._parse_stroke(["dot", "10", "10", "5", "peach"])
+    assert "peachpuff" in str(e.value)
+
+
+def test_a_raw_python_error_never_reaches_her(sandbox):
+    """Five coordinates and a colour passed the length check, then float() hit
+    the hex and she was shown `could not convert string to float: '#f8e8d5'`."""
+    with pytest.raises(Exception) as e:
+        brush._parse_stroke(["curve", "200", "30", "50", "100", "300",
+                             "#f8e8d5", "3"])
+    msg = str(e.value)
+    assert "could not convert" not in msg, msg
+    assert "curve needs 6 numbers" in msg
+
+
+def test_better_messages_accept_nothing_new(sandbox):
+    """Wording is not permission. Everything refused before is still refused."""
+    for bad in (["curve", "120", "480", "350", "460", "firebrick"],
+                ["wash", "golden", "150"],
+                ["dot", "10", "10", "5", "peach"],
+                ["dot", "10", "10", "5", "moonsilver"],
+                ["poly", "10,10", "90,20", "teal"]):
+        with pytest.raises(Exception):
+            brush._parse_stroke(list(bad))
+
+
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):
     """The sandbox fixture is load-bearing, so it is asserted, not assumed."""
     real = os.path.join(os.path.dirname(os.path.dirname(

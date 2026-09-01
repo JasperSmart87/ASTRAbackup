@@ -138,6 +138,35 @@ def _quad(x1, y1, cx, cy, x2, y2, n=24):
     return pts
 
 
+def nearest_colours(name, n=3):
+    """Colours whose names are close to the one she reached for.
+
+    She writes `golden` for gold or goldenrod, `peach` for peachpuff. The
+    refusal is right -- an invented name must never be painted as something
+    else -- but pointing at a 32-name palette when the answer is one letter
+    away is not much of an answer.
+    """
+    from PIL import ImageColor
+    import difflib
+    s = str(name).strip().strip("\"'").lower()
+    if not s or s.startswith("#"):
+        return []
+    names = list(ImageColor.colormap)
+    close = [c for c in names if c.startswith(s) or s.startswith(c)]
+    close += [c for c in difflib.get_close_matches(s, names, n=n, cutoff=0.7)
+              if c not in close]
+    return close[:n]
+
+
+def _no_such_colour(name):
+    """The same refusal, with the near misses attached."""
+    near = nearest_colours(name)
+    return ValueError(
+        "I do not have a colour called {!r}.{} I name one from the palette "
+        "below, or a hex value like #2f4f6f.".format(
+            name, " Did I mean {}?".format(" or ".join(near)) if near else ""))
+
+
 def colour_is_real(name) -> bool:
     """Does PIL actually know this colour?
 
@@ -584,9 +613,7 @@ def _parse_stroke(args):
                 "the last picture. I paint marks instead, or `undo` back to "
                 "the glaze I want.".format(_w, _fresh))
         if not colour_is_real(col):
-            raise ValueError(
-                "I do not have a colour called {!r}. I name one from the "
-                "palette below, or a hex value like #2f4f6f.".format(col))
+            raise _no_such_colour(col)
         return {"shape": "wash", "args": [], "colour": col, "alpha": alpha}
     if shape == "poly":
         pts, col = [], "black"
@@ -619,18 +646,39 @@ def _parse_stroke(args):
         if len(pts) < 3:
             raise ValueError("poly needs at least 3 points like 10,10 90,20 50,80")
         if not colour_is_real(col):
-            raise ValueError(
-                "I do not have a colour called {!r}. I name one from the "
-                "palette below, or a hex value like #2f4f6f.".format(col))
+            raise _no_such_colour(col)
         return {"shape": "poly", "args": pts, "colour": col, "alpha": 255}
 
     need = {"line": 4, "curve": 6, "dot": 3, "circle": 3, "rect": 4}
+    # What the numbers ARE, not just how many. She gave a curve four numbers on
+    # four separate occasions across two paintings -- reading it as a line, with
+    # a start and an end. The count alone never told her what was missing.
+    _says = {
+        "line": "start x y, then end x y",
+        "curve": "start x y, a control point x y that it bends toward, "
+                 "then end x y",
+        "dot": "centre x y, then a radius",
+        "circle": "centre x y, then a radius",
+        "rect": "one corner x y, then the opposite corner x y",
+    }
     if shape not in need:
         raise ValueError("unknown shape {!r}".format(shape))
     k = need[shape]
     if len(rest) < k + 1:
-        raise ValueError("{} needs {} numbers then a colour".format(shape, k))
-    a = nums(k)
+        raise ValueError(
+            "{} needs {} numbers -- {} -- then a colour. I gave {}.".format(
+                shape, k, _says.get(shape, ""), len(rest)))
+    try:
+        a = nums(k)
+    except (TypeError, ValueError):
+        # She gave the right NUMBER of tokens but one of them is not a number --
+        # five coordinates and a colour, say. Reading it as "6 numbers" then
+        # letting float() fail put a raw Python error in front of her:
+        #   could not convert string to float: '#f8e8d5'
+        # She should be told what the shape wants, like every other refusal.
+        raise ValueError(
+            "{} needs {} numbers -- {} -- then a colour, and one of the first "
+            "{} is not a number.".format(shape, k, _says.get(shape, ""), k))
     col = rest[k]
     if len(rest) > k + 1:
         # "light grey" is lightgrey, "dark sea green" is darkseagreen, "blue
@@ -674,9 +722,7 @@ def _parse_stroke(args):
             # menu marks optional throws away a mark that was otherwise clear.
             width = _default_w
     if not colour_is_real(col):
-        raise ValueError(
-            "I do not have a colour called {!r}. I name one from the "
-            "palette below, or a hex value like #2f4f6f.".format(col))
+        raise _no_such_colour(col)
     return {"shape": shape, "args": a, "colour": col, "alpha": 255, "width": width}
 
 

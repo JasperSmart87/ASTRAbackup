@@ -96,9 +96,86 @@ def verification_strength(target_file: str) -> Dict[str, Any]:
     }
 
 
+# --- edit_ledger acceptance-rate window ------------------------------------
+# The ledger fallback scores the last _CAL_WINDOW *real* graded rows. It looks
+# no further back than _CAL_MAX_SCAN raw lines, so the metric stays recent, and
+# a burst of unreal rows cannot flush the window: it only makes the scan reach
+# a little further for genuine evidence. (2026-09-01: 66 of the last 80 rows
+# were multi_shadow self-test rows against a fixture that is deleted at
+# teardown, which pinned this metric at 0.0125 on debris.)
+_CAL_WINDOW = 80
+_CAL_MAX_SCAN = 800
+_CAL_MIN_ROWS = 5
+
+# Substrings that mark a throwaway test fixture rather than a real edit target.
+# Test/test_multi_shadow.py writes tools/_ms_selftest_target.py (and a
+# pid-suffixed variant) and removes it at teardown.
+_FIXTURE_MARKERS = (
+    "_ms_selftest",
+    "_selftest_target",
+    "/pytest-of-",
+    "/pytest_",
+)
+
+
+def _ledger_path() -> Path:
+    """Live ledger path, honouring the same override edit_ledger.py uses."""
+    env = os.environ.get("ASTRA_EDIT_LEDGER_PATH", "").strip()
+    if env:
+        return Path(env)
+    return _TOOLS / "edit_ledger.jsonl"
+
+
+def is_real_edit_row(row: Any) -> bool:
+    """True if a ledger row is usable evidence about a real edit.
+
+    A row only counts when it graded a real, still-present source file. We do
+    NOT filter on source/author: multi_shadow and self_checkpoint both produce
+    genuine accept/reject evidence, and dropping a producer wholesale would
+    discard real rejections. The disqualifiers are all about the target:
+
+      * no accepted verdict          -> nothing to count
+      * empty target_file            -> no file, so no verifiable claim
+      * fixture-marked target        -> throwaway test scaffolding
+      * target absent from disk      -> the claim can no longer be checked
+    """
+    if not isinstance(row, dict):
+        return False
+    if row.get("accepted") not in (True, False):
+        return False
+    rel = str(row.get("target_file") or "").replace("\\", "/").strip()
+    if not rel:
+        return False
+    low = rel.lower()
+    if any(m in low for m in _FIXTURE_MARKERS):
+        return False
+    p = Path(rel)
+    if not p.is_absolute():
+        p = PROJECT / rel
+    try:
+        return p.is_file()
+    except OSError:
+        return False
+
+
 def calibration() -> Dict[str, Any]:
-    """Recent scalar / critic skill proxy in [0,1]. Default neutral 0.5."""
-    # Prefer scalar_forecast state if present
+    """Recent edit ACCEPTANCE RATE in [0,1]. Default neutral 0.5.
+
+    Caveat, deliberately left in place rather than silently redesigned: an
+    acceptance rate is not a calibration score. A critic that correctly
+    rejects bad edits scores LOW here, and a rubber stamp scores 1.0. The
+    scalar_forecast branch below is the real calibration measure (a Brier
+    score), but it is currently unreachable -- see the comment there.
+    """
+    # Prefer scalar_forecast state if present.
+    #
+    # NOTE (2026-09-01): this branch never fires. scalar_forecast.py writes
+    # tools/scalar_forecast_state.json with {"verbs": ..., "global": ...} and
+    # exposes the mean only through skill_summary(), whose key is
+    # "mean_brier_success" -- there is no top-level "mean_brier" or "brier".
+    # Pointing this at the real key would swap the metric that drives 15% of
+    # autonomy and would raise the score sharply, so it is a scoring decision
+    # for a human, not a silent bug fix. Left as-is on purpose.
     try:
         state = _TOOLS / "scalar_forecast_state.json"
         if state.is_file():
@@ -111,29 +188,54 @@ def calibration() -> Dict[str, Any]:
                 return {"calibration": round(cal, 4), "source": "scalar_forecast"}
     except Exception as _e:
         print(f"[autonomy_price.py] suppressed: {_e}", flush=True)
-    ledger = _TOOLS / "edit_ledger.jsonl"
+    ledger = _ledger_path()
     if ledger.is_file():
-        acc = rej = 0
+        kept = []
+        skipped = 0
         try:
-            for line in ledger.read_text(encoding="utf-8", errors="replace").splitlines()[-80:]:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    row = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if row.get("accepted") is True:
-                    acc += 1
-                elif row.get("accepted") is False:
-                    rej += 1
-            total = acc + rej
-            if total >= 5:
-                rate = acc / total
-                return {"calibration": round(rate, 4), "source": "edit_ledger"}
+            lines = ledger.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError as _e:
             print(f"[autonomy_price.py] suppressed: {_e}", flush=True)
-    return {"calibration": 0.5, "source": "default_neutral"}
+            lines = []
+        for line in lines[-_CAL_MAX_SCAN:]:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if is_real_edit_row(row):
+                kept.append(row)
+            else:
+                skipped += 1
+        kept = kept[-_CAL_WINDOW:]
+        acc = sum(1 for r in kept if r.get("accepted") is True)
+        rej = sum(1 for r in kept if r.get("accepted") is False)
+        total = acc + rej
+        if total >= _CAL_MIN_ROWS:
+            return {
+                "calibration": round(acc / total, 4),
+                "source": "edit_ledger",
+                "n": total,
+                "accepted": acc,
+                "rejected": rej,
+                "skipped_unreal": skipped,
+            }
+        # Too little real evidence to say anything. Neutral 0.5 is a shrug,
+        # not a reward -- note it sits ABOVE her observed rate, so this branch
+        # must stay hard to reach or ledger noise would pay.
+        return {
+            "calibration": 0.5,
+            "source": "default_neutral",
+            "n": total,
+            "skipped_unreal": skipped,
+            "reason": (
+                f"fewer than {_CAL_MIN_ROWS} real graded rows "
+                f"in last {_CAL_MAX_SCAN} ledger lines"
+            ),
+        }
+    return {"calibration": 0.5, "source": "default_neutral", "reason": "no ledger"}
 
 
 def price(

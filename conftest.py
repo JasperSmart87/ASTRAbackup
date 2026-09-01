@@ -66,6 +66,49 @@ def _isolate_edit_ledger(tmp_path_factory):
     yield
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_her_state(tmp_path_factory):
+    """No test may write her lived state files.
+
+    tone_memory.json is her running model of how voices sound -- pitch, words
+    per second, loudness -- globally and per person, Jasper and Chrissy
+    included. Test/test_tone.py moved it every run:
+
+        n 17 -> 18,  hz 189.1 -> 190.4
+
+    Synthetic sine waves pulling the average of what a voice sounds like. A
+    full suite run also moves skills.json.
+
+    Test/test_skills.py already swapped its module PATH in setUp and restored
+    it in tearDown; two other tests never picked that up. Session-wide means a
+    test inherits the protection instead of remembering it, and nothing
+    legitimately needs her real state -- a test reading it would be asserting
+    on whatever she last happened to do.
+
+    Modules that are not importable here are skipped: this must never be the
+    reason a suite cannot run.
+    """
+    import importlib
+
+    swapped = []
+    for mod_name, attr, fname in (("tone", "PATH", "tone_memory.json"),
+                                  ("skills", "PATH", "skills.json")):
+        try:
+            mod = importlib.import_module(mod_name)
+        except Exception:  # noqa: BLE001
+            continue
+        if not hasattr(mod, attr):
+            continue
+        tmp = tmp_path_factory.mktemp("her_state") / fname
+        swapped.append((mod, attr, getattr(mod, attr)))
+        setattr(mod, attr, str(tmp))
+    try:
+        yield
+    finally:
+        for mod, attr, old in swapped:
+            setattr(mod, attr, old)
+
+
 # ==================================================================================
 # LLM Fixtures (deterministic, no server)
 # ==================================================================================

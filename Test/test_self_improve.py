@@ -35,7 +35,13 @@ SNAP = os.path.join(_ROOT, "tools", ".self_mod_snapshot.json")
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _run(args: list[str], timeout: int = 60) -> subprocess.CompletedProcess:
+# --pre runs the whole fast eval (~40s measured), then a py_compile sweep and a
+# git commit, for ~56s total on a quiet machine. At the old 60s ceiling it
+# failed whenever anything else was running -- and this is the call her SI loop
+# makes before every self-modification, so a flaky result here reads as "no
+# snapshot could be made" and rolls back work that was never at fault.
+# 180s is ~3x the measured runtime: still catches a real hang.
+def _run(args: list[str], timeout: int = 180) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable] + args,
         capture_output=True, text=True, timeout=timeout,

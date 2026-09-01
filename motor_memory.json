@@ -112,8 +112,8 @@
         "settled": 15
       },
       "listen": {
-        "tried": 420,
-        "settled": 171
+        "tried": 421,
+        "settled": 172
       },
       "left alone": {
         "tried": 232,
@@ -121,7 +121,7 @@
       }
     },
     "unmet_streak": 0,
-    "last": 1788289596.619
+    "last": 1788289869.742
   },
   "sound": {
     "moves": {

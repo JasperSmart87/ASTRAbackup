@@ -837,6 +837,84 @@ def test_the_attention_judgement_is_recorded_but_never_acts(sandbox):
         "when she opens her eyes")
 
 
+# ------------------------------------------------- intention and effect
+def test_a_refused_stroke_is_recorded_as_something_that_did_not_happen(sandbox):
+    """The log must hold what she tried, not only what the world allowed.
+
+    Without this the evidence file answers "what happened?" and can never
+    answer "did my action produce the change I expected?", because every
+    action that produced nothing has been filtered out of it.
+    """
+    _open_canvas()
+    out = brush.cmd_stroke(["dot", "40", "40", "9", "moonsilver"])
+    assert "do not have a colour" in out
+
+    log = _read_log(sandbox)
+    assert len(log) == 1, "a refusal left no trace"
+    rec = log[0]
+    assert rec["happened"] is False
+    assert rec["intent"]["shape"] == "dot"
+    assert "moonsilver" in rec["intent"]["raw"]
+    assert "moonsilver" in rec["refused"]
+    assert len(brush._load()["strokes"]) == 0, "nothing was painted"
+
+
+def test_a_refusal_trains_nothing_and_is_skipped_by_every_reader(sandbox):
+    """A stroke that was never laid has no outcome to learn from."""
+    _open_canvas()
+    _practise()
+    before = bp.load_artifact()["n_samples"]
+    brush.cmd_stroke(["wash", "notacolour", "40"])
+    assert bp.load_artifact()["n_samples"] == before, "it trained on a non-event"
+
+    import tools.brush_eval as be
+    rows = be.washes(be.load_log(os.path.join(str(sandbox),
+                                              "sensorimotor.jsonl")))
+    assert all(r.get("happened") is not False for r in rows), (
+        "a refusal reached the wash evaluator")
+
+
+def test_refused_washes_are_recorded_too(sandbox):
+    """The guard refusing a fourth glaze is the clearest case of intending
+    something the world does not allow."""
+    _open_canvas()
+    for i in range(3):
+        brush.cmd_stroke(["dot", str(20 + i * 20), "40", "8", "gold"])
+        brush.cmd_stroke(["wash", "teal", str(40 + i * 20)])
+    brush.cmd_stroke(["dot", "80", "80", "8", "navy"])
+    n_before = len(_read_log(sandbox))
+
+    out = brush.cmd_stroke(["wash", "crimson", "60"])
+    assert "already glazed" in out
+    log = _read_log(sandbox)
+    assert len(log) == n_before + 1
+    assert log[-1]["happened"] is False
+    assert log[-1]["intent"]["shape"] == "wash"
+
+
+def test_consider_will_not_advise_a_wash_that_would_be_refused(sandbox):
+    """Advising an action that cannot happen is the same fault as intending it.
+
+    This is also the first decision other than looking that the shared state
+    actually makes -- actions_of() knows the guard has closed the door, and
+    consider now reads it instead of recommending through it.
+    """
+    _open_canvas()
+    _practise()
+    _open_canvas()
+    for i in range(3):
+        brush.cmd_stroke(["dot", str(20 + i * 20), "40", "8", "gold"])
+        brush.cmd_stroke(["wash", "teal", str(40 + i * 20)])
+    brush.cmd_stroke(["dot", "80", "80", "8", "navy"])   # fresh work on top
+
+    st = brush._load()
+    assert "wash" not in cs.actions_of(st)["available"]
+
+    out = brush.cmd_consider(["crimson", "0.4"])
+    assert "would be refused" in out
+    assert "Nearest is" not in out, "it recommended an impossible action"
+
+
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):
     """The sandbox fixture is load-bearing, so it is asserted, not assumed."""
     real = os.path.join(os.path.dirname(os.path.dirname(

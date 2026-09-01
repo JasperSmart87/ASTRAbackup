@@ -560,12 +560,39 @@ def log_tuple(record):
         return False
 
 
+def log_refusal(st, raw_args, reason):
+    """An action I meant to take that did not happen.
+
+    Kept in the same log as the strokes, because the question "did my action
+    produce the change I expected?" cannot be answered from a file that only
+    contains the actions which worked. Marked happened=false and carrying no
+    before/observed, so every reader that filters on a real observation skips
+    it -- nothing trains on a stroke that was never laid.
+    """
+    return log_tuple({
+        "schema_version": SCHEMA_VERSION,
+        "happened": False,
+        "intent": {"raw": [str(a) for a in (raw_args or [])],
+                   "shape": (str(raw_args[0]).lower().strip("*_`")
+                             if raw_args else None)},
+        "refused": str(reason),
+        "meta": {
+            "canvas_id": canvas_id(st),
+            "stroke_index": len((st or {}).get("strokes") or []),
+            "timestamp": time.time(),
+            "valid_observation": False,
+            "model_updated": False,
+        },
+    })
+
+
 def make_record(st, index, before, action, predicted, observed,
                 error, model_version, sample_count_before, n_washes_before,
                 roi, before_sha, after_sha, model_updated,
                 valid=True, invalid_reason=None):
     rec = {
         "schema_version": SCHEMA_VERSION,
+        "happened": True,
         "before": before,
         "action": action,
         "predicted": predicted,

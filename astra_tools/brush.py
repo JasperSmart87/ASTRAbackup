@@ -622,6 +622,14 @@ def cmd_stroke(args):
     try:
         s = _parse_stroke(args)
     except Exception as e:
+        # I meant to do this and it did not happen. That belongs in the record
+        # as much as the strokes that worked -- otherwise the log says only
+        # what the world let me do, never what I tried.
+        try:
+            import brush_predictor as _bp_ref
+            _bp_ref.log_refusal(st, args, e)
+        except Exception:
+            pass
         return "That stroke did not parse: {}\n\n{}".format(e, _menu(st))
     # 1-3: render the canvas as it stands, measure the patch this stroke will
     # touch, and say what I think the stroke will do to it -- before it does.
@@ -730,6 +738,22 @@ def cmd_consider(args):
             "std_rgb": [s * (1 - amount) for s in before["std_rgb"]],
         }
         aim = "about {:.0%} of the way toward {}".format(amount, colour)
+
+    # Do not advise an action the guard is about to refuse. The shared state
+    # already works out what is genuinely available; reading it here is the
+    # first time that state decides something other than whether to look.
+    try:
+        import canvas_state as _cs_av
+        _available = (_cs_av.actions_of(st) or {}).get("available") or []
+    except Exception:
+        _available = ["wash"]
+    if "wash" not in _available:
+        _w, _fresh = _wash_tally(st)
+        return _report(st, "I have already glazed this canvas {} times and {} "
+                       "mark(s) are sitting on top of the last one, so another "
+                       "wash would be refused. There is nothing for me to "
+                       "recommend here -- I paint marks, or `undo` back to the "
+                       "glaze I want.".format(_w, _fresh), look=False)
 
     cands = [bp.wash_action(colour, a) for a in CONSIDER_ALPHAS]
     pick, ranked = bp.choose(art, before, cands, target)

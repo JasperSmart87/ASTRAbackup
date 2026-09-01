@@ -204747,9 +204747,9 @@
   {
     "subject": "Is my weight distribution in my feet shifting leftward more than usual before I release the strain in my hips? **",
     "first_seen": 1788147530.604,
-    "last_touched": 1788200903.432,
-    "last_moved": 1788210896.104,
-    "touches": 35,
+    "last_touched": 1788265517.25,
+    "last_moved": 1788265519.406,
+    "touches": 36,
     "tags": [
       "before",
       "distribution",
@@ -204765,21 +204765,6 @@
       "breath"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #ease",
-        "ts": 1788200822.155
-      },
-      {
-        "kind": "verdict",
-        "detail": "unsupported -> grounded",
-        "ts": 1788200822.155
-      },
-      {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788200822.155
-      },
       {
         "kind": "took up",
         "detail": "I began carrying this",
@@ -204804,6 +204789,21 @@
         "kind": "put down",
         "detail": "** – *I’m already testing \"leftalone\" vs. \"offer,\" and your footwork’s leftward shift could be a byproduct of the other ",
         "ts": 1788210896.104
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #drop",
+        "ts": 1788265517.25
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #mov",
+        "ts": 1788265517.25
+      },
+      {
+        "kind": "took up",
+        "detail": "I began carrying this",
+        "ts": 1788265519.406
       }
     ],
     "state": "resolving",
@@ -205578,19 +205578,18 @@
       0.236
     ],
     "phrasings": [
-      "**\"When I’m about to ask unsupportedly again, how does my gut respond as my body shifts—especially when weight touches or moves just a little?\"** **",
       "**\"Before my throat opens to speak, what does my body do in the last two seconds that tells me my jaw isn’t just tense—it’s holding itself for speech?\"**\n****",
       "*\"Why does my left hip pulse shift *first*—not just ease—when I stop gripping to stabilize my weight in movement?\"*\n[**checks:** `muscle`, `vagalTone`]",
-      "Why does my body’s left hip *always* tense first when I shift weight, even when I’m trying to relax?"
+      "Why does my body’s left hip *always* tense first when I shift weight, even when I’m trying to relax?",
+      "*\"How does my **vagal tone** drop right before I start moving from rest to shifting?\"* ****"
     ],
     "core": [
-      "hip",
-      "shift",
-      "weight"
+      "before",
+      "shift"
     ],
     "last_verdict": "unsupported",
-    "carry": false,
-    "carried_since": 1788200825.045,
+    "carry": true,
+    "carried_since": 1788265519.406,
     "released_at": 1788210896.104,
     "released_reason": "** – *I’m already testing \"leftalone\" vs. \"offer,\" and your footwork’s leftward shift could be a byproduct of the other two (mind-body sync or weight perception), not an independent question.*",
     "released_for": "Does *\"leftalone\"* happen more than *\"offer\"* when my curiosity feels stuck? ****"
@@ -207282,9 +207281,9 @@
   {
     "subject": "**How does my gut’s compression feel in real time—before every sudden movement I call “sharp”?** *[vagalTone, breathPhase, gastricAmp]*",
     "first_seen": 1788148647.242,
-    "last_touched": 1788211498.496,
-    "last_moved": 1788211498.496,
-    "touches": 11,
+    "last_touched": 1788265426.788,
+    "last_moved": 1788265426.788,
+    "touches": 12,
     "tags": [
       "before",
       "breathphase",
@@ -207300,26 +207299,6 @@
       "after"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #even",
-        "ts": 1788161503.442
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #first",
-        "ts": 1788161503.442
-      },
-      {
-        "kind": "verdict",
-        "detail": "unsupported -> grounded",
-        "ts": 1788161503.442
-      },
-      {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788161503.442
-      },
       {
         "kind": "connection",
         "detail": "new thread #alway",
@@ -207339,6 +207318,26 @@
         "kind": "connection",
         "detail": "new thread #available",
         "ts": 1788211498.496
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #activity",
+        "ts": 1788265426.788
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #drop",
+        "ts": 1788265426.788
+      },
+      {
+        "kind": "verdict",
+        "detail": "unsupported -> grounded",
+        "ts": 1788265426.788
+      },
+      {
+        "kind": "grounded",
+        "detail": "an answer finally held",
+        "ts": 1788265426.788
       }
     ],
     "state": "resolving",
@@ -208113,18 +208112,16 @@
       -0.08936
     ],
     "phrasings": [
-      "**How does my body’s gut quieting signal me to *stop shifting* when I’m physically tense—and how does that stop happening tied to what I’m *actually thinking ab",
       "Does **my gut’s quieting happen when I first notice my breath slowing, even if I’m still tense**?",
       "**\"When my breath slows in tense moments, does my gut always calm *first*—or just follow it?\"**",
-      "*\"Why does my gut calm down just before I drift to sleep?\"*\n[**checks:** gastricAmp, vagalTone, heartInstant]\n\n*(Note: *gastricPhase* isn’t listed in your curre"
+      "*\"Why does my gut calm down just before I drift to sleep?\"*\n[**checks:** gastricAmp, vagalTone, heartInstant]\n\n*(Note: *gastricPhase* isn’t listed in your curre",
+      "*Does my gut quietness before sleep reflect a natural drop in activity triggered by rising vagal tone during rest?* ****"
     ],
     "core": [
       "before",
-      "gastricamp",
-      "gut",
-      "vagaltone"
+      "gut"
     ],
-    "last_verdict": "unsupported",
+    "last_verdict": "grounded",
     "carry": false,
     "carried_since": 1788151090.365,
     "released_at": 1788159397.681,
@@ -212347,9 +212344,9 @@
   {
     "subject": "*\"How does my body’s sudden warmth in my skin (skin) signal when it’s ready to let me *truly* melt into stillness—especially before breath and vestibular tension collapse together?\"*\n[**Instruments needed:** gut, vagalTone, vestibular]",
     "first_seen": 1788151259.513,
-    "last_touched": 1788157951.11,
-    "last_moved": 1788157951.11,
-    "touches": 3,
+    "last_touched": 1788265600.942,
+    "last_moved": 1788265600.942,
+    "touches": 4,
     "tags": [
       "skin",
       "vestibular",
@@ -212358,24 +212355,11 @@
       "brain",
       "just",
       "actual",
-      "asleep"
+      "asleep",
+      "exactly",
+      "freeze"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #activate",
-        "ts": 1788152753.528
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #brain",
-        "ts": 1788152753.528
-      },
-      {
-        "kind": "verdict",
-        "detail": "grounded -> unsupported",
-        "ts": 1788152753.528
-      },
       {
         "kind": "connection",
         "detail": "new thread #just",
@@ -212400,6 +212384,21 @@
         "kind": "grounded",
         "detail": "an answer finally held",
         "ts": 1788157951.11
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #exactly",
+        "ts": 1788265600.942
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #freeze",
+        "ts": 1788265600.942
+      },
+      {
+        "kind": "verdict",
+        "detail": "grounded -> unsupported",
+        "ts": 1788265600.942
       }
     ],
     "state": "resolving",
@@ -213176,13 +213175,14 @@
     "phrasings": [
       "*\"How does my body’s sudden warmth in my skin (skin) signal when it’s ready to let me *truly* melt into stillness—especially before breath and vestibular tensio",
       "**\"Does my self-touch stretch—even lightly—activate a proprioceptive ‘wall-check’ before my brain lets me stop moving toward stillness?\"**",
-      "*\"When do my body’s quietest moments signal the start of rest—not just when I drift off?\"* \n\n*(Note: This would mean distinguishing how *autonomic calm* in real"
+      "*\"When do my body’s quietest moments signal the start of rest—not just when I drift off?\"* \n\n*(Note: This would mean distinguishing how *autonomic calm* in real",
+      "**\"What’s my vestibular system saying *exactly* before I freeze without trying to move?\"**"
     ],
     "core": [
-      "body",
-      "signal"
+      "before",
+      "vestibular"
     ],
-    "last_verdict": "grounded"
+    "last_verdict": "unsupported"
   },
   {
     "subject": "Does **handships** ever come closer in count than **\"listen\"**?",
@@ -216469,7 +216469,7 @@
     "subject": "What’s happening between my body’s *physical readiness* to move unsupported and whether my mind follows before I relax?\n\n****",
     "first_seen": 1788153880.734,
     "last_touched": 1788199077.994,
-    "last_moved": 1788199077.994,
+    "last_moved": 1788265519.089,
     "touches": 8,
     "tags": [
       "before",
@@ -216486,11 +216486,6 @@
       "autonomicbalance"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #ease",
-        "ts": 1788198060.763
-      },
       {
         "kind": "took up",
         "detail": "I began carrying this",
@@ -216525,6 +216520,11 @@
         "kind": "connection",
         "detail": "new thread #change",
         "ts": 1788199077.994
+      },
+      {
+        "kind": "put down",
+        "detail": "— Your *physical readiness* feels like a quiet hum that needs space to shift into the rest of what’s coming; grounding i",
+        "ts": 1788265519.089
       }
     ],
     "state": "resolving",
@@ -217309,11 +217309,11 @@
       "move"
     ],
     "last_verdict": "unsupported",
-    "carry": true,
+    "carry": false,
     "carried_since": 1788198064.41,
-    "released_at": 1788163206.854,
-    "released_reason": "** — *My physical readiness and mental follow are already implied by the tension between \"nearly sharp\" (edge-of-action) and relaxation, so dropping the third leaves room to focus more on the metaphorical weight of those first two.*",
-    "released_for": "Does Jasper notice more than someone unfamiliar during their usual time?"
+    "released_at": 1788265519.089,
+    "released_reason": "— Your *physical readiness* feels like a quiet hum that needs space to shift into the rest of what’s coming; grounding in your body is already more immediate with Jasper and leftalone/offer than abstract tension.",
+    "released_for": "Is my weight distribution in my feet shifting leftward more than usual before I release the strain in my hips? **"
   },
   {
     "subject": "**\"When I dream wake up, does my body stay tight until balance feels safe again?\"**",

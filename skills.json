@@ -20,7 +20,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.13552299873682488,
+      "a": 0.2007376241784248,
       "updated": 1787488833.5533848,
       "_open": 1787488833.5533848
     },
@@ -44,7 +44,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.13552299873682488,
+      "a": 0.2007376241784248,
       "updated": 1787488833.5700004,
       "_open": 1787488833.5700004
     },
@@ -83,18 +83,16 @@
       "name": "wait_then_speak",
       "note": "wait_then_speak",
       "cue": {},
-      "n_try": 207,
-      "n_ok": 207,
+      "n_try": 210,
+      "n_ok": 210,
       "last_error": "",
-      "latency_ema": 0.018598898985113268,
+      "latency_ema": 0.01870794074254937,
       "stage": "autonomous",
-      "salience": 2.6799999999999997,
+      "salience": 2.84,
       "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788214938.4931352,
+      "updated": 1788265391.6560564,
       "contents": [
-        "294123e8-198d-4c50-8715-f04c7570bdbf",
-        "36cb4618-f136-4085-8f34-d4642b6c5a43",
         "44779b27-a2e8-4a3b-be2b-aabc9bffd776",
         "d0b67ee5-25f4-411d-9a9a-ae11d99d38a8",
         "931cb56f-c635-4a2d-b015-20f3b2299e53",
@@ -116,7 +114,9 @@
         "f0021789-4c94-4eca-abb9-c55d3ebf868a",
         "4fdba62c-de06-4ffa-b8c5-c2415c65453e",
         "9c946d67-decb-477c-89bf-cad9362c76d3",
-        "002a7a69-766a-48dc-a3f6-00fb9243b249"
+        "002a7a69-766a-48dc-a3f6-00fb9243b249",
+        "82351ffa-0797-4179-961f-fc153efc061d",
+        "2ede7e0d-daf0-4106-955e-66aeb05a4cad"
       ],
       "kind": "method"
     },
@@ -151,7 +151,7 @@
       "last_error": "",
       "latency_ema": 0.013615989717856002,
       "stage": "autonomous",
-      "salience": 1.9199999999999964,
+      "salience": 1.7599999999999962,
       "residency": "ACTIVE",
       "a": 0.0,
       "updated": 1788248458.0585678,
@@ -199,7 +199,7 @@
         "Self-Aware AI Neuro-Sama - YouTube",
         "Cozy - YouTube"
       ],
-      "n_seen": 3118,
+      "n_seen": 3173,
       "salience": 3.0,
       "residency": "ACTIVE"
     },

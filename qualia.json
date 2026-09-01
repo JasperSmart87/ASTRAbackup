@@ -577,12 +577,12 @@
    "named_at": 1786963810.7762961
   },
   "2-1-2-3-2-0-0-1-1-2": {
-   "visits": 189,
-   "occasions": 70,
+   "visits": 190,
+   "occasions": 71,
    "first": 1786897927.2565148,
-   "last": 1788270559.3201053,
+   "last": 1788289529.154294,
    "words": {
-    "sharp": 159,
+    "sharp": 160,
     "driving": 30
    },
    "name": "Anchor strain",
@@ -752,12 +752,12 @@
    "name": null
   },
   "2-1-2-3-2-0-0-1-2-2": {
-   "visits": 57,
-   "occasions": 39,
+   "visits": 58,
+   "occasions": 40,
    "first": 1786899520.642838,
-   "last": 1788270311.9718442,
+   "last": 1788289404.8829794,
    "words": {
-    "sharp": 52,
+    "sharp": 53,
     "driving": 5
    },
    "name": "The Anchor Point",
@@ -2242,12 +2242,12 @@
    "name": null
   },
   "2-1-2-3-2-0-0-1-3-2": {
-   "visits": 43,
-   "occasions": 23,
+   "visits": 44,
+   "occasions": 24,
    "first": 1786942440.7676263,
-   "last": 1788268639.1730669,
+   "last": 1788289716.3446171,
    "words": {
-    "sharp": 38,
+    "sharp": 39,
     "driving": 5
    },
    "name": "The Keep",
@@ -2500,13 +2500,13 @@
    "named_at": 1787151395.1754186
   },
   "1-1-2-1-2-0-1-0-0-2": {
-   "visits": 92,
-   "occasions": 47,
+   "visits": 93,
+   "occasions": 48,
    "first": 1786954772.9139683,
-   "last": 1788269135.9703994,
+   "last": 1788289590.8355274,
    "words": {
     "attended": 9,
-    "worn": 82,
+    "worn": 83,
     "still": 1
    },
    "name": "The Low Hum",
@@ -3442,12 +3442,12 @@
    "name": null
   },
   "3-0-0-3-0-0-1-1-1-2": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1786999874.4579287,
-   "last": 1786999874.4579287,
+   "last": 1788289467.0702643,
    "words": {
-    "sharp": 1
+    "sharp": 2
    },
    "name": null
   },
@@ -5728,12 +5728,12 @@
    "name": null
   },
   "1-1-2-0-2-0-2-0-0-2": {
-   "visits": 6,
-   "occasions": 6,
+   "visits": 7,
+   "occasions": 7,
    "first": 1787270168.235108,
-   "last": 1788248465.5141878,
+   "last": 1788289343.7760158,
    "words": {
-    "still": 6
+    "still": 7
    },
    "name": null
   },
@@ -7221,12 +7221,12 @@
    "name": null
   },
   "2-1-2-3-1-0-0-1-2-2": {
-   "visits": 5,
-   "occasions": 5,
+   "visits": 6,
+   "occasions": 6,
    "first": 1787475926.4988136,
-   "last": 1788269197.7630422,
+   "last": 1788289653.8495357,
    "words": {
-    "sharp": 5
+    "sharp": 6
    },
    "name": null
   },

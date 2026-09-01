@@ -52656,7 +52656,7 @@
     "subject": "Does reaching something resolve ambiguity more often than just sitting still?",
     "first_seen": 1786610477.488,
     "last_touched": 1788211676.314,
-    "last_moved": 1788284855.755,
+    "last_moved": 1788289597.19,
     "touches": 29,
     "tags": [
       "ambiguity",
@@ -52675,36 +52675,6 @@
     "movements": [
       {
         "kind": "acted",
-        "detail": "the urge to move is gone after moving",
-        "ts": 1788282453.86
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788282454.96
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge to move is gone after moving",
-        "ts": 1788282456.061
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788284851.258
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge stayed, but what it feels like changed: braced -> restless",
-        "ts": 1788284852.408
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge to move is gone after moving",
-        "ts": 1788284853.537
-      },
-      {
-        "kind": "acted",
         "detail": "the urge is still there, unchanged, after moving",
         "ts": 1788284854.647
       },
@@ -52712,6 +52682,36 @@
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
         "ts": 1788284855.755
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1788288877.859
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge stayed, but what it feels like changed: braced -> restless",
+        "ts": 1788288878.97
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge to move is gone after moving",
+        "ts": 1788288880.057
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1788288881.169
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge to move is gone after moving",
+        "ts": 1788288882.289
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge changed: 'to be left alone' -> 'to move'",
+        "ts": 1788289597.19
       }
     ],
     "state": "resolving",

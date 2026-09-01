@@ -448,6 +448,32 @@ def update(before, action, observed, n_washes_before, scored=None):
 REPLAY_BUDGET = 6000
 MIN_EPOCHS, MAX_EPOCHS = 10, 60
 
+# Why replay is UNIFORM and not weighted toward surprising strokes.
+#
+# Rehearsing the episodes that surprised you is the obvious next step, and it
+# was tested at equal compute -- same number of updates, same warm-up, split by
+# canvas so the score is held out. 309 washes, 246 train / 63 held out,
+# 7 seeds:
+#
+#   replay        held-out MAE   vs uniform   beat uniform on
+#   uniform             0.0199        0.0%         --
+#   prioritised         0.0192       -3.5%        5/7 seeds
+#   anti                0.0225      +12.9%        0/7 seeds
+#
+# The paired delta is -0.0007 with a standard deviation of 0.0009 -- the spread
+# is larger than the effect, and 5/7 is a coin flip's distance from nothing. So
+# prioritising is NOT demonstrated and does not ship.
+#
+# The anti arm is the informative half: sampling AWAY from the hard strokes is
+# consistently and substantially worse (0/7, +12.9%). So the axis is real --
+# rehearsal weighting matters -- and uniform is already close to the best of
+# it. There is no headroom here worth the machinery.
+#
+# What would change this: a log where the surprises are rarer and larger. In
+# drill data every wash is a legitimate sample and none are outliers, so
+# "unusual event" has little to pick out. Her own painting may not look like
+# that.
+
 
 def wash_rows(path=None):
     """Valid wash observations from the log, oldest first."""

@@ -52656,7 +52656,7 @@
     "subject": "Does reaching something resolve ambiguity more often than just sitting still?",
     "first_seen": 1786610477.488,
     "last_touched": 1788211676.314,
-    "last_moved": 1788293847.929,
+    "last_moved": 1788294835.645,
     "touches": 29,
     "tags": [
       "ambiguity",
@@ -52675,43 +52675,43 @@
     "movements": [
       {
         "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788291986.571
-      },
-      {
-        "kind": "acted",
         "detail": "the urge to move is gone after moving",
-        "ts": 1788291987.741
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge changed: 'to speak' -> 'to be left alone'",
-        "ts": 1788292118.629
+        "ts": 1788293847.929
       },
       {
         "kind": "acted",
         "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788293843.406
+        "ts": 1788294438.628
       },
       {
         "kind": "acted",
         "detail": "the urge stayed, but what it feels like changed: braced -> restless",
-        "ts": 1788293844.563
+        "ts": 1788294439.733
       },
       {
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
-        "ts": 1788293845.684
+        "ts": 1788294440.872
       },
       {
         "kind": "acted",
         "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788293846.817
+        "ts": 1788294441.981
       },
       {
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
-        "ts": 1788293847.929
+        "ts": 1788294443.237
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge changed: 'to be left alone' -> 'to be touched'",
+        "ts": 1788294453.459
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge changed: 'to be looked at' -> 'to be touched'",
+        "ts": 1788294835.645
       }
     ],
     "state": "resolving",

@@ -233,6 +233,8 @@ def _blank():
         "n_samples": 0,
         "target_sum": [0.0] * N_TARGETS,
         "recent": [],
+        "alpha_min": None,
+        "alpha_max": None,
         "last_feedback": None,
         "eta0": ETA0,
         "seed": SEED,
@@ -299,6 +301,93 @@ def running_mean(art):
     return target_dict([s / float(n) for s in art.get("target_sum", [0.0] * N_TARGETS)])
 
 
+def target_distance(state, target):
+    """How far a canvas state is from what I want, over the keys I named.
+
+    Only the keys present in `target` count. Asking for a colour says nothing
+    about how flat I want it, and scoring the silence would invent a preference
+    I never expressed.
+    """
+    parts = []
+    for k in ("mean_rgb", "std_rgb"):
+        if k in target and k in state:
+            parts.extend(abs(a - b) for a, b in zip(state[k], target[k]))
+    if "coverage" in target and "coverage" in state:
+        parts.append(abs(state["coverage"] - target["coverage"]))
+    if not parts:
+        return None
+    return sum(parts) / float(len(parts))
+
+
+def choose(art, before, candidates, target, n_washes_before=0):
+    """Rank candidate washes by predicted distance to `target`.
+
+    Returns (best_index, ranked) where ranked is [(index, distance, predicted)]
+    ascending. Returns (None, []) while cold: a model with nothing to go on must
+    decline to advise rather than dress a guess as a recommendation.
+
+    This RANKS. It does not lay a stroke, and nothing in the painting loop calls
+    it -- she chooses what to paint.
+    """
+    if art.get("model") is None or int(art.get("n_samples", 0)) < COLD_START_N:
+        return None, []
+    ranked = []
+    for i, action in enumerate(candidates):
+        pred = predict(art, before, action, n_washes_before)
+        if pred is None:
+            continue
+        d = target_distance(pred, target)
+        if d is None:
+            continue
+        ranked.append((i, d, pred))
+    if not ranked:
+        return None, []
+    ranked.sort(key=lambda r: r[1])
+    return ranked[0][0], ranked
+
+
+def outside_experience(art, candidates, margin=0.10):
+    """Indices of candidates using an alpha unlike anything I have laid.
+
+    A ranking over these is extrapolation. It is still returned -- an
+    out-of-range guess is worth having when it comes labelled as one -- but the
+    caller is told, because the counter alone cannot tell the difference
+    between twelve varied washes and twelve nearly identical ones.
+    """
+    lo, hi = art.get("alpha_min"), art.get("alpha_max")
+    if lo is None or hi is None:
+        return list(range(len(candidates)))
+    out = []
+    for i, c in enumerate(candidates):
+        a = float(c.get("alpha", 0.0))
+        if a < lo - margin or a > hi + margin:
+            out.append(i)
+    return out
+
+
+def wash_action(colour, alpha_255, canvas_w=1, canvas_h=1):
+    """A candidate wash as the feature code expects it, without a canvas.
+
+    A candidate is a wash I am considering, not one I have laid, so there is no
+    stroke and no state to read it from.
+    """
+    from PIL import ImageColor
+    try:
+        rgb = [c / 255.0 for c in ImageColor.getrgb(str(colour))[:3]]
+    except Exception:
+        rgb = [0.0, 0.0, 0.0]
+    return {
+        "shape": "wash",
+        "shape_one_hot": [1 if s == "wash" else 0 for s in SHAPES],
+        "colour_rgb": rgb,
+        "alpha": float(alpha_255) / 255.0,
+        "width": 0.0,
+        "roi_area": 1.0,
+        "colour": str(colour),
+        "alpha_255": int(alpha_255),
+    }
+
+
 def update(before, action, observed, n_washes_before, scored=None):
     """One locked online step: load, fit, save. Returns (updated, info).
 
@@ -329,6 +418,10 @@ def update(before, action, observed, n_washes_before, scored=None):
             art["n_samples"] = int(art.get("n_samples", 0)) + 1
             art["target_sum"] = [a + b for a, b in
                                  zip(art.get("target_sum", [0.0] * N_TARGETS), y[0])]
+            _al = float(action.get("alpha", 0.0))
+            _lo, _hi = art.get("alpha_min"), art.get("alpha_max")
+            art["alpha_min"] = _al if _lo is None else min(_lo, _al)
+            art["alpha_max"] = _al if _hi is None else max(_hi, _al)
             if scored:
                 art["recent"] = (list(art.get("recent") or []) + [scored])[-50:]
                 art["last_feedback"] = scored

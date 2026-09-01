@@ -348,6 +348,140 @@ def test_std_rgb_falls_as_a_wash_gets_stronger(sandbox):
         "a stronger wash must flatten the canvas more: {}".format(spreads))
 
 
+# --------------------------------------------------------------- deciding
+# Alphas SPANNING the usable range. An earlier version of this helper used
+# 20..76 and the chooser then got an alpha-220 candidate wrong -- correctly, on
+# 12 samples that never went near it. Training data has to cover what will be
+# asked about; see test_a_narrow_band_cannot_judge_an_alpha_it_never_saw.
+_SPREAD = [20, 45, 70, 95, 120, 145, 170, 195, 220, 230, 60, 110]
+
+
+def _warm(alphas=None):
+    """Lay enough real washes, across the range, for an opinion to be worth it."""
+    for i, a in enumerate(alphas or _SPREAD):
+        brush.cmd_stroke(["wash", ["teal", "gold", "navy"][i % 3], str(a)])
+
+
+def test_target_distance_counts_only_the_keys_i_named():
+    """Asking for a colour says nothing about flatness. Scoring the silence
+    would invent a preference that was never expressed."""
+    state = {"mean_rgb": [0.5, 0.5, 0.5], "std_rgb": [0.4, 0.4, 0.4],
+             "coverage": 1.0}
+    assert bp.target_distance(state, {"mean_rgb": [0.5, 0.5, 0.5]}) == 0.0
+    # std is miles off, but it was not asked about
+    assert bp.target_distance(state, {"mean_rgb": [0.5, 0.5, 0.5],
+                                      "std_rgb": [0.0, 0.0, 0.0]}) > 0.0
+    assert bp.target_distance(state, {}) is None
+
+
+def test_wash_action_matches_what_the_model_was_trained_on(sandbox):
+    """A candidate is imagined, not laid -- but it must produce the same
+    feature vector as a real wash, or the model is scoring a different thing."""
+    st = _open_canvas()
+    real = bp.action_of(st, {"shape": "wash", "args": [], "colour": "teal",
+                             "alpha": 90})
+    imagined = bp.wash_action("teal", 90)
+    before = bp.measure(brush._render(st), [0, 0, 96, 96], "white")
+    assert bp.features(before, real, 0) == bp.features(before, imagined, 0)
+
+
+def test_choose_refuses_to_advise_while_cold(sandbox):
+    st = _open_canvas()
+    before = bp.measure(brush._render(st), [0, 0, 96, 96], "white")
+    pick, ranked = bp.choose(bp.load_artifact(), before,
+                             [bp.wash_action("teal", 200),
+                              bp.wash_action("gold", 20)],
+                             {"mean_rgb": [0.1, 0.5, 0.5]})
+    assert pick is None and ranked == []
+
+
+def test_choose_returns_a_real_ordering(sandbox):
+    _open_canvas()
+    _warm()
+    st = brush._load()
+    before = bp.measure(brush._render(st), [0, 0, 96, 96], "white")
+    cands = [bp.wash_action(c, a) for c, a in
+             (("teal", 200), ("gold", 20), ("navy", 120), ("crimson", 60))]
+    pick, ranked = bp.choose(bp.load_artifact(), before, cands,
+                             {"mean_rgb": [0.1, 0.5, 0.5]})
+    assert pick is not None
+    assert len(ranked) == len(cands)
+    assert [r[1] for r in ranked] == sorted(r[1] for r in ranked)
+    assert ranked[0][0] == pick
+    assert sorted(r[0] for r in ranked) == list(range(len(cands)))
+
+
+def test_choose_prefers_the_wash_that_gets_nearer_what_was_asked_for(sandbox):
+    """The whole point of v2: the prediction has to change which one wins."""
+    _open_canvas()
+    _warm()
+    st = brush._load()
+    roi = [0, 0, 96, 96]
+    before = bp.measure(brush._render(st), roi, "white")
+
+    cands = [bp.wash_action("teal", 220), bp.wash_action("gold", 20)]
+    target = {"mean_rgb": [0.14, 0.57, 0.57]}          # strongly teal
+
+    # Ground truth: lay each one and look.
+    truth = []
+    for c in cands:
+        trial = dict(st, strokes=list(st["strokes"]) + [
+            {"shape": "wash", "args": [], "colour": c["colour"],
+             "alpha": c["alpha_255"]}])
+        truth.append(bp.target_distance(
+            bp.measure(brush._render(trial), roi, "white"), target))
+    best = truth.index(min(truth))
+
+    pick, _ranked = bp.choose(bp.load_artifact(), before, cands, target)
+    assert pick == best, (
+        "picked candidate {} but {} actually lands nearer ({})".format(
+            pick, best, [round(x, 4) for x in truth]))
+
+
+def test_a_narrow_band_cannot_judge_an_alpha_it_never_saw(sandbox):
+    """The limit, pinned rather than papered over.
+
+    COLD_START_N counts samples, not coverage. Warmed only on faint washes, the
+    model is "warm" by the counter and still wrong about a heavy one -- and it
+    is wrong QUIETLY, which is why outside_experience() exists.
+    """
+    _open_canvas()
+    _warm([20 + (i * 7) % 60 for i in range(bp.COLD_START_N)])   # 20..76 only
+    art = bp.load_artifact()
+    assert art["n_samples"] >= bp.COLD_START_N, "warm by the counter"
+    assert art["alpha_max"] < 0.35, "and yet it has only ever laid faint washes"
+
+    heavy = bp.wash_action("teal", 220)
+    assert 0 in bp.outside_experience(art, [heavy]), (
+        "an alpha of {:.2f} against a range of {:.2f}..{:.2f} must be flagged"
+        .format(heavy["alpha"], art["alpha_min"], art["alpha_max"]))
+
+
+def test_outside_experience_passes_what_it_has_seen(sandbox):
+    _open_canvas()
+    _warm()
+    art = bp.load_artifact()
+    seen = bp.wash_action("teal", 120)          # squarely inside 20..230
+    assert bp.outside_experience(art, [seen]) == []
+
+
+def test_choosing_never_lays_a_stroke(sandbox):
+    """It ranks. She paints. Nothing here may put paint on the canvas."""
+    _open_canvas()
+    _warm()
+    st_before = brush._load()
+    n_before = len(st_before["strokes"])
+    log_before = len(_read_log(sandbox))
+    before = bp.measure(brush._render(st_before), [0, 0, 96, 96], "white")
+
+    bp.choose(bp.load_artifact(), before,
+              [bp.wash_action("teal", 200), bp.wash_action("gold", 20)],
+              {"mean_rgb": [0.1, 0.5, 0.5]})
+
+    assert len(brush._load()["strokes"]) == n_before
+    assert len(_read_log(sandbox)) == log_before
+
+
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):
     """The sandbox fixture is load-bearing, so it is asserted, not assumed."""
     real = os.path.join(os.path.dirname(os.path.dirname(

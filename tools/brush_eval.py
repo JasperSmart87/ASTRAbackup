@@ -263,6 +263,160 @@ def gate7_ablation(rows, transfer):
             "improvement": gap, "pass": gap > 0.01}
 
 
+# ------------------------------------------------------------------ gate 9
+DECIDE_COLOURS = ["teal", "gold", "navy", "crimson", "olive", "plum", "sienna",
+                  "skyblue", "khaki", "seagreen", "orchid", "tomato",
+                  "steelblue", "firebrick", "darkcyan", "goldenrod"]
+
+# Below this, every candidate lands about the same distance from the target and
+# there is nothing to choose between them.
+MIN_SPREAD = 0.010
+
+
+def _trial_canvas(rng, size):
+    """A hypothetical canvas, built as state rather than painted.
+
+    Never goes through cmd_stroke: these are canvases for measuring, not
+    pictures, and they must not write to her canvas or her evidence log.
+    """
+    st = {"open": True, "width": size, "height": size, "title": "decide",
+          "background": "white", "strokes": [], "opened_ts": 0.0}
+    for _ in range(rng.randint(0, 8)):
+        st["strokes"].append({
+            "shape": "dot",
+            "args": [rng.randint(6, size - 6), rng.randint(6, size - 6),
+                     rng.randint(5, 24)],
+            "colour": rng.choice(DECIDE_COLOURS), "alpha": 255, "width": 0})
+    return st
+
+
+def _pick_nearest_colour(candidates, target):
+    """Closest paint colour to the wanted colour. No alpha, no canvas."""
+    import numpy as np
+    tc = np.asarray(target["mean_rgb"])
+    return int(np.argmin([float(np.abs(np.asarray(c["colour_rgb"]) - tc).mean())
+                          for c in candidates]))
+
+
+def _pick_analytic(candidates, before, target):
+    """The alpha-blend rule, written down rather than learned."""
+    import numpy as np
+    best, best_d = 0, None
+    for i, c in enumerate(candidates):
+        a = float(c["alpha"])
+        pred = {
+            "mean_rgb": [b * (1 - a) + col * a for b, col
+                         in zip(before["mean_rgb"], c["colour_rgb"])],
+            "std_rgb": [s * (1 - a) for s in before["std_rgb"]],
+        }
+        d = bp.target_distance(pred, target)
+        if best_d is None or d < best_d:
+            best, best_d = i, d
+    return best
+
+
+def gate9_decide(n_trials, log_path, k=6, seed=23):
+    """Rank K candidates with a frozen model; check the pick against the truth."""
+    import random
+    import numpy as np
+    from astra_tools import brush
+
+    rows = washes(load_log(log_path))
+    if len(rows) < bp.COLD_START_N:
+        return {"pass": False,
+                "why": "only {} wash(es) to train on, need >= {}".format(
+                    len(rows), bp.COLD_START_N)}
+
+    # Trained once, then frozen. Nothing below calls partial_fit, and every
+    # trial canvas is generated fresh, so none of them appear in training.
+    model, _mean = _train_on(rows)
+    art = {"model": model, "n_samples": len(rows),
+           "feature_version": bp.FEATURE_VERSION,
+           "model_version": bp.MODEL_VERSION}
+
+    rng = random.Random(seed)
+    m_reg, r_reg, ranks, top1, beat_avg = [], [], [], 0, 0
+    n_reg, a_reg = [], []          # nearest-colour, analytic
+    skipped, cold = 0, 0
+
+    for _ in range(n_trials):
+        size = rng.choice([96, 128, 160])
+        st = _trial_canvas(rng, size)
+        roi = [0, 0, size, size]
+        before = bp.measure(brush._render(st), roi, "white")
+
+        candidates = [bp.wash_action(rng.choice(DECIDE_COLOURS),
+                                     rng.randint(15, 220)) for _ in range(k)]
+
+        # A target that is plausible rather than arbitrary: a partial move from
+        # where the canvas is now toward some colour. The colour and the amount
+        # are both drawn independently of the candidates, so no candidate is
+        # guaranteed to hit it -- the model has to find the closest, which needs
+        # the alpha right and not just the hue.
+        from PIL import ImageColor
+        tc = [c / 255.0 for c in ImageColor.getrgb(rng.choice(DECIDE_COLOURS))[:3]]
+        tau = rng.uniform(0.2, 0.8)
+        target = {
+            "mean_rgb": [b * (1 - tau) + c * tau
+                         for b, c in zip(before["mean_rgb"], tc)],
+            "std_rgb": [s * (1 - tau) for s in before["std_rgb"]],
+        }
+
+        pick, ranked = bp.choose(art, before, candidates, target)
+        if pick is None:
+            cold += 1
+            continue
+
+        # Ground truth: actually lay each candidate and look at what happened.
+        true_d = []
+        for cand in candidates:
+            trial = dict(st, strokes=list(st["strokes"]) + [{
+                "shape": "wash", "args": [], "colour": cand["colour"],
+                "alpha": cand["alpha_255"]}])
+            got = bp.measure(brush._render(trial), roi, "white")
+            true_d.append(bp.target_distance(got, target))
+
+        lo, hi, avg = min(true_d), max(true_d), float(np.mean(true_d))
+        if (hi - lo) < MIN_SPREAD:
+            skipped += 1
+            continue
+
+        m_reg.append(true_d[pick] - lo)
+        r_reg.append(avg - lo)
+        n_reg.append(true_d[_pick_nearest_colour(candidates, target)] - lo)
+        a_reg.append(true_d[_pick_analytic(candidates, before, target)] - lo)
+        ranks.append(int(np.argsort(np.argsort(true_d))[pick]) + 1)
+        top1 += 1 if abs(true_d[pick] - lo) < 1e-12 else 0
+        beat_avg += 1 if true_d[pick] < avg else 0
+
+    scored = len(m_reg)
+    if scored < 20:
+        return {"pass": False, "scored": scored, "skipped": skipped, "cold": cold,
+                "why": "only {} usable trial(s); need >= 20 with a real choice "
+                       "to make".format(scored)}
+
+    model_regret = float(np.mean(m_reg))
+    random_regret = float(np.mean(r_reg))
+    nearest_regret = float(np.mean(n_reg))
+    analytic_regret = float(np.mean(a_reg))
+    gap = 1.0 - (model_regret / random_regret) if random_regret > 0 else 0.0
+    out = {"scored": scored, "skipped_no_spread": skipped, "cold": cold, "k": k,
+           "model_regret": model_regret, "random_regret": random_regret,
+           "nearest_colour_regret": nearest_regret,
+           "analytic_regret": analytic_regret,
+           "gap_closed": gap,
+           "top1_rate": top1 / float(scored), "chance_rate": 1.0 / k,
+           "beat_average_rate": beat_avg / float(scored),
+           "mean_rank": float(np.mean(ranks))}
+    # Bar set before the numbers were seen.
+    # Beating random says it chose. Beating nearest-colour says the LEARNED
+    # model was necessary rather than decorative. Both are required.
+    out["pass"] = (gap >= 0.5
+                   and out["top1_rate"] >= 2.0 / k
+                   and model_regret < nearest_regret)
+    return out
+
+
 # ------------------------------------------------------------------ drill
 def drill(n_canvases):
     """Real strokes through the real path, in a sandbox, spread on purpose."""
@@ -371,11 +525,44 @@ def report(path):
     return 0 if ok else 1
 
 
+def report_decide(path, n_trials, k):
+    print("gate 9: does the prediction change which action is taken?")
+    print("  training log: {}".format(path))
+    g9 = gate9_decide(n_trials, path, k=k)
+    print("\nGATE 9  DECISION (frozen model, {} candidates)  {}".format(
+        k, _line(g9.get("pass"))))
+    if g9.get("why"):
+        print("  {}".format(g9["why"]))
+        return 1
+    print("  {} scored trial(s); {} thrown out with no real choice to make"
+          .format(g9["scored"], g9["skipped_no_spread"]))
+    print("  regret   model    {:.4f}".format(g9["model_regret"]))
+    print("           blind    {:.4f}   (the null: did it choose at all)".format(
+        g9["random_regret"]))
+    print("           nearest  {:.4f}   (colour-match heuristic; must beat)"
+          .format(g9["nearest_colour_regret"]))
+    print("           analytic {:.4f}   (the blend rule hand-written; "
+          "reference".format(g9["analytic_regret"]) + ", not a bar)")
+    print("  gap closed          {:.0%}   (bar: 50%)".format(g9["gap_closed"]))
+    print("  picked the best     {:.0%}   (chance {:.0%}, bar {:.0%})".format(
+        g9["top1_rate"], g9["chance_rate"], 2.0 / k))
+    print("  beat the average    {:.0%}".format(g9["beat_average_rate"]))
+    print("  mean rank of pick   {:.2f} of {}".format(g9["mean_rank"], k))
+    print("\nVERDICT: {}".format(
+        "prediction changes the action" if g9.get("pass")
+        else "prediction does NOT yet change the action"))
+    return 0 if g9.get("pass") else 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--drill", type=int, default=0,
                     help="lay real washes across N sandbox canvases first")
     ap.add_argument("--log", default=None, help="which sensorimotor.jsonl to grade")
+    ap.add_argument("--decide", type=int, default=0,
+                    help="gate 9: run N decision trials with a frozen model")
+    ap.add_argument("--candidates", type=int, default=6,
+                    help="how many candidate washes per decision trial")
     a = ap.parse_args(argv)
 
     path = a.log
@@ -384,8 +571,11 @@ def main(argv=None):
         print("drill: {} wash(es) across {} canvas(es) -> {}\n".format(
             n, a.drill, DRILL_DIR))
         path = path or os.path.join(DRILL_DIR, "sensorimotor.jsonl")
-    return report(path or os.path.join(_ROOT, "astra_workspace", "brush",
-                                       "sensorimotor.jsonl"))
+    path = path or os.path.join(_ROOT, "astra_workspace", "brush",
+                                "sensorimotor.jsonl")
+    if a.decide:
+        return report_decide(path, a.decide, a.candidates)
+    return report(path)
 
 
 if __name__ == "__main__":

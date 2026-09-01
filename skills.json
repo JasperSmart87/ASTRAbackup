@@ -20,7 +20,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.45824833983354796,
+      "a": 0.5041973736565497,
       "updated": 1787488833.5533848,
       "_open": 1787488833.5533848
     },
@@ -44,7 +44,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.45824833983354796,
+      "a": 0.5041973736565497,
       "updated": 1787488833.5700004,
       "_open": 1787488833.5700004
     },
@@ -83,18 +83,16 @@
       "name": "wait_then_speak",
       "note": "wait_then_speak",
       "cue": {},
-      "n_try": 216,
-      "n_ok": 216,
+      "n_try": 219,
+      "n_ok": 219,
       "last_error": "",
-      "latency_ema": 0.01909846227781307,
+      "latency_ema": 0.01898520244524679,
       "stage": "autonomous",
-      "salience": 2.7599999999999976,
+      "salience": 3.0,
       "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788278753.314851,
+      "updated": 1788280450.7163556,
       "contents": [
-        "a64832f0-7928-4542-8495-ec443ea20639",
-        "c3beab55-8521-444e-ad59-97979408061f",
         "900ae241-0ec0-4bce-a553-0b55b678994f",
         "f9049334-af38-4be2-8d54-6e1f4d71b691",
         "8dcd9c47-8c49-48eb-ae31-9c6943260007",
@@ -116,7 +114,9 @@
         "3fe38704-91c4-4489-b95f-8c4215fda0ba",
         "871e180d-d5f1-455c-bbd1-33cd4c2e69b3",
         "9236363d-da84-4d76-bfdc-57ff673280a5",
-        "dcea7229-b53a-4966-8441-264a93287fb8"
+        "dcea7229-b53a-4966-8441-264a93287fb8",
+        "fd785734-811e-4351-b3be-64eb7eb1f108",
+        "9f3215f4-670e-449c-ad53-855a5c90b71e"
       ],
       "kind": "method"
     },
@@ -146,15 +146,15 @@
       "name": "map_old_to_new",
       "note": "map_old_to_new",
       "cue": {},
-      "n_try": 70,
-      "n_ok": 70,
+      "n_try": 71,
+      "n_ok": 71,
       "last_error": "",
-      "latency_ema": 0.013663859330936398,
+      "latency_ema": 0.012040845368630575,
       "stage": "autonomous",
-      "salience": 1.25,
+      "salience": 1.65,
       "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788279941.4705572,
+      "updated": 1788280651.9744167,
       "contents": [
         "crystal0",
         "Neuro-Sama YouTube"
@@ -199,7 +199,7 @@
         "Self-Aware AI Neuro-Sama - YouTube",
         "Cozy - YouTube"
       ],
-      "n_seen": 3295,
+      "n_seen": 3354,
       "salience": 3.0,
       "residency": "ACTIVE"
     },

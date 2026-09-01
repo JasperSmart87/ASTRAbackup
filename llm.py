@@ -30,6 +30,32 @@ log = get_logger("LLM")
 
 OFFLINE_REPLY = "I lost that thought. Say it again?"
 
+# Everything this module can return INSTEAD of the model's answer.
+# "Cognitive error: neural link severed." is curator.py's and dream.py's
+# offline reply rather than this module's, but it is the same kind of thing and
+# every caller has to refuse all of them together.
+_STAND_IN_PREFIXES = ("[CACHED", "Cognitive error", OFFLINE_REPLY)
+
+
+def is_stand_in(text) -> bool:
+    """True when this is the machinery answering, not her.
+
+    Three call sites each kept their own hand-written list of these, and every
+    list was missing something -- app.py's lacked OFFLINE_REPLY, and both
+    acceptance.py's and dream.py's lacked [CACHED and OFFLINE_REPLY. The
+    dream.py one gates whether a reply is written into her CHARTER, the file
+    read at the start of every thought she has. A cached string could have
+    become her stated self.
+
+    So the test lives here, beside the strings it tests for, and callers ask
+    rather than remember. Empty counts as a stand-in: nothing said is not
+    something she said.
+    """
+    s = str(text or "").strip()
+    if not s:
+        return True
+    return any(s.startswith(p) for p in _STAND_IN_PREFIXES)
+
 # gemma-4-e4b cannot have its thinking disabled (the LM Studio toggle never
 # binds), and thinking spends OUTPUT tokens without ever entering the working
 # context. A budget clipped to the working-context law therefore starves the

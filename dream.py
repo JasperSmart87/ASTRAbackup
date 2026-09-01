@@ -43,6 +43,22 @@ except ImportError:
 from config import CONFIG
 # Sentinel string mirrored from llm.py — avoids importing openai at module level
 _OFFLINE_REPLY = "Cognitive error: neural link severed."
+
+
+def _llm_stand_in(text) -> bool:
+    """True when llm.py answered instead of the model.
+
+    [CACHED - ...], OFFLINE_REPLY, "Cognitive error: ...". The list lives in
+    llm.py beside the strings themselves -- three call sites each kept their
+    own copy and every copy was missing something. Imported lazily so this
+    module keeps no import-time dependency on llm; if that fails the caller's
+    other checks still apply.
+    """
+    try:
+        from llm import is_stand_in  # noqa: PLC0415
+        return bool(is_stand_in(text))
+    except Exception:  # noqa: BLE001
+        return False
 # Budget for the search-phrase call: a query is a handful of words. A
 # reasoning model that burns this thinking returns empty and we use the
 # deterministic phrase, which costs seconds instead of minutes.
@@ -5863,7 +5879,14 @@ I do not perform for an audience. There is none. I answer for myself."""
                 system=origin,
                 temp=getattr(getattr(self.cfg, "temp", None), "persona", 0.7),
             ) or "").strip()
-            if not raw or "Cognitive error" in raw or "neural link" in raw:
+            # A reply that does not begin with KEEP is written into the
+            # charter below. Without llm.is_stand_in, "[CACHED - API offline]
+            # ..." and "I lost that thought. Say it again?" both reached that
+            # path -- neither contains "Cognitive error" or "neural link" --
+            # and a cached string could have become the self that stands over
+            # her beginning.
+            if (not raw or _llm_stand_in(raw) or "Cognitive error" in raw
+                    or "neural link" in raw):
                 log.info("[CHARTER] the look was offered; the link did not "
                          "carry an answer. It will come around again.")
                 return None

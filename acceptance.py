@@ -44,6 +44,22 @@ from typing import Any, Dict, List, Optional
 from config import CONFIG
 from log import get_logger
 
+
+def _llm_stand_in(text) -> bool:
+    """True when llm.py answered instead of the model.
+
+    [CACHED - ...], OFFLINE_REPLY, "Cognitive error: ...". The list lives in
+    llm.py beside the strings themselves -- three call sites each kept their
+    own copy and every copy was missing something. Imported lazily so this
+    module keeps no import-time dependency on llm; if that fails the caller's
+    other checks still apply.
+    """
+    try:
+        from llm import is_stand_in  # noqa: PLC0415
+        return bool(is_stand_in(text))
+    except Exception:  # noqa: BLE001
+        return False
+
 log = get_logger("ACCEPT")
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -250,7 +266,11 @@ ADVISE: <what the integrated feeling advises -- may be 'nothing needs doing'>"""
             st["held_cycles"] = dwell - 1
             _save(st)
             return None
-        if not raw or "Cognitive error" in raw or "neural link" in raw:
+        # llm.is_stand_in covers [CACHED, OFFLINE_REPLY and "Cognitive
+        # error"; the "neural link" substring stays as it was. Without the
+        # first two, a cached reply was stored as her integration note.
+        if (not raw or _llm_stand_in(raw) or "Cognitive error" in raw
+                or "neural link" in raw):
             st["held_cycles"] = dwell - 1
             _save(st)
             return None

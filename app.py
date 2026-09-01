@@ -3622,13 +3622,15 @@ def _reply_is_hers(text) -> bool:
     s = str(text or "").lstrip()
     if not s:
         return False
-    if s.startswith("[CACHED") or s.startswith("Cognitive error"):
-        return False
     try:
-        from llm import OFFLINE_REPLY as _offline  # noqa: PLC0415
+        from llm import is_stand_in  # noqa: PLC0415
+        return not is_stand_in(s)
     except Exception:  # noqa: BLE001
-        _offline = "I lost that thought. Say it again?"
-    return not s.startswith(_offline)
+        # llm unavailable: fall back to the list it would have used. A guard
+        # that breaks open is not a guard.
+        return not (s.startswith("[CACHED")
+                    or s.startswith("Cognitive error")
+                    or s.startswith("I lost that thought."))
 
 
 def _ask_her(question, wait_s: float = 2.0):

@@ -170,3 +170,56 @@ def test_the_offline_reply_is_imported_not_copied():
     from one of them. The guard must track llm, not a literal beside it."""
     import llm
     assert app._reply_is_hers(llm.OFFLINE_REPLY) is False
+
+
+# --------------------------------- one definition, shared by every caller
+def test_llm_names_every_stand_in_it_can_return():
+    """The list lives beside the strings it tests for.
+
+    Three call sites each kept their own copy and every copy was missing
+    something: app.py's lacked OFFLINE_REPLY, and acceptance.py's and
+    dream.py's lacked both [CACHED and OFFLINE_REPLY.
+    """
+    import llm
+    for s in ("[CACHED - API offline] yes",
+              "[CACHED — local model miss] keep it",
+              "Cognitive error: neural link severed.",
+              llm.OFFLINE_REPLY, "  " + llm.OFFLINE_REPLY, "", None):
+        assert llm.is_stand_in(s) is True, repr(s)
+    for s in ("yes", "KEEP -- the words still fit",
+              "I am someone who paints now.", "FINISHED"):
+        assert llm.is_stand_in(s) is False, repr(s)
+
+
+def test_the_charter_refuses_a_stand_in():
+    """dream.py writes a non-KEEP reply into her charter -- the file read at
+    the start of every thought. "[CACHED ...]" and OFFLINE_REPLY contain
+    neither "Cognitive error" nor "neural link", so both reached that path."""
+    import llm
+    import dream
+    for s in ("[CACHED - API offline] I am someone else now",
+              llm.OFFLINE_REPLY):
+        assert dream._llm_stand_in(s) is True, repr(s)
+    assert dream._llm_stand_in("KEEP") is False
+
+
+def test_her_integration_note_refuses_a_stand_in():
+    import llm
+    import acceptance
+    for s in ("[CACHED - API offline] NOTICE: nothing", llm.OFFLINE_REPLY):
+        assert acceptance._llm_stand_in(s) is True, repr(s)
+    assert acceptance._llm_stand_in("NOTICE: I am tired. ADVISE: rest.") is False
+
+
+def test_every_caller_agrees_with_llm():
+    """Four sites, one answer. Divergence here is how this bug happened."""
+    import llm
+    import acceptance
+    import dream
+    for s in ("[CACHED - x] y", llm.OFFLINE_REPLY,
+              "Cognitive error: neural link severed.",
+              "yes", "I would like to paint"):
+        expected = llm.is_stand_in(s)
+        assert acceptance._llm_stand_in(s) is expected, s
+        assert dream._llm_stand_in(s) is expected, s
+        assert app._reply_is_hers(s) is (not expected), s

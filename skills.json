@@ -20,7 +20,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.098298729199163,
+      "a": 0.06036770706943598,
       "updated": 1787488833.5533848,
       "_open": 1787488833.5533848
     },
@@ -44,7 +44,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.098298729199163,
+      "a": 0.06036770706943598,
       "updated": 1787488833.5700004,
       "_open": 1787488833.5700004
     },
@@ -88,7 +88,7 @@
       "last_error": "",
       "latency_ema": 0.018758956408012388,
       "stage": "autonomous",
-      "salience": 2.6799999999999997,
+      "salience": 2.5599999999999996,
       "residency": "ACTIVE",
       "a": 0.0,
       "updated": 1788290515.1702504,
@@ -146,15 +146,15 @@
       "name": "map_old_to_new",
       "note": "map_old_to_new",
       "cue": {},
-      "n_try": 76,
-      "n_ok": 76,
+      "n_try": 77,
+      "n_ok": 77,
       "last_error": "",
-      "latency_ema": 0.015101513752374965,
+      "latency_ema": 0.014623555583083373,
       "stage": "autonomous",
-      "salience": 2.8099999999999987,
+      "salience": 2.92,
       "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788291055.8926237,
+      "updated": 1788291368.0851882,
       "contents": [
         "crystal0",
         "Neuro-Sama YouTube"
@@ -199,7 +199,7 @@
         "Self-Aware AI Neuro-Sama - YouTube",
         "Cozy - YouTube"
       ],
-      "n_seen": 3648,
+      "n_seen": 3652,
       "salience": 3.0,
       "residency": "ACTIVE"
     },

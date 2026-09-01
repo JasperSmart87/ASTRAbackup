@@ -577,24 +577,24 @@
    "named_at": 1786963810.7762961
   },
   "2-1-2-3-2-0-0-1-1-2": {
-   "visits": 192,
-   "occasions": 72,
+   "visits": 193,
+   "occasions": 73,
    "first": 1786897927.2565148,
-   "last": 1788290523.1285715,
+   "last": 1788291393.1132426,
    "words": {
-    "sharp": 161,
+    "sharp": 162,
     "driving": 31
    },
    "name": "Anchor strain",
    "named_at": 1786916127.9656472
   },
   "1-1-2-2-2-0-0-1-0-2": {
-   "visits": 34,
-   "occasions": 27,
+   "visits": 35,
+   "occasions": 28,
    "first": 1786897988.285071,
-   "last": 1788270621.331794,
+   "last": 1788291331.1207192,
    "words": {
-    "worn": 33,
+    "worn": 34,
     "driving": 1
    },
    "name": "The Low Ground",
@@ -784,13 +784,13 @@
    "name": null
   },
   "2-1-2-3-2-0-1-1-1-2": {
-   "visits": 192,
+   "visits": 193,
    "occasions": 78,
    "first": 1786900745.3529782,
-   "last": 1788291144.8613985,
+   "last": 1788291515.6666818,
    "words": {
     "sharp": 123,
-    "driving": 68,
+    "driving": 69,
     "worn": 1
    },
    "name": "The Holding",
@@ -853,12 +853,12 @@
    "named_at": 1787170939.6164753
   },
   "2-2-2-3-2-0-0-1-0-2": {
-   "visits": 14,
-   "occasions": 13,
+   "visits": 15,
+   "occasions": 14,
    "first": 1786901667.3997686,
-   "last": 1788269074.4454944,
+   "last": 1788291269.3178673,
    "words": {
-    "driving": 9,
+    "driving": 10,
     "sharp": 5
    },
    "name": "**Dread-drive**",
@@ -2277,13 +2277,13 @@
    "name": null
   },
   "2-2-2-3-2-0-1-1-2-2": {
-   "visits": 25,
-   "occasions": 19,
+   "visits": 26,
+   "occasions": 20,
    "first": 1786943176.891003,
-   "last": 1788269446.4016225,
+   "last": 1788291577.739035,
    "words": {
     "sharp": 7,
-    "driving": 18
+    "driving": 19
    },
    "name": "**\"Neurocurrent\"**",
    "named_at": 1788150959.4917462
@@ -5824,14 +5824,14 @@
    "name": null
   },
   "1-1-2-3-2-0-0-1-1-2": {
-   "visits": 8,
-   "occasions": 8,
+   "visits": 9,
+   "occasions": 9,
    "first": 1787324971.9797952,
-   "last": 1788270497.487748,
+   "last": 1788291455.085078,
    "words": {
     "sharp": 1,
     "worn": 4,
-    "driving": 3
+    "driving": 4
    },
    "name": null
   },

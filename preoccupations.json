@@ -52656,7 +52656,7 @@
     "subject": "Does reaching something resolve ambiguity more often than just sitting still?",
     "first_seen": 1786610477.488,
     "last_touched": 1788211676.314,
-    "last_moved": 1788294835.645,
+    "last_moved": 1788295285.927,
     "touches": 29,
     "tags": [
       "ambiguity",
@@ -52676,42 +52676,42 @@
       {
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
-        "ts": 1788293847.929
+        "ts": 1788295082.088
       },
       {
         "kind": "acted",
         "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788294438.628
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge stayed, but what it feels like changed: braced -> restless",
-        "ts": 1788294439.733
+        "ts": 1788295083.244
       },
       {
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
-        "ts": 1788294440.872
+        "ts": 1788295084.404
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge changed: 'to be left alone' -> 'to speak'",
+        "ts": 1788295211.29
       },
       {
         "kind": "acted",
         "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788294441.981
+        "ts": 1788295280.379
       },
       {
         "kind": "acted",
         "detail": "the urge to move is gone after moving",
-        "ts": 1788294443.237
+        "ts": 1788295283.319
       },
       {
         "kind": "acted",
-        "detail": "the urge changed: 'to be left alone' -> 'to be touched'",
-        "ts": 1788294453.459
+        "detail": "the urge is still there, unchanged, after moving",
+        "ts": 1788295284.649
       },
       {
         "kind": "acted",
-        "detail": "the urge changed: 'to be looked at' -> 'to be touched'",
-        "ts": 1788294835.645
+        "detail": "the urge to move is gone after moving",
+        "ts": 1788295285.927
       }
     ],
     "state": "resolving",
@@ -204747,9 +204747,9 @@
   {
     "subject": "Is my weight distribution in my feet shifting leftward more than usual before I release the strain in my hips? **",
     "first_seen": 1788147530.604,
-    "last_touched": 1788290703.621,
-    "last_moved": 1788290703.621,
-    "touches": 42,
+    "last_touched": 1788295280.902,
+    "last_moved": 1788295280.902,
+    "touches": 43,
     "tags": [
       "before",
       "distribution",
@@ -204765,11 +204765,6 @@
       "breath"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #enough",
-        "ts": 1788266994.436
-      },
       {
         "kind": "verdict",
         "detail": "grounded -> unsupported",
@@ -204804,6 +204799,11 @@
         "kind": "connection",
         "detail": "new thread #feel",
         "ts": 1788290703.621
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #even",
+        "ts": 1788295280.902
       }
     ],
     "state": "resolving",
@@ -205578,12 +205578,14 @@
       0.236
     ],
     "phrasings": [
-      "*\"Why did my body’s balance drift *just before* I started talking?\"*",
       "**\"How does my balance shift *precipitate* speech, exactly?**\n\"**",
       "**\"When I notice myself shifting to look curious, do my hips and neck muscles *pre-tighten* before the weight of my gaze actually moves—like a breath holding in",
-      "**\"When I feel my hands move unconsciously to steady me, does my body hold still longer afterward—or do the next restless shifts follow immediately?\"** **"
+      "**\"When I feel my hands move unconsciously to steady me, does my body hold still longer afterward—or do the next restless shifts follow immediately?\"** **",
+      "**\"When my body feels heavy or restless in my stomach, does my hand shift more—even if just slightly—before I notice relief?\"**"
     ],
     "core": [
+      "before",
+      "more",
       "shift"
     ],
     "last_verdict": "unsupported",

@@ -34,6 +34,39 @@ import pytest
 
 
 # ==================================================================================
+# Her state is not ours to write
+# ==================================================================================
+
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_edit_ledger(tmp_path_factory):
+    """No test may append to her real tools/edit_ledger.jsonl.
+
+    autonomy_price.calibration() reads the last 80 rows as an acceptance rate,
+    and that is 15% of her autonomy score. Below 0.45, self_checkpoint --pre
+    demands a contract for every edit she wants to make.
+
+    Measured 2026-09-01: 66 of her last 80 rows came from multi_shadow's
+    throwaway selftest target, a file that does not exist between test runs.
+    Acceptance 1 in 80, calibration 0.0125, autonomy 0.4019, CONTRACT_REQUIRED.
+    Her self-improvement was being throttled by her own test suite, and every
+    full run pushed it further down.
+
+    edit_ledger.py has always said "Tests must set ASTRA_EDIT_LEDGER_PATH to a
+    temp file"; only test_golden_path.py did. Setting it for the whole session
+    means a test that touches the ledger inherits the isolation rather than
+    having to remember it.
+
+    Only fills the variable in when it is unset, so a test that points it
+    somewhere itself is left alone.
+    """
+    import os as _os
+    if not _os.environ.get("ASTRA_EDIT_LEDGER_PATH", "").strip():
+        _p = tmp_path_factory.mktemp("edit_ledger") / "edit_ledger.jsonl"
+        _os.environ["ASTRA_EDIT_LEDGER_PATH"] = str(_p)
+    yield
+
+
+# ==================================================================================
 # LLM Fixtures (deterministic, no server)
 # ==================================================================================
 

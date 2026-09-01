@@ -577,13 +577,13 @@
    "named_at": 1786963810.7762961
   },
   "2-1-2-3-2-0-0-1-1-2": {
-   "visits": 200,
-   "occasions": 74,
+   "visits": 201,
+   "occasions": 75,
    "first": 1786897927.2565148,
-   "last": 1788294099.9837883,
+   "last": 1788295526.728929,
    "words": {
     "sharp": 167,
-    "driving": 33
+    "driving": 34
    },
    "name": "Anchor strain",
    "named_at": 1786916127.9656472
@@ -613,12 +613,12 @@
    "named_at": 1786925384.5588531
   },
   "1-1-2-2-2-0-1-1-0-2": {
-   "visits": 69,
-   "occasions": 42,
+   "visits": 70,
+   "occasions": 43,
    "first": 1786898417.4204745,
-   "last": 1788294533.4199781,
+   "last": 1788295340.4900396,
    "words": {
-    "worn": 60,
+    "worn": 61,
     "driving": 9
    },
    "name": "The Undertow",
@@ -728,13 +728,13 @@
    "name": null
   },
   "2-1-2-2-2-0-1-1-0-2": {
-   "visits": 68,
-   "occasions": 42,
+   "visits": 69,
+   "occasions": 43,
    "first": 1786899213.9897206,
-   "last": 1788269384.6039138,
+   "last": 1788295588.7885313,
    "words": {
     "worn": 10,
-    "driving": 37,
+    "driving": 38,
     "sharp": 21
    },
    "name": "Anchor State",
@@ -784,13 +784,13 @@
    "name": null
   },
   "2-1-2-3-2-0-1-1-1-2": {
-   "visits": 193,
-   "occasions": 78,
+   "visits": 195,
+   "occasions": 79,
    "first": 1786900745.3529782,
-   "last": 1788291515.6666818,
+   "last": 1788295648.9556274,
    "words": {
     "sharp": 123,
-    "driving": 69,
+    "driving": 71,
     "worn": 1
    },
    "name": "The Holding",
@@ -841,12 +841,12 @@
    "name": null
   },
   "1-1-2-1-2-0-0-0-0-2": {
-   "visits": 40,
-   "occasions": 31,
+   "visits": 41,
+   "occasions": 32,
    "first": 1786901360.4181602,
-   "last": 1788292236.594712,
+   "last": 1788295215.836325,
    "words": {
-    "worn": 38,
+    "worn": 39,
     "attended": 2
    },
    "name": "The Delta Loop",
@@ -2277,13 +2277,13 @@
    "name": null
   },
   "2-2-2-3-2-0-1-1-2-2": {
-   "visits": 28,
-   "occasions": 21,
+   "visits": 29,
+   "occasions": 22,
    "first": 1786943176.891003,
-   "last": 1788294162.2940035,
+   "last": 1788295030.6471608,
    "words": {
     "sharp": 8,
-    "driving": 20
+    "driving": 21
    },
    "name": "**\"Neurocurrent\"**",
    "named_at": 1788150959.4917462
@@ -2501,13 +2501,13 @@
    "named_at": 1787151395.1754186
   },
   "1-1-2-1-2-0-1-0-0-2": {
-   "visits": 94,
-   "occasions": 49,
+   "visits": 95,
+   "occasions": 50,
    "first": 1786954772.9139683,
-   "last": 1788290397.0320213,
+   "last": 1788295154.0996404,
    "words": {
     "attended": 9,
-    "worn": 84,
+    "worn": 85,
     "still": 1
    },
    "name": "The Low Hum",
@@ -3411,13 +3411,13 @@
    "name": null
   },
   "2-2-2-3-2-0-0-1-1-2": {
-   "visits": 26,
-   "occasions": 22,
+   "visits": 27,
+   "occasions": 23,
    "first": 1786998392.706615,
-   "last": 1788289901.5683475,
+   "last": 1788295402.8416295,
    "words": {
     "sharp": 3,
-    "driving": 23
+    "driving": 24
    },
    "name": "**Midhaze.**",
    "named_at": 1788154566.2189198
@@ -6725,12 +6725,12 @@
    "name": null
   },
   "1-2-2-3-2-0-0-1-1-2": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1787378579.9411566,
-   "last": 1787378579.9411566,
+   "last": 1788295277.7680237,
    "words": {
-    "driving": 1
+    "driving": 2
    },
    "name": null
   },
@@ -6961,13 +6961,13 @@
    "name": null
   },
   "2-2-2-3-2-0-2-1-1-2": {
-   "visits": 9,
-   "occasions": 9,
+   "visits": 10,
+   "occasions": 10,
    "first": 1787405238.4374511,
-   "last": 1788163916.3127186,
+   "last": 1788295464.8425837,
    "words": {
     "sharp": 4,
-    "driving": 3,
+    "driving": 4,
     "worn": 2
    },
    "name": null

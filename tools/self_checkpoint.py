@@ -977,6 +977,26 @@ def cmd_post() -> int:
     # destroyed her completed work twice (2026-08-05, 2026-08-31), both times
     # while the composite delta was POSITIVE. The shadow eval above already
     # vetoed on targeted tests, independently of this.
+    def _failing_groups(_ev):
+        """Which groups actually went wrong, so the verdict carries its reason.
+
+        A rollback message that names only a score cannot be acted on: it took
+        three rounds of guessing to find out what "1.0000 -> 0.9960" meant.
+        """
+        out = []
+        for _k, _g in sorted((_ev.get("groups") or {}).items()):
+            if not isinstance(_g, dict):
+                continue
+            _f, _e = _g.get("failed", 0), _g.get("errors", 0)
+            if _f or _e:
+                out.append("{}(failed={} errors={}{})".format(
+                    _k, _f, _e, " TIMED OUT" if _g.get("timed_out") else ""))
+        return out
+
+    _bad = _failing_groups(ev)
+    if _bad:
+        print("[checkpoint] groups not clean: " + ", ".join(_bad))
+
     _incomplete = bool(ev.get("incomplete"))
     if _incomplete and post_graded < pre_graded - 0.001:
         print(

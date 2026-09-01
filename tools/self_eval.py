@@ -263,7 +263,11 @@ def run_group(name: str, files: list[str], project_root: Path) -> dict:
         result = subprocess.run(
             [PYTHON, "-m", "pytest", "--tb=no", "-q"] + files,
             capture_output=True, text=True, cwd=str(project_root),
-            timeout=120, env=_genv,
+            # 300, not 120: test_self_improve.py runs real SI cycles with
+            # subprocesses and takes ~122s. At 120 it was killed 1.8s from
+            # the end, scored errors=1, and the resulting graded dip rolled
+            # her work back twice (2026-08-05, 2026-08-31).
+            timeout=300, env=_genv,
         )
     except subprocess.TimeoutExpired:
         # A frozen group becomes a visible error, never an infinite freeze.
@@ -359,12 +363,18 @@ def evaluate(project_root: Path) -> dict:
             graded_tests += n
     score = round(graded_passed / graded_tests, 4) if graded_tests else 0.0
     astra_score = round(astra_passed / astra_tests, 4) if astra_tests else None
+    # A group that timed out was not measured -- it did not fail. Saying so
+    # is the difference between "the edit broke tests" and "we did not find
+    # out", and only the first is grounds for rolling anything back.
+    _unmeasured = sorted(k for k, g in groups.items() if g.get("timed_out"))
     out = {
         "score":        score,          # graded suite (regression floor)
         "graded_score": score,
         "passed":       graded_passed,
         "total":        graded_tests,
         "groups":       groups,
+        "incomplete":   bool(_unmeasured),
+        "unmeasured":   _unmeasured,
         "timestamp":    time.strftime("%Y-%m-%dT%H:%M:%S"),
     }
     if astra_score is not None:

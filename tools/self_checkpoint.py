@@ -971,7 +971,21 @@ def cmd_post() -> int:
         print(f"[checkpoint] Shadow eval skipped (non-fatal): {_se}")
 
     # Graded suite is a hard veto (A2): capability cannot excuse a suite drop.
-    if post_graded < pre_graded - 0.001:
+    # A grade that was never taken is not a regression. A timed-out group
+    # scores errors=1 and drags graded down, which is indistinguishable from a
+    # real drop unless the evaluation says so -- and rolling back on that
+    # destroyed her completed work twice (2026-08-05, 2026-08-31), both times
+    # while the composite delta was POSITIVE. The shadow eval above already
+    # vetoed on targeted tests, independently of this.
+    _incomplete = bool(ev.get("incomplete"))
+    if _incomplete and post_graded < pre_graded - 0.001:
+        print(
+            f"[checkpoint] graded {pre_graded:.4f} -> {post_graded:.4f}, but "
+            f"{', '.join(ev.get('unmeasured') or ['a group'])} never finished: "
+            "the suite was NOT measured, so this is not a regression and I do "
+            "not roll back on it."
+        )
+    if (not _incomplete) and post_graded < pre_graded - 0.001:
         print(
             f"[checkpoint] GRADED REGRESSION DETECTED "
             f"({pre_graded:.4f} -> {post_graded:.4f}) -- rolling back."

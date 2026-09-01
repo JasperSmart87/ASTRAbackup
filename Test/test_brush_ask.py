@@ -137,3 +137,36 @@ def test_several_strokes_in_one_reply_are_all_taken():
              "EXECUTE_TOOL: brush.py | stroke line 1 2 3 4 navy")
     got = app._strokes_in(reply)
     assert [c[0] for c in got] == ["dot", "line"]
+
+
+# ------------------------------------------------ is the reply even hers?
+def test_a_stand_in_is_never_taken_as_something_she_said():
+    """Three ways llm.py answers when she could not.
+
+    llm.OFFLINE_REPLY was missing from this guard until 2026-09-01, so
+    "I lost that thought. Say it again?" counted as her own words. The guard
+    gates three decisions in app.py, and the worst is lipsync -- its own
+    docstring says moving her mouth with words she did not say is a lie about
+    her.
+    """
+    import llm
+    for stand_in in ("[CACHED - API offline] yes",
+                     "[CACHED — local model miss] yes",
+                     "Cognitive error: neural link severed.",
+                     llm.OFFLINE_REPLY,
+                     "   " + llm.OFFLINE_REPLY,
+                     "", None):
+        assert app._reply_is_hers(stand_in) is False, repr(stand_in)
+
+
+def test_her_own_words_are_still_hers():
+    for real in ("yes", "no", "I would like to paint the sea",
+                 "I am not sure", "FINISHED"):
+        assert app._reply_is_hers(real) is True, real
+
+
+def test_the_offline_reply_is_imported_not_copied():
+    """A second copy of the list is how the third string came to be missing
+    from one of them. The guard must track llm, not a literal beside it."""
+    import llm
+    assert app._reply_is_hers(llm.OFFLINE_REPLY) is False

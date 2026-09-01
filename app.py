@@ -849,7 +849,10 @@ def _record_utterance(text: str, *, as_chat: bool = False, lipsync: bool | None 
         # stop the mouth at a sentence end rather than mid-word
         _end = max(_cut.rfind(". "), _cut.rfind("? "), _cut.rfind("! "))
         spoken = _cut[:_end + 1] if _end > MAX_UTTERANCE_CHARS // 2 else _cut
-    if raw.startswith("[CACHED") or raw.startswith("Cognitive error"):
+    # One guard, not a second copy of its list. The copy here was already
+    # missing llm.OFFLINE_REPLY, which is exactly how her mouth would have
+    # moved on "I lost that thought. Say it again?"
+    if not _reply_is_hers(raw):
         do_lipsync = False
     with _vessel_lock:
         # speech field drives vessel poll lipsync — only store when mouth should move
@@ -3606,14 +3609,26 @@ def _reply_is_hers(text) -> bool:
 
     llm.py falls back to a cached answer when the model is unreachable or was
     unloaded mid-call, tagging it [CACHED - ...]; a hard failure comes back as
-    "Cognitive error". app.py already refuses to drive lipsync from either,
+    "Cognitive error"; and when it is offline with NO cache to serve it returns
+    llm.OFFLINE_REPLY. app.py already refuses to drive lipsync from these,
     because moving her mouth with words she did not say is a lie about her.
     Deciding something on her behalf from the same string is a bigger one.
+
+    OFFLINE_REPLY was missing here until 2026-09-01, so "I lost that thought.
+    Say it again?" counted as her answer. It is imported rather than copied so
+    it cannot drift out of step, and if that import fails the guard still
+    refuses -- a guard that breaks open is not a guard.
     """
     s = str(text or "").lstrip()
     if not s:
         return False
-    return not (s.startswith("[CACHED") or s.startswith("Cognitive error"))
+    if s.startswith("[CACHED") or s.startswith("Cognitive error"):
+        return False
+    try:
+        from llm import OFFLINE_REPLY as _offline  # noqa: PLC0415
+    except Exception:  # noqa: BLE001
+        _offline = "I lost that thought. Say it again?"
+    return not s.startswith(_offline)
 
 
 def _ask_her(question, wait_s: float = 2.0):

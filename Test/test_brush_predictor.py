@@ -1037,6 +1037,72 @@ def test_a_canvas_unlike_any_she_has_washed_over_is_flagged(sandbox):
     assert bp.outside_experience(art, cand) == []
 
 
+def test_a_multi_word_colour_is_the_colour_she_named(sandbox):
+    """Two ways this was silently wrong, which is worse than refusing.
+
+    dark sea green -> green      the join tried two tokens, "dark"+"sea" is not
+                                 a colour, and a fallback search picked `green`
+    blue violet    -> blue       the first token was already a colour, so the
+                                 join was never tried and `violet` was dropped
+
+    colour_is_real exists so an unrecognised name is refused rather than
+    quietly painted as something else. Both of these painted a colour she never
+    asked for and reported success.
+    """
+    _open_canvas()
+    assert brush._parse_stroke(
+        ["dot", "10", "10", "5", "dark", "sea", "green"])["colour"] == "darkseagreen"
+    assert brush._parse_stroke(
+        ["dot", "10", "10", "5", "blue", "violet"])["colour"] == "blueviolet"
+    assert brush._parse_stroke(
+        ["dot", "10", "10", "5", "light", "grey"])["colour"] == "lightgrey"
+
+
+def test_no_multi_word_colour_resolves_to_the_wrong_one(sandbox):
+    """Every multi-word name PIL knows, written the way English writes it."""
+    from PIL import ImageColor
+    parts = ["dark", "light", "medium", "pale", "deep", "hot", "sky", "sea",
+             "spring", "steel", "slate", "violet", "goldenrod", "olive",
+             "turquoise", "orchid", "salmon", "green", "blue", "red", "grey",
+             "gray", "yellow", "pink", "cyan", "white", "brown", "purple"]
+
+    def split(name):
+        out, s = [], name
+        while s:
+            for p in sorted(parts, key=len, reverse=True):
+                if s.startswith(p):
+                    out.append(p)
+                    s = s[len(p):]
+                    break
+            else:
+                return None
+        return out if len(out) > 1 else None
+
+    checked, wrong = 0, []
+    for name in sorted(ImageColor.colormap):
+        toks = split(name)
+        if not toks:
+            continue
+        checked += 1
+        got = brush._parse_stroke(["dot", "10", "10", "5"] + toks)["colour"]
+        if got != name:
+            wrong.append((" ".join(toks), name, got))
+    assert checked >= 50, "expected to exercise the multi-word names"
+    assert not wrong, "resolved to the wrong colour: {}".format(wrong[:5])
+
+
+def test_joining_a_colour_never_eats_an_argument(sandbox):
+    """The join only accepts a result that IS a colour, and colour names hold
+    no digits -- so a width can never be absorbed into one."""
+    assert brush._parse_stroke(
+        ["line", "10", "10", "90", "90", "teal", "8"])["width"] == 8
+    assert brush._parse_stroke(
+        ["curve", "1", "2", "3", "4", "5", "6", "firebrick", "[3]"])["width"] == 3
+    assert brush._parse_stroke(
+        ["circle", "50", "50", "20", "navy", "outline_width=3"])["width"] == 3
+    assert brush._parse_stroke(["dot", "10", "10", "5", "blue"])["colour"] == "blue"
+
+
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):
     """The sandbox fixture is load-bearing, so it is asserted, not assumed."""
     real = os.path.join(os.path.dirname(os.path.dirname(

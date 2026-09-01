@@ -603,13 +603,30 @@ def _parse_stroke(args):
         raise ValueError("{} needs {} numbers then a colour".format(shape, k))
     a = nums(k)
     col = rest[k]
-    if not colour_is_real(col) and len(rest) > k + 1:
-        # "light grey" arrives as two tokens; PIL knows "lightgrey". Joining is
-        # how the colour is spelled in English, not a guess at what she meant.
-        _joined = (col + rest[k + 1]).replace(" ", "")
-        if colour_is_real(_joined):
-            col = _joined
-            rest = rest[:k + 1] + rest[k + 2:]
+    if len(rest) > k + 1:
+        # "light grey" is lightgrey, "dark sea green" is darkseagreen, "blue
+        # violet" is blueviolet. Joining is how the colour is spelled in
+        # English, not a guess at what she meant.
+        #
+        # LONGEST FIRST, and tried even when the first token is already a real
+        # colour. Both orders of that were wrong before: two-token-only made
+        # "dark sea green" fall through to a search that picked `green`, and
+        # skipping the join when the first token was real made "blue violet"
+        # into `blue` with a word left unexplained. Preferring the longest real
+        # name accounts for everything she wrote.
+        #
+        # Safe because only a join that IS a colour is accepted, and colour
+        # names contain no digits: "teal 8" -> teal8, "firebrick [3]" ->
+        # firebrick3, "navy width=2" -> navy2. None are colours, so no argument
+        # can be swallowed.
+        for _n in (4, 3, 2):
+            if len(rest) < k + _n:
+                continue
+            _joined = "".join(str(x) for x in rest[k:k + _n]).replace(" ", "")
+            if colour_is_real(_joined):
+                col = _joined
+                rest = rest[:k + 1] + rest[k + _n:]
+                break
     if not colour_is_real(col):
         # She sometimes names a colour and then gives the hex for it. Either is
         # a real answer; take whichever the renderer can actually use.

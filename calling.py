@@ -56,7 +56,15 @@ log = get_logger("CALLING")
 
 # One line, a sentinel, then JSON. Deliberately not [[...]] -- that belongs to
 # the old router and the two must never be confused while both exist.
-_CALL_RE = re.compile(r"^\s*CALL\s*:\s*(\{.*\})\s*$", re.MULTILINE)
+#
+# Forgiving about DECORATION, strict about the JSON. She writes markdown: on
+# 2026-09-01 she wrote "**CALL: {...}**" and "*(Call: {...})*", and a
+# case-sensitive whole-line match dropped both without a word -- [DID]
+# nothing, twice. Leading/trailing *, _, `, ( ) and the case of "call" come
+# off. A body that is not JSON still fails, loudly, as it always did.
+_CALL_RE = re.compile(
+    r"^\s*[*_`(\s]*call\s*:\s*(\{.*\})[\s*_`)]*$",
+    re.MULTILINE | re.IGNORECASE)
 
 # A fenced block is the commonest way a model dresses JSON up. Strip the fence
 # rather than fail on it: the intent is unambiguous and refusing it would be
@@ -113,7 +121,11 @@ class Registry:
         ]
         for name in self.names():
             t = self._tools[name]
-            lines.append(f"  {name} -- {t.what}")
+            # The argument names, or she has to guess them. She wrote "query"
+            # for grep_code (2026-09-01); the argument is "pattern", and this
+            # line had never told her so.
+            args = ", ".join(t.args) if t.args else ""
+            lines.append(f"  {name}({args}) -- {t.what}")
         lines.append("")
         return "\n".join(lines)
 

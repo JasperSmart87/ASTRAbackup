@@ -3848,6 +3848,81 @@ def _read_yes_no(text):
     return None
 
 
+def _open_and_paint(title):
+    """Open a canvas titled with her words and start painting it on a thread.
+
+    Shared by the button's yes-path and the `paint` function she can call from
+    conversation. Returns what is actually on the easel -- not what we hoped
+    putting it there would do. `open` declines when a canvas with work on it is
+    already up, and reporting her request as though it had been adopted would
+    caption the easel with a subject that is not on it.
+    """
+    import brush_state as _bs
+    import subprocess as _sp
+    title = " ".join(str(title or "").split()) or "untitled"
+    _bs.offer()
+    _tool = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
+                          "astra_tools", "brush.py")
+    _r = _sp.run([_sys.executable, _tool, "open", "512", "512", title],
+                 capture_output=True, text=True, timeout=120)
+    _st_now = _bs.canvas() or {}
+    _opened = bool(_st_now)
+    _on_easel = str(_st_now.get("title") or "")
+    _adopted = bool(_on_easel) and _on_easel == title
+    if not _opened:
+        log.warning("[BRUSH] the canvas did not open (rc={}): {}".format(
+            _r.returncode, (_r.stderr or "")[:300]))
+    elif _adopted:
+        log.info("[BRUSH] canvas open: " + title)
+    else:
+        log.info("[BRUSH] she named {!r}, but the easel still carries {!r} "
+                 "(work already on it).".format(title, _on_easel))
+    if _opened:
+        # She has a canvas and a subject; painting is hers to do now. On a
+        # thread so the caller returns at once and the Paint panel, which
+        # polls every 3s already, shows the strokes arriving.
+        threading.Thread(target=_paint_until_finished, args=(_on_easel,),
+                         daemon=True).start()
+    return {"subject": _on_easel, "requested": title, "adopted": _adopted,
+            "open": _opened, "painting": _opened,
+            "tool": ((_r.stdout or "") + (_r.stderr or ""))[:400]}
+
+
+@app.route("/api/brush/paint", methods=["POST"])
+def api_brush_paint():
+    """Open a canvas for a subject SHE named, and paint it.
+
+    This is what her `paint` function reaches from conversation. No yes/no is
+    asked: her calling it is the yes, and the subject is hers. The button's
+    /api/brush/ask still asks first, because there the question is Jasper's.
+    """
+    _ensure_astra()
+    try:
+        import brush_state as _bs
+        body = request.get_json(silent=True) or {}
+        subject = " ".join(str(body.get("subject") or "").split())[:70]
+        if not subject:
+            return jsonify({"error": "no subject",
+                            "open": bool(_bs.canvas())}), 400
+        _already = _bs.canvas()
+        if _already and _already.get("open") and (_already.get("strokes") or []):
+            # Work is on the easel. `open` would decline anyway; carry on with
+            # that one rather than caption it with a different subject.
+            _t = str(_already.get("title") or "")
+            log.info("[BRUSH] paint asked for {!r}; resuming {!r} which has "
+                     "work on it.".format(subject, _t))
+            threading.Thread(target=_paint_until_finished, args=(_t,),
+                             daemon=True).start()
+            return jsonify({"resumed": True, "subject": _t,
+                            "requested": subject, "open": True,
+                            "painting": True})
+        return jsonify(_open_and_paint(subject))
+    except Exception as _pe:  # noqa: BLE001
+        log.warning("[BRUSH] paint failed: {}: {}".format(
+            type(_pe).__name__, _pe))
+        return jsonify({"error": str(_pe)}), 500
+
+
 @app.route("/api/brush/ask", methods=["POST"])
 def api_brush_ask():
     """Ask her whether she wants to paint, and do what she says.
@@ -3886,8 +3961,15 @@ def api_brush_ask():
                             "subject": _t, "strokes": _n, "open": True,
                             "painting": True})
 
-        q1 = ("Do you want to paint something right now? Answer with just "
-              "yes or no.")
+        # She is told what she has BEFORE she is asked about it. On
+        # 2026-09-01 the bare question got "no" three times, and when Jasper
+        # asked why: "I don't have brushes." Nothing in her prompt said
+        # otherwise -- offer() only runs after a yes, and the brush block is
+        # discarded by the synthesis prompt anyway. First person, because
+        # _ask_her puts this to her as her own present moment.
+        q1 = ("I have a brush: a canvas I can lay strokes on, look at, and "
+              "save as a picture. Do you want to paint something right now? "
+              "Answer with just yes or no.")
         push_event("message", {"sender": "user", "text": q1})
         console_print("\n[BRUSH] asked: " + q1)
         a1, _busy = _ask_her(q1)
@@ -3952,39 +4034,8 @@ def api_brush_ask():
             title = _said
         title = title or "untitled"
 
-        _bs.offer()
-        _tool = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
-                              "astra_tools", "brush.py")
-        _r = _sp.run([_sys.executable, _tool, "open", "512", "512", title],
-                     capture_output=True, text=True, timeout=120)
-        # What is on the easel now -- not what we hoped putting it there would
-        # do. `open` declines when a canvas with work on it is already up, and
-        # reporting her request as though it had been adopted captions the easel
-        # with a subject that is not on it.
-        _st_now = _bs.canvas() or {}
-        _opened = bool(_st_now)
-        _on_easel = str(_st_now.get("title") or "")
-        _adopted = bool(_on_easel) and _on_easel == title
-        if not _opened:
-            log.warning("[BRUSH] she said yes but the canvas did not open "
-                        "(rc={}): {}".format(_r.returncode,
-                                             (_r.stderr or "")[:300]))
-        elif _adopted:
-            log.info("[BRUSH] she said yes: " + title)
-        else:
-            log.info("[BRUSH] she said yes and named {!r}, but the easel still "
-                     "carries {!r} (work already on it).".format(title, _on_easel))
-        if _opened:
-            # She has a canvas and a subject; painting is hers to do now. On a
-            # thread so the button returns at once and the Paint panel, which
-            # polls every 3s already, shows the strokes arriving.
-            _th_p = threading.Thread(target=_paint_until_finished,
-                                     args=(_on_easel,), daemon=True)
-            _th_p.start()
-        return jsonify({"asked": True, "wants": True, "said": a1,
-                        "subject": _on_easel, "requested": title,
-                        "adopted": _adopted, "open": _opened, "painting": _opened,
-                        "tool": ((_r.stdout or "") + (_r.stderr or ""))[:400]})
+        _res = _open_and_paint(title)
+        return jsonify(dict({"asked": True, "wants": True, "said": a1}, **_res))
     except Exception as _ae:  # noqa: BLE001
         log.warning("[BRUSH] ask failed: {}: {}".format(type(_ae).__name__, _ae))
         return jsonify({"error": str(_ae)}), 500

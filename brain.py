@@ -1439,6 +1439,50 @@ class Brain:
              {"query": "what to search for"},
              "the open web -- for the world, never for a question about me")
 
+        def _paint_via_app(subject=""):
+            """Open my easel for something I named, and paint it.
+
+            app.py owns the canvas and the painting loop, and this module
+            cannot import app.py -- so this goes the way brush.py's own `ask`
+            goes, over HTTP to the running app. The loop runs on its own
+            thread there and uses query_lm, which takes no cognitive lock, so
+            calling this from inside think() cannot deadlock.
+            """
+            import json as _j  # noqa: PLC0415
+            import os as _o  # noqa: PLC0415
+            import urllib.request as _u  # noqa: PLC0415
+            s = " ".join(str(subject or "").split())
+            if not s:
+                return "I have to say what I want to paint, in a few words."
+            url = (_o.environ.get("ASTRA_APP_URL", "http://127.0.0.1:5000")
+                   + "/api/brush/paint")
+            try:
+                req = _u.Request(
+                    url, data=_j.dumps({"subject": s}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"})
+                with _u.urlopen(req, timeout=180) as r:
+                    out = _j.loads(r.read().decode("utf-8"))
+            except Exception as _e:  # noqa: BLE001
+                return "I could not reach my easel ({}: {}).".format(
+                    type(_e).__name__, _e)
+            if out.get("resumed"):
+                return ("A canvas is already open for {!r} with work on it; I "
+                        "am carrying on with that one.".format(out.get("subject")))
+            if not out.get("open"):
+                return "The canvas did not open: {}".format(
+                    str(out.get("tool") or out.get("error") or "")[:200])
+            return ("Canvas open for {!r}. I am painting it now, one stroke at "
+                    "a time; the easel shows it as it goes.".format(
+                        out.get("subject")))
+
+        # She has a brush. Until 2026-09-01 nothing in her chat prompt said so
+        # -- the listing with brush.py's docstring is built and thrown away --
+        # and asked why she would not paint she said "I don't have brushes",
+        # then searched her own source for one.
+        _add("paint", lambda subject="": _paint_via_app(subject),
+             {"subject": "what I want to paint, in a few words"},
+             "open my easel and paint it myself, one stroke at a time")
+
         if self.coder is not None:
             # GREP took `pattern | glob` and split on the first pipe, so a
             # pattern containing one could not be searched for at all.

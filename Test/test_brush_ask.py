@@ -223,3 +223,167 @@ def test_every_caller_agrees_with_llm():
         assert acceptance._llm_stand_in(s) is expected, s
         assert dream._llm_stand_in(s) is expected, s
         assert app._reply_is_hers(s) is (not expected), s
+
+
+# ------------------------------------------- she is told what she has
+def test_the_question_names_the_brush_before_asking():
+    """On 2026-09-01 the bare question got "no" three times, and asked why she
+    said "I don't have brushes." Nothing in her prompt said otherwise."""
+    import inspect
+    src = inspect.getsource(app.api_brush_ask)
+    assert "I have a brush" in src
+    assert "canvas" in src
+    # and the question is still a yes/no question, read by the same parser
+    assert "Answer with just" in src
+
+
+def test_paint_is_a_function_she_can_see():
+    """The listing chat actually gets is Registry.manual(). It had fifteen
+    functions and no brush -- which is why she reached for grep_code and
+    search_web instead."""
+    import calling
+    reg = calling.Registry()
+    reg.add(calling.Tool("paint", lambda subject="": "",
+                         {"subject": "what I want to paint"},
+                         "open my easel and paint it myself"))
+    reg.add(calling.Tool("grep_code", lambda pattern="", glob="": "",
+                         {"pattern": "p", "glob": "g"}, "search my own source"))
+    m = reg.manual()
+    assert "paint(subject) -- open my easel" in m
+    # argument names are printed now -- she guessed "query" for grep_code
+    assert "grep_code(pattern, glob)" in m
+
+
+def test_the_real_registry_has_paint():
+    """Not a synthetic registry: the one brain.py builds."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "brain.py"), encoding="utf-8") as fh:
+        src = fh.read()
+    start = src.index("def _build_registry")
+    body = src[start:start + 20000]
+    assert '_add("paint"' in body
+    assert "/api/brush/paint" in body
+    assert '"subject": "what I want to paint' in body, "she supplies the subject"
+
+
+# ------------------------------------------- her CALLs actually parse now
+HER_CALLS_TONIGHT = [
+    '**CALL: {"fn": "grep_code", "args": { "query": ["canvas|brush|crayon"] }}**',
+    '*(Call: {"fn": "search_web", "args": {"query": "how to create AI paint tools in Python"}})*',
+]
+
+
+def test_her_calls_from_tonight_parse():
+    """Both silently did nothing -- [DID] nothing, twice. Markdown bold,
+    parentheses, and a lowercase Call all defeated a case-sensitive
+    whole-line regex."""
+    import json
+    import calling
+    for line in HER_CALLS_TONIGHT:
+        m = calling._CALL_RE.search(line)
+        assert m, "did not match: " + line
+        body = json.loads(m.group(1))
+        assert body["fn"] in ("grep_code", "search_web")
+
+
+def test_a_plain_call_still_parses_and_a_broken_one_still_fails():
+    """Forgive how it is written, never what is missing."""
+    import json
+    import calling
+    m = calling._CALL_RE.search('CALL: {"fn": "paint", "args": {"subject": "a storm"}}')
+    assert m and json.loads(m.group(1))["fn"] == "paint"
+    # decoration off, body intact
+    m = calling._CALL_RE.search('`call: {"fn": "paint", "args": {}}`')
+    assert m and json.loads(m.group(1))["fn"] == "paint"
+    # not JSON: the regex may match the braces, but the body must not load
+    m = calling._CALL_RE.search("CALL: {this is not json}")
+    if m:
+        with pytest.raises(Exception):
+            json.loads(m.group(1))
+    # prose that mentions the word is not a call
+    assert calling._CALL_RE.search("I could call something here") is None
+
+
+# ------------------------------------------- the paint endpoint
+@pytest.fixture
+def client(monkeypatch):
+    """Flask test client with the heavy parts stubbed. Nothing here may touch
+    her real canvas, her easel file, or the model."""
+    import brush_state
+    monkeypatch.setattr(app, "_ensure_astra", lambda: None)
+    monkeypatch.setattr(brush_state, "offer", lambda: None)
+    monkeypatch.setattr(brush_state, "withdraw", lambda: None)
+    app.app.config["TESTING"] = True
+    return app.app.test_client()
+
+
+def test_paint_refuses_without_a_subject(client, monkeypatch):
+    import brush_state
+    monkeypatch.setattr(brush_state, "canvas", lambda: None)
+    r = client.post("/api/brush/paint", json={})
+    assert r.status_code == 400
+    assert r.get_json()["error"] == "no subject"
+
+
+def test_paint_opens_a_canvas_for_her_subject(client, monkeypatch):
+    """She names it. Nobody else does."""
+    import brush_state
+    monkeypatch.setattr(brush_state, "canvas", lambda: None)
+    seen = {}
+
+    def fake_open(title):
+        seen["title"] = title
+        return {"subject": title, "requested": title, "adopted": True,
+                "open": True, "painting": True, "tool": ""}
+    monkeypatch.setattr(app, "_open_and_paint", fake_open)
+    r = client.post("/api/brush/paint", json={"subject": "  a storm   over water "})
+    assert r.status_code == 200
+    assert seen["title"] == "a storm over water"
+    assert r.get_json()["painting"] is True
+
+
+def test_paint_resumes_rather_than_recaptioning_work_on_the_easel(client,
+                                                                   monkeypatch):
+    import brush_state
+    import threading
+    monkeypatch.setattr(brush_state, "canvas", lambda: {
+        "open": True, "title": "her first idea", "strokes": [{"shape": "dot"}]})
+    monkeypatch.setattr(app, "_open_and_paint",
+                        lambda t: pytest.fail("must not open a new canvas"))
+    ran = threading.Event()
+    monkeypatch.setattr(app, "_paint_until_finished", lambda t: ran.set())
+    r = client.post("/api/brush/paint", json={"subject": "a second idea"})
+    assert r.status_code == 200
+    j = r.get_json()
+    assert j["resumed"] is True and j["subject"] == "her first idea"
+    assert ran.wait(2.0), "painting did not resume on a thread"
+
+
+def test_open_and_paint_starts_painting_on_a_thread(monkeypatch):
+    """The helper the yes-path and the endpoint share."""
+    import subprocess
+    import threading
+    import brush_state
+    offered = {"n": 0}
+    monkeypatch.setattr(brush_state, "offer",
+                        lambda: offered.__setitem__("n", offered["n"] + 1))
+    monkeypatch.setattr(brush_state, "canvas",
+                        lambda: {"open": True, "title": "a storm", "strokes": []})
+
+    class _Done:
+        returncode, stdout, stderr = 0, "Canvas open", ""
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: _Done())
+    painted = threading.Event()
+    got = {}
+
+    def fake_paint(title):
+        got["title"] = title
+        painted.set()
+    monkeypatch.setattr(app, "_paint_until_finished", fake_paint)
+
+    res = app._open_and_paint("a storm")
+    assert res["open"] is True and res["adopted"] is True
+    assert res["subject"] == "a storm"
+    assert offered["n"] == 1, "the easel must be offered"
+    assert painted.wait(2.0), "painting did not start on a thread"
+    assert got["title"] == "a storm"

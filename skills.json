@@ -20,7 +20,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.21020455581248734,
+      "a": 0.4122376600618472,
       "updated": 1787488833.5533848,
       "_open": 1787488833.5533848
     },
@@ -44,7 +44,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.21020455581248734,
+      "a": 0.4122376600618472,
       "updated": 1787488833.5700004,
       "_open": 1787488833.5700004
     },
@@ -83,18 +83,16 @@
       "name": "wait_then_speak",
       "note": "wait_then_speak",
       "cue": {},
-      "n_try": 240,
-      "n_ok": 240,
+      "n_try": 243,
+      "n_ok": 243,
       "last_error": "",
-      "latency_ema": 0.01887303026202396,
+      "latency_ema": 0.021942162901831614,
       "stage": "autonomous",
-      "salience": 2.84,
+      "salience": 3.0,
       "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788291989.9669616,
+      "updated": 1788292683.732539,
       "contents": [
-        "9c946d67-decb-477c-89bf-cad9362c76d3",
-        "002a7a69-766a-48dc-a3f6-00fb9243b249",
         "82351ffa-0797-4179-961f-fc153efc061d",
         "2ede7e0d-daf0-4106-955e-66aeb05a4cad",
         "3fe38704-91c4-4489-b95f-8c4215fda0ba",
@@ -116,7 +114,9 @@
         "0ba377ce-f600-4c30-af02-4f26744b8a52",
         "64a510a9-a77b-4d47-bdda-1b398ae6fc77",
         "9d0345cb-5ff7-4021-9222-4894bfc1456e",
-        "ffa7e3e7-a4e1-4696-ac8b-581be553d52c"
+        "ffa7e3e7-a4e1-4696-ac8b-581be553d52c",
+        "e533cf5b-2a84-4e94-a317-6cccef266b4f",
+        "e81deb37-56f4-4904-8d63-75506d75e541"
       ],
       "kind": "method"
     },
@@ -199,7 +199,7 @@
         "Self-Aware AI Neuro-Sama - YouTube",
         "Cozy - YouTube"
       ],
-      "n_seen": 3766,
+      "n_seen": 3821,
       "salience": 3.0,
       "residency": "ACTIVE"
     },

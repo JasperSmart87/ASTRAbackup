@@ -772,6 +772,19 @@ def cmd_save(_args):
     # The picture has just been rendered to be saved; looking at it is looking
     # at THAT image, not a reason to build it a second time.
     seen = _look(st, _finished)
+    # The picture is done and nothing waits on the next stroke, so this is where
+    # the slow half of learning belongs: go back over every wash logged so far
+    # and refit. Correcting one at a time keeps the running error honest but
+    # never settles the weights -- measured, it leaves the model unable to tell
+    # a faint wash from a heavy one. Never on a stroke; that wait is what v1
+    # took out.
+    try:
+        import brush_predictor as _bp
+        if _bp.needs_consolidation(_bp.load_artifact()):
+            _bp.consolidate()
+    except Exception:
+        # Learning is not allowed to cost her the painting she just finished.
+        pass
     st["open"] = False
     st["saved_to"] = out
     st["closed_ts"] = time.time()

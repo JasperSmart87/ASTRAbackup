@@ -660,6 +660,38 @@ def test_consider_advice_matches_what_actually_happens(sandbox):
             cands[pick]["alpha_255"], [cands[i]["alpha_255"] for i in order[:3]]))
 
 
+def test_finishing_a_painting_consolidates(sandbox):
+    """Rest is where the slow half of learning belongs.
+
+    Without this, the only thing that ever replayed was `consider`. Everything
+    else she sees -- the recent-error line after each wash, the prediction in
+    each tuple -- came from the one-pass model that cannot tell a faint wash
+    from a heavy one. If she never asked, she never got the better model.
+    """
+    _open_canvas()
+    _practise()                       # washes across several canvases
+    _open_canvas()
+    brush.cmd_stroke(["dot", "40", "40", "14", "navy"])
+    brush.cmd_stroke(["wash", "teal", "70"])
+    assert bp.needs_consolidation(bp.load_artifact()) is True
+
+    out = brush.cmd_save([])
+    assert "Saved:" in out, out[:200]
+    assert bp.needs_consolidation(bp.load_artifact()) is False, (
+        "finishing a picture must replay what it taught")
+
+
+def test_a_stroke_never_consolidates(sandbox):
+    """Replay is the slow half. Paying it mid-picture puts back the wait that
+    was taken out of the stroke path."""
+    _open_canvas()
+    _practise()
+    _open_canvas()
+    brush.cmd_stroke(["wash", "teal", "70"])
+    assert bp.needs_consolidation(bp.load_artifact()) is True, (
+        "a stroke must leave consolidation for rest")
+
+
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):
     """The sandbox fixture is load-bearing, so it is asserted, not assumed."""
     real = os.path.join(os.path.dirname(os.path.dirname(

@@ -91,8 +91,19 @@ def _isolate_her_state(tmp_path_factory):
     import importlib
 
     swapped = []
-    for mod_name, attr, fname in (("tone", "PATH", "tone_memory.json"),
-                                  ("skills", "PATH", "skills.json")):
+    # Only modules whose path is a module constant can be redirected here.
+    # preoccupations (app.py), knowledge_tags.json (friction.py), body_log
+    # (astra_tools/body.py) and body_anticipation (dream.py) build theirs
+    # inline at the call site, so isolating them would mean editing her
+    # runtime modules -- a bigger step than fixing test config, and not one to
+    # take quietly. A full suite still writes those four.
+    for mod_name, attr, fname in (
+            ("tone", "PATH", "tone_memory.json"),
+            ("skills", "PATH", "skills.json"),
+            # her learned action values: the epsilon-greedy bandit in
+            # dream._act_on_urge, and the only closed non-LLM learner she has
+            ("motor_memory", "STATE_PATH", "motor_memory.json"),
+            ("knowledge_tags", "STATE_PATH", "knowledge_tags.json")):
         try:
             mod = importlib.import_module(mod_name)
         except Exception:  # noqa: BLE001

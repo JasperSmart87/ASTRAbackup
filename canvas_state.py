@@ -1,0 +1,230 @@
+"""One state for the painting circuit: what is there, what I did, what I expected.
+
+This is the small shared state the brush loop reads and writes. Not a schema for
+the whole system -- one proven circuit's worth, and every later organ has to
+show it either changes this or is changed by it.
+
+    pixels/features   what the canvas measures right now
+    marks             what is actually on it, and what is still fresh
+    actions           what I can do next
+    goal              what I said I was painting
+    uncertainty       how much my model is worth here, and where it stops
+    last action       what I just did
+    prediction error  how wrong I was about it
+
+The reason to be strict about consumers: proprioception.json already exists,
+is written faithfully every cycle, is displayed, and NOTHING reads it to decide
+anything. A state that only describes is decoration. So this ships with a
+consumer that measurably changes behaviour -- _look reuses its answer when the
+pixels are byte-identical, which cannot lose information and does save a real
+network call -- and a second, harder judgement (should I spend a look at all?)
+that is computed and reported but deliberately NOT yet allowed to act, because
+it has not been gated.
+
+Distinct from brush_state.py, which turns canvas.json into prose for the
+present moment. This one is for machinery.
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import time
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_DIR = os.path.join(_HERE, "astra_workspace", "brush")
+_STATE = os.path.join(_DIR, "canvas_state.json")
+
+SCHEMA_VERSION = 1
+
+# A stroke that moves the canvas less than this has changed nothing worth
+# re-describing in words. Used only to REPORT an attention recommendation; it
+# does not suppress anything yet.
+LOOK_CHANGE_EPS = 0.01
+LOOK_SURPRISE_EPS = 0.08
+
+
+# ------------------------------------------------------------------ marks
+def marks_of(st):
+    """What is on the canvas, and what is still fresh since the last glaze."""
+    strokes = (st or {}).get("strokes") or []
+    by_shape = {}
+    for s in strokes:
+        k = s.get("shape", "?")
+        by_shape[k] = by_shape.get(k, 0) + 1
+    fresh = 0
+    for s in reversed(strokes):
+        if s.get("shape") == "wash":
+            break
+        fresh += 1
+    last = strokes[-1] if strokes else None
+    return {
+        "n": len(strokes),
+        "by_shape": by_shape,
+        "washes": by_shape.get("wash", 0),
+        "fresh_since_wash": fresh,
+        "last": None if last is None else {
+            "shape": last.get("shape"), "colour": last.get("colour"),
+            "alpha": last.get("alpha"), "width": last.get("width")},
+    }
+
+
+def actions_of(st):
+    """What can be done next, as data rather than as menu prose."""
+    from astra_tools import brush as _b
+    n = len((st or {}).get("strokes") or [])
+    room = _b.MAX_STROKES - n
+    acts = []
+    if room > 0:
+        acts.extend(["line", "curve", "dot", "circle", "rect", "poly"])
+        # The guard is part of what is genuinely available, not a footnote.
+        washes, fresh = _b._wash_tally(st)
+        if not (washes >= 3 and fresh > 0):
+            acts.append("wash")
+    acts.extend(["look", "consider", "undo", "save", "abandon"])
+    return {"strokes_left": max(0, room), "available": acts}
+
+
+# ------------------------------------------------------------ uncertainty
+def uncertainty_of(art, action=None):
+    """How much the model is worth here, and where its experience stops.
+
+    Three different things, kept apart on purpose:
+      cold        it has not earned an opinion yet
+      recent_mae  how wrong it has been lately -- calibration, NOT confidence
+      outside     this action is unlike anything it has actually done
+    """
+    import brush_predictor as bp
+    n = int((art or {}).get("n_samples", 0))
+    recent = [r.get("model_mae") for r in ((art or {}).get("recent") or [])[-5:]
+              if isinstance(r, dict) and r.get("model_mae") is not None]
+    out = {
+        "cold": n < bp.COLD_START_N,
+        "n_samples": n,
+        "consolidated_at": int((art or {}).get("consolidated_at", 0)),
+        "stale": bool(art) and bp.needs_consolidation(art),
+        "recent_mae": (sum(recent) / float(len(recent))) if recent else None,
+        "alpha_seen": [(art or {}).get("alpha_min"), (art or {}).get("alpha_max")],
+        "outside_experience": None,
+    }
+    if action is not None and art:
+        out["outside_experience"] = bool(bp.outside_experience(art, [action]))
+    return out
+
+
+# ------------------------------------------------------------------ build
+def build(st, features=None, last_action=None, predicted=None, observed=None,
+          error=None, art=None, pixels_sha=None, looked_sha=None,
+          looked_text=None, change=None):
+    """Assemble the state. Every field comes from something already measured."""
+    goal = (st or {}).get("title")
+    state = {
+        "schema_version": SCHEMA_VERSION,
+        "ts": time.time(),
+        "canvas": {
+            "open": bool((st or {}).get("open")),
+            "width": (st or {}).get("width"),
+            "height": (st or {}).get("height"),
+        },
+        "features": features,
+        "marks": marks_of(st),
+        "goal": {"title": goal},
+        "uncertainty": uncertainty_of(art, (last_action or None)),
+        "last_action": last_action,
+        "predicted": predicted,
+        "observed": observed,
+        "prediction_error": error,
+        "attention": attention(change, error, pixels_sha, looked_sha,
+                               looked_text),
+    }
+    try:
+        state["canvas"]["id"] = _canvas_id(st)
+        state["actions"] = actions_of(st)
+    except Exception:
+        state["actions"] = None
+    return state
+
+
+def _canvas_id(st):
+    import brush_predictor as bp
+    return bp.canvas_id(st)
+
+
+def attention(change, error, pixels_sha, looked_sha, looked_text):
+    """Would looking tell me anything?
+
+    Two layers, and only the first is allowed to act.
+
+    settled       the pixels are byte-identical to what was last described, so
+                  the answer cannot have changed. Reusing it loses nothing.
+                  THIS one is wired in.
+    worth_looking a judgement: little changed and my prediction was close, so a
+                  costly look is probably not worth it. Reported only. It has
+                  not been gated, and an ungated judgement does not get to
+                  suppress her eyes.
+    """
+    settled = bool(pixels_sha and looked_sha and pixels_sha == looked_sha)
+    surprise = None
+    if isinstance(error, dict):
+        surprise = error.get("mean")
+    quiet = ((change is not None and change < LOOK_CHANGE_EPS)
+             and (surprise is None or surprise < LOOK_SURPRISE_EPS))
+    return {
+        "pixels_sha256": pixels_sha,
+        "described_sha256": looked_sha,
+        "settled": settled,
+        "change_since_look": change,
+        "surprise": surprise,
+        # Advisory only. Nothing reads this to skip a look.
+        "worth_looking": (not settled) and (not quiet),
+        "why": ("the canvas is exactly as it was when I last described it"
+                if settled else
+                "little changed and I was close, so looking again would "
+                "probably tell me nothing new" if quiet else
+                "enough changed, or I was wrong enough, to be worth looking"),
+        "last_description": looked_text,
+    }
+
+
+# ------------------------------------------------------------------- io
+def write(state):
+    """Atomic, and never raises into the stroke path."""
+    try:
+        os.makedirs(_DIR, exist_ok=True)
+        tmp = _STATE + ".tmp"
+        with io.open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(state, fh, indent=1, sort_keys=True)
+        os.replace(tmp, _STATE)
+        return True
+    except Exception:
+        return False
+
+
+def read():
+    try:
+        with io.open(_STATE, encoding="utf-8") as fh:
+            s = json.load(fh)
+        return s if isinstance(s, dict) else None
+    except Exception:
+        return None
+
+
+def last_description():
+    """(sha, text) of the canvas as it was when the eyes last answered."""
+    s = read() or {}
+    a = s.get("attention") or {}
+    return a.get("described_sha256"), a.get("last_description")
+
+
+def note_description(pixels_sha, text):
+    """Record that THIS exact image is what the words describe."""
+    s = read()
+    if not isinstance(s, dict):
+        s = {"schema_version": SCHEMA_VERSION, "attention": {}}
+    a = dict(s.get("attention") or {})
+    a["described_sha256"] = pixels_sha
+    a["last_description"] = text
+    a["described_ts"] = time.time()
+    a["settled"] = True
+    s["attention"] = a
+    write(s)

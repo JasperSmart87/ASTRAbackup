@@ -179,6 +179,21 @@ def _look(st, img=None):
             img = _render(st, _PNG)
     except Exception as e:
         return "(I could not render the canvas: {}: {})".format(type(e).__name__, e)
+
+    # If this is byte-for-byte the image my last description was made from,
+    # the answer cannot have changed. Asking again costs a vision call and
+    # returns the same thing. This is the cheapest form of attention: not
+    # re-examining what has not moved.
+    _sha = None
+    try:
+        import brush_predictor as _bp_look
+        import canvas_state as _cs_look
+        _sha = _bp_look.pixels_sha256(img)
+        _seen_sha, _seen_text = _cs_look.last_description()
+        if _sha and _seen_sha == _sha and _seen_text:
+            return _seen_text
+    except Exception:
+        _sha = None
     try:
         import urllib.request
         buf = io.BytesIO()
@@ -206,7 +221,16 @@ def _look(st, img=None):
             headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=90) as r:
             out = json.loads(r.read().decode("utf-8"))
-        return (out["choices"][0]["message"]["content"] or "").strip() or "(no answer)"
+        _said = (out["choices"][0]["message"]["content"] or "").strip() or "(no answer)"
+        if _sha:
+            try:
+                import canvas_state as _cs_note
+                # Tie the words to the exact image they describe, so the reuse
+                # above can never hand back a description of a different canvas.
+                _cs_note.note_description(_sha, _said)
+            except Exception:
+                pass
+        return _said
     except Exception as e:
         return ("(my eyes did not answer: {}: {}. The canvas is rendered at {} "
                 "and the stroke list below is still true.)".format(
@@ -313,6 +337,42 @@ def _sm_error(pred, obs):
     return d
 
 
+def _write_canvas_state(st, s, cap, after_img):
+    """One record of where the circuit is, after the stroke has landed.
+
+    Assembled from what was already measured -- nothing here re-renders or
+    re-measures anything. Never raises: the state is a record of the work, not
+    a step in it.
+    """
+    try:
+        import brush_predictor as bp
+        import canvas_state as cs
+    except Exception:
+        return
+    try:
+        observed = cap.get("observed")
+        error = cap.get("error")
+        sha = bp.pixels_sha256(after_img) if after_img is not None else None
+        seen_sha, seen_text = cs.last_description()
+        change = None
+        if cap.get("before") and observed:
+            change = bp.mae(cap["before"], observed)
+        cs.write(cs.build(
+            st,
+            features=observed or cap.get("before"),
+            last_action=cap.get("action"),
+            predicted=cap.get("predicted"),
+            observed=observed,
+            error=error,
+            art=bp.load_artifact(),
+            pixels_sha=sha,
+            looked_sha=seen_sha,
+            looked_text=seen_text,
+            change=change))
+    except Exception:
+        pass
+
+
 def _sm_settle(st, s, cap, after_img):
     """Measure the result, learn from it, then write down what happened.
 
@@ -344,6 +404,9 @@ def _sm_settle(st, s, cap, after_img):
     except Exception as e:
         reason = "{}: {}".format(type(e).__name__, e)
     valid = bool(cap.get("ok") and observed is not None)
+    # The state is built from these rather than measuring the canvas a second
+    # time.
+    cap["observed"], cap["error"] = observed, error
     try:
         after_sha = bp.pixels_sha256(after_img) if after_img is not None else None
         bp.log_tuple(bp.make_record(
@@ -574,6 +637,7 @@ def cmd_stroke(args):
         after_img = None
     # 6-8: measure, learn under the lock, write the tuple.
     _sm_settle(st, s, cap, after_img)
+    _write_canvas_state(st, s, cap, after_img)
     # 9: numbers only. NO look -- a stroke never waits on the vision model.
     # _paint_until_finished calls `look` once per round, which is where I am
     # actually deciding anything; looking again after every individual stroke

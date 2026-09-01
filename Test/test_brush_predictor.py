@@ -23,7 +23,12 @@ pytest.importorskip("sklearn")
 pytest.importorskip("PIL")
 
 import brush_predictor as bp
+import canvas_state as cs
 from astra_tools import brush
+
+# Captured before any fixture stubs it out, so the caching test can exercise
+# the real thing.
+_REAL_LOOK = brush._look
 
 
 @pytest.fixture
@@ -43,6 +48,10 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(brush, "_STATE", str(d / "canvas.json"))
     monkeypatch.setattr(brush, "_PNG", str(d / "canvas.png"))
     monkeypatch.setattr(brush, "_SAVED", str(d / "paintings"))
+    # canvas_state writes too. Leaving it unpatched put test state into her
+    # real workspace; the guard test below now covers every module that writes.
+    monkeypatch.setattr(cs, "_DIR", str(d))
+    monkeypatch.setattr(cs, "_STATE", str(d / "canvas_state.json"))
     # No test may reach for the vision model. Every cmd_open was paying ~2.5s
     # for a refused connection, which is both slow and a dependency on whether
     # LM Studio happens to be up. The fast path under test never looks anyway.
@@ -692,11 +701,152 @@ def test_a_stroke_never_consolidates(sandbox):
         "a stroke must leave consolidation for rest")
 
 
+# ------------------------------------------------------- the shared state
+class _FakeEyes:
+    """A vision endpoint that answers instantly and counts being asked."""
+
+    def __init__(self, text="two marks on white"):
+        self.text = text
+        self.calls = 0
+
+    def __call__(self, req, timeout=None):
+        self.calls += 1
+        outer = self
+
+        class _R:
+            def read(self):
+                return json.dumps({"choices": [
+                    {"message": {"content": outer.text}}]}).encode("utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+        return _R()
+
+
+def test_a_stroke_writes_the_shared_state(sandbox):
+    """Every field the circuit needs, from what was already measured."""
+    _open_canvas()
+    brush.cmd_stroke(["dot", "40", "40", "12", "teal"])
+    s = cs.read()
+    assert s is not None, "no state was written"
+    for k in ("features", "marks", "goal", "uncertainty", "last_action",
+              "prediction_error", "attention", "actions"):
+        assert k in s, "missing {}".format(k)
+    assert s["marks"]["n"] == 1
+    assert s["marks"]["by_shape"]["dot"] == 1
+    assert s["last_action"]["shape"] == "dot"
+    assert s["goal"]["title"] == "test"
+    assert s["uncertainty"]["cold"] is True
+    assert "wash" in s["actions"]["available"]
+
+
+def test_the_state_agrees_with_the_tuple_it_came_from(sandbox):
+    """Assembled from the same measurement, not a second one."""
+    _open_canvas()
+    _practise()
+    _open_canvas()
+    brush.cmd_stroke(["dot", "30", "30", "12", "navy"])
+    brush.cmd_stroke(["wash", "teal", "70"])
+    rec = _read_log(sandbox)[-1]
+    s = cs.read()
+    assert s["observed"] == rec["observed"]
+    assert s["prediction_error"] == rec["error"]
+    assert s["last_action"]["alpha"] == rec["action"]["alpha"]
+
+
+def test_the_state_knows_when_a_wash_is_no_longer_available(sandbox):
+    """The guard is part of what is actually available, not a footnote."""
+    _open_canvas()
+    for i in range(3):
+        brush.cmd_stroke(["dot", str(20 + i * 20), "40", "8", "gold"])
+        brush.cmd_stroke(["wash", "teal", str(40 + i * 20)])
+    brush.cmd_stroke(["dot", "80", "80", "8", "navy"])   # fresh mark on top
+    s = cs.read()
+    assert "wash" not in s["actions"]["available"], (
+        "three glazes laid and fresh marks on top -- a fourth is refused")
+
+
+def test_look_does_not_re_ask_about_an_unchanged_canvas(sandbox, monkeypatch):
+    """The consumer that is allowed to act, and why it is safe.
+
+    Identical pixels cannot produce a different answer, so reusing the words
+    loses nothing and saves the one genuinely expensive call in the loop.
+    """
+    import urllib.request
+    eyes = _FakeEyes()
+
+    # Set the canvas up FIRST, while _look is still the fixture's stub.
+    # cmd_open reports with look=True, so restoring the real one any earlier
+    # spends a call on the blank canvas and the count starts at 1.
+    _open_canvas()
+    brush.cmd_stroke(["dot", "40", "40", "12", "teal"])
+    monkeypatch.setattr(brush, "_look", _REAL_LOOK)
+    monkeypatch.setattr(urllib.request, "urlopen", eyes)
+    st = brush._load()
+
+    first = brush._look(st)
+    assert eyes.calls == 1
+    again = brush._look(st)
+    assert eyes.calls == 1, "it asked twice about an identical canvas"
+    assert again == first
+
+    brush.cmd_stroke(["dot", "75", "70", "12", "gold"])
+    brush._look(brush._load())
+    assert eyes.calls == 2, "the canvas changed and it did not look"
+
+
+def test_a_reused_description_always_belongs_to_that_exact_image(sandbox,
+                                                                 monkeypatch):
+    """The reuse is keyed on the image hash, so it can never describe another
+    canvas. Worth asserting: handing back the wrong description would be a lie
+    told confidently."""
+    import urllib.request
+    eyes = _FakeEyes("first canvas")
+    monkeypatch.setattr(brush, "_look", _REAL_LOOK)
+    monkeypatch.setattr(urllib.request, "urlopen", eyes)
+
+    _open_canvas()
+    brush.cmd_stroke(["dot", "40", "40", "12", "teal"])
+    brush._look(brush._load())
+    sha, text = cs.last_description()
+    assert text == "first canvas"
+    assert sha == bp.pixels_sha256(brush._render(brush._load()))
+
+    eyes.text = "second canvas"
+    brush.cmd_stroke(["dot", "75", "70", "12", "gold"])
+    assert brush._look(brush._load()) == "second canvas"
+
+
+def test_the_attention_judgement_is_recorded_but_never_acts(sandbox):
+    """`worth_looking` is a guess that has not been gated, so it may report
+    and it may not suppress. Nothing reads it to skip a look."""
+    _open_canvas()
+    brush.cmd_stroke(["dot", "40", "40", "12", "teal"])
+    s = cs.read()
+    assert "worth_looking" in s["attention"]
+    assert "why" in s["attention"]
+    with open(os.path.join(os.path.dirname(os.path.dirname(
+            os.path.abspath(brush.__file__))), "astra_tools", "brush.py"),
+            encoding="utf-8") as _fh:
+        src = _fh.read()
+    assert "worth_looking" not in src, (
+        "brush.py reads worth_looking -- an ungated judgement must not decide "
+        "when she opens her eyes")
+
+
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):
     """The sandbox fixture is load-bearing, so it is asserted, not assumed."""
     real = os.path.join(os.path.dirname(os.path.dirname(
         os.path.abspath(brush.__file__))), "astra_workspace", "brush")
-    assert os.path.abspath(bp._LOG) != os.path.abspath(
-        os.path.join(real, "sensorimotor.jsonl"))
-    assert os.path.abspath(brush._STATE) != os.path.abspath(
-        os.path.join(real, "canvas.json"))
+    # Every path any of the three modules writes to. canvas_state was missing
+    # from this list once, and test state duly appeared in her workspace.
+    for got, name in ((bp._LOG, "sensorimotor.jsonl"),
+                      (bp._MODEL, "predictor.joblib"),
+                      (brush._STATE, "canvas.json"),
+                      (brush._PNG, "canvas.png"),
+                      (cs._STATE, "canvas_state.json")):
+        assert os.path.abspath(got) != os.path.abspath(
+            os.path.join(real, name)), "{} points at her workspace".format(name)

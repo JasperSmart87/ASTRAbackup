@@ -440,6 +440,123 @@ def gate9_decide(n_trials, log_path, k=6, seed=23):
             "pass": bool(mixed.get("pass") and fixed.get("pass"))}
 
 
+# ----------------------------------------------------------------- gate 10
+# To direct attention a signal must beat a metronome by this much at a
+# realistic budget. Set before the numbers were looked at.
+ATTENTION_BAR = 1.5
+
+
+def gate10_attention(log_path):
+    """Does any pre-action signal predict being wrong well enough to look on?
+
+    Everything here is computed from evidence available BEFORE the stroke. The
+    realised error must never be an input: a signal that reads the answer
+    predicts it perfectly and directs nothing.
+    """
+    import numpy as np
+
+    rows = washes(load_log(log_path))
+    if len(rows) < bp.COLD_START_N + 20:
+        return {"pass": False,
+                "why": "only {} washes; need {} to score anything".format(
+                    len(rows), bp.COLD_START_N + 20)}
+
+    recs = []
+    for i in range(bp.COLD_START_N, len(rows)):
+        hist, r = rows[:i], rows[i]
+        # Two fits of exactly the evidence available before this stroke. Where
+        # the fast and slow models disagree, the prediction is unstable -- and
+        # both already exist, so this costs nothing extra.
+        online, _ = _train_on(hist, epochs=1)
+        consol, _ = _train_on(hist, epochs=_replay_epochs(len(hist)))
+        x = np.asarray([_feat(r)], dtype=np.float64)
+        p_on = np.clip(online.predict(x)[0], 0, 1)
+        p_co = np.clip(consol.predict(x)[0], 0, 1)
+        y = np.asarray(_targ(r), dtype=np.float64)
+
+        alphas = [float(h["action"]["alpha"]) for h in hist]
+        a = float(r["action"]["alpha"])
+        recs.append({
+            "err": float(np.abs(p_co - y).mean()),
+            "disagreement": float(np.abs(p_on - p_co).mean()),
+            "outside": float(a > max(alphas) or a < min(alphas)),
+            "few_seen": float(-len(hist)),
+            "contrast": float(sum(r["before"]["std_rgb"]) / 3.0),
+        })
+
+    err = np.asarray([d["err"] for d in recs])
+    total, out = err.sum(), {"scored": len(recs), "mean_error": float(err.mean()),
+                             "signals": {}}
+    best = None
+    for name in ("disagreement", "outside", "few_seen", "contrast"):
+        v = np.asarray([d[name] for d in recs])
+        corr = float(np.corrcoef(v, err)[0, 1]) if v.std() > 1e-12 else 0.0
+        k = max(1, len(v) // 3)
+        order = np.argsort(v)
+        lo, hi = float(err[order[:k]].mean()), float(err[order[-k:]].mean())
+        caught = {}
+        for frac in (0.2, 0.3):
+            kk = max(1, int(round(len(err) * frac)))
+            step = max(1, int(round(1 / frac)))
+            by_sig = float(err[np.argsort(-v)[:kk]].sum() / total)
+            by_fix = float(err[np.arange(0, len(err), step)[:kk]].sum() / total)
+            # Front-loading needs no signal at all -- "look hard early, then
+            # stop" can be written down before she picks up a brush. Error
+            # decays with experience, so it is a strong baseline, and any
+            # signal that cannot beat it is not carrying information about
+            # WHICH stroke is risky.
+            by_front = float(err[:kk].sum() / total)
+            best_fixed = max(by_fix, by_front)
+            caught[frac] = {"signal": by_sig, "fixed": by_fix,
+                            "front": by_front, "best_fixed": best_fixed,
+                            "ratio": (by_sig / best_fixed) if best_fixed > 0 else 0.0,
+                            "perfect": float(err[np.argsort(-err)[:kk]].sum() / total)}
+        ratio = max(c["ratio"] for c in caught.values())
+        out["signals"][name] = {"corr": corr, "lo_third": lo, "hi_third": hi,
+                                "caught": caught, "best_ratio": ratio}
+        if best is None or ratio > best[1]:
+            best = (name, ratio)
+
+    out["best"] = best[0]
+    out["best_ratio"] = best[1]
+    out["pass"] = best[1] >= ATTENTION_BAR
+    return out
+
+
+def report_attention(path):
+    print("gate 10: has anything earned the right to direct her attention?")
+    print("  log: {}".format(path))
+    g = gate10_attention(path)
+    print("\nGATE 10  ATTENTION  {}".format(_line(g.get("pass"))))
+    if g.get("why"):
+        print("  {}".format(g["why"]))
+        return 1
+    print("  {} strokes scored, deployed-model error {:.4f}".format(
+        g["scored"], g["mean_error"]))
+    print("\n  {:14} {:>7} {:>9} {:>9} {:>8}".format(
+        "signal", "corr", "lo-third", "hi-third", "ratio"))
+    for name, s in g["signals"].items():
+        print("  {:14} {:>+7.3f} {:>9.4f} {:>9.4f} {:>7.2f}x".format(
+            name, s["corr"], s["lo_third"], s["hi_third"], s["best_ratio"]))
+    print("\n  error caught at a fixed look budget (the test that matters)")
+    print("  {:14} {:>7} {:>8} {:>9} {:>7} {:>8}".format(
+        "signal", "budget", "ranked", "every-Nth", "front", "perfect"))
+    for name, s in g["signals"].items():
+        for frac, c in sorted(s["caught"].items()):
+            print("  {:14} {:>6.0%} {:>8.0%} {:>9.0%} {:>7.0%} {:>8.0%}".format(
+                name, frac, c["signal"], c["fixed"], c["front"], c["perfect"]))
+    print("\n  `front` is front-loading: look hard early, then stop. It needs"
+          " no signal, so anything that cannot beat it is not telling her"
+          " which stroke is risky -- only that early ones are.")
+    print("\n  best: {} at {:.2f}x a metronome (bar {:.1f}x)".format(
+        g["best"], g["best_ratio"], ATTENTION_BAR))
+    print("\nVERDICT: {}".format(
+        "a signal may direct her looking" if g.get("pass") else
+        "NOTHING has earned it -- `worth_looking` stays unwired, and looking\n"
+        "         stays on the schedule the paint loop already uses"))
+    return 0 if g.get("pass") else 1
+
+
 # ------------------------------------------------------------------ drill
 def drill(n_canvases):
     """Real strokes through the real path, in a sandbox, spread on purpose."""
@@ -595,6 +712,9 @@ def main(argv=None):
                     help="gate 9: run N decision trials with a frozen model")
     ap.add_argument("--candidates", type=int, default=6,
                     help="how many candidate washes per decision trial")
+    ap.add_argument("--attention", action="store_true",
+                    help="gate 10: does any pre-action signal predict error "
+                         "well enough to spend a costly look on?")
     ap.add_argument("--consolidate", action="store_true",
                     help="replay the log and refit the live model (the slow "
                          "half of learning; belongs in rest)")
@@ -608,6 +728,8 @@ def main(argv=None):
         path = path or os.path.join(DRILL_DIR, "sensorimotor.jsonl")
     path = path or os.path.join(_ROOT, "astra_workspace", "brush",
                                 "sensorimotor.jsonl")
+    if a.attention:
+        return report_attention(path)
     if a.consolidate:
         bp._LOG = path
         bp._DIR = os.path.dirname(path)

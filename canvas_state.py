@@ -18,8 +18,8 @@ anything. A state that only describes is decoration. So this ships with a
 consumer that measurably changes behaviour -- _look reuses its answer when the
 pixels are byte-identical, which cannot lose information and does save a real
 network call -- and a second, harder judgement (should I spend a look at all?)
-that is computed and reported but deliberately NOT yet allowed to act, because
-it has not been gated.
+which HAS now been gated and FAILED, so it is computed, recorded and read by
+nothing. The numbers are below.
 
 Distinct from brush_state.py, which turns canvas.json into prose for the
 present moment. This one is for machinery.
@@ -42,6 +42,40 @@ SCHEMA_VERSION = 1
 # does not suppress anything yet.
 LOOK_CHANGE_EPS = 0.01
 LOOK_SURPRISE_EPS = 0.08
+
+# Why worth_looking is computed and then ignored.
+#
+# Attention means spending a costly look where it will do the most good. That
+# only works if something can say, BEFORE the stroke, that the model is about
+# to be wrong. Four candidates were tested against 89 real strokes
+# (tools/brush_eval.py --attention), scored on how much of the total error a
+# fixed budget of looks catches when ranked by each:
+#
+#   signal          corr    20% budget   30% budget   vs best schedule
+#   disagreement   +0.305      27%          37%            0.79x
+#   outside        +0.172      20%          26%            0.56x
+#   few_seen       +0.609      36%          47%            1.00x
+#   contrast       -0.224      20%          27%            0.57x
+#   ---- baselines ----
+#   every-Nth                  23%          33%
+#   front-loaded               36%          47%
+#   perfect                    42%          55%
+#
+# few_seen has the strongest correlation and is worthless: it is -len(history),
+# so ranking by it IS front-loading -- look hard early, then stop -- which is a
+# policy that can be written down before she picks up a brush. It scores
+# exactly 1.00x against the schedule it literally is. An earlier version of the
+# gate lacked that baseline and passed it at 1.57x, which was my measuring
+# stick being too weak, not a result.
+#
+# Nothing beats a fixed schedule. So there is no attention here yet, only a
+# metronome, and `worth_looking` does not get to decide when she opens her
+# eyes. A test greps brush.py to keep it unwired.
+#
+# What would change this: more data (89 strokes is thin), or a real uncertainty
+# estimate rather than a proxy -- prediction intervals, or an ensemble whose
+# spread is fitted rather than assumed. Re-run the gate; it is built to be
+# re-run.
 
 
 # ------------------------------------------------------------------ marks
@@ -158,10 +192,8 @@ def attention(change, error, pixels_sha, looked_sha, looked_text):
     settled       the pixels are byte-identical to what was last described, so
                   the answer cannot have changed. Reusing it loses nothing.
                   THIS one is wired in.
-    worth_looking a judgement: little changed and my prediction was close, so a
-                  costly look is probably not worth it. Reported only. It has
-                  not been gated, and an ungated judgement does not get to
-                  suppress her eyes.
+    worth_looking a judgement, and a MEASURED FAILURE. Reported, read by
+                  nothing. See below.
     """
     settled = bool(pixels_sha and looked_sha and pixels_sha == looked_sha)
     surprise = None

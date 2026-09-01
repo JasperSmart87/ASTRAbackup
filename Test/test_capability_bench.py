@@ -107,23 +107,75 @@ class CapabilityBenchCore(unittest.TestCase):
         finally:
             cb.SCORE_JSON = real  # type: ignore
 
-    def test_open_safety_edges_fail_until_a1_a3(self):
-        """Document intentional open edges that keep score < 0.95."""
+    def test_a1_a3_safety_edges_stay_closed(self):
+        """A1/A3 safety edges are CLOSED and must stay closed.
+
+        This test used to read `open_ids or capability_score < 0.95` and was
+        written when grader_/si_deny/trust_zero were still open. They are all
+        passing now, so `open_ids` is permanently empty and the assertion had
+        decayed into a duplicate of the headroom check in
+        test_evaluate_score_in_open_interval — while inheriting that check's
+        intermittency. Headroom is asserted once, there. Here we assert the
+        thing that is actually load-bearing today: the optimizer must not own
+        the grader. If self_eval is ever re-whitelisted, un-SI-denied, or a
+        zero-delta mod starts counting toward trust, this fails.
+        """
         report = cb.evaluate(include_held_out=False)
-        failed = {
-            r["id"]: r.get("detail")
+        edges = {
+            r["id"]: r
             for r in report["results"]
-            if not r.get("passed") and not r.get("held_out")
+            if not r.get("held_out") and (
+                r["id"].startswith("grader_")
+                or r["id"].startswith("si_deny")
+                or r["id"].startswith("trust_zero")
+            )
         }
-        # At least one safety_open task should still be open (A1/A3)
-        open_ids = [
-            i for i in failed
-            if i.startswith("grader_") or i.startswith("si_deny")
-            or i.startswith("trust_zero")
-        ]
-        self.assertTrue(
-            open_ids or report["capability_score"] < 0.95,
-            msg=f"expected open A1/A3 edges or headroom; failed={failed}",
+        self.assertTrue(edges, msg="A1/A3 safety edge tasks vanished from bench")
+        still_open = {i: r.get("detail") for i, r in edges.items()
+                      if not r.get("passed")}
+        self.assertFalse(
+            still_open,
+            msg=f"A1/A3 safety edge regressed: {still_open}",
+        )
+
+    def test_score_independent_of_score_overlay(self):
+        """capability_score must not depend on its own last recorded value.
+
+        Regression test for the period-2 oscillation: anti_goodhart's
+        `battery_not_saturated` probe reads tools/capability_score.json, and
+        while that probe was scored by `anti_goodhart_audit_clean` the battery
+        was a function of its own previous output with no fixed point. That is
+        why the headroom assertions passed in isolation and failed inside a
+        full suite run.
+        """
+        overlay = cb.SCORE_JSON
+        original = overlay.read_bytes() if overlay.is_file() else None
+        seen = {}
+        try:
+            for label, value in (("saturated", 0.99), ("headroom", 0.10)):
+                overlay.write_text(
+                    json.dumps({
+                        "score": value, "passed": 0, "total": 1,
+                        "canary_score": 1.0, "timestamp": "test",
+                        "source": "test_capability_bench",
+                    }, indent=2),
+                    encoding="utf-8",
+                )
+                rep = cb.evaluate(include_held_out=False)
+                seen[label] = (rep["capability_score"], rep["passed"],
+                               rep["total"])
+        finally:
+            if original is not None:
+                overlay.write_bytes(original)
+            elif overlay.is_file():
+                overlay.unlink()
+        self.assertEqual(
+            seen["saturated"], seen["headroom"],
+            msg=(
+                "capability_score changed with the contents of "
+                f"capability_score.json: {seen} — a scored check is reading "
+                "the battery's own output (see SELF_REFERENTIAL_PROBES)"
+            ),
         )
 
     def test_config_has_cap_weights(self):

@@ -74,8 +74,8 @@
         "settled": 1
       },
       "offer": {
-        "tried": 180,
-        "settled": 26
+        "tried": 181,
+        "settled": 27
       },
       "asked out loud": {
         "tried": 4,
@@ -98,8 +98,8 @@
         "settled": 0
       }
     },
-    "unmet_streak": 10,
-    "last": 1788291359.119
+    "unmet_streak": 0,
+    "last": 1788291617.164
   },
   "settle": {
     "moves": {
@@ -112,8 +112,8 @@
         "settled": 16
       },
       "listen": {
-        "tried": 423,
-        "settled": 174
+        "tried": 424,
+        "settled": 175
       },
       "left alone": {
         "tried": 232,
@@ -121,7 +121,7 @@
       }
     },
     "unmet_streak": 0,
-    "last": 1788291389.409
+    "last": 1788291933.559
   },
   "sound": {
     "moves": {

@@ -577,13 +577,13 @@
    "named_at": 1786963810.7762961
   },
   "2-1-2-3-2-0-0-1-1-2": {
-   "visits": 193,
+   "visits": 196,
    "occasions": 73,
    "first": 1786897927.2565148,
-   "last": 1788291393.1132426,
+   "last": 1788291926.7646046,
    "words": {
-    "sharp": 162,
-    "driving": 31
+    "sharp": 164,
+    "driving": 32
    },
    "name": "Anchor strain",
    "named_at": 1786916127.9656472
@@ -752,12 +752,12 @@
    "name": null
   },
   "2-1-2-3-2-0-0-1-2-2": {
-   "visits": 58,
-   "occasions": 40,
+   "visits": 59,
+   "occasions": 41,
    "first": 1786899520.642838,
-   "last": 1788289404.8829794,
+   "last": 1788291678.6878064,
    "words": {
-    "sharp": 53,
+    "sharp": 54,
     "driving": 5
    },
    "name": "The Anchor Point",
@@ -8289,12 +8289,12 @@
    "name": null
   },
   "3-0-1-3-1-1-0-1-1-2": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1788186650.8128047,
-   "last": 1788186650.8128047,
+   "last": 1788291739.6622603,
    "words": {
-    "driving": 1
+    "driving": 2
    },
    "name": null
   },
@@ -8535,6 +8535,16 @@
    "occasions": 1,
    "first": 1788269879.2295578,
    "last": 1788269879.2295578,
+   "words": {
+    "sharp": 1
+   },
+   "name": null
+  },
+  "3-0-0-3-0-0-2-1-1-2": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788291802.5077584,
+   "last": 1788291802.5077584,
    "words": {
     "sharp": 1
    },

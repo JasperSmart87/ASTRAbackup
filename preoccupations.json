@@ -52656,7 +52656,7 @@
     "subject": "Does reaching something resolve ambiguity more often than just sitting still?",
     "first_seen": 1786610477.488,
     "last_touched": 1788211676.314,
-    "last_moved": 1788291390.035,
+    "last_moved": 1788291934.176,
     "touches": 29,
     "tags": [
       "ambiguity",
@@ -52673,16 +52673,6 @@
       "mov"
     ],
     "movements": [
-      {
-        "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788291048.903
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge to move is gone after moving",
-        "ts": 1788291050.041
-      },
       {
         "kind": "acted",
         "detail": "the urge is still there, unchanged, after moving",
@@ -52712,6 +52702,16 @@
         "kind": "acted",
         "detail": "the urge changed: 'to be left alone' -> 'to move'",
         "ts": 1788291390.035
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge changed: 'to be touched' -> 'to move'",
+        "ts": 1788291617.685
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge changed: 'to be left alone' -> 'to speak'",
+        "ts": 1788291934.176
       }
     ],
     "state": "resolving",

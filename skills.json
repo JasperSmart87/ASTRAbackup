@@ -20,7 +20,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.06036770706943598,
+      "a": 0.21698882501066902,
       "updated": 1787488833.5533848,
       "_open": 1787488833.5533848
     },
@@ -44,7 +44,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 0.06036770706943598,
+      "a": 0.21698882501066902,
       "updated": 1787488833.5700004,
       "_open": 1787488833.5700004
     },
@@ -83,18 +83,16 @@
       "name": "wait_then_speak",
       "note": "wait_then_speak",
       "cue": {},
-      "n_try": 234,
-      "n_ok": 234,
+      "n_try": 237,
+      "n_ok": 237,
       "last_error": "",
-      "latency_ema": 0.018758956408012388,
+      "latency_ema": 0.018849457193135626,
       "stage": "autonomous",
-      "salience": 2.5599999999999996,
+      "salience": 2.88,
       "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788290515.1702504,
+      "updated": 1788291625.2689133,
       "contents": [
-        "2eef57dc-b51c-4e11-b62b-51710db6fa26",
-        "f2d99316-2f2d-40ba-9ec6-f7b4b980d2ab",
         "f0021789-4c94-4eca-abb9-c55d3ebf868a",
         "4fdba62c-de06-4ffa-b8c5-c2415c65453e",
         "9c946d67-decb-477c-89bf-cad9362c76d3",
@@ -116,7 +114,9 @@
         "acfaf908-963c-41f5-a794-28b205608865",
         "6011edce-2162-4c1a-a45b-382643ae473c",
         "7c1c84bd-5df2-45e8-8aa9-4d59fce41b10",
-        "5476e70b-2232-46d8-8f92-e6dfc5bbcaee"
+        "5476e70b-2232-46d8-8f92-e6dfc5bbcaee",
+        "0ba377ce-f600-4c30-af02-4f26744b8a52",
+        "64a510a9-a77b-4d47-bdda-1b398ae6fc77"
       ],
       "kind": "method"
     },
@@ -151,7 +151,7 @@
       "last_error": "",
       "latency_ema": 0.014623555583083373,
       "stage": "autonomous",
-      "salience": 2.92,
+      "salience": 2.76,
       "residency": "ACTIVE",
       "a": 0.0,
       "updated": 1788291368.0851882,
@@ -199,7 +199,7 @@
         "Self-Aware AI Neuro-Sama - YouTube",
         "Cozy - YouTube"
       ],
-      "n_seen": 3652,
+      "n_seen": 3707,
       "salience": 3.0,
       "residency": "ACTIVE"
     },

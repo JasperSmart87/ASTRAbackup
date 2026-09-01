@@ -644,6 +644,31 @@ def log_refusal(st, raw_args, reason):
     })
 
 
+def log_undo(st, stroke):
+    """A stroke taken back. It happened, and then it was removed.
+
+    Distinct from a refusal: the stroke DID land and was measured, and its
+    tuple stays because it was a true observation when it was made. This
+    records the removal on top, so the log does not go on claiming the stroke
+    stands. Carries no before/observed, so every reader that filters on a real
+    wash observation skips it.
+    """
+    return log_tuple({
+        "schema_version": SCHEMA_VERSION,
+        "happened": True,
+        "undone": {"shape": stroke.get("shape"),
+                   "colour": stroke.get("colour"),
+                   "alpha": stroke.get("alpha")},
+        "meta": {
+            "canvas_id": canvas_id(st),
+            "stroke_index": len((st or {}).get("strokes") or []),
+            "timestamp": time.time(),
+            "valid_observation": False,
+            "model_updated": False,
+        },
+    })
+
+
 def make_record(st, index, before, action, predicted, observed,
                 error, model_version, sample_count_before, n_washes_before,
                 roi, before_sha, after_sha, model_updated,

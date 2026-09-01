@@ -861,10 +861,15 @@ def test_a_refused_stroke_is_recorded_as_something_that_did_not_happen(sandbox):
 
 def test_a_refusal_trains_nothing_and_is_skipped_by_every_reader(sandbox):
     """A stroke that was never laid has no outcome to learn from."""
-    _open_canvas()
     _practise()
+    _open_canvas()                      # _practise abandons its last canvas
     before = bp.load_artifact()["n_samples"]
-    brush.cmd_stroke(["wash", "notacolour", "40"])
+    n_log = len(_read_log(sandbox))
+    out = brush.cmd_stroke(["wash", "notacolour", "40"])
+    # Assert the premise: the refusal must actually have happened, or this
+    # test passes by doing nothing.
+    assert "do not have a colour" in out, out[:120]
+    assert len(_read_log(sandbox)) == n_log + 1, "the refusal was not recorded"
     assert bp.load_artifact()["n_samples"] == before, "it trained on a non-event"
 
     import tools.brush_eval as be
@@ -1101,6 +1106,73 @@ def test_joining_a_colour_never_eats_an_argument(sandbox):
     assert brush._parse_stroke(
         ["circle", "50", "50", "20", "navy", "outline_width=3"])["width"] == 3
     assert brush._parse_stroke(["dot", "10", "10", "5", "blue"])["colour"] == "blue"
+
+
+def test_undo_leaves_the_state_describing_the_canvas_that_exists(sandbox):
+    """It used to name the stroke she had just taken back.
+
+        canvas       : 1 stroke (teal)
+        canvas_state : 2 strokes, last_action = the GOLD dot
+
+    The one field meant to answer "what did I just do?" was describing an
+    action that no longer existed. Only cmd_stroke wrote the state; undo, save
+    and abandon change the canvas without going through it.
+    """
+    _open_canvas()
+    brush.cmd_stroke(["dot", "30", "30", "10", "teal"])
+    brush.cmd_stroke(["dot", "60", "60", "10", "gold"])
+    brush.cmd_undo([])
+
+    st = brush._load()
+    s = cs.read()
+    assert len(st["strokes"]) == 1
+    assert s["marks"]["n"] == 1, "the state still counted the undone stroke"
+    assert s["last_action"]["colour_rgb"] == bp.action_of(
+        st, st["strokes"][-1])["colour_rgb"], "it named the stroke she undid"
+
+
+def test_taking_a_stroke_back_is_recorded(sandbox):
+    """A history of intention and effect that omits "I took that back" is not
+    a history of effect."""
+    _open_canvas()
+    brush.cmd_stroke(["dot", "30", "30", "10", "teal"])
+    brush.cmd_undo([])
+    log = _read_log(sandbox)
+    assert len(log) == 2, "the undo left no trace"
+    assert log[-1]["undone"]["colour"] == "teal"
+    assert log[-1]["happened"] is True, "the undo itself did happen"
+
+
+def test_the_undone_strokes_own_tuple_survives(sandbox):
+    """It was a true measurement when it was made. Deleting it to match a
+    later decision would be falsifying the evidence."""
+    _open_canvas()
+    brush.cmd_stroke(["dot", "30", "30", "10", "teal"])
+    before = _read_log(sandbox)
+    assert before[0]["happened"] is True and before[0]["observed"]
+    brush.cmd_undo([])
+    after = _read_log(sandbox)
+    assert after[0] == before[0], "the original observation was altered"
+
+
+def test_an_undo_record_trains_nothing(sandbox):
+    _practise()
+    _open_canvas()                      # _practise abandons its last canvas
+    n = bp.load_artifact()["n_samples"]
+    out = brush.cmd_stroke(["wash", "teal", "60"])
+    assert "laid down" in out, out[:120]     # the premise
+    brush.cmd_undo([])
+    import tools.brush_eval as be
+    rows = be.washes(be.load_log(os.path.join(str(sandbox), "sensorimotor.jsonl")))
+    assert all("undone" not in r for r in rows), "an undo reached the evaluator"
+    assert bp.load_artifact()["n_samples"] == n + 1, "the wash itself still counted"
+
+
+def test_saving_leaves_the_state_saying_the_canvas_is_closed(sandbox):
+    _open_canvas()
+    brush.cmd_stroke(["dot", "30", "30", "10", "teal"])
+    brush.cmd_save([])
+    assert cs.read()["canvas"]["open"] is False
 
 
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):

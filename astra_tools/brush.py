@@ -373,6 +373,35 @@ def _write_canvas_state(st, s, cap, after_img):
         pass
 
 
+def _refresh_canvas_state(st, note=None):
+    """Rebuild the shared state from the canvas as it now stands.
+
+    cmd_stroke writes the state with a stroke's measurements. undo, save and
+    abandon change the canvas without one, and used to leave the state
+    describing a stroke that was no longer there.
+    """
+    try:
+        import brush_predictor as bp
+        import canvas_state as cs
+    except Exception:
+        return
+    try:
+        img = _render(st)
+        w, h = int(st["width"]), int(st["height"])
+        seen_sha, seen_text = cs.last_description()
+        last = (st.get("strokes") or [])
+        cs.write(cs.build(
+            st,
+            features=bp.measure(img, [0, 0, w, h], st.get("background", "white")),
+            last_action=bp.action_of(st, last[-1]) if last else None,
+            predicted=None, observed=None, error=None,
+            art=bp.load_artifact(),
+            pixels_sha=bp.pixels_sha256(img),
+            looked_sha=seen_sha, looked_text=seen_text, change=None))
+    except Exception:
+        pass
+
+
 def _sm_settle(st, s, cap, after_img):
     """Measure the result, learn from it, then write down what happened.
 
@@ -879,7 +908,19 @@ def cmd_undo(_args):
         return "Nothing to undo yet.\n\n" + _menu(st)
     gone = st["strokes"].pop()
     _save_state(st)
-    return _report(st, "Took back the last stroke ({}).".format(gone["shape"]))
+    # Taking a stroke back is an event. The log said it stood; a record of
+    # intention and effect that omits "I took that back" is not a record of
+    # effect. The stroke's own tuple stays -- it was a true measurement when it
+    # was made, and deleting it to match a later decision would be falsifying
+    # the evidence.
+    try:
+        import brush_predictor as _bp_undo
+        _bp_undo.log_undo(st, gone)
+    except Exception:
+        pass
+    _refresh_canvas_state(st)
+    return _report(st, "Took back the last stroke ({}).".format(gone["shape"]),
+                   look=False)
 
 
 def cmd_save(_args):
@@ -919,6 +960,7 @@ def cmd_save(_args):
     st["saved_to"] = out
     st["closed_ts"] = time.time()
     _save_state(st)
+    _refresh_canvas_state(st)
     return ("Saved: {}\n{} stroke(s), {}x{}.\nWhat the finished picture looks "
             "like:\n  {}\n\nThe canvas is closed. `open` starts a new one."
             .format(out, len(st["strokes"]), st["width"], st["height"], seen))

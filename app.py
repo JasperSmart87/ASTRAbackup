@@ -3633,8 +3633,12 @@ def _reply_is_hers(text) -> bool:
                     or s.startswith("I lost that thought."))
 
 
-def _ask_her(question, wait_s: float = 2.0):
+def _ask_her(question, wait_s: float = 2.0, speaker: str = ""):
     """Put a question to her under the cognitive lock. Returns (answer, busy).
+
+    `speaker` is who is asking. With it, brain.think puts "Talking to me:
+    <speaker>" in her prompt; without it the question arrives from nobody,
+    which is how the paint button's question used to arrive.
 
     Never blocks indefinitely. Her tools run as subprocesses that call back
     into this app, so a blocking acquire here can be waiting on a lock held by
@@ -3645,7 +3649,7 @@ def _ask_her(question, wait_s: float = 2.0):
     if not cognitive_lock.acquire(timeout=wait_s):
         return None, True
     try:
-        answer, _ = brain.think(question)
+        answer, _ = brain.think(question, speaker=speaker)
         return answer, False
     finally:
         cognitive_lock.release()
@@ -3965,14 +3969,21 @@ def api_brush_ask():
         # 2026-09-01 the bare question got "no" three times, and when Jasper
         # asked why: "I don't have brushes." Nothing in her prompt said
         # otherwise -- offer() only runs after a yes, and the brush block is
-        # discarded by the synthesis prompt anyway. First person, because
-        # _ask_her puts this to her as her own present moment.
-        q1 = ("I have a brush: a canvas I can lay strokes on, look at, and "
-              "save as a picture. Do you want to paint something right now? "
-              "Answer with just yes or no.")
-        push_event("message", {"sender": "user", "text": q1})
-        console_print("\n[BRUSH] asked: " + q1)
-        a1, _busy = _ask_her(q1)
+        # discarded by the synthesis prompt anyway.
+        #
+        # SECOND person, and from a named asker. The same endpoint serves the
+        # dashboard button and her own `brush.py | ask` and cannot tell who
+        # pressed it, so the question comes from the easel: her prompt says
+        # "Talking to me: the easel", and the dashboard line -- which has no
+        # name tag on the user side -- carries [easel] in the text. Without
+        # both, it read as Jasper claiming to have a brush.
+        _asker = "the easel"
+        q1 = ("You have a brush: a canvas you can lay strokes on, look at, "
+              "and save as a picture. Do you want to paint something right "
+              "now? Answer with just yes or no.")
+        push_event("message", {"sender": "user", "text": "[easel] " + q1})
+        console_print("\n[BRUSH] the easel asked: " + q1)
+        a1, _busy = _ask_her(q1, speaker=_asker)
         if _busy:
             log.info("[BRUSH] she is mid-thought; the question was not put.")
             return jsonify({"asked": False, "busy": True, "wants": None,
@@ -4001,9 +4012,9 @@ def api_brush_ask():
                             "open": bool(_bs.canvas())})
 
         q2 = "What do you want to paint? Say it in a few words."
-        push_event("message", {"sender": "user", "text": q2})
-        console_print("[BRUSH] asked: " + q2)
-        a2, _busy2 = _ask_her(q2)
+        push_event("message", {"sender": "user", "text": "[easel] " + q2})
+        console_print("[BRUSH] the easel asked: " + q2)
+        a2, _busy2 = _ask_her(q2, speaker=_asker)
         if _busy2:
             # She said yes and then became busy. Opening a canvas she has not
             # named would be us choosing the subject, so open nothing and let

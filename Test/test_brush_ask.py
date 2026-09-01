@@ -231,10 +231,45 @@ def test_the_question_names_the_brush_before_asking():
     said "I don't have brushes." Nothing in her prompt said otherwise."""
     import inspect
     src = inspect.getsource(app.api_brush_ask)
-    assert "I have a brush" in src
+    assert "You have a brush" in src
     assert "canvas" in src
     # and the question is still a yes/no question, read by the same parser
     assert "Answer with just" in src
+
+
+def test_the_question_is_in_the_askers_voice_not_hers():
+    """It is pushed to the dashboard as the user's message and put to her by
+    _ask_her. In first person -- "I have a brush" -- it read as whoever
+    pressed the button claiming to own one. Second person, from the asker."""
+    import inspect
+    src = inspect.getsource(app.api_brush_ask)
+    assert "I have a brush" not in src
+
+
+def test_the_question_says_who_is_asking():
+    """She was never told. _ask_her passed no speaker, so the "Talking to me:"
+    line was skipped and the question arrived from nobody; on the dashboard
+    the user side has no name tag, so it looked like Jasper typing."""
+    import inspect
+    src = inspect.getsource(app.api_brush_ask)
+    assert 'speaker=_asker' in src
+    assert '"[easel] " + q1' in src
+    assert '"[easel] " + q2' in src
+    sig = inspect.signature(app._ask_her)
+    assert "speaker" in sig.parameters
+
+
+def test_ask_her_forwards_the_speaker(monkeypatch):
+    seen = {}
+
+    class _Brain:
+        def think(self, q, speaker=""):
+            seen["q"], seen["speaker"] = q, speaker
+            return "yes", ""
+    monkeypatch.setattr(app, "brain", _Brain())
+    a, busy = app._ask_her("Do you want to paint?", speaker="the easel")
+    assert (a, busy) == ("yes", False)
+    assert seen["speaker"] == "the easel"
 
 
 def test_paint_is_a_function_she_can_see():

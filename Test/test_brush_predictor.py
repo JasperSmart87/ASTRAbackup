@@ -1008,6 +1008,35 @@ def test_a_genuinely_wrong_stroke_is_still_refused(sandbox):
         brush._parse_stroke(["dot", "10", "10", "5", "moonsilver"])
 
 
+def test_a_canvas_unlike_any_she_has_washed_over_is_flagged(sandbox):
+    """Her experience has two dimensions and only one was guarded.
+
+    Her real washes tonight were all on a flat canvas -- contrast 0.000, 0.026,
+    0.045 -- while her alpha range was wide, 0.16 to 0.86. So the alpha check
+    passed everything and a wash over finished work, the exact case this was
+    built for, would have got a confident answer from a regime she has never
+    been in.
+    """
+    _open_canvas()
+    for i, a in enumerate([40, 90, 140, 190, 220, 60, 110, 160, 30, 200, 80, 130]):
+        brush.cmd_stroke(["wash", ["teal", "gold", "navy"][i % 3], str(a)])
+    assert bp.consolidate()[0]
+    art = bp.load_artifact()
+
+    flat = bp.measure(brush._render(brush._load()), [0, 0, 96, 96], "white")
+    cand = [bp.wash_action("teal", 120)]                 # squarely ordinary
+    assert bp.outside_experience(art, cand, before=flat) == [], (
+        "a flat canvas is exactly what she has washed over")
+
+    busy = {"mean_rgb": [0.5, 0.5, 0.5], "std_rgb": [0.35, 0.35, 0.35],
+            "coverage": 1.0}
+    assert bp.outside_experience(art, cand, before=busy) == [0], (
+        "a canvas full of marks is unlike anything she has washed")
+
+    # Without `before` the check is alpha-only, as it was.
+    assert bp.outside_experience(art, cand) == []
+
+
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):
     """The sandbox fixture is load-bearing, so it is asserted, not assumed."""
     real = os.path.join(os.path.dirname(os.path.dirname(

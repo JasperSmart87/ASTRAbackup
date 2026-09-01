@@ -236,6 +236,8 @@ def _blank():
         "consolidated_at": 0,
         "alpha_min": None,
         "alpha_max": None,
+        "contrast_min": None,
+        "contrast_max": None,
         "last_feedback": None,
         "eta0": ETA0,
         "seed": SEED,
@@ -347,7 +349,17 @@ def choose(art, before, candidates, target, n_washes_before=0):
     return ranked[0][0], ranked
 
 
-def outside_experience(art, candidates, margin=0.10):
+def contrast(before):
+    """How much variation is on the canvas -- the thing a wash mutes."""
+    try:
+        s = (before or {}).get("std_rgb") or [0.0, 0.0, 0.0]
+        return float(sum(s) / 3.0)
+    except Exception:
+        return 0.0
+
+
+def outside_experience(art, candidates, margin=0.10, before=None,
+                       contrast_margin=0.05):
     """Indices of candidates using an alpha unlike anything I have laid.
 
     A ranking over these is extrapolation. It is still returned -- an
@@ -361,6 +373,16 @@ def outside_experience(art, candidates, margin=0.10):
         # is NOT the same claim as "stronger than anything I have laid" --
         # callers must not word it that way.
         return list(range(len(candidates)))
+
+    # A canvas unlike any she has washed over makes EVERY candidate a guess,
+    # however ordinary its alpha. Her three real washes were all on a flat
+    # canvas, so a wash over finished work is exactly this case.
+    clo, chi = art.get("contrast_min"), art.get("contrast_max")
+    if before is not None and clo is not None and chi is not None:
+        ct = contrast(before)
+        if ct < clo - contrast_margin or ct > chi + contrast_margin:
+            return list(range(len(candidates)))
+
     out = []
     for i, c in enumerate(candidates):
         a = float(c.get("alpha", 0.0))
@@ -426,6 +448,13 @@ def update(before, action, observed, n_washes_before, scored=None):
             _lo, _hi = art.get("alpha_min"), art.get("alpha_max")
             art["alpha_min"] = _al if _lo is None else min(_lo, _al)
             art["alpha_max"] = _al if _hi is None else max(_hi, _al)
+            # The canvas underneath matters as much as the paint. All three of
+            # her real washes landed on a flat canvas, so a wash over finished
+            # work is a regime she has never been in.
+            _ct = contrast(before)
+            _clo, _chi = art.get("contrast_min"), art.get("contrast_max")
+            art["contrast_min"] = _ct if _clo is None else min(_clo, _ct)
+            art["contrast_max"] = _ct if _chi is None else max(_chi, _ct)
             if scored:
                 art["recent"] = (list(art.get("recent") or []) + [scored])[-50:]
                 art["last_feedback"] = scored
@@ -551,6 +580,9 @@ def consolidate(path=None, epochs=None):
             art["target_sum"] = [float(s) for s in np.asarray(Y).sum(axis=0)]
             art["alpha_min"] = min(alphas)
             art["alpha_max"] = max(alphas)
+            _cs = [contrast(r["before"]) for r in rows]
+            art["contrast_min"] = min(_cs)
+            art["contrast_max"] = max(_cs)
             art["epochs"] = epochs
             tmp = _MODEL + ".tmp"
             joblib.dump(art, tmp)

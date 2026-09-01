@@ -785,7 +785,7 @@ def cmd_consider(args):
     if pick is None:
         return _report(st, "I could not work that one out.", look=False)
 
-    far = set(bp.outside_experience(art, cands))
+    far = set(bp.outside_experience(art, cands, before=before))
     lines = ["If I want this canvas {}:".format(aim), ""]
     for idx, dist, pred in ranked[:3]:
         lines.append(
@@ -837,7 +837,7 @@ def _beyond(art, cand):
         return "   (stronger than any wash I have laid)"
     if a < lo:
         return "   (fainter than any wash I have laid)"
-    return "   (outside what I have laid)"
+    return "   (a canvas unlike any I have washed over)"
 
 
 def cmd_look(_args):

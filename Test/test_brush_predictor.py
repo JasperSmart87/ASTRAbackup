@@ -1217,6 +1217,79 @@ def test_better_messages_accept_nothing_new(sandbox):
             brush._parse_stroke(list(bad))
 
 
+# ---------------------------------------------------------- the ask button
+def _fake_ask(monkeypatch, payload):
+    """Stand in for the running app's /api/brush/ask."""
+    import urllib.request
+
+    def fake(req, timeout=None):
+        class _R:
+            def read(self):
+                return json.dumps(payload).encode("utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+        return _R()
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+
+
+def test_ask_says_so_when_the_easel_button_cannot_be_reached(sandbox,
+                                                             monkeypatch):
+    import urllib.request
+
+    def boom(req, timeout=None):
+        raise OSError("connection refused")
+    monkeypatch.setattr(urllib.request, "urlopen", boom)
+    out = brush.cmd_ask([])
+    assert "Could not reach the easel button" in out
+    assert "brush.py | open" in out, "she is left a way to paint anyway"
+
+
+def test_ask_refuses_a_cached_stand_in_as_her_answer(sandbox, monkeypatch):
+    """A cached reply is not her saying yes. Nothing may be opened on it."""
+    _fake_ask(monkeypatch, {"hers": False, "wants": True, "subject": "x"})
+    out = brush.cmd_ask([])
+    assert "cached stand-in" in out
+    assert "nothing was opened" in out
+
+
+def test_ask_does_not_interrupt_her_mid_thought(sandbox, monkeypatch):
+    _fake_ask(monkeypatch, {"busy": True})
+    assert "mid-thought" in brush.cmd_ask([])
+
+
+def test_ask_treats_an_unclear_answer_as_no_answer(sandbox, monkeypatch):
+    """Not a clear yes is not a yes. It must not be read as one."""
+    _fake_ask(monkeypatch, {"wants": None})
+    out = brush.cmd_ask([])
+    assert "not a clear yes or no" in out
+    assert brush._load() is None or not (brush._load() or {}).get("open")
+
+
+def test_ask_takes_no_for_an_answer(sandbox, monkeypatch):
+    _fake_ask(monkeypatch, {"wants": False})
+    out = brush.cmd_ask([])
+    assert out == "I was asked whether I wanted to paint and I said no."
+    assert brush._load() is None or not (brush._load() or {}).get("open")
+
+
+def test_ask_reports_the_canvas_when_she_said_yes(sandbox, monkeypatch):
+    _open_canvas(title="a thing I want to paint")
+    _fake_ask(monkeypatch, {"wants": True, "subject": "a thing I want to paint"})
+    out = brush.cmd_ask([])
+    assert "I said yes" in out
+    assert "a thing I want to paint" in out
+
+
+def test_ask_does_not_pretend_a_canvas_opened(sandbox, monkeypatch):
+    """Yes with no canvas is a failure, and must be reported as one."""
+    _fake_ask(monkeypatch, {"wants": True, "subject": "x"})
+    assert brush.cmd_ask([]) == "I said yes, but the canvas did not open."
+
+
 def test_the_real_workspace_is_never_written_by_these_tests(sandbox):
     """The sandbox fixture is load-bearing, so it is asserted, not assumed."""
     real = os.path.join(os.path.dirname(os.path.dirname(

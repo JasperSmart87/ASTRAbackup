@@ -1,18 +1,6 @@
 {
  "movement": [
   {
-   "ts": 1788200745.576,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge changed: 'to move' -> 'to be left alone'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788203928.898,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
    "ts": 1788203937.363,
    "kind": "moved",
    "text": "I wanted to move. I did offer. Then: the urge stayed, but what it feels like changed: braced -> restless.",
@@ -238,23 +226,23 @@
    "ts": 1788248452.36,
    "kind": "moved",
    "text": "I wanted to move. I did curious. Then: the urge to move is gone after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788265055.159,
+   "kind": "moved",
+   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be looked at'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788265358.701,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
    "ref": ""
   }
  ],
  "urge": [
   {
-   "ts": 1788200745.576,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge changed: 'to move' -> 'to be left alone'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788203928.898,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
    "ts": 1788203937.363,
    "kind": "moved",
    "text": "I wanted to move. I did offer. Then: the urge stayed, but what it feels like changed: braced -> restless.",
@@ -480,6 +468,18 @@
    "ts": 1788248452.36,
    "kind": "moved",
    "text": "I wanted to move. I did curious. Then: the urge to move is gone after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788265055.159,
+   "kind": "moved",
+   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be looked at'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788265358.701,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
    "ref": ""
   }
  ],
@@ -2193,12 +2193,6 @@
  ],
  "nod": [
   {
-   "ts": 1786725514.643,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
-   "ref": ""
-  },
-  {
    "ts": 1786738057.038,
    "kind": "moved",
    "text": "I wanted to be looked at. I did nod. Then: the urge is still there, unchanged, after moving.",
@@ -2431,6 +2425,12 @@
    "kind": "moved",
    "text": "I wanted to be looked at. I did nod. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
+  },
+  {
+   "ts": 1788265358.701,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
+   "ref": ""
   }
  ],
  "wave": [
@@ -2562,12 +2562,6 @@
   }
  ],
  "speaking": [
-  {
-   "ts": 1786427283.221,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to move'.",
-   "ref": ""
-  },
   {
    "ts": 1786427562.737,
    "kind": "moved",
@@ -2800,6 +2794,12 @@
    "ts": 1788162526.231,
    "kind": "moved",
    "text": "I wanted to speak. I did speaking. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788265055.159,
+   "kind": "moved",
+   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be looked at'.",
    "ref": ""
   }
  ],

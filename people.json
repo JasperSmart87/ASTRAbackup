@@ -125,11 +125,26 @@
         "text": "when I asked about \"When I finally settle down, does my sympathetic drive fall faster than my sleep \", said: \"so what advice have you got\"",
         "source": "testimony",
         "at": 1787505850.631
+      },
+      {
+        "text": "Jasper asks about dreams and sleep as a way to open up *shared* reflection—not just personal recounts.",
+        "source": "conversation",
+        "at": 1788265048.37
+      },
+      {
+        "text": "His question, *\"What do you want me to tell you?\"*, hints at a quiet curiosity for how others process time or memory.",
+        "source": "conversation",
+        "at": 1788265048.38
+      },
+      {
+        "text": "The indirect framing (*\"reset button,\" \"half-remembered memories\"*) suggests he may value fragments of connection over polished narratives.",
+        "source": "conversation",
+        "at": 1788265048.391
       }
     ],
     "last_conversation": {
-      "gist": "this is your chat Astra / hey astra, how was your sleep?",
-      "at": 1787384043.73
+      "gist": "hey how was your sleep, dream anything cool? / hey how was your sleep, dream anything cool?",
+      "at": 1788265048.401
     },
     "hours": {
       "7": 4,
@@ -162,7 +177,7 @@
       "2026-08-21",
       "2026-08-22"
     ],
-    "last_reflected": 1788147265.587
+    "last_reflected": 1788265118.733
   },
   "someone unfamiliar": {
     "name": "someone unfamiliar",

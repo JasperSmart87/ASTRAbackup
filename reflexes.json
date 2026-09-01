@@ -9,5 +9,16 @@
    }
   ],
   "current": "a noise slips in—{kind}."
+ },
+ "confused": {
+  "seed": "I'm sorry, were you talking to me?",
+  "revisions": [
+   {
+    "text": "*Huh?*",
+    "reason": "The seed (\"were you talking to me\") is an implied question, but the phrasing leans too formal and awkward for a reflex—it sounds more like someone checking if they were *heard* than uncoordinated conf",
+    "at": 1788265183.0248792
+   }
+  ],
+  "current": "*Huh?*"
  }
 }

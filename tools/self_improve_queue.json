@@ -7,7 +7,7 @@
     "instruction": "Set CURRICULUM_SI_LEVEL = 1 in tools/curriculum_sandbox/si_import_hint.py. Keep import_hint() returning 'check local before install: <name>' when level>=1.",
     "new_text_hint": "CURRICULUM_SI_LEVEL = 1",
     "author": "astra",
-    "done": null,
-    "status": "open"
+    "done": "stale: old_text no longer in file",
+    "status": "done"
   }
 ]

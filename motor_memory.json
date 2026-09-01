@@ -2,8 +2,8 @@
   "seek": {
     "moves": {
       "nod": {
-        "tried": 59,
-        "settled": 27
+        "tried": 63,
+        "settled": 31
       },
       "wave": {
         "tried": 4,
@@ -16,10 +16,14 @@
       "curious": {
         "tried": 5,
         "settled": 0
+      },
+      "look at viewer": {
+        "tried": 1,
+        "settled": 1
       }
     },
     "unmet_streak": 0,
-    "last": 1788265358.609
+    "last": 1788270246.574
   },
   "shift": {
     "moves": {
@@ -32,15 +36,15 @@
         "settled": 7
       },
       "curious": {
-        "tried": 256,
-        "settled": 163
+        "tried": 261,
+        "settled": 167
       },
       "lookRight": {
         "tried": 19,
         "settled": 9
       },
       "look at crystal0": {
-        "tried": 65,
+        "tried": 66,
         "settled": 0
       },
       "look at ball": {
@@ -57,7 +61,7 @@
       }
     },
     "unmet_streak": 0,
-    "last": 1788248452.342
+    "last": 1788276649.641
   },
   "reach": {
     "moves": {
@@ -70,8 +74,8 @@
         "settled": 1
       },
       "offer": {
-        "tried": 169,
-        "settled": 25
+        "tried": 172,
+        "settled": 26
       },
       "asked out loud": {
         "tried": 4,
@@ -82,7 +86,7 @@
         "settled": 0
       },
       "reach crystal3": {
-        "tried": 3,
+        "tried": 4,
         "settled": 2
       },
       "reach viewer": {
@@ -94,22 +98,22 @@
         "settled": 0
       }
     },
-    "unmet_streak": 3,
-    "last": 1788248448.246
+    "unmet_streak": 1,
+    "last": 1788276646.281
   },
   "settle": {
     "moves": {
       "sit": {
-        "tried": 77,
-        "settled": 18
+        "tried": 79,
+        "settled": 20
       },
       "rest": {
         "tried": 82,
         "settled": 15
       },
       "listen": {
-        "tried": 416,
-        "settled": 167
+        "tried": 419,
+        "settled": 170
       },
       "left alone": {
         "tried": 232,
@@ -117,17 +121,17 @@
       }
     },
     "unmet_streak": 0,
-    "last": 1788212065.705
+    "last": 1788270071.113
   },
   "sound": {
     "moves": {
       "speaking": {
-        "tried": 21,
-        "settled": 16
+        "tried": 24,
+        "settled": 19
       }
     },
     "unmet_streak": 0,
-    "last": 1788265055.047
+    "last": 1788269383.769
   },
   "recipes": {
     "greet_the_ball": {

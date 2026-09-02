@@ -121,7 +121,7 @@ def _match_person(about: str) -> str:
     for n in names:
         if n.lower() in (low, first):
             try:
-                if _pp.kind_of(n) not in ("person", "agent"):
+                if _pp.kind_of(n) not in ("person", "agent", "discord"):
                     return ""
             except Exception:  # noqa: BLE001
                 pass

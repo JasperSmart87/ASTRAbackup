@@ -1,0 +1,168 @@
+"""F: the bridge, against fakes and no network.
+
+row_from decides what a Discord message is to her; deliver sends what she
+queued and marks it. The discord library is imported only in main(), which
+these tests never call.
+"""
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import os
+import shutil
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+ds = pytest.importorskip("discord_state")
+bridge = pytest.importorskip("astra_discord")
+
+ME = 999
+
+
+class _User:
+    def __init__(self, uid, name):
+        self.id, self.display_name, self.name = uid, name, name
+
+
+class _Channel:
+    def __init__(self, cid, name, parent=None):
+        self.id, self.name, self.parent = cid, name, parent
+        self.sent = []
+        self.messages = {}
+
+    async def fetch_message(self, mid):
+        return self.messages[int(mid)]
+
+    async def send(self, text, reference=None):
+        self.sent.append((text, getattr(reference, "id", None)))
+
+
+class DMChannel:
+    def __init__(self, cid):
+        self.id = cid
+        self.sent = []
+        self.messages = {}
+
+    async def fetch_message(self, mid):
+        return self.messages[int(mid)]
+
+    async def send(self, text, reference=None):
+        self.sent.append((text, getattr(reference, "id", None)))
+
+
+class _Ref:
+    def __init__(self, mid):
+        self.message_id = mid
+
+
+class _Message:
+    def __init__(self, mid, author, channel, content, mentions=(), reference=None):
+        self.id, self.author, self.channel, self.content = mid, author, channel, content
+        self.mentions, self.reference = list(mentions), reference
+        self.created_at = dt.datetime(2026, 9, 2, 8, 30, tzinfo=dt.timezone.utc)
+        self.reactions = []
+
+    async def add_reaction(self, emoji):
+        self.reactions.append(emoji)
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    monkeypatch.setenv("ASTRA_DISCORD", "1")
+    shutil.rmtree(ds.DIR, ignore_errors=True)
+    yield
+
+
+def test_a_message_in_a_watched_channel_becomes_an_inbox_row():
+    liam = _User(42, "Liam")
+    ch = _Channel(777, "general")
+    m = _Message(123456789012, liam, ch, "  hello   there ", mentions=[_User(ME, "Astra")])
+    row = bridge.row_from(m, ME, ["general"])
+    assert row["id"] == "123456789012" and row["channel"] == "general"
+    assert row["channel_id"] == "777" and row["author"] == "Liam" and row["author_id"] == "42"
+    assert row["text"] == "hello there" and row["mentions_me"] is True and row["is_dm"] is False
+    assert row["ts"] == m.created_at.timestamp()
+
+
+def test_her_own_messages_unwatched_channels_and_empty_text_are_not_hers_to_see():
+    ch = _Channel(777, "general")
+    assert bridge.row_from(_Message(1, _User(ME, "Astra"), ch, "me"), ME, ["general"]) is None
+    assert bridge.row_from(_Message(2, _User(42, "Liam"), _Channel(1, "secret"), "x"), ME, ["general"]) is None
+    assert bridge.row_from(_Message(3, _User(42, "Liam"), ch, "   "), ME, ["general"]) is None
+
+
+def test_a_thread_under_a_watched_channel_and_a_dm_are_seen():
+    parent = _Channel(777, "general")
+    thread = _Channel(778, "a post about figs", parent=parent)
+    row = bridge.row_from(_Message(4, _User(42, "Liam"), thread, "figs!"), ME, ["general"])
+    assert row["channel"] == "general" and row["thread"] == "a post about figs"
+    dm = bridge.row_from(_Message(5, _User(43, "Sam"), DMChannel(900), "psst"), ME, ["general"])
+    assert dm["is_dm"] is True and dm["channel"] == "DM" and dm["mentions_me"] is True
+
+
+def test_a_reply_reference_is_kept():
+    ch = _Channel(777, "general")
+    row = bridge.row_from(_Message(6, _User(42, "Liam"), ch, "yes", reference=_Ref(5)), ME, ["general"])
+    assert row["reply_to"] == "5"
+
+
+class _Client:
+    def __init__(self, *channels):
+        self._c = {c.id: c for c in channels}
+
+    def get_channel(self, cid):
+        return self._c.get(int(cid))
+
+    async def fetch_channel(self, cid):
+        return self._c[int(cid)]
+
+
+def test_deliver_sends_a_reply_under_the_message_and_marks_it_sent():
+    ch = _Channel(777, "general")
+    m = _Message(123, _User(42, "Liam"), ch, "hello")
+    ch.messages[123] = m
+    ds.append_inbox(bridge.row_from(m, ME, ["general"]))
+    ds.reply("123", "Hello Liam.")
+    row = ds.queued()[0]
+    asyncio.run(bridge.deliver(_Client(ch), row))
+    assert ch.sent == [("Hello Liam.", 123)]
+    assert ds.queued() == [] and ds.outbox()[-1]["status"] == "sent"
+
+
+def test_deliver_posts_and_reacts():
+    ch = _Channel(777, "general")
+    m = _Message(5, _User(42, "Liam"), ch, "hi")
+    ch.messages[5] = m
+    ds.append_inbox(bridge.row_from(m, ME, ["general"]))
+    ds.set_channels([{"id": "777", "name": "general"}])
+    ds.post("general", "Good morning.")
+    ds.react("5", "👍")
+    client = _Client(ch)
+    for row in list(ds.queued()):
+        asyncio.run(bridge.deliver(client, row))
+    assert ch.sent == [("Good morning.", None)]
+    assert m.reactions == ["👍"]
+    assert ds.queued() == []
+
+
+def test_a_failure_is_marked_with_its_reason_and_the_pump_goes_on():
+    ch = _Channel(777, "general")
+    m = _Message(9, _User(42, "Liam"), ch, "hi")
+    ds.append_inbox(bridge.row_from(m, ME, ["general"]))
+    ds.reply("9", "hello")  # the channel has no message 9 fetched: KeyError
+    row = ds.queued()[0]
+    asyncio.run(bridge.deliver(_Client(ch), row))
+    last = ds.outbox()[-1]
+    assert last["status"] == "failed" and "KeyError" in last["reason"]
+    assert ds.queued() == []
+
+
+def test_the_bridge_refuses_to_start_without_the_flag_or_the_token(monkeypatch):
+    monkeypatch.setenv("ASTRA_DISCORD", "0")
+    assert bridge.main() == 2
+    monkeypatch.setenv("ASTRA_DISCORD", "1")
+    monkeypatch.delenv("ASTRA_DISCORD_TOKEN", raising=False)
+    assert bridge.main() == 2

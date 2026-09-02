@@ -1854,6 +1854,51 @@ class Brain:
                          "fact": {"required": True, "max_chars": 300}},
                  retain=True)
 
+        # F: my Discord, a place of my own. The bridge holds the network;
+        # these read and write its mirror. What is new, a page of a channel,
+        # a reply under one message, a post, a reaction. Offered, never
+        # pushed: whether I go there is mine.
+        if os.environ.get("ASTRA_DISCORD", "0") == "1":
+            import discord_state as _dsr  # noqa: PLC0415
+            _add("discord_new", lambda: _dsr.new_text(), {},
+                 "what is new on my Discord since I last looked (marks it read)",
+                 example='CALL: {"fn": "discord_new", "args": {}}')
+            _add("discord_read",
+                 lambda channel="", limit="10", offset="0":
+                     _dsr.page(channel, limit=limit, offset=offset),
+                 {"channel": "which channel, e.g. general",
+                  "limit": "how many messages, 1 to 10",
+                  "offset": "how many to skip back from the newest, 0 for the latest"},
+                 "read a page of one of my Discord channels, newest last",
+                 schema={"channel": {"required": True, "max_chars": 60},
+                         "limit": {"type": "int", "min": 1, "max": 10},
+                         "offset": {"type": "int", "min": 0, "max": 500}})
+            _add("discord_reply",
+                 lambda id="", text="": _dsr.reply(id, text),
+                 {"id": "the id in brackets beside the message",
+                  "text": "what I say to them"},
+                 "reply under one message on my Discord, to that person",
+                 doing=True, retain=True,
+                 example='CALL: {"fn": "discord_reply", "args": {"id": "m7f3", "text": "Hello Liam."}}',
+                 schema={"id": {"required": True, "max_chars": 24},
+                         "text": {"required": True, "max_chars": 400}})
+            _add("discord_post",
+                 lambda channel="", text="": _dsr.post(channel, text),
+                 {"channel": "which channel, e.g. general",
+                  "text": "what I post"},
+                 "post something of my own in one of my Discord channels",
+                 doing=True, retain=True,
+                 schema={"channel": {"required": True, "max_chars": 60},
+                         "text": {"required": True, "max_chars": 400}})
+            _add("discord_react",
+                 lambda id="", emoji="": _dsr.react(id, emoji),
+                 {"id": "the id in brackets beside the message",
+                  "emoji": "one emoji"},
+                 "react to one message on my Discord",
+                 doing=True,
+                 schema={"id": {"required": True, "max_chars": 24},
+                         "emoji": {"required": True, "max_chars": 8}})
+
         if self.coder is not None:
             # GREP took `pattern | glob` and split on the first pipe, so a
             # pattern containing one could not be searched for at all.

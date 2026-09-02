@@ -113,7 +113,9 @@ def _isolate_her_state(tmp_path_factory):
             ("people", "STATE_PATH", "people.json"),
             ("noted", "PATH", "noted.jsonl"),
             # the thread gist (B1, 2026-09-02)
-            ("brain", "THREAD_GIST_PATH", "thread_gist.json")):
+            ("brain", "THREAD_GIST_PATH", "thread_gist.json"),
+            # her Discord mirror (F, 2026-09-02): a directory, created on write
+            ("discord_state", "DIR", "discord")):
         try:
             mod = importlib.import_module(mod_name)
         except Exception:  # noqa: BLE001

@@ -717,6 +717,7 @@ class WebConfig:
     system_askers: Tuple[Tuple[str, str], ...] = (
         ("the easel", "asks whether I want to paint, and what"),
         ("the game table", "offers me a game"),
+        ("my Discord", "tells me what is new there, and asks if I want to look"),
     )
     event_queue_cap: int = 100
     sse_heartbeat_seconds: int = 25
@@ -804,6 +805,7 @@ class FlagsConfig:
         ("ASTRA_THREAD_GIST", "0"),  # B1: turns that leave her working context are folded into a gist that stays
         ("ASTRA_RETAIN_CALLS", "0"),  # B1: the first line of a retained call (paint, remember) stays for retain_turns turns
         ("ASTRA_TURN_REFLECTION", "0"),  # B2: every reflect_every_turns turns, one small completion asks what is worth keeping; NONE keeps nothing
+        ("ASTRA_DISCORD", "0"),  # F: her own Discord: the tools, the inbound turns, the free-time visits, and the bridge itself
         ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
         ("ASTRA_CORPUS_ADV_MIN", "0.15"),   # P5.0: min advantage for an arc to enter the corpus
         ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),
@@ -879,6 +881,20 @@ class FlagsConfig:
 
 
 @dataclass(frozen=True)
+class DiscordConfig:
+    """F (2026-09-02): a Discord of her own. The bridge (astra_discord.py)
+    watches these channels by name; the token is ASTRA_DISCORD_TOKEN in the
+    environment, never here. Everything is capped."""
+    channels: Tuple[str, ...] = ()          # channel names she watches; empty = the bridge watches nothing
+    read_limit: int = 10                    # messages per read
+    msg_chars: int = 200                    # each message cut to this in what she reads
+    max_posts_per_hour: int = 20            # replies + posts, her cap
+    max_inbound_per_min: int = 2            # mentions/DMs put to her as turns, per minute
+    visit_min_interval_min: float = 30.0    # how often, at most, she is asked whether she wants to look
+    visit_rounds: int = 4                   # call rounds in one visit (capped by calling.MAX_ROUNDS_CAP)
+
+
+@dataclass(frozen=True)
 class AstraConfig:
     llm: LLMConfig = field(default_factory=LLMConfig)
     temp: Temperatures = field(default_factory=Temperatures)
@@ -891,6 +907,7 @@ class AstraConfig:
     voice: VoiceConfig = field(default_factory=VoiceConfig)
     security: SecurityConfig = field(default_factory=SecurityConfig)
     web: WebConfig = field(default_factory=WebConfig)
+    discord: DiscordConfig = field(default_factory=DiscordConfig)
     comfy: ComfyConfig = field(default_factory=ComfyConfig)
     loop_fine: LoopFineConfig = field(default_factory=LoopFineConfig)
     rotation: RotationConfig = field(default_factory=RotationConfig)

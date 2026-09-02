@@ -225,7 +225,7 @@ def set_kind(name: str, kind: str) -> bool:
     cannot walk into the room, so rhythm() and saw() must not treat it as one.
     """
     name, kind = str(name or "").strip(), str(kind or "").strip()
-    if not name or kind not in ("person", "agent", "system"):
+    if not name or kind not in ("person", "agent", "system", "discord"):
         return False
     with _LOCK:
         d = _load()
@@ -259,6 +259,29 @@ def register_system(name: str, note: str = "") -> bool:
 
 def is_system(name: str) -> bool:
     return kind_of(name) == "system"
+
+
+def register_discord(user_id: str, name: str) -> str:
+    """Someone on my Discord, registered on first sight: kind "discord",
+    their platform id kept so the same person is the same entry next time
+    even if their display name changes. Returns the name I file them under.
+    A person, for memory: remember() and the biography work for them; never
+    a sighting, because a camera never sees them."""
+    user_id, name = str(user_id or "").strip(), " ".join(str(name or "").split())[:40]
+    if not user_id or not name:
+        return ""
+    with _LOCK:
+        d = _load()
+        for n, e in d.items():
+            if str(((e or {}).get("platform_ids") or {}).get("discord") or "") == user_id:
+                return n
+        e = _ensure(d, name)
+        e["kind"] = "discord"
+        pids = dict(e.get("platform_ids") or {})
+        pids["discord"] = user_id
+        e["platform_ids"] = pids
+        _save(d)
+    return name
 
 
 def kind_of(name: str) -> str:

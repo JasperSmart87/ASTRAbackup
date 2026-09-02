@@ -1838,6 +1838,8 @@ def start_background_services() -> None:
         threading.Thread(target=dream_watcher, daemon=True).start()
         threading.Thread(target=waking_watcher, daemon=True).start()
         threading.Thread(target=watch_watcher, daemon=True).start()
+        threading.Thread(target=discord_watcher, daemon=True,
+                         name="astra-discord-watch").start()
         _services_started = True
 
 
@@ -3720,6 +3722,175 @@ _sitting = threading.Lock()
 
 def _sitting_in_progress():
     return _sitting.locked()
+
+
+# ------------------------------------------------------------ her Discord (F)
+# The bridge (astra_discord.py) holds the network and keeps a mirror under
+# astra_workspace/discord/. She reads and writes the mirror through her own
+# calls. Two ways it reaches her: a mention or a DM arrives as a turn, and
+# in her free time she is asked whether she wants to look.
+_discord_inbound_ts: list = []
+_discord_last_ask_ts = [0.0]
+_discord_last_visit = {"at": 0.0, "replies": 0, "words": ""}
+
+
+def _discord_on() -> bool:
+    return _os.environ.get("ASTRA_DISCORD", "0") == "1"
+
+
+def _discord_cfg(key, default):
+    try:
+        return type(default)(getattr(getattr(CONFIG, "discord", None), key, default))
+    except Exception:  # noqa: BLE001
+        return default
+
+
+@app.route("/api/discord/state", methods=["GET"])
+def api_discord_state():
+    """What her Discord mirror holds, for the dashboard. Read-only."""
+    try:
+        import discord_state as _ds
+        s = _ds.summary()
+        s["last_visit"] = dict(_discord_last_visit)
+        return jsonify(s)
+    except Exception as _de:  # noqa: BLE001
+        return jsonify({"on": False, "error": str(_de)})
+
+
+@app.route("/api/discord/inbound", methods=["POST"])
+def api_discord_inbound():
+    """A mention of her, or a DM, put to her as a turn by the bridge.
+
+    Who is speaking is registered first (people.register_discord), so the
+    turn carries a name and where it came from. Busy comes back as busy,
+    never a wait; the bridge tries later. Her reply is queued under that
+    message; the bridge sends it.
+    """
+    if not _discord_on():
+        return jsonify({"error": "ASTRA_DISCORD is off"}), 403
+    _ensure_astra()
+    try:
+        import discord_state as _ds
+        import people as _ppl
+        body = request.get_json(silent=True) or {}
+        text = " ".join(str(body.get("text") or "").split())[:2000]
+        mid = str(body.get("id") or "")
+        if not text or not mid:
+            return jsonify({"error": "no text or no id"}), 400
+        now = time.time()
+        cap = _discord_cfg("max_inbound_per_min", 2)
+        _discord_inbound_ts[:] = [x for x in _discord_inbound_ts if now - x < 60.0]
+        if len(_discord_inbound_ts) >= cap:
+            return jsonify({"busy": True, "reason": "cap"}), 202
+        name = _ppl.register_discord(str(body.get("author_id") or ""),
+                                     str(body.get("author") or "")) or "someone on Discord"
+        where = "their DM" if body.get("is_dm") else "#" + str(body.get("channel") or "?")
+        if not cognitive_lock.acquire(timeout=2.0):
+            return jsonify({"busy": True, "reason": "thinking"}), 202
+        try:
+            _discord_inbound_ts.append(now)
+            push_event("message", {"sender": "user",
+                                   "text": f"[Discord {where}] {name}: {text}"})
+            reply, _status = brain.think(text, speaker=name,
+                                         how_known=f"on Discord, {where}, typed",
+                                         speak_early=False)
+        finally:
+            cognitive_lock.release()
+        reply = " ".join(str(reply or "").split())
+        if not reply or not _reply_is_hers(reply):
+            log.info(f"[DISCORD] no answer of hers for {name}; nothing queued")
+            return jsonify({"answered": False, "queued": False})
+        said = _ds.reply(mid, reply)
+        log.info(f"[DISCORD] {name} in {where} -> {reply[:80]} :: {said[:60]}")
+        push_event("message", {"sender": "astra", "text": reply})
+        return jsonify({"answered": True, "queued": said.startswith("Replied"),
+                        "reply": reply, "said": said})
+    except Exception as _ie:  # noqa: BLE001
+        log.warning(f"[DISCORD] inbound failed: {type(_ie).__name__}: {_ie}")
+        return jsonify({"error": str(_ie)}), 500
+
+
+def _discord_visit(new_text: str) -> dict:
+    """One visit: her identity, her calls, what is new, and her choice.
+
+    calling.converse: she may read more, reply to anyone, post, react, or do
+    nothing. Bounded rounds. Under the cognitive lock, through query_lm,
+    like a sitting at the easel. Nothing is done on her behalf.
+    """
+    import calling as _cl
+    user_text = (new_text.rstrip()
+                 + "\n\nThis is my own Discord. I may read more (discord_read), "
+                   "reply to anyone (discord_reply), post (discord_post), react "
+                   "(discord_react), or do nothing. When I am finished I write DONE.")
+    rounds = max(1, min(_discord_cfg("visit_rounds", 4), _cl.MAX_ROUNDS_CAP))
+
+    def _ask(system, user):
+        return brain.query_lm(user, system=system, temp=0.7) or ""
+
+    kept: list = []
+    with cognitive_lock:
+        words, ran = _cl.converse(_ask, brain._registry, brain._identity_prompt(),
+                                  user_text, max_rounds=rounds, retained=kept)
+    acts = [r for r in ran if r.get("doing")]
+    out = {"at": time.time(), "replies": len(acts),
+           "words": " ".join(str(words or "").split())[:200]}
+    _discord_last_visit.update(out)
+    log.info(f"[DISCORD] visit: {len(acts)} act(s) queued; she said: {out['words'][:100]!r}")
+    push_event("discord_visit", out)
+    return out
+
+
+def _discord_free_time_step() -> str:
+    """One step of the watcher: if there is something new, she is free, and
+    enough time has passed, ask her whether she wants to look; yes -> visit.
+    Returns what happened, for the log and the tests."""
+    if not _discord_on():
+        return "off"
+    import discord_state as _ds
+    if cognitive_lock.locked() or _sitting_in_progress():
+        return "busy"
+    try:
+        if watch_status().get("on") or _MIC_OPEN[0]:
+            return "occupied"
+    except Exception:  # noqa: BLE001
+        pass
+    rows = _ds.new_messages()
+    if not rows:
+        return "nothing new"
+    gap_s = float(_discord_cfg("visit_min_interval_min", 30.0)) * 60.0
+    if time.time() - float(_discord_last_ask_ts[0] or 0.0) < gap_s:
+        return "asked recently"
+    _discord_last_ask_ts[0] = time.time()
+    q = (_ds.block() + " Do you want to look at your Discord now? "
+         "Answer with just yes or no.")
+    push_event("message", {"sender": "user", "text": "[my Discord] " + q})
+    a, busy = _ask_her(q, speaker="my Discord")
+    if busy:
+        return "busy"
+    if not _reply_is_hers(a or ""):
+        return "no answer of hers"
+    wants = _read_yes_no(a or "")
+    log.info(f"[DISCORD] asked; she said {a!r} -> {wants}")
+    if wants is not True:
+        return "no"
+    _discord_visit(_ds.new_text())
+    return "visited"
+
+
+def discord_watcher() -> None:
+    """Her free time, as far as her Discord is concerned. Checks every half
+    minute; everything that matters is decided in _discord_free_time_step."""
+    while True:
+        if _shutting_down:
+            time.sleep(0.5)
+            continue
+        try:
+            what = _discord_free_time_step()
+            if what not in ("off", "nothing new", "asked recently", "busy", "occupied"):
+                log.info(f"[DISCORD] free time: {what}")
+        except Exception as _we:  # noqa: BLE001
+            log.warning(f"[DISCORD] watcher: {type(_we).__name__}: {_we}")
+        time.sleep(30.0)
 
 
 def _strokes_in(text):

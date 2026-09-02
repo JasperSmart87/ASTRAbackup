@@ -64,7 +64,8 @@ def load_puzzles(path: Optional[str] = None) -> List[Dict[str, Any]]:
 
 def run_bench(ask_fn: Callable[[str], str], puzzles: List[Dict[str, Any]],
               max_rounds: int = 30, work_dir: Optional[str] = None,
-              include_canaries: bool = True, verbose: bool = False) -> Dict[str, Any]:
+              include_canaries: bool = True, verbose: bool = False,
+              think: bool = False) -> Dict[str, Any]:
     """Play every puzzle with ask_fn and score it. The table is pointed at
     work_dir for the run and put back after, so her live table is untouched."""
     from astra_tools.games import _runner, _table
@@ -77,7 +78,8 @@ def run_bench(ask_fn: Callable[[str], str], puzzles: List[Dict[str, Any]],
         for p in puzzles:
             if p.get("canary") and not include_canaries:
                 continue
-            r = _runner.run_puzzle(str(p["game"]), p.get("seed"), ask_fn, max_rounds=max_rounds)
+            r = _runner.run_puzzle(str(p["game"]), p.get("seed"), ask_fn,
+                                   max_rounds=max_rounds, think=think)
             row = {"game": r["game"], "seed": r["seed"], "canary": bool(p.get("canary")),
                    "outcome": r["outcome"], "solved": r["outcome"] == "won",
                    "moves": r["moves"], "illegal": r["illegal"], "rounds": r["rounds"],
@@ -114,8 +116,9 @@ def score_rows(rows: List[Dict[str, Any]], seconds: float = 0.0) -> Dict[str, An
 
 def record(result: Dict[str, Any], model: str, prompt_version: int,
            score_path: Optional[str] = None, history_path: Optional[str] = None,
-           note: str = "") -> Dict[str, Any]:
+           note: str = "", think: bool = False) -> Dict[str, Any]:
     payload = {"model": model, "prompt_version": int(prompt_version),
+               "think": bool(think),
                "date": time.strftime("%Y-%m-%d %H:%M:%S"), "total": result["total"],
                "canary": result["canary"], "n": result["n"], "n_canary": result["n_canary"],
                "per_game": result["per_game"], "seconds": result.get("seconds", 0.0)}
@@ -132,14 +135,24 @@ def record(result: Dict[str, Any], model: str, prompt_version: int,
     return payload
 
 
-def model_ask_fn() -> Callable[[str], str]:
-    """Her real model, through the same system line the live sitting uses."""
+def model_ask_fn(think: bool = False) -> Callable[[str], str]:
+    """Her real model, through the same system line the live sitting uses.
+
+    think: the reasoning line, and the tokens to use it. 120 was enough for
+    a bare move and not for a thought, so the two go together or neither
+    does.
+    """
     from astra_tools.games import _runner
     from llm import LLMClient, is_stand_in
     client = LLMClient()
+    system = _runner.SYSTEM_THINK if think else _runner.SYSTEM
+    # 320 was not enough: she reasoned past it and never reached the move
+    # (measured 2026-09-02). Room to finish, with the system line asking her
+    # to be brief; the env var is so the two can be compared without an edit.
+    budget = int(os.environ.get("ASTRA_PUZZLE_MAX_TOKENS", "480" if think else "120"))
 
     def ask(prompt: str) -> str:
-        out = client.query(prompt, system=_runner.SYSTEM, temp=0.6, max_tokens=120,
+        out = client.query(prompt, system=system, temp=0.6, max_tokens=budget,
                            allow_type_fallback=False) or ""
         return "" if is_stand_in(out) else str(out)
     return ask
@@ -152,6 +165,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--list", action="store_true", help="list the puzzles")
     ap.add_argument("--limit", type=int, default=0, help="only the first N puzzles (a quick look)")
     ap.add_argument("--no-canaries", action="store_true")
+    ap.add_argument("--think", action="store_true",
+                    help="let her reason before the move (SYSTEM_THINK, 320 tokens)")
     ap.add_argument("--note", default="", help="a word on what changed, kept with the row")
     a = ap.parse_args(argv)
     puzzles = load_puzzles()
@@ -167,14 +182,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     from astra_tools.games import _table
     from config import CONFIG
-    result = run_bench(model_ask_fn(), puzzles, include_canaries=not a.no_canaries,
-                       verbose=not a.json_out)
+    result = run_bench(model_ask_fn(a.think), puzzles, include_canaries=not a.no_canaries,
+                       verbose=not a.json_out, think=a.think)
     payload = record(result, model=str(CONFIG.llm.model), prompt_version=_table.PROMPT_VERSION,
-                     note=a.note)
+                     note=a.note, think=a.think)
     if a.json_out:
         sys.stdout.write(json.dumps(payload, indent=2) + "\n")
     else:
         sys.stdout.write("\nPuzzle bench: {:.4f} over {} puzzle(s)".format(payload["total"], payload["n"]))
+        sys.stdout.write("  [thinking before the move]" if a.think else "  [move only]")
         if payload["canary"] is not None:
             sys.stdout.write("; canaries {:.4f} over {}".format(payload["canary"], payload["n_canary"]))
         sys.stdout.write("  [{} / prompt v{}]\n".format(payload["model"], payload["prompt_version"]))

@@ -20,6 +20,29 @@ SYSTEM = ("I am playing a game. I answer ONLY with PLAY lines, one per line, and
           "exactly one of the moves under WHAT I CAN DO NEXT, for example "
           "PLAY: guess red blue green yellow. If I want to stop, PLAY: resign.")
 
+# Room to think. Measured 2026-09-02: under SYSTEM she answered about eight
+# tokens a move -- a legal move with nowhere to reason, and 0.08 on the
+# bench. actions_in() has always ignored prose, so thinking cost nothing to
+# allow; it was only ever forbidden. The last line still has to be the move,
+# because a round with no PLAY line in it is a round she did not play.
+SYSTEM_THINK = (
+    "I am playing a game. I think first, then I move.\n"
+    "THINKING: two short sentences at most -- what the last answer told "
+    "me, and what I will try. Plain sentences: no headings, no bullets, "
+    "no bold, no lists. Given a page to fill I fill it and run out of "
+    "words before the move, and a reply with no move in it is a turn I "
+    "did not play.\n"
+    "THEN THE MOVE, alone on the last line, one of the moves under WHAT "
+    "I CAN DO NEXT:\n"
+    "    PLAY: guess red blue green yellow\n"
+    "That line is the last thing I write, every time. If I want to stop, "
+    "PLAY: resign.")
+
+# What the prompt asks for at the end of each round, per system line.
+TAIL = "\n\nI play now, as PLAY lines. If I want to stop, PLAY: resign."
+TAIL_THINK = ("\n\nTwo short sentences at most, then my move alone on the "
+              "last line, as PLAY: <move>.")
+
 
 def actions_in(text: str) -> List[str]:
     """Every PLAY line she wrote, in order. Prose is not a move."""
@@ -34,10 +57,15 @@ def actions_in(text: str) -> List[str]:
 
 
 def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
-               max_rounds: int = 40, on_move: Optional[Callable[[Dict[str, Any]], None]] = None
-               ) -> Dict[str, Any]:
+               max_rounds: int = 40, on_move: Optional[Callable[[Dict[str, Any]], None]] = None,
+               think: bool = False) -> Dict[str, Any]:
     """Play one game to its end. ask_fn(prompt) -> her reply. Returns what
-    happened: outcome, moves, illegal, rounds, seconds, transcript."""
+    happened: outcome, moves, illegal, rounds, seconds, transcript.
+
+    think: ask her to reason before the move. The caller sets the matching
+    system line (SYSTEM_THINK); this only changes what the prompt asks for
+    at the end of each round.
+    """
     t0 = time.time()
     opened = _table.open_game(game, seed, force=True)
     st = _table.load() or {}
@@ -47,13 +75,13 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
     rounds = 0
     back = ""
     for rounds in range(1, int(max_rounds) + 1):
-        prompt = (_table.status_text() + back
-                  + "\n\nI play now, as PLAY lines. If I want to stop, PLAY: resign.")
+        prompt = _table.status_text() + back + (TAIL_THINK if think else TAIL)
         reply = str(ask_fn(prompt) or "")
         acts = actions_in(reply)
         transcript.append({"round": rounds, "reply": reply[:600], "actions": acts})
         if not acts:
-            back = "\n\nMy last answer had no PLAY line in it. One move, as PLAY: <move>."
+            back = ("\n\nMy last answer had no PLAY line in it. Whatever else I "
+                    "write, the LAST line must be PLAY: <move>.")
             if rounds >= 3 and all(not t["actions"] for t in transcript[-3:]):
                 outcome = "abandoned"
                 break
@@ -77,10 +105,12 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
             break
     st = _table.load() or st
     return {"game": st.get("game", game), "seed": st.get("seed", seed),
+            "think": bool(think),
             "outcome": outcome or st.get("outcome") or "unfinished",
             "moves": len(st.get("moves") or []), "illegal": illegal, "rounds": rounds,
             "seconds": round(time.time() - t0, 2), "transcript": transcript,
             "opened": opened.splitlines()[0]}
 
 
-__all__ = ["actions_in", "run_puzzle", "SYSTEM"]
+__all__ = ["actions_in", "run_puzzle", "SYSTEM", "SYSTEM_THINK",
+           "TAIL", "TAIL_THINK"]

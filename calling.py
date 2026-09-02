@@ -71,6 +71,38 @@ _CALL_RE = re.compile(
 # pedantry paid for with a whole extra round.
 _FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
 
+# The way a person writes a call:  CALL: look_up(book="body", about="...")
+# She wrote exactly that on 2026-09-02, to a real function with a real book,
+# and because only the JSON shape was parsed it neither ran nor was stripped
+# -- she read it out loud to Jasper instead of answering him. Not anchored to
+# the line, because she put two on one line; no nested parentheses inside the
+# arguments, which keeps prose like "I would call it done" from matching.
+_CALL_FN_RE = re.compile(
+    r"[*_`(]*\bcall\s*:\s*`?([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\)`?[*_`)]*",
+    re.IGNORECASE)
+
+
+def _parse_fn_call(name: str, argstr: str):
+    """(args, complaint). Keyword arguments only, read with ast so quotes and
+    apostrophes inside values are handled the way Python handles them."""
+    import ast
+    try:
+        node = ast.parse("__f({})".format(argstr), mode="eval").body
+    except SyntaxError as e:
+        return None, (f"I wrote {name}({argstr[:60]}) and I could not read the "
+                      f"arguments ({str(e)[:40]}). Each one is NAME=\"VALUE\".")
+    if getattr(node, "args", None):
+        return None, (f"I wrote {name}(...) with a bare value in it. Every "
+                      f"argument needs its name: NAME=\"VALUE\".")
+    args = {}
+    for kw in getattr(node, "keywords", []) or []:
+        try:
+            args[str(kw.arg)] = ast.literal_eval(kw.value)
+        except Exception:  # noqa: BLE001
+            return None, (f"I wrote {name}({kw.arg}=...) and that value is not "
+                          f"a plain string or number.")
+    return args, None
+
 MAX_ROUNDS_CAP = 4
 
 
@@ -200,6 +232,19 @@ def parse_calls(text: str) -> Tuple[List[Dict[str, Any]], List[str]]:
     raw = str(text or "")
 
     seen = set()
+    # The function-call form first: CALL: name(arg="value"). Converted into
+    # the same {fn, args} the rest of this function already handles.
+    for m in _CALL_FN_RE.finditer(raw):
+        name, argstr = m.group(1), m.group(2)
+        args, complaint = _parse_fn_call(name, argstr)
+        if complaint:
+            complaints.append(complaint)
+            continue
+        key = name + "|" + json.dumps(args, sort_keys=True, default=str)
+        if key in seen:
+            continue
+        seen.add(key)
+        calls.append({"fn": name, "args": args})
     for m in list(_CALL_RE.finditer(raw)) + list(_FENCE_RE.finditer(raw)):
         blob = m.group(1).strip()
         if blob in seen:
@@ -219,15 +264,26 @@ def parse_calls(text: str) -> Tuple[List[Dict[str, Any]], List[str]]:
                 '{"fn": "NAME", "args": {"ARG": "VALUE"}}')
             continue
         args = obj.get("args")
-        calls.append({"fn": str(obj.get("fn")),
-                      "args": args if isinstance(args, dict) else {}})
+        args = args if isinstance(args, dict) else {}
+        # The same key as the function form, so one call written both ways
+        # is one call.
+        key = str(obj.get("fn")) + "|" + json.dumps(args, sort_keys=True,
+                                                    default=str)
+        if key in seen:
+            continue
+        seen.add(key)
+        calls.append({"fn": str(obj.get("fn")), "args": args})
     return calls, complaints
 
 
 def strip_calls(text: str) -> str:
-    """My reply with the call lines taken out, so they are never spoken."""
+    """My reply with the call lines taken out, so they are never spoken.
+
+    All three shapes. The function form was missing here, which is how a raw
+    look_up(...) reached her mouth on 2026-09-02."""
     out = _CALL_RE.sub("", str(text or ""))
     out = _FENCE_RE.sub("", out)
+    out = _CALL_FN_RE.sub("", out)
     return out.strip()
 
 

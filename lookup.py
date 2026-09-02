@@ -65,7 +65,7 @@ _ROOT = os.path.dirname(os.path.abspath(__file__))
 # what was allowed -- a question I cannot ask should tell me what I can.
 BOOKS = ("learned", "wondering", "questions", "people", "places",
          "friction", "sleep", "diary", "experiments", "moves", "watch",
-         "body", "humour", "noted")
+         "body", "humour", "noted", "playing")
 VERDICTS = ("grounded", "unfalsifiable", "unsupported", "abstained",
             "unchecked")
 FIELDS = ("book", "about", "verdict", "limit", "agg", "since")
@@ -509,6 +509,25 @@ def _book_noted(about: str, limit: int):
     return hits, _nt.render(hits), len(_all)
 
 
+def _book_playing(about: str, limit: int):
+    """How I am doing at the table, off my own record.
+
+    6370 moves were on disk before anything read one back to me. The
+    reading says what happened AND how much each number moves when nothing
+    has changed, because a signal without its error bars teaches me to
+    chase weather and call it getting better.
+    """
+    try:
+        import game_record as _gr  # noqa: PLC0415
+    except Exception as e:  # noqa: BLE001
+        return None, "my playing record is not on the shelf (" + str(e)[:80] + ")", 0
+    rows = _gr.moves()
+    body = _gr.digest(about, limit)
+    if not rows:
+        return [], body, 0
+    return [{"kind": "playing", "moves": len(rows)}], body, len(rows)
+
+
 def _book_watch(about: str, limit: int):
     try:
         import watch_memory as _wm  # noqa: PLC0415
@@ -587,6 +606,7 @@ _BOOKS = {
     "body": _book_body,
     "humour": _book_humour,
     "noted": _book_noted,
+    "playing": _book_playing,
 }
 
 

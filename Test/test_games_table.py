@@ -450,3 +450,58 @@ def test_sokoban_says_plainly_that_it_cannot_measure_deduction():
     _table.play("guess red blue green yellow")
     assert _table.deduction() == 1.0
 
+# ----------------------------------------- a look she cannot read is nothing
+# She called consider 160 times across ten Wordle games on 2026-09-02 and
+# saw the answer none of them: the runner carried only refusals into her
+# next prompt, and the tool's own words went to the transcript, which only
+# I read. A tool whose answer never arrives is not a tool.
+def test_what_she_found_when_she_looked_reaches_her():
+    seen = []
+    replies = iter(["PLAY: consider", "PLAY: guess about"])
+
+    def ask(p):
+        seen.append(p)
+        return next(replies, "PLAY: resign")
+
+    _runner.run_puzzle("wordle", 201, ask, max_rounds=4)
+    assert len(seen) >= 2
+    after = seen[1]
+    assert "What I found when I looked:" in after
+    assert "word(s) still fit every letter I have been shown" in after
+    assert "I choose." in after
+
+
+def test_a_refusal_and_a_look_both_come_back_in_the_same_round():
+    seen = []
+    replies = iter(["PLAY: guess crunch\nPLAY: consider", "PLAY: guess about"])
+
+    def ask(p):
+        seen.append(p)
+        return next(replies, "PLAY: resign")
+
+    _runner.run_puzzle("wordle", 201, ask, max_rounds=4)
+    after = seen[1]
+    assert "was not taken" in after and "What I found when I looked:" in after
+
+
+def test_a_look_costs_no_round_and_circling_still_ends():
+    """A look costs no move, which is what she is told, and it cost a round,
+    which is the budget that actually runs out: sixteen looks inside thirty
+    rounds left her 3.3 guesses in a six-guess game."""
+    asks = []
+
+    def only_looks(p):
+        asks.append(p)
+        return "PLAY: consider"
+
+    r = _runner.run_puzzle("wordle", 201, only_looks, max_rounds=3)
+    assert r["moves"] == 0
+    assert r["considered"] > 3, "looking is cheap"
+    assert len(asks) < 40, "but circling still ends"
+
+    replies = iter(["PLAY: consider", "PLAY: consider", "PLAY: guess about",
+                    "PLAY: consider", "PLAY: guess above"])
+    r2 = _runner.run_puzzle("wordle", 201, lambda p: next(replies, "PLAY: resign"),
+                            max_rounds=3)
+    assert r2["considered"] == 3 and r2["moves"] >= 2, r2
+

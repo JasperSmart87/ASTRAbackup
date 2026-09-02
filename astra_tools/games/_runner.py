@@ -76,13 +76,17 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
     considered = 0
     outcome: Optional[str] = None
     rounds = 0
+    spent = 0          # rounds that cost her: a look does not
+    free_run = 0       # looks in a row, so circling still ends
     back = ""
-    for rounds in range(1, int(max_rounds) + 1):
+    while spent < int(max_rounds):
+        rounds += 1
         prompt = _table.status_text() + back + (TAIL_THINK if think else TAIL)
         reply = str(ask_fn(prompt) or "")
         acts = actions_in(reply)
         transcript.append({"round": rounds, "reply": reply[:600], "actions": acts})
         if not acts:
+            spent += 1
             back = ("\n\nMy last answer had no PLAY line in it. Whatever else I "
                     "write, the LAST line must be PLAY: <move>.")
             if rounds >= 3 and all(not t["actions"] for t in transcript[-3:]):
@@ -90,15 +94,25 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
                 break
             continue
         back = ""
+        looked_only = True
         for a in acts:
-            if a.split()[0].lower() in ("consider", "think", "help"):
+            is_look = a.split()[0].lower() in ("consider", "think", "help")
+            if is_look:
                 considered += 1
+            else:
+                looked_only = False
             text, outcome = _table.play(a)
             transcript[-1].setdefault("results", []).append(text[:300])
+            if is_look:
+                # What I asked for, put where I will actually see it. It went
+                # into the transcript and nowhere else until 2026-09-02, so
+                # every one of 160 looks came back silent.
+                back += "\n\nWhat I found when I looked:\n" + text
+                continue
             if text.startswith(("That was not a move", "Legal:")) or "Legal:" in text and outcome is None \
                     and not text.startswith(("Moved", "Guess", "Took back", "Back to")):
                 illegal += 1
-                back = "\n\nWhat I wrote last was not taken: " + text.splitlines()[0][:160]
+                back += "\n\nWhat I wrote last was not taken: " + text.splitlines()[0][:160]
             if on_move:
                 try:
                     on_move({"action": a, "text": text, "outcome": outcome})
@@ -108,6 +122,13 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
                 break
         if outcome:
             break
+        # A look costs no move, and now costs no round either -- but three
+        # in a row is circling, and then she is asked to move.
+        if looked_only and free_run < 2:
+            free_run += 1
+        else:
+            free_run = 0
+            spent += 1
     st = _table.load() or st
     return {"game": st.get("game", game), "seed": st.get("seed", seed),
             "think": bool(think), "considered": considered,

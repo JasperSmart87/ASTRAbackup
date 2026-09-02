@@ -505,3 +505,66 @@ def test_a_look_costs_no_round_and_circling_still_ends():
                             max_rounds=3)
     assert r2["considered"] == 3 and r2["moves"] >= 2, r2
 
+# --------------------------------------- a refusal with no memory of its own
+# crunch 69 times in one run of ten games, cradle 26, crumble 13. Every
+# refusal explained that the word was not five letters, and every one told
+# her as if it were the first time. What she needed was not "this is wrong",
+# which she had, but "you have already tried this".
+def test_a_refusal_says_when_she_has_written_it_before():
+    _table.open_game("wordle", 201, force=True)
+    first = _table.play("crunch")[0].splitlines()[0]
+    assert "not a five-letter word" in first
+    assert "times now" not in first, "the first time is not a repeat"
+
+    second = _table.play("crunch")[0].splitlines()[0]
+    assert second.startswith("I have written 'crunch' 2 times now")
+    assert "refused every time" in second
+    assert "not a five-letter word" in second, "it still says what is wrong"
+
+
+def test_the_third_try_names_the_way_out():
+    _table.open_game("wordle", 201, force=True)
+    for _ in range(2):
+        _table.play("crunch")
+    third = _table.play("crunch")[0].splitlines()[0]
+    assert "3 times now" in third
+    assert "PLAY: consider" in third and "costs me no move" in third
+
+
+def test_the_note_is_on_the_first_line_because_that_is_all_she_is_shown():
+    """The runner carries only the first line of a refusal into her next
+    prompt, so a note on line two would never arrive."""
+    _table.open_game("wordle", 201, force=True)
+    _table.play("crunch")
+    text = _table.play("crunch")[0]
+    assert "times now" in text.splitlines()[0]
+
+    seen = []
+    replies = iter(["PLAY: guess crunch", "PLAY: guess crunch", "PLAY: guess about"])
+    _table.open_game("wordle", 201, force=True)
+
+    def ask(p):
+        seen.append(p)
+        return next(replies, "PLAY: resign")
+
+    _runner.run_puzzle("wordle", 201, ask, max_rounds=4)
+    assert any("2 times now" in p for p in seen), "the count reached her"
+
+
+def test_each_action_is_counted_on_its_own_and_a_new_game_forgets():
+    _table.open_game("wordle", 201, force=True)
+    _table.play("crunch")
+    _table.play("crunch")
+    assert "times now" not in _table.play("crispy")[0].splitlines()[0]
+    _table.open_game("wordle", 202, force=True)
+    assert "times now" not in _table.play("crunch")[0].splitlines()[0]
+
+
+def test_a_legal_move_is_never_called_a_repeat():
+    _table.open_game("sokoban", 0, force=True)
+    for _ in range(3):
+        text, _ = _table.play("move up")   # a wall: refused every time
+    assert "3 times now" in text
+    ok, _ = _table.play("move right")
+    assert "times now" not in ok and ok.startswith("Moved right")
+

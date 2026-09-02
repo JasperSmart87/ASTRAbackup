@@ -103,7 +103,7 @@ def open_game(game: str, seed: Optional[int] = None, force: bool = False) -> str
         seed = int(seed) if seed is not None else random.randrange(1, 10_000_000)
         st = {"game": mod.NAME, "seed": seed, "opened_ts": round(time.time(), 3),
               "state": mod.new(seed), "moves": [], "outcome": None,
-              "prompt_version": PROMPT_VERSION}
+              "refused": {}, "prompt_version": PROMPT_VERSION}
         save(st)
         return f"Opened {mod.NAME} (seed {seed}).\n" + status_text(st)
 
@@ -184,6 +184,7 @@ def play(action: str) -> Tuple[str, Optional[str]]:
             row.update(outcome="illegal", state_after=before)
             record(row)
             return "That was not a move. " + _legal_line(st), None
+        _act_key = " ".join(tokens)
         if tokens[0].lower() in ("consider", "think", "help"):
             # A look, not a move. It costs nothing from my budget and
             # changes nothing on the board, but it is recorded: what I
@@ -209,9 +210,12 @@ def play(action: str) -> Tuple[str, Optional[str]]:
         try:
             new_state, text, outcome = mod.act(st["state"], tokens)
         except Illegal as e:
-            row.update(outcome="illegal", state_after=before)
+            again = _again(st, _act_key)
+            row.update(outcome="illegal", state_after=before, repeated=bool(again))
             record(row)
-            return str(e) + " " + _legal_line(st), None
+            # The note goes FIRST: the runner carries only the first line of
+            # a refusal into her next prompt.
+            return again + str(e) + " " + _legal_line(st), None
         st["state"] = new_state
         st["moves"].append(" ".join(tokens))
         if outcome is None and len(st["moves"]) >= mod.MAX_MOVES:
@@ -229,6 +233,29 @@ def play(action: str) -> Tuple[str, Optional[str]]:
 
 def _legal_line(st: Dict[str, Any]) -> str:
     return "Legal: " + " | ".join("PLAY: " + a for a in legal(st))
+
+
+def _again(st: Dict[str, Any], action: str) -> str:
+    """Count this exact refused action, and say so from the second time on.
+
+    She wrote crunch 69 times in one run of ten games (2026-09-02). Each
+    refusal explained that it was not five letters, and none of them said
+    she had already been told. A refusal with no memory is one she can walk
+    into forever.
+    """
+    counts = dict(st.get("refused") or {})
+    key = " ".join(str(action or "").lower().split())
+    n = int(counts.get(key, 0)) + 1
+    counts[key] = n
+    st["refused"] = counts
+    save(st)
+    if n < 2:
+        return ""
+    note = "I have written {!r} {} times now and it has been refused every time. ".format(
+        key[:40], n)
+    if n >= 3 and any(a.startswith("consider") for a in legal(st)):
+        note += "Something else, or PLAY: consider, which costs me no move. "
+    return note
 
 
 def summary() -> Dict[str, Any]:

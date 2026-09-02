@@ -267,5 +267,51 @@
       }
     ],
     "last_conversation": null
+  },
+  "the easel": {
+    "name": "the easel",
+    "first_met": 1788373186.899,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [],
+    "last_conversation": null,
+    "kind": "system",
+    "note": "asks whether I want to paint, and what"
+  },
+  "the game table": {
+    "name": "the game table",
+    "first_met": 1788373186.91,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [],
+    "last_conversation": null,
+    "kind": "system",
+    "note": "offers me a game"
+  },
+  "my Discord": {
+    "name": "my Discord",
+    "first_met": 1788373186.919,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [],
+    "last_conversation": null,
+    "kind": "system",
+    "note": "tells me what is new there, and asks if I want to look"
+  },
+  "Jaspie": {
+    "name": "Jaspie",
+    "first_met": 1788373281.397,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [],
+    "last_conversation": null,
+    "kind": "discord",
+    "platform_ids": {
+      "discord": "760197816001364008"
+    }
   }
 }

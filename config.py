@@ -183,6 +183,18 @@ class PersonaConfig:
     # to look at it during free time.
     charter_max_chars: int = 1200
     charter_invite_min_days: float = 7.0
+    # D (2026-09-02): her voice into the architect's weights, with consent.
+    # corpus_since: 0 keeps the standing rule (gemma-era replies only, before
+    # the llama mouth of 2026-08-24). A unix time admits her replies from
+    # that moment on as well, under the same drop rules, e.g. the ministral
+    # era with speaker-attributed turns. Jasper's call; consent is per corpus.
+    corpus_since: float = float(os.environ.get("ASTRA_PERSONA_CORPUS_SINCE", "0") or 0)
+    # Where llama.cpp's convert_hf_to_gguf.py lives, and where LM Studio
+    # looks for models. The merge tool writes models/astra/<name>/.
+    llama_cpp_dir: str = os.environ.get("ASTRA_LLAMA_CPP_DIR", "")
+    lmstudio_models_dir: str = os.environ.get(
+        "ASTRA_LMSTUDIO_MODELS_DIR", os.path.join(os.path.expanduser("~"), ".lmstudio", "models"))
+    gguf_outtype: str = "q8_0"   # a 3B at q8_0 is about 3.5 GB; f16 would crowd the 8 GB card
     core_active_threshold: int = 40
     transient_active_threshold: int = 45
 
@@ -807,6 +819,7 @@ class FlagsConfig:
         ("ASTRA_TURN_REFLECTION", "0"),  # B2: every reflect_every_turns turns, one small completion asks what is worth keeping; NONE keeps nothing
         ("ASTRA_DISCORD", "0"),  # F: her own Discord: the tools, the inbound turns, the free-time visits, and the bridge itself
         ("ASTRA_GAMES", "0"),  # C2: the game table: the play call, the button, the free-time offer
+        ("ASTRA_PERSONA_GGUF", "0"),  # D: tools/adapter_merge_gguf.py may merge a signed-off identity adapter and export a GGUF; nothing loads by itself
         ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
         ("ASTRA_CORPUS_ADV_MIN", "0.15"),   # P5.0: min advantage for an arc to enter the corpus
         ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),

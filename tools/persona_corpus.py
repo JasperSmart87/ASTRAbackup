@@ -54,6 +54,27 @@ def _clean(text: str) -> str:
     return " ".join(t.split()).strip()
 
 
+def _corpus_since() -> float:
+    """CONFIG.persona.corpus_since: 0 keeps the gemma-era rule; a unix time
+    admits her replies from then on as well (the ministral era, with
+    speaker-attributed turns). Consent is per corpus, so widening the window
+    proposes a new corpus that must be consented to again."""
+    try:
+        from config import CONFIG  # noqa: PLC0415
+        return float(getattr(getattr(CONFIG, "persona", None), "corpus_since", 0.0) or 0.0)
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def _era_ok(at: float) -> bool:
+    """Gemma-era replies always; later ones only from corpus_since on. The
+    llama mouth's fortnight (2026-08-24 to the ministral switch) is never in."""
+    if at < LLAMA_MOUTH_TS:
+        return True
+    since = _corpus_since()
+    return bool(since > 0 and at >= since)
+
+
 def _voice_pairs():
     rows = []
     path = os.path.join(ROOT, "conversations.jsonl")
@@ -79,7 +100,7 @@ def _voice_pairs():
         if not text:
             dropped["theatre"] += 1  # cleaning gutted it: all curtain
             continue
-        if float(r.get("at") or 0) >= LLAMA_MOUTH_TS:
+        if not _era_ok(float(r.get("at") or 0)):
             dropped["llama_era"] += 1
             continue
         if _BAD.search(text):

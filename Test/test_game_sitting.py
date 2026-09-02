@@ -1,0 +1,159 @@
+"""C2: a sitting at the game table, through the app.
+
+The paint loop's shape: her own PLAY lines under the one-sitting lock, the
+offer from a registered asker that never names a game for her, the lesson
+she keeps or not, and the call that exists only with the flag on.
+"""
+from __future__ import annotations
+
+import inspect
+import os
+import shutil
+import sys
+import time
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+app = pytest.importorskip("app")
+_table = pytest.importorskip("astra_tools.games._table")
+noted = pytest.importorskip("noted")
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    monkeypatch.setenv("ASTRA_GAMES", "1")
+    shutil.rmtree(_table.DIR, ignore_errors=True)
+    try:
+        os.remove(noted.PATH)
+    except OSError:
+        pass
+    app._game_last_ask_ts[0] = 0.0
+    yield
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setattr(app, "_ensure_astra", lambda: None)
+    app.app.config["TESTING"] = True
+    return app.app.test_client()
+
+
+class _Brain:
+    def __init__(self, replies, lesson="NONE"):
+        self.replies, self.lesson, self.prompts = list(replies), lesson, []
+
+    def query_lm(self, prompt, system=None, temp=0.7, history=None, max_tokens=None):
+        self.prompts.append((prompt, system))
+        if "The game is over" in prompt:
+            return self.lesson
+        return self.replies.pop(0) if self.replies else "PLAY: resign"
+
+
+def test_a_sitting_plays_her_lines_records_and_asks_for_a_lesson(monkeypatch):
+    b = _Brain(["PLAY: move right", "PLAY: move right"], lesson="sokoban: push toward the goal, not away")
+    monkeypatch.setattr(app, "brain", b)
+    events = []
+    monkeypatch.setattr(app, "push_event", lambda k, d: events.append((k, d)))
+    app._game_sitting("sokoban", 0)
+    assert app._game_last["outcome"] == "won" and app._game_last["moves"] == 2
+    assert [k for k, _ in events] == ["game_open", "game_move", "game_move", "game_done"]
+    assert b.prompts[0][1].startswith("I am playing a game. I answer ONLY with PLAY lines")
+    assert len(_table.moves()) == 2
+    assert "lesson" in app._game_last and "noted book" in app._game_last["lesson"]
+    rows = noted.rows()
+    assert rows[0]["about"] == "game:sokoban" and rows[0]["source"] == "game"
+
+
+def test_none_keeps_no_lesson(monkeypatch):
+    monkeypatch.setattr(app, "brain", _Brain(["PLAY: move right", "PLAY: move right"], lesson="NONE"))
+    monkeypatch.setattr(app, "push_event", lambda k, d: None)
+    app._game_sitting("sokoban", 0)
+    assert noted.rows() == [] and app._game_last["lesson"] == ""
+
+
+def test_a_second_sitting_does_not_start_while_one_is_in_progress(monkeypatch):
+    monkeypatch.setattr(app, "push_event", lambda k, d: None)
+    assert app._sitting.acquire(blocking=False)
+    try:
+        out = app._open_and_play("wordle")
+        assert out["already"] is True
+        monkeypatch.setattr(app, "brain", _Brain([]))
+        app._game_sitting("wordle", 1)
+        assert _table.load() is None, "the second sitting opened nothing"
+    finally:
+        app._sitting.release()
+
+
+def test_the_play_endpoint_opens_a_game_she_named(client, monkeypatch):
+    started = []
+    monkeypatch.setattr(app, "_game_sitting", lambda g, s=None: started.append(g))
+    r = client.post("/api/game/play", json={"game": "Wordle"})
+    assert r.status_code == 200 and r.get_json()["playing"] is True
+    for _ in range(50):
+        if started:
+            break
+        time.sleep(0.02)
+    assert started == ["wordle"]
+    r2 = client.post("/api/game/play", json={"game": "chess"})
+    assert r2.status_code == 400 and "no such game" in r2.get_json()["error"]
+    monkeypatch.setenv("ASTRA_GAMES", "0")
+    assert client.post("/api/game/play", json={"game": "wordle"}).status_code == 403
+
+
+def test_the_ask_puts_two_questions_and_names_no_game(client, monkeypatch):
+    asked = []
+    answers = iter(["yes", "Sokoban, please."])
+    monkeypatch.setattr(app, "_ask_her", lambda q, speaker="": (asked.append((q, speaker)) or (next(answers), False)))
+    started = []
+    monkeypatch.setattr(app, "_game_sitting", lambda g, s=None: started.append(g))
+    monkeypatch.setattr(app, "push_event", lambda k, d: None)
+    out = client.post("/api/game/ask", json={}).get_json()
+    assert out["wants"] is True and out["game"] == "sokoban" and out["playing"] is True
+    q1, who1 = asked[0]
+    assert q1.startswith("You have a game table: mastermind, sokoban, wordle.")
+    assert "Answer with just yes or no" in q1 and who1 == "the game table"
+    q2, who2 = asked[1]
+    assert q2.startswith("Which one: mastermind, sokoban, wordle?") and who2 == "the game table"
+    for _ in range(50):
+        if started:
+            break
+        time.sleep(0.02)
+    assert started == ["sokoban"]
+
+
+def test_no_means_no_second_question(client, monkeypatch):
+    asked = []
+    monkeypatch.setattr(app, "_ask_her", lambda q, speaker="": (asked.append(q) or ("no", False)))
+    monkeypatch.setattr(app, "push_event", lambda k, d: None)
+    out = client.post("/api/game/ask", json={}).get_json()
+    assert out["wants"] is False and len(asked) == 1
+
+
+def test_the_free_time_offer_respects_the_interval(monkeypatch):
+    asked = []
+    monkeypatch.setattr(app, "_ask_her", lambda q, speaker="": (asked.append(q) or ("no", False)))
+    monkeypatch.setattr(app, "push_event", lambda k, d: None)
+    monkeypatch.setattr(app, "watch_status", lambda: {"on": False})
+    assert app._game_free_time_step() == "no"
+    assert app._game_free_time_step() == "offered recently"
+    assert len(asked) == 1
+
+
+def test_the_state_endpoint(client):
+    _table.open_game("mastermind", 1)
+    s = client.get("/api/game/state").get_json()
+    assert s["open"] is True and s["game"] == "mastermind" and s["on"] is True
+
+
+def test_play_exists_only_with_the_flag_and_is_typed():
+    brain_mod = pytest.importorskip("brain")
+    src = inspect.getsource(brain_mod.Brain._build_registry)
+    seg = src[src.index("ASTRA_GAMES"):][:2400]
+    assert '_add("play"' in seg and "/api/game/play" in seg
+    assert "doing=True, retain=True" in seg
+    assert '"enum": _games' in seg
+    from config import CONFIG
+    assert CONFIG.games.enabled == ("mastermind", "sokoban", "wordle")
+    assert "the game table" in [n for n, _ in CONFIG.web.system_askers]

@@ -115,7 +115,10 @@ def _isolate_her_state(tmp_path_factory):
             # the thread gist (B1, 2026-09-02)
             ("brain", "THREAD_GIST_PATH", "thread_gist.json"),
             # her Discord mirror (F, 2026-09-02): a directory, created on write
-            ("discord_state", "DIR", "discord")):
+            ("discord_state", "DIR", "discord"),
+            # the game table (C2, 2026-09-02): a directory, created on write
+            ("astra_tools.games._table", "DIR", "games"),
+            ("game_state", "_OFFER", "table_offered.json")):
         try:
             mod = importlib.import_module(mod_name)
         except Exception:  # noqa: BLE001

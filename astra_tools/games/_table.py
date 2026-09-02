@@ -1,0 +1,194 @@
+"""_table.py -- the game table: one game at a time, every move recorded.
+
+The same shape as the brush: a state file she can act on, a menu under every
+look, a record of every action with what it did (the sensorimotor.jsonl
+precedent: instrument first, learn second).
+
+  table.json   the open game: game, seed, opened_ts, state, moves, outcome
+  moves.jsonl  one row per action: game, seed, state_before, action, legal,
+               state_after, outcome, n_moves, ts, prompt_version
+
+A game module offers: RULES, MAX_MOVES, new(seed) -> state, legal(state) ->
+[action templates], act(state, tokens) -> (state, text, outcome), render(state)
+-> text; and raises Illegal(msg) for a move it will not take.
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import random
+import threading
+import time
+from typing import Any, Dict, List, Optional, Tuple
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DIR = os.path.join(ROOT, "astra_workspace", "games")
+PROMPT_VERSION = 1
+GAMES = ("mastermind", "sokoban", "wordle")
+_LOCK = threading.RLock()
+
+
+class Illegal(ValueError):
+    """A move the game will not take. The message names the legal ones."""
+
+
+def _module(game: str):
+    game = str(game or "").strip().lower()
+    if game not in GAMES:
+        raise Illegal(f"I do not have a game called {game!r}. Mine: {', '.join(GAMES)}.")
+    import importlib
+    return importlib.import_module("astra_tools.games." + game)
+
+
+def _p(name: str) -> str:
+    return os.path.join(DIR, name)
+
+
+def load() -> Optional[Dict[str, Any]]:
+    try:
+        with io.open(_p("table.json"), encoding="utf-8-sig") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) and d.get("game") else None
+    except (OSError, ValueError):
+        return None
+
+
+def save(st: Dict[str, Any]) -> None:
+    os.makedirs(DIR, exist_ok=True)
+    tmp = _p("table.json") + ".{}.tmp".format(os.getpid())
+    with io.open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(st, fh, indent=1, ensure_ascii=False)
+    os.replace(tmp, _p("table.json"))
+
+
+def clear() -> None:
+    try:
+        os.remove(_p("table.json"))
+    except OSError:
+        pass
+
+
+def record(row: Dict[str, Any]) -> None:
+    os.makedirs(DIR, exist_ok=True)
+    with io.open(_p("moves.jsonl"), "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def moves() -> List[Dict[str, Any]]:
+    out = []
+    try:
+        with io.open(_p("moves.jsonl"), encoding="utf-8-sig", errors="replace") as fh:
+            for ln in fh:
+                ln = ln.strip()
+                if ln:
+                    try:
+                        out.append(json.loads(ln))
+                    except ValueError:
+                        continue
+    except OSError:
+        return []
+    return out
+
+
+def open_game(game: str, seed: Optional[int] = None, force: bool = False) -> str:
+    """Open a game. One at a time: an unfinished game must be finished or
+    resigned first, unless force (a fresh sitting)."""
+    with _LOCK:
+        cur = load()
+        if cur and cur.get("outcome") is None and not force:
+            return (f"I am already playing {cur['game']} ({len(cur.get('moves') or [])} "
+                    f"move(s) in). I finish it, or PLAY: resign, before another.")
+        mod = _module(game)
+        seed = int(seed) if seed is not None else random.randrange(1, 10_000_000)
+        st = {"game": mod.NAME, "seed": seed, "opened_ts": round(time.time(), 3),
+              "state": mod.new(seed), "moves": [], "outcome": None,
+              "prompt_version": PROMPT_VERSION}
+        save(st)
+        return f"Opened {mod.NAME} (seed {seed}).\n" + status_text(st)
+
+
+def legal(st: Dict[str, Any]) -> List[str]:
+    mod = _module(st["game"])
+    return list(mod.legal(st["state"])) + ["resign"]
+
+
+def status_text(st: Optional[Dict[str, Any]] = None) -> str:
+    st = st or load()
+    if not st:
+        return "No game is open. PLAY: open <mastermind|sokoban|wordle>"
+    mod = _module(st["game"])
+    lines = [mod.RULES.strip(),
+             mod.render(st["state"]).rstrip(),
+             f"{len(st.get('moves') or [])} move(s) so far; up to {mod.MAX_MOVES}."]
+    if st.get("outcome"):
+        lines.append(f"GAME OVER: {st['outcome']}.")
+    else:
+        lines.append("WHAT I CAN DO NEXT (one per line, exactly like this):")
+        lines.extend("  PLAY: " + a for a in legal(st))
+    return "\n".join(lines)
+
+
+def play(action: str) -> Tuple[str, Optional[str]]:
+    """One action on the open game. Returns (text, outcome). A move the game
+    will not take comes back with the legal ones, and is recorded as such."""
+    with _LOCK:
+        st = load()
+        if not st:
+            return "No game is open. PLAY: open <mastermind|sokoban|wordle>", None
+        if st.get("outcome"):
+            return f"That game is over ({st['outcome']}). PLAY: open <game> for another.", st["outcome"]
+        mod = _module(st["game"])
+        tokens = [t for t in str(action or "").replace(",", " ").split() if t]
+        tokens = [t.strip("`*_[]()\"'.") for t in tokens]
+        tokens = [t for t in tokens if t]
+        before = mod.render(st["state"])
+        row = {"game": st["game"], "seed": st["seed"], "state_before": before,
+               "action": " ".join(tokens), "legal": legal(st), "n_moves": len(st["moves"]),
+               "ts": round(time.time(), 3), "prompt_version": PROMPT_VERSION}
+        if not tokens:
+            row.update(outcome="illegal", state_after=before)
+            record(row)
+            return "That was not a move. " + _legal_line(st), None
+        if tokens[0].lower() == "resign":
+            st["outcome"] = "resigned"
+            save(st)
+            row.update(outcome="resigned", state_after=before)
+            record(row)
+            return f"I resigned {st['game']} after {len(st['moves'])} move(s).", "resigned"
+        try:
+            new_state, text, outcome = mod.act(st["state"], tokens)
+        except Illegal as e:
+            row.update(outcome="illegal", state_after=before)
+            record(row)
+            return str(e) + " " + _legal_line(st), None
+        st["state"] = new_state
+        st["moves"].append(" ".join(tokens))
+        if outcome is None and len(st["moves"]) >= mod.MAX_MOVES:
+            outcome = "lost"
+            text = text.rstrip() + f"\nThat was my last move ({mod.MAX_MOVES})."
+        st["outcome"] = outcome
+        save(st)
+        row.update(outcome=outcome or "ok", state_after=mod.render(new_state),
+                   n_moves=len(st["moves"]))
+        record(row)
+        if outcome:
+            text = text.rstrip() + f"\nGAME OVER: {outcome}."
+        return text, outcome
+
+
+def _legal_line(st: Dict[str, Any]) -> str:
+    return "Legal: " + " | ".join("PLAY: " + a for a in legal(st))
+
+
+def summary() -> Dict[str, Any]:
+    st = load()
+    rows = moves()
+    return {"open": bool(st and st.get("outcome") is None),
+            "game": (st or {}).get("game", ""), "seed": (st or {}).get("seed"),
+            "moves": len((st or {}).get("moves") or []), "outcome": (st or {}).get("outcome"),
+            "recorded": len(rows), "games": list(GAMES)}
+
+
+__all__ = ["DIR", "PROMPT_VERSION", "GAMES", "Illegal", "load", "save", "clear", "record",
+           "moves", "open_game", "legal", "status_text", "play", "summary"]

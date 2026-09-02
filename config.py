@@ -806,6 +806,7 @@ class FlagsConfig:
         ("ASTRA_RETAIN_CALLS", "0"),  # B1: the first line of a retained call (paint, remember) stays for retain_turns turns
         ("ASTRA_TURN_REFLECTION", "0"),  # B2: every reflect_every_turns turns, one small completion asks what is worth keeping; NONE keeps nothing
         ("ASTRA_DISCORD", "0"),  # F: her own Discord: the tools, the inbound turns, the free-time visits, and the bridge itself
+        ("ASTRA_GAMES", "0"),  # C2: the game table: the play call, the button, the free-time offer
         ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
         ("ASTRA_CORPUS_ADV_MIN", "0.15"),   # P5.0: min advantage for an arc to enter the corpus
         ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),
@@ -895,6 +896,16 @@ class DiscordConfig:
 
 
 @dataclass(frozen=True)
+class GamesConfig:
+    """C2 (2026-09-02): text games she can choose to play. Offered, never
+    pushed; every move recorded under astra_workspace/games/."""
+    enabled: Tuple[str, ...] = ("mastermind", "sokoban", "wordle")
+    max_rounds: int = 40                 # asks per sitting
+    offer_min_interval_h: float = 6.0    # how often, at most, she is asked whether she wants to play
+    ask_timeout_s: float = 180.0         # one model reply, per move
+
+
+@dataclass(frozen=True)
 class AstraConfig:
     llm: LLMConfig = field(default_factory=LLMConfig)
     temp: Temperatures = field(default_factory=Temperatures)
@@ -908,6 +919,7 @@ class AstraConfig:
     security: SecurityConfig = field(default_factory=SecurityConfig)
     web: WebConfig = field(default_factory=WebConfig)
     discord: DiscordConfig = field(default_factory=DiscordConfig)
+    games: GamesConfig = field(default_factory=GamesConfig)
     comfy: ComfyConfig = field(default_factory=ComfyConfig)
     loop_fine: LoopFineConfig = field(default_factory=LoopFineConfig)
     rotation: RotationConfig = field(default_factory=RotationConfig)

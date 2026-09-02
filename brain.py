@@ -1854,6 +1854,45 @@ class Brain:
                          "fact": {"required": True, "max_chars": 300}},
                  retain=True)
 
+        # C2: the game table. play(game) opens a sitting at it, through the
+        # app like paint does. Which game, and whether at all, is mine.
+        if os.environ.get("ASTRA_GAMES", "0") == "1":
+            def _play_via_app(game=""):
+                import json as _j  # noqa: PLC0415
+                import os as _o  # noqa: PLC0415
+                import urllib.request as _u  # noqa: PLC0415
+                g = " ".join(str(game or "").split()).lower()
+                if not g:
+                    return "I have to say which game: mastermind, sokoban or wordle."
+                url = (_o.environ.get("ASTRA_APP_URL", "http://127.0.0.1:5000")
+                       + "/api/game/play")
+                try:
+                    req = _u.Request(url, data=_j.dumps({"game": g}).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+                    with _u.urlopen(req, timeout=60) as r:
+                        out = _j.loads(r.read().decode("utf-8"))
+                except Exception as _e:  # noqa: BLE001
+                    return "I could not reach my game table ({}: {}).".format(
+                        type(_e).__name__, _e)
+                if out.get("already"):
+                    return "I am already at the table ({}). One game at a time.".format(
+                        out.get("game") or "a game")
+                if out.get("error"):
+                    return "The table would not open: " + str(out.get("error"))[:160]
+                return ("{} is open. I am playing it now, one move at a time; the "
+                        "table shows it as it goes.".format(out.get("game", g)))
+            try:
+                from config import CONFIG as _CFG_G  # noqa: PLC0415
+                _games = tuple(getattr(_CFG_G.games, "enabled", ()) or ())
+            except Exception:  # noqa: BLE001
+                _games = ("mastermind", "sokoban", "wordle")
+            _add("play", lambda game="": _play_via_app(game),
+                 {"game": "which game: " + ", ".join(_games)},
+                 "sit at my game table and play one game, one move at a time",
+                 doing=True, retain=True,
+                 example='CALL: {"fn": "play", "args": {"game": "wordle"}}',
+                 schema={"game": {"required": True, "enum": _games}})
+
         # F: my Discord, a place of my own. The bridge holds the network;
         # these read and write its mirror. What is new, a page of a channel,
         # a reply under one message, a post, a reaction. Offered, never

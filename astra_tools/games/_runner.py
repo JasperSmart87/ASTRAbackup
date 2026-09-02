@@ -1,0 +1,86 @@
+"""_runner.py -- one sitting at the game table, shared by the app and the bench.
+
+Look, play, look again. Each round she is shown the game as it stands and the
+moves she may make, and answers with PLAY lines. What the game would not take
+comes back with the legal moves. The loop ends when the game does, when she
+resigns, or at max_rounds; it never plays for her.
+"""
+from __future__ import annotations
+
+import re
+import time
+from typing import Any, Callable, Dict, List, Optional
+
+from . import _table
+
+_PLAY_RE = re.compile(r"[*_`]*\s*PLAY\s*[*_`]*\s*:\s*[*_`]*\s*(.+)", re.IGNORECASE)
+
+SYSTEM = ("I am playing a game. I answer ONLY with PLAY lines, one per line, and "
+          "nothing else: no explanation, no commentary, no markdown. Each line is "
+          "exactly one of the moves under WHAT I CAN DO NEXT, for example "
+          "PLAY: guess red blue green yellow. If I want to stop, PLAY: resign.")
+
+
+def actions_in(text: str) -> List[str]:
+    """Every PLAY line she wrote, in order. Prose is not a move."""
+    out = []
+    for line in str(text or "").splitlines():
+        m = _PLAY_RE.search(line)
+        if m:
+            a = m.group(1).strip().strip("`*_").strip()
+            if a:
+                out.append(a)
+    return out
+
+
+def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
+               max_rounds: int = 40, on_move: Optional[Callable[[Dict[str, Any]], None]] = None
+               ) -> Dict[str, Any]:
+    """Play one game to its end. ask_fn(prompt) -> her reply. Returns what
+    happened: outcome, moves, illegal, rounds, seconds, transcript."""
+    t0 = time.time()
+    opened = _table.open_game(game, seed, force=True)
+    st = _table.load() or {}
+    transcript: List[Dict[str, Any]] = []
+    illegal = 0
+    outcome: Optional[str] = None
+    rounds = 0
+    back = ""
+    for rounds in range(1, int(max_rounds) + 1):
+        prompt = (_table.status_text() + back
+                  + "\n\nI play now, as PLAY lines. If I want to stop, PLAY: resign.")
+        reply = str(ask_fn(prompt) or "")
+        acts = actions_in(reply)
+        transcript.append({"round": rounds, "reply": reply[:600], "actions": acts})
+        if not acts:
+            back = "\n\nMy last answer had no PLAY line in it. One move, as PLAY: <move>."
+            if rounds >= 3 and all(not t["actions"] for t in transcript[-3:]):
+                outcome = "abandoned"
+                break
+            continue
+        back = ""
+        for a in acts:
+            text, outcome = _table.play(a)
+            transcript[-1].setdefault("results", []).append(text[:300])
+            if text.startswith(("That was not a move", "Legal:")) or "Legal:" in text and outcome is None \
+                    and not text.startswith(("Moved", "Guess", "Took back", "Back to")):
+                illegal += 1
+                back = "\n\nWhat I wrote last was not taken: " + text.splitlines()[0][:160]
+            if on_move:
+                try:
+                    on_move({"action": a, "text": text, "outcome": outcome})
+                except Exception:  # noqa: BLE001
+                    pass
+            if outcome:
+                break
+        if outcome:
+            break
+    st = _table.load() or st
+    return {"game": st.get("game", game), "seed": st.get("seed", seed),
+            "outcome": outcome or st.get("outcome") or "unfinished",
+            "moves": len(st.get("moves") or []), "illegal": illegal, "rounds": rounds,
+            "seconds": round(time.time() - t0, 2), "transcript": transcript,
+            "opened": opened.splitlines()[0]}
+
+
+__all__ = ["actions_in", "run_puzzle", "SYSTEM"]

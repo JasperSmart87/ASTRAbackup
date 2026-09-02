@@ -1840,6 +1840,8 @@ def start_background_services() -> None:
         threading.Thread(target=watch_watcher, daemon=True).start()
         threading.Thread(target=discord_watcher, daemon=True,
                          name="astra-discord-watch").start()
+        threading.Thread(target=games_watcher, daemon=True,
+                         name="astra-games-watch").start()
         _services_started = True
 
 
@@ -3909,6 +3911,224 @@ def discord_watcher() -> None:
         except Exception as _we:  # noqa: BLE001
             log.warning(f"[DISCORD] watcher: {type(_we).__name__}: {_we}")
         time.sleep(30.0)
+
+
+# ------------------------------------------------------------ the game table (C2)
+# Three text games she can choose. A sitting is the paint loop's shape: look,
+# move, look again, through her own PLAY lines, under the one-sitting lock.
+# Every move is recorded by the table. At the end she is asked for one thing
+# to keep, or NONE. Offered, never pushed.
+_game_last_ask_ts = [0.0]
+_game_last = {"at": 0.0, "game": "", "outcome": "", "moves": 0, "lesson": ""}
+
+
+def _games_on() -> bool:
+    return _os.environ.get("ASTRA_GAMES", "0") == "1"
+
+
+def _games_cfg(key, default):
+    try:
+        return type(default)(getattr(getattr(CONFIG, "games", None), key, default))
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def _game_names() -> tuple:
+    try:
+        return tuple(getattr(CONFIG.games, "enabled", ()) or ())
+    except Exception:  # noqa: BLE001
+        return ("mastermind", "sokoban", "wordle")
+
+
+def _game_lesson(result: dict) -> str:
+    """After the game: one thing to keep, or NONE. Kept under game:<name>,
+    source "game". Her words, or nothing."""
+    import noted as _nt
+    q = ("The game is over: {} at {} after {} move(s). Is there one thing worth "
+         "keeping for next time? Answer NONE, or exactly one line `about: fact`, "
+         "where about is the game's name.").format(
+        result.get("outcome"), result.get("game"), result.get("moves"))
+    try:
+        with cognitive_lock:
+            out = brain.query_lm(q, system="I am Astra. I answer with NONE, or one line.",
+                                 temp=0.3) or ""
+    except Exception as _le:  # noqa: BLE001
+        log.warning(f"[GAME] lesson not asked: {_le}")
+        return ""
+    if not _reply_is_hers(out):
+        return ""
+    first = next((ln.strip().strip("`*_") for ln in str(out).splitlines() if ln.strip()), "")
+    if not first or first.upper().startswith("NONE"):
+        log.info("[GAME] lesson: NONE")
+        return ""
+    about, sep, fact = first.partition(":")
+    fact = fact.strip().strip("`*_\"'")
+    if not sep or not fact:
+        log.info(f"[GAME] not a lesson: {first[:80]!r}")
+        return ""
+    said = _nt.keep("game:" + str(result.get("game")), fact, source="game")
+    log.info(f"[GAME] lesson: {said[:120]}")
+    return said
+
+
+def _game_sitting(game: str, seed=None) -> None:
+    """One game, under the sitting lock, through her own PLAY lines."""
+    if not _sitting.acquire(blocking=False):
+        log.info("[GAME] a sitting is already in progress; not starting another.")
+        return
+    try:
+        from astra_tools.games import _runner as _gr
+        _sys_line = _gr.SYSTEM
+
+        def _ask(prompt):
+            with cognitive_lock:
+                reply = brain.query_lm(prompt, system=_sys_line, temp=0.6) or ""
+            return reply if _reply_is_hers(reply) else ""
+
+        def _on_move(m):
+            push_event("game_move", {"action": m.get("action"), "outcome": m.get("outcome"),
+                                     "text": str(m.get("text") or "")[:160]})
+
+        log.info(f"[GAME] sitting: {game}")
+        push_event("game_open", {"game": game})
+        result = _gr.run_puzzle(game, seed, _ask, max_rounds=_games_cfg("max_rounds", 40),
+                                on_move=_on_move)
+        log.info(f"[GAME] {result.get('game')} {result.get('outcome')} after "
+                 f"{result.get('moves')} move(s), {result.get('illegal')} refused, "
+                 f"{result.get('rounds')} round(s).")
+        lesson = _game_lesson(result) if result.get("moves") else ""
+        _game_last.update({"at": time.time(), "game": result.get("game", game),
+                           "outcome": result.get("outcome", ""), "moves": result.get("moves", 0),
+                           "lesson": lesson})
+        push_event("game_done", dict(_game_last))
+    except Exception as _ge:  # noqa: BLE001
+        log.warning(f"[GAME] sitting stopped: {type(_ge).__name__}: {_ge}")
+    finally:
+        _sitting.release()
+
+
+def _open_and_play(game: str, seed=None) -> dict:
+    game = " ".join(str(game or "").split()).lower()
+    if game not in _game_names():
+        return {"error": "no such game: " + game[:30], "games": list(_game_names())}
+    if _sitting_in_progress():
+        from astra_tools.games import _table as _gt
+        st = _gt.load() or {}
+        return {"already": True, "game": st.get("game") or "a sitting", "open": True}
+    import game_state as _gs
+    _gs.offer()
+    threading.Thread(target=_game_sitting, args=(game, seed), daemon=True).start()
+    return {"game": game, "open": True, "playing": True}
+
+
+@app.route("/api/game/state", methods=["GET"])
+def api_game_state():
+    try:
+        from astra_tools.games import _table as _gt
+        import game_state as _gs
+        s = _gt.summary()
+        s["offered"] = _gs.is_offered()
+        s["last"] = dict(_game_last)
+        s["on"] = _games_on()
+        return jsonify(s)
+    except Exception as _se:  # noqa: BLE001
+        return jsonify({"on": _games_on(), "open": False, "error": str(_se)})
+
+
+@app.route("/api/game/play", methods=["POST"])
+def api_game_play():
+    """Open a game SHE named and play it. Her calling this is the yes."""
+    if not _games_on():
+        return jsonify({"error": "ASTRA_GAMES is off"}), 403
+    _ensure_astra()
+    try:
+        body = request.get_json(silent=True) or {}
+        out = _open_and_play(str(body.get("game") or ""), body.get("seed"))
+        return jsonify(out), (400 if out.get("error") else 200)
+    except Exception as _pe:  # noqa: BLE001
+        log.warning(f"[GAME] play failed: {type(_pe).__name__}: {_pe}")
+        return jsonify({"error": str(_pe)}), 500
+
+
+def _game_ask_her() -> dict:
+    """Ask her whether she wants to play, then which. Two questions from the
+    game table, a registered asker; neither names a game for her."""
+    if _sitting_in_progress():
+        from astra_tools.games import _table as _gt
+        st = _gt.load() or {}
+        return {"asked": False, "already": True, "game": st.get("game") or "a sitting"}
+    names = _game_names()
+    q1 = ("You have a game table: " + ", ".join(names) + ". Each is a small text "
+          "game you play one move at a time. Do you want to play something right "
+          "now? Answer with just yes or no.")
+    push_event("message", {"sender": "user", "text": "[game table] " + q1})
+    a1, busy = _ask_her(q1, speaker="the game table")
+    if busy:
+        return {"asked": True, "busy": True}
+    if not _reply_is_hers(a1 or ""):
+        return {"asked": True, "hers": False}
+    wants = _read_yes_no(a1 or "")
+    push_event("message", {"sender": "astra", "text": a1})
+    if wants is not True:
+        return {"asked": True, "wants": wants, "answer": a1}
+    q2 = "Which one: " + ", ".join(names) + "? Say just the name."
+    push_event("message", {"sender": "user", "text": "[game table] " + q2})
+    a2, busy2 = _ask_her(q2, speaker="the game table")
+    if busy2 or not _reply_is_hers(a2 or ""):
+        return {"asked": True, "wants": True, "busy": bool(busy2), "answer": a1}
+    push_event("message", {"sender": "astra", "text": a2})
+    low = str(a2 or "").lower()
+    pick = next((g for g in names if g in low), "")
+    if not pick:
+        return {"asked": True, "wants": True, "game": "", "answer": a2}
+    out = _open_and_play(pick)
+    out.update({"asked": True, "wants": True, "answer": a2})
+    return out
+
+
+@app.route("/api/game/ask", methods=["POST"])
+def api_game_ask():
+    if not _games_on():
+        return jsonify({"error": "ASTRA_GAMES is off"}), 403
+    _ensure_astra()
+    try:
+        return jsonify(_game_ask_her())
+    except Exception as _ae:  # noqa: BLE001
+        log.warning(f"[GAME] ask failed: {type(_ae).__name__}: {_ae}")
+        return jsonify({"error": str(_ae)}), 500
+
+
+def _game_free_time_step() -> str:
+    """At most every offer_min_interval_h, when she is free: the offer."""
+    if not _games_on():
+        return "off"
+    if cognitive_lock.locked() or _sitting_in_progress():
+        return "busy"
+    try:
+        if watch_status().get("on") or _MIC_OPEN[0]:
+            return "occupied"
+    except Exception:  # noqa: BLE001
+        pass
+    gap_s = float(_games_cfg("offer_min_interval_h", 6.0)) * 3600.0
+    if time.time() - float(_game_last_ask_ts[0] or 0.0) < gap_s:
+        return "offered recently"
+    _game_last_ask_ts[0] = time.time()
+    out = _game_ask_her()
+    return "playing" if out.get("playing") else ("busy" if out.get("busy") else "no")
+
+
+def games_watcher() -> None:
+    while True:
+        if _shutting_down:
+            time.sleep(0.5)
+            continue
+        try:
+            what = _game_free_time_step()
+            if what not in ("off", "offered recently", "busy", "occupied"):
+                log.info(f"[GAME] free time: {what}")
+        except Exception as _we:  # noqa: BLE001
+            log.warning(f"[GAME] watcher: {type(_we).__name__}: {_we}")
+        time.sleep(60.0)
 
 
 def _strokes_in(text):

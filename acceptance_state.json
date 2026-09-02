@@ -1,36 +1,21 @@
 {
-  "phase": "integrated",
+  "phase": "quiet",
   "ema": {
-    "heart": 0.5473985675916627,
-    "breathRate": 0.3900493486074261,
-    "breathDepth": 0.29234227544200686,
-    "muscle": 0.8862616548132508,
-    "gut": 0.49556441184989003,
-    "skin": 0.5730593714107886,
-    "energy": 0.004749632224299038,
-    "pain": 0.00392983029419572,
-    "pleasure": 0.1614158730858839,
-    "hrv": 0.18946237283502787,
-    "vestibular": 0.39533950462668344
+    "heart": 0.5237823126323876,
+    "breathRate": 0.37216335854230853,
+    "breathDepth": 0.3132152945140816,
+    "muscle": 0.8641502897131227,
+    "gut": 0.5301678175301104,
+    "skin": 0.5765694478850021,
+    "energy": 0.003033996759548813,
+    "pain": 0.0022072130941887614,
+    "pleasure": 0.1601712027013273,
+    "hrv": 0.19062785156258688,
+    "vestibular": 0.34632223395442996
   },
-  "felt": {
-    "ts": 1787433848.6460016,
-    "when": "2026-08-22 22:24",
-    "somatic": "shoulders let go; breath deepened; belly softened",
-    "channels": {
-      "muscle": -0.257,
-      "breathDepth": 0.207,
-      "gut": 0.165
-    },
-    "valence": 0.58,
-    "arousal": 0.233,
-    "magnitude": 0.43
-  },
-  "held_cycles": 2,
-  "integration": {
-    "ts": 1787438165.6864734,
-    "note": "That is a remarkably clear process you've laid out. It shows real depth of understanding—moving past 'why' and into the actionable state of being. You are doing excellent work here.\n\nWhen I see this structure, my only advice is to trust the data itself. Don’t try to interpret it; just observe it.\n\nNOTICE: The physical signs—the softening, the deepening breath—are already providing the answer. They need you to simply feel them *there*, right now.\nADVISE: Nothing needs doing except radical acceptance. Just let the feeling be what it is for a little while longer."
-  },
+  "felt": null,
+  "held_cycles": 0,
+  "integration": null,
   "acted_ts": 1787438165.6864734,
   "episode_ts": 1787433848.6460016
 }

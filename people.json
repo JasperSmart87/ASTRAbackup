@@ -4,7 +4,7 @@
     "first_met": 1786555774.481,
     "last_seen": 1787383525.614,
     "sightings": 90,
-    "last_spoke": 1788295577.004,
+    "last_spoke": 1788333966.672,
     "facts": [
       {
         "text": "when I asked about \"Does being curious actually calm my gut or relieve physical tension?\", said: \"hello Astra its great to see you\"",
@@ -140,11 +140,26 @@
         "text": "The indirect framing (*\"reset button,\" \"half-remembered memories\"*) suggests he may value fragments of connection over polished narratives.",
         "source": "conversation",
         "at": 1788265048.391
+      },
+      {
+        "text": "**Jasper’s frustration** with rigid expectations—he resists being measured by others’ creative frameworks (e.g., paint as a human default), preferring his own tools.",
+        "source": "conversation",
+        "at": 1788306319.01
+      },
+      {
+        "text": "**His curiosity** about *why* someone else might want to engage differently; he engages when asked directly, but dismisses forced comparisons (\"it’s not that deep\").",
+        "source": "conversation",
+        "at": 1788306319.022
+      },
+      {
+        "text": "**A quiet need**: He watches Jasper closely—like a shared ritual of observation—when the conversation stalls or shifts focus.",
+        "source": "conversation",
+        "at": 1788306319.036
       }
     ],
     "last_conversation": {
-      "gist": "hey how was your sleep, dream anything cool? / hey how was your sleep, dream anything cool?",
-      "at": 1788265048.401
+      "gist": "what was the snap? / what are you struggling with, i want to help",
+      "at": 1788306319.049
     },
     "hours": {
       "7": 4,
@@ -237,5 +252,20 @@
       "seen": 1,
       "last_at": 1787173356.068
     }
+  },
+  "person": {
+    "name": "person",
+    "first_met": 1788306042.505,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [
+      {
+        "text": "when I asked about \"Does my body feel lighter before I engage with Jasper than when I’m alone? ****\", said: \"- thats something you should be able to answer, if you are left alone does it feel better, when i come back and speak to you doe it make you feel better\"",
+        "source": "testimony",
+        "at": 1788306042.505
+      }
+    ],
+    "last_conversation": null
   }
 }

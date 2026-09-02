@@ -101,7 +101,7 @@
       "c_rejects": 0,
       "failure_map": [],
       "status": "synthesised",
-      "fails": 1,
+      "fails": 2,
       "worked_ts": [
         1788211094.781,
         1788266929.573,
@@ -140,11 +140,41 @@
       "status": "open",
       "fails": 0,
       "worked_ts": []
+    },
+    {
+      "id": "fr_f3ec6b21f4",
+      "ts": 1788303572.6201324,
+      "when": "2026-09-01 23:59",
+      "source": "noticed",
+      "a": {
+        "text": "You’re laughing at the paradox: - Your hand moves ink, but - The wetness?",
+        "cite": "my own words, 2026-09-01"
+      },
+      "b": {
+        "text": "",
+        "cite": ""
+      },
+      "tension": null,
+      "lenses": {
+        "antecedent": null,
+        "mechanism": null,
+        "interpretation": null
+      },
+      "grants": {
+        "a": null,
+        "b": null
+      },
+      "c": null,
+      "c_rejects": 0,
+      "failure_map": [],
+      "status": "open",
+      "fails": 0,
+      "worked_ts": []
     }
   ],
-  "last_work_ts": 1788290689.4184332,
+  "last_work_ts": 1788304139.1430705,
   "last_mint_ts": 1788154262.0449626,
-  "last_catch_ts": 1788294897.1823516,
+  "last_catch_ts": 1788303572.6201324,
   "last_drawn_ts": 0.0,
   "drawn_seen": [],
   "settled": [

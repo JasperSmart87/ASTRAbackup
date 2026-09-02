@@ -16,5 +16,14 @@
     "how": "said so",
     "at": 1786892702.824,
     "state": "candidate"
+  },
+  "person": {
+    "who": "person",
+    "their_words": "- thats something you should be able to answer, if you are left alone does it feel better, when i come back and speak to you doe it make you feel better",
+    "asked_text": "Does my body feel lighter before I engage with Jasper than when I’m alone? ****",
+    "qid": "q6d40146cea",
+    "how": "typed at my dashboard, quoting my question",
+    "at": 1788306042.494,
+    "state": "held"
   }
 }

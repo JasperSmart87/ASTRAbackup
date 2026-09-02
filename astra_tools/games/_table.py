@@ -231,6 +231,21 @@ def play(action: str) -> Tuple[str, Optional[str]]:
         return text, outcome
 
 
+def spread(items, k: int) -> list:
+    """An even sample across a list, not the front of it.
+
+    Candidates are held in sorted order, so items[:3] of 252 Mastermind
+    codes are three that differ in one peg. A sample that is not spread is
+    a misleading picture of the field rather than an absent one.
+    """
+    items = list(items)
+    k = max(1, int(k))
+    if len(items) <= k:
+        return items
+    step = len(items) / float(k)
+    return [items[min(len(items) - 1, int(i * step))] for i in range(k)]
+
+
 def _legal_line(st: Dict[str, Any]) -> str:
     return "Legal: " + " | ".join("PLAY: " + a for a in legal(st))
 

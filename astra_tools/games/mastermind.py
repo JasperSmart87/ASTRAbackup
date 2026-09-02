@@ -78,23 +78,22 @@ def consider(state: Dict[str, Any], args: List[str]) -> str:
         only = " ".join(cands[0])
         return ("Exactly one code fits everything I have been told: {}\n"
                 "    PLAY: guess {}".format(only, only))
+    from ._table import spread
     head = "{} code(s) still fit everything I have been told.".format(n)
-    if n <= 6:
-        lines = [head, "  They are:"]
-        lines += ["    " + " ".join(c) for c in cands]
-        lines.append("  Any of them could be it.")
-        lines.append("    PLAY: guess " + " ".join(cands[0]))
-        return "\n".join(lines)
-    # Which of the survivors would tell me most. Capped: 1296 x 1296 is not
-    # a thing to do on her time, and 60 is plenty to find a good cut.
-    probe = cands[:60]
-    best = max(probe, key=lambda g: _splits(cands, list(g)))
+    shown = spread(cands, 6)
     lines = [head,
-             "  Three of them: " + "; ".join(" ".join(c) for c in cands[:3]),
-             "  The one that cuts the field up most: {} ({} different answers "
-             "it could come back with).".format(" ".join(best), _splits(cands, list(best))),
-             "    PLAY: guess " + " ".join(best),
-             "  This is the field, not my move. I choose."]
+             ("  They are:" if n <= 6 else
+              "  Six of them, spread across the field -- any could be it:")]
+    lines += ["    PLAY: guess " + " ".join(c) for c in shown]
+    if n > 6:
+        # Which of the survivors would tell me most. Capped: 1296 x 1296 is
+        # not a thing to do on her time, and a spread of 60 is plenty.
+        best = max(spread(cands, 60), key=lambda g: _splits(cands, list(g)))
+        lines.append("  The one that cuts the field up most: {} ({} different "
+                     "answers it could come back with).".format(
+                         " ".join(best), _splits(cands, list(best))))
+        lines.append("    PLAY: guess " + " ".join(best))
+    lines.append("  This is the field, not my move. I choose.")
     return "\n".join(lines)
 
 

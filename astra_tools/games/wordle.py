@@ -97,19 +97,20 @@ def consider(state: Dict[str, Any], args: List[str]) -> str:
     if n == 1:
         return ("Exactly one word fits: {}\n"
                 "    PLAY: guess {}".format(cands[0].upper(), cands[0]))
+    from ._table import spread
     head = "{} word(s) still fit every letter I have been shown.".format(n)
-    if n <= 8:
-        lines = [head, "  They are: " + ", ".join(w.upper() for w in cands),
-                 "    PLAY: guess " + cands[0]]
-        return "\n".join(lines)
-    probe = cands[:120]
-    best = max(probe, key=lambda w: _letter_spread(w, cands))
+    shown = spread(cands, 6)
     lines = [head,
-             "  Some of them: " + ", ".join(w.upper() for w in cands[:6]),
-             "  The one that tells them apart best: {} ({} different answers it "
-             "could come back with).".format(best.upper(), _letter_spread(best, cands)),
-             "    PLAY: guess " + best,
-             "  This is the field, not my move. I choose."]
+             ("  They are:" if n <= 6 else
+              "  Six of them, spread across the list -- any could be it:")]
+    lines += ["    PLAY: guess " + w for w in shown]
+    if n > 6:
+        best = max(spread(cands, 120), key=lambda w: _letter_spread(w, cands))
+        lines.append("  The one that tells them apart best: {} ({} different "
+                     "answers it could come back with).".format(
+                         best.upper(), _letter_spread(best, cands)))
+        lines.append("    PLAY: guess " + best)
+    lines.append("  This is the field, not my move. I choose.")
     return "\n".join(lines)
 
 

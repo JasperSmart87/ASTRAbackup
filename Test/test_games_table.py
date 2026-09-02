@@ -579,3 +579,55 @@ def test_a_legal_move_is_never_called_a_repeat():
     ok, _ = _table.play("move right")
     assert "times now" not in ok and ok.startswith("Moved right")
 
+# --------------------------------- a sample that is not spread is misleading
+# Both games held candidates in sorted order and showed the first few, so
+# Mastermind offered three codes differing in one peg out of 252 ("red red
+# red blue; red red red green; red red blue red") and Wordle offered the
+# letter A. That is not an absent picture of the field, it is a wrong one.
+def test_spread_takes_from_across_a_list_not_the_front():
+    assert _table.spread(list(range(100)), 6) == [0, 16, 33, 50, 66, 83]
+    assert _table.spread([1, 2, 3], 6) == [1, 2, 3], "a short list is given whole"
+    assert _table.spread([], 6) == []
+    assert len(_table.spread(list(range(1296)), 6)) == 6
+
+
+def test_the_sample_is_spread_across_the_field():
+    _table.open_game("mastermind", 101, force=True)
+    _table.play("guess red blue green yellow")
+    shown = [ln.split("PLAY: guess ")[1] for ln in _table.play("consider")[0].splitlines()
+             if "PLAY: guess " in ln]
+    assert len(shown) >= 6
+    firsts = {c.split()[0] for c in shown[:6]}
+    assert len(firsts) >= 3, ("all alike: " + str(shown[:6]))
+
+
+def test_consider_hands_over_lines_she_can_use():
+    """Wordle's help was a list of words she recognises; Mastermind's was
+    one recommendation out of 1296 that she had to take on trust. Naming
+    the tool took her Mastermind looks from 0 to 9 and she still solved
+    0/10, so both now hand over the same shape: lines to copy."""
+    for game, seed in (("mastermind", 101), ("wordle", 201)):
+        _table.open_game(game, seed, force=True)
+        _table.play("guess " + ("red blue green yellow" if game == "mastermind" else "crane"))
+        said = _table.play("consider")[0]
+        lines = [ln for ln in said.splitlines() if ln.strip().startswith("PLAY: guess ")]
+        assert len(lines) >= 6, (game, said)
+        assert "any could be it" in said, game
+        assert said.rstrip().endswith("This is the field, not my move. I choose."), game
+
+
+def test_every_line_it_offers_is_a_move_the_game_takes():
+    """It hands over commands, so they had better be legal ones."""
+    for game, seed, opener in (("mastermind", 101, "guess red blue green yellow"),
+                               ("wordle", 201, "guess crane")):
+        _table.open_game(game, seed, force=True)
+        _table.play(opener)
+        said = _table.play("consider")[0]
+        offers = [ln.strip()[len("PLAY: "):] for ln in said.splitlines()
+                  if ln.strip().startswith("PLAY: guess ")]
+        for offer in offers:
+            _table.open_game(game, seed, force=True)
+            _table.play(opener)
+            text, _ = _table.play(offer)
+            assert "Legal:" not in text, (game, offer, text[:90])
+

@@ -30,6 +30,9 @@ def _clean(monkeypatch):
     except OSError:
         pass
     app._game_last_ask_ts[0] = 0.0
+    # Long awake, so the settle guard is not what these tests are measuring.
+    # The two that ARE about it set _BOOT_TS themselves.
+    monkeypatch.setattr(app, "_BOOT_TS", 0.0)
     yield
 
 
@@ -157,3 +160,53 @@ def test_play_exists_only_with_the_flag_and_is_typed():
     from config import CONFIG
     assert CONFIG.games.enabled == ("mastermind", "sokoban", "wordle")
     assert "the game table" in [n for n, _ in CONFIG.web.system_askers]
+
+# ------------------------------------------- a no given while waking is not a no
+# Live, 2026-09-02 21:33. She booted at 21:33:51; the game table asked at
+# 21:34:25 and her Discord at 21:34:31 -- thirty-four and forty seconds
+# after she came up, six seconds apart, while she was mid-synthesis on her
+# first thought of the session. She said no to both, and the interval then
+# locked her out for six hours. Both timers started at 0.0, so the first
+# tick of each watcher always fired immediately.
+def test_nothing_offers_her_a_game_while_she_is_still_waking(monkeypatch):
+    asked = []
+    monkeypatch.setattr(app, "_ask_her", lambda q, speaker="": (asked.append(q) or ("no", False)))
+    monkeypatch.setattr(app, "push_event", lambda k, d: None)
+    monkeypatch.setattr(app, "watch_status", lambda: {"on": False})
+    monkeypatch.setattr(app, "_BOOT_TS", time.time())
+    assert app._game_free_time_step() == "still waking"
+    assert asked == [], "she was asked before she had woken up"
+
+    # twenty minutes later she is asked properly
+    monkeypatch.setattr(app, "_BOOT_TS", time.time() - 21 * 60)
+    assert app._game_free_time_step() == "no"
+    assert len(asked) == 1
+
+
+def test_nothing_asks_about_discord_while_she_is_still_waking(monkeypatch):
+    import discord_state as ds
+    monkeypatch.setenv("ASTRA_DISCORD", "1")
+    ds.append_inbox({"id": "1", "channel": "general", "channel_id": "7",
+                     "author": "Liam", "author_id": "42", "text": "hello",
+                     "ts": 1_700_000_000.0, "mentions_me": False, "is_dm": False})
+    asked = []
+    monkeypatch.setattr(app, "_ask_her", lambda q, speaker="": (asked.append(q) or ("no", False)))
+    monkeypatch.setattr(app, "push_event", lambda k, d: None)
+    monkeypatch.setattr(app, "watch_status", lambda: {"on": False})
+    monkeypatch.setattr(app, "_BOOT_TS", time.time())
+    app._discord_last_ask_ts[0] = 0.0
+    assert app._discord_free_time_step() == "still waking"
+    assert asked == []
+
+    monkeypatch.setattr(app, "_BOOT_TS", time.time() - 11 * 60)
+    assert app._discord_free_time_step() == "no"
+    assert len(asked) == 1
+
+
+def test_the_settle_periods_are_in_config():
+    from config import CONFIG
+    assert CONFIG.games.settle_min >= 10.0
+    assert CONFIG.discord.settle_min >= 5.0
+    assert CONFIG.games.settle_min > CONFIG.discord.settle_min, (
+        "a game is a bigger ask than a glance at a channel")
+

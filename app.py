@@ -3821,6 +3821,16 @@ def _sitting_in_progress():
 # in her free time she is asked whether she wants to look.
 _discord_inbound_ts: list = []
 _discord_last_ask_ts = [0.0]
+# When she came up. Nothing offers her anything until she has been awake a
+# while: measured live 2026-09-02, both free-time watchers fired on their
+# first tick, thirty-four and forty seconds after boot, while she was still
+# mid-thought -- and then the interval locked her out for hours. A no given
+# in the middle of waking up is not a preference.
+_BOOT_TS = time.time()
+
+
+def _settled(settle_min: float) -> bool:
+    return (time.time() - _BOOT_TS) >= float(settle_min) * 60.0
 _discord_last_visit = {"at": 0.0, "replies": 0, "words": ""}
 
 
@@ -3962,6 +3972,8 @@ def _discord_free_time_step() -> str:
             return "occupied"
     except Exception:  # noqa: BLE001
         pass
+    if not _settled(_discord_cfg("settle_min", 10.0)):
+        return "still waking"
     rows = _ds.new_messages()
     if not rows:
         return "nothing new"
@@ -4197,6 +4209,8 @@ def _game_free_time_step() -> str:
             return "occupied"
     except Exception:  # noqa: BLE001
         pass
+    if not _settled(_games_cfg("settle_min", 20.0)):
+        return "still waking"
     gap_s = float(_games_cfg("offer_min_interval_h", 6.0)) * 3600.0
     if time.time() - float(_game_last_ask_ts[0] or 0.0) < gap_s:
         return "offered recently"

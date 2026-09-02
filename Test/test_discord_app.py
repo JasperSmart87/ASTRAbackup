@@ -32,6 +32,7 @@ def _clean(monkeypatch):
         pass
     app._discord_inbound_ts[:] = []
     app._discord_last_ask_ts[0] = 0.0
+    monkeypatch.setattr(app, "_BOOT_TS", 0.0)
     yield
 
 

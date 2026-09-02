@@ -528,5 +528,41 @@ def rhythm(name: str) -> str:
             f"(learned from {total} sightings over {days} days).")
 
 
-def known_names() -> List[str]:
-    return sorted(_load().keys())
+def known_names(kinds=None) -> List[str]:
+    """Every name in my book, or only those of the given kinds
+    (person, agent, system, ...). The old entries are all people."""
+    d = _load()
+    if not kinds:
+        return sorted(d.keys())
+    want = set(kinds)
+    return sorted(n for n, e in d.items()
+                  if str((e or {}).get("kind") or "person") in want)
+
+
+def digest_line(name: str, cap: int = 240) -> str:
+    """One prompt-ready line about a person talking to me, or ''.
+
+    Known since, last spoke, what we last talked about. The biography is for
+    when I look; this is what I carry into the room, capped, the way
+    humour.person_line is.
+    """
+    name = str(name or "").strip()
+    e = _load().get(name) if name else None
+    if not isinstance(e, dict):
+        return ""
+    bits = []
+    fm = e.get("first_met")
+    if fm:
+        try:
+            bits.append("known since " + time.strftime(
+                "%Y-%m-%d", time.localtime(float(fm))))
+        except (ValueError, OverflowError, OSError):
+            pass
+    if e.get("last_spoke"):
+        bits.append("last spoke " + _ago(e.get("last_spoke")))
+    lc = e.get("last_conversation") or {}
+    if lc.get("gist"):
+        bits.append("last we talked about: " + " ".join(str(lc.get("gist")).split()))
+    if not bits:
+        return ""
+    return ("About them: " + "; ".join(bits))[: max(40, int(cap or 240))]

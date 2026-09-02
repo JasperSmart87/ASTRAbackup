@@ -282,6 +282,19 @@ class Brain:
                     line += "\n" + _hl
             except Exception as _he:  # noqa: BLE001
                 log.debug(f"[SPEAKER] humour line skipped: {_he}")
+            if os.environ.get("ASTRA_SPEAKER_DIGEST", "0") == "1":
+                # one capped line about THEM: known since, last spoke, what
+                # we last talked about. The biography is for when I look.
+                try:
+                    import people as _ppl  # noqa: PLC0415
+                    from config import CONFIG as _CFG_D  # noqa: PLC0415
+                    _cap = int(getattr(getattr(_CFG_D, "web", None),
+                                       "speaker_digest_chars", 240))
+                    _dl = _ppl.digest_line(_who, cap=_cap)
+                    if _dl:
+                        line += "\n" + _dl
+                except Exception as _de:  # noqa: BLE001
+                    log.debug(f"[SPEAKER] digest line skipped: {_de}")
             return line
         if _how and self._history_speakers_on():
             return "Talking to me: someone I could not place (" + _how + ")"
@@ -1022,6 +1035,8 @@ class Brain:
         ("diary", ("diary", "yesterday", "your day")),
         ("humour", ("humour", "humor", "funny", "laugh", "laughs",
                     "laughed", "laughter", "joke", "jokes", "comedy")),
+        ("noted", ("you noted", "you remembered", "did you note",
+                   "you kept", "chose to keep", "did you remember")),
         ("body", ("your body", "capab", "module", "organ", "organs",
                   "senses", "microphone", "camera")),
         ("watch", ("watched", "watching", "youtube",
@@ -1279,18 +1294,29 @@ class Brain:
         except Exception as e:  # noqa: BLE001
             log.debug(f"memory probe: remind failed: {e}")
         have_watch = bool(watch_text.strip())
+        # ---- 4. What I chose to keep (A2) ----
+        noted_rows: List[dict] = []
+        _ntp = None
+        try:
+            import noted as _ntp  # noqa: PLC0415
+            noted_rows = _ntp.search(user_text, limit=3)
+        except Exception as e:  # noqa: BLE001
+            log.debug(f"memory probe: noted lookup failed: {e}")
+        have_noted = bool(noted_rows) and _ntp is not None
         _cid = " ".join(str(user_text or "").split())[:80]
         try:
             import skills as _skm  # noqa: PLC0415
             _skm.observe_method("check_before_speak", _cid, ok=True)
-            if not have_verified and not have_dialogue and not have_watch:
+            if (not have_verified and not have_dialogue and not have_watch
+                    and not have_noted):
                 _skm.observe_method("say_i_dont_know", _cid, ok=True)
         except Exception as _e:  # noqa: BLE001
             log.debug(f"memory probe: check_before_speak/say_i_dont_know"
                       f" bookkeeping skipped; the probe answer below is"
                       f" unaffected: {_e}")
 
-        if not have_verified and not have_dialogue and not have_watch:
+        if (not have_verified and not have_dialogue and not have_watch
+                and not have_noted):
             # Nothing matched anywhere. Honest answer: "I don't have that."
             return (
                 "=== MEMORY PROBE ===\n"
@@ -1326,6 +1352,12 @@ class Brain:
                           "of speech, not records of truth.]")
             for d in dialogue_docs[:3]:
                 chunks.append(f"  · {d[:400]}")
+            chunks.append("")
+
+        if have_noted:
+            chunks.append("[THINGS I CHOSE TO KEEP -- my remember call, my "
+                          "reflection, a game's lesson. Mine, kept on purpose.]")
+            chunks.append(_ntp.render(noted_rows))
             chunks.append("")
 
         if have_watch:
@@ -1544,6 +1576,26 @@ class Brain:
              {"subject": "what I want to paint, in a few words"},
              "open my easel and paint it myself, one stroke at a time",
              schema={"subject": {"required": True, "max_chars": 70}})
+
+        # A2: one thing, kept where it belongs. Neuro-sama's model decides
+        # what she remembers; until now nothing asked me. A person I know
+        # goes to my people book, anything else to my noted book.
+        if os.environ.get("ASTRA_REMEMBER_TOOL", "0") == "1":
+            def _remember(about="", fact=""):
+                import noted as _nt  # noqa: PLC0415
+                return _nt.keep(about, fact,
+                                speaker=str(getattr(self, "_speaker", "") or ""),
+                                source="chosen")
+            _add("remember", _remember,
+                 {"about": "a person I know, or a topic, in a word or two",
+                  "fact": "the one thing to keep, in one sentence"},
+                 "keep one thing I want to keep: about a person, in my "
+                 "people book; about anything else, in my noted book",
+                 doing=True,
+                 example='CALL: {"fn": "remember", "args": {"about": "Jasper", '
+                         '"fact": "takes his coffee black"}}',
+                 schema={"about": {"required": True, "max_chars": 60},
+                         "fact": {"required": True, "max_chars": 300}})
 
         if self.coder is not None:
             # GREP took `pattern | glob` and split on the first pipe, so a

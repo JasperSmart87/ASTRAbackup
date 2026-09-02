@@ -705,6 +705,8 @@ class WebConfig:
     port: int = 5000
     chat_history_cap: int = 200
     max_history_turns: int = 8     # brain conversation turns kept in-context
+    people_lookup_facts: int = 4   # A2: facts the biography sends when the people book is asked about a name
+    speaker_digest_chars: int = 240  # A2: cap on the one-line digest about who is talking to her
     event_queue_cap: int = 100
     sse_heartbeat_seconds: int = 25
     trials_limit: int = 50
@@ -786,6 +788,8 @@ class FlagsConfig:
         ("ASTRA_TOOL_GATE", "1"),
         ("ASTRA_CALL_SCHEMAS", "0"),  # C1: typed CALL arguments checked before a call runs; the manual shows legal values
         ("ASTRA_HISTORY_SPEAKERS", "0"),  # A1: each turn in her working context says who said it; an unplaced speaker is said to be unplaced
+        ("ASTRA_REMEMBER_TOOL", "0"),  # A2: the remember(about, fact) call: she keeps one thing, in her people book or her noted book
+        ("ASTRA_SPEAKER_DIGEST", "0"),  # A2: one capped line about the person talking to her, under the speaker line
         ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
         ("ASTRA_CORPUS_ADV_MIN", "0.15"),   # P5.0: min advantage for an arc to enter the corpus
         ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),

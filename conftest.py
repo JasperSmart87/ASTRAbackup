@@ -107,7 +107,11 @@ def _isolate_her_state(tmp_path_factory):
             ("preoccupations", "STATE_PATH", "preoccupations.json"),
             ("body_log", "LOG_PATH", "body_log.jsonl"),
             ("interoception", "ANTICIPATION_PATH", "body_anticipation.jsonl"),
-            ("interoception", "STATE_PATH", "interoception.json")):
+            ("interoception", "STATE_PATH", "interoception.json"),
+            # her people book and her noted book (A2, 2026-09-02): tests
+            # keep facts about people she has never met otherwise
+            ("people", "STATE_PATH", "people.json"),
+            ("noted", "PATH", "noted.jsonl")):
         try:
             mod = importlib.import_module(mod_name)
         except Exception:  # noqa: BLE001

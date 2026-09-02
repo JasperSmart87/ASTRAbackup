@@ -9,9 +9,11 @@ from ._table import Illegal
 
 NAME = "wordle"
 MAX_MOVES = 6
-RULES = ("WORDLE. A secret five-letter English word. I guess a five-letter word; "
-         "each letter comes back = (right letter, right place), ~ (in the word, "
-         "another place) or . (not in the word). 6 guesses.")
+RULES = ("WORDLE. A secret five-letter English word. I guess any five-letter "
+         "word; each letter comes back = (right letter, right place), ~ (in "
+         "the word, another place) or . (not in the word). 6 guesses. "
+         "PLAY: consider shows me which common words still fit everything I "
+         "have been shown, and costs me no guess.")
 
 WORDS = (
     "about above abuse actor acute admit adopt adult after again agent agree ahead "
@@ -123,19 +125,48 @@ def progress(state: Dict[str, Any]) -> float:
     return max(h["marks"].count("=") for h in state["history"]) / 5.0
 
 
-def deduction(state: Dict[str, Any]) -> Optional[float]:
-    """Of my guesses, how many still fitted every letter I had been shown.
+def _shown(hist: List[Dict[str, Any]]):
+    """(letters fixed in place, letters known absent) from the marks so far."""
+    fixed, absent, present = {}, set(), set()
+    for h in hist:
+        for i, (ch, m) in enumerate(zip(h["guess"], h["marks"])):
+            if m == "=":
+                fixed[i] = ch
+            elif m == "~":
+                present.add(ch)
+    for h in hist:
+        for ch, m in zip(h["guess"], h["marks"]):
+            if m == "." and ch not in present and ch not in fixed.values():
+                absent.add(ch)
+    return fixed, absent
 
-    Random real words score about 0.18; reading the answers scores 1.00.
+
+def respects(guess: str, hist: List[Dict[str, Any]]) -> bool:
+    """Does this guess honour what I have already been shown?
+
+    A letter marked = is in that exact place; a letter marked . is not in
+    the word at all. Contradicting either is never good play under any
+    strategy, which is what makes this a fair reading -- unlike asking
+    whether the guess could BE the answer, since a guess that cannot be the
+    answer is often the best move on the board.
+    """
+    fixed, absent = _shown(hist)
+    if any(guess[i] != ch for i, ch in fixed.items()):
+        return False
+    return not any(ch in absent for ch in guess)
+
+
+def deduction(state: Dict[str, Any]) -> Optional[float]:
+    """Of the guesses after my first, how many respected what I was shown.
+
+    The first is not counted: there is nothing yet to respect.
     """
     hist = state["history"]
-    if not hist:
+    if len(hist) < 2:
         return None
-    used = 0
-    for i, h in enumerate(hist):
-        if h["guess"] in set(consistent(hist[:i])):
-            used += 1
-    return used / float(len(hist))
+    ok = sum(1 for i, h in enumerate(hist[1:], start=1)
+             if respects(h["guess"], hist[:i]))
+    return ok / float(len(hist) - 1)
 
 
 def score(secret: str, guess: str) -> str:
@@ -159,6 +190,10 @@ def act(state: Dict[str, Any], tokens: List[str]):
     word = word.lower()
     if len(word) != 5 or not word.isalpha():
         raise Illegal(f"{word!r} is not a five-letter word.")
+    # Any real five-letter word is a legal guess, as in the game everyone
+    # knows. My list is the ANSWERS, not the vocabulary: refusing crane and
+    # adobe because they are not in it would be a vocabulary test she was
+    # never given (measured 2026-09-02: 8% of her guesses were in the list).
     marks = score(state["secret"], word)
     hist = list(state["history"]) + [{"guess": word, "marks": marks}]
     st = {"secret": state["secret"], "history": hist}

@@ -274,6 +274,45 @@ def test_wordle_consider_filters_the_word_list():
         assert len(w) == 5 and w in wordle.WORDS
 
 
+def test_any_five_letter_word_is_a_legal_guess():
+    """My list is the ANSWERS, not the vocabulary. Refusing crane, adobe and
+    aroma because they are not in it would be a vocabulary test she was
+    never given -- measured 2026-09-02, 8% of her guesses were in the list."""
+    for w in ("crane", "adobe", "aroma", "brick"):
+        assert w not in wordle.WORDS, w
+        st, text, _ = wordle.act(wordle.new(201), ["guess", w])
+        assert st["history"][0]["guess"] == w and w.upper() in text
+    with pytest.raises(_table.Illegal):
+        wordle.act(wordle.new(201), ["guess", "crunch"])
+
+
+def test_wordle_deduction_does_not_punish_a_probing_guess():
+    """A guess that CANNOT be the answer is often the best move on the
+    board: it splits the field. An earlier version of this asked whether the
+    guess was still possible and scored good play as failure. It asks now
+    whether the guess respected what she was shown, which no strategy
+    contradicts."""
+    st = wordle.new(201)
+    st, _, _ = wordle.act(st, ["guess", "crane"])
+    hist = st["history"]
+    cands = set(wordle.consistent(hist))
+    probe = next(w for w in wordle.WORDS
+                 if w not in cands and wordle.respects(w, hist))
+    st2, _, _ = wordle.act(dict(st), ["guess", probe])
+    assert wordle.deduction(st2) == 1.0, probe
+
+
+def test_wordle_deduction_catches_a_guess_that_ignores_the_marks():
+    st = wordle.new(201)
+    st, _, _ = wordle.act(st, ["guess", "crane"])
+    fixed, absent = wordle._shown(st["history"])
+    assert absent, "crane should rule some letters out on this seed"
+    bad = next(w for w in wordle.WORDS if any(ch in absent for ch in w))
+    st2, _, _ = wordle.act(dict(st), ["guess", bad])
+    assert wordle.deduction(st2) == 0.0, (bad, absent)
+    assert wordle.deduction(wordle.new(201)) is None, "one guess says nothing"
+
+
 def test_sokoban_consider_says_which_moves_the_board_takes():
     _table.open_game("sokoban", 0, force=True)
     said = _table.play("consider")[0]
@@ -352,7 +391,8 @@ def test_a_random_player_does_not_score_well():
                     else _rng.choice(m.WORDS))
         got = [_play(mod, s, n, rand) for s in seeds]
         prog = sum(g[0] for g in got) / len(got)
-        ded = sum(g[1] for g in got) / len(got)
+        vals = [g[1] for g in got if g[1] is not None]
+        ded = sum(vals) / len(vals)
         assert ded < 0.4, (mod.NAME, "deduction", ded)
         assert prog < 0.75, (mod.NAME, "progress", prog)
 
@@ -362,7 +402,8 @@ def test_a_player_who_reads_the_answers_scores_top_marks():
         return (list(c[0]) if m is mastermind else c[0]) if c else None
     for mod, seeds, n in ((mastermind, range(101, 107), 10), (wordle, range(201, 207), 6)):
         got = [_play(mod, s, n, reader) for s in seeds]
-        assert all(g == (1.0, 1.0) for g in got), (mod.NAME, got)
+        assert all(g[0] == 1.0 for g in got), (mod.NAME, "progress", got)
+        assert all(g[1] in (1.0, None) for g in got), (mod.NAME, "deduction", got)
 
 
 def test_progress_is_what_she_actually_got():

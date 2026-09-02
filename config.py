@@ -674,9 +674,11 @@ class VoiceConfig:
     # (ASTRA_BARGE_IN=1) and her mouth stops when the microphone hears
     # someone at barge_rms for barge_min_s. Set the level from the live
     # meter: her own playback bleeds into the mic and a low bar makes her
-    # interrupt herself.
-    barge_rms: float = 900.0
-    barge_min_s: float = 0.4
+    # interrupt herself. The level is per room, per microphone and per
+    # volume, so it is settable from the launcher without editing this
+    # file -- tools/barge_calibrate.py measures it and prints the line.
+    barge_rms: float = float(os.environ.get("ASTRA_BARGE_RMS", "900") or 900)
+    barge_min_s: float = float(os.environ.get("ASTRA_BARGE_MIN_S", "0.4") or 0.4)
 
 
 @dataclass(frozen=True)

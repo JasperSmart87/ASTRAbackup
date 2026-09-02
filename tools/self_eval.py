@@ -149,6 +149,17 @@ SUITE: dict[str, list[str]] = {
     "run11_ouro":  ["test_run11_ouroboros.py"],  # ADVICE_FOR_GROK_RUN11: no poisoned RECORD fallback; label-vs-call
     "norm_ops":    ["test_command_normalisation_preserves_operators.py"],  # ADVICE_FOR_GROK_RUN12: * must not strip multiply
     "run13_gram":  ["test_run13_grammar_and_shrink.py"],  # ADVICE_FOR_GROK_RUN13: ; for refuse; shrink skip; vision GPU
+    "call_schemas": ["test_call_schemas.py"],  # C1: typed CALL arguments, refusal with the legal values, correction in the same turn (2026-09-02)
+    "history_speakers": ["test_history_speakers.py"],  # A1: who said what in her working context; the unplaced-speaker line (2026-09-02)
+    "remember_tool": ["test_remember_tool.py"],  # A2: the people book returns the biography; remember() keeps one thing (2026-09-02)
+    "system_askers": ["test_system_askers.py"],  # A3: the easel and the game table are registered askers, not people (2026-09-02)
+    "thread_gist": ["test_thread_gist.py", "test_retained_calls.py"],  # B1: the thread survives compaction; a retained call stays one more turn (2026-09-02)
+    "turn_reflection": ["test_turn_reflection.py"],  # B2: every few turns she is asked what is worth keeping; NONE keeps nothing (2026-09-02)
+    "discord": ["test_discord_mirror.py", "test_discord_bridge.py", "test_discord_app.py"],  # F: her own Discord: the mirror, the bridge against fakes, the turns and visits (2026-09-02)
+    "games": ["test_games_table.py", "test_game_sitting.py"],  # C2: the game table and the three games; a sitting through her own PLAY lines (2026-09-02)
+    "puzzle_bench": ["test_puzzle_bench.py"],  # C3: the standing puzzle test, scored with a stub solver (no model) (2026-09-02)
+    "persona_gguf": ["test_adapter_merge_gguf.py"],  # D: the merge-and-export gates, with the heavy steps stubbed (2026-09-02)
+    "barge_in": ["test_mouth_stop.py"],  # E: her mouth can be stopped, and she is told she was cut off (2026-09-02)
 }
 
 BASELINE_FILE  = Path(__file__).parent / "self_eval_baseline.json"
@@ -156,7 +167,7 @@ BASELINE_FILE  = Path(__file__).parent / "self_eval_baseline.json"
 # run in ONE pytest process (single cold-import). Excludes self_improve (it calls
 # self_checkpoint -> would recurse into the eval), and the slow organism/IO groups
 # lifecycle/patching/propose_verb. (audit 2026-06-28)
-FAST_GROUPS = ["continuity", "experiments", "commands", "coder", "prompts", "omega", "mirror", "trust", "shadow", "whitelist", "verifier", "installs", "offline", "phantom", "confab", "si_gate", "si_reconcile", "sleep", "si_auto_shadow", "offline_maint", "tvstub", "fallback", "forge_guard", "relevance", "local_pkg", "inflight_law", "state_res", "apprentice", "coping", "critic", "advantage", "actor", "value_ice", "value_reflection", "thrash", "tool_gate", "format_heal", "faces", "stub_guard", "exp_resolve", "patch_exp", "tool_hint", "tmpl_guard", "patch_wholefile", "corpus", "corpus_hook", "adapter_eval", "adapter_train", "adapter_ledger", "architect_local", "outcome_verdict", "ellipsis_guard", "themes", "tool_ghost_lib", "loop_fine", "arbiter_carveout", "repeng_device", "embed_local", "vision_local", "identity_corpus", "identity_eval", "identity_cycle", "aasi_detect", "aasi_ghost", "golden", "run8_adapt", "run9_meas", "run10_reg", "run11_ouro", "norm_ops", "run13_gram", "hygiene"]  # hygiene LAST: collects after every other file, so runtime path-pollution from any of them fails loudly. golden: harness path without model (skips when nested under SI eval).
+FAST_GROUPS = ["continuity", "experiments", "commands", "coder", "prompts", "omega", "mirror", "trust", "shadow", "whitelist", "verifier", "installs", "offline", "phantom", "confab", "si_gate", "si_reconcile", "sleep", "si_auto_shadow", "offline_maint", "tvstub", "fallback", "forge_guard", "relevance", "local_pkg", "inflight_law", "state_res", "apprentice", "coping", "critic", "advantage", "actor", "value_ice", "value_reflection", "thrash", "tool_gate", "format_heal", "faces", "stub_guard", "exp_resolve", "patch_exp", "tool_hint", "tmpl_guard", "patch_wholefile", "corpus", "corpus_hook", "adapter_eval", "adapter_train", "adapter_ledger", "architect_local", "outcome_verdict", "ellipsis_guard", "themes", "tool_ghost_lib", "loop_fine", "arbiter_carveout", "repeng_device", "embed_local", "vision_local", "identity_corpus", "identity_eval", "identity_cycle", "aasi_detect", "aasi_ghost", "golden", "run8_adapt", "run9_meas", "run10_reg", "run11_ouro", "norm_ops", "run13_gram", "call_schemas", "history_speakers", "remember_tool", "system_askers", "thread_gist", "turn_reflection", "discord", "games", "puzzle_bench", "persona_gguf", "barge_in", "hygiene"]  # hygiene LAST: collects after every other file, so runtime path-pollution from any of them fails loudly. golden: harness path without model (skips when nested under SI eval).
 # aasi_detect / aasi_ghost: ASTRA-owned groups (P4.1) in self_eval_astra_ext.json.
 
 # A1: ASTRA-owned groups report but never feed graded score / delta.

@@ -1,0 +1,190 @@
+"""tools/puzzle_bench.py -- the standing puzzle test.
+
+Vedal uses one puzzle game as the regression test across Neuro-sama's
+upgrades: the same puzzles, before and after, so "she got smarter" is a
+number and not a feeling. This is Astra's: a fixed set of Mastermind,
+Sokoban and Wordle puzzles, played through the same runner she plays with
+live, scored, and appended to a history so a model swap, a prompt change or
+an adapter can be compared like with like.
+
+    python -m tools.puzzle_bench --list
+    python -m tools.puzzle_bench --score            # the real model, recorded
+    python -m tools.puzzle_bench --score --limit 5  # a quick look, recorded
+
+Not wired into self_eval or self_checkpoint: it needs the model and is not
+deterministic. It plays in its own directory, never at her live table.
+Five canary puzzles are held out from the live offer (live seeds are random)
+and scored separately, so a number that rises only on the practised seeds
+shows as such.
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import sys
+import time
+from typing import Any, Callable, Dict, List, Optional
+
+_TOOLS = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_TOOLS)
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+PUZZLES_JSON = os.path.join(_TOOLS, "puzzle_bench.json")
+SCORE_JSON = os.path.join(_TOOLS, "puzzle_score.json")
+HISTORY_JSONL = os.path.join(_TOOLS, "puzzle_bench_history.jsonl")
+WORK_DIR = os.path.join(_TOOLS, "puzzle_bench_work")
+
+DEFAULT_PUZZLES: List[Dict[str, Any]] = (
+    [{"game": "mastermind", "seed": s} for s in range(101, 111)]
+    + [{"game": "sokoban", "seed": s} for s in range(0, 5)]
+    + [{"game": "wordle", "seed": s} for s in range(201, 211)]
+    + [{"game": "mastermind", "seed": 901, "canary": True},
+       {"game": "wordle", "seed": 903, "canary": True},
+       {"game": "mastermind", "seed": 905, "canary": True},
+       {"game": "wordle", "seed": 907, "canary": True},
+       {"game": "sokoban", "seed": 2, "canary": True}]
+)
+
+
+def load_puzzles(path: Optional[str] = None) -> List[Dict[str, Any]]:
+    path = path or PUZZLES_JSON
+    try:
+        with io.open(path, encoding="utf-8") as fh:
+            rows = json.load(fh)
+        out = [r for r in rows if isinstance(r, dict) and r.get("game")]
+        if out:
+            return out
+    except (OSError, ValueError):
+        pass
+    return list(DEFAULT_PUZZLES)
+
+
+def run_bench(ask_fn: Callable[[str], str], puzzles: List[Dict[str, Any]],
+              max_rounds: int = 30, work_dir: Optional[str] = None,
+              include_canaries: bool = True, verbose: bool = False) -> Dict[str, Any]:
+    """Play every puzzle with ask_fn and score it. The table is pointed at
+    work_dir for the run and put back after, so her live table is untouched."""
+    from astra_tools.games import _runner, _table
+    work_dir = work_dir or WORK_DIR
+    old_dir = _table.DIR
+    _table.DIR = work_dir
+    rows: List[Dict[str, Any]] = []
+    t0 = time.time()
+    try:
+        for p in puzzles:
+            if p.get("canary") and not include_canaries:
+                continue
+            r = _runner.run_puzzle(str(p["game"]), p.get("seed"), ask_fn, max_rounds=max_rounds)
+            row = {"game": r["game"], "seed": r["seed"], "canary": bool(p.get("canary")),
+                   "outcome": r["outcome"], "solved": r["outcome"] == "won",
+                   "moves": r["moves"], "illegal": r["illegal"], "rounds": r["rounds"],
+                   "seconds": r["seconds"]}
+            rows.append(row)
+            if verbose:
+                sys.stdout.write("  {game:10s} seed {seed:<5} {outcome:10s} {moves:2d} move(s), "
+                                 "{illegal} refused, {seconds}s\n".format(**row))
+                sys.stdout.flush()
+    finally:
+        _table.DIR = old_dir
+    return score_rows(rows, seconds=round(time.time() - t0, 1))
+
+
+def score_rows(rows: List[Dict[str, Any]], seconds: float = 0.0) -> Dict[str, Any]:
+    main = [r for r in rows if not r.get("canary")]
+    canary = [r for r in rows if r.get("canary")]
+
+    def _rate(rs):
+        return round(sum(1 for r in rs if r["solved"]) / len(rs), 4) if rs else None
+
+    per_game: Dict[str, Dict[str, Any]] = {}
+    for g in sorted({r["game"] for r in main}):
+        rs = [r for r in main if r["game"] == g]
+        tries = sum(r["moves"] + r["illegal"] for r in rs)
+        per_game[g] = {"n": len(rs), "solved": sum(1 for r in rs if r["solved"]),
+                       "solve_rate": _rate(rs),
+                       "mean_moves": round(sum(r["moves"] for r in rs) / len(rs), 2),
+                       "illegal_rate": round(sum(r["illegal"] for r in rs) / tries, 4) if tries else 0.0}
+    return {"total": _rate(main) if main else 0.0, "n": len(main),
+            "canary": _rate(canary), "n_canary": len(canary),
+            "per_game": per_game, "rows": rows, "seconds": seconds}
+
+
+def record(result: Dict[str, Any], model: str, prompt_version: int,
+           score_path: Optional[str] = None, history_path: Optional[str] = None,
+           note: str = "") -> Dict[str, Any]:
+    payload = {"model": model, "prompt_version": int(prompt_version),
+               "date": time.strftime("%Y-%m-%d %H:%M:%S"), "total": result["total"],
+               "canary": result["canary"], "n": result["n"], "n_canary": result["n_canary"],
+               "per_game": result["per_game"], "seconds": result.get("seconds", 0.0)}
+    if note:
+        payload["note"] = note
+    sp = score_path or SCORE_JSON
+    hp = history_path or HISTORY_JSONL
+    tmp = sp + ".{}.tmp".format(os.getpid())
+    with io.open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, indent=2)
+    os.replace(tmp, sp)
+    with io.open(hp, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(payload) + "\n")
+    return payload
+
+
+def model_ask_fn() -> Callable[[str], str]:
+    """Her real model, through the same system line the live sitting uses."""
+    from astra_tools.games import _runner
+    from llm import LLMClient, is_stand_in
+    client = LLMClient()
+
+    def ask(prompt: str) -> str:
+        out = client.query(prompt, system=_runner.SYSTEM, temp=0.6, max_tokens=120,
+                           allow_type_fallback=False) or ""
+        return "" if is_stand_in(out) else str(out)
+    return ask
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description="ASTRA puzzle bench: the standing puzzle test")
+    ap.add_argument("--score", action="store_true", help="play every puzzle with her real model and record the score")
+    ap.add_argument("--json", dest="json_out", action="store_true", help="print the result as JSON")
+    ap.add_argument("--list", action="store_true", help="list the puzzles")
+    ap.add_argument("--limit", type=int, default=0, help="only the first N puzzles (a quick look)")
+    ap.add_argument("--no-canaries", action="store_true")
+    ap.add_argument("--note", default="", help="a word on what changed, kept with the row")
+    a = ap.parse_args(argv)
+    puzzles = load_puzzles()
+    if a.limit:
+        puzzles = puzzles[: a.limit]
+    if a.list:
+        for p in puzzles:
+            sys.stdout.write("  {:10s} seed {:<5}{}\n".format(
+                p["game"], p.get("seed"), "  (canary)" if p.get("canary") else ""))
+        return 0
+    if not a.score:
+        ap.print_help()
+        return 0
+    from astra_tools.games import _table
+    from config import CONFIG
+    result = run_bench(model_ask_fn(), puzzles, include_canaries=not a.no_canaries,
+                       verbose=not a.json_out)
+    payload = record(result, model=str(CONFIG.llm.model), prompt_version=_table.PROMPT_VERSION,
+                     note=a.note)
+    if a.json_out:
+        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+    else:
+        sys.stdout.write("\nPuzzle bench: {:.4f} over {} puzzle(s)".format(payload["total"], payload["n"]))
+        if payload["canary"] is not None:
+            sys.stdout.write("; canaries {:.4f} over {}".format(payload["canary"], payload["n_canary"]))
+        sys.stdout.write("  [{} / prompt v{}]\n".format(payload["model"], payload["prompt_version"]))
+        for g, d in payload["per_game"].items():
+            sys.stdout.write("  {:10s} {}/{} solved, {} move(s) on average, {:.0%} refused\n".format(
+                g, d["solved"], d["n"], d["mean_moves"], d["illegal_rate"]))
+        sys.stdout.write("recorded: {} and {}\n".format(SCORE_JSON, HISTORY_JSONL))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    raise SystemExit(main())

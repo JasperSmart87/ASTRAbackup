@@ -150,7 +150,7 @@ class TokenAccount(unittest.TestCase):
         self.assertIn("[summary truncated]", lk)
         with open(os.path.join(_ROOT, "calling.py"), encoding="utf-8") as fh:
             cl = fh.read()
-        self.assertIn('f"  {name} -- {t.what}"', cl)
+        self.assertIn('f"  {name}({args}) -- {t.what}"', cl)
 
 
 if __name__ == "__main__":

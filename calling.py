@@ -47,6 +47,7 @@ WHAT I DO WHEN I GET IT WRONG
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -103,6 +104,86 @@ def _parse_fn_call(name: str, argstr: str):
                           f"a plain string or number.")
     return args, None
 
+
+def schemas_on() -> bool:
+    """ASTRA_CALL_SCHEMAS: typed arguments are checked before a call runs and
+    the manual shows the legal values. Off, a bad value reaches the function
+    and fails there, as it always did."""
+    return os.environ.get("ASTRA_CALL_SCHEMAS", "0") == "1"
+
+
+def _arg_label(tool, arg: str) -> str:
+    """One argument as the manual shows it: with its legal values or its
+    range inline when it has them. She cannot pick a value she has never
+    been shown."""
+    rule = (getattr(tool, "schema", None) or {}).get(arg) or {}
+    if not schemas_on() or not rule:
+        return arg
+    if rule.get("enum"):
+        return arg + ": " + "|".join(str(e) for e in rule["enum"])
+    if "min" in rule and "max" in rule:
+        return "{}: {}-{}".format(arg, rule["min"], rule["max"])
+    return arg
+
+
+def validate(tool, args: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """(coerced args, problem).
+
+    The problem is one sentence naming the argument, the rule and the legal
+    values, so she can correct the call in the same turn. Forgiving about
+    form ("3" is 3, "Body" is body, a long subject is cut), strict about what
+    is missing or outside the rule.
+    """
+    schema = getattr(tool, "schema", None) or {}
+    out: Dict[str, Any] = dict(args or {})
+    takes = ", ".join(tool.args) or "(nothing)"
+    for arg, rule in schema.items():
+        rule = rule or {}
+        present = arg in out and str(out[arg]).strip() != ""
+        if not present:
+            if rule.get("required"):
+                return None, (f"I called {tool.name} without {arg}, which it "
+                              f"needs. It takes: {takes}.")
+            continue
+        v = out[arg]
+        kind = str(rule.get("type") or "str")
+        try:
+            if kind == "int":
+                s = str(v).strip()
+                try:
+                    v = int(s)
+                except ValueError:
+                    f = float(s)
+                    if not f.is_integer():
+                        raise ValueError(s)
+                    v = int(f)
+            elif kind == "float":
+                v = float(str(v).strip())
+            elif kind == "bool":
+                v = str(v).strip().lower() in ("1", "true", "yes", "y", "on")
+            else:
+                v = str(v)
+        except (TypeError, ValueError):
+            return None, (f"I called {tool.name} with {arg}={v!r}. It must be "
+                          f"a {'whole number' if kind == 'int' else kind}.")
+        enum = rule.get("enum")
+        if enum:
+            legal = [str(e) for e in enum]
+            match = [e for e in legal if e.lower() == str(v).strip().lower()]
+            if not match:
+                return None, (f"I called {tool.name} with {arg}={v!r}. Legal: "
+                              + ", ".join(legal) + ".")
+            v = match[0]
+        if kind in ("int", "float") and (
+                ("min" in rule and v < rule["min"])
+                or ("max" in rule and v > rule["max"])):
+            return None, (f"I called {tool.name} with {arg}={v!r}. It must be "
+                          f"between {rule.get('min', '')} and {rule.get('max', '')}.")
+        if rule.get("max_chars") and isinstance(v, str) and len(v) > int(rule["max_chars"]):
+            v = v[: int(rule["max_chars"])].rstrip()
+        out[arg] = v
+    return out, None
+
 MAX_ROUNDS_CAP = 4
 
 
@@ -110,12 +191,17 @@ class Tool:
     """One thing I can call, and what it is for."""
 
     def __init__(self, name: str, fn: Callable[..., str], args: Dict[str, str],
-                 what: str, example: str = ""):
+                 what: str, example: str = "",
+                 schema: Optional[Dict[str, dict]] = None):
         self.name = name
         self.fn = fn
         self.args = args          # arg name -> what it means
         self.what = what          # one line: when to reach for this
         self.example = example
+        # arg name -> rule: {"type": str|int|float|bool, "enum": (...),
+        # "min", "max", "required": bool, "max_chars": int}. Checked by
+        # validate() when ASTRA_CALL_SCHEMAS is on; shown by manual().
+        self.schema: Dict[str, dict] = dict(schema or {})
 
 
 class Registry:
@@ -156,7 +242,7 @@ class Registry:
             # The argument names, or she has to guess them. She wrote "query"
             # for grep_code (2026-09-01); the argument is "pattern", and this
             # line had never told her so.
-            args = ", ".join(t.args) if t.args else ""
+            args = ", ".join(_arg_label(t, a) for a in t.args) if t.args else ""
             lines.append(f"  {name}({args}) -- {t.what}")
         lines.append("")
         return "\n".join(lines)
@@ -303,6 +389,12 @@ def run_call(reg: Registry, call: Dict[str, Any]) -> Tuple[str, bool]:
     if unknown:
         return (f"I called {name} with {unknown!r}, which it does not take. "
                 f"It takes: {', '.join(tool.args) or '(nothing)'}."), False
+    if schemas_on() and getattr(tool, "schema", None):
+        # The rule and the legal values come back as the result, so the
+        # next round can be the corrected call rather than a guess.
+        args, problem = validate(tool, args)
+        if problem:
+            return problem, False
     try:
         out = tool.fn(**{k: v for k, v in args.items()})
         return str(out), True
@@ -592,6 +684,7 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
 
 
 __all__ = ["Tool", "Registry", "parse_calls", "strip_calls", "run_call", "spend",
+           "validate", "schemas_on",
            "parse_breath", "breath_manual", "BREATH_COST",
            "clip_with_remainder", "breath_continue_prompt", "is_done_breath",
            "looks_unfinished", "asks_for_more", "strip_scaffold",

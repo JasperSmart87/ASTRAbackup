@@ -1368,8 +1368,8 @@ class Brain:
         reg = _cl.Registry()
         a = self.artificer
 
-        def _add(name, fn, args, what, doing=False, example=""):
-            t = _cl.Tool(name, fn, args, what, example)
+        def _add(name, fn, args, what, doing=False, example="", schema=None):
+            t = _cl.Tool(name, fn, args, what, example, schema=schema)
             t.doing = doing
             reg.add(t)
 
@@ -1395,10 +1395,14 @@ class Brain:
         # as far as I am concerned, however well it works.
         try:
             import lookup as _lk_names  # noqa: PLC0415
-            _books = ", ".join(_lk_names.BOOKS)
+            _book_enum = tuple(_lk_names.BOOKS)
+            _verdict_enum = tuple(_lk_names.VERDICTS)
         except Exception:  # noqa: BLE001
-            _books = ("learned, wondering, people, places, friction, "
-                      "sleep, diary, humour")
+            _book_enum = ("learned", "wondering", "people", "places",
+                          "friction", "sleep", "diary", "humour")
+            _verdict_enum = ("grounded", "unfalsifiable", "unsupported",
+                             "abstained")
+        _books = ", ".join(_book_enum)
         def _take_breath():
             rem = str(getattr(self, "_breath_remainder", "") or "")
             said = str(getattr(self, "_breath_said", "") or "")
@@ -1421,7 +1425,10 @@ class Brain:
              "MY OWN RECORD -- what I have learned, what is still open, who I "
              "have seen, what I computed. Use this for ANY question about "
              "myself; nothing else here can answer one.",
-             example='CALL: {"fn": "look_up", "args": {"book": "wondering"}}')
+             example='CALL: {"fn": "look_up", "args": {"book": "wondering"}}',
+             schema={"book": {"enum": _book_enum},
+                     "verdict": {"enum": _verdict_enum},
+                     "limit": {"type": "int", "min": 1, "max": 5}})
 
         _add("what_time", lambda: f"System Time: {a.check_vitals()}", {},
              "the time and my vitals")
@@ -1484,7 +1491,8 @@ class Brain:
         # then searched her own source for one.
         _add("paint", lambda subject="": _paint_via_app(subject),
              {"subject": "what I want to paint, in a few words"},
-             "open my easel and paint it myself, one stroke at a time")
+             "open my easel and paint it myself, one stroke at a time",
+             schema={"subject": {"required": True, "max_chars": 70}})
 
         if self.coder is not None:
             # GREP took `pattern | glob` and split on the first pipe, so a
@@ -1494,7 +1502,8 @@ class Brain:
                      f"Grep Result:\n{self.coder.grep(pattern, glob or '*.py')}",
                  {"pattern": "what to search for (a pipe in it is fine now)",
                   "glob": "which files, e.g. *.py"},
-                 "search my own source")
+                 "search my own source",
+                 schema={"pattern": {"required": True}})
             _add("lint", lambda path="": f"Lint Report:\n{self.coder.lint(path)}",
                  {"path": "file to lint"}, "check a file for problems")
             _add("docs", lambda topic="": f"Documentation:\n{self.coder.docs(topic)}",
@@ -1506,7 +1515,8 @@ class Brain:
                      f"Run Result:\n{self.coder.run(target, args)}",
                  {"target": "a .py file in my workspace or tools",
                   "args": "arguments, optional"},
-                 "RUN one of my own experiments or tools", doing=True)
+                 "RUN one of my own experiments or tools", doing=True,
+                 schema={"target": {"required": True}})
             _add("run_tests", lambda target="": f"Test Result:\n{self.coder.test(target)}",
                  {"target": "what to test, optional"}, "run my tests", doing=True)
             _add("debug", lambda path="": f"Debug Analysis:\n{self.coder.debug(path)}",

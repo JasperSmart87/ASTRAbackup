@@ -10,7 +10,11 @@ NAME = "sokoban"
 MAX_MOVES = 40
 RULES = ("SOKOBAN. # wall, @ me, $ a box, . a goal, * a box on a goal, + me on a "
          "goal. I move up, down, left or right; walking into a box pushes it one "
-         "square if the square beyond is free. I win when every box is on a goal.")
+         "square if the square beyond is free. I win when every box is on a goal. "
+         "A box pushed into a corner can never move again and the level is lost "
+         "with no sign of it: PLAY: consider says what the board will do with "
+         "each of my four moves, and which push corners a box. It costs me no "
+         "move.")
 
 LEVELS = [
     ["######",

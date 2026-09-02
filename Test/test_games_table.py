@@ -144,7 +144,18 @@ def test_one_game_at_a_time_and_resign():
 def test_the_state_text_is_short_enough_to_read_every_round():
     for game, seed in (("mastermind", 1), ("sokoban", 3), ("wordle", 2)):
         _table.open_game(game, seed, force=True)
-        assert len(_table.status_text()) <= 700, game
+        assert len(_table.status_text()) <= 900, game
+
+
+def test_every_game_names_the_tool_in_its_own_rules():
+    """Being ON the menu is not being told. The looks in one run went
+    wordle 83, sokoban 3, mastermind 0 -- and only Wordle's RULES line
+    named consider. The rules are read every round, above the board; the
+    menu is a list below it."""
+    for game in _table.GAMES:
+        mod = _table._module(game)
+        assert "PLAY: consider" in mod.RULES, game
+        assert "costs me no" in mod.RULES, game
 
 
 def test_a_lost_game_ends_at_the_move_cap():

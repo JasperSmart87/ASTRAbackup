@@ -15,7 +15,10 @@ MAX_MOVES = 10
 RULES = ("MASTERMIND. A secret of 4 colours, repeats allowed, from: "
          + ", ".join(COLOURS) + ". I guess 4 colours; I am told how many are the "
          "right colour in the right place (exact) and how many are the right "
-         "colour in the wrong place (moved). 10 guesses.")
+         "colour in the wrong place (moved). 10 guesses. "
+         "There are 1296 codes and I cannot hold them in my head: "
+         "PLAY: consider works out which ones still fit every answer I have "
+         "been given, and costs me no guess.")
 
 
 def new(seed: int) -> Dict[str, Any]:

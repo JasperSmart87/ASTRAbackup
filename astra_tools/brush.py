@@ -562,6 +562,19 @@ _STRIP = "[]\"'*_`"
 def _parse_stroke(args):
     shape = args[0].lower().strip(_STRIP)
     rest = list(args[1:])
+    # She attaches the menu's bracket to the colour -- "olive[2]",
+    # "lightgray[140]" (2026-09-02) -- and the colour was refused as unknown.
+    # A bracket after a name is a separate argument. A bracket at the START
+    # of a token ("[width]3", "[3]") is left for the loop below.
+    _split = []
+    for a in rest:
+        a = str(a)
+        i = a.find("[")
+        if i > 0 and "]" in a[i:]:
+            _split.extend([a[:i], a[i:]])
+        else:
+            _split.append(a)
+    rest = _split
     # The menu writes optional arguments as [width] and [alpha]; she copies the
     # brackets, which is the menu's doing rather than hers. Strip them.
     # She writes the menu's own notation with the value attached --

@@ -1286,3 +1286,29 @@ def test_the_real_workspace_is_never_written_by_these_tests(sandbox):
                       (cs._STATE, "canvas_state.json")):
         assert os.path.abspath(got) != os.path.abspath(
             os.path.join(real, name)), "{} points at her workspace".format(name)
+
+
+def test_a_bracket_attached_to_the_colour_is_a_separate_argument(sandbox):
+    """2026-09-02 08:26, her exact strokes, refused as unknown colours
+    ('olive[2', 'lightgray[140'). The menu writes optional arguments in
+    brackets and she attached the bracket to the colour. It is an argument,
+    and one good curve was lost to it."""
+    s = brush._parse_stroke(["curve", "70", "30", "180", "40", "290", "60",
+                             "olive[2]"])
+    assert s["colour"] == "olive" and s["width"] == 2
+    _open_canvas()
+    w = brush._parse_stroke(["wash", "lightgray[140]"])
+    assert w["colour"] == "lightgray"
+    assert w["alpha"] == brush._alpha_of("140", 40)
+    # the forms that already worked still do
+    assert brush._parse_stroke(["line", "0", "0", "10", "10", "navy",
+                                "[3]"])["width"] == 3
+    assert brush._parse_stroke(["line", "0", "0", "10", "10", "navy",
+                                "[width]3"])["width"] == 3
+    # and they actually paint
+    out = brush.cmd_stroke(["curve", "70", "30", "80", "40", "90", "60",
+                            "olive[2]"])
+    assert "laid down" in out, out
+    out = brush.cmd_stroke(["wash", "lightgray[140]"])
+    assert "laid down" in out, out
+    assert [x["colour"] for x in brush._load()["strokes"]] == ["olive", "lightgray"]

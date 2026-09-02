@@ -758,6 +758,13 @@ class Brain:
         except Exception as _we:  # noqa: BLE001
             log.debug(f"[SPEAKER] line skipped: {_we}")
         try:
+            _co = str(getattr(self, "_cut_off", "") or "")
+            if _co:
+                self._cut_off = ""
+                mood_line = ((mood_line + "\n" + _co) if mood_line else _co)
+        except Exception as _coe:  # noqa: BLE001
+            log.debug(f"[MOUTH] cut-off line skipped: {_coe}")
+        try:
             _gl = self._gist_line()
             if _gl:
                 mood_line = ((mood_line + "\n" + _gl) if mood_line else _gl)

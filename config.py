@@ -670,6 +670,13 @@ class VoiceConfig:
     piper_bin: str = _path("piper", "piper.exe")
     piper_model: str = _path("en_GB-alba-medium.onnx")
     piper_output: str = _path("astra_voice.wav")
+    # E (2026-09-02): barge-in. Her ears stay open while she speaks
+    # (ASTRA_BARGE_IN=1) and her mouth stops when the microphone hears
+    # someone at barge_rms for barge_min_s. Set the level from the live
+    # meter: her own playback bleeds into the mic and a low bar makes her
+    # interrupt herself.
+    barge_rms: float = 900.0
+    barge_min_s: float = 0.4
 
 
 @dataclass(frozen=True)
@@ -820,6 +827,7 @@ class FlagsConfig:
         ("ASTRA_DISCORD", "0"),  # F: her own Discord: the tools, the inbound turns, the free-time visits, and the bridge itself
         ("ASTRA_GAMES", "0"),  # C2: the game table: the play call, the button, the free-time offer
         ("ASTRA_PERSONA_GGUF", "0"),  # D: tools/adapter_merge_gguf.py may merge a signed-off identity adapter and export a GGUF; nothing loads by itself
+        ("ASTRA_BARGE_IN", "0"),  # E: her ears stay open while she speaks; someone speaking over her stops her mouth, and she is told she was cut off
         ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
         ("ASTRA_CORPUS_ADV_MIN", "0.15"),   # P5.0: min advantage for an arc to enter the corpus
         ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),

@@ -15,6 +15,11 @@ except ImportError:
 
 
 class AstraMouth:
+    # E (2026-09-02): her mouth can be stopped mid-word. _stop is set by
+    # stop(); _play_wav checks it between chunks and returns what it
+    # actually played. last_speech is the record of the last utterance:
+    # finished, or cancelled and why. Set up lazily so an AstraMouth built
+    # before this existed still works.
     _MISSING_WARNED = False
 
     def __init__(self, piper_path="./piper.exe"):
@@ -786,6 +791,24 @@ class AstraMouth:
             cmd.extend(["--config", self.config])
         return cmd
 
+    def _stop_event(self):
+        ev = getattr(self, "_stop", None)
+        if ev is None:
+            import threading as _th  # noqa: PLC0415
+            ev = self._stop = _th.Event()
+        return ev
+
+    def stop(self, reason: str = "someone spoke") -> bool:
+        """Stop the wav that is playing, if one is. Returns whether there
+        was anything to stop."""
+        ev = self._stop_event()
+        playing = bool(getattr(self, "_playing", False))
+        ev.set()
+        if playing:
+            self._stop_reason = str(reason or "")[:80]
+            print(f"[MOUTH] cancelled: {self._stop_reason}", flush=True)
+        return playing
+
     def _play_wav(self, path):
         try:
             import token_account as _ta_w  # noqa: PLC0415
@@ -817,10 +840,25 @@ class AstraMouth:
             data = wf.readframes(2048)
             if not data:
                 return 0.0
+            ev = self._stop_event()
+            ev.clear()
+            self._stop_reason = ""
+            self._playing = True
+            played = 0
+            cancelled = False
             while data:
+                if ev.is_set():
+                    cancelled = True
+                    break
                 stream.write(data)
+                played += len(data) // max(1, wf.getsampwidth() * wf.getnchannels())
                 data = wf.readframes(2048)
-            return dur
+            self._playing = False
+            secs = round(played / float(rate), 3) if cancelled else dur
+            self.last_speech = {"finished": not cancelled, "cancelled": cancelled,
+                                "reason": (self._stop_reason if cancelled else ""),
+                                "seconds": secs, "of": round(dur, 3)}
+            return secs
         except Exception:
             return 0.0
         finally:

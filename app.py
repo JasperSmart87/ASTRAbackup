@@ -2108,6 +2108,13 @@ def chat():
         # She has always known who is speaking -- it is in _tspk, resolved
         # by sight or voice or their saying so, and written to her record.
         # It was never handed to the part of her that answers.
+        try:
+            _cut = _cut_off_line()
+            if _cut:
+                brain._cut_off = _cut
+                log.info("[MOUTH] " + _cut)
+        except Exception as _ce:  # noqa: BLE001
+            log.debug(f"[MOUTH] cut-off line not handed over: {_ce}")
         response, status = brain.think(user_message, speaker=_tspk or "",
                                        how_known=_thow or "",
                                        speak_early=bool(want_lipsync))
@@ -3396,10 +3403,91 @@ def _ears_deaf() -> bool:
     return (not _MIC_OPEN[0]) or (time.time() < float(_EARS_MUTE_UNTIL[0] or 0.0))
 
 
+def _barge_in_on() -> bool:
+    return _os.environ.get("ASTRA_BARGE_IN", "0") == "1"
+
+
+def _voice_cfg(key, default):
+    try:
+        return type(default)(getattr(getattr(CONFIG, "voice", None), key, default))
+    except Exception:  # noqa: BLE001
+        return default
+
+
 def _mute_ears(seconds: float) -> None:
+    """Deafen her for the length of her own utterance, so she does not hear
+    herself. With barge-in on she stays listening instead: that is the whole
+    point, and her mouth stops when someone speaks over her."""
+    if _barge_in_on():
+        _watch_for_barge_in(float(seconds))
+        return
     _EARS_MUTE_UNTIL[0] = max(
         float(_EARS_MUTE_UNTIL[0] or 0.0),
         time.time() + max(0.0, float(seconds)))
+
+
+_barge = {"until": 0.0, "cut": None}
+
+
+def _watch_for_barge_in(seconds: float) -> None:
+    """While she is speaking, listen for someone speaking over her. One
+    watcher at a time; it stops her mouth and remembers what was cut."""
+    until = time.time() + max(0.0, float(seconds))
+    if until <= float(_barge["until"] or 0.0):
+        return
+    _barge["until"] = until
+
+    def _watch():
+        rms_bar = _voice_cfg("barge_rms", 900.0)
+        need = _voice_cfg("barge_min_s", 0.4)
+        loud_since = 0.0
+        while time.time() < float(_barge["until"] or 0.0):
+            time.sleep(0.05)
+            try:
+                rms = float(_read_mic_rms())
+            except Exception as _re:  # noqa: BLE001
+                log.debug(f"[MOUTH] mic level unreadable; barge-in idle: {_re}")
+                return
+            if rms < rms_bar:
+                loud_since = 0.0
+                continue
+            now = time.time()
+            loud_since = loud_since or now
+            if now - loud_since < need:
+                continue
+            if mouth is not None and mouth.stop("someone spoke"):
+                _barge["cut"] = dict(getattr(mouth, "last_speech", {}) or {})
+                _barge["until"] = 0.0
+                log.info("[MOUTH] cancelled: someone spoke over me")
+            return
+
+    threading.Thread(target=_watch, daemon=True, name="astra-barge-in").start()
+
+
+def _read_mic_rms() -> float:
+    """The microphone's level right now, or 0.0 when nothing is listening."""
+    if ears is None:
+        return 0.0
+    for attr in ("last_rms", "current_rms", "_last_rms"):
+        v = getattr(ears, attr, None)
+        if isinstance(v, (int, float)):
+            return float(v)
+    return 0.0
+
+
+def _cut_off_line() -> str:
+    """One line for her next turn, when she was cut off mid-sentence."""
+    cut = _barge.get("cut")
+    if not cut:
+        return ""
+    _barge["cut"] = None
+    said = " ".join(str(cut.get("text") or "").split())[:160]
+    line = "I was cut off mid-sentence: someone spoke over me"
+    if cut.get("seconds") and cut.get("of"):
+        line += f" after {cut['seconds']:.1f}s of {cut['of']:.1f}s"
+    if said:
+        line += f". I had said: {said!r}"
+    return line + "."
 
 
 @app.route("/api/tts", methods=["POST"])

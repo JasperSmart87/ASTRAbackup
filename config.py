@@ -707,6 +707,9 @@ class WebConfig:
     max_history_turns: int = 8     # brain conversation turns kept in-context
     people_lookup_facts: int = 4   # A2: facts the biography sends when the people book is asked about a name
     speaker_digest_chars: int = 240  # A2: cap on the one-line digest about who is talking to her
+    gist_chars: int = 300          # B1: the thread gist, two sentences at most
+    gist_ttl_s: float = 3600.0     # B1: a gist older than this is not restored at boot
+    retain_turns: int = 2          # B1: how many turns a retained call result stays in front of her
     # A3: parts of her that ask her things, registered in her people book at
     # boot as kind "system": never a sighting, a rhythm, a trust movement or
     # a fact about a person. (name, what it does)
@@ -797,6 +800,8 @@ class FlagsConfig:
         ("ASTRA_HISTORY_SPEAKERS", "0"),  # A1: each turn in her working context says who said it; an unplaced speaker is said to be unplaced
         ("ASTRA_REMEMBER_TOOL", "0"),  # A2: the remember(about, fact) call: she keeps one thing, in her people book or her noted book
         ("ASTRA_SPEAKER_DIGEST", "0"),  # A2: one capped line about the person talking to her, under the speaker line
+        ("ASTRA_THREAD_GIST", "0"),  # B1: turns that leave her working context are folded into a gist that stays
+        ("ASTRA_RETAIN_CALLS", "0"),  # B1: the first line of a retained call (paint, remember) stays for retain_turns turns
         ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
         ("ASTRA_CORPUS_ADV_MIN", "0.15"),   # P5.0: min advantage for an arc to enter the corpus
         ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),

@@ -111,7 +111,9 @@ def _isolate_her_state(tmp_path_factory):
             # her people book and her noted book (A2, 2026-09-02): tests
             # keep facts about people she has never met otherwise
             ("people", "STATE_PATH", "people.json"),
-            ("noted", "PATH", "noted.jsonl")):
+            ("noted", "PATH", "noted.jsonl"),
+            # the thread gist (B1, 2026-09-02)
+            ("brain", "THREAD_GIST_PATH", "thread_gist.json")):
         try:
             mod = importlib.import_module(mod_name)
         except Exception:  # noqa: BLE001

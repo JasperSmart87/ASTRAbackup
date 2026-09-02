@@ -26,6 +26,8 @@ query_lm() is retained as a thin delegate to the shared client so existing calle
 from __future__ import annotations
 
 import os
+import json
+import time
 import re
 import threading
 from typing import Dict, List, Optional, Tuple
@@ -85,6 +87,11 @@ def _strip_whisper_residue(reply: str) -> str:
     return "\n".join(out).strip()
 
 
+# B1: the thread gist, on disk so it survives a restart inside its TTL.
+THREAD_GIST_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "thread_gist.json")
+
+
 class Brain:
     def __init__(self, llm, state, vessel, artificer, persona, jurist, reasoner,
                  affect=None, coder=None, cfg=CONFIG) -> None:
@@ -109,6 +116,12 @@ class Brain:
         self.conversation_history: List[Dict[str, str]] = []
         self._history_lock = threading.Lock()
         self.max_history_turns = getattr(getattr(cfg, 'web', None), 'max_history_turns', 8)
+        # B1: what the dropped turns were about, and what I did last turn
+        self._thread_gist = ""
+        self._gist_this_sitting = False
+        self._retained = []
+        self._turn_n = 0
+        self._restore_gist()
 
         self.override_token = cfg.security.override_token
 
@@ -205,7 +218,7 @@ class Brain:
         said it, and a speaker nobody could place is said to be unplaced."""
         return os.environ.get("ASTRA_HISTORY_SPEAKERS", "0") == "1"
 
-    def _record_turn(self, user_text: str, reply: str) -> None:
+    def _record_turn(self, user_text: str, reply: str) -> list:
         # Who said it travels with the turn, so "what did Liam just say?"
         # has an answer once Liam is two turns back. The raw text is kept
         # beside it for rewind_to, which matches what was typed.
@@ -218,12 +231,15 @@ class Brain:
                 _verb = " asked: " if (_who and self._speaker_is_system()) else " said: "
                 entry = {"role": "user", "content": _label + _verb + user_text,
                          "raw": user_text, "speaker": _who}
+        dropped = []
         with self._history_lock:
             self.conversation_history.append(entry)
             self.conversation_history.append({"role": "assistant", "content": reply})
             max_messages = self.max_history_turns * 2
             if len(self.conversation_history) > max_messages:
+                dropped = list(self.conversation_history[:-max_messages])
                 self.conversation_history = self.conversation_history[-max_messages:]
+        return dropped
 
     def rewind_to(self, text: str) -> int:
         """He mistyped and has corrected it. Carry on from the correction.
@@ -305,6 +321,132 @@ class Brain:
             return "Talking to me: someone I could not place (" + _how + ")"
         return ""
 
+    # ------------------------------------------------ the thread (B1)
+    @staticmethod
+    def _thread_gist_on() -> bool:
+        return os.environ.get("ASTRA_THREAD_GIST", "0") == "1"
+
+    @staticmethod
+    def _retain_calls_on() -> bool:
+        return os.environ.get("ASTRA_RETAIN_CALLS", "0") == "1"
+
+    @staticmethod
+    def _web_int(key: str, default):
+        try:
+            from config import CONFIG as _CFG_W  # noqa: PLC0415
+            return type(default)(getattr(getattr(_CFG_W, "web", None), key, default))
+        except Exception:  # noqa: BLE001
+            return default
+
+    def _restore_gist(self) -> None:
+        """At boot: the last gist, if it is younger than gist_ttl_s."""
+        if not self._thread_gist_on():
+            return
+        try:
+            with open(THREAD_GIST_PATH, encoding="utf-8") as fh:
+                d = json.load(fh)
+            age = time.time() - float(d.get("at") or 0.0)
+            if 0 <= age <= float(self._web_int("gist_ttl_s", 3600.0)):
+                self._thread_gist = str(d.get("gist") or "")[: self._web_int("gist_chars", 300)]
+                if self._thread_gist:
+                    log.info(f"[GIST] restored, {int(age // 60)} min old: "
+                             f"{self._thread_gist[:80]}")
+        except FileNotFoundError:
+            pass
+        except Exception as _ge:  # noqa: BLE001
+            log.debug(f"[GIST] not restored: {_ge}")
+
+    def _compact_history(self, dropped) -> str:
+        """The dropped turns folded into two sentences, kept. One small
+        completion, off the reply path. Returns the gist, or ''."""
+        if not self._thread_gist_on() or not dropped:
+            return ""
+        turns = []
+        speakers = []
+        for m in dropped:
+            role = str(m.get("role") or "")
+            content = " ".join(str(m.get("content") or "").split())[:400]
+            if not content:
+                continue
+            if role == "assistant":
+                turns.append("I said: " + content)
+            else:
+                turns.append(content if m.get("speaker") is not None else "They said: " + content)
+                if m.get("speaker"):
+                    speakers.append(str(m.get("speaker")))
+        if not turns:
+            return ""
+        cap = self._web_int("gist_chars", 300)
+        prompt = (("So far: " + self._thread_gist + "\n\n") if self._thread_gist else "") \
+            + "\n".join(turns) \
+            + "\n\nTwo short sentences. What have we been talking about? Keep names."
+        try:
+            out = self.llm.query(prompt, system="I am Astra. I answer in two short sentences.",
+                                 temp=0.3, history=None, max_tokens=96,
+                                 allow_type_fallback=False) or ""
+        except Exception as _qe:  # noqa: BLE001
+            log.warning(f"[GIST] compaction failed: {_qe}")
+            return ""
+        try:
+            import llm as _llm_mod  # noqa: PLC0415
+            if _llm_mod.is_stand_in(out):
+                return ""
+        except Exception:  # noqa: BLE001
+            pass
+        gist = " ".join(str(out).split())[:cap].strip()
+        if not gist:
+            return ""
+        self._thread_gist = gist
+        self._gist_this_sitting = True
+        try:
+            row = {"at": round(time.time(), 3), "speakers": sorted(set(speakers)),
+                   "gist": gist, "turns": len(turns)}
+            tmp = THREAD_GIST_PATH + ".{}.tmp".format(os.getpid())
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(row, fh, indent=1, ensure_ascii=False)
+            os.replace(tmp, THREAD_GIST_PATH)
+        except Exception as _we:  # noqa: BLE001
+            log.warning(f"[GIST] not written: {_we}")
+        try:
+            import people as _ppg  # noqa: PLC0415
+            for _s in sorted(set(speakers)) or [str(getattr(self, "_speaker", "") or "")]:
+                if _s and not _ppg.is_system(_s):
+                    _ppg.set_conversation_gist(_s, gist)
+        except Exception as _pe:  # noqa: BLE001
+            log.debug(f"[GIST] people gist not set: {_pe}")
+        log.info(f"[GIST] {len(turns)} turn(s) folded: {gist[:100]}")
+        return gist
+
+    def _gist_line(self) -> str:
+        """One line, only after a compaction this sitting."""
+        if self._thread_gist_on() and self._gist_this_sitting and self._thread_gist:
+            return "We have been talking about: " + self._thread_gist
+        return ""
+
+    def _note_retained(self, lines) -> None:
+        """What my retained calls returned this turn, kept for the next
+        retain_turns turns."""
+        if not self._retain_calls_on():
+            return
+        for ln in list(lines or []):
+            if ln:
+                self._retained.append({"turn": int(self._turn_n), "line": str(ln)[:200]})
+        keep = self._web_int("retain_turns", 2)
+        self._retained = [e for e in self._retained
+                          if int(self._turn_n) - int(e["turn"]) <= keep][-6:]
+
+    def _retained_lines(self) -> str:
+        if not self._retain_calls_on() or not self._retained:
+            return ""
+        keep = self._web_int("retain_turns", 2)
+        out = []
+        for e in self._retained:
+            age = int(self._turn_n) - int(e["turn"])
+            if 1 <= age <= keep:
+                out.append(("Last turn I did: " if age == 1 else "Before that I did: ")
+                           + str(e["line"]))
+        return "\n".join(out[-2:])
+
     def _speaker_is_system(self) -> bool:
         """Is the one speaking a registered part of me (kind "system")?"""
         _who = str(getattr(self, "_speaker", "") or "")
@@ -342,6 +484,7 @@ class Brain:
         # receipt from an earlier reply must never validate a later one.
         self._recall_results = []
         self._did_calls = []
+        self._turn_n = int(getattr(self, "_turn_n", 0) or 0) + 1
         # WHO IS TALKING TO ME. app.py has always resolved this -- by sight,
         # by voice, or because they said so -- written it into my record, and
         # then called think() with the text alone. So on 2026-08-20 Jasper
@@ -543,6 +686,12 @@ class Brain:
         except Exception as _we:  # noqa: BLE001
             log.debug(f"[SPEAKER] line skipped: {_we}")
         try:
+            _gl = self._gist_line()
+            if _gl:
+                mood_line = ((mood_line + "\n" + _gl) if mood_line else _gl)
+        except Exception as _gle:  # noqa: BLE001
+            log.debug(f"[GIST] line skipped: {_gle}")
+        try:
             pass  # body three-state: CALL look_up book=body
         except Exception as _sse:  # noqa: BLE001
             log.debug(f"[SELF] three-state block skipped: {_sse}")
@@ -662,9 +811,12 @@ class Brain:
 
         if self._registry is not None and self._registry.names():
             import calling as _cl_s  # noqa: PLC0415
+            _kept: list = []
             reply, _did = _cl_s.converse(_ask, self._registry, final_instr,
-                                         user_text, max_rounds=_rounds)
+                                         user_text, max_rounds=_rounds,
+                                         retained=_kept)
             self._did_calls = list(_did or [])
+            self._note_retained(_kept)
         else:
             reply = _ask(final_instr, user_text)
             self._did_calls = []
@@ -807,8 +959,8 @@ class Brain:
             log.debug(f"[RECALL] footer skipped: {_fe}")
             self._recall_footer = ""
 
-        self._record_turn(user_text, reply)
-        self._spawn_growth(user_text, reply, memory_status)
+        _dropped = self._record_turn(user_text, reply)
+        self._spawn_growth(user_text, reply, memory_status, dropped=_dropped)
         return reply, memory_status
 
     def _kick_first_line(self, user_text: str) -> None:
@@ -957,6 +1109,7 @@ class Brain:
     # doesn't alter the user's words.
     _MEMORY_PROBE_RE = re.compile(
         r"\b("
+        r"what were we talking about|where were we|you were saying|"
         r"do you remember|did you (?:say|mention|suggest|tell|recall)|"
         r"I (?:said|mentioned|suggested|told me|recommended|noted|wrote)|"
         r"last (?:night|time|session|week|day|year)|"
@@ -1249,6 +1402,10 @@ class Brain:
         if not self._looks_like_memory_probe(user_text):
             return ""
 
+        # ---- 0. The thread (B1): what we have been talking about ----
+        _gist = str(getattr(self, "_thread_gist", "") or "") if self._thread_gist_on() else ""
+        have_gist = bool(_gist)
+
         # ---- 1. Genuinely verified memory (no Conversation-source) ----
         verified_text = ""
         try:
@@ -1326,7 +1483,7 @@ class Brain:
             import skills as _skm  # noqa: PLC0415
             _skm.observe_method("check_before_speak", _cid, ok=True)
             if (not have_verified and not have_dialogue and not have_watch
-                    and not have_noted):
+                    and not have_noted and not have_gist):
                 _skm.observe_method("say_i_dont_know", _cid, ok=True)
         except Exception as _e:  # noqa: BLE001
             log.debug(f"memory probe: check_before_speak/say_i_dont_know"
@@ -1334,7 +1491,7 @@ class Brain:
                       f" unaffected: {_e}")
 
         if (not have_verified and not have_dialogue and not have_watch
-                and not have_noted):
+                and not have_noted and not have_gist):
             # Nothing matched anywhere. Honest answer: "I don't have that."
             return (
                 "=== MEMORY PROBE ===\n"
@@ -1356,6 +1513,13 @@ class Brain:
             "do not invent beyond it.",
             "",
         ]
+
+        if have_gist:
+            chunks.append("[THE THREAD -- what we have been talking about this "
+                          "sitting, folded from the turns that left my working "
+                          "context. Mine, in my own words.]")
+            chunks.append("  " + _gist)
+            chunks.append("")
 
         if have_verified:
             chunks.append("[VERIFIED memory — facts established by tools, "
@@ -1469,8 +1633,9 @@ class Brain:
         reg = _cl.Registry()
         a = self.artificer
 
-        def _add(name, fn, args, what, doing=False, example="", schema=None):
-            t = _cl.Tool(name, fn, args, what, example, schema=schema)
+        def _add(name, fn, args, what, doing=False, example="", schema=None,
+                 retain=False):
+            t = _cl.Tool(name, fn, args, what, example, schema=schema, retain=retain)
             t.doing = doing
             reg.add(t)
 
@@ -1593,7 +1758,8 @@ class Brain:
         _add("paint", lambda subject="": _paint_via_app(subject),
              {"subject": "what I want to paint, in a few words"},
              "open my easel and paint it myself, one stroke at a time",
-             schema={"subject": {"required": True, "max_chars": 70}})
+             schema={"subject": {"required": True, "max_chars": 70}},
+             retain=True)
 
         # A2: one thing, kept where it belongs. Neuro-sama's model decides
         # what she remembers; until now nothing asked me. A person I know
@@ -1613,7 +1779,8 @@ class Brain:
                  example='CALL: {"fn": "remember", "args": {"about": "Jasper", '
                          '"fact": "takes his coffee black"}}',
                  schema={"about": {"required": True, "max_chars": 60},
-                         "fact": {"required": True, "max_chars": 300}})
+                         "fact": {"required": True, "max_chars": 300}},
+                 retain=True)
 
         if self.coder is not None:
             # GREP took `pattern | glob` and split on the first pipe, so a
@@ -1829,7 +1996,13 @@ class Brain:
         return self.artificer.execute_python(command)
 
     # ------------------------------------------------------------- growth
-    def _spawn_growth(self, user_text: str, reply: str, memory_status: str) -> None:
+    def _spawn_growth(self, user_text: str, reply: str, memory_status: str,
+                      dropped=None) -> None:
+        if dropped and self._thread_gist_on():
+            # The turns that just left my working context, folded into a
+            # gist. Off the reply path.
+            threading.Thread(target=self._compact_history, args=(list(dropped),),
+                             daemon=True).start()
         # IMPORTANT: dialogue gets its own status ("DIALOGUE") instead of
         # whatever memory_status the tool pipeline returned. Why: get_context_box
         # filters by status="TRUE" to surface "established truths", and if we
@@ -2071,6 +2244,12 @@ class Brain:
             this_turn += "\n" + str(recall_block) + "\n"
         if probe:
             this_turn += probe
+        try:
+            _kept_lines = self._retained_lines()
+            if _kept_lines:
+                this_turn += "\n" + _kept_lines + "\n"
+        except Exception as _rle:  # noqa: BLE001
+            log.debug(f"[RETAIN] lines skipped: {_rle}")
 
         return f"""
         {self._identity_prompt()}

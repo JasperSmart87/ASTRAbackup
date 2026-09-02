@@ -192,7 +192,8 @@ class Tool:
 
     def __init__(self, name: str, fn: Callable[..., str], args: Dict[str, str],
                  what: str, example: str = "",
-                 schema: Optional[Dict[str, dict]] = None):
+                 schema: Optional[Dict[str, dict]] = None,
+                 retain: bool = False):
         self.name = name
         self.fn = fn
         self.args = args          # arg name -> what it means
@@ -202,6 +203,10 @@ class Tool:
         # "min", "max", "required": bool, "max_chars": int}. Checked by
         # validate() when ASTRA_CALL_SCHEMAS is on; shown by manual().
         self.schema: Dict[str, dict] = dict(schema or {})
+        # retain: the first line of what this returned stays in front of
+        # me for the next turn or two (paint, remember, play). Neuro's
+        # ephemeral_context, the other way round: kept, not forgotten.
+        self.retain = bool(retain)
 
 
 class Registry:
@@ -633,8 +638,18 @@ def spend(intended, actual_chars):
     }
 
 
+def _retained_line(reg: Registry, call: Dict[str, Any], out: str) -> str:
+    """The first line of a retained tool's result, capped, or ''."""
+    tool = reg.get(str(call.get("fn") or ""))
+    if tool is None or not getattr(tool, "retain", False):
+        return ""
+    first = next((ln.strip() for ln in str(out or "").splitlines() if ln.strip()), "")
+    return first[:200]
+
+
 def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
-             user_text: str, max_rounds: int = 2) -> Tuple[str, List[str]]:
+             user_text: str, max_rounds: int = 2,
+             retained: Optional[List[str]] = None) -> Tuple[str, List[str]]:
     """Ask, let me call, show me the result, ask again. Bounded.
 
     `ask(system, user)` performs one completion -- passed in so this module
@@ -665,6 +680,10 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
                 results.append(out)
                 if real:
                     ran.append(_record(reg, c))
+                    if retained is not None:
+                        _rl = _retained_line(reg, c, out)
+                        if _rl:
+                            retained.append(_rl)
             convo = (user_text + "\n\n=== WHAT MY CALLS RETURNED ===\n"
                      + "\n\n".join(results + complaints)
                      + "\n\nThat is the last look I get this turn. Answer now, "
@@ -677,6 +696,10 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
             results.append(out)
             if real:
                 ran.append(_record(reg, c))
+                if retained is not None:
+                    _rl = _retained_line(reg, c, out)
+                    if _rl:
+                        retained.append(_rl)
         convo = (user_text + "\n\n=== WHAT MY CALLS RETURNED ===\n"
                  + "\n\n".join(results + complaints)
                  + "\n\nNow answer, or call again if I genuinely need more.")

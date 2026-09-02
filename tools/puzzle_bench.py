@@ -83,6 +83,7 @@ def run_bench(ask_fn: Callable[[str], str], puzzles: List[Dict[str, Any]],
             row = {"game": r["game"], "seed": r["seed"], "canary": bool(p.get("canary")),
                    "outcome": r["outcome"], "solved": r["outcome"] == "won",
                    "progress": round(_table.progress(), 4),
+                   "deduction": _table.deduction(),
                    "considered": r.get("considered", 0),
                    "moves": r["moves"], "illegal": r["illegal"], "rounds": r["rounds"],
                    "seconds": r["seconds"]}
@@ -90,7 +91,8 @@ def run_bench(ask_fn: Callable[[str], str], puzzles: List[Dict[str, Any]],
             if verbose:
                 sys.stdout.write("  {game:10s} seed {seed:<5} {outcome:10s} {progress:5.2f} through, "
                                  "{moves:2d} move(s), {illegal} refused, "
-                                 "{considered} considered, {seconds}s\n".format(**row))
+                                 "{considered} considered, {seconds}s\n".format(
+                                     **dict(row, progress=row["progress"])))
                 sys.stdout.flush()
     finally:
         _table.DIR = old_dir
@@ -107,17 +109,23 @@ def score_rows(rows: List[Dict[str, Any]], seconds: float = 0.0) -> Dict[str, An
     def _prog(rs):
         return round(sum(float(r.get("progress") or 0.0) for r in rs) / len(rs), 4) if rs else None
 
+    def _ded(rs):
+        vals = [float(r["deduction"]) for r in rs if r.get("deduction") is not None]
+        return round(sum(vals) / len(vals), 4) if vals else None
+
     per_game: Dict[str, Dict[str, Any]] = {}
     for g in sorted({r["game"] for r in main}):
         rs = [r for r in main if r["game"] == g]
         tries = sum(r["moves"] + r["illegal"] for r in rs)
         per_game[g] = {"n": len(rs), "solved": sum(1 for r in rs if r["solved"]),
                        "solve_rate": _rate(rs), "progress": _prog(rs),
+                       "deduction": _ded(rs),
                        "considered": sum(int(r.get("considered") or 0) for r in rs),
                        "mean_moves": round(sum(r["moves"] for r in rs) / len(rs), 2),
                        "illegal_rate": round(sum(r["illegal"] for r in rs) / tries, 4) if tries else 0.0}
     return {"total": _rate(main) if main else 0.0, "n": len(main),
             "progress": _prog(main) if main else 0.0,
+            "deduction": _ded(main),
             "canary": _rate(canary), "canary_progress": _prog(canary),
             "n_canary": len(canary),
             "per_game": per_game, "rows": rows, "seconds": seconds}
@@ -130,6 +138,7 @@ def record(result: Dict[str, Any], model: str, prompt_version: int,
                "think": bool(think),
                "date": time.strftime("%Y-%m-%d %H:%M:%S"), "total": result["total"],
                "progress": result.get("progress"),
+               "deduction": result.get("deduction"),
                "canary": result["canary"],
                "canary_progress": result.get("canary_progress"),
                "n": result["n"], "n_canary": result["n_canary"],
@@ -201,17 +210,22 @@ def main(argv: Optional[List[str]] = None) -> int:
     if a.json_out:
         sys.stdout.write(json.dumps(payload, indent=2) + "\n")
     else:
+        _ded = payload.get("deduction")
         sys.stdout.write("\nPuzzle bench: solved {:.4f}, got {:.4f} of the way through, "
-                         "over {} puzzle(s)".format(
-                             payload["total"], payload.get("progress") or 0.0, payload["n"]))
+                         "used what she was told {} of the time, over {} puzzle(s)".format(
+                             payload["total"], payload.get("progress") or 0.0,
+                             "{:.0%}".format(_ded) if _ded is not None else "(not measured)",
+                             payload["n"]))
         sys.stdout.write("  [thinking before the move]" if a.think else "  [move only]")
         if payload["canary"] is not None:
             sys.stdout.write("; canaries {:.4f} over {}".format(payload["canary"], payload["n_canary"]))
         sys.stdout.write("  [{} / prompt v{}]\n".format(payload["model"], payload["prompt_version"]))
         for g, d in payload["per_game"].items():
-            sys.stdout.write("  {:10s} {}/{} solved, {:.2f} through, {} move(s) on average, "
-                             "{:.0%} refused, considered {}x\n".format(
+            _dg = d.get("deduction")
+            sys.stdout.write("  {:10s} {}/{} solved, {:.2f} through, used {} of what she was "
+                             "told, {} move(s) on average, {:.0%} refused, considered {}x\n".format(
                                  g, d["solved"], d["n"], d.get("progress") or 0.0,
+                                 "{:.0%}".format(_dg) if _dg is not None else "n/a",
                                  d["mean_moves"], d["illegal_rate"], d.get("considered", 0)))
         sys.stdout.write("recorded: {} and {}\n".format(SCORE_JSON, HISTORY_JSONL))
     return 0

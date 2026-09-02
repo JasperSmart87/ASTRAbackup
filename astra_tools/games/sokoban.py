@@ -129,6 +129,14 @@ def consider(state: Dict[str, Any], args: List[str]) -> str:
     return "\n".join([head] + lines + tail)
 
 
+def deduction(state: Dict[str, Any]):
+    """Not measured here. In Mastermind and Wordle a guess either fitted
+    what I had been told or it did not, which is a clean reading. A Sokoban
+    move is not right or wrong on its own -- it is right or wrong three
+    moves later -- and the refused-move rate already catches the walls."""
+    return None
+
+
 def progress(state: Dict[str, Any]) -> float:
     """Boxes home, out of all of them. Nothing clever: the goal is the goal."""
     grid = state["grid"]

@@ -131,6 +131,22 @@ def progress(st: Optional[Dict[str, Any]] = None) -> float:
         return 0.0
 
 
+def deduction(st: Optional[Dict[str, Any]] = None):
+    """Of the guesses I made, how many were still possible when I made
+    them, or None where the game cannot say."""
+    st = st or load()
+    if not st:
+        return None
+    try:
+        fn = getattr(_module(st["game"]), "deduction", None)
+        if fn is None:
+            return None
+        v = fn(st["state"])
+        return None if v is None else max(0.0, min(1.0, float(v)))
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def status_text(st: Optional[Dict[str, Any]] = None) -> str:
     st = st or load()
     if not st:
@@ -226,4 +242,5 @@ def summary() -> Dict[str, Any]:
 
 
 __all__ = ["DIR", "PROMPT_VERSION", "GAMES", "Illegal", "load", "save", "clear", "record",
-           "moves", "open_game", "legal", "progress", "status_text", "play", "summary"]
+           "moves", "open_game", "legal", "progress", "deduction", "status_text",
+           "play", "summary"]

@@ -4,9 +4,8 @@ are the right colour in the wrong place. Inference from explicit feedback."""
 from __future__ import annotations
 
 import itertools
-import math
 import random
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from ._table import Illegal
 
@@ -97,16 +96,34 @@ def consider(state: Dict[str, Any], args: List[str]) -> str:
 
 
 def progress(state: Dict[str, Any]) -> float:
-    """How much of the field I have ruled out, 0 at the start, 1 at one code.
+    """The best I have actually got: pegs in the right place, out of four.
 
-    Log scale, because halving 1296 to 648 is the same amount of learning
-    as halving 4 to 2 and the bench should score it the same.
+    An earlier version of this read how far the FEEDBACK had narrowed the
+    field, and a player guessing at random scored 1.000 on it -- any ten
+    guesses narrow 1296 codes to nearly one whether or not the guesser
+    understood any of it. That measured the game. This measures me.
     """
-    if state["history"] and state["history"][-1]["exact"] == 4:
-        return 1.0
-    n = len(consistent(state["history"])) or 1
-    total = len(COLOURS) ** 4
-    return max(0.0, min(1.0, 1.0 - math.log(n) / math.log(total)))
+    if not state["history"]:
+        return 0.0
+    return max(int(h["exact"]) for h in state["history"]) / 4.0
+
+
+def deduction(state: Dict[str, Any]) -> Optional[float]:
+    """Of my guesses, how many were still possible when I made them.
+
+    The question the bench exists to answer: did I use what I was told? A
+    player guessing at random scores about 0.16 here; one who reads the
+    answers scores 1.00. Measured per guess, so ten guesses give ten
+    readings and a prompt change has something to move.
+    """
+    hist = state["history"]
+    if not hist:
+        return None
+    used = 0
+    for i, h in enumerate(hist):
+        if tuple(h["guess"]) in set(consistent(hist[:i])):
+            used += 1
+    return used / float(len(hist))
 
 
 def _colour(tok: str) -> str:

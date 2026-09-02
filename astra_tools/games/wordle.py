@@ -2,9 +2,8 @@
 from stated information, which is what she reads best."""
 from __future__ import annotations
 
-import math
 import random
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from ._table import Illegal
 
@@ -113,12 +112,30 @@ def consider(state: Dict[str, Any], args: List[str]) -> str:
 
 
 def progress(state: Dict[str, Any]) -> float:
-    """How much of the list I have ruled out. 1 when one word is left."""
-    if state["history"] and state["history"][-1]["marks"] == "=====":
-        return 1.0
-    n = len(consistent(state["history"])) or 1
-    total = len(WORDS)
-    return max(0.0, min(1.0, 1.0 - math.log(n) / math.log(total)))
+    """The best I have actually got: letters in the right place, out of five.
+
+    An earlier version read how far the feedback had narrowed the word
+    list, and a player guessing random real words scored 1.000 on it. That
+    measured the game. This measures me.
+    """
+    if not state["history"]:
+        return 0.0
+    return max(h["marks"].count("=") for h in state["history"]) / 5.0
+
+
+def deduction(state: Dict[str, Any]) -> Optional[float]:
+    """Of my guesses, how many still fitted every letter I had been shown.
+
+    Random real words score about 0.18; reading the answers scores 1.00.
+    """
+    hist = state["history"]
+    if not hist:
+        return None
+    used = 0
+    for i, h in enumerate(hist):
+        if h["guess"] in set(consistent(hist[:i])):
+            used += 1
+    return used / float(len(hist))
 
 
 def score(secret: str, guess: str) -> str:

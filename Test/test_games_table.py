@@ -325,3 +325,87 @@ def test_both_tails_tell_her_the_look_is_free():
     assert "costs me no move" in _runner.TAIL_THINK
     assert "costs me no move" in _runner.TAIL
 
+# ------------------------------------------- the numbers the bench trusts
+# The first progress metric read how far the FEEDBACK had narrowed the
+# field. It passed every test written for it, and a player guessing at
+# random scored 1.000 on it, because any ten guesses narrow 1296 codes
+# whether or not the guesser understood a word. The lesson is the test
+# below: a measure of her is worth nothing until something that cannot
+# reason has been made to sit it.
+def _play(mod, seed, n, pick):
+    st = mod.new(seed)
+    for _ in range(n):
+        cands = mod.consistent(st["history"])
+        g = pick(cands, mod)
+        st, _, out = mod.act(st, (["guess"] + g) if mod is mastermind else ["guess", g])
+        if out == "won":
+            break
+    return mod.progress(st), mod.deduction(st)
+
+
+def test_a_random_player_does_not_score_well():
+    import random
+    rng = random.Random(7)
+    for mod, seeds, n in ((mastermind, range(101, 107), 10), (wordle, range(201, 207), 6)):
+        def rand(c, m, _rng=rng):
+            return ([_rng.choice(m.COLOURS) for _ in range(4)] if m is mastermind
+                    else _rng.choice(m.WORDS))
+        got = [_play(mod, s, n, rand) for s in seeds]
+        prog = sum(g[0] for g in got) / len(got)
+        ded = sum(g[1] for g in got) / len(got)
+        assert ded < 0.4, (mod.NAME, "deduction", ded)
+        assert prog < 0.75, (mod.NAME, "progress", prog)
+
+
+def test_a_player_who_reads_the_answers_scores_top_marks():
+    def reader(c, m):
+        return (list(c[0]) if m is mastermind else c[0]) if c else None
+    for mod, seeds, n in ((mastermind, range(101, 107), 10), (wordle, range(201, 207), 6)):
+        got = [_play(mod, s, n, reader) for s in seeds]
+        assert all(g == (1.0, 1.0) for g in got), (mod.NAME, got)
+
+
+def test_progress_is_what_she_actually_got():
+    st = mastermind.new(11)
+    assert mastermind.progress(st) == 0.0
+    st["history"] = [{"guess": ["red"] * 4, "exact": 2, "moved": 0},
+                     {"guess": ["blue"] * 4, "exact": 1, "moved": 0}]
+    assert mastermind.progress(st) == 0.5, "the best I got, not the last"
+    w = wordle.new(11)
+    assert wordle.progress(w) == 0.0
+    w["history"] = [{"guess": "crane", "marks": "==..."},
+                    {"guess": "steal", "marks": "=...."}]
+    assert wordle.progress(w) == 0.4
+
+
+def test_deduction_counts_the_guess_against_what_she_knew_then():
+    """Each guess is judged against what the answers had already ruled out
+    by the time she made it -- not against the finished game."""
+    import itertools
+    st = mastermind.new(11)
+    assert mastermind.deduction(st) is None, "no guesses, nothing to say"
+    first = ["red", "blue", "green", "yellow"]
+    st, _, _ = mastermind.act(st, ["guess"] + first)
+    assert mastermind.deduction(st) == 1.0, "the first guess is always possible"
+
+    still = set(mastermind.consistent(st["history"]))
+    impossible = next(list(c) for c in itertools.product(mastermind.COLOURS, repeat=4)
+                      if c not in still)
+    st, _, _ = mastermind.act(st, ["guess"] + impossible)
+    assert mastermind.deduction(st) == 0.5, "one of two guesses used what I was told"
+
+    good = next(list(c) for c in mastermind.consistent(st["history"][:2]))
+    st, _, _ = mastermind.act(st, ["guess"] + good)
+    assert round(mastermind.deduction(st), 4) == round(2 / 3, 4)
+
+
+def test_sokoban_says_plainly_that_it_cannot_measure_deduction():
+    st = sokoban.new(0)
+    assert sokoban.deduction(st) is None
+    _table.open_game("sokoban", 0, force=True)
+    assert _table.deduction() is None
+    _table.open_game("mastermind", 1, force=True)
+    assert _table.deduction() is None, "no guesses yet"
+    _table.play("guess red blue green yellow")
+    assert _table.deduction() == 1.0
+

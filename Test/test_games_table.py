@@ -123,7 +123,9 @@ def test_the_table_opens_records_refuses_and_finishes():
     assert outcome == "won" and "pushed the box" in text and "GAME OVER: won." in text
     rows = _table.moves()
     assert [r["outcome"] for r in rows] == ["illegal", "ok", "won"]
-    assert rows[1]["action"] == "move right" and rows[1]["n_moves"] == 0
+    # n_moves on a taken move counts that move; on a refused one it does not
+    assert rows[1]["action"] == "move right" and rows[1]["n_moves"] == 1
+    assert rows[0]["n_moves"] == 0
     assert rows[2]["state_after"].count("*") == 1
     for k in ("game", "seed", "state_before", "legal", "ts", "prompt_version"):
         assert k in rows[0]

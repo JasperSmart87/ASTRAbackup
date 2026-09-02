@@ -1465,6 +1465,9 @@ class Brain:
             except Exception as _e:  # noqa: BLE001
                 return "I could not reach my easel ({}: {}).".format(
                     type(_e).__name__, _e)
+            if out.get("already"):
+                return ("I am already painting {!r}. One canvas at a time: I "
+                        "finish it or abandon it first.".format(out.get("subject")))
             if out.get("resumed"):
                 return ("A canvas is already open for {!r} with work on it; I "
                         "am carrying on with that one.".format(out.get("subject")))

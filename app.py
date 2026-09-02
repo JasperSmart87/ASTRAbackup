@@ -3674,6 +3674,43 @@ _STROKE_RE = _re_brush.compile(
     r"[*_`]*\s*EXECUTE_TOOL\s*[*_`]*\s*:\s*[*_`]*\s*"
     r"brush\.py\s*[*_`]*\s*\|\s*stroke\s+(.+)", _re_brush.I)
 
+# Every brush line she writes, not only strokes. The menu under each look
+# offers consider, look, undo and abandon; until 2026-09-02 the loop read
+# strokes and dropped the rest without a word, so none of them could be used.
+_BRUSH_CMD_RE = _re_brush.compile(
+    r"[*_`]*\s*EXECUTE_TOOL\s*[*_`]*\s*:\s*[*_`]*\s*"
+    r"brush\.py\s*[*_`]*\s*\|\s*([a-z_]+)\b[ \t]*(.*)", _re_brush.I)
+
+
+def _commands_in(text):
+    """Every brush command she wrote, in order: [(command, [args...])]."""
+    out = []
+    for line in str(text or "").splitlines():
+        m = _BRUSH_CMD_RE.search(line)
+        if m:
+            arg = m.group(2).strip().strip("`*_").strip()
+            out.append((m.group(1).lower(), arg.split() if arg else []))
+    return out
+
+
+def _menu_cut(text):
+    """A tool's answer without the menu it carries. The look at the top of
+    every round has a fresh one; a second, stale copy is noise."""
+    s = str(text or "")
+    i = s.find("WHAT I CAN DO NEXT:")
+    return (s[:i] if i >= 0 else s).rstrip()
+
+
+# One sitting at a time. On 2026-09-02 08:26 she called paint twice in one
+# reply; each call started its own loop on the same canvas, a third joined
+# when the ask endpoint "resumed", and the brush processes collided
+# (PermissionError, WinError 32). Eighteen strokes were never saved.
+_sitting = threading.Lock()
+
+
+def _sitting_in_progress():
+    return _sitting.locked()
+
 
 def _strokes_in(text):
     """Every stroke command she wrote, in the order she wrote them.
@@ -3712,6 +3749,18 @@ def _says_finished(text):
 
 
 def _paint_until_finished(title, max_rounds=12, max_strokes=60):
+    """One sitting on the canvas, and only one at a time."""
+    if not _sitting.acquire(blocking=False):
+        log.info("[BRUSH] a sitting is already in progress; not starting a "
+                 "second loop on the canvas.")
+        return
+    try:
+        _paint_sitting(title, max_rounds=max_rounds, max_strokes=max_strokes)
+    finally:
+        _sitting.release()
+
+
+def _paint_sitting(title, max_rounds=12, max_strokes=60):
     """Look, stroke, look again -- until she says it is finished.
 
     The same shape as the breath continuation in brain.py: do a piece, show her
@@ -3721,6 +3770,7 @@ def _paint_until_finished(title, max_rounds=12, max_strokes=60):
     import brush_state as _bs
     laid = 0
     refused = []          # what the last round would not take, and why
+    told = []             # what her other commands answered, shown next round
     try:
         for _round in range(1, max_rounds + 1):
             st = _bs.canvas()
@@ -3735,6 +3785,11 @@ def _paint_until_finished(title, max_rounds=12, max_strokes=60):
                 _back = ("\n\nMy last strokes that did NOT go down, and why:\n  "
                          + "\n  ".join(refused[:4])
                          + "\nI use a colour from the list, or a #rrggbb value.\n")
+            if told:
+                # She asked (consider, undo...). This is the answer, in front
+                # of her before she decides anything.
+                _back += ("\n\nWHAT MY LAST COMMANDS ANSWERED:\n"
+                          + "\n\n".join(told[:4]) + "\n")
             ask = (
                 "I am painting: {!r}. This is my canvas as it stands.\n\n{}{}\n\n"
                 "I put down the next strokes now, as EXECUTE_TOOL lines, one per "
@@ -3753,6 +3808,8 @@ def _paint_until_finished(title, max_rounds=12, max_strokes=60):
                 "line, and nothing else -- no explanation, no commentary, no "
                 "markdown. Each line is exactly:\n"
                 "EXECUTE_TOOL: brush.py | stroke <shape> <numbers> <colour>\n"
+                "or any other line from WHAT I CAN DO NEXT, written as it is "
+                "shown there (consider, undo, abandon). "
                 "Numbers are separated by spaces. The colour is one I have been "
                 "given or a #rrggbb value. If the picture is finished I answer "
                 "with the single word FINISHED and nothing else."
@@ -3768,17 +3825,48 @@ def _paint_until_finished(title, max_rounds=12, max_strokes=60):
                             "stroke; leaving the canvas as it is.")
                 return
 
-            cmds = _strokes_in(reply)
+            # save is her finishing word and is handled below as one.
+            cmds = [c for c in _commands_in(reply) if c[0] != "save"]
             if not cmds:
                 if _says_finished(reply):
                     log.info("[BRUSH] she says it is finished after {} stroke(s).".format(laid))
                     break
-                log.info("[BRUSH] round {}: no stroke and no FINISHED; stopping "
+                log.info("[BRUSH] round {}: no brush line and no FINISHED; stopping "
                          "rather than guessing.".format(_round))
                 break
 
-            refused = []
-            for c in cmds:
+            refused, told = [], []
+            _abandoned = False
+            for cmd, c in cmds:
+                if cmd != "stroke":
+                    # consider, undo, abandon, or anything else the menu
+                    # offers: it runs exactly as she wrote it, and what it
+                    # answers is put in front of her next round. Nothing is
+                    # laid on her behalf.
+                    _line = " ".join([cmd] + list(c))
+                    if cmd == "ask":
+                        # The easel asking her to paint, from inside her own
+                        # painting, would start a second loop on this canvas.
+                        told.append("EXECUTE_TOOL: brush.py | ask\n"
+                                    "Not while I am painting.")
+                        continue
+                    if cmd == "look":
+                        # Every round already opens with a fresh look; it is
+                        # the block above this one.
+                        told.append("EXECUTE_TOOL: brush.py | look\n"
+                                    "The canvas as it stands is above.")
+                        continue
+                    res = _menu_cut(_brush(cmd, *c))
+                    told.append("EXECUTE_TOOL: brush.py | {}\n{}".format(
+                        _line, res).rstrip())
+                    log.info("[BRUSH] {} :: {}".format(
+                        _line[:60], (res.splitlines()[0] if res else "")[:100]))
+                    if cmd == "undo" and res.startswith("Took back"):
+                        laid = max(0, laid - 1)
+                    if cmd == "abandon" and "abandoned" in res.lower():
+                        _abandoned = True
+                        break
+                    continue
                 if laid >= max_strokes:
                     log.info("[BRUSH] stroke bound reached ({}).".format(max_strokes))
                     break
@@ -3795,6 +3883,10 @@ def _paint_until_finished(title, max_rounds=12, max_strokes=60):
                     continue
                 laid += 1
                 push_event("brush_stroke", {"n": laid, "cmd": " ".join(c)})
+            if _abandoned:
+                log.info("[BRUSH] she abandoned the canvas after {} stroke(s); "
+                         "nothing saved.".format(laid))
+                return
             if laid >= max_strokes:
                 break
             if _says_finished(reply):
@@ -3864,6 +3956,16 @@ def _open_and_paint(title):
     import brush_state as _bs
     import subprocess as _sp
     title = " ".join(str(title or "").split()) or "untitled"
+    if _sitting_in_progress():
+        # A second open would replace an empty canvas or be declined, and a
+        # second loop would collide with the first.
+        _on = str((_bs.canvas() or {}).get("title") or "")
+        log.info("[BRUSH] she named {!r} while a sitting is in progress on "
+                 "{!r}; one canvas at a time.".format(title, _on))
+        return {"subject": _on, "requested": title, "adopted": False,
+                "open": bool(_on), "painting": True, "already": True,
+                "tool": "I am already painting {!r}. One canvas at a time: "
+                        "I finish it or abandon it first.".format(_on)}
     _bs.offer()
     _tool = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
                           "astra_tools", "brush.py")
@@ -3913,6 +4015,12 @@ def api_brush_paint():
             # Work is on the easel. `open` would decline anyway; carry on with
             # that one rather than caption it with a different subject.
             _t = str(_already.get("title") or "")
+            if _sitting_in_progress():
+                log.info("[BRUSH] paint asked for {!r}; already painting "
+                         "{!r}.".format(subject, _t))
+                return jsonify({"resumed": False, "already": True,
+                                "subject": _t, "requested": subject,
+                                "open": True, "painting": True})
             log.info("[BRUSH] paint asked for {!r}; resuming {!r} which has "
                      "work on it.".format(subject, _t))
             threading.Thread(target=_paint_until_finished, args=(_t,),
@@ -3957,6 +4065,14 @@ def api_brush_ask():
         if _already and _already.get("open"):
             _t = str(_already.get("title") or "")
             _n = len(_already.get("strokes") or [])
+            if _sitting_in_progress():
+                log.info("[BRUSH] canvas already open ({!r}, {} stroke(s)) "
+                         "and a sitting is in progress; nothing to "
+                         "start.".format(_t, _n))
+                return jsonify({"asked": False, "resumed": False,
+                                "already": True, "wants": True,
+                                "subject": _t, "strokes": _n, "open": True,
+                                "painting": True})
             log.info("[BRUSH] canvas already open ({!r}, {} stroke(s)) - "
                      "resuming rather than re-asking.".format(_t, _n))
             threading.Thread(target=_paint_until_finished, args=(_t,),

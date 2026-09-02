@@ -72,7 +72,11 @@ def _load():
 
 def _save_state(st):
     os.makedirs(_DIR, exist_ok=True)
-    tmp = _STATE + ".tmp"
+    # A temp name of my own. On 2026-09-02 three brush processes wrote the
+    # same canvas.json.tmp at once; the interleaved bytes were moved over
+    # the canvas ("Extra data" at char 3140) and eighteen strokes went
+    # unread. With the pid in the name, what is moved into place is whole.
+    tmp = _STATE + ".{}.tmp".format(os.getpid())
     with io.open(tmp, "w", encoding="utf-8") as fh:
         json.dump(st, fh, indent=1)
     os.replace(tmp, _STATE)

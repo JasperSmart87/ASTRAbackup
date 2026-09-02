@@ -219,3 +219,37 @@ def test_her_calls_exist_only_with_the_flag():
     from config import CONFIG
     assert "my Discord" in [n for n, _ in CONFIG.web.system_askers]
     assert CONFIG.discord.max_posts_per_hour == 20
+
+# ------------------------------------------------------------ the panel
+def test_the_state_endpoint_answers(client, monkeypatch):
+    _msg(1)
+    r = client.get("/api/discord/state")
+    s = r.get_json()
+    assert s["on"] is True and s["new"] == 1 and s["seen_total"] == 1
+    assert "last_visit" in s and "Liam: hello 1" in s["recent"][0]
+
+
+def test_the_ask_button_asks_now_and_reports_what_happened(client, monkeypatch):
+    _msg(1, mentions_me=False)
+    asked = []
+    monkeypatch.setattr(app, "_ask_her", lambda q, speaker="": (asked.append(q) or ("no", False)))
+    monkeypatch.setattr(app, "push_event", lambda k, d: None)
+    monkeypatch.setattr(app, "watch_status", lambda: {"on": False})
+    app._discord_last_ask_ts[0] = 1e12  # "asked recently", set aside by the press
+    r = client.post("/api/discord/ask", json={})
+    assert r.status_code == 200 and r.get_json()["what"] == "no"
+    assert len(asked) == 1
+    monkeypatch.setenv("ASTRA_DISCORD", "0")
+    assert client.post("/api/discord/ask", json={}).status_code == 403
+
+
+def test_the_panel_is_on_the_dashboard():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "templates", "index.html"), encoding="utf-8") as fh:
+        html = fh.read()
+    for needle in ('id="discord-overlay"', 'id="discord-btn"', "/api/discord/state",
+                   "/api/discord/ask", 'id="discord-recent"', 'id="discord-did"',
+                   "She reads and answers what she decides"):
+        assert needle in html, needle
+    assert "function openDiscordPanel" in html and "function closeDiscordPanel" in html
+

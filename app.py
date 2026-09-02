@@ -3810,6 +3810,24 @@ def api_discord_inbound():
         return jsonify({"error": str(_ie)}), 500
 
 
+@app.route("/api/discord/ask", methods=["POST"])
+def api_discord_ask():
+    """The dashboard button: ask her now whether she wants to look. The
+    free-time interval is set aside because a person pressed it; whether
+    she looks, and what she does there, is still hers."""
+    if not _discord_on():
+        return jsonify({"error": "ASTRA_DISCORD is off"}), 403
+    _ensure_astra()
+    try:
+        _discord_last_ask_ts[0] = 0.0
+        what = _discord_free_time_step()
+        log.info(f"[DISCORD] asked from the dashboard: {what}")
+        return jsonify({"what": what})
+    except Exception as _ae:  # noqa: BLE001
+        log.warning(f"[DISCORD] ask failed: {type(_ae).__name__}: {_ae}")
+        return jsonify({"error": str(_ae)}), 500
+
+
 def _discord_visit(new_text: str) -> dict:
     """One visit: her identity, her calls, what is new, and her choice.
 

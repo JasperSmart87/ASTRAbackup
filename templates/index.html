@@ -303,8 +303,15 @@
         .dbg-cfg-val{color:var(--accent);font-family:var(--font-mono);font-size:10.5px;max-width:160px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
         .dbg-astra-surface{min-height:80px;background:var(--bg-input);border:1px dashed var(--border);border-radius:4px;padding:10px;font-size:11px;color:var(--text-dim);font-style:italic;line-height:1.6;}
         /* Trust admin panel */
-        #trust-overlay,#paint-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);align-items:center;justify-content:center;}
-        #trust-overlay.open,#paint-overlay.open{display:flex;}
+        #trust-overlay,#paint-overlay,#discord-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);align-items:center;justify-content:center;}
+        #trust-overlay.open,#paint-overlay.open,#discord-overlay.open{display:flex;}
+        #discord-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(640px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
+        #discord-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
+        #discord-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
+        #discord-panel-close{cursor:pointer;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;border:1px solid transparent;}
+        #discord-panel-close:hover{border-color:var(--border);color:var(--text-primary);}
+        #discord-panel-body{flex:1;overflow-y:auto;padding:14px 18px;font-size:12px;}
+        .discord-list{background:var(--bg-card,#111);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:6px 0 12px;font-family:var(--font-mono);font-size:11px;line-height:1.5;white-space:pre-wrap;word-break:break-word;}
         #trust-panel,#paint-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(560px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
         #trust-panel-header,#paint-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
         #trust-panel-title,#paint-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
@@ -394,6 +401,8 @@
         <span style="flex:1"></span>
         <button class="nav-ctrl-btn" id="paint-btn" onclick="openPaintPanel()"
                 title="Pull up paint and ask her if she wants to paint. She decides, and she decides what.">&#x1F58C; Paint</button>
+        <button class="nav-ctrl-btn" id="discord-btn" onclick="openDiscordPanel()"
+                title="Her own Discord: what is there, and what she did. She reads and answers what she decides.">&#x1F4AC; Discord</button>
         <button class="nav-ctrl-btn" id="pause-btn" onclick="togglePause()" title="Pause / resume dream cycle">⏸ Pause</button>
         <button class="nav-ctrl-btn" id="restart-btn" onclick="restartAstra()" title="Restart ASTRA process">↺ Restart</button>
         <button class="nav-ctrl-btn" id="ask-stop-btn" onclick="askAstraToStop()" title="Ask her to shut down. She may use the word, or decline.">◐ Ask to stop</button>
@@ -1540,6 +1549,56 @@
             document.getElementById('paint-overlay').classList.remove('open');
             if(_paintTimer){ clearInterval(_paintTimer); _paintTimer = null; }
         }
+        // ---- Discord ------------------------------------------------------
+        // Her own place. The panel shows her inbox, what she did, and when
+        // she last visited. Polls only while open. The one button asks her
+        // whether she wants to look now; she decides, and she decides what.
+        let _discordTimer = null;
+        async function refreshDiscord(){
+            try{
+                const r = await fetch('/api/discord/state');
+                const s = await r.json();
+                const st = document.getElementById('discord-status');
+                if(!s.on){
+                    st.textContent = 'her Discord is off (ASTRA_DISCORD=0)' + (s.error ? ' \u2014 ' + s.error : '');
+                }else{
+                    const ch = (s.channels||[]).length ? (s.channels||[]).map(c=>'#'+c).join(', ') : 'no channels yet (is the bridge running?)';
+                    st.textContent = ch + ' \u2014 ' + (s.seen_total||0) + ' seen, ' + (s.new||0) + ' new since she last looked, ' + (s.queued||0) + ' waiting to send';
+                }
+                document.getElementById('discord-recent').textContent =
+                    (s.recent||[]).length ? (s.recent||[]).join('\n') : 'nothing seen yet';
+                const did = (s.did||[]).map(d => (d.kind||'?') + ' in #' + (d.channel||'?') + ' [' + (d.status||'?') + ']: ' + (d.text||''));
+                document.getElementById('discord-did').textContent = did.length ? did.join('\n') : 'nothing yet';
+                const lv = s.last_visit || {};
+                document.getElementById('discord-visit').textContent = lv.at
+                    ? ('last visit ' + new Date(lv.at*1000).toLocaleTimeString() + ': ' + (lv.replies||0) + ' act(s); she said: ' + (lv.words||''))
+                    : 'she has not visited this session';
+            }catch(e){ /* the dashboard must not break while the mirror is mid-write */ }
+        }
+        async function askToLookAtDiscord(){
+            const btn = document.getElementById('discord-ask');
+            const ans = document.getElementById('discord-answer');
+            btn.disabled = true; const was = btn.textContent;
+            btn.textContent = 'asking\u2026'; ans.textContent = 'asking her\u2026';
+            try{
+                const r = await fetch('/api/discord/ask',{method:'POST',
+                    headers:{'Content-Type':'application/json'}, body:'{}'});
+                const s = await r.json();
+                ans.textContent = s.error ? ('not asked: ' + s.error) : ('asked; what happened: ' + (s.what||'?'));
+            }catch(e){ ans.textContent = 'the ask did not reach her'; }
+            btn.disabled = false; btn.textContent = was;
+            refreshDiscord();
+        }
+        function openDiscordPanel(){
+            document.getElementById('discord-overlay').classList.add('open');
+            refreshDiscord();
+            if(_discordTimer) clearInterval(_discordTimer);
+            _discordTimer = setInterval(refreshDiscord, 5000);
+        }
+        function closeDiscordPanel(){
+            document.getElementById('discord-overlay').classList.remove('open');
+            if(_discordTimer){ clearInterval(_discordTimer); _discordTimer = null; }
+        }
         function openTrustPanel(){
             document.getElementById('trust-overlay').classList.add('open');
             loadTrust();
@@ -1932,6 +1991,28 @@
                 <span>She paints what she decides. Saved work lands in astra_workspace/brush/paintings/.</span>
                 <button class="nav-ctrl-btn" id="paint-ask-again"
                         onclick="askToPaint()">Ask her again</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="discord-overlay" onclick="if(event.target===this)closeDiscordPanel()">
+        <div id="discord-panel">
+            <div id="discord-panel-header">
+                <span id="discord-panel-title">&#x1F4AC; Her Discord</span>
+                <span id="discord-panel-close" onclick="closeDiscordPanel()">&#x2715;</span>
+            </div>
+            <div id="discord-panel-body">
+                <div id="discord-answer" style="min-height:1.3em;font-style:italic;opacity:.9;margin-bottom:6px;"></div>
+                <div id="discord-status" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
+                <div id="discord-visit" style="font-size:11px;opacity:.65;margin-bottom:10px;">&mdash;</div>
+                <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What is there</div>
+                <div class="discord-list" id="discord-recent">&mdash;</div>
+                <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What she did</div>
+                <div class="discord-list" id="discord-did">&mdash;</div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;border-top:1px solid var(--border);font-size:11px;opacity:.8;">
+                <span>She reads and answers what she decides. The bridge is astra_discord.py; the mirror is astra_workspace/discord/.</span>
+                <button class="nav-ctrl-btn" id="discord-ask" onclick="askToLookAtDiscord()">Ask her to look</button>
             </div>
         </div>
     </div>

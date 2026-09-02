@@ -151,13 +151,36 @@ def trend(last: int = 2) -> str:
     return "\n".join(lines)
 
 
-def lessons(limit: int = 3) -> List[Dict[str, Any]]:
-    """What I chose to keep about a game, in my own words."""
+def lessons(limit: int = 3, game: str = "") -> List[Dict[str, Any]]:
+    """What I chose to keep about a game, in my own words.
+
+    `game` narrows to one table: what I learned about Wordle is not
+    context for a hand of Mastermind.
+    """
     try:
         import noted as _nt  # noqa: PLC0415
     except Exception:  # noqa: BLE001
         return []
-    return [r for r in _nt.rows() if str(r.get("about", "")).startswith("game:")][-int(limit):]
+    want = ("game:" + game.strip().lower()) if game else "game:"
+    rows = [r for r in _nt.rows()
+            if str(r.get("about", "")).lower().startswith(want)]
+    return rows[-int(limit):]
+
+
+def lessons_for(game: str, limit: int = 2, chars: int = 90) -> str:
+    """What I kept about this game, for the table to show me while I play.
+
+    Capped hard and deliberately: it rides in every round's prompt, and a
+    lesson long enough to crowd out the board is a lesson that costs me the
+    game it was meant to win.
+    """
+    rows = lessons(limit=limit, game=game)
+    if not rows:
+        return ""
+    lines = ["What I kept about " + str(game) + ":"]
+    for r in rows:
+        lines.append("  " + " ".join(str(r.get("fact") or "").split())[:int(chars)])
+    return "\n".join(lines)
 
 
 def digest(about: str = "", limit: int = 3) -> str:

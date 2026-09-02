@@ -278,6 +278,14 @@ def take_free_breath() -> bool:
     return False
 
 
+# When she last read her own record at the table. A module constant so a
+# test can point it somewhere else -- one built inline from __file__ could
+# only be moved by patching os.path.dirname, and mine wrote into her live
+# workspace before I noticed.
+PLAYING_MARK = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "astra_workspace", "games", "reflected.json")
+
+
 class Subconscious(ChainExecutorMixin, RoadmapMixin):
 
     @staticmethod
@@ -5679,6 +5687,106 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     log.info("[HUMOUR] my taste, my words: " + t[:120])
                 return
 
+    def _playing_reflection(self) -> None:
+        """Read my own record at the table, and say what I make of it.
+
+        7226 moves were on disk before anything read one back to me. This
+        is the reading, in my free time, and what I take from it is mine:
+        one line I keep, which the table then shows me while I play.
+
+        The reading carries its own error bars -- how much each number
+        moves when NOTHING has changed -- because a signal without them
+        teaches me to chase weather and call it getting better.
+
+        NOTHING is an answer and the usual one. Nothing here is applied on
+        my behalf and no code is changed: what I alter is what I tell
+        myself, which is the only thing I can alter that something else
+        cannot check first.
+        """
+        import io as _io  # noqa: PLC0415
+        import os as _os  # noqa: PLC0415
+        import time as _t  # noqa: PLC0415
+
+        if _os.environ.get("ASTRA_PLAYING_REFLECTION", "0") != "1":
+            return
+        import game_record as _gr  # noqa: PLC0415
+        import noted as _nt  # noqa: PLC0415
+
+        def _cfg(key, default):
+            try:
+                return type(default)(getattr(getattr(CONFIG, "games", None), key, default))
+            except Exception:  # noqa: BLE001
+                return default
+
+        rows = _gr.moves()
+        if len(rows) < _cfg("reflect_min_moves", 40):
+            # A diagnosis drawn from a handful of moves is a superstition,
+            # and a loop that manufactures superstitions is worse than none.
+            return
+        _mark = PLAYING_MARK
+        try:
+            import json as _j  # noqa: PLC0415
+            with _io.open(_mark, encoding="utf-8") as fh:
+                _last = float(_j.load(fh).get("at") or 0.0)
+        except Exception:  # noqa: BLE001
+            _last = 0.0
+        if _t.time() - _last < _cfg("reflect_min_hours", 6.0) * 3600.0:
+            return
+
+        nl = chr(10)
+        prompt = (
+            "My own record at the table, counted off my files:" + nl
+            + _gr.digest() + nl + nl
+            + "What I have kept before: "
+            + (_gr.lessons_for("", limit=3) or "(nothing yet)") + nl + nl
+            + "Is there ONE thing here worth telling myself before I play "
+            "again? Judge only from the numbers above, and remember that a "
+            "change smaller than the noise is not a change." + nl
+            + "Answer NOTHING, or exactly one line:" + nl
+            + "    KEEP: <game> | <the one thing, in a sentence>")
+        out = str(self.brain.llm.query(
+            prompt=prompt,
+            system="I am Astra, privately reading my own record of playing. "
+                   "Plain words, first person. NOTHING is a real answer.",
+            max_tokens=140, allow_type_fallback=False) or "")
+        try:
+            import json as _j2  # noqa: PLC0415
+            _os.makedirs(_os.path.dirname(_mark), exist_ok=True)
+            with _io.open(_mark, "w", encoding="utf-8") as fh:
+                _j2.dump({"at": _t.time(), "moves": len(rows)}, fh)
+        except OSError as _me:
+            log.warning(f"[PLAYING] reflection mark not written: {_me}")
+
+        try:
+            import llm as _llm_p  # noqa: PLC0415
+            if _llm_p.is_stand_in(out):
+                return
+        except Exception as _se:  # noqa: BLE001
+            log.debug(f"[PLAYING] stand-in check skipped: {_se}")
+
+        for ln in out.splitlines():
+            s = ln.strip().strip("`*_")
+            if not s.upper().startswith("KEEP:"):
+                continue
+            body = s[5:].strip()
+            game, sep, fact = body.partition("|")
+            game = " ".join(game.split()).lower().strip(".:,")
+            fact = " ".join(fact.split())
+            if not sep or not fact:
+                log.info(f"[PLAYING] not a keeping: {s[:80]!r}")
+                return
+            try:
+                _games = tuple(getattr(CONFIG.games, "enabled", ()) or ())
+            except Exception:  # noqa: BLE001
+                _games = ("mastermind", "sokoban", "wordle")
+            if game not in _games:
+                log.info(f"[PLAYING] {game!r} is not one of my games; not kept.")
+                return
+            said = _nt.keep("game:" + game, fact, source="reflection")
+            log.info(f"[PLAYING] my own record, my own words: {said[:140]}")
+            return
+        log.info("[PLAYING] I read my record and had nothing to add.")
+
     def _person_reflection(self) -> None:
         """Free-time act: think about someone I spoke with today.
 
@@ -6169,6 +6277,10 @@ I do not perform for an audience. There is none. I answer for myself."""
             self._humour_reflection()
         except Exception as _hre:  # noqa: BLE001
             log.debug(f"[HUMOUR] reflection skipped: {_hre}")
+        try:
+            self._playing_reflection()
+        except Exception as _pge:  # noqa: BLE001
+            log.debug(f"[PLAYING] reflection skipped: {_pge}")
         try:
             self._reflex_revision()
         except Exception as _rre:  # noqa: BLE001

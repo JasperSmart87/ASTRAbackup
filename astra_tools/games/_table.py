@@ -155,6 +155,16 @@ def status_text(st: Optional[Dict[str, Any]] = None) -> str:
     lines = [mod.RULES.strip(),
              mod.render(st["state"]).rstrip(),
              f"{len(st.get('moves') or [])} move(s) so far; up to {mod.MAX_MOVES}."]
+    # What I kept the last time I played this. The write path has existed
+    # since this morning and nothing read one back, which makes a lesson a
+    # diary rather than learning.
+    try:
+        import game_record as _gr_les  # noqa: PLC0415
+        _kept = _gr_les.lessons_for(str(st["game"]))
+        if _kept:
+            lines.append(_kept)
+    except Exception:  # noqa: BLE001
+        pass
     if st.get("outcome"):
         lines.append(f"GAME OVER: {st['outcome']}.")
     else:

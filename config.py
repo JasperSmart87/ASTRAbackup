@@ -828,6 +828,7 @@ class FlagsConfig:
         ("ASTRA_TURN_REFLECTION", "0"),  # B2: every reflect_every_turns turns, one small completion asks what is worth keeping; NONE keeps nothing
         ("ASTRA_DISCORD", "0"),  # F: her own Discord: the tools, the inbound turns, the free-time visits, and the bridge itself
         ("ASTRA_GAMES", "0"),  # C2: the game table: the play call, the button, the free-time offer
+        ("ASTRA_PLAYING_REFLECTION", "0"),  # she reads her own record at the table in free time and keeps one line from it; the table shows it back while she plays
         ("ASTRA_PERSONA_GGUF", "0"),  # D: tools/adapter_merge_gguf.py may merge a signed-off identity adapter and export a GGUF; nothing loads by itself
         ("ASTRA_BARGE_IN", "0"),  # E: her ears stay open while she speaks; someone speaking over her stops her mouth, and she is told she was cut off
         ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
@@ -931,6 +932,8 @@ class GamesConfig:
     max_rounds: int = 40                 # asks per sitting
     offer_min_interval_h: float = 6.0    # how often, at most, she is asked whether she wants to play
     ask_timeout_s: float = 180.0         # one model reply, per move
+    reflect_min_moves: int = 40          # a diagnosis from fewer moves than this is a superstition
+    reflect_min_hours: float = 6.0       # how often, at most, she reads her own record at the table
 
 
 @dataclass(frozen=True)

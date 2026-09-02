@@ -118,7 +118,9 @@ def _isolate_her_state(tmp_path_factory):
             ("discord_state", "DIR", "discord"),
             # the game table (C2, 2026-09-02): a directory, created on write
             ("astra_tools.games._table", "DIR", "games"),
-            ("game_state", "_OFFER", "table_offered.json")):
+            ("game_state", "_OFFER", "table_offered.json"),
+            # when she last read her own record at the table (2026-09-02)
+            ("dream", "PLAYING_MARK", "reflected.json")):
         try:
             mod = importlib.import_module(mod_name)
         except Exception:  # noqa: BLE001

@@ -39,9 +39,11 @@ SYSTEM_THINK = (
     "PLAY: resign.")
 
 # What the prompt asks for at the end of each round, per system line.
-TAIL = "\n\nI play now, as PLAY lines. If I want to stop, PLAY: resign."
+TAIL = ("\n\nI play now, as PLAY lines. Looking with PLAY: consider costs me "
+        "no move. If I want to stop, PLAY: resign.")
 TAIL_THINK = ("\n\nTwo short sentences at most, then my move alone on the "
-              "last line, as PLAY: <move>.")
+              "last line, as PLAY: <move>. Looking with PLAY: consider costs "
+              "me no move.")
 
 
 def actions_in(text: str) -> List[str]:
@@ -71,6 +73,7 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
     st = _table.load() or {}
     transcript: List[Dict[str, Any]] = []
     illegal = 0
+    considered = 0
     outcome: Optional[str] = None
     rounds = 0
     back = ""
@@ -88,6 +91,8 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
             continue
         back = ""
         for a in acts:
+            if a.split()[0].lower() in ("consider", "think", "help"):
+                considered += 1
             text, outcome = _table.play(a)
             transcript[-1].setdefault("results", []).append(text[:300])
             if text.startswith(("That was not a move", "Legal:")) or "Legal:" in text and outcome is None \
@@ -105,7 +110,7 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
             break
     st = _table.load() or st
     return {"game": st.get("game", game), "seed": st.get("seed", seed),
-            "think": bool(think),
+            "think": bool(think), "considered": considered,
             "outcome": outcome or st.get("outcome") or "unfinished",
             "moves": len(st.get("moves") or []), "illegal": illegal, "rounds": rounds,
             "seconds": round(time.time() - t0, 2), "transcript": transcript,

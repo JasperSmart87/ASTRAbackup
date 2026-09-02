@@ -203,3 +203,125 @@ def test_the_block_offers_without_choosing(monkeypatch):
     game_state.withdraw()
     _table.play("resign")
     assert game_state.block() == ""
+
+# ------------------------------------------------------- consider (C2b)
+# She can state the rules and cannot hold 1296 codes in her head to filter
+# them. That is enumeration, not reasoning, and enumeration is what a
+# machine is for. Same law as the brush's consider: it works out the field
+# and hands her the command; it does not play for her.
+def test_consider_never_says_the_secret():
+    """It filters using only the feedback she has already been given."""
+    for game, seed in (("mastermind", 77), ("mastermind", 3), ("wordle", 55), ("wordle", 9)):
+        _table.open_game(game, seed, force=True)
+        st = _table.load()["state"]
+        secret = " ".join(st["secret"]) if isinstance(st["secret"], list) else st["secret"]
+        said, outcome = _table.play("consider")
+        assert outcome is None
+        assert secret.lower() not in said.lower(), (game, seed, secret)
+
+
+def test_consider_costs_no_move_and_changes_nothing():
+    _table.open_game("mastermind", 101)
+    before = _table.load()["state"]
+    for _ in range(3):
+        _table.play("consider")
+    st = _table.load()
+    assert st["moves"] == [] and st["state"] == before
+    assert st["outcome"] is None
+    rows = [r for r in _table.moves() if r["outcome"] == "considered"]
+    assert len(rows) == 3, "a look is still recorded"
+    assert rows[0]["state_before"] == rows[0]["state_after"]
+
+
+def test_consider_is_offered_in_the_menu_of_every_game():
+    for game in _table.GAMES:
+        _table.open_game(game, 1, force=True)
+        assert any(a.startswith("consider") for a in _table.legal(_table.load())), game
+        assert "PLAY: consider" in _table.status_text(), game
+
+
+def test_mastermind_consider_narrows_the_field_as_she_learns():
+    _table.open_game("mastermind", 101)
+    assert "1296 code(s) still fit" in _table.play("consider")[0]
+    assert _table.progress() == 0.0
+    _table.play("guess red blue green yellow")
+    said = _table.play("consider")[0]
+    n = int(said.split()[0])
+    assert 1 <= n < 1296, said
+    assert 0.0 < _table.progress() < 1.0
+    assert "PLAY: guess " in said and "I choose." in said
+
+
+def test_mastermind_consider_names_the_one_code_when_one_is_left():
+    st = mastermind.new(5)
+    secret = st["secret"]
+    # every code but the secret ruled out: score the secret against itself
+    st["history"] = [{"guess": list(secret), "exact": 4, "moved": 0}]
+    assert mastermind.consistent(st["history"]) == [tuple(secret)]
+    said = mastermind.consider(st, [])
+    assert said.startswith("Exactly one code fits")
+    assert "PLAY: guess " + " ".join(secret) in said
+    assert mastermind.progress(st) == 1.0
+
+
+def test_wordle_consider_filters_the_word_list():
+    _table.open_game("wordle", 201, force=True)
+    _table.play("guess crane")
+    said = _table.play("consider")[0]
+    n = int(said.split()[0])
+    assert 1 <= n < len(wordle.WORDS), said
+    for w in wordle.consistent(_table.load()["state"]["history"]):
+        assert len(w) == 5 and w in wordle.WORDS
+
+
+def test_sokoban_consider_says_which_moves_the_board_takes():
+    _table.open_game("sokoban", 0, force=True)
+    said = _table.play("consider")[0]
+    assert "0 box(es) home, 1 still to place." in said
+    assert "up    refused: a wall" in said and "right a step" in said
+    assert "PLAY: move right" in said and "I choose." in said
+
+
+def test_sokoban_consider_warns_before_a_push_that_kills_the_level():
+    """A box in a corner off a goal can never move again, and nothing on
+    the board says so until much later."""
+    st = {"level": 9, "history": [],
+          "grid": ["#####",
+                   "#@$ #",
+                   "#  .#",
+                   "#####"],
+          "start": []}
+    said = sokoban.consider(st, [])
+    assert "corner it can never leave" in said and "this loses the level" in said
+    assert "right would end the level without ending the game." in said
+    assert sokoban.progress(st) == 0.0
+
+
+def test_progress_reads_boxes_home_in_sokoban():
+    _table.open_game("sokoban", 0, force=True)
+    assert _table.progress() == 0.0
+    _table.play("move right")
+    assert _table.progress() == 0.0
+    _table.play("move right")
+    assert _table.progress() == 1.0 and _table.load()["outcome"] == "won"
+
+
+def test_a_game_that_is_won_is_all_the_way_through():
+    _table.open_game("wordle", 3, force=True)
+    _table.play("guess " + _table.load()["state"]["secret"])
+    assert _table.load()["outcome"] == "won"
+    assert _table.progress() == 1.0
+    assert _table.summary()["progress"] == 1.0
+
+
+def test_the_runner_counts_what_she_looked_at():
+    replies = iter(["PLAY: consider", "PLAY: move right", "PLAY: move right"])
+    r = _runner.run_puzzle("sokoban", 0, lambda p: next(replies), max_rounds=6)
+    assert r["outcome"] == "won" and r["considered"] == 1
+    assert r["moves"] == 2, "the look did not cost her a move"
+
+
+def test_both_tails_tell_her_the_look_is_free():
+    assert "costs me no move" in _runner.TAIL_THINK
+    assert "costs me no move" in _runner.TAIL
+

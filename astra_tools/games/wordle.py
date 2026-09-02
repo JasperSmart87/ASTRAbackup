@@ -2,6 +2,7 @@
 from stated information, which is what she reads best."""
 from __future__ import annotations
 
+import math
 import random
 from typing import Any, Dict, List
 
@@ -62,7 +63,62 @@ def new(seed: int) -> Dict[str, Any]:
 
 
 def legal(state: Dict[str, Any]) -> List[str]:
-    return ["guess <a five-letter word>"]
+    return ["guess <a five-letter word>",
+            "consider   (which words still fit every letter I have been shown)"]
+
+
+# ---------------------------------------------------- what still fits
+def consistent(history: List[Dict[str, Any]]) -> List[str]:
+    """Every word in my list that would have produced the marks so far.
+
+    The secret is never read here: a word stays in only if scoring it
+    against each past guess gives back that guess's own marks.
+    """
+    return [w for w in WORDS
+            if all(score(w, h["guess"]) == h["marks"] for h in history)]
+
+
+def _letter_spread(word: str, cands: List[str]) -> int:
+    """How many of the remaining words this one would tell me apart."""
+    return len({score(c, word) for c in cands})
+
+
+def consider(state: Dict[str, Any], args: List[str]) -> str:
+    """The words that still fit, and the one that tells them apart best.
+
+    I am told, I am not guessed for.
+    """
+    cands = consistent(state["history"])
+    n = len(cands)
+    if not n:
+        return ("No word in my list fits every letter I have been shown, so I "
+                "have misread one of the answers, or the word is not one I know.")
+    if n == 1:
+        return ("Exactly one word fits: {}\n"
+                "    PLAY: guess {}".format(cands[0].upper(), cands[0]))
+    head = "{} word(s) still fit every letter I have been shown.".format(n)
+    if n <= 8:
+        lines = [head, "  They are: " + ", ".join(w.upper() for w in cands),
+                 "    PLAY: guess " + cands[0]]
+        return "\n".join(lines)
+    probe = cands[:120]
+    best = max(probe, key=lambda w: _letter_spread(w, cands))
+    lines = [head,
+             "  Some of them: " + ", ".join(w.upper() for w in cands[:6]),
+             "  The one that tells them apart best: {} ({} different answers it "
+             "could come back with).".format(best.upper(), _letter_spread(best, cands)),
+             "    PLAY: guess " + best,
+             "  This is the field, not my move. I choose."]
+    return "\n".join(lines)
+
+
+def progress(state: Dict[str, Any]) -> float:
+    """How much of the list I have ruled out. 1 when one word is left."""
+    if state["history"] and state["history"][-1]["marks"] == "=====":
+        return 1.0
+    n = len(consistent(state["history"])) or 1
+    total = len(WORDS)
+    return max(0.0, min(1.0, 1.0 - math.log(n) / math.log(total)))
 
 
 def score(secret: str, guess: str) -> str:

@@ -3,6 +3,8 @@ with how many pegs are the right colour in the right place, and how many
 are the right colour in the wrong place. Inference from explicit feedback."""
 from __future__ import annotations
 
+import itertools
+import math
 import random
 from typing import Any, Dict, List, Tuple
 
@@ -29,7 +31,82 @@ def feedback(secret: List[str], guess: List[str]) -> Tuple[int, int]:
 
 
 def legal(state: Dict[str, Any]) -> List[str]:
-    return ["guess <colour> <colour> <colour> <colour>   (colours: " + ", ".join(COLOURS) + ")"]
+    return ["guess <colour> <colour> <colour> <colour>   (colours: " + ", ".join(COLOURS) + ")",
+            "consider   (which codes still fit everything I have been told)"]
+
+
+# ---------------------------------------------------- what still fits
+def consistent(history: List[Dict[str, Any]]) -> List[Tuple[str, ...]]:
+    """Every code that would have produced exactly the feedback so far.
+
+    The secret is never read here: a code stays in only if scoring it
+    against each past guess reproduces that guess's exact and moved
+    numbers. This is the filtering she cannot hold in her head.
+    """
+    out = []
+    for code in itertools.product(COLOURS, repeat=4):
+        keep = True
+        for h in history:
+            if feedback(list(code), list(h["guess"])) != (int(h["exact"]), int(h["moved"])):
+                keep = False
+                break
+        if keep:
+            out.append(code)
+    return out
+
+
+def _splits(candidates: List[Tuple[str, ...]], guess: List[str]) -> int:
+    """How many distinct answers this guess could come back with. More
+    answers means it cuts the field into finer pieces."""
+    return len({feedback(list(c), guess) for c in candidates})
+
+
+def consider(state: Dict[str, Any], args: List[str]) -> str:
+    """The field as it stands, and the guess that cuts it up best.
+
+    I am told, I am not guessed for: the command is handed over and the
+    choice of whether to use it stays mine.
+    """
+    cands = consistent(state["history"])
+    n = len(cands)
+    if not n:
+        return ("Nothing fits everything I have been told, which means I have "
+                "misread one of the answers. I start again from what I am sure of.")
+    if n == 1:
+        only = " ".join(cands[0])
+        return ("Exactly one code fits everything I have been told: {}\n"
+                "    PLAY: guess {}".format(only, only))
+    head = "{} code(s) still fit everything I have been told.".format(n)
+    if n <= 6:
+        lines = [head, "  They are:"]
+        lines += ["    " + " ".join(c) for c in cands]
+        lines.append("  Any of them could be it.")
+        lines.append("    PLAY: guess " + " ".join(cands[0]))
+        return "\n".join(lines)
+    # Which of the survivors would tell me most. Capped: 1296 x 1296 is not
+    # a thing to do on her time, and 60 is plenty to find a good cut.
+    probe = cands[:60]
+    best = max(probe, key=lambda g: _splits(cands, list(g)))
+    lines = [head,
+             "  Three of them: " + "; ".join(" ".join(c) for c in cands[:3]),
+             "  The one that cuts the field up most: {} ({} different answers "
+             "it could come back with).".format(" ".join(best), _splits(cands, list(best))),
+             "    PLAY: guess " + " ".join(best),
+             "  This is the field, not my move. I choose."]
+    return "\n".join(lines)
+
+
+def progress(state: Dict[str, Any]) -> float:
+    """How much of the field I have ruled out, 0 at the start, 1 at one code.
+
+    Log scale, because halving 1296 to 648 is the same amount of learning
+    as halving 4 to 2 and the bench should score it the same.
+    """
+    if state["history"] and state["history"][-1]["exact"] == 4:
+        return 1.0
+    n = len(consistent(state["history"])) or 1
+    total = len(COLOURS) ** 4
+    return max(0.0, min(1.0, 1.0 - math.log(n) / math.log(total)))
 
 
 def _colour(tok: str) -> str:

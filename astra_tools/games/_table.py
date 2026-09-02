@@ -113,6 +113,24 @@ def legal(st: Dict[str, Any]) -> List[str]:
     return list(mod.legal(st["state"])) + ["resign"]
 
 
+def progress(st: Optional[Dict[str, Any]] = None) -> float:
+    """How far through this game I am, 0 to 1. 1 when it is won.
+
+    A game that does not offer a reading returns 0 while it is going and 1
+    when it is won, which is the old all-or-nothing and still honest.
+    """
+    st = st or load()
+    if not st:
+        return 0.0
+    if st.get("outcome") == "won":
+        return 1.0
+    try:
+        fn = getattr(_module(st["game"]), "progress", None)
+        return max(0.0, min(1.0, float(fn(st["state"])))) if fn else 0.0
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
 def status_text(st: Optional[Dict[str, Any]] = None) -> str:
     st = st or load()
     if not st:
@@ -150,6 +168,22 @@ def play(action: str) -> Tuple[str, Optional[str]]:
             row.update(outcome="illegal", state_after=before)
             record(row)
             return "That was not a move. " + _legal_line(st), None
+        if tokens[0].lower() in ("consider", "think", "help"):
+            # A look, not a move. It costs nothing from my budget and
+            # changes nothing on the board, but it is recorded: what I
+            # reached for is part of the record even when it moved nothing.
+            fn = getattr(mod, "consider", None)
+            if fn is None:
+                text = "There is nothing to consider in {}.".format(st["game"])
+            else:
+                try:
+                    text = str(fn(st["state"], tokens[1:]))
+                except Exception as e:  # noqa: BLE001
+                    text = "I could not work it out ({}: {}).".format(
+                        type(e).__name__, str(e)[:80])
+            row.update(outcome="considered", state_after=before)
+            record(row)
+            return text, None
         if tokens[0].lower() == "resign":
             st["outcome"] = "resigned"
             save(st)
@@ -187,8 +221,9 @@ def summary() -> Dict[str, Any]:
     return {"open": bool(st and st.get("outcome") is None),
             "game": (st or {}).get("game", ""), "seed": (st or {}).get("seed"),
             "moves": len((st or {}).get("moves") or []), "outcome": (st or {}).get("outcome"),
+            "progress": round(progress(st), 4),
             "recorded": len(rows), "games": list(GAMES)}
 
 
 __all__ = ["DIR", "PROMPT_VERSION", "GAMES", "Illegal", "load", "save", "clear", "record",
-           "moves", "open_game", "legal", "status_text", "play", "summary"]
+           "moves", "open_game", "legal", "progress", "status_text", "play", "summary"]

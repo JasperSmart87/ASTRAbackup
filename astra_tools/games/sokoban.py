@@ -50,7 +50,91 @@ def new(seed: int) -> Dict[str, Any]:
 
 
 def legal(state: Dict[str, Any]) -> List[str]:
-    return ["move up", "move down", "move left", "move right", "undo", "reset"]
+    return ["move up", "move down", "move left", "move right", "undo", "reset",
+            "consider   (which moves the board will take, and which push is fatal)"]
+
+
+# ------------------------------------------------ what the board will take
+def _stuck(grid: List[str], r: int, c: int) -> bool:
+    """A box here can never move again: it is in a corner and not on a goal.
+
+    Walls on two touching sides pin it. This is the mistake that ends a
+    level without ending the game, and it is invisible until much later.
+    """
+    if _at(grid, r, c) == "*":
+        return False
+    vert = _at(grid, r - 1, c) == "#" or _at(grid, r + 1, c) == "#"
+    horiz = _at(grid, r, c - 1) == "#" or _at(grid, r, c + 1) == "#"
+    return vert and horiz
+
+
+def _try(grid: List[str], direction: str):
+    """(what happens, the grid after), without touching the real state."""
+    dr, dc = DIRS[direction]
+    g = list(grid)
+    r, c = _find(g)
+    nr, nc = r + dr, c + dc
+    ahead = _at(g, nr, nc)
+    if ahead == "#":
+        return "a wall", None
+    if ahead in "$*":
+        br, bc = nr + dr, nc + dc
+        beyond = _at(g, br, bc)
+        if beyond == "#":
+            return "a box against a wall", None
+        if beyond in "$*":
+            return "a box against another box", None
+        _set(g, br, bc, "*" if beyond == "." else "$")
+        _set(g, nr, nc, "." if ahead == "*" else " ")
+        _set(g, r, c, _leave(g[r][c]))
+        _set(g, nr, nc, "+" if _at(g, nr, nc) == "." else "@")
+        if _won(g):
+            return "pushes the last box home", g
+        if _stuck(g, br, bc):
+            return "pushes a box into a corner it can never leave", g
+        note = "pushes a box onto a goal" if beyond == "." else "pushes a box"
+        return note, g
+    _set(g, r, c, _leave(g[r][c]))
+    _set(g, nr, nc, "+" if _at(g, nr, nc) == "." else "@")
+    return "a step", g
+
+
+def consider(state: Dict[str, Any], args: List[str]) -> str:
+    """Each of the four moves, and what the board would do with it."""
+    grid = state["grid"]
+    lines = []
+    fatal, fine = [], []
+    for d in ("up", "down", "left", "right"):
+        what, after = _try(grid, d)
+        if after is None:
+            lines.append("  {:5s} refused: {}".format(d, what))
+        elif "never leave" in what:
+            lines.append("  {:5s} {}  <- this loses the level".format(d, what))
+            fatal.append(d)
+        else:
+            lines.append("  {:5s} {}".format(d, what))
+            fine.append(d)
+    boxes = sum(row.count("$") for row in grid)
+    home = sum(row.count("*") for row in grid)
+    head = "{} box(es) home, {} still to place.".format(home, boxes)
+    tail = []
+    if fatal:
+        tail.append("  {} would end the level without ending the game.".format(
+            " and ".join(fatal)))
+    if fine:
+        tail.append("    PLAY: move " + fine[0])
+        tail.append("  This is what the board will take, not my move. I choose.")
+    else:
+        tail.append("  Nothing moves from here. PLAY: undo, or PLAY: reset.")
+    return "\n".join([head] + lines + tail)
+
+
+def progress(state: Dict[str, Any]) -> float:
+    """Boxes home, out of all of them. Nothing clever: the goal is the goal."""
+    grid = state["grid"]
+    home = sum(row.count("*") for row in grid)
+    total = home + sum(row.count("$") for row in grid)
+    return 1.0 if total == 0 else home / float(total)
 
 
 def _find(grid: List[str]) -> Tuple[int, int]:

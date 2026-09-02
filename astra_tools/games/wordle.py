@@ -110,7 +110,8 @@ def consider(state: Dict[str, Any], args: List[str]) -> str:
                      "answers it could come back with).".format(
                          best.upper(), _letter_spread(best, cands)))
         lines.append("    PLAY: guess " + best)
-    lines.append("  This is the field, not my move. I choose.")
+    lines.append("  Any of these lines is mine to take as it stands, and so is "
+                 "one of my own. The choice is the part nothing does for me.")
     return "\n".join(lines)
 
 

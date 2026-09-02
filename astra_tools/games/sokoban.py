@@ -127,7 +127,8 @@ def consider(state: Dict[str, Any], args: List[str]) -> str:
             " and ".join(fatal)))
     if fine:
         tail.append("    PLAY: move " + fine[0])
-        tail.append("  This is what the board will take, not my move. I choose.")
+        tail.append("  Any of these is mine to take as it stands, and so is one "
+                    "of my own. The choice is the part nothing does for me.")
     else:
         tail.append("  Nothing moves from here. PLAY: undo, or PLAY: reset.")
     return "\n".join([head] + lines + tail)

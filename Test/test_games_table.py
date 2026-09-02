@@ -260,7 +260,7 @@ def test_mastermind_consider_narrows_the_field_as_she_learns():
     n = int(said.split()[0])
     assert 1 <= n < 1296, said
     assert 0.0 < _table.progress() < 1.0
-    assert "PLAY: guess " in said and "I choose." in said
+    assert "PLAY: guess " in said and "The choice is the part nothing does for me." in said
 
 
 def test_mastermind_consider_names_the_one_code_when_one_is_left():
@@ -329,7 +329,8 @@ def test_sokoban_consider_says_which_moves_the_board_takes():
     said = _table.play("consider")[0]
     assert "0 box(es) home, 1 still to place." in said
     assert "up    refused: a wall" in said and "right a step" in said
-    assert "PLAY: move right" in said and "I choose." in said
+    assert "PLAY: move right" in said
+    assert "The choice is the part nothing does for me." in said
 
 
 def test_sokoban_consider_warns_before_a_push_that_kills_the_level():
@@ -479,7 +480,7 @@ def test_what_she_found_when_she_looked_reaches_her():
     after = seen[1]
     assert "What I found when I looked:" in after
     assert "word(s) still fit every letter I have been shown" in after
-    assert "I choose." in after
+    assert "mine to take as it stands" in after
 
 
 def test_a_refusal_and_a_look_both_come_back_in_the_same_round():
@@ -613,7 +614,15 @@ def test_consider_hands_over_lines_she_can_use():
         lines = [ln for ln in said.splitlines() if ln.strip().startswith("PLAY: guess ")]
         assert len(lines) >= 6, (game, said)
         assert "any could be it" in said, game
-        assert said.rstrip().endswith("This is the field, not my move. I choose."), game
+        # The closing line must leave the choice with her WITHOUT telling her
+        # to deviate. "This is the field, not my move. I choose." did the
+        # second: watched live, she was handed two codes, one of them the
+        # answer, and wrote a third. The law is that the tool must not
+        # choose, never that she must not accept.
+        tail = said.rstrip().splitlines()[-1]
+        assert "mine to take as it stands" in tail, game
+        assert "one of my own" in tail, game
+        assert "not my move" not in said, game
 
 
 def test_every_line_it_offers_is_a_move_the_game_takes():
@@ -630,4 +639,25 @@ def test_every_line_it_offers_is_a_move_the_game_takes():
             _table.play(opener)
             text, _ = _table.play(offer)
             assert "Legal:" not in text, (game, offer, text[:90])
+
+def test_a_bare_one_word_action_is_not_dropped_in_silence():
+    """She wrote `consider` with no PLAY prefix and it matched nothing, so
+    nothing ran and nothing was said -- she had to reach twice for one
+    look. These four words are unambiguous; nothing else in any game is a
+    single word."""
+    for w in ("consider", "resign", "undo", "reset"):
+        assert _runner.actions_in(w) == [w], w
+        assert _runner.actions_in("**%s**" % w) == [w], w
+    assert _runner.actions_in("I would consider that") == []
+    assert _runner.actions_in("Let me reset my thinking about this") == []
+
+
+def test_the_system_lines_say_a_handed_line_is_a_move_like_any_other():
+    """The system line said "one of the moves under WHAT I CAN DO NEXT",
+    and the menu holds the TEMPLATE. So she filled the template in with
+    fresh colours while two candidates sat in front of her. She was
+    obeying me."""
+    for s in (_runner.SYSTEM, _runner.SYSTEM_THINK):
+        assert "handed candidates" in s
+        assert "a move like any other" in s
 

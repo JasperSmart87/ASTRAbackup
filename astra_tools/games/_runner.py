@@ -16,9 +16,11 @@ from . import _table
 _PLAY_RE = re.compile(r"[*_`]*\s*PLAY\s*[*_`]*\s*:\s*[*_`]*\s*(.+)", re.IGNORECASE)
 
 SYSTEM = ("I am playing a game. I answer ONLY with PLAY lines, one per line, and "
-          "nothing else: no explanation, no commentary, no markdown. Each line is "
-          "exactly one of the moves under WHAT I CAN DO NEXT, for example "
-          "PLAY: guess red blue green yellow. If I want to stop, PLAY: resign.")
+          "nothing else: no explanation, no commentary, no markdown. A line is a "
+          "move from WHAT I CAN DO NEXT, for example "
+          "PLAY: guess red blue green yellow -- or, when I have looked and been "
+          "handed candidates, one of those lines exactly as written. Taking one "
+          "of them is a move like any other. If I want to stop, PLAY: resign.")
 
 # Room to think. Measured 2026-09-02: under SYSTEM she answered about eight
 # tokens a move -- a legal move with nowhere to reason, and 0.08 on the
@@ -32,8 +34,9 @@ SYSTEM_THINK = (
     "no bold, no lists. Given a page to fill I fill it and run out of "
     "words before the move, and a reply with no move in it is a turn I "
     "did not play.\n"
-    "THEN THE MOVE, alone on the last line, one of the moves under WHAT "
-    "I CAN DO NEXT:\n"
+    "THEN THE MOVE, alone on the last line: a move from WHAT I CAN DO "
+    "NEXT, or -- when I have looked and been handed candidates -- one of "
+    "those lines exactly as written, which is a move like any other.\n"
     "    PLAY: guess red blue green yellow\n"
     "That line is the last thing I write, every time. If I want to stop, "
     "PLAY: resign.")
@@ -46,6 +49,14 @@ TAIL_THINK = ("\n\nTwo short sentences at most, then my move alone on the "
               "me no move.")
 
 
+# A one-word action, written bare. She wrote `consider` with no prefix on
+# 2026-09-02 and it was dropped in silence, so she had to reach twice for
+# one look. These four are unambiguous -- nothing else in any game is a
+# single word -- and forgiving them costs nothing. Forgive how it is
+# written, never what is missing.
+_BARE = ("consider", "resign", "undo", "reset", "think", "help")
+
+
 def actions_in(text: str) -> List[str]:
     """Every PLAY line she wrote, in order. Prose is not a move."""
     out = []
@@ -55,6 +66,10 @@ def actions_in(text: str) -> List[str]:
             a = m.group(1).strip().strip("`*_").strip()
             if a:
                 out.append(a)
+            continue
+        bare = line.strip().strip("`*_.:-").strip().lower()
+        if bare in _BARE:
+            out.append(bare)
     return out
 
 

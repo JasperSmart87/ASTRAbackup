@@ -161,7 +161,43 @@ async def pump(client, every_s: float = 2.0) -> None:
 
 
 # ------------------------------------------------------------------ main
+def check() -> int:
+    """What is ready and what is not. No network; never prints the token."""
+    import importlib
+    ok = True
+
+    def line(good, name, fix=""):
+        nonlocal ok
+        ok = ok and good
+        _log(("  yes  " if good else "  NO   ") + name + (("   -> " + fix) if (fix and not good) else ""))
+
+    line(ds.on(), "ASTRA_DISCORD=1 in this shell",
+         'PowerShell:  $env:ASTRA_DISCORD = "1"')
+    line(bool(os.environ.get("ASTRA_DISCORD_TOKEN", "").strip()),
+         "ASTRA_DISCORD_TOKEN is set",
+         'PowerShell:  $env:ASTRA_DISCORD_TOKEN = "<the bot token>"')
+    try:
+        importlib.import_module("discord")
+        line(True, "discord.py is installed")
+    except ImportError:
+        line(False, "discord.py is installed",
+             ".venv\\Scripts\\python.exe -m pip install discord.py")
+    try:
+        from config import CONFIG  # noqa: PLC0415
+        chans = tuple(getattr(CONFIG.discord, "channels", ()) or ())
+    except Exception as e:  # noqa: BLE001
+        chans = ()
+        _log("  (config unreadable: {})".format(e))
+    line(bool(chans), "channels to watch: " + (", ".join("#" + c for c in chans) or "(none)"),
+         'PowerShell:  $env:ASTRA_DISCORD_CHANNELS = "general,art"')
+    _log("  mirror: " + ds.DIR)
+    _log("READY -- python -m astra_discord" if ok else "NOT READY -- fix the NO lines above")
+    return 0 if ok else 2
+
+
 def main() -> int:
+    if "--check" in sys.argv[1:]:
+        return check()
     if not ds.on():
         _log("ASTRA_DISCORD is not 1; the bridge does not start.")
         return 2

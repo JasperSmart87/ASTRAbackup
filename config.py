@@ -909,7 +909,12 @@ class DiscordConfig:
     """F (2026-09-02): a Discord of her own. The bridge (astra_discord.py)
     watches these channels by name; the token is ASTRA_DISCORD_TOKEN in the
     environment, never here. Everything is capped."""
-    channels: Tuple[str, ...] = ()          # channel names she watches; empty = the bridge watches nothing
+    # Channel names she watches; empty means the bridge watches nothing.
+    # Settable from the launcher, like every other tunable, because the
+    # bridge runs as its own process:  ASTRA_DISCORD_CHANNELS=general,art
+    channels: Tuple[str, ...] = tuple(
+        c.strip().lstrip("#") for c in
+        os.environ.get("ASTRA_DISCORD_CHANNELS", "").split(",") if c.strip())
     read_limit: int = 10                    # messages per read
     msg_chars: int = 200                    # each message cut to this in what she reads
     max_posts_per_hour: int = 20            # replies + posts, her cap

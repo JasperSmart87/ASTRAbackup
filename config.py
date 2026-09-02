@@ -707,6 +707,13 @@ class WebConfig:
     max_history_turns: int = 8     # brain conversation turns kept in-context
     people_lookup_facts: int = 4   # A2: facts the biography sends when the people book is asked about a name
     speaker_digest_chars: int = 240  # A2: cap on the one-line digest about who is talking to her
+    # A3: parts of her that ask her things, registered in her people book at
+    # boot as kind "system": never a sighting, a rhythm, a trust movement or
+    # a fact about a person. (name, what it does)
+    system_askers: Tuple[Tuple[str, str], ...] = (
+        ("the easel", "asks whether I want to paint, and what"),
+        ("the game table", "offers me a game"),
+    )
     event_queue_cap: int = 100
     sse_heartbeat_seconds: int = 25
     trials_limit: int = 50

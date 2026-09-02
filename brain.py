@@ -215,7 +215,8 @@ class Brain:
             _how = str(getattr(self, "_speaker_how", "") or "")
             _label = _who or ("Someone" if _how else "")
             if _label:
-                entry = {"role": "user", "content": _label + " said: " + user_text,
+                _verb = " asked: " if (_who and self._speaker_is_system()) else " said: "
+                entry = {"role": "user", "content": _label + _verb + user_text,
                          "raw": user_text, "speaker": _who}
         with self._history_lock:
             self.conversation_history.append(entry)
@@ -271,6 +272,10 @@ class Brain:
         """
         _who = str(getattr(self, "_speaker", "") or "")
         _how = str(getattr(self, "_speaker_how", "") or "")
+        if _who and self._speaker_is_system():
+            # The easel, the game table: registered parts of me that ask
+            # me things. Not a person; no humour line, no digest.
+            return "Asked by: " + _who + " (a part of me, not a person)"
         if _who:
             line = "Talking to me: " + _who + (" (" + _how + ")" if _how else "")
             try:
@@ -300,12 +305,25 @@ class Brain:
             return "Talking to me: someone I could not place (" + _how + ")"
         return ""
 
+    def _speaker_is_system(self) -> bool:
+        """Is the one speaking a registered part of me (kind "system")?"""
+        _who = str(getattr(self, "_speaker", "") or "")
+        if not _who:
+            return False
+        try:
+            import people as _pps  # noqa: PLC0415
+            return bool(_pps.is_system(_who))
+        except Exception as _se:  # noqa: BLE001
+            log.debug(f"[SPEAKER] kind unknown for {_who!r}: {_se}")
+            return False
+
     def _growth_row(self, user_text: str, reply: str) -> str:
         """The vessel row for one exchange. With speakers on it names them;
         "User said" was every person in the world."""
         if self._history_speakers_on():
             _who = str(getattr(self, "_speaker", "") or "") or "Someone"
-            return f"{_who} said: {user_text} | I replied: {reply}"
+            _verb = "asked" if self._speaker_is_system() else "said"
+            return f"{_who} {_verb}: {user_text} | I replied: {reply}"
         return f"User said: {user_text} | I replied: {reply}"
 
     def _interlocutor_id(self) -> str:
@@ -1827,7 +1845,10 @@ class Brain:
             kwargs={"original_status": memory_status},
             daemon=True,
         ).start()
-        if self.persona:
+        if self.persona and not self._speaker_is_system():
+            # A part of me asking a question is not an interlocutor: it
+            # moves no persona and earns no trust. Until 2026-09-02 the
+            # easel's yes/no question was filed under jasper.
             _mirror = getattr(self, "mirror", None)
             threading.Thread(
                 target=self.persona.evaluate_interaction,

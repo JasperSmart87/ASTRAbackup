@@ -69,6 +69,8 @@ def saw(name: str, looking: bool = False):  # noqa: D401 -- see kind_of
         return 0.0
     with _LOCK:
         d = _load()
+        if str((d.get(name) or {}).get("kind") or "person") == "system":
+            return 0.0  # a part of me is never sighted
         e = _ensure(d, name)
         prev = float(e.get("last_seen") or 0.0)
         now = time.time()
@@ -204,6 +206,8 @@ def spoke(name: str) -> None:
         return
     with _LOCK:
         d = _load()
+        if str((d.get(name) or {}).get("kind") or "person") == "system":
+            return  # the easel asking is not an exchange with a person
         e = _ensure(d, name)
         e["last_spoke"] = round(time.time(), 3)
         _save(d)
@@ -221,7 +225,7 @@ def set_kind(name: str, kind: str) -> bool:
     cannot walk into the room, so rhythm() and saw() must not treat it as one.
     """
     name, kind = str(name or "").strip(), str(kind or "").strip()
-    if not name or kind not in ("person", "agent"):
+    if not name or kind not in ("person", "agent", "system"):
         return False
     with _LOCK:
         d = _load()
@@ -229,6 +233,32 @@ def set_kind(name: str, kind: str) -> bool:
         e["kind"] = kind
         _save(d)
     return True
+
+
+def register_system(name: str, note: str = "") -> bool:
+    """A part of me that asks me things: the easel, the game table.
+
+    Neuro-sama's speakers are registered before they speak. These are
+    registered at boot, kind "system", so the speaker line can say "Asked
+    by: the easel (a part of me, not a person)", and so that nothing about
+    them is ever a sighting, a rhythm, a trust movement, or a fact about a
+    person.
+    """
+    name = str(name or "").strip()
+    if not name:
+        return False
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        e["kind"] = "system"
+        if note:
+            e["note"] = str(note)[:120]
+        _save(d)
+    return True
+
+
+def is_system(name: str) -> bool:
+    return kind_of(name) == "system"
 
 
 def kind_of(name: str) -> str:
@@ -506,6 +536,8 @@ def rhythm(name: str) -> str:
     e = _load().get(name)
     if not isinstance(e, dict):
         return ""
+    if str(e.get("kind") or "person") == "system":
+        return ""  # a part of me has no hours
     try:
         hrs = {int(k): int(v) for k, v in (e.get("hours") or {}).items()}
     except (TypeError, ValueError):

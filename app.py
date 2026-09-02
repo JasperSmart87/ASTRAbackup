@@ -195,6 +195,16 @@ def _ensure_astra():
         activate_v4(built)  # wire v4 Arbiter, sanitizer, honesty, foresight, steering, trust
         parts = built
         brain = built["brain"]
+        # A3: the parts of me that ask me things are registered before they
+        # speak, kind "system": never a sighting, a rhythm, a trust
+        # movement, or a fact about a person.
+        try:
+            import people as _ppl_sys  # noqa: PLC0415
+            from config import CONFIG as _CFG_S  # noqa: PLC0415
+            for _sname, _snote in tuple(getattr(_CFG_S.web, "system_askers", ()) or ()):
+                _ppl_sys.register_system(_sname, _snote)
+        except Exception as _sae:  # noqa: BLE001
+            log.warning(f"[APP] system askers not registered: {_sae}")
         try:
             from comfy_tool import build_comfy_tool as _bct
             _ct = _bct(brain)

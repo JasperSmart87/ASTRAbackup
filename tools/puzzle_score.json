@@ -2,9 +2,12 @@
   "model": "mistralai/ministral-3-3b",
   "prompt_version": 1,
   "think": true,
-  "date": "2026-09-02 18:05:09",
-  "total": 0.04,
+  "date": "2026-09-02 18:43:50",
+  "total": 0.08,
+  "progress": 0.378,
+  "deduction": 0.065,
   "canary": 0.0,
+  "canary_progress": 0.19,
   "n": 25,
   "n_canary": 5,
   "per_game": {
@@ -12,24 +15,33 @@
       "n": 10,
       "solved": 0,
       "solve_rate": 0.0,
-      "mean_moves": 9.5,
+      "progress": 0.475,
+      "deduction": 0.11,
+      "considered": 0,
+      "mean_moves": 10.0,
       "illegal_rate": 0.0
     },
     "sokoban": {
       "n": 5,
-      "solved": 1,
-      "solve_rate": 0.2,
-      "mean_moves": 16.0,
-      "illegal_rate": 0.3388
+      "solved": 2,
+      "solve_rate": 0.4,
+      "progress": 0.5,
+      "deduction": null,
+      "considered": 0,
+      "mean_moves": 14.6,
+      "illegal_rate": 0.2234
     },
     "wordle": {
       "n": 10,
       "solved": 0,
       "solve_rate": 0.0,
+      "progress": 0.22,
+      "deduction": 0.02,
+      "considered": 4,
       "mean_moves": 6.0,
-      "illegal_rate": 0.0769
+      "illegal_rate": 0.2208
     }
   },
-  "seconds": 229.4,
-  "note": "thinking before the move"
+  "seconds": 191.6,
+  "note": "consider answers her, thinking"
 }

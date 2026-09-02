@@ -417,6 +417,78 @@ class Brain:
         log.info(f"[GIST] {len(turns)} turn(s) folded: {gist[:100]}")
         return gist
 
+    # ------------------------------------------------ reflection (B2)
+    @staticmethod
+    def _turn_reflection_on() -> bool:
+        return os.environ.get("ASTRA_TURN_REFLECTION", "0") == "1"
+
+    def _reflect_due(self) -> bool:
+        """Every reflect_every_turns turns, on the turn itself."""
+        if not self._turn_reflection_on():
+            return False
+        every = max(1, int(self._web_int("reflect_every_turns", 6)))
+        n = int(getattr(self, "_turn_n", 0) or 0)
+        return n > 0 and n % every == 0
+
+    def _reflect_on_turns(self) -> str:
+        """Ask myself what, if anything, is worth keeping from the last few
+        turns. NONE keeps nothing. One line `about: fact` is kept where it
+        belongs (a known person -> my people book, else my noted book),
+        source "reflection". Returns what was kept, or ''.
+
+        Neuro-sama's model decides what she remembers. This is the asking.
+        """
+        if not self._turn_reflection_on():
+            return ""
+        every = max(1, int(self._web_int("reflect_every_turns", 6)))
+        recent = self._history_snapshot()[-(2 * every):]
+        lines = []
+        for m in recent:
+            c = " ".join(str(m.get("content") or "").split())[:400]
+            if not c:
+                continue
+            lines.append(("I said: " + c) if m.get("role") == "assistant" else c)
+        if not lines:
+            return ""
+        prompt = ("\n".join(lines)
+                  + "\n\nIs there one thing here worth keeping about a person or a "
+                    "topic, for later? Answer NONE, or exactly one line in the "
+                    "form `about: fact` (about is a name or a topic in a word or "
+                    "two; fact is one sentence).")
+        try:
+            out = self.llm.query(prompt, system="I am Astra. I answer with NONE, or one line.",
+                                 temp=0.3, history=None, max_tokens=120,
+                                 allow_type_fallback=False) or ""
+        except Exception as _qe:  # noqa: BLE001
+            log.warning(f"[REFLECT] asking failed: {_qe}")
+            return ""
+        try:
+            import llm as _llm_r  # noqa: PLC0415
+            if _llm_r.is_stand_in(out):
+                return ""
+        except Exception:  # noqa: BLE001
+            pass
+        first = next((ln.strip().strip("`*_") for ln in str(out).splitlines()
+                      if ln.strip()), "")
+        if not first or first.upper().startswith("NONE"):
+            log.info("[REFLECT] NONE")
+            return ""
+        about, sep, fact = first.partition(":")
+        about, fact = about.strip().strip("`*_\"'"), fact.strip().strip("`*_\"'")
+        if not sep or not about or not fact or len(about) > 60:
+            log.info(f"[REFLECT] not a keeping: {first[:80]!r}")
+            return ""
+        try:
+            import noted as _nt_r  # noqa: PLC0415
+            said = _nt_r.keep(about, fact,
+                              speaker=str(getattr(self, "_speaker", "") or ""),
+                              source="reflection")
+        except Exception as _ke:  # noqa: BLE001
+            log.warning(f"[REFLECT] not kept: {_ke}")
+            return ""
+        log.info(f"[REFLECT] kept: {said[:120]}")
+        return said
+
     def _gist_line(self) -> str:
         """One line, only after a compaction this sitting."""
         if self._thread_gist_on() and self._gist_this_sitting and self._thread_gist:
@@ -2003,6 +2075,10 @@ class Brain:
             # gist. Off the reply path.
             threading.Thread(target=self._compact_history, args=(list(dropped),),
                              daemon=True).start()
+        if self._reflect_due():
+            # Every few turns: is there one thing worth keeping? Off the
+            # reply path; NONE is the usual answer.
+            threading.Thread(target=self._reflect_on_turns, daemon=True).start()
         # IMPORTANT: dialogue gets its own status ("DIALOGUE") instead of
         # whatever memory_status the tool pipeline returned. Why: get_context_box
         # filters by status="TRUE" to surface "established truths", and if we

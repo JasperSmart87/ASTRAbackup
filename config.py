@@ -710,6 +710,7 @@ class WebConfig:
     gist_chars: int = 300          # B1: the thread gist, two sentences at most
     gist_ttl_s: float = 3600.0     # B1: a gist older than this is not restored at boot
     retain_turns: int = 2          # B1: how many turns a retained call result stays in front of her
+    reflect_every_turns: int = 6   # B2: every N turns she is asked what, if anything, is worth keeping
     # A3: parts of her that ask her things, registered in her people book at
     # boot as kind "system": never a sighting, a rhythm, a trust movement or
     # a fact about a person. (name, what it does)
@@ -802,6 +803,7 @@ class FlagsConfig:
         ("ASTRA_SPEAKER_DIGEST", "0"),  # A2: one capped line about the person talking to her, under the speaker line
         ("ASTRA_THREAD_GIST", "0"),  # B1: turns that leave her working context are folded into a gist that stays
         ("ASTRA_RETAIN_CALLS", "0"),  # B1: the first line of a retained call (paint, remember) stays for retain_turns turns
+        ("ASTRA_TURN_REFLECTION", "0"),  # B2: every reflect_every_turns turns, one small completion asks what is worth keeping; NONE keeps nothing
         ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
         ("ASTRA_CORPUS_ADV_MIN", "0.15"),   # P5.0: min advantage for an arc to enter the corpus
         ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),

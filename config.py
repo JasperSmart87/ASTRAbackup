@@ -785,6 +785,7 @@ class FlagsConfig:
         ("ASTRA_PATCH_HEAL", "1"),
         ("ASTRA_TOOL_GATE", "1"),
         ("ASTRA_CALL_SCHEMAS", "0"),  # C1: typed CALL arguments checked before a call runs; the manual shows legal values
+        ("ASTRA_HISTORY_SPEAKERS", "0"),  # A1: each turn in her working context says who said it; an unplaced speaker is said to be unplaced
         ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
         ("ASTRA_CORPUS_ADV_MIN", "0.15"),   # P5.0: min advantage for an arc to enter the corpus
         ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),

@@ -199,9 +199,26 @@ class Brain:
                               history=history, max_tokens=max_tokens)
 
     # ------------------------------------------------------------- history
+    @staticmethod
+    def _history_speakers_on() -> bool:
+        """ASTRA_HISTORY_SPEAKERS: every turn in my working context says who
+        said it, and a speaker nobody could place is said to be unplaced."""
+        return os.environ.get("ASTRA_HISTORY_SPEAKERS", "0") == "1"
+
     def _record_turn(self, user_text: str, reply: str) -> None:
+        # Who said it travels with the turn, so "what did Liam just say?"
+        # has an answer once Liam is two turns back. The raw text is kept
+        # beside it for rewind_to, which matches what was typed.
+        entry = {"role": "user", "content": user_text}
+        if self._history_speakers_on():
+            _who = str(getattr(self, "_speaker", "") or "")
+            _how = str(getattr(self, "_speaker_how", "") or "")
+            _label = _who or ("Someone" if _how else "")
+            if _label:
+                entry = {"role": "user", "content": _label + " said: " + user_text,
+                         "raw": user_text, "speaker": _who}
         with self._history_lock:
-            self.conversation_history.append({"role": "user", "content": user_text})
+            self.conversation_history.append(entry)
             self.conversation_history.append({"role": "assistant", "content": reply})
             max_messages = self.max_history_turns * 2
             if len(self.conversation_history) > max_messages:
@@ -226,7 +243,7 @@ class Brain:
             for i, m in enumerate(self.conversation_history):
                 if m.get("role") != "user":
                     continue
-                if " ".join(str(m.get("content") or "").split()).lower() == want:
+                if " ".join(str(m.get("raw", m.get("content")) or "").split()).lower() == want:
                     cut = i
             if cut is None:
                 return 0
@@ -237,8 +254,54 @@ class Brain:
         return dropped
 
     def _history_snapshot(self) -> List[Dict[str, str]]:
+        # Only role and content reach the model; raw and speaker are mine.
         with self._history_lock:
-            return list(self.conversation_history)
+            return [{"role": str(m.get("role") or ""), "content": str(m.get("content") or "")}
+                    for m in self.conversation_history]
+
+    # --------------------------------------------------------- who is here
+    def _speaker_line(self) -> str:
+        """The line that says who is talking to me. Empty when nobody is.
+
+        The name comes from sight, voice, or their saying so. When none of
+        those could place them, the honest line is that, not silence: a
+        stranger I am not told is a stranger is the same to me as Jasper.
+        A call with no speaker and no account of one (a system asking) gets
+        no line at all.
+        """
+        _who = str(getattr(self, "_speaker", "") or "")
+        _how = str(getattr(self, "_speaker_how", "") or "")
+        if _who:
+            line = "Talking to me: " + _who + (" (" + _how + ")" if _how else "")
+            try:
+                # one capped line about THEIR humour, query-time only,
+                # never her own taste (plan: humour sense)
+                import humour as _hum  # noqa: PLC0415
+                _hl = _hum.person_line(_who)
+                if _hl:
+                    line += "\n" + _hl
+            except Exception as _he:  # noqa: BLE001
+                log.debug(f"[SPEAKER] humour line skipped: {_he}")
+            return line
+        if _how and self._history_speakers_on():
+            return "Talking to me: someone I could not place (" + _how + ")"
+        return ""
+
+    def _growth_row(self, user_text: str, reply: str) -> str:
+        """The vessel row for one exchange. With speakers on it names them;
+        "User said" was every person in the world."""
+        if self._history_speakers_on():
+            _who = str(getattr(self, "_speaker", "") or "") or "Someone"
+            return f"{_who} said: {user_text} | I replied: {reply}"
+        return f"User said: {user_text} | I replied: {reply}"
+
+    def _interlocutor_id(self) -> str:
+        """Whose trust this exchange moves. It was "jasper" for everyone,
+        the easel's yes/no question included."""
+        if self._history_speakers_on():
+            _who = " ".join(str(getattr(self, "_speaker", "") or "").split()).lower()
+            return _who or "someone"
+        return "jasper"
 
     # ---------------------------------------------------------------- think
     def think(self, user_text: str, speaker: str = "",
@@ -443,20 +506,8 @@ class Brain:
         # ...and into what I am given, because a name I hold and am not
         # shown is the same to me as a name nobody has.
         try:
-            _who = str(getattr(self, "_speaker", "") or "")
-            _how = str(getattr(self, "_speaker_how", "") or "")
-            if _who:
-                _line = "Talking to me: " + _who + (
-                    " (" + _how + ")" if _how else "")
-                try:
-                    # one capped line about THEIR humour, query-time
-                    # only, never her own taste (plan: humour sense)
-                    import humour as _hum  # noqa: PLC0415
-                    _hl = _hum.person_line(_who)
-                    if _hl:
-                        _line += "\n" + _hl
-                except Exception:  # noqa: BLE001
-                    pass
+            _line = self._speaker_line()
+            if _line:
                 mood_line = ((mood_line + "\n" + _line) if mood_line else _line)
         except Exception as _we:  # noqa: BLE001
             log.debug(f"[SPEAKER] line skipped: {_we}")
@@ -1720,7 +1771,7 @@ class Brain:
         # second field so the audit trail is intact.
         threading.Thread(
             target=self.vessel.add_memory,
-            args=(f"User said: {user_text} | I replied: {reply}", "Conversation", "DIALOGUE"),
+            args=(self._growth_row(user_text, reply), "Conversation", "DIALOGUE"),
             kwargs={"original_status": memory_status},
             daemon=True,
         ).start()
@@ -1729,7 +1780,7 @@ class Brain:
             threading.Thread(
                 target=self.persona.evaluate_interaction,
                 args=(user_text, reply),
-                kwargs={"interlocutor_id": "jasper", "mirror": _mirror},
+                kwargs={"interlocutor_id": self._interlocutor_id(), "mirror": _mirror},
                 daemon=True,
             ).start()
 

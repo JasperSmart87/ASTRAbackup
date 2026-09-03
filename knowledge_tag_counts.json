@@ -1,7 +1,7 @@
 {
  "counts": {
-  "movement": 1658,
-  "urge": 1658,
+  "movement": 1660,
+  "urge": 1660,
   "lookleft": 46,
   "point": 46,
   "lookright": 51,
@@ -10,7 +10,7 @@
   "handships": 107,
   "reach": 48,
   "walk": 2,
-  "nod": 88,
+  "nod": 90,
   "wave": 22,
   "speaking": 61,
   "sit": 87,

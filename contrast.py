@@ -61,7 +61,15 @@ def _load_people() -> Dict[str, Any]:
 
 
 def known_names() -> List[str]:
-    return sorted(_load_people())
+    """Names I could set against each other. A system asker -- the easel,
+    the game table, my Discord -- is a part of me, not a person: live
+    2026-09-03 19:31 I asked whether Jasper has more sightings than anyone
+    else in my Discord SERVER, this matched "my Discord" itself, set him
+    against it (sightings 90 to 0), and the Jurist called that grounded.
+    I asked about the people in the room and was answered about the room."""
+    d = _load_people()
+    return sorted(n for n, e in d.items()
+                  if str((e or {}).get("kind") or "person") != "system")
 
 
 def named_in(text: str) -> List[str]:

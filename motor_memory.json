@@ -2,8 +2,8 @@
   "seek": {
     "moves": {
       "nod": {
-        "tried": 71,
-        "settled": 38
+        "tried": 73,
+        "settled": 40
       },
       "wave": {
         "tried": 5,
@@ -22,8 +22,8 @@
         "settled": 1
       }
     },
-    "unmet_streak": 1,
-    "last": 1788445633.316
+    "unmet_streak": 0,
+    "last": 1788459173.17
   },
   "shift": {
     "moves": {

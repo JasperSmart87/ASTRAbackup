@@ -5110,6 +5110,9 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                                "own telemetry, for my own records.",
                         temp=0.9) or "").strip()
                     _word = _word.split(_NL)[0].strip().strip('"').strip("'")
+                    # Her word, not the model's markdown around it: live
+                    # 2026-09-03 19:27 a place was named '**Momentum Pulse**'.
+                    _word = _word.strip("*_`").strip().strip('"').strip("'")
                     _word = _word.strip(".").strip()[:40]
                     if _word and not self._assistant_leak(_word):
                         _ql_d.name_it(_pl["region"], _word)

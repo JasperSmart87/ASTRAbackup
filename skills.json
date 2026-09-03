@@ -20,7 +20,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 6.460169862893462e-34,
+      "a": 1.8090905420721466e-35,
       "updated": 1787488833.5533848,
       "_open": 1787488833.5533848
     },
@@ -44,7 +44,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 6.460169862893462e-34,
+      "a": 1.8090905420721466e-35,
       "updated": 1787488833.5700004,
       "_open": 1787488833.5700004
     },
@@ -58,7 +58,7 @@
       "last_error": "ramble",
       "latency_ema": 0.0,
       "stage": "associative",
-      "salience": 2.58,
+      "salience": 1.6999999999999993,
       "residency": "ACTIVE",
       "a": 0.0,
       "updated": 1788458043.6579792

@@ -20,6 +20,7 @@ column-type later.
 """
 from __future__ import annotations
 
+import io
 import os
 import sys
 
@@ -122,3 +123,46 @@ def test_her_real_log_is_the_case_this_was_built_for():
     assert got["n"] > 0 and got["missing"] > 0, (
         "the column that is there most of the time is the whole point")
     assert "want" in activate._sometimes_missing(rows[:80])
+
+# ------------------------- and where she reads it: BEFORE she writes, not after
+def test_a_shape_typeerror_reaches_the_schema_hint_at_all():
+    """The panel refuted my first fix an hour after I shipped it, rightly.
+    _schema_hint was reachable only from the KEYERROR branch; her crashes
+    were TypeError, which fell to `return result` with nothing attached.
+    Counted in the run: 21 TypeErrors against 19 KeyErrors."""
+    src = io.open(activate.__file__, encoding="utf-8").read()
+    seg = src[src.index('if "KEYERROR" in upper:'):][:1400]
+    assert '"TYPEERROR" in upper' in seg
+    assert "HAS NO LEN" in seg and "NOT ITERABLE" in seg and "NONETYPE" in seg
+    assert "_schema_hint(core, name)" in seg.split('"TYPEERROR"')[1][:400]
+
+
+def test_the_write_time_note_names_which_columns_are_sometimes_absent():
+    """The note she reads WHILE WRITING already carried two rounds of this
+    same fault -- 2026-08-15 (text is not a number) and 2026-08-18 (list
+    and dict columns). She followed both on 2026-09-03 and died anyway,
+    because neither says the column is sometimes None."""
+    src = io.open(
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     "dream.py"), encoding="utf-8").read()
+    # Fragments that do not straddle a source line-break: this reads the
+    # FILE, not the string the file builds at runtime.
+    seg = src[src.index("TEXT COLUMNS, not numbers"):][:3200]
+    assert "SOMETIMES ABSENT" in seg
+    assert "len(x) AND 'phrase' in x BOTH raise" in seg, (
+        "name the two things the line above sanctions, and why they fail")
+    assert "body.says('want')" in seg
+    assert "A minute with no want is not a minute" in seg
+    assert "nothing in {_n_gone[_k]} of" in seg, "count them, do not just name them"
+
+
+def test_more_than_want_is_ragged_in_her_real_log():
+    """Seven text columns are sometimes absent, not one."""
+    rows = body.rows()
+    if not rows:
+        pytest.skip("no body log on this machine")
+    ragged = activate._sometimes_missing(rows)
+    assert "want" in ragged
+    assert len(ragged) >= 3, (
+        "she would have hit the same wall on any of them: " + str(ragged))
+

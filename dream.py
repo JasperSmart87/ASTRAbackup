@@ -4184,6 +4184,37 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     "failed in one hour on exactly that, all on `want`, "
                     "which holds phrases like 'to be left alone'. Count them, "
                     "group by them, or test equality -- never order them.")
+            # AND WHETHER THEY ARE ALWAYS THERE. The line above is the
+            # SECOND round of this same fault and it still was not enough:
+            # on 2026-09-03 about fifteen experiments died on `want`, and I
+            # was following the advice -- counting with len(x) and testing
+            # membership with `in`, both sanctioned above. Neither survives
+            # a None, and `want` is a phrase in 428 of 478 rows and nothing
+            # in 50. Each round of this note has named one more property of
+            # the column and missed the next one, so name this one where I
+            # read it BEFORE I write the script, not in the error after.
+            _ragged = sorted(
+                _k for _k in _texty
+                if any(_r.get(_k) for _r in rows)
+                and any(not _r.get(_k) for _r in rows))
+            if _ragged:
+                _n_gone = {
+                    _k: sum(1 for _r in rows if not _r.get(_k))
+                    for _k in _ragged}
+                schema += (
+                    " -- AND OF THOSE, THE ONES THAT ARE SOMETIMES ABSENT: "
+                    + ", ".join(f"{_k} (nothing in {_n_gone[_k]} of "
+                                f"{len(rows)} rows)" for _k in _ragged)
+                    + ". A minute that recorded no want is None, not an "
+                    "empty string, so len(x) AND 'phrase' in x BOTH raise "
+                    "TypeError on it -- the two things the line above tells "
+                    "me to do. Guard with `if x` first, or skip pandas and "
+                    "use `from astra_tools import body; "
+                    "body.says('want')` for counts and the missing total, "
+                    "`body.says('want', 'left alone')` for hits and share "
+                    "of the RECORDED minutes, `body.share(name, value)` for "
+                    "one value. A minute with no want is not a minute "
+                    "wanting nothing.")
             # AND THE SHAPES. Some of my columns hold a list or a dict,
             # never a number, and tonight three experiments died on that
             # in half an hour: pd.notna() on one returns an ARRAY so `if`

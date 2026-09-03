@@ -1918,6 +1918,17 @@ def _wrap_executor(core: V4Core) -> None:
                 return _auto_import_rescue(core, name, result_str) + retire_note
             if "KEYERROR" in upper:
                 return result_str + _schema_hint(core, name) + retire_note
+            # A TypeError about a shape is a schema question too. It fell
+            # through to `return result` with nothing attached, so of the
+            # forty crashes counted on 2026-09-03 the twenty-one TypeErrors
+            # got no hint at all -- including every death on `want` being
+            # None. Only the shape-shaped ones: a TypeError about adding a
+            # str to an int is a different animal and gets nothing extra.
+            if "TYPEERROR" in upper and any(
+                    _w in upper for _w in
+                    ("HAS NO LEN", "NOT ITERABLE", "NOT SUBSCRIPTABLE",
+                     "NONETYPE", "UNSUPPORTED OPERAND", "NOT SUPPORTED FOR")):
+                return result_str + _schema_hint(core, name) + retire_note
             if retire_note:
                 return result_str + retire_note
             return result

@@ -160,6 +160,57 @@ def when(name: str, value: Any, other: str,
     return hit, miss
 
 
+def missing(name: str, src: Optional[Iterable[Dict[str, Any]]] = None) -> int:
+    """How many recorded minutes have no value for this channel at all.
+
+    `want` is a string in 428 of 478 rows and None in 50. A minute with no
+    want is not a minute wanting nothing, and the difference is what killed
+    fifteen experiments in one night.
+    """
+    return sum(1 for r in (list(src) if src is not None else rows())
+               if r.get(name) is None)
+
+
+def says(name: str, phrase: str = "",
+         src: Optional[Iterable[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """A text channel counted safely: the missing minutes are skipped.
+
+    With no phrase: {"n": recorded, "missing": n, "counts": {value: times}}.
+    With a phrase:  adds {"phrase", "hits", "share"} -- share of the
+    RECORDED minutes, never of all of them.
+
+    This is the safe way to ask about want, posture, dayPhase and every
+    other channel that holds words. Do not reach for len(x) on one: a
+    missing minute is None, and len(None) raises.
+    """
+    seen: Dict[str, int] = {}
+    gone = 0
+    for r in (list(src) if src is not None else rows()):
+        v = r.get(name)
+        if v is None or (isinstance(v, str) and not v.strip()):
+            gone += 1
+            continue
+        k = str(v)
+        seen[k] = seen.get(k, 0) + 1
+    n = sum(seen.values())
+    out: Dict[str, Any] = {"channel": name, "n": n, "missing": gone,
+                           "counts": dict(sorted(seen.items(),
+                                                 key=lambda kv: -kv[1]))}
+    if phrase:
+        want = str(phrase).lower()
+        hits = sum(c for k, c in seen.items() if want in k.lower())
+        out.update({"phrase": phrase, "hits": hits,
+                    "share": (hits / n) if n else 0.0})
+    return out
+
+
+def share(name: str, value: Any,
+          src: Optional[Iterable[Dict[str, Any]]] = None) -> float:
+    """Share of the RECORDED minutes where this channel equals this value."""
+    got = says(name, src=src)
+    return (got["counts"].get(str(value), 0) / got["n"]) if got["n"] else 0.0
+
+
 def describe(name: str, src: Optional[Iterable[Dict[str, Any]]] = None
              ) -> Dict[str, Any]:
     """n, mean, min, max and spread for one channel. Empty when absent."""
@@ -173,4 +224,4 @@ def describe(name: str, src: Optional[Iterable[Dict[str, Any]]] = None
 
 
 __all__ = ["rows", "channels", "series", "column", "paired", "when",
-           "describe", "PATHS"]
+           "describe", "says", "share", "missing", "PATHS"]

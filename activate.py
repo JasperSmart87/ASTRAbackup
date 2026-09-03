@@ -2646,6 +2646,47 @@ def _boxed_warning(where: str, boxed: list) -> str:
             f"a quantile or a rolling window")
 
 
+def _sometimes_missing(payload: list) -> list:
+    """Columns that hold words in some minutes and NOTHING in others.
+
+    Distinct from the boxed (list/dict) columns, and the distinction is the
+    whole point: the boxed warning says "test them with len(x)", and len(x)
+    on a missing string raises. `want` is a string in 428 of 478 rows and
+    None in 50; that cost fifteen experiments on 2026-09-03.
+    """
+    if not payload:
+        return []
+    keys = {k for r in payload if isinstance(r, dict) for k in r}
+    out = []
+    for k in keys:
+        has = gone = 0
+        for r in payload:
+            if not isinstance(r, dict):
+                continue
+            v = r.get(k)
+            if v is None:
+                gone += 1
+            elif isinstance(v, str):
+                if v.strip():
+                    has += 1
+                else:
+                    gone += 1
+        if has and gone:
+            out.append(k)
+    return sorted(out)
+
+
+def _missing_warning(where: str, cols: list) -> str:
+    return (f"COLUMNS IN {where} THAT HOLD WORDS IN SOME MINUTES AND "
+            f"NOTHING IN OTHERS: {cols} -- a missing minute is None, so "
+            f"len(x) and 'phrase in x' BOTH raise on it. Do NOT test them "
+            f"the way the boxed columns above are tested. Use "
+            f"`from astra_tools import body; body.says('want')` for the "
+            f"counts and the missing total, `body.says('want', 'left "
+            f"alone')` for hits and share of the RECORDED minutes, or "
+            f"body.share(name, value) for one value")
+
+
 def _schema_hint(core: V4Core, name: str) -> str:
     """On a pandas KeyError, show my the ACTUAL columns next to the keys I
     subscripted. Live 2026-06-11 01:50-08:09: eight PATCHes guessed the key
@@ -2692,6 +2733,9 @@ def _schema_hint(core: V4Core, name: str) -> str:
                         _bx = _boxed_columns(payload)
                         if _bx:
                             parts.append(_boxed_warning(data_rel, _bx))
+                        _sm = _sometimes_missing(payload)
+                        if _sm:
+                            parts.append(_missing_warning(data_rel, _sm))
                 elif data_path.endswith(".jsonl"):
                     # Name the TYPES, not just the keys. Four of my sixty-eight
                     # body-log columns hold a list or a dict, and on the night
@@ -2721,6 +2765,9 @@ def _schema_hint(core: V4Core, name: str) -> str:
                         parts.append(f"record keys in {data_rel}: {_keys[:14]}")
                         if _boxed:
                             parts.append(_boxed_warning(data_rel, _boxed))
+                        _sm = _sometimes_missing(_rows)
+                        if _sm:
+                            parts.append(_missing_warning(data_rel, _sm))
                     else:
                         _first = open(data_path, encoding="utf-8",
                                       errors="replace").readline().strip()

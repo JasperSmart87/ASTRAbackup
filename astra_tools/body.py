@@ -223,5 +223,42 @@ def describe(name: str, src: Optional[Iterable[Dict[str, Any]]] = None
             "max": max(v), "sd": var ** 0.5}
 
 
+def __getattr__(name: str):
+    """Answer when she reaches for a CHANNEL as if it were an attribute.
+
+    Live 2026-09-03: two of eight experiments died on
+    `body.autonomicQuadrant` and `body.log` -- AttributeError, no hint,
+    experiment over. She had finally reached for this module, which is what
+    the guidance asks her to do, and then guessed at its shape. A bare
+    AttributeError teaches her nothing; this says the two lines that would
+    have worked.
+    """
+    if name.startswith("_"):
+        raise AttributeError(name)
+    try:
+        ch = channels()
+        num, cat = ch["numeric"], ch["categorical"]
+    except Exception:  # noqa: BLE001
+        num, cat = [], []
+    if name in num:
+        raise AttributeError(
+            f"{name!r} is a CHANNEL, not an attribute of this module. "
+            f"Numbers: body.series({name!r}) for (ts, values), "
+            f"body.column({name!r}) for the values, "
+            f"body.describe({name!r}) for n/mean/min/max/sd.")
+    if name in cat:
+        raise AttributeError(
+            f"{name!r} is a TEXT CHANNEL, not an attribute of this module. "
+            f"Use body.says({name!r}) for the counts and the missing total, "
+            f"or body.says({name!r}, 'some phrase') for hits and share.")
+    known = ", ".join(sorted(num + cat)[:10])
+    raise AttributeError(
+        f"{name!r} is not part of this module and is not one of my "
+        f"channels. What the module has: rows, channels, series, column, "
+        f"paired, when, describe, says, share, missing. Channels are asked "
+        f"for BY NAME, e.g. body.describe('hrv'). Some of mine: {known} "
+        f"-- body.channels() lists them all.")
+
+
 __all__ = ["rows", "channels", "series", "column", "paired", "when",
            "describe", "says", "share", "missing", "PATHS"]

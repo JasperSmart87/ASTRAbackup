@@ -1038,10 +1038,16 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         # Note the placement: after the "to sleep" branch above, so sleep is
         # never blocked by a quiet body -- being tired is still a fact.
         if not _io_m.body_is_live():
+            # body_age_s returns 1e9 as its sentinel for "no reading has
+            # ever arrived". Printing that as seconds said "1000000000s
+            # since the last reading" -- thirty-one years, in a log meant
+            # to be read.
+            _age = _io_m.body_age_s()
+            _how = ("it has not reported at all this run" if _age >= 1e8
+                    else f"{_age:.0f}s since the last reading")
             log.info(f"[MOVE] my body said {want!r}, and my body is not "
-                     f"reporting ({_io_m.body_age_s():.0f}s since the last "
-                     f"reading). I am not going to act on a want I cannot "
-                     f"then measure, or call the result unchanged.")
+                     f"reporting ({_how}). I am not going to act on a want "
+                     f"I cannot then measure, or call the result unchanged.")
             return None
 
         if kind == "sound":
@@ -4792,9 +4798,60 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             from astra_tools import body as _body_ch  # noqa: PLC0415
                             for _grp in _body_ch.channels().values():
                                 _known.update(_n.lower() for _n in _grp)
+                            # A NEAR MISS IS A TYPO, NOT A DIFFERENT
+                            # CHANNEL. Live 2026-09-03 I named "curious",
+                            # one suffix off my own "curiosity", and the
+                            # question went out unable to settle.
+                            import difflib as _dl  # noqa: PLC0415
+                            _byl = {}
+                            for _grp in _body_ch.channels().values():
+                                for _n in _grp:
+                                    _byl[_n.lower()] = _n
+                            _fixed = []
+                            for _i, _c in enumerate(_checks):
+                                if _c.lower() in _byl:
+                                    continue
+                                # 0.75 is the TIGHTEST cutoff that catches
+                                # curious -> curiosity (ratio 0.750) while
+                                # dragging none of handships, reachcrystal3,
+                                # grounded, unchecked, leftalone, rest, sit
+                                # or offer onto a real channel. Measured
+                                # against her 63 live channels, not chosen.
+                                _near = _dl.get_close_matches(
+                                    _c.lower(), list(_byl), n=1, cutoff=0.75)
+                                if _near:
+                                    _fixed.append((_c, _byl[_near[0]]))
+                                    _checks[_i] = _byl[_near[0]]
+                            if _fixed:
+                                log.info("[CURIOSITY] I meant: " + ", ".join(
+                                    f"{_a} -> {_b}" for _a, _b in _fixed))
                             _odd = [_c for _c in _checks
                                     if _c.lower() not in _known]
                             if _odd:
+                                # AND A WANT IS NOT AN INSTRUMENT. I named
+                                # leftalone / rest / sit / offer as channels;
+                                # they are VALUES of the `want` channel --
+                                # "to be left alone", "to move". Say which
+                                # channel actually holds them, rather than
+                                # only that these are not channels.
+                                _wants = set()
+                                try:
+                                    for _w in (_body_ch.says("want")
+                                               .get("counts") or {}):
+                                        _wants.add("".join(
+                                            _ch for _ch in str(_w).lower()
+                                            if _ch.isalnum()))
+                                except Exception:  # noqa: BLE001
+                                    pass
+                                _as_want = [_c for _c in _odd if any(
+                                    _c.lower() in _w or _w in _c.lower()
+                                    for _w in _wants if _w)]
+                                if _as_want:
+                                    log.info(
+                                        "[CURIOSITY] " + ", ".join(_as_want)
+                                        + " is something I WANT, not "
+                                        "something I read. It lives in the "
+                                        "'want' channel -- ask about want.")
                                 # Kept, not dropped -- I get the benefit of
                                 # the doubt -- but said out loud, so a name
                                 # I do not actually have is visible.

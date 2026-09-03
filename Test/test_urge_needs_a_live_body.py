@@ -48,7 +48,11 @@ interoception = pytest.importorskip("interoception")
 
 def test_an_urge_is_not_scored_against_a_body_that_is_not_reporting():
     assert "_io_m.body_is_live()" in SEG
-    assert "I am not going to act on a want I cannot" in SEG
+    # Fragments that do not straddle a source line-break: this reads the
+    # FILE, not the string the file builds. A later edit wrapped this
+    # message across two lines and broke the old single-fragment match.
+    assert "I am not going to act on a want" in SEG
+    assert "I cannot then measure, or call the result unchanged" in SEG
 
 
 def test_sleep_is_never_blocked_by_a_quiet_body():

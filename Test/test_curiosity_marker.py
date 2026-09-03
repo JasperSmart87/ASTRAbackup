@@ -116,8 +116,18 @@ def test_nothing_raises_on_the_shapes_a_3b_produces():
 
 
 # ------------------------------------------------------- the order, in source
+def _block():
+    """The parse block, to its end -- NOT a fixed character window.
+
+    Two of these tests broke on a later edit that pushed the collapse past
+    a [:4200] slice. A test that measures its subject by character count
+    fails for a reason that has nothing to do with its subject."""
+    seg = SRC[SRC.index("The channels I named live on the question"):]
+    return seg[:seg.index("made = _bc.ask(")]
+
+
 def test_dream_searches_the_whole_reply_before_collapsing_it():
-    seg = SRC[SRC.index("The channels I named live on the question"):][:4200]
+    seg = _block()
     i_search = seg.index("_m = re.search(")
     i_collapse = seg.index("for _ln in q_text.splitlines()")
     assert i_search < i_collapse, (
@@ -127,6 +137,6 @@ def test_dream_searches_the_whole_reply_before_collapsing_it():
 
 
 def test_an_unknown_channel_is_said_out_loud_not_silently_dropped():
-    seg = SRC[SRC.index("The channels I named live on the question"):][:4200]
+    seg = _block()
     assert "I named channel(s) I " in seg
     assert "benefit of" in seg, "kept, not rejected -- but visible"

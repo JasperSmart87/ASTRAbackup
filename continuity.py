@@ -67,8 +67,25 @@ class ContinuityLedger:
 
     def load(self) -> Dict[str, Any]:
         try:
-            with open(self.path, "r", encoding="utf-8") as f:
-                data = json.load(f)
+            # RETRY A TRANSIENT LOCK. The comment below already names this
+            # risk -- "a transient sharing violation while another process
+            # writes is enough to trigger it" -- and then empties the
+            # ledger anyway. On 2026-09-02 that lost up to 200 events to a
+            # dashboard poll. A file being written this instant is not a
+            # corrupt file; give it a moment before deciding it is.
+            import time as _rt  # noqa: PLC0415
+            data = None
+            for _try in range(5):
+                try:
+                    with open(self.path, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    break
+                except FileNotFoundError:
+                    raise
+                except (OSError, ValueError):
+                    if _try == 4:
+                        raise
+                    _rt.sleep(0.05 * (_try + 1))
             if isinstance(data, dict):
                 data.setdefault("events", [])
                 data.setdefault("active_obligation", None)
@@ -119,7 +136,17 @@ class ContinuityLedger:
         project: Dict[str, Any],
         *,
         claims: Optional[List[Dict[str, Any]]] = None,
+        persist: bool = True,
     ) -> Optional[Dict[str, Any]]:
+        """Resolve the active obligation, and by default record it.
+
+        persist=False is for a READ: the Glass Mind state view called this
+        on every /state poll, so watching the dashboard performed a durable
+        write, and three pollers at once collided on os.replace -- which is
+        the PermissionError that emptied her ledger on 2026-09-02. Nothing
+        is lost by not writing: active_obligation is DERIVED here by
+        resolve_obligation on every call, not stored state.
+        """
         data = self.load()
         obligation = resolve_obligation(
             list(project.get("history") or []),
@@ -127,9 +154,10 @@ class ContinuityLedger:
             project_title=str(project.get("title") or ""),
             workspace=self.workspace,
         )
-        data["active_obligation"] = obligation
-        data["updated_ts"] = time.time()
-        self.save(data)
+        if persist:
+            data["active_obligation"] = obligation
+            data["updated_ts"] = time.time()
+            self.save(data)
         return obligation
 
     def record_cycle(

@@ -133,7 +133,11 @@ def test_dream_searches_the_whole_reply_before_collapsing_it():
     assert i_search < i_collapse, (
         "collapsing first is the whole bug: the marker lands on its own line")
     assert "instruments?" in seg and "checkes" in seg
-    assert 're.sub(r"[^A-Za-z0-9_]", "", _p)' in seg
+    # The sanitiser SPLITS on separators now, it does not delete them:
+    # deleting fused "proprio_strain: leftHipAbd" into one token and made
+    # "hands hips" into "handships" -- names she never wrote.
+    assert 're.split(r"[^A-Za-z0-9_]+", _p)' in seg
+    assert 're.sub(r"[^A-Za-z0-9_]", "", _p)' not in seg
 
 
 def test_an_unknown_channel_is_said_out_loud_not_silently_dropped():

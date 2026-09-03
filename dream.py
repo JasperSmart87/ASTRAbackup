@@ -4787,10 +4787,18 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         # also markdown italic, so _breathHz_ would enter
                         # the ledger with its wrapping intact. No channel of
                         # mine starts or ends with one.
-                        _checks = [_c for _c in
-                                   (re.sub(r"[^A-Za-z0-9_]", "", _p).strip("_")
-                                    for _p in _m.group(1).split(","))
-                                   if _c][:4]
+                        # SPLIT on the separators, do not delete them.
+                        # Deleting turned "proprio_strain: leftHipAbd" into
+                        # "proprio_strainleftHipAbd" and "hands hips" into
+                        # "handships" -- names she never wrote, invented by
+                        # this cleaner and then logged as her inventions.
+                        _checks = []
+                        for _p in re.split(r"[,;]", _m.group(1)):
+                            for _w in re.split(r"[^A-Za-z0-9_]+", _p):
+                                _w = _w.strip("_")
+                                if _w and _w not in _checks:
+                                    _checks.append(_w)
+                        _checks = _checks[:4]
                         q_text = (q_text[:_m.start()]
                                   + q_text[_m.end():]).strip()
                         try:
@@ -4798,10 +4806,105 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             from astra_tools import body as _body_ch  # noqa: PLC0415
                             for _grp in _body_ch.channels().values():
                                 _known.update(_n.lower() for _n in _grp)
+                            # EVERY VOCABULARY THE PROMPT ACTUALLY HANDS
+                            # ME. The worked examples I am told to copy are
+                            #   moves    lookLeft, handsHips, listen
+                            #   asking   grounded, unfalsifiable, depth
+                            #   people   Jasper, last_seen
+                            #   reading  movement, urge, curious
+                            # and the gate knew only body.channels() -- the
+                            # 63 columns of body_log -- so four of my five
+                            # worked examples were rejected by the checker
+                            # that read them. A name from one of these is
+                            # not unreadable; it is settled somewhere else.
+                            _elsewhere = {}
+
+                            def _note(_names, _where):
+                                for _n2 in _names:
+                                    _k2 = str(_n2 or "").strip().lower()
+                                    if _k2 and _k2 not in _known:
+                                        _elsewhere.setdefault(_k2, _where)
+
+                            try:
+                                _mv = set()
+                                for _grp2 in (self._URGE_MOVES or {}).values():
+                                    _mv.update(_grp2 or ())
+                                import motor_memory as _mm  # noqa: PLC0415
+                                _mv.update(_mm.by_move() or {})
+                                _note(_mv, "a MOVE I make -- settled from "
+                                           "motor_memory, not from my body")
+                            except Exception as _mve:  # noqa: BLE001
+                                log.debug(f"[CURIOSITY] moves unknown: {_mve}")
+                            try:
+                                _kinds, _tags = set(), set()
+                                for _r2 in _body_ch.rows()[-400:]:
+                                    for _a2 in (_r2.get("arrived") or []):
+                                        if not isinstance(_a2, dict):
+                                            continue
+                                        if _a2.get("kind"):
+                                            _kinds.add(str(_a2["kind"]))
+                                        if _a2.get("tag"):
+                                            _tags.add(str(_a2["tag"]))
+                                _note(_kinds, "an EVENT that arrives, not a "
+                                              "channel -- count them, or take "
+                                              "them as a share of minutes")
+                                _note(_tags, "the JOINT an event happened at "
+                                             "(its tag). I have no per-joint "
+                                             "column; whole-body strain is "
+                                             "'muscle'")
+                            except Exception as _ake:  # noqa: BLE001
+                                log.debug(f"[CURIOSITY] events unknown: {_ake}")
+                            _note(("grounded", "unsupported", "unfalsifiable",
+                                   "unchecked", "abstained", "depth"),
+                                  "a VERDICT on my own asking -- settled from "
+                                  "body_curiosity, not from my body")
+                            try:
+                                import people as _pp2  # noqa: PLC0415
+                                _note(_pp2.known_names() or (),
+                                      "someone I know -- settled from my "
+                                      "people book, not from my body")
+                                # And the FIELDS on a person, which the
+                                # worked example uses: "Jasper, last_seen".
+                                _note(("last_seen", "last_spoke", "first_met",
+                                       "days_seen", "sightings", "hours",
+                                       "last_conversation", "facts"),
+                                      "a field on someone in my people book, "
+                                      "not a body channel")
+                            except Exception as _pe2:  # noqa: BLE001
+                                log.debug(f"[CURIOSITY] people unknown: {_pe2}")
+                            try:
+                                # My own knowledge tags -- the worked example
+                                # for reading is "movement, urge, curious",
+                                # and all three are tags. So is handships,
+                                # which I spent an afternoon calling one of
+                                # her inventions.
+                                import knowledge as _kn2  # noqa: PLC0415
+                                _tg = getattr(_kn2, "tags", None)
+                                _note(list(_tg() if callable(_tg) else (_tg or ())),
+                                      "one of my own knowledge tags -- "
+                                      "settled from what I have read and "
+                                      "kept, not from my body")
+                            except Exception:  # noqa: BLE001
+                                try:
+                                    import json as _j3, io as _i3  # noqa: PLC0415
+                                    _note(list(_j3.load(_i3.open(
+                                        "knowledge_tags.json",
+                                        encoding="utf-8")) or ()),
+                                        "one of my own knowledge tags -- "
+                                        "settled from what I have read and "
+                                        "kept, not from my body")
+                                except Exception as _ke2:  # noqa: BLE001
+                                    log.debug(f"[CURIOSITY] tags unknown: {_ke2}")
+
                             # A NEAR MISS IS A TYPO, NOT A DIFFERENT
                             # CHANNEL. Live 2026-09-03 I named "curious",
-                            # one suffix off my own "curiosity", and the
-                            # question went out unable to settle.
+                            # one suffix off my own "curiosity".
+                            #
+                            # THIS RUNS SECOND, and the order is the whole
+                            # of that bug: `curious` is the CORRECT name in
+                            # my reading domain, and correcting before
+                            # checking rewrote a right answer into a wrong
+                            # one and logged it as a favour.
                             import difflib as _dl  # noqa: PLC0415
                             _byl = {}
                             for _grp in _body_ch.channels().values():
@@ -4809,7 +4912,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                                     _byl[_n.lower()] = _n
                             _fixed = []
                             for _i, _c in enumerate(_checks):
-                                if _c.lower() in _byl:
+                                if _c.lower() in _byl or _c.lower() in _elsewhere:
                                     continue
                                 # 0.75 is the TIGHTEST cutoff that catches
                                 # curious -> curiosity (ratio 0.750) while
@@ -4825,8 +4928,17 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             if _fixed:
                                 log.info("[CURIOSITY] I meant: " + ", ".join(
                                     f"{_a} -> {_b}" for _a, _b in _fixed))
+                            _placed = {}
+                            for _c in _checks:
+                                _w2 = _elsewhere.get(_c.lower())
+                                if _w2 and _c.lower() not in _known:
+                                    _placed.setdefault(_w2, []).append(_c)
+                            for _w2, _ns in _placed.items():
+                                log.info("[CURIOSITY] " + ", ".join(_ns)
+                                         + " is " + _w2 + ".")
                             _odd = [_c for _c in _checks
-                                    if _c.lower() not in _known]
+                                    if _c.lower() not in _known
+                                    and _c.lower() not in _elsewhere]
                             if _odd:
                                 # AND A WANT IS NOT AN INSTRUMENT. I named
                                 # leftalone / rest / sit / offer as channels;

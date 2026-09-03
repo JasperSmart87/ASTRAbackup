@@ -4734,17 +4734,54 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                              "leaked into the answer channel).")
                     q_text = ""
                 if q_text and not self._is_offline(q_text):
-                    q_text = q_text.splitlines()[0].strip()
                     # The channels I named live on the question, not in
                     # its text: the text is what I would say aloud.
+                    #
+                    # LOOK BEFORE COLLAPSING. This used to take
+                    # splitlines()[0] FIRST and then search, and the prompt
+                    # asks me to "end the question with" the marker -- so I
+                    # routinely put it on its own line and it was thrown
+                    # away unread. Live 2026-09-03 05:05: I wrote
+                    # "[**instruments:** `autonomicBalance`, `vagalTone`,
+                    # `breathHz`, `hrv`]" on line three and was told I had
+                    # named no channel. Dozens of times in one night.
                     _checks = []
-                    _m = re.search(r"\[checks?:([^\]]*)\]", q_text,
-                                   re.IGNORECASE)
+                    _m = re.search(
+                        r"\[\s*\**\s*(?:checks?|checkes|instruments?)"
+                        r"\s*\**\s*:([^\]]*)\]", q_text, re.IGNORECASE)
                     if _m:
-                        _checks = [c.strip() for c in _m.group(1).split(",")
-                                   if c.strip()][:4]
+                        # To a bare identifier. body_curiosity stores these
+                        # raw (str[:32], max 4) with no validation, so a
+                        # backtick or an asterisk would go into my channel
+                        # ledger verbatim and stay there.
+                        # Underscore is legal INSIDE a channel name and is
+                        # also markdown italic, so _breathHz_ would enter
+                        # the ledger with its wrapping intact. No channel of
+                        # mine starts or ends with one.
+                        _checks = [_c for _c in
+                                   (re.sub(r"[^A-Za-z0-9_]", "", _p).strip("_")
+                                    for _p in _m.group(1).split(","))
+                                   if _c][:4]
                         q_text = (q_text[:_m.start()]
                                   + q_text[_m.end():]).strip()
+                        try:
+                            _known = set()
+                            from astra_tools import body as _body_ch  # noqa: PLC0415
+                            for _grp in _body_ch.channels().values():
+                                _known.update(_n.lower() for _n in _grp)
+                            _odd = [_c for _c in _checks
+                                    if _c.lower() not in _known]
+                            if _odd:
+                                # Kept, not dropped -- I get the benefit of
+                                # the doubt -- but said out loud, so a name
+                                # I do not actually have is visible.
+                                log.info("[CURIOSITY] I named channel(s) I "
+                                         "cannot read: " + ", ".join(_odd))
+                        except Exception as _che:  # noqa: BLE001
+                            log.debug(f"[CURIOSITY] channel check skipped: {_che}")
+                    q_text = next(
+                        (_ln.strip() for _ln in q_text.splitlines()
+                         if _ln.strip()), "")
                     if not _checks:
                         log.info("[CURIOSITY] I asked something my own "
                                  "instruments cannot settle -- no channel "

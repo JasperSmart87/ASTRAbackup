@@ -42,3 +42,35 @@ class SentenceWatch(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompletionRestarts(unittest.TestCase):
+    """A completion that says again what was already said is a restart, not
+    a completion. Live 2026-09-03 18:08-18:37 seven replies in a row were
+    shown and spoken twice."""
+
+    def test_a_restart_with_a_variation_is_dropped(self):
+        said = ("*Laughs, lighter but sharper*-alright. Let me run it like this: "
+                "But first-what's *weighted* here? Now: Name it. Not my part, but")
+        raw = ("*Laughs, lighter but sharper*-alright, let me run this instead:\n\n---\n"
+               "Now: \"What if I told you 'The Brick' isn't a metaphor?\"")
+        self.assertTrue(sw._restarted(said, raw))
+        self.assertEqual(sw.complete(lambda s, u: raw, said), "")
+
+    def test_a_restart_from_a_middle_sentence_is_dropped(self):
+        said = ("A *correctness*-like a map without borders. I'll go first: if I'm *weird*, "
+                "I'm trying to remember that I'm not *right*. Like the kind of person who still asks -")
+        raw = ("If I'm *weird*, I'm trying to remember that I'm not *right*. "
+               "Like the kind of person who still asks, because it's funnier")
+        self.assertTrue(sw._restarted(said, raw))
+        self.assertEqual(sw.complete(lambda s, u: raw, said), "")
+
+    def test_a_genuine_completion_is_kept(self):
+        said = "So? Want to try again? Or you want to ask how it looks when I fail? *(Either way,"
+        raw = "the quiet frustration of a tool left unfinished."
+        self.assertFalse(sw._restarted(said, raw))
+        self.assertIn("unfinished", sw.complete(lambda s, u: raw, said))
+
+    def test_too_short_to_judge_is_not_called_a_restart(self):
+        self.assertFalse(sw._restarted("I think we should", "go."))
+

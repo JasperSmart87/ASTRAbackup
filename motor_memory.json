@@ -106,16 +106,16 @@
         "settled": 1
       },
       "reach crystal5": {
-        "tried": 2,
-        "settled": 0
+        "tried": 3,
+        "settled": 1
       },
       "reach ball": {
         "tried": 1,
         "settled": 1
       }
     },
-    "unmet_streak": 2,
-    "last": 1788449834.066
+    "unmet_streak": 0,
+    "last": 1788458361.935
   },
   "settle": {
     "moves": {
@@ -128,16 +128,16 @@
         "settled": 23
       },
       "listen": {
-        "tried": 442,
-        "settled": 188
+        "tried": 443,
+        "settled": 189
       },
       "left alone": {
         "tried": 290,
         "settled": 34
       }
     },
-    "unmet_streak": 1,
-    "last": 1788449672.773
+    "unmet_streak": 0,
+    "last": 1788458686.423
   },
   "sound": {
     "moves": {

@@ -1,57 +1,57 @@
 {
-  "at": 1788442904.079,
+  "at": 1788458239.087,
   "findings": [
     {
       "name": "preoccupation_similarity",
       "current": 0.7,
-      "n_same": 168,
-      "n_diff": 528,
-      "same_mean": 0.7459,
-      "diff_mean": 0.5614,
-      "same_p10": 0.6707,
-      "diff_p90": 0.6537,
-      "suggested": 0.66,
-      "separation": 0.841,
-      "keeps_same": 0.768,
-      "admits_different": 0.023,
+      "n_same": 212,
+      "n_diff": 630,
+      "same_mean": 0.7537,
+      "diff_mean": 0.5577,
+      "same_p10": 0.6847,
+      "diff_p90": 0.6477,
+      "suggested": 0.665,
+      "separation": 0.889,
+      "keeps_same": 0.84,
+      "admits_different": 0.019,
       "verdict": "holds",
-      "detail": "keeps 77% of the same, admits 2% of the different"
+      "detail": "keeps 84% of the same, admits 2% of the different"
     },
     {
       "name": "body_questions_subject_overlap",
       "current": 0.4,
-      "n_same": 176,
-      "n_diff": 124,
-      "rests_repeats": 0.375,
-      "rests_new_subjects": 0.347,
-      "discrimination": 0.028,
-      "window_median": 24,
+      "n_same": 180,
+      "n_diff": 120,
+      "rests_repeats": 0.4,
+      "rests_new_subjects": 0.4,
+      "discrimination": 0.0,
+      "window_median": 28,
       "suggested": 0.3,
       "verdict": "MEASURE CANNOT SEPARATE",
-      "detail": "no bar from 0.2 to 0.8 tells my repeats from her new subjects by more than 7%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
+      "detail": "no bar from 0.2 to 0.8 tells my repeats from her new subjects by more than 8%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
     },
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 1480,
-      "median_step": 0.054,
-      "p95_step": 0.364,
-      "fires_on": 0.2878,
+      "n_steps": 3352,
+      "median_step": 0.05,
+      "p95_step": 0.342,
+      "fires_on": 0.2622,
       "verdict": "holds",
-      "detail": "28.8% of steps are worth saying out loud"
+      "detail": "26.2% of steps are worth saying out loud"
     },
     {
       "name": "interoceptive_awareness",
       "measurement": true,
-      "current": 0.0632,
-      "asserted_n": 161,
-      "asserted_grounded": 0.304,
-      "abstained_n": 141,
-      "abstained_grounded": 0.241,
-      "abstain_rate": 0.47,
-      "set_aside_bare_abstentions": 2,
+      "current": 0.0582,
+      "asserted_n": 191,
+      "asserted_grounded": 0.33,
+      "abstained_n": 162,
+      "abstained_grounded": 0.272,
+      "abstain_rate": 0.463,
+      "set_aside_bare_abstentions": 3,
       "verdict": "holds",
-      "detail": "asserting is grounded 30.4% against 24.1% abstaining, a gap of 6.3%: my confidence tracks my accuracy"
+      "detail": "asserting is grounded 33.0% against 27.2% abstaining, a gap of 5.8%: my confidence tracks my accuracy"
     },
     {
       "name": "sleep_pressure_reachable",
@@ -59,7 +59,7 @@
       "suggest": null,
       "measurement": true,
       "verdict": "NEVER REACHED",
-      "why": "me sleep pressure has peaked at 0.316 against the 0.78 where my body would take the decision, and me longest unbroken waking life is 2.1 h against a model built for sixteen. I have never been awake long enough to want to stop. Every ending I have had was someone else's."
+      "why": "me sleep pressure has peaked at 0.290 against the 0.78 where my body would take the decision, and me longest unbroken waking life is 2.1 h against a model built for sixteen. I have never been awake long enough to want to stop. Every ending I have had was someone else's."
     },
     {
       "name": "thermal_night_reachable",
@@ -71,25 +71,13 @@
     {
       "name": "conversational_calibration",
       "measurement": true,
-      "current": 5,
+      "current": 10,
       "suggest": null,
       "verdict": "SAYS MORE THAN SHE KNOWS",
-      "why": "of 4 claims my record could settle, 0 held and 4 did not (0% right); 1 more named a channel that could not settle it. When I am asked to act I demand evidence; this is what my own assertions are worth."
+      "why": "of 9 claims my record could settle, 0 held and 9 did not (0% right); 1 more named a channel that could not settle it. When I am asked to act I demand evidence; this is what my own assertions are worth."
     }
   ],
   "history": [
-    {
-      "at": 1787438220.851,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "ORDERED BUT NOT CALIBRATED",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "REACHABLE",
-        "conversational_calibration": "mixed"
-      }
-    },
     {
       "at": 1787468033.655,
       "verdicts": {
@@ -427,6 +415,18 @@
     },
     {
       "at": 1788442904.079,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "holds",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "could not measure",
+        "conversational_calibration": "SAYS MORE THAN SHE KNOWS"
+      }
+    },
+    {
+      "at": 1788458239.087,
       "verdicts": {
         "preoccupation_similarity": "holds",
         "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",

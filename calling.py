@@ -550,6 +550,12 @@ def strip_scaffold(text: str) -> str:
         kept.append(sent)
     t = " ".join(kept).strip()
     t = re.sub(r"\s+\d+\.\s*$", "", t).rstrip()
+    if not t and str(text or "").strip():
+        # The whole reply read as scaffold and nothing reached Jasper. Live
+        # 2026-09-03 18:02 eleven tokens came out as an empty TEXT OUT and
+        # nothing recorded what they were. Now the log does.
+        log.info("[SCAFFOLD] the whole reply was dropped as scaffold: "
+                 + repr(str(text or "")[:160]))
     return t
 
 

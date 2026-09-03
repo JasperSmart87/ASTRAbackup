@@ -3977,6 +3977,22 @@ def _discord_visit(new_text: str) -> dict:
     return out
 
 
+def _in_conversation(idle_min: float) -> bool:
+    """A human typed or spoke within idle_min minutes.
+
+    Free time is not free time while Jasper is mid-sentence. An offer asked
+    then leaves its question in her working context, and live 2026-09-03
+    18:27 her next reply to him opened with the answer to it -- "YES. ---
+    Discord reads: ..." -- the offer having come 36 s after her reply, while
+    he was typing. last_human_time is stamped by typed and spoken input only.
+    """
+    try:
+        human = float(last_human_time or 0.0)
+        return human > 0.0 and (time.time() - human) < float(idle_min) * 60.0
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _discord_free_time_step() -> str:
     """One step of the watcher: if there is something new, she is free, and
     enough time has passed, ask her whether she wants to look; yes -> visit.
@@ -3991,6 +4007,8 @@ def _discord_free_time_step() -> str:
             return "occupied"
     except Exception:  # noqa: BLE001
         pass
+    if _in_conversation(_discord_cfg("visit_idle_min", 5.0)):
+        return "in conversation"
     if not _settled(_discord_cfg("settle_min", 10.0)):
         return "still waking"
     rows = _ds.new_messages()
@@ -4010,6 +4028,9 @@ def _discord_free_time_step() -> str:
         return "no answer of hers"
     wants = _read_yes_no(a or "")
     log.info(f"[DISCORD] asked; she said {a!r} -> {wants}")
+    if wants is None:
+        # Not a no. Live 18:27 she answered in verse and this line said no.
+        return "could not read her answer: " + repr(str(a or "")[:80])
     if wants is not True:
         return "no"
     _discord_visit(_ds.new_text())
@@ -4025,7 +4046,8 @@ def discord_watcher() -> None:
             continue
         try:
             what = _discord_free_time_step()
-            if what not in ("off", "nothing new", "asked recently", "busy", "occupied"):
+            if what not in ("off", "nothing new", "asked recently", "busy", "occupied",
+                            "in conversation"):
                 log.info(f"[DISCORD] free time: {what}")
         except Exception as _we:  # noqa: BLE001
             log.warning(f"[DISCORD] watcher: {type(_we).__name__}: {_we}")
@@ -4261,6 +4283,8 @@ def _game_free_time_step() -> str:
             return "occupied"
     except Exception:  # noqa: BLE001
         pass
+    if _in_conversation(_games_cfg("idle_min", 5.0)):
+        return "in conversation"
     if not _settled(_games_cfg("settle_min", 20.0)):
         return "still waking"
     gap_s = float(_games_cfg("offer_min_interval_h", 6.0)) * 3600.0
@@ -4299,7 +4323,7 @@ def games_watcher() -> None:
             continue
         try:
             what = _game_free_time_step()
-            if what not in ("off", "offered recently", "busy", "occupied"):
+            if what not in ("off", "offered recently", "busy", "occupied", "in conversation"):
                 log.info(f"[GAME] free time: {what}")
         except Exception as _we:  # noqa: BLE001
             log.warning(f"[GAME] watcher: {type(_we).__name__}: {_we}")

@@ -5,6 +5,7 @@ Speech ignores that prompt. The extra words are spoken after a breath.
 """
 from __future__ import annotations
 
+import re
 from typing import Callable, Optional
 
 from log import get_logger
@@ -27,6 +28,24 @@ def _strip_repeat(spoken: str, more: str) -> str:
     if m.lower().startswith(s.lower()):
         m = m[len(s):].strip()
     return m
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
+
+
+def _restarted(said: str, more: str) -> bool:
+    """A completion that begins by saying again something already said is a
+    restart, not a completion. The model does it with a variation, or from
+    a sentence in the middle, so an exact-prefix check misses it: the first
+    stretch of the completion, letters and digits only, looked for anywhere
+    in what was said. Live 2026-09-03 18:08-18:37 seven replies in a row
+    were shown and spoken twice."""
+    m, s = _norm(more), _norm(said)
+    if not m or not s:
+        return False
+    head = m[:28]
+    return len(head) >= 12 and head in s
 
 
 def complete(ask: Callable[[str, str], str], spoken: str) -> str:
@@ -69,6 +88,10 @@ def complete(ask: Callable[[str, str], str], spoken: str) -> str:
         pass
     more = _strip_repeat(said, raw)
     if not more or len(more) < 2:
+        return ""
+    if _restarted(said, more):
+        log.info("[SENTENCE] the completion said again what was already said; dropped: "
+                 + more[:60])
         return ""
     log.info("[SENTENCE] complete: " + more[:80])
     return more

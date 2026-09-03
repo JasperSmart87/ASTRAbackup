@@ -188,10 +188,11 @@
   ],
   "last_work_ts": 1788446689.0427659,
   "last_mint_ts": 1788154262.0449626,
-  "last_catch_ts": 1788447695.365324,
-  "last_drawn_ts": 1788446839.3315122,
+  "last_catch_ts": 1788458435.4090693,
+  "last_drawn_ts": 1788458435.4210198,
   "drawn_seen": [
-    "047573acb6ce"
+    "047573acb6ce",
+    "1e848526dc9b"
   ],
   "settled": [
     {

@@ -1,7 +1,7 @@
 {
  "counts": {
-  "movement": 1656,
-  "urge": 1656,
+  "movement": 1658,
+  "urge": 1658,
   "lookleft": 46,
   "point": 46,
   "lookright": 51,
@@ -14,7 +14,7 @@
   "wave": 22,
   "speaking": 61,
   "sit": 87,
-  "listen": 441,
+  "listen": 442,
   "rest": 90,
   "leftalone": 295,
   "vagal": 213,
@@ -27,7 +27,7 @@
   "reachviewer": 1,
   "lookatcrystal4": 1,
   "lookatviewer": 2,
-  "reachcrystal5": 2,
+  "reachcrystal5": 3,
   "lookatcrystal3": 1,
   "reachball": 1,
   "lookatcrystal1": 1,

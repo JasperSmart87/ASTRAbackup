@@ -921,6 +921,7 @@ class DiscordConfig:
     max_posts_per_hour: int = 20            # replies + posts, her cap
     max_inbound_per_min: int = 2            # mentions/DMs put to her as turns, per minute
     visit_min_interval_min: float = 30.0    # how often, at most, she is asked whether she wants to look
+    visit_idle_min: float = 5.0             # no offer within this many minutes of a human typing or speaking
     settle_min: float = 10.0                # nothing asks her anything for this long after she wakes
     visit_rounds: int = 4                   # call rounds in one visit (capped by calling.MAX_ROUNDS_CAP)
 
@@ -933,6 +934,7 @@ class GamesConfig:
     max_rounds: int = 40                 # asks per sitting
     offer_min_interval_h: float = 6.0    # how often, at most, she is asked whether she wants to play
     settle_min: float = 20.0             # nothing offers her a game for this long after she wakes
+    idle_min: float = 5.0                # no offer within this many minutes of a human typing or speaking
     ask_timeout_s: float = 180.0         # one model reply, per move
     reflect_min_moves: int = 40          # a diagnosis from fewer moves than this is a superstition
     reflect_min_hours: float = 6.0       # how often, at most, she reads her own record at the table

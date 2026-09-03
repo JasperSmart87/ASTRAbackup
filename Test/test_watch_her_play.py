@@ -512,3 +512,33 @@ def test_the_bat_handles_already_running_and_a_tokenless_shell():
     assert "run this again" not in BAT, "she boots regardless; that line was false"
     assert "<" not in _between(BAT, "if not defined ASTRA_DISCORD_TOKEN (", ":bridge_done"), (
         "no redirection characters inside an echo")
+
+
+# ------------------------------------------- the 17:46 run: free time and the log
+def test_free_time_is_not_free_time_mid_conversation(monkeypatch):
+    """The Discord offer fired 36 s after her reply to Jasper, while he was
+    typing; her next reply to HIM opened with the answer to it."""
+    monkeypatch.setattr(app, "last_human_time", time.time() - 30)
+    assert app._in_conversation(5.0) is True
+    monkeypatch.setattr(app, "last_human_time", time.time() - 6 * 60)
+    assert app._in_conversation(5.0) is False
+    monkeypatch.setattr(app, "last_human_time", 0.0)
+    assert app._in_conversation(5.0) is False, "nobody has spoken yet: not a conversation"
+    src = io.open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
+    for fn in ("def _game_free_time_step", "def _discord_free_time_step"):
+        seg = _between(src, fn, "\ndef ")
+        assert 'return "in conversation"' in seg, fn
+        assert seg.index("_in_conversation(") < seg.index("_settled("), (
+            fn + ": before the settle clock, so the line says which it was")
+    assert src.count('"in conversation")') == 2, "both watchers keep quiet about it"
+    import config
+    assert config.CONFIG.games.idle_min == 5.0
+    assert config.CONFIG.discord.visit_idle_min == 5.0
+
+
+def test_the_discord_line_does_not_call_an_unreadable_answer_no():
+    src = io.open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
+    seg = _between(src, "def _discord_free_time_step", "\ndef discord_watcher")
+    assert "if wants is None:" in seg and "could not read her answer" in seg
+    assert seg.index("if wants is None:") < seg.index('return "no"')
+

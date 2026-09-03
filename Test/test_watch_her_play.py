@@ -374,6 +374,32 @@ def test_a_dropped_sse_client_is_closed_not_pinged_forever():
     assert gen.index("mine in _event_clients") < gen.index('"type":"ping"')
 
 
+def test_a_yes_that_names_the_game_is_the_whole_answer(monkeypatch):
+    """Live 17:18: 'yes ... CALL play wordle', asked again, unreadable,
+    logged as no."""
+    asked = []
+    monkeypatch.setattr(app, "_ask_her", lambda q, speaker="": (asked.append(q), ('yes\n\n**CALL:** {"fn": "play", "args": {"game": "wordle"}}', False))[1])
+    monkeypatch.setattr(app, "_reply_is_hers", lambda t: True)
+    monkeypatch.setattr(app, "push_event", lambda k, d: None)
+    opened = []
+    monkeypatch.setattr(app, "_open_and_play", lambda g, seed=None: (opened.append(g), {"game": g, "open": True, "playing": True})[1])
+    out = app._game_ask_her()
+    assert opened == ["wordle"] and out["playing"] is True and out["named_in"] == "the yes"
+    assert len(asked) == 1, "she named it; asking which one again is not listening"
+
+
+def test_the_free_time_line_says_what_happened():
+    line = app._game_outcome_line
+    assert line({"playing": True}) == "playing"
+    assert line({"asked": True, "wants": False, "answer": "no thanks"}) == "no"
+    assert line({"asked": True, "wants": None, "answer": "hmm"}).startswith("could not read her answer")
+    assert line({"asked": True, "wants": True, "game": "", "answer": "the blue one"}).startswith("yes, but named no game")
+    assert line({"asked": True, "wants": True, "busy": False, "answer": "yes"}) == "yes, then the model dropped before she named one"
+    assert line({"asked": True, "hers": False}).startswith("not hers")
+    assert line({"asked": True, "busy": True}) == "busy"
+    assert line({"asked": False, "already": True, "game": "a sitting"}) == "busy"
+
+
 # ------------------------------------------------------ second pass: the bridge
 bridge = pytest.importorskip("astra_discord")
 ds = pytest.importorskip("discord_state")
@@ -401,18 +427,61 @@ def test_check_reports_each_state_and_never_prints_the_token(monkeypatch, capsys
 
 
 def test_a_second_bridge_refuses_to_start_and_check_says_so(monkeypatch, capsys):
+    """The lock is the fact. A heartbeat was time-enforced and had two
+    windows (two starts within half a second; a login slower than the
+    beat); the kernel holds the lock and drops it on any death."""
+    monkeypatch.setenv("ASTRA_DISCORD", "1")
+    monkeypatch.setenv("ASTRA_DISCORD_TOKEN", "sekrit-token-value")
+    _channels(monkeypatch, ["general"])
+    held = bridge._try_lock()          # another bridge, for the length of this test
+    assert held is not None
+    try:
+        os.makedirs(ds.DIR, exist_ok=True)
+        with io.open(ds.bridge_beat_path(), "w", encoding="utf-8") as fh:
+            json.dump({"pid": 424242, "ts": time.time()}, fh)
+        assert bridge.other_bridge() is not None
+        assert bridge.check() == 3
+        assert bridge.main() == 3, "refused before discord is even imported"
+        assert bridge._LOCK_FD is None, "the loser holds nothing"
+        out = capsys.readouterr().out
+        assert "sekrit-token-value" not in out and "424242" in out
+    finally:
+        bridge._unlock(held)
+    # The lock is free, but the fake beat is still fresh -- and a fresh beat
+    # from another pid is a bridge too. Stale it, then nobody is there.
+    with io.open(ds.bridge_beat_path(), "w", encoding="utf-8") as fh:
+        json.dump({"pid": 424242, "ts": time.time() - 60}, fh)
+    assert bridge.other_bridge() is None, "lock released and beat stale: nobody there"
+    assert bridge.check() == 0
+
+
+def test_a_fresh_beat_from_another_pid_is_a_bridge_too(monkeypatch):
+    """The bridge on Jasper's machine when this landed was the old code: it
+    beats and holds no lock. It must still block a twin. A stale beat is a
+    dead bridge and blocks nothing."""
     monkeypatch.setenv("ASTRA_DISCORD", "1")
     monkeypatch.setenv("ASTRA_DISCORD_TOKEN", "sekrit-token-value")
     os.makedirs(ds.DIR, exist_ok=True)
     with io.open(ds.bridge_beat_path(), "w", encoding="utf-8") as fh:
         json.dump({"pid": 424242, "ts": time.time()}, fh)
-    assert ds.bridge_alive() is True and bridge.other_bridge() is not None
-    assert bridge.check() == 3
-    assert bridge.main() == 3, "refused before discord is even imported"
-    assert "sekrit-token-value" not in capsys.readouterr().out
+    assert bridge.other_bridge() is not None
+    assert bridge.main() == 3 and bridge._LOCK_FD is None, "refused, and the lock let go"
+    fd = bridge._try_lock()
+    assert fd is not None, "the loser let the lock go"
+    bridge._unlock(fd)
     with io.open(ds.bridge_beat_path(), "w", encoding="utf-8") as fh:
         json.dump({"pid": 424242, "ts": time.time() - 60}, fh)
-    assert ds.bridge_alive() is False and bridge.other_bridge() is None, "a stale beat is a dead bridge"
+    assert ds.bridge_alive() is False and bridge.other_bridge() is None
+
+
+def test_the_lock_is_taken_once_and_released():
+    a = bridge._try_lock()
+    assert a is not None
+    assert bridge._try_lock() is None, "held: a second taker fails at once, no waiting"
+    bridge._unlock(a)
+    b = bridge._try_lock()
+    assert b is not None, "released: free again"
+    bridge._unlock(b)
 
 
 def test_my_own_beat_is_not_another_bridge():

@@ -341,13 +341,19 @@ def bridge_beat_path() -> str:
 
 
 def bridge_beat() -> Optional[Dict[str, Any]]:
-    """The bridge's heartbeat {pid, ts}, or None if none was ever written."""
-    try:
-        with io.open(bridge_beat_path(), encoding="utf-8") as fh:
-            d = json.load(fh)
-        return d if isinstance(d, dict) else None
-    except (OSError, ValueError):
-        return None
+    """The bridge's heartbeat {pid, ts}, or None if none was ever written.
+
+    Read twice: on Windows a reader can catch the file mid-replace and see
+    nothing, and one such read would flip the dashboard to NOT running for
+    a poll."""
+    for _ in range(2):
+        try:
+            with io.open(bridge_beat_path(), encoding="utf-8") as fh:
+                d = json.load(fh)
+            return d if isinstance(d, dict) else None
+        except (OSError, ValueError):
+            time.sleep(0.02)
+    return None
 
 
 def bridge_alive(now: Optional[float] = None) -> bool:

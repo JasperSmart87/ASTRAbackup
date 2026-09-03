@@ -4212,6 +4212,17 @@ def _game_ask_her() -> dict:
     push_event("message", {"sender": "astra", "text": a1})
     if wants is not True:
         return {"asked": True, "wants": wants, "answer": a1}
+    # She may have named it already. Live 2026-09-03 17:18 she answered
+    # "yes" and CALL play wordle in one breath, was asked "which one?"
+    # again, and the second answer could not be read: logged as "no". A
+    # yes that names a game is the whole answer; the name is hers, in her
+    # own words, and asking twice for it is not listening.
+    low1 = str(a1 or "").lower()
+    pick1 = next((g for g in names if g in low1), "")
+    if pick1:
+        out = _open_and_play(pick1)
+        out.update({"asked": True, "wants": True, "answer": a1, "named_in": "the yes"})
+        return out
     q2 = "Which one: " + ", ".join(names) + "? Say just the name."
     push_event("message", {"sender": "user", "text": "[game table] " + q2})
     a2, busy2 = _ask_her(q2, speaker="the game table")
@@ -4257,7 +4268,28 @@ def _game_free_time_step() -> str:
         return "offered recently"
     _game_last_ask_ts[0] = time.time()
     out = _game_ask_her()
-    return "playing" if out.get("playing") else ("busy" if out.get("busy") else "no")
+    return _game_outcome_line(out)
+
+
+def _game_outcome_line(out: dict) -> str:
+    """What the offer came to, in words that are true. "no" used to stand
+    for everything that was not playing or busy -- including a yes whose
+    second answer could not be read. "no" is a no."""
+    if out.get("playing"):
+        return "playing"
+    if out.get("busy") or out.get("already"):
+        return "busy"
+    if out.get("hers") is False:
+        return "not hers (cached stand-in); nothing was asked of her"
+    if out.get("error"):
+        return "error: " + str(out.get("error"))[:80]
+    if out.get("wants") is False:
+        return "no"
+    if out.get("wants") is None:
+        return "could not read her answer: " + repr(str(out.get("answer") or "")[:80])
+    if "game" not in out:
+        return "yes, then the model dropped before she named one"
+    return "yes, but named no game: " + repr(str(out.get("answer") or "")[:80])
 
 
 def games_watcher() -> None:

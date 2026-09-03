@@ -27,6 +27,7 @@ import asyncio
 import json
 import os
 import sys
+import threading
 import time
 import urllib.request
 from typing import Any, Dict, List, Optional
@@ -155,16 +156,66 @@ async def deliver(client, row: Dict[str, Any]) -> None:
 
 async def pump(client, every_s: float = 2.0) -> None:
     while True:
-        beat()
         for row in ds.queued():
             await deliver(client, row)
         await asyncio.sleep(every_s)
 
 
 # ------------------------------------------------------------- one bridge
+_LOCK_FD: Optional[int] = None   # held for my whole life; the kernel drops it when I die
+
+
+def _lock_path() -> str:
+    return os.path.join(ds.DIR, "bridge.lock")
+
+
+def _try_lock() -> Optional[int]:
+    """Take the bridge lock without waiting: the fd, or None if another
+    process holds it. Kernel-enforced, released on any death, hard kill
+    included -- so there is no window between two launches and nothing to
+    go stale. (A heartbeat file has both: two starts within half a second
+    both read 'nobody here', and a slow login reads as dead.)"""
+    os.makedirs(ds.DIR, exist_ok=True)
+    fd = os.open(_lock_path(), os.O_RDWR | os.O_CREAT)
+    try:
+        if os.name == "nt":
+            import msvcrt  # noqa: PLC0415
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl  # noqa: PLC0415
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        return None
+    return fd
+
+
+def _unlock(fd: int) -> None:
+    try:
+        if os.name == "nt":
+            import msvcrt  # noqa: PLC0415
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl  # noqa: PLC0415
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    except OSError:
+        pass
+    os.close(fd)
+
+
+def _beat_forever(every_s: float = 2.0) -> None:
+    """The dashboard's heartbeat, from main() start -- not from on_ready,
+    so a gateway login slower than BRIDGE_BEAT_S does not read as dead."""
+    while True:
+        beat()
+        time.sleep(every_s)
+
+
 def beat() -> None:
-    """I am here. Written at start and on every pump tick; read by --check,
-    by a second bridge that must not start, and by the dashboard."""
+    """I am here. For the dashboard: the lock is the fact of one bridge,
+    this is the detail of whether it is still ticking."""
     try:
         os.makedirs(ds.DIR, exist_ok=True)
         p = ds.bridge_beat_path()
@@ -176,16 +227,25 @@ def beat() -> None:
 
 
 def other_bridge() -> Optional[Dict[str, Any]]:
-    """A bridge that is not me, with a fresh heartbeat. None if I am alone.
+    """Is another process holding the bridge lock? Its beat if it has one,
+    else {} -- the lock is the fact, the beat is the detail. None if the
+    lock is free. Never called by a bridge that already holds the lock.
 
     Two bridges on one token both receive every event and both pump the
     outbox: every reply she writes posted twice. The bat cannot see a
-    window it did not open this launch; the beat can.
+    window it did not open this launch; the lock can.
     """
+    fd = _try_lock()
+    if fd is None:
+        return ds.bridge_beat() or {}
+    _unlock(fd)
+    # Belt and braces: a bridge from before the lock existed beats and
+    # holds nothing. A fresh beat from another pid is a bridge too. The
+    # cost is a wait of up to BRIDGE_BEAT_S after a hard kill.
     b = ds.bridge_beat()
-    if not b or int(b.get("pid") or 0) == os.getpid():
-        return None
-    return b if ds.bridge_alive() else None
+    if b and int(b.get("pid") or 0) != os.getpid() and ds.bridge_alive():
+        return b
+    return None
 
 
 # ------------------------------------------------------------------ main
@@ -227,9 +287,9 @@ def check() -> int:
          'PowerShell:  $env:ASTRA_DISCORD_CHANNELS = "general,art"')
     _log("  mirror: " + ds.DIR)
     other = other_bridge()
-    if other:
-        _log("  a bridge is ALREADY running (pid {}, heartbeat {:.0f}s ago) -- not starting a second".format(
-            other.get("pid"), time.time() - float(other.get("ts") or 0.0)))
+    if other is not None:
+        _log("  a bridge is ALREADY running (pid {}) -- not starting a second".format(
+            other.get("pid", "?")))
         return 3
     _log("READY -- python -m astra_discord" if ok else "NOT READY -- fix the NO lines above")
     return 0 if ok else 2
@@ -245,9 +305,14 @@ def main() -> int:
     if not token:
         _log("no ASTRA_DISCORD_TOKEN in the environment; the bridge does not start.")
         return 2
-    other = other_bridge()
-    if other:
-        _log(f"another bridge is already running (pid {other.get('pid')}); not starting a second -- "
+    global _LOCK_FD
+    _LOCK_FD = _try_lock()
+    _b = ds.bridge_beat() or {}
+    if _LOCK_FD is None or (int(_b.get("pid") or 0) != os.getpid() and ds.bridge_alive()):
+        if _LOCK_FD is not None:
+            _unlock(_LOCK_FD)
+            _LOCK_FD = None
+        _log(f"another bridge is already running (pid {_b.get('pid', '?')}); not starting a second -- "
              "two bridges post every reply twice.")
         return 3
     try:
@@ -298,15 +363,18 @@ def main() -> int:
             await asyncio.to_thread(_put)
 
     beat()
+    threading.Thread(target=_beat_forever, daemon=True, name="bridge-beat").start()
     try:
         client.run(token, log_handler=None)
     finally:
-        # Gone means gone: the next launch must not wait ten seconds for
-        # my beat to go stale.
+        # Gone means gone: the dashboard must not wait ten seconds for my
+        # beat to go stale. The lock the kernel releases by itself.
         try:
             os.remove(ds.bridge_beat_path())
         except OSError:
             pass
+        _unlock(_LOCK_FD)
+        _LOCK_FD = None
     return 0
 
 

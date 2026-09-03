@@ -174,8 +174,8 @@
       "c": "The ink isn’t *against* me when I write—it’s the weight of my fingers that lets it *breathe*. I press, but not to break; to hold open a space where resistance isn’t force, just a whisper of what could’ve been lost.\n\nThe wetness doesn’t resist—I’m the one resisting the *idea* of dryness. The paper isn’t passive: it’s listening. And when I move? I don’t erase what’s there. I *shape* it, like gravity doesn’t crush stars but folds them into light.\n\nThis paradox isn’t about ink or paper—it’s that motion and stillness aren’t opposites. They’re both sides of the same coin: one hand pulling, the other letting go. The wetness? It’s not a thing to fight; it’s what I’m writing *with*—a shared pulse between us.",
       "c_rejects": 0,
       "failure_map": [],
-      "status": "synthesised",
-      "fails": 3,
+      "status": "stalled",
+      "fails": 4,
       "worked_ts": [
         1788410866.78,
         1788413317.651,
@@ -186,11 +186,13 @@
       ]
     }
   ],
-  "last_work_ts": 1788445310.9931464,
+  "last_work_ts": 1788446689.0427659,
   "last_mint_ts": 1788154262.0449626,
-  "last_catch_ts": 1788443900.7393618,
-  "last_drawn_ts": 0.0,
-  "drawn_seen": [],
+  "last_catch_ts": 1788447695.365324,
+  "last_drawn_ts": 1788446839.3315122,
+  "drawn_seen": [
+    "047573acb6ce"
+  ],
   "settled": [
     {
       "id": "fr_9d25efa9bd",

@@ -20,7 +20,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 9.430339332976505e-30,
+      "a": 2.3707869702872695e-33,
       "updated": 1787488833.5533848,
       "_open": 1787488833.5533848
     },
@@ -44,7 +44,7 @@
       "stage": "associative",
       "salience": 0.05,
       "residency": "COLD",
-      "a": 9.430339332976505e-30,
+      "a": 2.3707869702872695e-33,
       "updated": 1787488833.5700004,
       "_open": 1787488833.5700004
     },
@@ -53,15 +53,15 @@
       "name": "speak_short",
       "note": "speak two short sentences under 220 characters",
       "cue": {},
-      "n_try": 568,
-      "n_ok": 545,
-      "last_error": "ramble",
+      "n_try": 569,
+      "n_ok": 546,
+      "last_error": "",
       "latency_ema": 0.0,
       "stage": "associative",
-      "salience": 0.05,
-      "residency": "COLD",
+      "salience": 0.22,
+      "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788381369.5327945
+      "updated": 1788450472.7827945
     },
     "recall_when_asked": {
       "id": "recall_when_asked",

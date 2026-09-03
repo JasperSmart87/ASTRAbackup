@@ -148,8 +148,17 @@ class LocalEmbedder:
 
         if self._mode == "local":
             try:
-                vecs = self._local_model.encode(
-                    texts, convert_to_numpy=True, normalize_embeddings=False)
+                # One SentenceTransformer, many threads. _probe holds
+                # this same lock for the whole ~15s model load, so every
+                # caller that asks during it is released together and
+                # enters encode() concurrently -- which is the 'size of
+                # tensor a (48) must match tensor b (4)' at boot on
+                # 2026-09-02: three inside one second, each falling back
+                # to a hash and silently degrading that lookup.
+                with self._lock:
+                    vecs = self._local_model.encode(
+                        texts, convert_to_numpy=True,
+                        normalize_embeddings=False)
                 return [list(map(float, v)) for v in vecs]
             except Exception as e:  # noqa: BLE001
                 log.warn(f"Local embedder failed mid-flight ({e}); hash fallback for this call.")

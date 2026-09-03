@@ -543,6 +543,14 @@ class AstraMouth:
         for _pat, _sound in self._VOCAL:
             text = _pat.sub(_sound, text)
         text = re.sub(r"\*.*?\*", "", text)
+        # The line above needs a PAIR. speech_early cuts clauses on . ! ? and
+        # , so an emphasis span is routinely split across the cut and an ODD
+        # asterisk reaches piper, which says the word "asterisk" out loud
+        # (live 2026-09-02 21:36). Only the markers piper actually voices --
+        # measured with this voice: * # ~ are audible, backtick, pipe,
+        # underscore, --- and "- " are silent, so touching those would
+        # change her speech for no gain.
+        text = re.sub(r"[*#~]+", " ", text)
         return re.sub(r"\s{2,}", " ", text).strip()
 
     def _length_scale_args(self):

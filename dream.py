@@ -979,6 +979,90 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.debug(f"[MOVE] something-else skipped: {_ee}")
             return None
 
+    @staticmethod
+    def _unfence(code: str) -> str:
+        """The code inside the largest fenced block; failing that, every
+        fence line dropped; a leading 'python' word removed. Models emit
+        full fenced blocks, and a closing ``` that survives hits the AST
+        check as a syntax error (live 2026-08-08 00:16)."""
+        code = str(code or "").strip()
+        if "```" in code:
+            blocks = re.findall(r"```(?:[a-zA-Z]+)?\s*\n(.*?)```", code, re.S)
+            if blocks:
+                code = max(blocks, key=len).strip()
+            else:
+                code = "\n".join(ln for ln in code.splitlines()
+                                 if not ln.strip().startswith("```")).strip()
+        if code.lower().startswith("python"):
+            code = code[6:].lstrip()
+        return code
+
+    @staticmethod
+    def _curio_fix_tries() -> int:
+        try:
+            return int(getattr(getattr(CONFIG, "project", None),
+                               "curiosity_fix_attempts", 1))
+        except Exception:  # noqa: BLE001
+            return 1
+
+    def _curio_fix_once(self, name: str, code: str, raw: str) -> str:
+        """The game runner's shape, for my own computations: a failure is
+        handed back with the error, I fix it ONCE, and it runs again under
+        the same name so the runner counts attempt 2/2.
+
+        Measured 2026-09-03 over my last 120 curiosity artifacts: 60 failed
+        at attempt 1 and NOT ONE has a second attempt, while the message I
+        was handed said "(attempt 1/2). Fix the single error". The Architect
+        loop re-issues a fixed EXPERIMENT next cycle; this loop never did.
+        The same missing retry took Wordle from 0 of 50 to winning.
+
+        Returns the result to carry on with: the second run's if there was
+        one, else the first. Never re-runs unchanged code; SKIP is no fix;
+        a refusal or a downgrade is not mine to fix.
+        """
+        r = str(raw or "")
+        if not r.lstrip().upper().startswith("ERROR"):
+            return r
+        if self._curio_fix_tries() < 1:
+            return r
+        why = ""
+        lines = [x.strip() for x in r.splitlines() if x.strip()]
+        for ln in reversed(lines):
+            if re.match(r"^[A-Za-z_.]*(Error|Exception|Warning)", ln):
+                why = ln
+                break
+        if not why and lines:
+            why = lines[-1]
+        cap = 1400
+        err = r if len(r) <= cap else (r[:cap // 2] + " ...[middle trimmed]... "
+                                       + r[-(cap // 2):])
+        prompt = ("My computation failed. The error, last line first:\n"
+                  + why[:300] + "\n\nThe full report:\n" + err
+                  + "\n\nMy code was:\n```python\n" + str(code or "") + "\n```\n"
+                  "Fix the single error named above and nothing else. Output ONLY "
+                  "the corrected code (numpy/stdlib, prints its numbers, no "
+                  "network). If it cannot be fixed, output exactly SKIP.")
+        try:
+            fixed = self._unfence(self.brain.query_lm(
+                prompt, system="I fix one error in my own computation.",
+                temp=0.2) or "")
+        except Exception as e:  # noqa: BLE001
+            log.info(f"[CURIOSITY] I could not ask for a fix: {type(e).__name__}: {e}")
+            return r
+        same = " ".join(fixed.split()) == " ".join(str(code or "").split())
+        if (not fixed or fixed.upper() == "SKIP" or same or "print" not in fixed
+                or len(fixed) >= 4000 or self._is_offline(fixed)):
+            log.info("[CURIOSITY] " + ("I sent it back unchanged; not re-run."
+                                       if same else "I had no fix for it; not re-run."))
+            return r
+        log.info(f"[CURIOSITY] I fix it once ({why[:80]}) and run it again.")
+        again = str(self._execute_command_chain(f"EXPERIMENT: {name} | {fixed}") or "")
+        if again.lstrip().upper().startswith(("ERROR", "EXPERIMENT DOWNGRADED")):
+            log.info("[CURIOSITY] it failed again; that was my one fix.")
+        else:
+            log.info("[CURIOSITY] it ran on the second try.")
+        return again
+
     def _act_on_urge(self, body) -> Optional[str]:
         """Act on a felt urge, then read what it changed.
 
@@ -5535,17 +5619,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 # the AST check as a syntax error (live 2026-08-08 00:16, me
                 # one computation of the night). Take the largest fenced
                 # block's contents; failing that, drop every fence line.
-                if "```" in c_code:
-                    _blocks = re.findall(r"```(?:[a-zA-Z]+)?\s*\n(.*?)```",
-                                         c_code, re.S)
-                    if _blocks:
-                        c_code = max(_blocks, key=len).strip()
-                    else:
-                        c_code = "\n".join(
-                            ln for ln in c_code.splitlines()
-                            if not ln.strip().startswith("```")).strip()
-                    if c_code.lower().startswith("python"):
-                        c_code = c_code[6:].lstrip()
+                c_code = self._unfence(c_code)
                 if (c_code and c_code.upper() != "SKIP"
                         and not self._is_offline(c_code)
                         and "print" in c_code and len(c_code) < 4000):
@@ -5569,6 +5643,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     _cap = int(getattr(_ccfg, "curiosity_exec_result_cap", 2500))
                     _raw = str(self._execute_command_chain(
                         f"EXPERIMENT: curio_{_cn} | {c_code}") or "")
+                    # ONE FIX, THE GAME RUNNER'S SHAPE. A failure is handed
+                    # back with its error and run again under the same name.
+                    # Until 2026-09-03 the "attempt 1/2" I was told about
+                    # never had a 2. See _curio_fix_once.
+                    _raw = self._curio_fix_once(f"curio_{_cn}", c_code, _raw)
                     # HEAD AND TAIL, never head-only. A traceback names its
                     # exception on its LAST line and RESULT_REF comes after
                     # that, so cutting from the front discards the two things

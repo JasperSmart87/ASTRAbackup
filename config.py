@@ -361,6 +361,7 @@ class ProjectConfig:
     # I was told to fix a single error I could not see.
     curiosity_exec_result_cap: int = 2500
     curiosity_log_fail_chars: int = 700
+    curiosity_fix_attempts: int = 1        # a failed computation of mine is handed back with its error and fixed ONCE (0 = never)
 
     # ---- numbers that governed my without appearing here (2026-08-15) ----
     # Each of these was read as getattr(CONFIG.project, "name", <default>)

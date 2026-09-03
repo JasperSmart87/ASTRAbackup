@@ -198,17 +198,24 @@ class TableCritic:
             return None
         actual = max(0.0, min(1.0, float(actual)))
         advantage = actual - pred.expected
+        # SNAPSHOT THE BASELINE BEFORE LEARNING. The loop below folds
+        # `actual` into the all-verbs cell, and the baseline used to be read
+        # AFTER that -- so it was graded against a mean that had already
+        # seen the answer, while my own prediction was made before it. An
+        # in-sample baseline against an out-of-sample prediction is not a
+        # comparison, and "MAE=0.492 vs constant-mean baseline 0.470 over
+        # 220 resolutions (NOT beating baseline)" was partly that artefact.
+        _base_mean = float((self._cell(_GLOBAL, _ALL) or {}).get("mean", 0.5))
         # learn: exact cell + verb prior + all-verbs prior
         for ctx, verb in ((pred.context_key, pred.verb),
                           (_GLOBAL, pred.verb), (_GLOBAL, _ALL)):
             self._cell_update(self._cell(ctx, verb, create=True), actual)
         # calibration vs the constant-mean baseline (acceptance criterion)
-        base_cell = self._cell(_GLOBAL, _ALL) or {"mean": 0.5}
         self.calib["n"] = int(self.calib.get("n", 0)) + 1
         self.calib["abs_err_sum"] = float(self.calib.get("abs_err_sum", 0.0)) + abs(advantage)
         self.calib["baseline_abs_err_sum"] = (
             float(self.calib.get("baseline_abs_err_sum", 0.0))
-            + abs(actual - float(base_cell.get("mean", 0.5))))
+            + abs(actual - _base_mean))
         self._persist()
         log.info(f"[CRITIC] resolve {pred.verb}@{pred.context_key}: "
                  f"expected={pred.expected:.2f} actual={actual:.2f} "

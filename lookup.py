@@ -505,7 +505,14 @@ def _book_noted(about: str, limit: int):
     except Exception as e:  # noqa: BLE001
         return None, "my noted book is not on the shelf (" + str(e)[:80] + ")", 0
     _all = _nt.rows()
-    hits = _nt.search(about, limit=max(1, int(limit or 1)))
+    # A category name opens the category: "my body", "people", "games" ...
+    # -- the whole shelf, newest first, instead of word-matching across
+    # everything.
+    _kind = _nt.normalize_kind(about)
+    if _kind:
+        hits = _nt.search("", limit=max(1, int(limit or 1)), kind=_kind)
+    else:
+        hits = _nt.search(about, limit=max(1, int(limit or 1)))
     return hits, _nt.render(hits), len(_all)
 
 

@@ -27,6 +27,53 @@ PATH = os.path.join(BASE, "noted.jsonl")
 _LOCK = threading.RLock()
 MAX_ABOUT = 60
 MAX_FACT = 300
+# WHERE A KEEPING IS FILED. Her own domains -- the ones her curiosity prompt
+# already hands her (body, moves, asking, people, reading) -- plus the game
+# table's, plus herself. She names one when she keeps a thing; a keeping
+# without one is filed from its subject; a category name opens the category
+# instead of word-matching across everything ("so she's not fumbling for
+# info" -- Jasper, 2026-09-03).
+KINDS = ("myself", "my body", "my moves", "my asking", "people", "games", "the world")
+_KIND_WORDS = {
+    "myself": ("myself", "me", "self", "my self", "astra", "i"),
+    "my body": ("my body", "body", "bodily"),
+    "my moves": ("my moves", "moves", "move", "movement", "motor"),
+    "my asking": ("my asking", "asking", "questions", "question", "curiosity"),
+    "people": ("people", "person", "someone", "who"),
+    "games": ("games", "game", "play", "playing"),
+    "the world": ("the world", "world", "topic", "topics", "reading", "read"),
+}
+
+
+def normalize_kind(text: str) -> str:
+    """Her word for a category -> the category, or '' when it is not one."""
+    t = " ".join(str(text or "").lower().replace("_", " ").split()).strip("`*\"'.: ")
+    if not t:
+        return ""
+    if t in KINDS:
+        return t
+    for kind, words in _KIND_WORDS.items():
+        if t in words:
+            return kind
+    return ""
+
+
+def kind_of(row: Dict[str, Any]) -> str:
+    """The category a keeping is filed under: the one she named, else from
+    its subject -- a game's under games, a person's under people, one about
+    herself under myself, the rest the world."""
+    k = normalize_kind(row.get("kind") or "")
+    if k:
+        return k
+    about = " ".join(str(row.get("about") or "").lower().split())
+    if about.startswith("game:"):
+        return "games"
+    if about in _KIND_WORDS["myself"]:
+        return "myself"
+    if _match_person(about):
+        return "people"
+    return "the world"
+
 
 
 def rows() -> List[Dict[str, Any]]:
@@ -50,11 +97,13 @@ def rows() -> List[Dict[str, Any]]:
 
 
 def append(about: str, fact: str, speaker: str = "",
-           source: str = "chosen") -> Optional[Dict[str, Any]]:
+           source: str = "chosen", kind: str = "") -> Optional[Dict[str, Any]]:
     """One keeping. Returns the row, or None when there was nothing to keep
-    or I already had exactly this."""
+    or I already had exactly this. `kind` is the category she filed it
+    under; empty means filed from its subject when read."""
     about = " ".join(str(about or "").split())[:MAX_ABOUT]
     fact = " ".join(str(fact or "").split())[:MAX_FACT]
+    kind = normalize_kind(kind)
     if not about or not fact:
         return None
     with _LOCK:
@@ -72,6 +121,8 @@ def append(about: str, fact: str, speaker: str = "",
         }
         if speaker:
             row["speaker"] = str(speaker)[:40]
+        if kind:
+            row["kind"] = kind
         os.makedirs(os.path.dirname(os.path.abspath(PATH)), exist_ok=True)
         with io.open(PATH, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -80,10 +131,11 @@ def append(about: str, fact: str, speaker: str = "",
     return row
 
 
-def search(about: str, limit: int = 3) -> List[Dict[str, Any]]:
+def search(about: str, limit: int = 3, kind: str = "") -> List[Dict[str, Any]]:
     """Keepings whose subject or fact overlaps `about`, newest first. The
     matching is lookup's own word overlap; nothing from `about` becomes a
-    regex."""
+    regex. With `kind`, only that category -- and an empty `about` then
+    means the whole category."""
     try:
         from lookup import _subject_hit  # noqa: PLC0415
     except Exception:  # noqa: BLE001
@@ -91,8 +143,13 @@ def search(about: str, limit: int = 3) -> List[Dict[str, Any]]:
             want = {w for w in str(about_).lower().split() if len(w) > 2}
             have = {w for w in str(text).lower().split() if len(w) > 2}
             return not want or bool(want & have)
-    hits = [r for r in rows()
-            if _subject_hit(str(r.get("about", "")) + " " + str(r.get("fact", "")), about)]
+    kind = normalize_kind(kind)
+    pool = [r for r in rows() if not kind or kind_of(r) == kind]
+    if kind and not str(about or "").strip():
+        hits = list(pool)
+    else:
+        hits = [r for r in pool
+                if _subject_hit(str(r.get("about", "")) + " " + str(r.get("fact", "")), about)]
     hits.sort(key=lambda r: float(r.get("at") or 0.0), reverse=True)
     return hits[: max(1, int(limit or 1))]
 
@@ -101,7 +158,7 @@ def render(rs: List[Dict[str, Any]]) -> str:
     lines = []
     for r in rs:
         who = f" (said by {r.get('speaker')})" if r.get("speaker") else ""
-        lines.append(f"    {r.get('day', '?')} {r.get('about')}: {r.get('fact')}{who}")
+        lines.append(f"    {r.get('day', '?')} [{kind_of(r)}] {r.get('about')}: {r.get('fact')}{who}")
     return "\n".join(lines)
 
 
@@ -129,7 +186,8 @@ def _match_person(about: str) -> str:
     return ""
 
 
-def keep(about: str, fact: str, speaker: str = "", source: str = "chosen") -> str:
+def keep(about: str, fact: str, speaker: str = "", source: str = "chosen",
+         kind: str = "") -> str:
     """Keep one thing, where it belongs. Returns one sentence saying where
     it went, which is what she reads after the call."""
     about = " ".join(str(about or "").split())
@@ -142,10 +200,10 @@ def keep(about: str, fact: str, speaker: str = "", source: str = "chosen") -> st
         if _pp.note_fact(name, fact, source=source):
             return f"Kept, about {name}: {fact[:MAX_FACT]} (in my people book)"
         return f"I already had that about {name}."
-    row = append(about, fact, speaker=speaker, source=source)
+    row = append(about, fact, speaker=speaker, source=source, kind=kind)
     if row is None:
         return f"I already had that about {about[:MAX_ABOUT]}."
-    return f"Kept, about {row['about']}: {row['fact']} (in my noted book)"
+    return f"Kept, about {row['about']}: {row['fact']} (in my noted book, under {kind_of(row)})"
 
 
 __all__ = ["PATH", "rows", "append", "search", "render", "keep"]

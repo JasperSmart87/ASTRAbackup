@@ -519,6 +519,22 @@ def answer(qid: str, text: str, verdict: str = "unchecked") -> Optional[Dict[str
     return hit
 
 
+def keep(qid: str, text: str) -> Optional[Dict[str, Any]]:
+    """What I chose to keep from this question, NONE included. Asked once,
+    after a grounded answer; the record shows the choice either way."""
+    questions = load()
+    hit = None
+    for q in questions:
+        if q.get("id") == qid:
+            q["kept"] = str(text or "")[:400]
+            q["kept_at"] = round(time.time(), 3)
+            hit = q
+            break
+    if hit:
+        save(questions)
+    return hit
+
+
 def note_reading(qid: str, reads: str = "", thinks: str = "") -> Optional[Dict[str, Any]]:
     """Record what I read for a question and what I made of it, IN FULL.
 

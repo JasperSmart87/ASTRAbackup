@@ -99,12 +99,15 @@ def test_every_worked_example_the_prompt_gives_her_is_accepted(domain):
     v = dream.Subconscious._FOCUS[domain]
     example = v[2] if isinstance(v, (list, tuple)) and len(v) > 2 else str(v)
     names = _split(example)
-    if not (people.known_names() or ()):
-        # conftest isolates her people book, so a PERSON in the example
-        # cannot resolve here. That is correct isolation, not a code
-        # failure -- and a person she has never met genuinely is not a name
-        # the gate can place. The FIELD half of the example must still pass.
-        names = [n for n in names if n.islower() or "_" in n]
+    # conftest isolates her people book, so a PERSON in the example
+    # resolves here only if an earlier test happened to write him. That is
+    # correct isolation, not a code failure -- and a person she has never
+    # met genuinely is not a name the gate can place. Ask about EACH name:
+    # in a wide run another test had written a stranger into the sandbox,
+    # and a guard on "any name known" stood down. The FIELD half of the
+    # example must still pass.
+    _met = {str(k).lower() for k in (people.known_names() or ())}
+    names = [n for n in names if n.islower() or "_" in n or n.lower() in _met]
     bad = [n for n in names
            if n.lower() not in known and n.lower() not in els]
     assert not bad, f"{domain}: the prompt says {bad}, the gate refuses it"

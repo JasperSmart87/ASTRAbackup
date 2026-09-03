@@ -3,3 +3,4 @@
 {"at": 1788443478.18, "day": "2026-09-03", "about": "game:wordle", "fact": "Track letter positions (e.g., \"R in spot 2\").", "source": "game"}
 {"at": 1788444079.606, "day": "2026-09-03", "about": "game:wordle", "fact": "Track letter positions** (e.g., if 'R' was in position 3 last time).", "source": "game"}
 {"at": 1788461076.097, "day": "2026-09-03", "about": "game:wordle", "fact": "Track previous answers to avoid guessing repeats.", "source": "game"}
+{"at": 1788470735.231, "day": "2026-09-03", "about": "game:mastermind", "fact": "Always copy opponent’s pattern shifts—track color changes in moves 5-8 to spot hidden clues.", "source": "game"}

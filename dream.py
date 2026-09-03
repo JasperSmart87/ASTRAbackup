@@ -1063,6 +1063,71 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.info("[CURIOSITY] it ran on the second try.")
         return again
 
+    @staticmethod
+    def _curio_keep_on() -> bool:
+        try:
+            return bool(getattr(getattr(CONFIG, "project", None), "curiosity_keep", True))
+        except Exception:  # noqa: BLE001
+            return True
+
+    def _curio_keep_once(self, qid: str, question: str, answer: str, verdict: str,
+                         thoughts: str = "") -> str:
+        """After a GROUNDED answer: one thing to keep, or NONE -- the game
+        table's question (app._game_lesson), gated by the Jurist. My words
+        or nothing, filed under a category of mine (myself, my body, my
+        moves, my asking, people, games, the world) where they belong: a
+        person in my people book, the rest in my noted book, which reaches
+        my replies. The ledger records the choice, NONE included.
+
+        Until 2026-09-03 nothing folded what I asked myself into what I
+        know: 396 answers, 121 grounded, and a grounded one sat in the
+        same book as an unsupported one as a thing I once said. Returns one
+        sentence for the log and the return text, or ''.
+        """
+        if str(verdict or "") != "grounded" or not self._curio_keep_on():
+            return ""
+        import body_curiosity as _bc  # noqa: PLC0415
+        import noted as _nt  # noqa: PLC0415
+        q = ("You asked yourself: " + str(question or "").strip()
+             + "\nYou answered: " + str(answer or "").strip()[:600]
+             + " (the Jurist found it grounded)."
+             + (("\nReading around it, you thought: " + str(thoughts).strip()[:400])
+                if thoughts else "")
+             + "\n\nIs there ONE thing here worth keeping? Answer NONE, or exactly "
+             "one line:\n  category / about: fact\nwhere category is one of: "
+             + ", ".join(_nt.KINDS) + ".")
+        try:
+            out = str(self.brain.query_lm(
+                q, system="I am Astra. I answer with NONE, or one line.", temp=0.3) or "")
+        except Exception as e:  # noqa: BLE001
+            log.warning(f"[CURIOSITY] keep not asked: {type(e).__name__}: {e}")
+            return ""
+        if not out.strip() or self._is_offline(out) or self._assistant_leak(out):
+            return ""                       # not my words: nothing kept, nothing marked
+        first = next((ln.strip().strip("`*_") for ln in out.splitlines() if ln.strip()), "")
+        if not first or first.upper().startswith("NONE"):
+            _bc.keep(qid, "NONE")
+            log.info("[CURIOSITY] kept: NONE")
+            return "I kept nothing from it."
+        head, sep, fact = first.partition(":")
+        fact = fact.strip().strip("`*_\"'")
+        if not sep or not fact:
+            _bc.keep(qid, "(not a keep: " + first[:120] + ")")
+            log.info(f"[CURIOSITY] not a keep: {first[:80]!r}")
+            return ""
+        kind_txt, slash, about = head.partition("/")
+        if slash:
+            kind = _nt.normalize_kind(kind_txt)
+            about = about.strip().strip("`*_\"'")
+        else:
+            kind, about = "", head.strip().strip("`*_\"'")
+        if not about:
+            about = kind or "myself"
+        said = _nt.keep(about, fact, source="curiosity", kind=kind)
+        _bc.keep(qid, (kind + " / " if kind else "") + about + ": " + fact)
+        log.info(f"[CURIOSITY] kept: {said[:160]}")
+        return "I kept: " + said
+
     def _act_on_urge(self, body) -> Optional[str]:
         """Act on a felt urge, then read what it changed.
 
@@ -5838,7 +5903,17 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         except Exception as _me:  # noqa: BLE001
             log.warning(f"[CURIOSITY] memory write suppressed: {_me}")
 
+        # ONE THING TO KEEP, OR NONE -- the game table's question, gated by
+        # the Jurist. I decide. See _curio_keep_once.
+        kept_line = ""
+        try:
+            kept_line = self._curio_keep_once(qid, question, answer, verdict, thoughts)
+        except Exception as _ke:  # noqa: BLE001
+            log.warning(f"[CURIOSITY] keep suppressed: {type(_ke).__name__}: {_ke}")
+
         tail = ""
+        if kept_line:
+            tail += " " + kept_line
         if thoughts:
             tail += " Then I read around it and thought: " + thoughts
         if follow:

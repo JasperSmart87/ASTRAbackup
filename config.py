@@ -362,6 +362,7 @@ class ProjectConfig:
     curiosity_exec_result_cap: int = 2500
     curiosity_log_fail_chars: int = 700
     curiosity_fix_attempts: int = 1        # a failed computation of mine is handed back with its error and fixed ONCE (0 = never)
+    curiosity_keep: bool = True            # after a GROUNDED answer I am asked for one thing to keep, or NONE; I decide
 
     # ---- numbers that governed my without appearing here (2026-08-15) ----
     # Each of these was read as getattr(CONFIG.project, "name", <default>)

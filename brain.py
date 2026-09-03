@@ -683,6 +683,7 @@ class Brain:
             except Exception as _are:  # noqa: BLE001
                 log.debug(f"[RECALL] backstop skipped: {_are}")
         memory_probe_block = self._build_memory_probe_block(user_text)
+        kept_block = self._kept_block(user_text)
         memory_bundle = build_memory_bundle(self.vessel, self.state, user_text, limit=3)
 
         # --- Synthesis, coloured by current mood. ---
@@ -794,7 +795,8 @@ class Brain:
                                              memory_bundle=memory_bundle,
                                              body_line=body_line, body_block=body_block,
                                              recall_block=self._build_recall_block(
-                                                 self._recall_results))
+                                                 self._recall_results),
+                                             kept_block=kept_block)
         try:
             import token_account as _ta_s  # noqa: PLC0415
             log.info("[TOKENS] synthesis kept " + _ta_s.format_breakdown({
@@ -1461,6 +1463,24 @@ class Brain:
         except Exception as _e:  # noqa: BLE001
             log.debug(f"[RECALL] block skipped: {_e}")
             return self._NOT_LOOKED
+
+    def _kept_block(self, user_text: str) -> str:
+        """What I chose to keep, when its subject comes up -- every turn,
+        not only when I am asked what I remember. The probe block carries
+        these on a probed turn, so this stands down there. Capped: three
+        rows, short. Until 2026-09-03 a thing I kept reached me only on a
+        turn that tripped the probe."""
+        try:
+            if self._looks_like_memory_probe(user_text):
+                return ""
+            import noted as _nt  # noqa: PLC0415
+            rows = _nt.search(user_text, limit=3)
+            if not rows:
+                return ""
+            return "[THINGS I CHOSE TO KEEP]\n" + _nt.render(rows)
+        except Exception as e:  # noqa: BLE001
+            log.debug(f"[BRAIN] kept block skipped: {e}")
+            return ""
 
     def _build_memory_probe_block(self, user_text: str) -> str:
         """When the user references past content, retrieve what we actually
@@ -2329,7 +2349,7 @@ class Brain:
                           recent_insight: str,
                           memory_probe_block: str = "",
                           memory_bundle: str = "", body_line: str = "", body_block: str = "",
-                          recall_block: str = "") -> str:
+                          recall_block: str = "", kept_block: str = "") -> str:
         # Default system is identity + this turn. Body, books, sitting, and
         # memory stay on disk. CALL look_up for a short summary.
         # short_term / established_truths / memory_bundle / body_block /
@@ -2414,6 +2434,9 @@ class Brain:
             this_turn += "\n" + str(recall_block) + "\n"
         if probe:
             this_turn += probe
+        if kept_block:
+            # What I chose to keep, when its subject comes up. See _kept_block.
+            this_turn += "\n" + kept_block + "\n"
         try:
             _kept_lines = self._retained_lines()
             if _kept_lines:

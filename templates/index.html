@@ -946,7 +946,9 @@
         // ── SSE ───────────────────────────────────────────────────────────
         function connectSSE(){
             const es=new EventSource('/stream');
-            es.onopen=()=>{sseConnected=true; setConnectionStatus('connected');};
+            es.onopen=()=>{sseConnected=true; setConnectionStatus('connected');
+                refreshGame();   // a reconnect may have missed game events; the table is the truth
+            };
             es.onmessage=(e)=>{
                 const event=JSON.parse(e.data);
                 if(event.type==='ping') return;
@@ -998,19 +1000,25 @@
                 }
                 // Her game table. These were pushed all along and dropped here.
                 if(event.type==='game_open'){
-                    _gameLog = [];             // the event is the authority; see the panel notes
+                    // A new game. The table still holds the OLD one for a
+                    // moment (game_open is pushed before open_game writes),
+                    // so: clear, mark the log as waiting, and do NOT poll
+                    // here -- the poll would read the finished game and
+                    // un-tint the button just tinted.
+                    _gameLog = [];
+                    _gameLogFor = null;
                     _gameButtonTint(true);
-                    if(_gameIsOpen()) refreshGame();
                 }
                 if(event.type==='game_move'){
                     _gameLog.push(_gameLogLine(event.data||{}));
                     if(_gameLog.length > 80) _gameLog = _gameLog.slice(-80);
+                    _gameButtonTint(true);     // a move means a game, whether or not game_open was seen
                     if(_gameIsOpen()) refreshGame();
                 }
                 if(event.type==='game_done'){
                     const _gd = event.data||{};
-                    _gameLog.push(' * GAME OVER: ' + (_gd.outcome||'?') + ' after ' + (_gd.moves||0) + ' move(s)'
-                        + (_gd.lesson ? '\n      kept: "' + String(_gd.lesson).slice(0,140) + '"' : '\n      kept nothing'));
+                    _gameLog.push({accepted: false, text: ' * GAME OVER: ' + (_gd.outcome||'?') + ' after ' + (_gd.moves||0) + ' move(s)'
+                        + (_gd.lesson ? '\n      kept: "' + String(_gd.lesson).slice(0,140) + '"' : '\n      kept nothing')});
                     _gameButtonTint(false);
                     if(_gameIsOpen()) refreshGame();
                 }
@@ -1592,8 +1600,12 @@
                 if(!s.on){
                     st.textContent = 'her Discord is off (ASTRA_DISCORD=0)' + (s.error ? ' \u2014 ' + s.error : '');
                 }else{
-                    const ch = (s.channels||[]).length ? (s.channels||[]).map(c=>'#'+c).join(', ') : 'no channels yet (is the bridge running?)';
-                    st.textContent = ch + ' \u2014 ' + (s.seen_total||0) + ' seen, ' + (s.new||0) + ' new since she last looked, ' + (s.queued||0) + ' waiting to send';
+                    const ch = (s.channels||[]).length ? (s.channels||[]).map(c=>'#'+c).join(', ') : 'no channels yet';
+                    // Whether anything is holding the gateway. The bridge writes a
+                    // heartbeat every 2 s; older than 10 s reads as not running.
+                    const br = s.bridge || {};
+                    const bridgeWord = br.alive ? 'bridge running' : 'bridge NOT running';
+                    st.textContent = bridgeWord + ' \u2014 ' + ch + ' \u2014 ' + (s.seen_total||0) + ' seen, ' + (s.new||0) + ' new since she last looked, ' + (s.queued||0) + ' waiting to send';
                 }
                 document.getElementById('discord-recent').textContent =
                     (s.recent||[]).length ? (s.recent||[]).join('\n') : 'nothing seen yet';
@@ -1637,6 +1649,14 @@
         // names a game for her.
         let _gameTimer = null;
         let _gameLog = [];      // outside connectSSE: a reconnect must not wipe it
+        // The log belongs to ONE game, named by the table's opened_ts. null
+        // means a game just opened and the table has not shown it yet: adopt
+        // it at the first poll that shows an OPEN game (the finished one it
+        // is replacing is not open, so the race window adopts nothing). A
+        // table whose opened_ts is not this one means this page missed a
+        // game_open (SSE drop, or the page is younger than the game).
+        let _gameLogFor = null;
+        let _gameLogLines = 0;  // jump to the bottom only when the log grew
         function _gameMark(out){
             if(out === 'ok') return '   ';
             if(out === 'illegal') return ' ! ';
@@ -1649,7 +1669,9 @@
             let s = _gameMark(out) + act + '   [' + out + ']';
             const t = String(d.text||'').split('\n')[0].trim();
             if(t) s += '\n      ' + t.slice(0,140);
-            return s;
+            // accepted = a move the game took (the table's `played` counts
+            // these); refusals, considers and resigning are not.
+            return {text: s, accepted: (out === 'ok' || out === 'won' || out === 'lost')};
         }
         function _gameButtonTint(on){
             const b = document.getElementById('game-btn');
@@ -1662,21 +1684,34 @@
         function _gameRenderLog(s){
             const el = document.getElementById('game-log');
             const head = document.getElementById('game-log-head');
+            const played = s.played||[];
             if(_gameLog.length){
-                head.textContent = 'What she did, as it happened';
-                el.textContent = _gameLog.join('\n');
-            } else if((s.played||[]).length){
+                // What this page did not see: the table's accepted moves
+                // minus the accepted moves in the log. Only comparable when
+                // the log and the table agree on which game this is.
+                let missed = 0;
+                if(_gameLogFor !== null && s.opened_ts === _gameLogFor){
+                    const acc = _gameLog.filter(function(e){ return e.accepted; }).length;
+                    missed = Math.max(0, played.length - acc);
+                }
+                head.textContent = missed
+                    ? 'What she did (' + missed + ' move(s) this page did not see)'
+                    : 'What she did, as it happened';
+                el.textContent = _gameLog.map(function(e){ return e.text; }).join('\n');
+            } else if(played.length){
                 // opened mid-game: the table has the accepted moves, the
                 // refusals before now were not seen by this page
                 head.textContent = s.open
                     ? 'The moves that were taken (opened mid-game; earlier refusals not seen)'
                     : 'The moves that were taken (this page did not watch it; refusals not shown)';
-                el.textContent = (s.played||[]).map(function(m){ return '   ' + m; }).join('\n');
+                el.textContent = played.map(function(m){ return '   ' + m; }).join('\n');
             } else {
                 head.textContent = 'What she did';
                 el.textContent = s.open ? 'no move yet' : 'nothing yet';
             }
-            el.scrollTop = el.scrollHeight;
+            const lines = _gameLog.length || played.length;
+            if(lines > _gameLogLines) el.scrollTop = el.scrollHeight;   // grew: follow it. Else leave Jasper where he was reading.
+            _gameLogLines = lines;
         }
         async function refreshGame(){
             try{
@@ -1715,6 +1750,14 @@
                     legal.textContent = (s.legal||[]).map(function(a){ return 'PLAY: ' + a; }).join('\n');
                     legalWrap.style.display = 'block';
                 }else{ legalWrap.style.display = 'none'; }
+                // Which game does the log belong to? See _gameLogFor.
+                const ts = s.opened_ts || null;
+                if(_gameLogFor === null){
+                    if(s.open && ts) _gameLogFor = ts;          // the game that just opened is on the table now
+                } else if(ts && ts !== _gameLogFor){
+                    _gameLog = [];                              // a game this page did not see open
+                    _gameLogFor = ts;
+                }
                 _gameRenderLog(s);
                 const last = document.getElementById('game-last');
                 const L = s.last||{};
@@ -1980,7 +2023,7 @@
             }).catch(()=>{});
         }
 
-                try{setAvatarMood({tone:'even', valence:0.25, arousal:0.3, curiosity:0.4});}catch(e){} connectSSE(); pollState(); pollSteering(); pollFrontier(); pollSelfKnowledge(); setInterval(pollState,15000); pollPause(); setInterval(pollPause,10000); setInterval(pollSteering,15000); setInterval(pollFrontier,30000); setInterval(pollSelfKnowledge,45000); setInterval(function(){ fetch('/api/watch').then(function(r){ return r.ok?r.json():null; }).then(function(w){ if(w) paintWatch(w); }).catch(function(){}); }, 2000);
+                try{setAvatarMood({tone:'even', valence:0.25, arousal:0.3, curiosity:0.4});}catch(e){} connectSSE(); refreshGame(); pollState(); pollSteering(); pollFrontier(); pollSelfKnowledge(); setInterval(pollState,15000); pollPause(); setInterval(pollPause,10000); setInterval(pollSteering,15000); setInterval(pollFrontier,30000); setInterval(pollSelfKnowledge,45000); setInterval(function(){ fetch('/api/watch').then(function(r){ return r.ok?r.json():null; }).then(function(w){ if(w) paintWatch(w); }).catch(function(){}); }, 2000);
     </script>
     <!-- What she is carrying: his words, and her three subjects. -->
     <div id="carry-panel" style="border:1px solid #333;border-radius:8px;padding:12px;margin:8px 0">

@@ -32,6 +32,7 @@ import os
 import re
 import shutil
 import sys
+import time
 
 import pytest
 
@@ -50,6 +51,13 @@ BAT = BAT_BYTES.decode("utf-8")
 def _clean(monkeypatch):
     monkeypatch.setenv("ASTRA_GAMES", "1")
     shutil.rmtree(_table.DIR, ignore_errors=True)
+    # The bridge tests share one sandbox mirror; a beat one test wrote is
+    # still fresh for the next unless cleared here.
+    try:
+        import discord_state as _ds0  # noqa: PLC0415
+        os.remove(_ds0.bridge_beat_path())
+    except (ImportError, OSError):
+        pass
     yield
 
 
@@ -160,18 +168,52 @@ def test_the_board_is_set_as_text_never_through_escapehtml():
     assert "white-space:pre;" in board_css and "pre-wrap" not in board_css
 
 
-def test_the_live_log_is_reset_by_game_open_and_nothing_else():
-    """game_open is pushed BEFORE open_game writes table.json (app.py
-    _game_sitting). A poll in that window reads the old game, so keying the
-    log on the polled game/seed would wipe the first move when the key
-    caught up. The event is the authority."""
-    assert HTML.count("let _gameLog") == 1
+def test_the_log_belongs_to_one_game_and_the_poll_notices_another():
+    """First pass: reset by game_open and nothing else, because game_open is
+    pushed BEFORE open_game writes table.json and a poll in that window
+    reads the old game. True, and not enough: a game_open lost to an SSE
+    reconnect left the previous game's lines under 'as it happened'.
+
+    Now the log is keyed to the table's opened_ts. game_open clears it and
+    marks it waiting (null); the poll adopts only an OPEN game (the finished
+    one in the race window is not open), and clears only for a game the log
+    does not belong to."""
+    assert HTML.count("let _gameLog ") == 1 and HTML.count("let _gameLogFor") == 1
     resets = [m.start() for m in re.finditer(r"_gameLog = \[\];", HTML)]
-    assert len(resets) == 2, "the declaration, and the game_open handler"
+    assert len(resets) == 3, "the declaration, game_open, and the poll's mismatch branch"
     open_block = _between(HTML, "event.type==='game_open'", "event.type==='game_move'")
-    assert "_gameLog = [];" in open_block
+    assert "_gameLog = [];" in open_block and "_gameLogFor = null;" in open_block
+    assert "refreshGame()" not in open_block, "no poll inside the race window it was written to avoid"
     refresh = _between(HTML, "async function refreshGame(", "async function askToPlay(")
-    assert "_gameLog = [" not in refresh, "the poll must never wipe the live log"
+    i_reset = refresh.index("_gameLog = [];")
+    assert "ts !== _gameLogFor" in refresh[:i_reset][-200:], (
+        "the poll may clear the log only for a game it does not belong to")
+    assert "if(s.open && ts) _gameLogFor = ts;" in refresh, "adopt only an OPEN game"
+
+
+def test_the_table_is_fetched_at_load_and_on_reconnect():
+    """Nothing fetched the table at page load, so a dashboard opened
+    mid-game showed an unlit button; a game_done lost with the panel closed
+    left it lit. The table is the truth; read it at both moments."""
+    assert "connectSSE(); refreshGame();" in HTML
+    assert "refreshGame()" in _between(HTML, "es.onopen=", "es.onmessage=")
+
+
+def test_a_move_lights_the_button():
+    assert "_gameButtonTint(true)" in _between(HTML, "event.type==='game_move'", "event.type==='game_done'")
+
+
+def test_the_header_counts_what_this_page_did_not_see():
+    """The first live move after joining mid-game used to switch the log to a
+    one-line 'as it happened'. The header now counts the table's accepted
+    moves the log does not have -- and only when log and table agree on
+    which game this is."""
+    render = _between(HTML, "function _gameRenderLog(", "async function refreshGame(")
+    assert "this page did not see" in render
+    assert "s.opened_ts === _gameLogFor" in render
+    assert "if(lines > _gameLogLines) el.scrollTop" in render, "follow growth; else stay where he is reading"
+    line = _between(HTML, "function _gameLogLine(", "function _gameButtonTint(")
+    assert "accepted: (out === 'ok' || out === 'won' || out === 'lost')" in line
 
 
 def test_nothing_in_the_panel_names_a_game_for_her():
@@ -266,3 +308,138 @@ def test_the_channels_default_is_her_actual_channel():
         pytest.skip("no channels recorded yet")
     for c in m.group(1).split(","):
         assert c.strip() in names, f"{c!r} is not a channel she has: {sorted(names)}"
+
+
+# -------------------------------------------------- second pass: app and table
+def test_opened_ts_is_on_the_wire(client):
+    _table.open_game("sokoban", 0)
+    assert _state(client)["opened_ts"] == _table.load()["opened_ts"]
+
+
+def test_a_finished_game_on_the_table_is_not_what_she_is_doing():
+    """_sitting is shared with the easel. With a won game on the table and
+    her at the easel, 'Ask her to play' said she was already playing it."""
+    _table.open_game("sokoban", 0)
+    _table.play("move right")
+    _table.play("move right")
+    assert _table.load()["outcome"] == "won"
+    assert app._sitting.acquire(blocking=False)
+    try:
+        assert app._game_ask_her() == {"asked": False, "already": True, "game": "a sitting"}
+        out = app._open_and_play("sokoban")
+        assert out["already"] is True and out["game"] == "a sitting"
+    finally:
+        app._sitting.release()
+
+
+def test_a_game_left_open_by_a_restart_is_recorded_as_abandoned(client):
+    _table.open_game("sokoban", 0)
+    _table.play("move right")
+    assert _table.load()["outcome"] is None
+    assert _table.abandon("the process ended mid-game") == "sokoban"
+    assert _table.load()["outcome"] == "abandoned"
+    row = _table.moves()[-1]
+    assert row["outcome"] == "abandoned" and row["reason"] == "the process ended mid-game"
+    assert row["n_moves"] == 1 and row["action"] == ""
+    assert _table.abandon("again") is None, "nothing open, nothing to do"
+    s = _state(client)
+    assert s["open"] is False and s["outcome"] == "abandoned" and s["board"]
+
+
+def test_abandoned_does_not_count_as_finished_or_as_a_try(monkeypatch):
+    import game_record
+    # game_record has its own ledger paths; conftest isolates _table.DIR,
+    # not these. Without this the test summed HER record and the bench's.
+    monkeypatch.setattr(game_record, "MOVES_MINE", os.path.join(_table.DIR, "moves.jsonl"))
+    monkeypatch.setattr(game_record, "MOVES_BENCH", os.path.join(_table.DIR, "no-bench.jsonl"))
+    _table.open_game("sokoban", 0)
+    _table.play("move right")
+    _table.abandon("test")
+    s = game_record.summary()
+    assert s["games_finished"] == 0 and s["refused_rate"] == 0.0
+
+
+def test_the_boot_reconcile_runs_before_the_games_watcher_starts():
+    src = io.open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
+    seg = _between(src, "target=discord_watcher", "_services_started = True")
+    assert "_gt_boot.abandon(" in seg
+    assert seg.index(".abandon(") < seg.index("target=games_watcher")
+    assert "_sitting.locked()" in seg, "never close a game someone is at"
+
+
+def test_a_dropped_sse_client_is_closed_not_pinged_forever():
+    src = io.open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
+    gen = _between(src, "def generate():", "return Response(")
+    assert "mine in _event_clients" in gen
+    assert gen.index("mine in _event_clients") < gen.index('"type":"ping"')
+
+
+# ------------------------------------------------------ second pass: the bridge
+bridge = pytest.importorskip("astra_discord")
+ds = pytest.importorskip("discord_state")
+
+
+def _channels(monkeypatch, names):
+    # CONFIG.discord is frozen and its channels are fixed at config import;
+    # the bridge reads them through one helper so a test can stand in.
+    monkeypatch.setattr(bridge, "_channels", lambda: list(names))
+
+
+def test_check_reports_each_state_and_never_prints_the_token(monkeypatch, capsys):
+    monkeypatch.setenv("ASTRA_DISCORD", "1")
+    monkeypatch.delenv("ASTRA_DISCORD_TOKEN", raising=False)
+    _channels(monkeypatch, ["general"])
+    assert bridge.check() == 2
+    monkeypatch.setenv("ASTRA_DISCORD_TOKEN", "sekrit-token-value")
+    assert bridge.check() == 0
+    _channels(monkeypatch, [])
+    assert bridge.check() == 2, "no channels is NOT READY: a bridge with none blinds her"
+    out = capsys.readouterr().out
+    assert "sekrit-token-value" not in out
+    assert "NOT READY" in out and "READY -- python -m astra_discord" in out
+    assert "channels to watch: (none)" in out
+
+
+def test_a_second_bridge_refuses_to_start_and_check_says_so(monkeypatch, capsys):
+    monkeypatch.setenv("ASTRA_DISCORD", "1")
+    monkeypatch.setenv("ASTRA_DISCORD_TOKEN", "sekrit-token-value")
+    os.makedirs(ds.DIR, exist_ok=True)
+    with io.open(ds.bridge_beat_path(), "w", encoding="utf-8") as fh:
+        json.dump({"pid": 424242, "ts": time.time()}, fh)
+    assert ds.bridge_alive() is True and bridge.other_bridge() is not None
+    assert bridge.check() == 3
+    assert bridge.main() == 3, "refused before discord is even imported"
+    assert "sekrit-token-value" not in capsys.readouterr().out
+    with io.open(ds.bridge_beat_path(), "w", encoding="utf-8") as fh:
+        json.dump({"pid": 424242, "ts": time.time() - 60}, fh)
+    assert ds.bridge_alive() is False and bridge.other_bridge() is None, "a stale beat is a dead bridge"
+
+
+def test_my_own_beat_is_not_another_bridge():
+    bridge.beat()
+    assert ds.bridge_alive() is True
+    assert bridge.other_bridge() is None
+
+
+def test_the_heartbeat_reaches_the_dashboard_summary(monkeypatch):
+    monkeypatch.setenv("ASTRA_DISCORD", "1")
+    assert ds.summary()["bridge"]["alive"] is False
+    bridge.beat()
+    s = ds.summary()["bridge"]
+    assert s["alive"] is True and s["pid"] == os.getpid() and s["age_s"] is not None
+
+
+def test_the_discord_panel_says_whether_the_bridge_is_running():
+    """A bridge dead from a bad token sat in a kept window behind her
+    console and looked, from the dashboard, exactly like a healthy one."""
+    fn = _between(HTML, "async function refreshDiscord(", "async function askToLookAtDiscord(")
+    assert "bridge running" in fn and "bridge NOT running" in fn
+    assert "s.bridge" in fn
+
+
+def test_the_bat_handles_already_running_and_a_tokenless_shell():
+    assert BAT.index("if errorlevel 3 (") < BAT.index("if errorlevel 1 (")
+    assert BAT.index("if not defined ASTRA_DISCORD_TOKEN (") < BAT.index("-m astra_discord --check")
+    assert "run this again" not in BAT, "she boots regardless; that line was false"
+    assert "<" not in _between(BAT, "if not defined ASTRA_DISCORD_TOKEN (", ":bridge_done"), (
+        "no redirection characters inside an echo")

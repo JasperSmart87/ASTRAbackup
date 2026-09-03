@@ -1,3 +1,4 @@
 {"at": 1788384369.146, "day": "2026-09-02", "about": "game:wordle", "fact": "Track letter positions** (e.g., ‘A’ in *P*osition 3).", "source": "game"}
 {"at": 1788402584.508, "day": "2026-09-03", "about": "game:wordle", "fact": "Use a common letter first (e.g., E, T, A) to narrow options quickly.", "source": "game"}
 {"at": 1788443478.18, "day": "2026-09-03", "about": "game:wordle", "fact": "Track letter positions (e.g., \"R in spot 2\").", "source": "game"}
+{"at": 1788444079.606, "day": "2026-09-03", "about": "game:wordle", "fact": "Track letter positions** (e.g., if 'R' was in position 3 last time).", "source": "game"}

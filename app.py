@@ -1840,6 +1840,18 @@ def start_background_services() -> None:
         threading.Thread(target=watch_watcher, daemon=True).start()
         threading.Thread(target=discord_watcher, daemon=True,
                          name="astra-discord-watch").start()
+        # A game left open by a restart has no thread behind it. Say so
+        # before anything -- the panel, her prompt block, the watcher --
+        # reads the table as live.
+        try:
+            from astra_tools.games import _table as _gt_boot  # noqa: PLC0415
+            if not _sitting.locked():
+                _gone = _gt_boot.abandon("the process ended mid-game")
+                if _gone:
+                    log.info(f"[GAME] {_gone} was open with nobody at the table; "
+                             "recorded as abandoned.")
+        except Exception as _gbe:  # noqa: BLE001
+            log.warning(f"[GAME] boot reconcile skipped: {type(_gbe).__name__}: {_gbe}")
         threading.Thread(target=games_watcher, daemon=True,
                          name="astra-games-watch").start()
         _services_started = True
@@ -2213,6 +2225,13 @@ def stream():
                     event = mine.get(timeout=heartbeat)
                     yield f"data: {json.dumps(event)}\n\n"
                 except queue_module.Empty:
+                    with _event_clients_lock:
+                        _still = mine in _event_clients
+                    if not _still:
+                        # push_event dropped me as stalled. Pinging on would
+                        # keep the browser "Connected" to a stream that will
+                        # never carry another event; close, so it reconnects.
+                        return
                     yield 'data: {"type":"ping"}\n\n'
         finally:
             with _event_clients_lock:
@@ -4112,8 +4131,11 @@ def _open_and_play(game: str, seed=None) -> dict:
     if game not in _game_names():
         return {"error": "no such game: " + game[:30], "games": list(_game_names())}
     if _sitting_in_progress():
-        from astra_tools.games import _table as _gt
-        st = _gt.load() or {}
+        # The OPEN game only. load() returns the last game finished or not,
+        # and with a won wordle on the table and her at the easel this said
+        # she was already playing wordle.
+        import game_state as _gs_t  # noqa: PLC0415
+        st = _gs_t.table() or {}
         return {"already": True, "game": st.get("game") or "a sitting", "open": True}
     import game_state as _gs
     _gs.offer()
@@ -4141,6 +4163,9 @@ def api_game_state():
                 _mod = _gt._module(_st["game"])
                 s["board"] = _mod.render(_st["state"]).rstrip()
                 s["played"] = list(_st.get("moves") or [])
+                # The name of THIS game, for a log that must belong to one.
+                # Seed is not it: sokoban's fixed levels replay seed 0.
+                s["opened_ts"] = _st.get("opened_ts")
                 if not _st.get("outcome"):
                     s["legal"] = list(_gt.legal(_st))
         except Exception as _be:  # noqa: BLE001
@@ -4170,8 +4195,8 @@ def _game_ask_her() -> dict:
     """Ask her whether she wants to play, then which. Two questions from the
     game table, a registered asker; neither names a game for her."""
     if _sitting_in_progress():
-        from astra_tools.games import _table as _gt
-        st = _gt.load() or {}
+        import game_state as _gs_t  # noqa: PLC0415
+        st = _gs_t.table() or {}          # the OPEN game only; see _open_and_play
         return {"asked": False, "already": True, "game": st.get("game") or "a sitting"}
     names = _game_names()
     q1 = ("You have a game table: " + ", ".join(names) + ". Each is a small text "

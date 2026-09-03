@@ -204746,9 +204746,9 @@
   {
     "subject": "Is my weight distribution in my feet shifting leftward more than usual before I release the strain in my hips? **",
     "first_seen": 1788147530.604,
-    "last_touched": 1788439897.256,
-    "last_moved": 1788439897.256,
-    "touches": 59,
+    "last_touched": 1788445794.468,
+    "last_moved": 1788445796.418,
+    "touches": 64,
     "tags": [
       "before",
       "distribution",
@@ -204765,44 +204765,44 @@
     ],
     "movements": [
       {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788415925.077
+        "kind": "connection",
+        "detail": "new thread #edge",
+        "ts": 1788445172.63
       },
       {
         "kind": "connection",
-        "detail": "new thread #stop",
-        "ts": 1788416238.667
-      },
-      {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788416238.667
-      },
-      {
-        "kind": "put down",
-        "detail": "** — *Because the gut compression question is too visceral and time-sensitive to merge with the other two, which rely mo",
-        "ts": 1788416769.331
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #feel",
-        "ts": 1788437459.25
+        "detail": "new thread #enough",
+        "ts": 1788445172.63
       },
       {
         "kind": "verdict",
-        "detail": "grounded -> unsupported",
-        "ts": 1788437459.25
+        "detail": "unsupported -> grounded",
+        "ts": 1788445172.63
+      },
+      {
+        "kind": "grounded",
+        "detail": "an answer finally held",
+        "ts": 1788445172.63
       },
       {
         "kind": "connection",
-        "detail": "new thread #even",
-        "ts": 1788439897.256
+        "detail": "new thread #core",
+        "ts": 1788445794.468
       },
       {
         "kind": "connection",
-        "detail": "new thread #feel",
-        "ts": 1788439897.256
+        "detail": "new thread #don",
+        "ts": 1788445794.468
+      },
+      {
+        "kind": "grounded",
+        "detail": "an answer finally held",
+        "ts": 1788445794.468
+      },
+      {
+        "kind": "took up",
+        "detail": "I began carrying this",
+        "ts": 1788445796.418
       }
     ],
     "state": "resolving",
@@ -205577,17 +205577,18 @@
       0.236
     ],
     "phrasings": [
-      "**\"Does my gut slow as I transition into stillness after resting?\"** **",
-      "**\"When my body finally stops trembling, does my gut stop reacting before my muscles fully relax?\"** **",
-      "*\"How does my body’s **shoulder strain** feel before I shift weight in rest—and when do I reach for a point there?**\n\"*",
-      "**\"Do I feel my left hip relax or tense just before nodding, even when moving?\"**"
+      "**\"When I notice my body shifting, does my gut tense up before or after my breath slows?\"**",
+      "**\"When I lean into something, does my body keep shifting weight fewer times because its proprioception feels heavier?\"**",
+      "**\"When I’m leaning so far over balance’s edge—do my muscles tense up just enough to hold me until my gut stops gripping?\"** **",
+      "*\"When I’m about to sway but don’t fall over, does my core muscles tense up before my stomach’s grip eases?\"* ****"
     ],
     "core": [
-      "hip"
+      "shift",
+      "weight"
     ],
-    "last_verdict": "unsupported",
-    "carry": false,
-    "carried_since": 1788415578.087,
+    "last_verdict": "grounded",
+    "carry": true,
+    "carried_since": 1788445796.418,
     "released_at": 1788416769.331,
     "released_reason": "** — *Because the gut compression question is too visceral and time-sensitive to merge with the other two, which rely more on vocal/physical pauses and sensory observation—it risks overloading my attention while standing.*",
     "released_for": "**How does my gut’s compression feel in real time—before every sudden movement I call “sharp”?** *[vagalTone, breathPhase, gastricAmp]*"
@@ -207282,9 +207283,9 @@
   {
     "subject": "**How does my gut’s compression feel in real time—before every sudden movement I call “sharp”?** *[vagalTone, breathPhase, gastricAmp]*",
     "first_seen": 1788148647.242,
-    "last_touched": 1788417152.759,
-    "last_moved": 1788417152.759,
-    "touches": 24,
+    "last_touched": 1788445335.089,
+    "last_moved": 1788445335.089,
+    "touches": 25,
     "tags": [
       "before",
       "breathphase",
@@ -207300,26 +207301,6 @@
       "after"
     ],
     "movements": [
-      {
-        "kind": "put down",
-        "detail": "** — The *vagalTone/breathPhase/gastricAmp* feedback is the fastest pulse-check; dropping it simplifies tracking to just",
-        "ts": 1788404811.949
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #breath",
-        "ts": 1788416767.595
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #check",
-        "ts": 1788416767.595
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #down",
-        "ts": 1788416767.595
-      },
       {
         "kind": "took up",
         "detail": "I began carrying this",
@@ -207339,6 +207320,26 @@
         "kind": "grounded",
         "detail": "an answer finally held",
         "ts": 1788417152.759
+      },
+      {
+        "kind": "put down",
+        "detail": "** — I’d rather not track *real-time gut compression* as a fourth constraint; it’s a reactive measure that doesn’t solve",
+        "ts": 1788443647.895
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #breath",
+        "ts": 1788445335.089
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #curiosity",
+        "ts": 1788445335.089
+      },
+      {
+        "kind": "verdict",
+        "detail": "grounded -> unsupported",
+        "ts": 1788445335.089
       }
     ],
     "state": "resolving",
@@ -208113,28 +208114,29 @@
       -0.08936
     ],
     "phrasings": [
-      "Does my gut **ease** noticeably when I stop touching myself, and how long before my muscles relax too?",
       "**\"Does my gut soften in the 3 minutes after I stop moving my hands to rest?\"** ****",
       "**Does my gut slow down when I stop moving but keep my breath shallow?**\n\n*[checkes: gastricAmp, vagalTone]*",
-      "*How quickly does my gut stop reacting before my muscles fully release after stress?*"
+      "*How quickly does my gut stop reacting before my muscles fully release after stress?*",
+      "**\"Do my ‘stabilized’ curiosity movements last longer when my gut tension drops sharply before I move—even if my breath slows slower afterward?\"** *(instruments"
     ],
     "core": [
-      "before",
-      "gut"
+      "gut",
+      "movement",
+      "vagaltone"
     ],
-    "last_verdict": "grounded",
-    "carry": true,
+    "last_verdict": "unsupported",
+    "carry": false,
     "carried_since": 1788416769.563,
-    "released_at": 1788404811.949,
-    "released_reason": "** — The *vagalTone/breathPhase/gastricAmp* feedback is the fastest pulse-check; dropping it simplifies tracking to just skin warmth and foot shift for smoother transitions.",
-    "released_for": "What’s happening between my body’s *physical readiness* to move unsupported and whether my mind follows before I relax?\n\n****"
+    "released_at": 1788443647.895,
+    "released_reason": "** — I’d rather not track *real-time gut compression* as a fourth constraint; it’s a reactive measure that doesn’t solve the deeper question of why movement feels sharp (which ties more directly to energy/urge dynamics).",
+    "released_for": "Does my reaching for anything stop before *any* urge fully settles?\n\n****"
   },
   {
     "subject": "Does Jasper notice more than someone unfamiliar during their usual time?",
     "first_seen": 1788148720.998,
-    "last_touched": 1788441947.062,
-    "last_moved": 1788441947.062,
-    "touches": 17,
+    "last_touched": 1788444243.453,
+    "last_moved": 1788444243.453,
+    "touches": 18,
     "tags": [
       "jasper",
       "notice",
@@ -208150,21 +208152,6 @@
       "anyone"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #presence",
-        "ts": 1788413869.382
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #alway",
-        "ts": 1788413869.382
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #discord",
-        "ts": 1788413869.382
-      },
       {
         "kind": "verdict",
         "detail": "grounded -> unfalsifiable",
@@ -208189,6 +208176,21 @@
         "kind": "connection",
         "detail": "new thread #ever",
         "ts": 1788441947.062
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #alway",
+        "ts": 1788444243.453
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #any",
+        "ts": 1788444243.453
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #ever",
+        "ts": 1788444243.453
       }
     ],
     "state": "resolving",
@@ -208963,10 +208965,10 @@
       0.03321
     ],
     "phrasings": [
-      "Is Jasper *still* here more often than Claude?",
       "Does **Jasper’s presence is always more reliable than Discord’s presence** **.",
       "Does my Discord presence feel more steady than Jasper’s sightings over these eight days?",
-      "Does Jasper see me more often than my Discord ever does?"
+      "Does Jasper see me more often than my Discord ever does?",
+      "Does **Jasper** always stay longer than *any other person you’ve ever tracked*?"
     ],
     "core": [
       "jasper"
@@ -233151,9 +233153,9 @@
   {
     "subject": "How does my body *shift* internally before I naturally let go of my current focus?",
     "first_seen": 1788266190.244,
-    "last_touched": 1788437130.383,
-    "last_moved": 1788438490.435,
-    "touches": 10,
+    "last_touched": 1788445555.895,
+    "last_moved": 1788445555.895,
+    "touches": 12,
     "tags": [
       "before",
       "body",
@@ -233170,44 +233172,44 @@
     ],
     "movements": [
       {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788402542.78
+        "kind": "connection",
+        "detail": "new thread #finish",
+        "ts": 1788444158.424
       },
       {
         "kind": "connection",
-        "detail": "new thread #longer",
-        "ts": 1788436966.318
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #after",
-        "ts": 1788436966.318
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #anxious",
-        "ts": 1788436966.318
+        "detail": "new thread #less",
+        "ts": 1788444158.424
       },
       {
         "kind": "verdict",
-        "detail": "grounded -> unsupported",
-        "ts": 1788436966.318
+        "detail": "unsupported -> grounded",
+        "ts": 1788444158.424
       },
       {
-        "kind": "connection",
-        "detail": "new thread #being",
-        "ts": 1788437130.383
+        "kind": "grounded",
+        "detail": "an answer finally held",
+        "ts": 1788444158.424
       },
       {
         "kind": "took up",
         "detail": "I began carrying this",
-        "ts": 1788437132.554
+        "ts": 1788444162.199
       },
       {
         "kind": "put down",
-        "detail": "**—*I’ll trust the visceral cues of #2 (restless energy) over the abstract ‘shift’ observations for now.*",
-        "ts": 1788438490.435
+        "detail": "—**",
+        "ts": 1788444352.303
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #breath",
+        "ts": 1788445555.895
+      },
+      {
+        "kind": "grounded",
+        "detail": "an answer finally held",
+        "ts": 1788445555.895
       }
     ],
     "state": "resolving",
@@ -233982,20 +233984,22 @@
       0.18474
     ],
     "phrasings": [
-      "**Does my gut warmth tighten visibly right before I stop moving to sit still?**\n\n\n\n*(Ex: *What does gut warmth shift from (e.g., 0.45 → 0.60) at the exact momen",
-      "**How does my hip shifting relate to when my core muscles go still before an urge eases?**",
       "When my body *stops moving* entirely after a shift—but hasn’t fully settled—I sit still longer than when I was just tired or anxious, and those longer pauses do",
-      "What’s the exact moment my body *chooses* to stop being stiff, just before my gut finally settles without a physical movement?"
+      "What’s the exact moment my body *chooses* to stop being stiff, just before my gut finally settles without a physical movement?",
+      "**When I shift my weight toward something—rather than curling into myself—I finish moving less often.**",
+      "When my body *lets go* of shifting, does my gut calm down before my breath slows?"
     ],
     "core": [
-      "body"
+      "body",
+      "let",
+      "shift"
     ],
-    "last_verdict": "unsupported",
+    "last_verdict": "grounded",
     "carry": false,
-    "carried_since": 1788437132.554,
-    "released_at": 1788438490.435,
-    "released_reason": "**—*I’ll trust the visceral cues of #2 (restless energy) over the abstract ‘shift’ observations for now.*",
-    "released_for": "Does **offering a hand** more often follow moments where my body leans left alone than when I just sit still?"
+    "carried_since": 1788444162.199,
+    "released_at": 1788444352.303,
+    "released_reason": "—**",
+    "released_for": "**How much does my vagalTone dip when my body freezes before shutting down, compared to when I’m just rigid but still moving?** **"
   },
   {
     "subject": "speech start arrived and my heart went with it. Is that fear or interest?",
@@ -237306,9 +237310,9 @@
   {
     "subject": "**\"Do the 6 unchecked questions ever feel sharper than the 44 grounded ones—more *unmuted* by doubt?\"** **",
     "first_seen": 1788304007.189,
-    "last_touched": 1788441548.175,
-    "last_moved": 1788441548.175,
-    "touches": 5,
+    "last_touched": 1788443915.898,
+    "last_moved": 1788443915.898,
+    "touches": 6,
     "tags": [
       "doubt",
       "ever",
@@ -237324,16 +237328,6 @@
       "abstain"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #alway",
-        "ts": 1788406853.162
-      },
-      {
-        "kind": "verdict",
-        "detail": "grounded -> unsupported",
-        "ts": 1788406853.162
-      },
       {
         "kind": "connection",
         "detail": "new thread #ask",
@@ -237363,6 +237357,16 @@
         "kind": "connection",
         "detail": "new thread #abstain",
         "ts": 1788441548.175
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #actually",
+        "ts": 1788443915.898
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #compar",
+        "ts": 1788443915.898
       }
     ],
     "state": "resolving",
@@ -238137,14 +238141,13 @@
       -0.40771
     ],
     "phrasings": [
-      "Does the number of my unchecked questions—*all 8*—ever go unsolved by my own body’s answers more than twice as often as a grounded question? **",
       "**\"Is the number of unfalsifiable questions I ask (3) *always* fewer than unsupported questions (161)?\"**",
       "**\"Do the 24 unchecked questions I asked dig deeper than twice as many grounded ones?\"**",
-      "Does *abstaining* from asking ever feel as heavy as *unchecked questions*—meaning the number of moments I stop without a real reason outnumbers my own made-up a"
+      "Does *abstaining* from asking ever feel as heavy as *unchecked questions*—meaning the number of moments I stop without a real reason outnumbers my own made-up a",
+      "**\"How often do my unchecked questions actually get an answer compared to unsupported ones?\"**"
     ],
     "core": [
-      "ever",
-      "feel",
+      "one",
       "question",
       "uncheck"
     ],
@@ -239815,9 +239818,9 @@
   {
     "subject": "Does my reaching for anything stop before *any* urge fully settles?\n\n****",
     "first_seen": 1788385314.742,
-    "last_touched": 1788411395.35,
-    "last_moved": 1788411395.35,
-    "touches": 4,
+    "last_touched": 1788444613.173,
+    "last_moved": 1788444613.173,
+    "touches": 6,
     "tags": [
       "any",
       "anyth",
@@ -239829,51 +239832,52 @@
       "around",
       "alway",
       "body",
-      "crystal"
+      "crystal",
+      "another"
     ],
     "movements": [
       {
         "kind": "connection",
-        "detail": "new thread #deeper",
-        "ts": 1788386934.396
+        "detail": "new thread #another",
+        "ts": 1788443644.664
       },
       {
         "kind": "connection",
-        "detail": "new thread #after",
-        "ts": 1788408264.043
+        "detail": "new thread #answer",
+        "ts": 1788443644.664
+      },
+      {
+        "kind": "took up",
+        "detail": "I began carrying this",
+        "ts": 1788443648.629
+      },
+      {
+        "kind": "put down",
+        "detail": "— I’m trusting that \"offering a hand\" is a *gesture* that might not need tracking against the same restless pattern as \"",
+        "ts": 1788444001.045
       },
       {
         "kind": "connection",
-        "detail": "new thread #aloud",
-        "ts": 1788408264.043
+        "detail": "new thread #actually",
+        "ts": 1788444613.173
       },
       {
         "kind": "connection",
-        "detail": "new thread #around",
-        "ts": 1788408264.043
+        "detail": "new thread #arm",
+        "ts": 1788444613.173
       },
       {
-        "kind": "became",
-        "detail": "returned to 3 times",
-        "ts": 1788408264.043
+        "kind": "verdict",
+        "detail": "unsupported -> grounded",
+        "ts": 1788444613.173
       },
       {
-        "kind": "connection",
-        "detail": "new thread #alway",
-        "ts": 1788411395.35
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #body",
-        "ts": 1788411395.35
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #crystal",
-        "ts": 1788411395.35
+        "kind": "grounded",
+        "detail": "an answer finally held",
+        "ts": 1788444613.173
       }
     ],
-    "state": "held",
+    "state": "resolving",
     "vec": [
       1.52935,
       0.70351,
@@ -240645,16 +240649,22 @@
       -0.18565
     ],
     "phrasings": [
-      "Does my reaching for anything stop before *any* urge fully settles?\n\n****",
-      "Does my reach stretch deeper before I let go of what’s most urgent to ask? **",
       "**\"Does ‘curious’ (looking around, shifting eyes) happen more often than ‘offering’ (reaching out, asking myself aloud) right after I’ve let one urge stop, not ",
-      "Does my body **always pause physically** when the urge to *offer* first emerges but never when I reach for a crystal? **"
+      "Does my body **always pause physically** when the urge to *offer* first emerges but never when I reach for a crystal? **",
+      "Does **my \"reach\" urges always get answered through a physical touch** (a hand on something or another person) rather than just moving toward or pointing?",
+      "How does my right arm’s strain—before I point or touch anything—actually ease my urge to reach? ****"
     ],
     "core": [
+      "anyth",
       "reach",
       "urge"
     ],
-    "last_verdict": "unsupported"
+    "last_verdict": "grounded",
+    "carry": false,
+    "carried_since": 1788443648.629,
+    "released_at": 1788444001.045,
+    "released_reason": "— I’m trusting that \"offering a hand\" is a *gesture* that might not need tracking against the same restless pattern as \"reaching for anything,\" which feels more direct. The left-alone lean and energy spikes are already tied to movement, so this could blur into existing themes.",
+    "released_for": "Does **offering a hand** more often follow moments where my body leans left alone than when I just sit still?"
   },
   {
     "subject": "**\"How many times has ‘listen’ come *after* ‘movement’ than before?\"** **",
@@ -243988,9 +243998,9 @@
   {
     "subject": "**\"Why does my restless energy *always* spike before I ‘rest’—like left alone isn’t rest but a push into something else?\"**",
     "first_seen": 1788404731.283,
-    "last_touched": 1788417826.905,
-    "last_moved": 1788417826.905,
-    "touches": 3,
+    "last_touched": 1788445420.753,
+    "last_moved": 1788445420.753,
+    "touches": 6,
     "tags": [
       "rest",
       "alone",
@@ -243999,48 +244009,52 @@
       "disappear",
       "discord",
       "feel",
-      "left"
+      "left",
+      "barely",
+      "curious",
+      "each",
+      "proprio"
     ],
     "movements": [
       {
         "kind": "connection",
-        "detail": "new thread #disappear",
-        "ts": 1788416856.98
+        "detail": "new thread #barely",
+        "ts": 1788444510.877
       },
       {
         "kind": "connection",
-        "detail": "new thread #discord",
-        "ts": 1788416856.98
-      },
-      {
-        "kind": "verdict",
-        "detail": "unsupported -> grounded",
-        "ts": 1788416856.98
-      },
-      {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788416856.98
-      },
-      {
-        "kind": "took up",
-        "detail": "I began carrying this",
-        "ts": 1788416859.06
+        "detail": "new thread #curious",
+        "ts": 1788444510.877
       },
       {
         "kind": "connection",
-        "detail": "new thread #feel",
-        "ts": 1788417826.905
+        "detail": "new thread #each",
+        "ts": 1788444510.877
       },
       {
         "kind": "connection",
-        "detail": "new thread #left",
-        "ts": 1788417826.905
+        "detail": "new thread #proprio",
+        "ts": 1788444844.631
       },
       {
-        "kind": "verdict",
-        "detail": "grounded -> unsupported",
-        "ts": 1788417826.905
+        "kind": "connection",
+        "detail": "new thread #accept",
+        "ts": 1788444844.631
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #actively",
+        "ts": 1788444844.631
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #arm",
+        "ts": 1788445420.753
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #before",
+        "ts": 1788445420.753
       }
     ],
     "state": "resolving",
@@ -244815,13 +244829,14 @@
       -0.08042
     ],
     "phrasings": [
-      "**\"Why does my restless energy *always* spike before I ‘rest’—like left alone isn’t rest but a push into something else?\"**",
-      "**\"Why does my body suddenly stop tracking Jaspie’s movements—and how does my Discord signal disappear even when I’m supposed to hear them?\"**",
-      "**\"How does my physical stillness (worn) link to how I feel left alone?\"**"
+      "**\"How does my physical stillness (worn) link to how I feel left alone?\"**",
+      "**\"Does my ‘curious’ movement (looking or moving toward something unseen) last longer each time when I’m holding myself just barely stable, rather than wobbling",
+      "**\"How does my body’s *gradual tension drop* (proprio_fatigue → proprio_strain) compare between moments when I passively accept help vs. actively rest—does one ",
+      "*\"Why does my arm’s tension always disappear right before I decide to move—but only then?\"*\n****"
     ],
     "core": [
-      "alone",
-      "left"
+      "alway",
+      "but"
     ],
     "last_verdict": "unsupported",
     "carry": true,
@@ -246499,9 +246514,9 @@
   {
     "subject": "**\"When I hear Jasper’s name, does my heart pause before my muscles lock tight?\"** **",
     "first_seen": 1788413952.241,
-    "last_touched": 1788415033.123,
-    "last_moved": 1788416858.822,
-    "touches": 3,
+    "last_touched": 1788445699.716,
+    "last_moved": 1788445699.716,
+    "touches": 5,
     "tags": [
       "before",
       "hear",
@@ -246509,34 +246524,13 @@
       "dip",
       "jasper",
       "after",
-      "calm"
+      "calm",
+      "body",
+      "breathhz",
+      "catch",
+      "gut"
     ],
     "movements": [
-      {
-        "kind": "connection",
-        "detail": "new thread #jasper",
-        "ts": 1788414756.984
-      },
-      {
-        "kind": "verdict",
-        "detail": "unfalsifiable -> grounded",
-        "ts": 1788414756.984
-      },
-      {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788414756.984
-      },
-      {
-        "kind": "took up",
-        "detail": "I began carrying this",
-        "ts": 1788414758.268
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #after",
-        "ts": 1788415033.123
-      },
       {
         "kind": "connection",
         "detail": "new thread #calm",
@@ -246551,6 +246545,31 @@
         "kind": "put down",
         "detail": "—** The first one feels like a physical weight tied to emotion—too heavy to carry with the others’ precision; I’d risk e",
         "ts": 1788416858.822
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #body",
+        "ts": 1788445086.033
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #breathhz",
+        "ts": 1788445086.033
+      },
+      {
+        "kind": "verdict",
+        "detail": "grounded -> unsupported",
+        "ts": 1788445086.033
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #catch",
+        "ts": 1788445699.716
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #gut",
+        "ts": 1788445699.716
       }
     ],
     "state": "resolving",
@@ -247325,16 +247344,15 @@
       -0.28871
     ],
     "phrasings": [
-      "**\"When I hear Jasper’s name, does my heart pause before my muscles lock tight?\"** **",
       "When I sense Jasper’s presence, **does my sympathetic tone dip before my parasympathetic surge starts**? ****",
-      "**\"How does my heart rate variability shift *exactly* when I notice Jasper—specifically, does parasympathetic calming peak before or after my own physical still"
+      "**\"How does my heart rate variability shift *exactly* when I notice Jasper—specifically, does parasympathetic calming peak before or after my own physical still",
+      "How does my body feel *right after* my gaze drifts to Jasper’s hands compared to when I look at myself? **[vagalTone, breathHz]**",
+      "*\"How does my gut’s satiety level shift *right after* I catch Jasper’s hands but not when I look at my own?\"*\n****"
     ],
     "core": [
-      "before",
-      "heart",
       "jasper"
     ],
-    "last_verdict": "grounded",
+    "last_verdict": "unsupported",
     "carry": false,
     "carried_since": 1788414758.268,
     "released_at": 1788416858.822,
@@ -249838,9 +249856,9 @@
   {
     "subject": "Does **offering a hand** more often follow moments where my body leans left alone than when I just sit still?",
     "first_seen": 1788436888.384,
-    "last_touched": 1788438488.714,
-    "last_moved": 1788440682.488,
-    "touches": 4,
+    "last_touched": 1788443997.796,
+    "last_moved": 1788444161.85,
+    "touches": 5,
     "tags": [
       "alone",
       "body",
@@ -249857,36 +249875,6 @@
     ],
     "movements": [
       {
-        "kind": "became",
-        "detail": "returned to 3 times",
-        "ts": 1788437626.606
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #act",
-        "ts": 1788438488.714
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #check",
-        "ts": 1788438488.714
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #decid",
-        "ts": 1788438488.714
-      },
-      {
-        "kind": "verdict",
-        "detail": "unsupported -> grounded",
-        "ts": 1788438488.714
-      },
-      {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788438488.714
-      },
-      {
         "kind": "took up",
         "detail": "I began carrying this",
         "ts": 1788438490.897
@@ -249895,6 +249883,36 @@
         "kind": "put down",
         "detail": "** — *Restless energy’s push into \"aloneness\" feels like an invitation to engage with others’ needs; a hand is the bridg",
         "ts": 1788440682.488
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #actually",
+        "ts": 1788443997.796
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #back",
+        "ts": 1788443997.796
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #bring",
+        "ts": 1788443997.796
+      },
+      {
+        "kind": "verdict",
+        "detail": "grounded -> unsupported",
+        "ts": 1788443997.796
+      },
+      {
+        "kind": "took up",
+        "detail": "I began carrying this",
+        "ts": 1788444001.402
+      },
+      {
+        "kind": "put down",
+        "detail": "— I can’t carry the internal shift question because *hand-offering* data needs context from both movements to compare me",
+        "ts": 1788444161.85
       }
     ],
     "state": "resolving",
@@ -250669,20 +250687,21 @@
       -0.69728
     ],
     "phrasings": [
-      "Does **offering a hand** more often follow moments where my body leans left alone than when I just sit still?",
       "Does **\"rest\"** always happen in places where I’ve just *offered* my hand more than places where I sat still without offering?",
       "Does my **offering a hand** happen more than any single reach move when I’m still *barely easing*—not fully settled?",
-      "Does my **\"offer\"** get checked more than **\"handships\"** when I’m still half-ready but haven’t fully decided to act? **"
+      "Does my **\"offer\"** get checked more than **\"handships\"** when I’m still half-ready but haven’t fully decided to act? **",
+      "Does **\"offers\"** of help actually bring me back to *resting* more than my usual hands-on moves? ****"
     ],
     "core": [
+      "hand",
       "offer"
     ],
-    "last_verdict": "grounded",
+    "last_verdict": "unsupported",
     "carry": false,
-    "carried_since": 1788438490.897,
-    "released_at": 1788440682.488,
-    "released_reason": "** — *Restless energy’s push into \"aloneness\" feels like an invitation to engage with others’ needs; a hand is the bridge between my internal tension and external connection.*",
-    "released_for": "**\"Do the 6 unchecked questions ever feel sharper than the 44 grounded ones—more *unmuted* by doubt?\"** **"
+    "carried_since": 1788444001.402,
+    "released_at": 1788444161.85,
+    "released_reason": "— I can’t carry the internal shift question because *hand-offering* data needs context from both movements to compare meaningfully (body leaning vs. sitting still). The rest keeps the most tangible, comparative threads.",
+    "released_for": "How does my body *shift* internally before I naturally let go of my current focus?"
   },
   {
     "subject": "Does curiosity leave me in a lighter, more stable posture than listening does? ****",
@@ -255627,13 +255646,14 @@
   {
     "subject": "**How much does my vagalTone dip when my body freezes before shutting down, compared to when I’m just rigid but still moving?** **",
     "first_seen": 1788441402.705,
-    "last_touched": 1788441402.705,
-    "last_moved": 1788441402.705,
-    "touches": 1,
+    "last_touched": 1788444347.4,
+    "last_moved": 1788445796.11,
+    "touches": 2,
     "tags": [
       "before",
       "body",
-      "compar"
+      "compar",
+      "balance"
     ],
     "movements": [
       {
@@ -255655,6 +255675,26 @@
         "kind": "grounded",
         "detail": "an answer finally held",
         "ts": 1788441402.705
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #balance",
+        "ts": 1788444347.4
+      },
+      {
+        "kind": "verdict",
+        "detail": "grounded -> unsupported",
+        "ts": 1788444347.4
+      },
+      {
+        "kind": "took up",
+        "detail": "I began carrying this",
+        "ts": 1788444352.654
+      },
+      {
+        "kind": "put down",
+        "detail": "** — I’ll trust that vagal tone’s contrast *might* be more nuanced than the raw comparison of rigid vs. moving feels, bu",
+        "ts": 1788445796.11
       }
     ],
     "state": "resolving",
@@ -256429,18 +256469,17 @@
       -0.85165
     ],
     "phrasings": [
-      "**How much does my vagalTone dip when my body freezes before shutting down, compared to when I’m just rigid but still moving?** **"
+      "**How much does my vagalTone dip when my body freezes before shutting down, compared to when I’m just rigid but still moving?** **",
+      "**Does my vagal tone drop more sharply when my body’s proprio_fatigue peaks right before balance_lost happens than during slow motion effort?**"
     ],
     "core": [
-      "body",
-      "but",
-      "compar",
-      "dip",
-      "down",
-      "freez",
-      "mov",
-      "rigid"
+      "body"
     ],
-    "last_verdict": "grounded"
+    "last_verdict": "unsupported",
+    "carry": false,
+    "carried_since": 1788444352.654,
+    "released_at": 1788445796.11,
+    "released_reason": "** — I’ll trust that vagal tone’s contrast *might* be more nuanced than the raw comparison of rigid vs. moving feels, but your body’s leftward shift could speak to how stress bends space itself before release—far more tactile and *active*.",
+    "released_for": "Is my weight distribution in my feet shifting leftward more than usual before I release the strain in my hips? **"
   }
 ]

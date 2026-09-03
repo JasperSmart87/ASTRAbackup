@@ -283,6 +283,31 @@ def _again(st: Dict[str, Any], action: str) -> str:
     return note
 
 
+def abandon(reason: str = "") -> Optional[str]:
+    """Close an open game nobody is playing. Returns its name, or None.
+
+    A sitting is a daemon thread. A restart mid-game -- a chosen sleep, a
+    crash, the Restart button -- leaves table.json open with no thread
+    behind it. Left alone, the dashboard says "playing X -- move N" and my
+    own prompt block says I AM PLAYING X RIGHT NOW, for hours, about
+    nothing; the next sitting force-opens over it and the record never says
+    what became of it. This says: it ended, and why. A true event appended,
+    not a record edited.
+    """
+    with _LOCK:
+        st = load()
+        if not st or st.get("outcome"):
+            return None
+        board = _module(st["game"]).render(st["state"])
+        st["outcome"] = "abandoned"
+        save(st)
+        record({"game": st["game"], "seed": st["seed"], "state_before": board,
+                "action": "", "legal": [], "n_moves": len(st.get("moves") or []),
+                "ts": round(time.time(), 3), "prompt_version": PROMPT_VERSION,
+                "outcome": "abandoned", "state_after": board, "reason": str(reason or "")})
+        return str(st["game"])
+
+
 def summary() -> Dict[str, Any]:
     st = load()
     rows = moves()
@@ -295,4 +320,4 @@ def summary() -> Dict[str, Any]:
 
 __all__ = ["DIR", "PROMPT_VERSION", "GAMES", "Illegal", "load", "save", "clear", "record",
            "moves", "open_game", "legal", "progress", "deduction", "status_text",
-           "play", "summary"]
+           "play", "summary", "abandon"]

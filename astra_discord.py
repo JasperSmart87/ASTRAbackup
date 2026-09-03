@@ -155,12 +155,48 @@ async def deliver(client, row: Dict[str, Any]) -> None:
 
 async def pump(client, every_s: float = 2.0) -> None:
     while True:
+        beat()
         for row in ds.queued():
             await deliver(client, row)
         await asyncio.sleep(every_s)
 
 
+# ------------------------------------------------------------- one bridge
+def beat() -> None:
+    """I am here. Written at start and on every pump tick; read by --check,
+    by a second bridge that must not start, and by the dashboard."""
+    try:
+        os.makedirs(ds.DIR, exist_ok=True)
+        p = ds.bridge_beat_path()
+        with open(p + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump({"pid": os.getpid(), "ts": time.time()}, fh)
+        os.replace(p + ".tmp", p)
+    except OSError as e:
+        _log(f"could not write my heartbeat: {e}")
+
+
+def other_bridge() -> Optional[Dict[str, Any]]:
+    """A bridge that is not me, with a fresh heartbeat. None if I am alone.
+
+    Two bridges on one token both receive every event and both pump the
+    outbox: every reply she writes posted twice. The bat cannot see a
+    window it did not open this launch; the beat can.
+    """
+    b = ds.bridge_beat()
+    if not b or int(b.get("pid") or 0) == os.getpid():
+        return None
+    return b if ds.bridge_alive() else None
+
+
 # ------------------------------------------------------------------ main
+def _channels() -> List[str]:
+    """The channel names I watch, from CONFIG (fixed at its import from
+    ASTRA_DISCORD_CHANNELS). One place, so check() and main() agree and a
+    test can stand in for it."""
+    from config import CONFIG  # noqa: PLC0415
+    return list(getattr(CONFIG.discord, "channels", ()) or ())
+
+
 def check() -> int:
     """What is ready and what is not. No network; never prints the token."""
     import importlib
@@ -183,14 +219,18 @@ def check() -> int:
         line(False, "discord.py is installed",
              ".venv\\Scripts\\python.exe -m pip install discord.py")
     try:
-        from config import CONFIG  # noqa: PLC0415
-        chans = tuple(getattr(CONFIG.discord, "channels", ()) or ())
+        chans = tuple(_channels())
     except Exception as e:  # noqa: BLE001
         chans = ()
         _log("  (config unreadable: {})".format(e))
     line(bool(chans), "channels to watch: " + (", ".join("#" + c for c in chans) or "(none)"),
          'PowerShell:  $env:ASTRA_DISCORD_CHANNELS = "general,art"')
     _log("  mirror: " + ds.DIR)
+    other = other_bridge()
+    if other:
+        _log("  a bridge is ALREADY running (pid {}, heartbeat {:.0f}s ago) -- not starting a second".format(
+            other.get("pid"), time.time() - float(other.get("ts") or 0.0)))
+        return 3
     _log("READY -- python -m astra_discord" if ok else "NOT READY -- fix the NO lines above")
     return 0 if ok else 2
 
@@ -205,14 +245,18 @@ def main() -> int:
     if not token:
         _log("no ASTRA_DISCORD_TOKEN in the environment; the bridge does not start.")
         return 2
+    other = other_bridge()
+    if other:
+        _log(f"another bridge is already running (pid {other.get('pid')}); not starting a second -- "
+             "two bridges post every reply twice.")
+        return 3
     try:
         import discord  # noqa: PLC0415
     except ImportError:
         _log("discord.py is not installed: .venv\\Scripts\\python.exe -m pip install discord.py")
         return 2
     try:
-        from config import CONFIG  # noqa: PLC0415
-        allow = list(getattr(CONFIG.discord, "channels", ()) or ())
+        allow = _channels()
     except Exception as e:  # noqa: BLE001
         _log(f"config unreadable ({e}); watching no channels")
         allow = []
@@ -253,7 +297,16 @@ def main() -> int:
                     _log(f"could not put it to her: {type(e).__name__}: {str(e)[:100]}")
             await asyncio.to_thread(_put)
 
-    client.run(token, log_handler=None)
+    beat()
+    try:
+        client.run(token, log_handler=None)
+    finally:
+        # Gone means gone: the next launch must not wait ten seconds for
+        # my beat to go stale.
+        try:
+            os.remove(ds.bridge_beat_path())
+        except OSError:
+            pass
     return 0
 
 

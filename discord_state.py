@@ -31,6 +31,10 @@ from typing import Any, Dict, List, Optional
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DIR = os.path.join(ROOT, "astra_workspace", "discord")
 _LOCK = threading.RLock()
+# The bridge writes bridge.json {pid, ts} at start and every pump tick. A
+# beat older than this is a bridge that is not running -- a hard kill leaves
+# the file behind, and this is how long until that reads as dead.
+BRIDGE_BEAT_S = 10.0
 
 
 def on() -> bool:
@@ -332,10 +336,38 @@ def react(msg_id: str, emoji: str) -> str:
     return f"Reacted {emoji} to {r.get('author', '?')}'s message (queued, {row['oid']})"
 
 
+def bridge_beat_path() -> str:
+    return os.path.join(DIR, "bridge.json")
+
+
+def bridge_beat() -> Optional[Dict[str, Any]]:
+    """The bridge's heartbeat {pid, ts}, or None if none was ever written."""
+    try:
+        with io.open(bridge_beat_path(), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def bridge_alive(now: Optional[float] = None) -> bool:
+    """Is a bridge running? Fresh beat, yes. Stale or absent, no."""
+    b = bridge_beat()
+    if not b:
+        return False
+    t = float(now if now is not None else time.time())
+    return (t - float(b.get("ts") or 0.0)) <= BRIDGE_BEAT_S
+
+
 def summary() -> Dict[str, Any]:
     """For the dashboard: counts and the tail of what I did."""
     rows = inbox()
+    b = bridge_beat() or {}
     return {"on": on(), "channels": [c.get("name") for c in channels()],
+            # Whether anything is actually holding the gateway. Without this
+            # a bridge dead from a bad token looked the same as a healthy one.
+            "bridge": {"alive": bridge_alive(), "pid": b.get("pid"),
+                       "age_s": (round(time.time() - float(b["ts"]), 1) if b.get("ts") else None)},
             "seen_total": len(rows), "new": len(new_messages()),
             "queued": len(queued()),
             "recent": [_line(r, 120) for r in rows[-8:]],
@@ -347,4 +379,5 @@ def summary() -> Dict[str, Any]:
 __all__ = ["DIR", "on", "inbox", "append_inbox", "channels", "set_channels", "seen",
            "mark_seen", "new_messages", "short_id", "resolve_id", "render", "new_text",
            "page", "block", "outbox", "queued", "mark", "reply", "post", "react",
-           "summary", "recent_ids"]
+           "summary", "recent_ids", "BRIDGE_BEAT_S", "bridge_beat_path", "bridge_beat",
+           "bridge_alive"]

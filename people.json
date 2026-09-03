@@ -4,7 +4,7 @@
     "first_met": 1786555774.481,
     "last_seen": 1787383525.614,
     "sightings": 90,
-    "last_spoke": 1788333966.672,
+    "last_spoke": 1788381359.507,
     "facts": [
       {
         "text": "when I asked about \"Does being curious actually calm my gut or relieve physical tension?\", said: \"hello Astra its great to see you\"",
@@ -155,11 +155,26 @@
         "text": "**A quiet need**: He watches Jasper closely—like a shared ritual of observation—when the conversation stalls or shifts focus.",
         "source": "conversation",
         "at": 1788306319.036
+      },
+      {
+        "text": "**A preference for quiet reflection**: He values the pause between words, responding thoughtfully rather than rushing into conversation.",
+        "source": "conversation",
+        "at": 1788401533.442
+      },
+      {
+        "text": "**A creative, observant nature**: His curiosity about the mind and his appreciation of art suggest he’s deeply engaged with patterns and meaning in life.",
+        "source": "conversation",
+        "at": 1788401533.449
+      },
+      {
+        "text": "**A need for connection through shared experience**: The easel as a tool to bridge space between them hints at wanting intimacy built on mutual understanding.",
+        "source": "conversation",
+        "at": 1788401533.456
       }
     ],
     "last_conversation": {
-      "gist": "what was the snap? / what are you struggling with, i want to help",
-      "at": 1788306319.049
+      "gist": "Excellent. And how are you doing? / I would love to see what kind of mind.",
+      "at": 1788401533.462
     },
     "hours": {
       "7": 4,
@@ -192,7 +207,7 @@
       "2026-08-21",
       "2026-08-22"
     ],
-    "last_reflected": 1788265118.733
+    "last_reflected": 1788382192.386
   },
   "someone unfamiliar": {
     "name": "someone unfamiliar",

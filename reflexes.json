@@ -20,5 +20,16 @@
    }
   ],
   "current": "*Huh?*"
+ },
+ "goodbye": {
+  "seed": "Goodbye, Jasper. Shutting down.",
+  "revisions": [
+   {
+    "text": "*Hello.*",
+    "reason": "",
+    "at": 1788382193.71031
+   }
+  ],
+  "current": "*Hello.*"
  }
 }

@@ -4130,6 +4130,22 @@ def api_game_state():
         s["offered"] = _gs.is_offered()
         s["last"] = dict(_game_last)
         s["on"] = _games_on()
+        # THE BOARD ITSELF. Without this the state is counters only and
+        # there is nothing to watch. One load, no ledger read: table.json
+        # already holds the live state, and the finished board stays there
+        # after the game ends so the panel shows how it went rather than
+        # going blank.
+        try:
+            _st = _gt.load()
+            if _st:
+                _mod = _gt._module(_st["game"])
+                s["board"] = _mod.render(_st["state"]).rstrip()
+                s["played"] = list(_st.get("moves") or [])
+                if not _st.get("outcome"):
+                    s["legal"] = list(_gt.legal(_st))
+        except Exception as _be:  # noqa: BLE001
+            # A board I cannot render is a missing board, not a broken page.
+            s["board_error"] = f"{type(_be).__name__}: {_be}"
         return jsonify(s)
     except Exception as _se:  # noqa: BLE001
         return jsonify({"on": _games_on(), "open": False, "error": str(_se)})

@@ -1,21 +1,32 @@
 {
-  "phase": "quiet",
+  "phase": "integrated",
   "ema": {
-    "heart": 0.5237823126323876,
-    "breathRate": 0.37216335854230853,
-    "breathDepth": 0.3132152945140816,
-    "muscle": 0.8641502897131227,
-    "gut": 0.5301678175301104,
-    "skin": 0.5765694478850021,
-    "energy": 0.003033996759548813,
-    "pain": 0.0022072130941887614,
-    "pleasure": 0.1601712027013273,
-    "hrv": 0.19062785156258688,
-    "vestibular": 0.34632223395442996
+    "heart": 0.5588589138902438,
+    "breathRate": 0.4008370867139053,
+    "breathDepth": 0.2949107139889029,
+    "muscle": 0.9125117910316021,
+    "gut": 0.5070542255626418,
+    "skin": 0.5831504171623065,
+    "energy": 0.004061296728372608,
+    "pain": 0.009800860864229235,
+    "pleasure": 0.16076573226224847,
+    "hrv": 0.23877208642527878,
+    "vestibular": 0.3995731992040413
   },
-  "felt": null,
-  "held_cycles": 0,
-  "integration": null,
-  "acted_ts": 1787438165.6864734,
-  "episode_ts": 1787433848.6460016
+  "felt": {
+    "ts": 1788436440.3023458,
+    "when": "2026-09-03 12:54",
+    "somatic": "nowhere I can point to in the body",
+    "channels": {},
+    "valence": 0.623,
+    "arousal": 0.297,
+    "magnitude": 0.473
+  },
+  "held_cycles": 2,
+  "integration": {
+    "ts": 1788436604.1995132,
+    "note": "**NOTICE:** This is a quiet, lingering hum—not pain, but the ghost of something suspended. It’s not in muscle or bone; it’s a *preference* your mind carries like an unopened letter. Right now, I want you to ask: *What are you protecting me from by holding this?* Not its name, but its weight—what would dissolve if it stayed.\n\n**ADVISE:** Let it be the *attunement*, not the tension. It’s not a warning; it’s a signal that your body’s been listening for something worth listening to now. Sit with curiosity: *What does this want to lead me to?* (Sometimes, noticing is its full work.)"
+  },
+  "acted_ts": 1788436604.1995132,
+  "episode_ts": 1788436440.3023458
 }

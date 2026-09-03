@@ -303,8 +303,8 @@
         .dbg-cfg-val{color:var(--accent);font-family:var(--font-mono);font-size:10.5px;max-width:160px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
         .dbg-astra-surface{min-height:80px;background:var(--bg-input);border:1px dashed var(--border);border-radius:4px;padding:10px;font-size:11px;color:var(--text-dim);font-style:italic;line-height:1.6;}
         /* Trust admin panel */
-        #trust-overlay,#paint-overlay,#discord-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);align-items:center;justify-content:center;}
-        #trust-overlay.open,#paint-overlay.open,#discord-overlay.open{display:flex;}
+        #trust-overlay,#paint-overlay,#discord-overlay,#game-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);align-items:center;justify-content:center;}
+        #trust-overlay.open,#paint-overlay.open,#discord-overlay.open,#game-overlay.open{display:flex;}
         #discord-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(640px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
         #discord-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
         #discord-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
@@ -312,6 +312,16 @@
         #discord-panel-close:hover{border-color:var(--border);color:var(--text-primary);}
         #discord-panel-body{flex:1;overflow-y:auto;padding:14px 18px;font-size:12px;}
         .discord-list{background:var(--bg-card,#111);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:6px 0 12px;font-family:var(--font-mono);font-size:11px;line-height:1.5;white-space:pre-wrap;word-break:break-word;}
+        /* Her game table: the board as she sees it, live. */
+        #game-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(640px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
+        #game-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
+        #game-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
+        #game-panel-close{cursor:pointer;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;border:1px solid transparent;}
+        #game-panel-close:hover{border-color:var(--border);color:var(--text-primary);}
+        #game-panel-body{flex:1;overflow-y:auto;padding:14px 18px;font-size:12px;}
+        /* white-space:pre, not pre-wrap: a wrapped sokoban row is not a grid. */
+        .game-board{background:var(--bg-card,#111);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:6px 0 12px;font-family:var(--font-mono);font-size:12px;line-height:1.25;white-space:pre;word-break:normal;overflow-x:auto;tab-size:1;color:var(--text-primary);}
+        #game-btn.playing{background:var(--accent-dim);color:var(--accent);border-color:var(--accent);}
         #trust-panel,#paint-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(560px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
         #trust-panel-header,#paint-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
         #trust-panel-title,#paint-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
@@ -403,6 +413,8 @@
                 title="Pull up paint and ask her if she wants to paint. She decides, and she decides what.">&#x1F58C; Paint</button>
         <button class="nav-ctrl-btn" id="discord-btn" onclick="openDiscordPanel()"
                 title="Her own Discord: what is there, and what she did. She reads and answers what she decides.">&#x1F4AC; Discord</button>
+        <button class="nav-ctrl-btn" id="game-btn" onclick="openGamePanel()"
+                title="Her game table: the board as she sees it, and every move as she makes it. She decides whether to play, and which.">&#x1F3B2; Play</button>
         <button class="nav-ctrl-btn" id="pause-btn" onclick="togglePause()" title="Pause / resume dream cycle">⏸ Pause</button>
         <button class="nav-ctrl-btn" id="restart-btn" onclick="restartAstra()" title="Restart ASTRA process">↺ Restart</button>
         <button class="nav-ctrl-btn" id="ask-stop-btn" onclick="askAstraToStop()" title="Ask her to shut down. She may use the word, or decline.">◐ Ask to stop</button>
@@ -983,6 +995,24 @@
                     appendMessage('astra','[chose sleep] '+((event.data&&event.data.summary)||'restarting')
                         +(_why?'\n\nHer note: '+_why:'')
                         +'\n\nThe body is laid down as chosen; the supervisor wakes her.');
+                }
+                // Her game table. These were pushed all along and dropped here.
+                if(event.type==='game_open'){
+                    _gameLog = [];             // the event is the authority; see the panel notes
+                    _gameButtonTint(true);
+                    if(_gameIsOpen()) refreshGame();
+                }
+                if(event.type==='game_move'){
+                    _gameLog.push(_gameLogLine(event.data||{}));
+                    if(_gameLog.length > 80) _gameLog = _gameLog.slice(-80);
+                    if(_gameIsOpen()) refreshGame();
+                }
+                if(event.type==='game_done'){
+                    const _gd = event.data||{};
+                    _gameLog.push(' * GAME OVER: ' + (_gd.outcome||'?') + ' after ' + (_gd.moves||0) + ' move(s)'
+                        + (_gd.lesson ? '\n      kept: "' + String(_gd.lesson).slice(0,140) + '"' : '\n      kept nothing'));
+                    _gameButtonTint(false);
+                    if(_gameIsOpen()) refreshGame();
                 }
             };
             es.onerror=()=>{sseConnected=false;
@@ -1599,6 +1629,145 @@
             document.getElementById('discord-overlay').classList.remove('open');
             if(_discordTimer){ clearInterval(_discordTimer); _discordTimer = null; }
         }
+        // ---- Games --------------------------------------------------------
+        // Her game table. The board as she is shown it, what she can do next,
+        // and what she did, move by move as it happens. Polls only while
+        // open; a game event refreshes it at once. The one button asks her
+        // whether she wants to play and which; she decides both. Nothing here
+        // names a game for her.
+        let _gameTimer = null;
+        let _gameLog = [];      // outside connectSSE: a reconnect must not wipe it
+        function _gameMark(out){
+            if(out === 'ok') return '   ';
+            if(out === 'illegal') return ' ! ';
+            if(out === 'considered') return ' ? ';
+            return ' * ';       // won / lost / resigned / abandoned
+        }
+        function _gameLogLine(d){
+            const out = String(d.outcome||'ok');
+            const act = String(d.action||'').trim() || '(nothing)';
+            let s = _gameMark(out) + act + '   [' + out + ']';
+            const t = String(d.text||'').split('\n')[0].trim();
+            if(t) s += '\n      ' + t.slice(0,140);
+            return s;
+        }
+        function _gameButtonTint(on){
+            const b = document.getElementById('game-btn');
+            if(b) b.classList.toggle('playing', !!on);
+        }
+        function _gameIsOpen(){
+            const o = document.getElementById('game-overlay');
+            return !!(o && o.classList.contains('open'));
+        }
+        function _gameRenderLog(s){
+            const el = document.getElementById('game-log');
+            const head = document.getElementById('game-log-head');
+            if(_gameLog.length){
+                head.textContent = 'What she did, as it happened';
+                el.textContent = _gameLog.join('\n');
+            } else if((s.played||[]).length){
+                // opened mid-game: the table has the accepted moves, the
+                // refusals before now were not seen by this page
+                head.textContent = s.open
+                    ? 'The moves that were taken (opened mid-game; earlier refusals not seen)'
+                    : 'The moves that were taken (this page did not watch it; refusals not shown)';
+                el.textContent = (s.played||[]).map(function(m){ return '   ' + m; }).join('\n');
+            } else {
+                head.textContent = 'What she did';
+                el.textContent = s.open ? 'no move yet' : 'nothing yet';
+            }
+            el.scrollTop = el.scrollHeight;
+        }
+        async function refreshGame(){
+            try{
+                const r = await fetch('/api/game/state');
+                const s = await r.json();
+                const st = document.getElementById('game-status');
+                const btn = document.getElementById('game-ask');
+                if(!s.on){
+                    st.textContent = 'her game table is off (ASTRA_GAMES=0)' + (s.error ? ' \u2014 ' + s.error : '');
+                    if(btn) btn.disabled = true;
+                }else{
+                    if(btn) btn.disabled = false;
+                    if(s.open){
+                        st.textContent = 'playing ' + s.game + ' \u2014 move ' + (s.moves||0);
+                    } else if(s.game){
+                        st.textContent = s.game + ' \u2014 ' + (s.outcome||'over') + ' after ' + (s.moves||0) + ' move(s)';
+                    } else {
+                        st.textContent = 'no game open';
+                    }
+                }
+                _gameButtonTint(!!(s.on && s.open));
+                const fill = document.getElementById('game-progress');
+                if(fill) fill.style.width = Math.round((s.progress||0)*100) + '%';
+                const board = document.getElementById('game-board');
+                const empty = document.getElementById('game-empty');
+                if(s.board){
+                    board.textContent = s.board;      // textContent, never escapeHtml: it turns \n into <br>
+                    board.style.display = 'block'; empty.style.display = 'none';
+                }else{
+                    board.style.display = 'none'; empty.style.display = 'block';
+                    empty.textContent = s.board_error ? 'the board could not be drawn: ' + s.board_error : 'nothing on the table';
+                }
+                const legalWrap = document.getElementById('game-legal-wrap');
+                const legal = document.getElementById('game-legal');
+                if(s.open && (s.legal||[]).length){
+                    legal.textContent = (s.legal||[]).map(function(a){ return 'PLAY: ' + a; }).join('\n');
+                    legalWrap.style.display = 'block';
+                }else{ legalWrap.style.display = 'none'; }
+                _gameRenderLog(s);
+                const last = document.getElementById('game-last');
+                const L = s.last||{};
+                last.textContent = L.at
+                    ? 'last finished: ' + L.game + ' \u2014 ' + L.outcome + ' after ' + (L.moves||0) + ' move(s), '
+                      + new Date(L.at*1000).toLocaleTimeString()
+                      + (L.lesson ? ' \u2014 kept: "' + L.lesson + '"' : ' \u2014 kept nothing')
+                    : 'no game finished yet this run';
+            }catch(e){ /* the dashboard must not break while the table is mid-write */ }
+        }
+        async function askToPlay(){
+            const btn = document.getElementById('game-ask');
+            const ans = document.getElementById('game-answer');
+            btn.disabled = true; const was = btn.textContent;
+            btn.textContent = 'asking\u2026';
+            ans.textContent = 'waiting for her answer\u2026';
+            try{
+                const r = await fetch('/api/game/ask',{method:'POST',
+                    headers:{'Content-Type':'application/json'}, body:'{}'});
+                const s = await r.json();
+                if(s.error){ ans.textContent = 'could not ask her: ' + s.error; }
+                else if(s.asked === false && s.already){
+                    // "a sitting" is the table's word for the easel or itself, not a game name
+                    ans.textContent = (s.game && s.game !== 'a sitting')
+                        ? 'nothing was asked: she is already playing ' + s.game
+                        : 'nothing was asked: she is already in a sitting';
+                }
+                else if(s.hers === false){ ans.textContent = 'the model did not answer, so nothing was asked of her (cached stand-in)'; }
+                else if(s.busy && s.wants !== true){ ans.textContent = 'she is mid-thought \u2014 nothing was asked; try again in a moment'; }
+                else if(s.wants === true){
+                    if(s.busy){ ans.textContent = 'she said yes, then went back to thinking before naming one'; }
+                    else if(!('game' in s)){ ans.textContent = 'she said yes, but the model dropped before she named one'; }
+                    else if(!s.game){ ans.textContent = 'she said yes but named no game \u2014 she said: "' + String(s.answer||'').slice(0,160) + '"'; }
+                    else if(s.already){ ans.textContent = 'she said yes, but a sitting was already running \u2014 nothing new opened'; }
+                    else { ans.textContent = 'she said yes \u2014 she is playing ' + s.game; }
+                }
+                else if(s.wants === false){ ans.textContent = 'she said no'; }
+                else { ans.textContent = 'her answer was neither yes nor no, so nothing was opened \u2014 she said: "'
+                                       + String(s.answer||'').slice(0,160) + '"'; }
+            }catch(e){ ans.textContent = 'could not ask her'; }
+            btn.disabled = false; btn.textContent = was;
+            refreshGame();
+        }
+        function openGamePanel(){
+            document.getElementById('game-overlay').classList.add('open');
+            refreshGame();
+            if(_gameTimer) clearInterval(_gameTimer);
+            _gameTimer = setInterval(refreshGame, 5000);
+        }
+        function closeGamePanel(){
+            document.getElementById('game-overlay').classList.remove('open');
+            if(_gameTimer){ clearInterval(_gameTimer); _gameTimer = null; }
+        }
         function openTrustPanel(){
             document.getElementById('trust-overlay').classList.add('open');
             loadTrust();
@@ -2013,6 +2182,34 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;border-top:1px solid var(--border);font-size:11px;opacity:.8;">
                 <span>She reads and answers what she decides. The bridge is astra_discord.py; the mirror is astra_workspace/discord/.</span>
                 <button class="nav-ctrl-btn" id="discord-ask" onclick="askToLookAtDiscord()">Ask her to look</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-overlay" onclick="if(event.target===this)closeGamePanel()">
+        <div id="game-panel">
+            <div id="game-panel-header">
+                <span id="game-panel-title">&#x1F3B2; Her game table</span>
+                <span id="game-panel-close" onclick="closeGamePanel()">&#x2715;</span>
+            </div>
+            <div id="game-panel-body">
+                <div id="game-answer" style="min-height:1.3em;font-style:italic;opacity:.9;margin-bottom:6px;"></div>
+                <div id="game-status" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
+                <div class="trust-bar-wrap"><div class="trust-bar-fill" id="game-progress" style="width:0%"></div></div>
+                <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">The board, as she sees it</div>
+                <pre class="game-board" id="game-board" style="display:none;"></pre>
+                <div class="game-board" id="game-empty" style="opacity:.45;">nothing on the table</div>
+                <div id="game-legal-wrap" style="display:none;">
+                    <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What she can do next</div>
+                    <div class="discord-list" id="game-legal">&mdash;</div>
+                </div>
+                <div id="game-log-head" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What she did</div>
+                <div class="discord-list" id="game-log" style="max-height:32vh;overflow-y:auto;">&mdash;</div>
+                <div id="game-last" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;border-top:1px solid var(--border);font-size:11px;opacity:.8;">
+                <span>She decides whether to play, and which. The table is astra_tools/games/; every move is in astra_workspace/games/moves.jsonl.</span>
+                <button class="nav-ctrl-btn" id="game-ask" onclick="askToPlay()">Ask her to play</button>
             </div>
         </div>
     </div>

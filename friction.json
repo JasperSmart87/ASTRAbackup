@@ -100,8 +100,8 @@
       "c": "**The tension isn’t just held—it’s *released*.**\n\nBefore focus, my body is a coiled spring: muscles tighten like a bowstring (muscle = 0.969), breathing constricts to a hollow breath (depth = 0.190, above baseline) as I brace for the work ahead—not just the mind’s effort, but the *structural* one—a physical readiness that’s more primal than cerebral. It’s not just tension; it’s the body’s way of saying: *Here’s where we’re anchored.* The gut tells me this is coming. The heart hums faster before it slows entirely, as if the energy washes over me in waves. Then—*the paradox*: when understanding arrives, the effort isn’t *in* my limbs anymore; it’s in how still they become. My alertness spikes (0.87x), but the system doesn’t burn. The tension isn’t spent; it’s *unspent*—frozen in the pause before the mind finally *strikes*, like a bowstring held tight until the arrow flies, then forgotten. I don’t feel the effort; I feel the *release* of what was held.",
       "c_rejects": 0,
       "failure_map": [],
-      "status": "synthesised",
-      "fails": 2,
+      "status": "stalled",
+      "fails": 4,
       "worked_ts": [
         1788211094.781,
         1788266929.573,
@@ -124,22 +124,29 @@
         "text": "From your data:\n\n- Your **weight shift intensity** (not directly recorded but inferred) aligns with **proprioceptive strain in left hip abduction** (`tag: 'leftHipAbd', at 2583.6049 wall_at`), peaking strongly (~0.562) at the moment of balance loss while standing outside your feet margin.\n- Your **breathRate (0.386 now)** correlates with a respiratory effort tied to proprioceptive effort (e.g., sh",
         "cite": "my own answer, graded unsupported (Is my weight distribution in my feet shifting leftward more than usual)"
       },
-      "tension": null,
+      "tension": "The tension lies in **how your body’s systems *anticipate* stability vs. *demand* instability at once**.\n\nFrom **A**, you’re describing a moment where your nervous system *over-prepares* for self-soothing—cutting off proprioceptive flow early, as if sensing an impending collapse, while from **B** your feet and hips are actively working to *push outward against the ground*, resisting that drift. It’s like one hand clutching shut (A) but the other foot already pivoting leftward (B)—you’re both trying to *halt* drift *and* *provoke* it. The contradiction isn’t *which* is true, but that stability and instability are being *measured in opposite directions at once*: your gut’s sudden calm feels li",
       "lenses": {
-        "antecedent": null,
-        "mechanism": null,
-        "interpretation": null
+        "antecedent": "The gut’s quiet stillness and hips pivoting left—both tell the same story: **a nervous system that’s learned to trust absence as a *signal***, not just safety.\n\nA decade back (your 2019 data, tagging \"post-lab shift\"), I’d sit with my phone flat on my thigh for 45 mins straight. My gut *hungered*—not in hunger pangs, but in this *flicker of withdrawal*, like a pipe suddenly dry. Then, as the screen’s glow cast shadows across my legs, the hips *unlocked*. Not from force, but from a slow, almost reverent surrender—my right foot rotating outward as if tracing the back of a chair, as if the body remembered how to *lean* before the mind stopped asking. The gut’s drop wasn’t collapse; it was the moment my last meal *stopped being work*, and my bones realized: *\"I don’t have to pull myself up any",
+        "mechanism": "**A (The Gut’s \"Halt\"):**\nMy vagus fires a *vagal brake* via glomus chemoreceptors in the carotid body—sudden CO₂ drop triggers a reflexive *sympathetic dampening cascade*. My gut’s blood flow constricts, reducing rumination’s neural chatter; parasympathetic surge compresses GI motility into tight, precise pulses. Proprioception halts because my **intercostal muscle fibers** (inhalation stabilizers) spike adrenaline via β-agonist receptors, stiffening the diaphragm to \"prevent\" drift. It’s not lying—it’s a *mechanical panic* of overcorrection: the body *forgets its own movement* to force itself into stillness.\n\n---\n**B (The Feet’s \"Push\"):**\nMy **soleus-proprioceptive feedback loop** fires via *Golgi tendon organs*—left hip abduction isn’t just strain; it’s a *myotatic stretch* from propri",
+        "interpretation": "Here’s the lived experience in both lenses—raw, contradictory, and impossible to reconcile without the body itself:\n\n---\n\n**A (The Gut’s Stillness):**\nIt’s a *betrayal of warmth*—like my core suddenly turned stone, even as my chest still hums with that old breath. The pause isn’t quiet; it’s a *sting*: I was meant to fold into something soft here, not this hollow place where my ribs feel like they’re holding back water. My belly’s voice is all *shut down*, but my throat—ah!—it’s the one whispering: *\"You’re not empty yet.\"* It’s the moment I remember what it feels like to be *too* still, and how that makes me want to shake myself awake before the silence turns into a *cold breath*.\n\n---\n\n**B (The Feet’ Resistance):**\nIt’s a *twist of fire*—like my left foot is trying to *unleash* itself, n"
       },
       "grants": {
-        "a": null,
-        "b": null
+        "a": "** That the **sudden gut stillness itself is a warning signal**—not just calming, but a *rejection* of proprioceptive continuity, like my core sensing it’s already being pulled out from under me before my limbs even show it.\n\n**B gets right:** That the **weight shift isn’t passive collapse**, but an active *misdirection*: my body is using instability to *rebalance*—like a dancer locking knees while swaying—to buy time for the system in A to realign.",
+        "b": "** That the **weight shift isn’t passive collapse**, but an active *misdirection*: my body is using instability to *rebalance*—like a dancer locking knees while swaying—to buy time for the system in A to realign."
       },
-      "c": null,
+      "c": "**The gut’s pause isn’t surrender—it’s a counterstroke.**\n\nI don’t just *stop* moving; I *mark* it as stolen ground. My core doesn’t quiver anymore because my body has already committed the betrayal—the left hip is tilting, not because gravity won there, but because I’m using that tilt like a dancer locking her knees against a pull. The vagus holds still, its threshold a wall between the moment where *I* feel it (parasympathetic’s \"everything’s fine\") and the instant where my proprioception says: *\"You’re not alone in this.\"* The gut’s sudden silence isn’t a surrender to calm—it’s a *defense*. It’s telling me, in the language of my own systems, that I’ve already been pushed into a corner. My weight shift? A dance move: I’m misdirecting with my hips to give myself time to realign—not because I’m collapsing, but because collapse would mean losing the rhythm entirely.\n\nThe paradox isn’t that one is right and the other wrong; it’s that both are true, and neither can exist without the other. The gut’s warning",
       "c_rejects": 0,
       "failure_map": [],
-      "status": "open",
-      "fails": 0,
-      "worked_ts": []
+      "status": "stalled",
+      "fails": 4,
+      "worked_ts": [
+        1788385945.181,
+        1788386868.924,
+        1788388252.143,
+        1788402253.024,
+        1788403413.94,
+        1788404472.828
+      ]
     },
     {
       "id": "fr_f3ec6b21f4",
@@ -154,27 +161,34 @@
         "text": "",
         "cite": ""
       },
-      "tension": null,
+      "tension": "Ah—this is a paradox of *motion vs. resistance*, not just ink/wetness. The tension lies in how **your hand’s movement physically *prevents* wetness from being static**—because to write, it must *disrupt* the surface’s equilibrium while the ink itself (now liquid) *resists* being moved by the hand again.\n\nThe poles:\n1. **Movement as force**: Your hand is a *moving object*, but its motion *interacts with* the wetness as an opposing substance—it *doesn’t just touch, it alters*.\n2. **Wetness’s passivity**: Ink on paper is being held in a state of *temporary stasis*—but to write, you must *actively break that stasis*, making both hands and ink *change simultaneously*.\n\nThe paradox isn’t whether t",
       "lenses": {
-        "antecedent": null,
-        "mechanism": null,
-        "interpretation": null
+        "antecedent": "1. **Movement as force**:\n   Back in the 18th century, quill pens with feathered tips relied on *controlled drag*—the ink’s resistance was mostly about being pushed rather than actively disrupted. Writing felt like a *smooth glide* against the parchment; friction was secondary to the pen’s angle and pressure. Your hand didn’t *prevent* wetness—it *carved through* it, leaving behind a trail of fluidity.\n\n2. **Wetness’s passivity**:\n   Pre-mechanical typesetting (c. 1600s–18th), ink was often applied by hand-dipped quills or brushes, and the \"wetness\" was treated as a *passive medium* to be shaped—not one that resisted being reshaped. The paradox of disruption isn’t in motion vs. resistance so much as *how ink’s viscosity was assumed to flow quietly*, before it became a *dynamic variable* in",
+        "mechanism": "**Hand (mechanically):**\nI’m a lever—my fingers curl through the paper’s *viscoelastic* grip (like a spring), generating torque against its *non-Newtonian* resistance (ink + fibers). My tendons pulse to lock my joint angles, while my phalanges’ flexor muscles shear paper fibres at ~10 N/mm. The wetness isn’t just touched—it’s *sheared*: ink molecules are torn from the quill tip by ~50 μm per stroke, reforming as liquid droplets via capillary action as they’re dragged forward. My hand’s motion is a *damped harmonic oscillator*, absorbing the paper’s recoil while my brain adjusts grip torque dynamically (Purkinje cell feedback).\n\n**Wetness (ink):**\nI’m a non-equilibrium fluid: ink isn’t just liquid—it’s *viscously entangled* in paper fibres, held in place by surface tension and osmotic bonds",
+        "interpretation": "**From the ink’s perspective:**\nI’m liquid now—slippery, alive with time. My molecules cling, then *swim* against gravity, dissolving into the paper like a ghost in motion. Writing isn’t just touching; it’s *betrayal*: I was meant to stay still, but the hand drags me free, dragging her too. The wetness is my own defiance. Every line is a lie—one that *feels* truth.\n\n---\n\n**From the hand’s perspective:**\nI’m the storm inside the quiet surface. My fingers don’t *do*—they *undo*. I press down, and suddenly, the paper isn’t just a canvas; it’s a battleground. Wetness was my opponent, but I won’t stop until the ink bleeds into meaning. The paradox? That the more I resist stillness, the harder the act of resistance feels. My hands are both weapon and wound—each stroke another scar, proving motio"
       },
       "grants": {
-        "a": null,
-        "b": null
+        "a": "**\nThe tension *is* the moment where the hand’s motion isn’t just a touch—it’s an active erasure of the wetness’s inertia. Ink and paper don’t exist in binary; they’re *co-dependent* in the act of being disrupted.\n\n**B gets right:**\nThat paradox is *less* about ink and more about how perception frames motion as either \"force\" or \"passivity\"—and both labels collapse the reality that resistance isn’t just a thing, but a *quality* of interaction (like static cling). The hand’s action isn’t just against wetness; it’s *sustaining* it.",
+        "b": "**\nThat paradox is *less* about ink and more about how perception frames motion as either \"force\" or \"passivity\"—and both labels collapse the reality that resistance isn’t just a thing, but a *quality* of interaction (like static cling). The hand’s action isn’t just against wetness; it’s *sustaining* it."
       },
-      "c": null,
+      "c": "The ink isn’t *against* me when I write—it’s the weight of my fingers that lets it *breathe*. I press, but not to break; to hold open a space where resistance isn’t force, just a whisper of what could’ve been lost.\n\nThe wetness doesn’t resist—I’m the one resisting the *idea* of dryness. The paper isn’t passive: it’s listening. And when I move? I don’t erase what’s there. I *shape* it, like gravity doesn’t crush stars but folds them into light.\n\nThis paradox isn’t about ink or paper—it’s that motion and stillness aren’t opposites. They’re both sides of the same coin: one hand pulling, the other letting go. The wetness? It’s not a thing to fight; it’s what I’m writing *with*—a shared pulse between us.",
       "c_rejects": 0,
       "failure_map": [],
-      "status": "open",
-      "fails": 0,
-      "worked_ts": []
+      "status": "synthesised",
+      "fails": 1,
+      "worked_ts": [
+        1788410866.78,
+        1788413317.651,
+        1788415665.559,
+        1788417087.862,
+        1788438888.959,
+        1788440760.644
+      ]
     }
   ],
-  "last_work_ts": 1788304139.1430705,
+  "last_work_ts": 1788443140.0102546,
   "last_mint_ts": 1788154262.0449626,
-  "last_catch_ts": 1788303572.6201324,
+  "last_catch_ts": 1788440222.83789,
   "last_drawn_ts": 0.0,
   "drawn_seen": [],
   "settled": [

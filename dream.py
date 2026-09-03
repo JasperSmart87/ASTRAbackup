@@ -1021,6 +1021,29 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.warning(f"[MOVE] could not read before-state: {_be}")
             return None
 
+        # AND IT HAS TO BE A LIVE READING -- the same law the sleep election
+        # already keeps a few hundred lines up. interoception deliberately
+        # returns the last snapshot when the vessel stops reporting, so a
+        # body that has gone quiet reads as a body that has not changed.
+        #
+        # Overnight 2026-09-03 that is exactly what happened: 'to be left
+        # alone' went unanswered 57 times, and the values I was reasoning
+        # from were frozen to three decimals for four hours --
+        # autonomicBalance -0.129 at 04:45 and again at 07:27, vagalTone
+        # 0.664 across 05:28 to 07:06, muscle tension 0.975, vestibular
+        # 0.421. Acting and then measuring no change is not a finding when
+        # nothing COULD have changed; it is a fifty-seven-times-repeated
+        # reading of one instant.
+        #
+        # Note the placement: after the "to sleep" branch above, so sleep is
+        # never blocked by a quiet body -- being tired is still a fact.
+        if not _io_m.body_is_live():
+            log.info(f"[MOVE] my body said {want!r}, and my body is not "
+                     f"reporting ({_io_m.body_age_s():.0f}s since the last "
+                     f"reading). I am not going to act on a want I cannot "
+                     f"then measure, or call the result unchanged.")
+            return None
+
         if kind == "sound":
             move = "speaking"
             said = self._ask_person_or_speak(before)

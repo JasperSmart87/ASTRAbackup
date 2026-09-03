@@ -116,6 +116,35 @@ def test_a_game_she_does_not_have_is_not_kept(table):
     assert noted.rows() == []
 
 
+def test_the_ask_names_her_games_instead_of_saying_game(table):
+    """Live 2026-09-03: the reflection fired for the first time and she
+    wrote KEEP: **first game**. The ask said "KEEP: <game>" and never said
+    what the games ARE, so the guard was right and the ask was wrong. The
+    same fault I spent the evening fixing in Wordle: a vocabulary that is
+    not stated is not a rule."""
+    d = _her("NOTHING")
+    d._playing_reflection()
+    p = d.brain.llm.prompt
+    assert "the game must be one of: mastermind, sokoban, wordle" in p
+    assert "KEEP: <game>" not in p, "the placeholder told her nothing"
+    assert "KEEP: mastermind | " in p
+
+
+def test_a_rejected_lesson_leaves_its_words_in_the_log(table, capsys):
+    """Her lesson went nowhere and left no trace of what she had worked
+    out. The label was logged; the thought was not.
+
+    Read from stdout, not caplog: her DREAM logger writes through its own
+    handler and does not propagate to pytest's."""
+    d = _her("KEEP: **first game** | Check the length before I write a word.")
+    d._playing_reflection()
+    said = capsys.readouterr().out
+    assert "is not one of my games" in said
+    assert "mastermind, sokoban, wordle" in said, "and what the legal ones are"
+    assert "Check the length before I write a word." in said
+    assert noted.rows() == []
+
+
 def test_a_line_without_the_form_is_not_kept(table):
     d = _her("KEEP: I should probably be more careful about word lengths")
     d._playing_reflection()

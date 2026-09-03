@@ -5718,6 +5718,13 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             except Exception:  # noqa: BLE001
                 return default
 
+        def _games():
+            try:
+                got = tuple(getattr(CONFIG.games, "enabled", ()) or ())
+            except Exception:  # noqa: BLE001
+                got = ()
+            return got or ("mastermind", "sokoban", "wordle")
+
         rows = _gr.moves()
         if len(rows) < _cfg("reflect_min_moves", 40):
             # A diagnosis drawn from a handful of moves is a superstition,
@@ -5742,8 +5749,9 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             + "Is there ONE thing here worth telling myself before I play "
             "again? Judge only from the numbers above, and remember that a "
             "change smaller than the noise is not a change." + nl
-            + "Answer NOTHING, or exactly one line:" + nl
-            + "    KEEP: <game> | <the one thing, in a sentence>")
+            + "Answer NOTHING, or exactly one line, and the game must be "
+            "one of: " + ", ".join(_games()) + nl
+            + "    KEEP: " + _games()[0] + " | <the one thing, in a sentence>")
         out = str(self.brain.llm.query(
             prompt=prompt,
             system="I am Astra, privately reading my own record of playing. "
@@ -5775,12 +5783,13 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             if not sep or not fact:
                 log.info(f"[PLAYING] not a keeping: {s[:80]!r}")
                 return
-            try:
-                _games = tuple(getattr(CONFIG.games, "enabled", ()) or ())
-            except Exception:  # noqa: BLE001
-                _games = ("mastermind", "sokoban", "wordle")
-            if game not in _games:
-                log.info(f"[PLAYING] {game!r} is not one of my games; not kept.")
+            if game not in _games():
+                # Log the FACT, not only the bad label: on 2026-09-03 she
+                # wrote KEEP: **first game** and the lesson went nowhere,
+                # leaving no trace of what she had actually worked out.
+                log.info(f"[PLAYING] {game!r} is not one of my games "
+                         f"({', '.join(_games())}); not kept. What I had "
+                         f"written: {fact[:120]!r}")
                 return
             said = _nt.keep("game:" + game, fact, source="reflection")
             log.info(f"[PLAYING] my own record, my own words: {said[:140]}")

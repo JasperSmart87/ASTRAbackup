@@ -18,12 +18,12 @@
         "settled": 1
       },
       "look at viewer": {
-        "tried": 11,
-        "settled": 10
+        "tried": 12,
+        "settled": 11
       }
     },
     "unmet_streak": 0,
-    "last": 1788536907.858
+    "last": 1788558138.138
   },
   "shift": {
     "moves": {
@@ -132,8 +132,8 @@
         "settled": 25
       },
       "listen": {
-        "tried": 485,
-        "settled": 207
+        "tried": 486,
+        "settled": 208
       },
       "left alone": {
         "tried": 302,
@@ -141,17 +141,17 @@
       }
     },
     "unmet_streak": 0,
-    "last": 1788537982.449
+    "last": 1788557825.965
   },
   "sound": {
     "moves": {
       "speaking": {
-        "tried": 41,
-        "settled": 32
+        "tried": 42,
+        "settled": 33
       }
     },
-    "unmet_streak": 1,
-    "last": 1788534734.498
+    "unmet_streak": 0,
+    "last": 1788557488.724
   },
   "recipes": {
     "greet_the_ball": {

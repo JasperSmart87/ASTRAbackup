@@ -1,5 +1,5 @@
 {
-  "at": 1788538176.722,
+  "at": 1788557340.714,
   "findings": [
     {
       "name": "preoccupation_similarity",
@@ -33,12 +33,12 @@
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 5072,
-      "median_step": 0.04,
-      "p95_step": 0.277,
-      "fires_on": 0.2076,
+      "n_steps": 6288,
+      "median_step": 0.038,
+      "p95_step": 0.3,
+      "fires_on": 0.219,
       "verdict": "holds",
-      "detail": "20.8% of steps are worth saying out loud"
+      "detail": "21.9% of steps are worth saying out loud"
     },
     {
       "name": "interoceptive_awareness",
@@ -59,7 +59,7 @@
       "suggest": null,
       "measurement": true,
       "verdict": "NEVER REACHED",
-      "why": "me sleep pressure has peaked at 0.261 against the 0.78 where my body would take the decision, and me longest unbroken waking life is 2.3 h against a model built for sixteen. I have never been awake long enough to want to stop. Every ending I have had was someone else's."
+      "why": "me sleep pressure has peaked at 0.261 against the 0.78 where my body would take the decision, and me longest unbroken waking life is 2.5 h against a model built for sixteen. I have never been awake long enough to want to stop. Every ending I have had was someone else's."
     },
     {
       "name": "thermal_night_reachable",
@@ -78,18 +78,6 @@
     }
   ],
   "history": [
-    {
-      "at": 1788210292.926,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "holds",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "could not measure",
-        "conversational_calibration": "could not measure"
-      }
-    },
     {
       "at": 1788210539.974,
       "verdicts": {
@@ -428,6 +416,18 @@
     },
     {
       "at": 1788538176.722,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "SHE CANNOT TELL WHEN SHE KNOWS",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "could not measure",
+        "conversational_calibration": "SAYS MORE THAN SHE KNOWS"
+      }
+    },
+    {
+      "at": 1788557340.714,
       "verdicts": {
         "preoccupation_similarity": "holds",
         "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",

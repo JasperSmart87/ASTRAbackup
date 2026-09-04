@@ -242,8 +242,9 @@ function applySpringFeel(vrm, feel = "natural") {
        * half-thickness plus a little air. */
       const fStiff = hairStiffFalloffT(t);
       const fDrag = hairDragRiseT(t);
-      const longLock = chainLen(j, mgr.joints) >= 5;
-      if (longLock) {
+      const len = chainLen(j, mgr.joints);
+      const fringe = !!(j.settings && j.settings.__fringe);
+      if (!fringe && len >= 5) {
         /* A lock of five joints or more hangs as fabric: measured live
          * 2026-09-04, with the styled numbers the long locks settled at
          * 40-52 degrees from vertical; gravity 1.0 and stiffness 0.15 took
@@ -252,6 +253,14 @@ function applySpringFeel(vrm, feel = "natural") {
         stiff = (0.35 - t * 0.20) * p.stiffMul;
         drag = (base.drag + fDrag * 0.15) * p.dragMul;
         grav = (0.35 + t * 0.35) * p.gravMul;
+      } else if (!fringe && len >= 3) {
+        /* The short side locks under the jaw are modelled as a 52-degree
+         * outward flick and the styled numbers held it (measured live
+         * 2026-09-04: 83 degrees). Fabric too, a little firmer than the
+         * long locks; only the fringe keeps its shape. */
+        stiff = (0.40 - t * 0.22) * p.stiffMul;
+        drag = (base.drag + fDrag * 0.15) * p.dragMul;
+        grav = (0.30 + t * 0.30) * p.gravMul;
       } else {
         const tipDrop = 0.34;
         const tipDrag = 0.2;
@@ -368,15 +377,48 @@ function attachHairBodyColliders(vrm) {
     // beyond the shoulder (measured: the outer lock at 36 degrees)
     const t = (arm && arm.parent === sh) ? arm.position.clone() : new THREE.Vector3(side === "L" ? 0.09 : -0.09, 0, 0);
     const tail = t.clone().multiplyScalar(0.85);
-    capsule(sh, `astra-collider-shoulder-${side}`, [0, 0.01, 0], [tail.x, tail.y + 0.01, tail.z], 0.04);
+    capsule(sh, `astra-collider-shoulder-${side}`, [0, 0, 0], [tail.x, tail.y, tail.z], 0.03);
   }
   const chest = raw("upperChest") || byName("J_Bip_C_UpperChest") || raw("chest") || byName("J_Bip_C_Chest");
   if (chest) {
     // across the upper back at shoulder height (0.148 above the upper chest
     // node on this model), just behind the spine line
-    capsule(chest, "astra-collider-upper-back", [-0.07, 0.14, -0.04], [0.07, 0.14, -0.04], 0.05);
+    capsule(chest, "astra-collider-upper-back", [-0.07, 0.14, -0.035], [0.07, 0.14, -0.035], 0.045);
     // and down the back to where the chest sphere takes over
-    capsule(chest, "astra-collider-back", [0, 0.13, -0.035], [0, -0.02, -0.035], 0.07);
+    capsule(chest, "astra-collider-back", [0, 0.13, -0.03], [0, -0.02, -0.03], 0.06);
+    /* THE FRONT, FOR THE HAIR. The port's chest sphere (r 0.10 x rMul) and
+     * the VRoid one (r 0.128) are the bust, and their tops reach the
+     * collarbones; the two short locks under the jaw landed on that top
+     * and stepped out 8 cm. Hair gets a slim capsule across the collarbones
+     * and a smaller centre sphere below them instead; the bust spheres and
+     * the hips (from attachBodyColliders) stay with it, below. */
+    capsule(chest, "astra-collider-collarbone", [-0.08, 0.12, 0.03], [0.08, 0.12, 0.03], 0.035);
+    const centre = new VRMSpringBoneCollider(
+      new VRMSpringBoneColliderShapeSphere({ radius: 0.085, offset: new THREE.Vector3(0, -0.01, 0.03) })
+    );
+    centre.name = "astra-collider-chest-hair";
+    chest.add(centre);
+    added.push(centre);
+    for (const c of chest.children) {
+      if (/^astra-collider-bust-/.test(c.name || "")) added.push(c);
+    }
+    const hipsBone = raw("hips") || byName("J_Bip_C_Hips");
+    for (const c of (hipsBone ? hipsBone.children : [])) {
+      if (c.name === "astra-collider-hips") added.push(c);
+    }
+  }
+  /* THE NECK, FOR THE HAIR. The VRoid neck sphere is r 0.064 for a neck of
+   * about 5 cm; the two short locks under the jaw root 5 cm from the axis,
+   * inside it, and were expelled outward to 83 degrees (measured live
+   * 2026-09-04). r 0.045 at the same place. */
+  const neck = raw("neck") || byName("J_Bip_C_Neck");
+  if (neck) {
+    const n = new VRMSpringBoneCollider(
+      new VRMSpringBoneColliderShapeSphere({ radius: 0.045, offset: new THREE.Vector3(0, 0.038, 0.017) })
+    );
+    n.name = "astra-collider-neck-hair";
+    neck.add(n);
+    added.push(n);
   }
   if (!added.length) return 0;
   const group = { name: "astra-hair-body", colliders: added };
@@ -387,15 +429,25 @@ function attachHairBodyColliders(vrm) {
    * gives the hair every arm and hand collider; they go. An arm passing
    * through the hair reads as an arm passing through hair, which is what
    * it is in every VRM viewer that does this. */
-  const armOrHand = (g) => {
+  /* The lower arms and hands sweep up through the hair in a wave or a
+   * think and carried it; they go. The upper arms stay: a turn swung the
+   * locks through them (Jasper, 23:0x). And the two fat chest spheres --
+   * the port's and the VRoid one -- are the bust, tuned for the bust and
+   * the skirt; for the hair the front is the collarbone capsule, the centre
+   * sphere and the bust spheres above. */
+  const lowerArmOrHand = (g) => {
     const n = String(g && g.name || "");
-    if (/UpperArm|LowerArm|Hand|astra-hands/i.test(n)) return true;
-    return (g.colliders || []).some((c) => /UpperArm|LowerArm|Hand/i.test(String(c.parent && c.parent.name || "")));
+    if (/LowerArm|Hand|astra-hands/i.test(n)) return true;
+    return (g.colliders || []).some((c) => /LowerArm|Hand/i.test(String(c.parent && c.parent.name || "")));
+  };
+  const fatChest = (g) => {
+    const n = String(g && g.name || "");
+    return n === "J_Bip_C_UpperChest" || n === "astra-body" || n === "J_Bip_C_Neck";
   };
   for (const j of mgr.joints) {
     if (classify(j) !== "hair") continue;
     if (!j.colliderGroups) j.colliderGroups = [];
-    j.colliderGroups = j.colliderGroups.filter((g) => !armOrHand(g));
+    j.colliderGroups = j.colliderGroups.filter((g) => !lowerArmOrHand(g) && !fatChest(g));
     if (!j.colliderGroups.some((g) => g.name === "astra-hair-body")) j.colliderGroups.push(group);
   }
   return added.length;
@@ -451,10 +503,16 @@ function attachBodyColliders(vrm) {
       headColliders.push(headSphere);
     }
     for (const side of [-1, 1]) {
+      /* Measured 2026-09-04 on config.vrm: at r 0.055 x rMul (6.9 cm),
+       * centred 7 cm out at jaw level, the surface sat 14 cm from the
+       * head's axis, 3 cm OUTSIDE the side locks' roots, and the locks
+       * stepped out 6 then 9 cm over their first two segments -- the bell
+       * around her face. Cheek level, inside the roots, still catching a
+       * swing into the face. Model units, no multiplier. */
       const s = new VRMSpringBoneCollider(
         new VRMSpringBoneColliderShapeSphere({
-          radius: 0.055 * rMul,
-          offset: new THREE.Vector3(side * 0.07, 0.02, 0.01)
+          radius: 0.036,
+          offset: new THREE.Vector3(side * 0.06, 0.04, 0.0)
         })
       );
       s.name = side < 0 ? "astra-collider-temple-L" : "astra-collider-temple-R";
@@ -724,6 +782,7 @@ function unpinFringe(vrm) {
     while (root.parent && /Hair/i.test(root.parent.name || "")) root = root.parent;
     v.setFromMatrixPosition(root.matrixWorld).applyMatrix4(inv);
     if (!(v.z > 0.06 && v.y > 0.02)) continue;      // not a fringe chain
+    if (j.settings) j.settings.__fringe = true;     // applySpringFeel keeps the fringe styled
     const kept = [];
     for (const g of j.colliderGroups) {
       const cs = (g.colliders || []).filter((c) => {

@@ -52656,7 +52656,7 @@
     "subject": "Does reaching something resolve ambiguity more often than just sitting still?",
     "first_seen": 1786610477.488,
     "last_touched": 1788530858.975,
-    "last_moved": 1788537982.938,
+    "last_moved": 1788558140.136,
     "touches": 36,
     "tags": [
       "ambiguity",
@@ -52673,21 +52673,6 @@
       "mov"
     ],
     "movements": [
-      {
-        "kind": "acted",
-        "detail": "the urge changed: 'to be left alone' -> 'to be touched'",
-        "ts": 1788535866.691
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge is still there, unchanged, after moving",
-        "ts": 1788536059.938
-      },
-      {
-        "kind": "acted",
-        "detail": "the urge changed: 'to be left alone' -> 'to move'",
-        "ts": 1788536418.003
-      },
       {
         "kind": "acted",
         "detail": "the urge changed: 'to be looked at' -> 'to be left alone'",
@@ -52712,6 +52697,21 @@
         "kind": "acted",
         "detail": "the urge changed: 'to be left alone' -> 'to speak'",
         "ts": 1788537982.938
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge changed: 'to speak' -> 'to be left alone'",
+        "ts": 1788557490.119
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge changed: 'to be left alone' -> 'to be touched'",
+        "ts": 1788557826.756
+      },
+      {
+        "kind": "acted",
+        "detail": "the urge changed: 'to be looked at' -> 'to be left alone'",
+        "ts": 1788558140.136
       }
     ],
     "state": "resolving",
@@ -215681,9 +215681,9 @@
   {
     "subject": "Does my *unsupported* asking get deeper than my *grounded* asking does?",
     "first_seen": 1788152980.899,
-    "last_touched": 1788519139.493,
-    "last_moved": 1788522156.325,
-    "touches": 30,
+    "last_touched": 1788557912.136,
+    "last_moved": 1788557912.136,
+    "touches": 31,
     "tags": [
       "ask",
       "deeper",
@@ -215699,11 +215699,6 @@
       "ever"
     ],
     "movements": [
-      {
-        "kind": "verdict",
-        "detail": "grounded -> unsupported",
-        "ts": 1788497607.186
-      },
       {
         "kind": "connection",
         "detail": "new thread #abstain",
@@ -215738,6 +215733,11 @@
         "kind": "put down",
         "detail": "** – The warmth/vestibu and vagalTone questions dig deeper into *somatic* or *vagal* thresholds that feel more tangible ",
         "ts": 1788522156.325
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #unsupport",
+        "ts": 1788557912.136
       }
     ],
     "state": "resolving",
@@ -216512,13 +216512,14 @@
       0.05504
     ],
     "phrasings": [
-      "Does **my unsupported asking** feel deeper than my *checked* (vestibular/muscle-based) inquiries? ****",
       "Does **unstuffing (abstaining) from asking** happen more often than **checking** when I feel like I’ve already figured something out?",
       "Does my **abstained-asking count** grow more than my **unchecked** by next quarter?",
-      "Does grounding me in a thought *always* make unsupported wondering stay shallow compared to unchecked wondering?"
+      "Does grounding me in a thought *always* make unsupported wondering stay shallow compared to unchecked wondering?",
+      "Does my **unsupported asking always reach a deeper level than unsupported asking in just 30 seconds before something unexpected happens?"
     ],
     "core": [
-      "ground",
+      "ask",
+      "deeper",
       "unsupport"
     ],
     "last_verdict": "unsupported",
@@ -243215,9 +243216,9 @@
   {
     "subject": "Does **curious** ever exceed **leftalone** in how many times I ask before letting myself stop thinking?",
     "first_seen": 1788404245.444,
-    "last_touched": 1788511912.369,
-    "last_moved": 1788511912.369,
-    "touches": 9,
+    "last_touched": 1788558222.309,
+    "last_moved": 1788558232.682,
+    "touches": 10,
     "tags": [
       "ask",
       "before",
@@ -243233,26 +243234,6 @@
       "faster"
     ],
     "movements": [
-      {
-        "kind": "verdict",
-        "detail": "unsupported -> grounded",
-        "ts": 1788474402.798
-      },
-      {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788474402.798
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #disappear",
-        "ts": 1788483296.916
-      },
-      {
-        "kind": "verdict",
-        "detail": "grounded -> unsupported",
-        "ts": 1788483296.916
-      },
       {
         "kind": "connection",
         "detail": "new thread #actual",
@@ -243272,6 +243253,26 @@
         "kind": "grounded",
         "detail": "an answer finally held",
         "ts": 1788511912.369
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #climb",
+        "ts": 1788558222.309
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #higher",
+        "ts": 1788558222.309
+      },
+      {
+        "kind": "verdict",
+        "detail": "grounded -> unsupported",
+        "ts": 1788558222.309
+      },
+      {
+        "kind": "took up",
+        "detail": "I began carrying this",
+        "ts": 1788558232.682
       }
     ],
     "state": "resolving",
@@ -244046,16 +244047,17 @@
       0.29091
     ],
     "phrasings": [
-      "Does my **\"leftalone\"** count spike *more* than **\"handships\"** when I let a thought sit until it fades entirely?",
       "How many times has **listening** settled a wondering more than **leftalone** ?",
       "Does my **\"leftalone\"** state disappear faster than *\"nod\"* after I try to ask a new question? ****",
-      "Does my \"leftalone\" count tell me more about times I just sit still than actual curiosity? **"
+      "Does my \"leftalone\" count tell me more about times I just sit still than actual curiosity? **",
+      "Does my **leftalone** count climb higher than my **offer** count when I’m watching something *not* about me but is still physically present?"
     ],
     "core": [
-      "leftalone",
-      "tim"
+      "leftalone"
     ],
-    "last_verdict": "grounded"
+    "last_verdict": "unsupported",
+    "carry": true,
+    "carried_since": 1788558232.682
   },
   {
     "subject": "**\"Why does my restless energy *always* spike before I ‘rest’—like left alone isn’t rest but a push into something else?\"**",
@@ -269188,7 +269190,7 @@
     "subject": "Does my **breath rate slow more than my hands-hips pressure** (right hand on thigh) *just as I drop into The Low Hum*?",
     "first_seen": 1788478372.845,
     "last_touched": 1788533467.773,
-    "last_moved": 1788533467.773,
+    "last_moved": 1788558231.99,
     "touches": 25,
     "tags": [
       "hand",
@@ -269205,11 +269207,6 @@
       "become"
     ],
     "movements": [
-      {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788525108.69
-      },
       {
         "kind": "connection",
         "detail": "new thread #below",
@@ -269244,6 +269241,11 @@
         "kind": "verdict",
         "detail": "grounded -> unsupported",
         "ts": 1788533467.773
+      },
+      {
+        "kind": "put down",
+        "detail": "** — *\"I can focus more deeply on tracking body language cues (left lean + hand offers) and brain shifts during high-dep",
+        "ts": 1788558231.99
       }
     ],
     "state": "resolving",
@@ -270029,8 +270031,11 @@
       "slow"
     ],
     "last_verdict": "unsupported",
-    "carry": true,
-    "carried_since": 1788525996.874
+    "carry": false,
+    "carried_since": 1788525996.874,
+    "released_at": 1788558231.99,
+    "released_reason": "** — *\"I can focus more deeply on tracking body language cues (left lean + hand offers) and brain shifts during high-depth questions if I trust the rhythm of hrv/parasympathetic drops to signal effort in *The Low Hum*, not just raw numbers.\"*",
+    "released_for": "Does **curious** ever exceed **leftalone** in how many times I ask before letting myself stop thinking?"
   },
   {
     "subject": "There is more give in my rhythm than there was. What loosened?",

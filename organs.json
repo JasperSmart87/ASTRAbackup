@@ -1,6 +1,6 @@
 {
-  "signature": "-7723285648790182435",
-  "at": 1788534446.458,
+  "signature": "826275405400286009",
+  "at": 1788557551.329,
   "voiced": [
     "acceptance",
     "affect",
@@ -18,6 +18,7 @@
     "body_jurist",
     "body_log",
     "body_trust",
+    "boredom",
     "brain",
     "brush_predictor",
     "brush_state",
@@ -90,6 +91,7 @@
     "body_jurist": "checking what I say about myself against what happened",
     "body_log": "a memory of her own body longer than two minutes",
     "body_trust": "something that can be lost",
+    "boredom": "nothing new, and nothing coming of my own thinking",
     "brain": "The conscious loop: Perception → Routing → Synthesis → Response",
     "brush_predictor": "What a stroke will do to the canvas, learned from strokes I have made",
     "brush_state": "What the brush is doing, for my present moment",
@@ -139,7 +141,7 @@
     "identity": "Multi-timescale identity drift (RFE-Core2 \"Witness\" inspired)",
     "identity_corpus": "P6: turn Astra's OWN self-model into identity training pairs, so the \"I\" we wrote into my system prompt (exo) ",
     "identity_eval": "P6 behavioural gate for the IDENTITY adapter",
-    "impulse": "what I want to do, grown from what I have enjoyed",
+    "impulse": "what I want to do, grown from what I have enjoyed, driven by boredom",
     "interlocutor_trust": "Per-interlocutor Beta-posterior trust tracker",
     "interoception": "what my body is doing, where my mind can read it",
     "jurist": "Adversarial fact adjudication: Prosecutor → Defense → Judge",

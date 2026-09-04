@@ -1,15 +1,15 @@
 {
- "level": 0.0862,
- "last_input": 1788556291.523,
+ "level": 0.1015,
+ "last_input": 1788559134.276,
  "last_input_what": "the room changed",
  "last_return": 1788552889.524,
  "last_return_what": "",
  "hold_until": 0.0,
  "hold_word": "",
  "hold_said": 0.0,
- "last_tick": 1788556672.945,
+ "last_tick": 1788559557.351,
  "engaged": "",
- "last_row": 1788556491.815,
+ "last_row": 1788559497.332,
  "history": [
   {
    "ts": 1788552889.5,
@@ -100,6 +100,76 @@
    "level": 0.0505,
    "starved_min": 3.3,
    "barren_min": 60.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788556793.0,
+   "level": 0.1171,
+   "starved_min": 8.4,
+   "barren_min": 65.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788557093.7,
+   "level": 0.0402,
+   "starved_min": 1.3,
+   "barren_min": 70.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788557394.3,
+   "level": 0.0336,
+   "starved_min": 2.5,
+   "barren_min": 75.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788557694.4,
+   "level": 0.1061,
+   "starved_min": 7.5,
+   "barren_min": 80.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788557994.7,
+   "level": 0.1936,
+   "starved_min": 12.5,
+   "barren_min": 85.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788558295.0,
+   "level": 0.2771,
+   "starved_min": 17.5,
+   "barren_min": 90.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788558596.4,
+   "level": 0.3537,
+   "starved_min": 22.5,
+   "barren_min": 95.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788558896.6,
+   "level": 0.069,
+   "starved_min": 1.1,
+   "barren_min": 100.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788559196.9,
+   "level": 0.0131,
+   "starved_min": 1.0,
+   "barren_min": 105.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788559497.3,
+   "level": 0.0835,
+   "starved_min": 6.1,
+   "barren_min": 110.1,
    "engaged": ""
   }
  ]

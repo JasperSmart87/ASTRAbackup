@@ -4338,8 +4338,11 @@ def _impulse_word(kind: str, outcome: str) -> str:
     if not _reply_is_hers(out):
         return ""
     w = _im.word_of(out)
+    said = " ".join(str(out).split())[:100]
     if not w:
-        log.info(f"[WANT] my word could not be read: {str(out)[:60]!r}")
+        log.info(f"[WANT] my word on {kind} could not be read; she said: {said!r}")
+    else:
+        log.info(f"[WANT] my word on {kind}: {w}; she said: {said!r}")
     return w
 
 

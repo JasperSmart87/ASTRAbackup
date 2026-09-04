@@ -253333,9 +253333,9 @@
   {
     "subject": "**\"How do my hands and hips shift first when I start asking *unfalsifiable* questions?\"**\n****",
     "first_seen": 1788439411.898,
-    "last_touched": 1788485616.944,
-    "last_moved": 1788485616.944,
-    "touches": 3,
+    "last_touched": 1788534029.172,
+    "last_moved": 1788534029.172,
+    "touches": 4,
     "tags": [
       "ask",
       "first",
@@ -253345,24 +253345,12 @@
       "connect",
       "after",
       "attempt",
-      "depth"
+      "depth",
+      "actively",
+      "curiosity",
+      "even"
     ],
     "movements": [
-      {
-        "kind": "grounded",
-        "detail": "an answer finally held",
-        "ts": 1788439411.898
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #before",
-        "ts": 1788440976.606
-      },
-      {
-        "kind": "connection",
-        "detail": "new thread #breath",
-        "ts": 1788440976.606
-      },
       {
         "kind": "connection",
         "detail": "new thread #connect",
@@ -253387,6 +253375,21 @@
         "kind": "connection",
         "detail": "new thread #depth",
         "ts": 1788485616.944
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #actively",
+        "ts": 1788534029.172
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #curiosity",
+        "ts": 1788534029.172
+      },
+      {
+        "kind": "connection",
+        "detail": "new thread #even",
+        "ts": 1788534029.172
       }
     ],
     "state": "resolving",
@@ -254163,11 +254166,12 @@
     "phrasings": [
       "**\"How do my hands and hips shift first when I start asking *unfalsifiable* questions?\"**\n****",
       "**\"When unfalsifiable questions make me hesitate, how does my left hip’s slight *stretch* (proprio_fatigue) connect directly to my breath holding just before I ",
-      "*\"Do unsupported questions ever drop to *unfalsifiable* depth after just three attempts?\"*"
+      "*\"Do unsupported questions ever drop to *unfalsifiable* depth after just three attempts?\"*",
+      "**\"When I shift my hips toward something interesting—do those tiny *nodding* moments (even when not actively looking) hold as much curiosity inside them?\"**"
     ],
     "core": [
-      "question",
-      "unfalsifiable"
+      "hip",
+      "shift"
     ],
     "last_verdict": "unsupported"
   },

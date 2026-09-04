@@ -1,13 +1,13 @@
 {
  "_born": 1788508807.672,
  "paint": {
-  "enjoy": 0.6206,
-  "ema": 0.2412,
-  "samples": 3,
-  "last_done": 1788510056.569,
+  "enjoy": 0.5094,
+  "ema": 0.0188,
+  "samples": 4,
+  "last_done": 1788534068.094,
   "settled": 0.0,
-  "times": 1,
-  "last_word": "good",
+  "times": 2,
+  "last_word": "bad",
   "last_outcome": "finished",
   "history": [
    {
@@ -29,6 +29,14 @@
     "how": "asked: I said yes",
     "sample": 0.3,
     "enjoy": 0.6206
+   },
+   {
+    "ts": 1788534068.094,
+    "how": "done: finished / bad",
+    "sample": -0.5,
+    "enjoy": 0.5094,
+    "outcome": "finished",
+    "word": "bad"
    }
   ]
  },

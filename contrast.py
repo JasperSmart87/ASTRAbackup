@@ -69,7 +69,23 @@ def known_names() -> List[str]:
     I asked about the people in the room and was answered about the room."""
     d = _load_people()
     return sorted(n for n, e in d.items()
-                  if str((e or {}).get("kind") or "person") != "system")
+                  if str((e or {}).get("kind") or "person") != "system"
+                  and not _placeholder(n))
+
+
+_PLACEHOLDERS = ("person", "someone", "somebody", "anyone", "everyone", "nobody",
+                 "people", "user", "viewer", "stranger", "unknown", "human", "friend")
+
+
+def _placeholder(name: str) -> bool:
+    """A stand-in in my people book, not a person I have met. "person" got
+    in through a default (body_curiosity.testimony's who="person") and
+    "someone unfamiliar" was an early stand-in; on 2026-09-04 the word
+    "person" in my own question matched the entry and I set Jasper against
+    "person", sightings 90 to 0, four times in two hours."""
+    n = " ".join(str(name or "").lower().split())
+    return (n in _PLACEHOLDERS
+            or n.startswith(("someone ", "somebody ", "a person", "the person", "unknown ")))
 
 
 def named_in(text: str) -> List[str]:

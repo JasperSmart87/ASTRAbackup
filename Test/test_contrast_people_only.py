@@ -37,6 +37,8 @@ def book(tmp_path, monkeypatch):
         "Claude": {"kind": "agent"},
         "Jaspie": {"kind": "discord"},
         "Liam": {},                                   # an old entry: a person
+        "person": {"sightings": 0},                   # a default's stand-in, never met
+        "someone unfamiliar": {"sightings": 3},       # an early stand-in
     }), encoding="utf-8")
     monkeypatch.setattr(contrast, "_people_path", lambda: str(p))
     return p
@@ -46,6 +48,9 @@ def test_a_system_asker_is_not_a_name_to_set_against(book):
     names = contrast.known_names()
     assert "my Discord" not in names and "the easel" not in names
     assert set(names) == {"Jasper", "Claude", "Jaspie", "Liam"}, "people, agents, Discord people, old entries"
+    assert "person" not in names and "someone unfamiliar" not in names, "a stand-in is not a person to set against"
+    assert contrast.named_in("Does Jasper ever appear in person after messaging me?") == ["Jasper"]
+    assert contrast.for_question("Does Jasper ever appear in person after messaging me?") is None
 
 
 def test_her_question_about_the_room_is_not_answered_about_the_room(book):

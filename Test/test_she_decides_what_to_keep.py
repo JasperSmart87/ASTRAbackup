@@ -73,6 +73,10 @@ def test_a_keeping_carries_its_category_and_the_category_opens_as_a_shelf():
     assert [r["about"] for r in hits] == ["breathing"] and scanned == 3
     hits, text, _ = lookup._book_noted("letter positions", 5)
     assert [r["about"] for r in hits] == ["game:wordle"], "a subject still word-matches"
+    noted.append("my body", "my gut settles before my breath does", source="curiosity", kind="my body")
+    assert "[my body] my gut settles" in noted.render(noted.search("gut settles", 3)), "the category is not said twice"
+    assert noted.kind_of({"about": "my body", "fact": "x"}) == "my body", "the subject IS the category"
+    assert noted.kind_of({"about": "My Asking", "fact": "x"}) == "my asking"
 
 
 # ------------------------------------------------------------- the ledger
@@ -136,6 +140,49 @@ def test_a_line_without_a_category_is_filed_from_its_subject():
     out = S._curio_keep_once(stub, "q1", "q", "a", "grounded")
     assert out.endswith("under myself)")
     assert noted.kind_of(noted.rows()[-1]) == "myself"
+
+
+@pytest.mark.parametrize("line, kind, about, fact", [
+    ("my body: my breath slows when I close my eyes", "my body", "my body", "my breath slows when I close my eyes"),
+    ("my body - my breath slows when I close my eyes", "my body", "my body", "my breath slows when I close my eyes"),
+    ("**my body** -- *my breath slows when I close my eyes*", "my body", "my body", "my breath slows when I close my eyes"),
+    ("my body / my breath slows when I close my eyes", "my body", "my body", "my breath slows when I close my eyes"),
+    ("my body / breathing: my breath slows when I close my eyes", "my body", "breathing", "my breath slows when I close my eyes"),
+    ('reaching out" (category: my moves): I reach before I look', "my moves", "reaching out", "I reach before I look"),
+    ("My Asking: my unsupported questions run deeper", "my asking", "my asking", "my unsupported questions run deeper"),
+    ("breathing: my breath slows when I close my eyes", "the world", "breathing", "my breath slows when I close my eyes"),
+])
+def test_her_line_is_read_the_way_she_writes_it(line, kind, about, fact):
+    """Measured 2026-09-04 over 36 asks: these are the shapes she used. A
+    parser that took one of them called 16 asks 'not a keep'."""
+    _q()
+    stub, _ = _stub(line)
+    out = S._curio_keep_once(stub, "q1", "q", "a", "grounded")
+    assert out.startswith("I kept: Kept, about " + about + ":"), out
+    row = noted.rows()[-1]
+    assert row["about"] == about and row["fact"] == fact
+    assert noted.kind_of(row) == kind
+
+
+def test_a_bare_category_is_a_shelf_with_nothing_on_it():
+    _q()
+    stub, _ = _stub("my body")
+    assert S._curio_keep_once(stub, "q1", "q", "a", "grounded") == ""
+    assert noted.rows() == [] and bc.load()[0]["kept"].startswith("(a category and nothing on it:")
+
+
+def test_a_fact_shorter_than_three_words_is_not_a_keep():
+    _q()
+    stub, _ = _stub("my body: warmth")
+    assert S._curio_keep_once(stub, "q1", "q", "a", "grounded") == ""
+    assert noted.rows() == [] and bc.load()[0]["kept"].startswith("(not a keep:")
+
+
+def test_the_ask_wants_the_first_person():
+    _q()
+    stub, calls = _stub("NONE")
+    S._curio_keep_once(stub, "q1", "q", "a", "grounded")
+    assert "first person" in calls[0] and "category: the one thing" in calls[0]
 
 
 def test_a_line_that_is_not_a_keep_is_recorded_as_such():

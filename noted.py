@@ -66,6 +66,12 @@ def kind_of(row: Dict[str, Any]) -> str:
     if k:
         return k
     about = " ".join(str(row.get("about") or "").lower().split())
+    # She wrote the category as the subject -- "my body: ..." -- which is
+    # what she does most: 7 of 9 keepings on 2026-09-04 were filed under
+    # "the world" for want of this line.
+    k2 = normalize_kind(about)
+    if k2:
+        return k2
     if about.startswith("game:"):
         return "games"
     if about in _KIND_WORDS["myself"]:
@@ -158,7 +164,10 @@ def render(rs: List[Dict[str, Any]]) -> str:
     lines = []
     for r in rs:
         who = f" (said by {r.get('speaker')})" if r.get("speaker") else ""
-        lines.append(f"    {r.get('day', '?')} [{kind_of(r)}] {r.get('about')}: {r.get('fact')}{who}")
+        k = kind_of(r)
+        about = str(r.get("about") or "")
+        head = f"[{k}]" if normalize_kind(about) == k else f"[{k}] {about}:"
+        lines.append(f"    {r.get('day', '?')} {head} {r.get('fact')}{who}")
     return "\n".join(lines)
 
 

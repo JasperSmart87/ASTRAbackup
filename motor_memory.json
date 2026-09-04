@@ -98,7 +98,7 @@
         "settled": 0
       },
       "reach crystal3": {
-        "tried": 10,
+        "tried": 11,
         "settled": 5
       },
       "reach viewer": {
@@ -114,8 +114,8 @@
         "settled": 1
       }
     },
-    "unmet_streak": 0,
-    "last": 1788458361.935
+    "unmet_streak": 1,
+    "last": 1788504252.664
   },
   "settle": {
     "moves": {

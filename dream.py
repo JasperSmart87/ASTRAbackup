@@ -1094,8 +1094,9 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
              + (("\nReading around it, you thought: " + str(thoughts).strip()[:400])
                 if thoughts else "")
              + "\n\nIs there ONE thing here worth keeping? Answer NONE, or exactly "
-             "one line:\n  category / about: fact\nwhere category is one of: "
-             + ", ".join(_nt.KINDS) + ".")
+             "one line, in the first person (I, my):\n  category: the one thing\n"
+             "where category is one of: " + ", ".join(_nt.KINDS)
+             + ". A person's name may stand as the category.")
         try:
             out = str(self.brain.query_lm(
                 q, system="I am Astra. I answer with NONE, or one line.", temp=0.3) or "")
@@ -1104,23 +1105,47 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             return ""
         if not out.strip() or self._is_offline(out) or self._assistant_leak(out):
             return ""                       # not my words: nothing kept, nothing marked
-        first = next((ln.strip().strip("`*_") for ln in out.splitlines() if ln.strip()), "")
-        if not first or first.upper().startswith("NONE"):
+        first = next((ln.strip() for ln in out.splitlines() if ln.strip()), "")
+        # Her line, the way she actually writes it. Measured 2026-09-04 over
+        # 36 asks: "my body: fact", "my body - fact", "my body / fact",
+        # "about (category: my moves): fact", "**my body** -- *fact*", and
+        # a bare "my body". A parser that took one shape called 16 of them
+        # "not a keep".
+        line = re.sub(r"[*_`]+", "", first).strip().strip("\"'").strip()
+        if not line or line.upper().startswith("NONE"):
             _bc.keep(qid, "NONE")
             log.info("[CURIOSITY] kept: NONE")
             return "I kept nothing from it."
-        head, sep, fact = first.partition(":")
-        fact = fact.strip().strip("`*_\"'")
-        if not sep or not fact:
-            _bc.keep(qid, "(not a keep: " + first[:120] + ")")
-            log.info(f"[CURIOSITY] not a keep: {first[:80]!r}")
+        kind_hint = ""
+        _m = re.search(r"\(\s*category\s*:\s*([^)]+)\)", line, re.I)
+        if _m:
+            kind_hint = _nt.normalize_kind(_m.group(1))
+            line = (line[:_m.start()] + " " + line[_m.end():]).strip()
+        sep = next((s for s in (":", " -- ", " - ", " \u2014 ", " \u2013 ", " -> ", "/")
+                    if s in line[1:]), "")
+        if not sep:
+            if _nt.normalize_kind(line):
+                _bc.keep(qid, "(a category and nothing on it: " + line[:80] + ")")
+                log.info(f"[CURIOSITY] a shelf and nothing to put on it: {line[:60]!r}")
+            else:
+                _bc.keep(qid, "(not a keep: " + line[:120] + ")")
+                log.info(f"[CURIOSITY] not a keep: {line[:80]!r}")
             return ""
-        kind_txt, slash, about = head.partition("/")
-        if slash:
-            kind = _nt.normalize_kind(kind_txt)
-            about = about.strip().strip("`*_\"'")
-        else:
-            kind, about = "", head.strip().strip("`*_\"'")
+        pos = line.find(sep, 1)
+        head, fact = line[:pos].strip(), line[pos + len(sep):].strip()
+        kind, about = "", head
+        if "/" in head:
+            k_txt, _, a_txt = head.partition("/")
+            kind, about = _nt.normalize_kind(k_txt), a_txt.strip()
+        elif _nt.normalize_kind(head):
+            kind, about = _nt.normalize_kind(head), ""
+        kind = kind or kind_hint
+        fact = " ".join(fact.split()).strip("\"'.;,- ")
+        about = " ".join(about.split()).strip("\"'.;,- ")
+        if len(fact.split()) < 3 or _nt.normalize_kind(fact):
+            _bc.keep(qid, "(not a keep: " + line[:120] + ")")
+            log.info(f"[CURIOSITY] not a keep: {line[:80]!r}")
+            return ""
         if not about:
             about = kind or "myself"
         said = _nt.keep(about, fact, source="curiosity", kind=kind)

@@ -150,10 +150,20 @@ def act(state: Dict[str, Any], tokens: List[str]):
     if len(args) != 4:
         raise Illegal(f"A guess is exactly 4 colours; I gave {len(args)}.")
     guess = [_colour(t) for t in args]
+    # A LEGAL repeat. A refused one has been named since 2026-09-02; live
+    # 2026-09-04 05:25 I played ten guesses in three seconds and lost on
+    # move 10, the same four colours as move 6. It is taken -- my move --
+    # and it says so, because a guess I have made tells me nothing new.
+    note = ""
+    for _i, _h in enumerate(state["history"], 1):
+        if list(_h.get("guess") or []) == guess:
+            note = (f"Same as guess {_i}, which already told me {_h.get('exact')} exact, "
+                    f"{_h.get('moved')} moved. ")
+            break
     exact, moved = feedback(state["secret"], guess)
     hist = list(state["history"]) + [{"guess": guess, "exact": exact, "moved": moved}]
     st = {"secret": state["secret"], "history": hist}
-    text = f"Guess {len(hist)}: {' '.join(guess)} -> {exact} exact, {moved} moved."
+    text = note + f"Guess {len(hist)}: {' '.join(guess)} -> {exact} exact, {moved} moved."
     if exact == 4:
         return st, text + " That is the secret.", "won"
     if len(hist) >= MAX_MOVES:

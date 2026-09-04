@@ -1,7 +1,7 @@
 {
  "counts": {
-  "movement": 1660,
-  "urge": 1660,
+  "movement": 1661,
+  "urge": 1661,
   "lookleft": 46,
   "point": 46,
   "lookright": 51,
@@ -21,7 +21,7 @@
   "touch": 213,
   "cap": 6119,
   "reachcrystal1": 1,
-  "reachcrystal3": 10,
+  "reachcrystal3": 11,
   "lookatcrystal0": 82,
   "lookatball": 1,
   "reachviewer": 1,

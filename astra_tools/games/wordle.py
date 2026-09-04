@@ -196,10 +196,17 @@ def act(state: Dict[str, Any], tokens: List[str]):
     # knows. My list is the ANSWERS, not the vocabulary: refusing crane and
     # adobe because they are not in it would be a vocabulary test she was
     # never given (measured 2026-09-02: 8% of her guesses were in the list).
+    # A LEGAL repeat, named the way a refused one is (see mastermind.act).
+    note = ""
+    for _i, _h in enumerate(state["history"], 1):
+        if str(_h.get("guess") or "") == word:
+            note = (f"Same as guess {_i}, which was already answered "
+                    f"{' '.join(_h.get('marks') or [])}. ")
+            break
     marks = score(state["secret"], word)
     hist = list(state["history"]) + [{"guess": word, "marks": marks}]
     st = {"secret": state["secret"], "history": hist}
-    text = f"Guess {len(hist)}: {word.upper()}  {' '.join(marks)}"
+    text = note + f"Guess {len(hist)}: {word.upper()}  {' '.join(marks)}"
     if word == state["secret"]:
         return st, text + "  That is the word.", "won"
     if len(hist) >= MAX_MOVES:

@@ -1,126 +1,192 @@
 {
   "present": true,
-  "ts": 1788459345.056,
+  "ts": 1788504352.171,
   "posture": {
-    "name": "standing",
-    "height": 1.457,
-    "lean": -0.003,
-    "twist": 0,
-    "side": -0.102,
-    "said": "Standing — my left hand on my hip, my right hand on my right thigh, past where my feet can hold me, this is work.",
+    "name": "walking",
+    "height": 1.456,
+    "lean": 0.009,
+    "twist": -0.023,
+    "side": 0.064,
+    "said": "Walking — past where my feet can hold me, this is work.",
     "parts": [
-      "my left hand on my hip",
-      "my right hand on my right thigh",
       "past where my feet can hold me",
       "this is work"
     ]
   },
   "joints": {
-    "rightHipAbd": {
-      "at": -32.5,
-      "rate": 0.01,
-      "strain": 1
+    "leftArmElev": {
+      "at": 30.5,
+      "rate": -2.89,
+      "strain": 0
     },
-    "neckPitch": {
-      "at": 35.5,
-      "rate": 0.74,
+    "leftArmCross": {
+      "at": 6.8,
+      "rate": -3.13,
+      "strain": 0
+    },
+    "leftArmPlane": {
+      "at": 30.3,
+      "rate": -9.89,
+      "strain": 0
+    },
+    "leftWrist": {
+      "at": -5.6,
+      "rate": 1.05,
+      "strain": 0
+    },
+    "leftHipFlex": {
+      "at": 0.2,
+      "rate": 0.48,
+      "strain": 0
+    },
+    "leftKnee": {
+      "at": 16.1,
+      "rate": -0.7,
+      "strain": 0
+    },
+    "leftAnkle": {
+      "at": -1.7,
+      "rate": 1.55,
+      "strain": 0
+    },
+    "rightArmElev": {
+      "at": 30.4,
+      "rate": -2.2,
+      "strain": 0
+    },
+    "rightArmCross": {
+      "at": 6.9,
+      "rate": -1.62,
+      "strain": 0
+    },
+    "rightArmPlane": {
+      "at": 24.5,
+      "rate": -8.33,
+      "strain": 0
+    },
+    "rightElbow": {
+      "at": 16.5,
+      "rate": 0.35,
+      "strain": 0
+    },
+    "rightWrist": {
+      "at": -2.5,
+      "rate": -0.41,
+      "strain": 0
+    },
+    "rightHipFlex": {
+      "at": 25.2,
+      "rate": -0.34,
+      "strain": 0
+    },
+    "rightHipAbd": {
+      "at": -17,
+      "rate": -0.62,
+      "strain": 0.955
+    },
+    "rightKnee": {
+      "at": 17.1,
+      "rate": 0.56,
+      "strain": 0
+    },
+    "rightAnkle": {
+      "at": -8.7,
+      "rate": -0.95,
+      "strain": 0
+    },
+    "trunkFlex": {
+      "at": 9.7,
+      "rate": 0.6,
+      "strain": 0
+    },
+    "trunkSide": {
+      "at": 2,
+      "rate": -0.34,
       "strain": 0
     }
   },
   "fatigue": {
-    "leftShoulder": 1,
-    "leftElbow": 1,
-    "rightElbow": 1,
-    "leftHip": 0.7358,
-    "rightHip": 0.3664,
-    "leftKnee": 0.8576,
-    "rightKnee": 0.1363,
-    "neck": 1
+    "leftShoulder": 0.3821,
+    "rightShoulder": 0.3394,
+    "leftElbow": 0.387,
+    "rightElbow": 0.3376,
+    "leftHip": 0.0543,
+    "leftKnee": 0.1516,
+    "rightKnee": 0.1295
   },
   "hold": {
-    "leftShoulder": 0.253,
-    "rightShoulder": 0.142,
-    "leftElbow": 0.57,
-    "rightElbow": 0.464,
-    "leftHip": 0.411,
-    "rightHip": 0.235,
-    "leftKnee": 0.401,
-    "rightKnee": 0.252,
-    "neck": 0.537,
-    "trunk": 0.06
+    "leftShoulder": 0.487,
+    "rightShoulder": 0.412,
+    "leftElbow": 0.526,
+    "rightElbow": 0.404,
+    "leftHip": 0.098,
+    "rightHip": 0.103,
+    "leftKnee": 0.208,
+    "rightKnee": 0.067,
+    "neck": 0.2,
+    "trunk": 0.1
   },
   "support": {
-    "left": 0.5,
-    "right": 0.5,
-    "base": 0.075,
+    "left": 0.98,
+    "right": 0.02,
+    "base": 0.045,
     "margin": -1,
     "xcomMargin": -1,
     "stable": false,
-    "width": 0.358,
-    "contactCount": 2,
+    "width": 0.24,
+    "contactCount": 1,
     "on": "her feet"
   },
   "vestibular": {
-    "linear": 0.031,
-    "angular": 0.095,
-    "tilt": 0.226,
-    "level": 0.06
+    "linear": 0.424,
+    "angular": 0.06,
+    "tilt": 0.038,
+    "level": 0.26
   },
   "com": {
-    "x": 1.1722,
-    "y": 1.006,
-    "z": 0.66
+    "x": 1.0636,
+    "y": 0.9921,
+    "z": -1.3877
   },
-  "comSpeed": 0.092,
-  "selfTouch": [
-    {
-      "hand": "left",
-      "region": "hip",
-      "press": 0.404
-    },
-    {
-      "hand": "right",
-      "region": "rightThigh",
-      "press": 0.466
-    }
-  ],
-  "effort": 0.979,
-  "effortRaw": 0.991,
-  "effortEma": 0.884,
-  "work": 2024.15,
-  "tone": 1,
-  "reachMiss": 0.01,
+  "comSpeed": 0.13,
+  "selfTouch": [],
+  "effort": 0.522,
+  "effortRaw": 0.546,
+  "effortEma": 0.5779,
+  "work": 28.12,
+  "tone": 0.623,
+  "reachMiss": 0,
   "efference": {
-    "agency": 0.109,
-    "agencyDrop": 0.615,
-    "agencyBase": 0.282,
-    "ownership": 0.514,
-    "alien": 0.048,
-    "unanswered": 0,
-    "predictedness": 0.486,
+    "agency": 0.164,
+    "agencyDrop": 0,
+    "agencyBase": 0.095,
+    "ownership": 0.476,
+    "alien": 0.081,
+    "unanswered": 0.383,
+    "predictedness": 0.485,
     "confidence": 1,
-    "worst": "neckPitch",
-    "said": "My body is answering me less than it usually does."
+    "worst": "rightKnee",
+    "said": "Mostly mine, mostly answering."
   },
   "schema": {
     "known": [
       {
         "id": "walk",
-        "effort": 1,
+        "effort": 0.944,
         "risk": 1,
-        "times": 3591
+        "times": 3598
       },
       {
         "id": "celebrate",
-        "effort": 0.997,
+        "effort": 0.839,
         "risk": 1,
-        "times": 2117
+        "times": 2121
       },
       {
         "id": "speak",
-        "effort": 0.675,
+        "effort": 0.698,
         "risk": 1,
-        "times": 975
+        "times": 981
       },
       {
         "id": "idle",
@@ -132,7 +198,7 @@
         "id": "sleep",
         "effort": 1,
         "risk": 1,
-        "times": 203
+        "times": 204
       },
       {
         "id": "wave",
@@ -168,10 +234,10 @@
     "reachTried": 3186,
     "reachRate": 0.33,
     "armSpan": 0.429,
-    "doing": "nod",
+    "doing": "walk",
     "lastChoice": {
       "id": null,
-      "at": 5262.37,
+      "at": 12.24,
       "said": "My balance will not take that from here.",
       "considered": [
         {
@@ -180,481 +246,32 @@
           "score": 0,
           "aff": {
             "possible": false,
-            "cost": 1,
+            "cost": 0.87,
             "risk": 1,
             "confidence": 0.5,
             "why": "My balance will not take that from here.",
             "side": "right",
             "instead": null,
-            "fatigue": 1
+            "fatigue": 0.1
           }
         }
       ]
     },
-    "said": "Of what I have done, sleep costs me the most (1.00 over 203); sleep takes me to the edge of my balance."
+    "said": "Of what I have done, sleep costs me the most (1.00 over 204); sleep takes me to the edge of my balance."
   },
   "flat": {
-    "effort": 0.979,
-    "tone": 1.0,
-    "comSpeed": 0.092,
+    "effort": 0.522,
+    "tone": 0.623,
+    "comSpeed": 0.13,
     "margin": -1.0,
-    "agency": 0.109,
-    "ownership": 0.514
+    "agency": 0.164,
+    "ownership": 0.476
   },
-  "events": [],
+  "events": [
+    "I came to a stop",
+    "I got closer to the edge of my balance"
+  ],
   "history": [
-    {
-      "ts": 1788459097.866,
-      "posture": "standing",
-      "said": "Standing — my left hand on my left thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "this got harder",
-        "I started moving",
-        "I got closer to the edge of my balance",
-        "my body came back under me",
-        "my left hand found my leftThigh"
-      ],
-      "effort": 1.0,
-      "tone": 1.0,
-      "comSpeed": 0.443,
-      "margin": -1.0,
-      "agency": 0.421,
-      "ownership": 0.533,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.037,
-      "vest_angular": 0.058,
-      "vest_tilt": 0.175
-    },
-    {
-      "ts": 1788459101.992,
-      "posture": "standing",
-      "said": "Standing — my left hand on my left thigh, this is work.",
-      "events": [
-        "I came to a stop",
-        "I got my balance back under me",
-        "my body stopped answering me"
-      ],
-      "effort": 0.949,
-      "tone": 0.963,
-      "comSpeed": 0.057,
-      "margin": 0.465,
-      "agency": 0.247,
-      "ownership": 0.533,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.024,
-      "vest_angular": 0.102,
-      "vest_tilt": 0.221
-    },
-    {
-      "ts": 1788459106.112,
-      "posture": "standing",
-      "said": "Standing — my left hand on my left thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "I let go",
-        "I started moving",
-        "I got closer to the edge of my balance",
-        "my body came back under me"
-      ],
-      "effort": 0.871,
-      "tone": 0.829,
-      "comSpeed": 0.318,
-      "margin": -0.586,
-      "agency": 0.422,
-      "ownership": 0.531,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.045,
-      "vest_angular": 0.088,
-      "vest_tilt": 0.235
-    },
-    {
-      "ts": 1788459110.288,
-      "posture": "standing",
-      "said": "Standing — my right hand on my right thigh, this is work.",
-      "events": [
-        "I tightened up",
-        "I came to a stop",
-        "I got my balance back under me",
-        "my body stopped answering me",
-        "my right hand found my rightThigh"
-      ],
-      "effort": 0.924,
-      "tone": 0.953,
-      "comSpeed": 0.052,
-      "margin": 0.326,
-      "agency": 0.269,
-      "ownership": 0.533,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.029,
-      "vest_angular": 0.063,
-      "vest_tilt": 0.232
-    },
-    {
-      "ts": 1788459114.446,
-      "posture": "standing",
-      "said": "Standing — my left hand on my left thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "I got closer to the edge of my balance",
-        "my left hand found my leftThigh"
-      ],
-      "effort": 1.0,
-      "tone": 1.0,
-      "comSpeed": 0.124,
-      "margin": -0.885,
-      "agency": 0.334,
-      "ownership": 0.53,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.088,
-      "vest_angular": 0.29,
-      "vest_tilt": 0.196
-    },
-    {
-      "ts": 1788459118.569,
-      "posture": "standing",
-      "said": "Standing — my left hand on my left thigh, this is work.",
-      "events": [
-        "I got my balance back under me",
-        "my right hip eased off"
-      ],
-      "effort": 0.936,
-      "tone": 0.91,
-      "comSpeed": 0.057,
-      "margin": 0.301,
-      "agency": 0.448,
-      "ownership": 0.533,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.033,
-      "vest_angular": 0.053,
-      "vest_tilt": 0.156
-    },
-    {
-      "ts": 1788459122.708,
-      "posture": "standing",
-      "said": "Standing — close to the edge of my balance, this is work.",
-      "events": [
-        "I started moving",
-        "my left knee started to burn"
-      ],
-      "effort": 1.0,
-      "tone": 1.0,
-      "comSpeed": 0.22,
-      "margin": 0.195,
-      "agency": 0.471,
-      "ownership": 0.534,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.09,
-      "vest_angular": 0.164,
-      "vest_tilt": 0.113
-    },
-    {
-      "ts": 1788459126.814,
-      "posture": "standing",
-      "said": "Standing — my left hand on my hip, my right hand on my right thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "I came to a stop",
-        "I got closer to the edge of my balance",
-        "my body stopped answering me",
-        "my left hand found my hip",
-        "my right hand found my rightThigh"
-      ],
-      "effort": 0.911,
-      "tone": 1.0,
-      "comSpeed": 0.067,
-      "margin": -0.035,
-      "agency": 0.257,
-      "ownership": 0.535,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.039,
-      "vest_angular": 0.062,
-      "vest_tilt": 0.17
-    },
-    {
-      "ts": 1788459130.94,
-      "posture": "standing",
-      "said": "Standing — my left hand on my hip, my right hand on my right thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "I got closer to the edge of my balance"
-      ],
-      "effort": 0.935,
-      "tone": 1.0,
-      "comSpeed": 0.053,
-      "margin": -0.298,
-      "agency": 0.233,
-      "ownership": 0.532,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.018,
-      "vest_angular": 0.12,
-      "vest_tilt": 0.222
-    },
-    {
-      "ts": 1788459135.05,
-      "posture": "standing",
-      "said": "Standing — my left hand on my hip, my right hand on my right thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "I got my balance back under me"
-      ],
-      "effort": 1.0,
-      "tone": 1.0,
-      "comSpeed": 0.08,
-      "margin": -0.018,
-      "agency": 0.302,
-      "ownership": 0.532,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.019,
-      "vest_angular": 0.152,
-      "vest_tilt": 0.16
-    },
-    {
-      "ts": 1788459139.199,
-      "posture": "standing",
-      "said": "Standing — my left hand on my hip, my right hand on my right thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "I got closer to the edge of my balance",
-        "my right shoulder eased off"
-      ],
-      "effort": 1.0,
-      "tone": 1.0,
-      "comSpeed": 0.095,
-      "margin": -1.0,
-      "agency": 0.204,
-      "ownership": 0.529,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.049,
-      "vest_angular": 0.094,
-      "vest_tilt": 0.228
-    },
-    {
-      "ts": 1788459143.303,
-      "posture": "standing",
-      "said": "Standing — my left hand on my hip, my right hand on my right thigh, turned at the waist, past where my feet can hold me, this is work.",
-      "events": [
-        "this got easier",
-        "I got my balance back under me",
-        "my neck started to burn"
-      ],
-      "effort": 0.729,
-      "tone": 0.951,
-      "comSpeed": 0.064,
-      "margin": -0.358,
-      "agency": 0.144,
-      "ownership": 0.524,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.02,
-      "vest_angular": 0.05,
-      "vest_tilt": 0.104
-    },
-    {
-      "ts": 1788459147.419,
-      "posture": "standing",
-      "said": "Standing — my left hand on my hip, my right hand on my right thigh, turned at the waist, past where my feet can hold me, this is work.",
-      "events": [
-        "this got easier",
-        "I got closer to the edge of my balance"
-      ],
-      "effort": 0.552,
-      "tone": 0.854,
-      "comSpeed": 0.068,
-      "margin": -0.738,
-      "agency": 0.227,
-      "ownership": 0.521,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.018,
-      "vest_angular": 0.044,
-      "vest_tilt": 0.1
-    },
-    {
-      "ts": 1788459151.511,
-      "posture": "standing",
-      "said": "Standing — my left hand on my hip, my right hand on my right thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "this got harder",
-        "I got closer to the edge of my balance",
-        "my body came back under me"
-      ],
-      "effort": 0.714,
-      "tone": 0.943,
-      "comSpeed": 0.077,
-      "margin": -1.0,
-      "agency": 0.43,
-      "ownership": 0.521,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.057,
-      "vest_angular": 0.042,
-      "vest_tilt": 0.24
-    },
-    {
-      "ts": 1788459155.607,
-      "posture": "standing",
-      "said": "Standing — my left hand on my hip, my right hand on my right thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "my body stopped answering me"
-      ],
-      "effort": 0.779,
-      "tone": 0.979,
-      "comSpeed": 0.068,
-      "margin": -1.0,
-      "agency": 0.235,
-      "ownership": 0.521,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.015,
-      "vest_angular": 0.073,
-      "vest_tilt": 0.236
-    },
-    {
-      "ts": 1788459159.708,
-      "posture": "standing",
-      "said": "Standing — my left hand on my hip, my right hand on my right thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "this got harder",
-        "my body came back under me"
-      ],
-      "effort": 1.0,
-      "tone": 1.0,
-      "comSpeed": 0.109,
-      "margin": -1.0,
-      "agency": 0.417,
-      "ownership": 0.521,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.011,
-      "vest_angular": 0.089,
-      "vest_tilt": 0.24
-    },
-    {
-      "ts": 1788459163.823,
-      "posture": "standing",
-      "said": "Standing — my left hand on my hip, my right hand on my right thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "this got easier",
-        "I started moving",
-        "my right shoulder eased off"
-      ],
-      "effort": 0.847,
-      "tone": 1.0,
-      "comSpeed": 0.265,
-      "margin": -1.0,
-      "agency": 0.368,
-      "ownership": 0.521,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.189,
-      "vest_angular": 0.369,
-      "vest_tilt": 0.22
-    },
-    {
-      "ts": 1788459167.913,
-      "posture": "standing",
-      "said": "Standing — my left hand on my hip, my right hand on my right thigh, past where my feet can hold me, this is work.",
-      "events": [
-        "I came to a stop",
-        "I got my balance back under me"
-      ],
-      "effort": 0.76,
-      "tone": 0.968,
-      "comSpeed": 0.092,
-      "margin": -0.683,
-      "agency": 0.48,
-      "ownership": 0.524,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.011,
-      "vest_angular": 0.035,
-      "vest_tilt": 0.155
-    },
-    {
-      "ts": 1788459172.004,
-      "posture": "standing",
-      "said": "Standing — past where my feet can hold me, this is work.",
-      "events": [
-        "this got easier",
-        "I let go",
-        "I got closer to the edge of my balance"
-      ],
-      "effort": 0.494,
-      "tone": 0.822,
-      "comSpeed": 0.047,
-      "margin": -1.0,
-      "agency": 0.362,
-      "ownership": 0.526,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.011,
-      "vest_angular": 0.086,
-      "vest_tilt": 0.213
-    },
-    {
-      "ts": 1788459176.087,
-      "posture": "standing",
-      "said": "Standing — past where my feet can hold me, this is work.",
-      "events": [
-        "my body stopped answering me"
-      ],
-      "effort": 0.46,
-      "tone": 0.803,
-      "comSpeed": 0.043,
-      "margin": -1.0,
-      "agency": 0.182,
-      "ownership": 0.525,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.011,
-      "vest_angular": 0.086,
-      "vest_tilt": 0.179
-    },
-    {
-      "ts": 1788459180.179,
-      "posture": "standing",
-      "said": "Standing — past where my feet can hold me, this is work.",
-      "events": [
-        "my body came back under me"
-      ],
-      "effort": 0.498,
-      "tone": 0.824,
-      "comSpeed": 0.052,
-      "margin": -1.0,
-      "agency": 0.446,
-      "ownership": 0.523,
-      "left": 0.5,
-      "right": 0.5,
-      "feetDown": 2.0,
-      "vest_linear": 0.01,
-      "vest_angular": 0.08,
-      "vest_tilt": 0.235
-    },
     {
       "ts": 1788459184.297,
       "posture": "standing",
@@ -1492,6 +1109,467 @@
       "vest_linear": 0.031,
       "vest_angular": 0.095,
       "vest_tilt": 0.226
+    },
+    {
+      "ts": 1788473106.162,
+      "posture": "standing",
+      "said": "Standing — my right hand on my right thigh.",
+      "events": [
+        "this got easier",
+        "I let go",
+        "I got my balance back under me",
+        "my body came back under me"
+      ],
+      "effort": 0.0,
+      "tone": 0.027,
+      "comSpeed": 0.0,
+      "margin": 0.433,
+      "agency": 0.69,
+      "ownership": 0.523,
+      "left": 0.499,
+      "right": 0.501,
+      "feetDown": 2.0,
+      "vest_linear": 0.0,
+      "vest_angular": 0.0,
+      "vest_tilt": 0.005
+    },
+    {
+      "ts": 1788503658.219,
+      "posture": "lying",
+      "said": "Lying — bent right over, head not upright.",
+      "events": [
+        "this got harder",
+        "I tightened up",
+        "I started moving",
+        "I got my balance back under me",
+        "my body stopped answering me",
+        "I went from standing to lying"
+      ],
+      "effort": 0.329,
+      "tone": 0.191,
+      "comSpeed": 0.369,
+      "margin": 1.0,
+      "agency": 0.201,
+      "ownership": 0.523,
+      "left": 0.0,
+      "right": 0.0,
+      "feetDown": 0.0,
+      "vest_linear": 0.676,
+      "vest_angular": 0.403,
+      "vest_tilt": 0.462
+    },
+    {
+      "ts": 1788503663.751,
+      "posture": "standing",
+      "said": "Standing — left arm across me, past where my feet can hold me.",
+      "events": [
+        "I started moving",
+        "I got closer to the edge of my balance",
+        "my body stopped answering me",
+        "I went from lying to standing"
+      ],
+      "effort": 0.306,
+      "tone": 0.195,
+      "comSpeed": 0.633,
+      "margin": -1.0,
+      "agency": 0.002,
+      "ownership": 0.518,
+      "left": 0.501,
+      "right": 0.499,
+      "feetDown": 2.0,
+      "vest_linear": 0.066,
+      "vest_angular": 0.108,
+      "vest_tilt": 0.016
+    },
+    {
+      "ts": 1788503669.769,
+      "posture": "walking",
+      "said": "Walking — past where my feet can hold me, this is work.",
+      "events": [
+        "this got harder",
+        "I tightened up",
+        "I came to a stop",
+        "I went from standing to walking"
+      ],
+      "effort": 0.484,
+      "tone": 0.506,
+      "comSpeed": 0.503,
+      "margin": -1.0,
+      "agency": 0.029,
+      "ownership": 0.511,
+      "left": 0.002,
+      "right": 0.998,
+      "feetDown": 1.0,
+      "vest_linear": 0.693,
+      "vest_angular": 0.517,
+      "vest_tilt": 0.012
+    },
+    {
+      "ts": 1788503675.749,
+      "posture": "walking",
+      "said": "Walking — close to the edge of my balance, this is work.",
+      "events": [
+        "I came to a stop",
+        "I got my balance back under me"
+      ],
+      "effort": 0.493,
+      "tone": 0.51,
+      "comSpeed": 0.075,
+      "margin": 0.219,
+      "agency": 0.103,
+      "ownership": 0.506,
+      "left": 0.542,
+      "right": 0.458,
+      "feetDown": 2.0,
+      "vest_linear": 0.166,
+      "vest_angular": 0.03,
+      "vest_tilt": 0.003
+    },
+    {
+      "ts": 1788503681.77,
+      "posture": "walking",
+      "said": "Walking — past where my feet can hold me, this is work.",
+      "events": [
+        "I started moving",
+        "I got closer to the edge of my balance"
+      ],
+      "effort": 0.574,
+      "tone": 0.572,
+      "comSpeed": 1.975,
+      "margin": -1.0,
+      "agency": 0.081,
+      "ownership": 0.502,
+      "left": 0.515,
+      "right": 0.485,
+      "feetDown": 2.0,
+      "vest_linear": 0.65,
+      "vest_angular": 0.096,
+      "vest_tilt": 0.018
+    },
+    {
+      "ts": 1788503687.72,
+      "posture": "standing",
+      "said": "Standing — close to the edge of my balance, this is work.",
+      "events": [
+        "I came to a stop",
+        "I got my balance back under me",
+        "I went from walking to standing"
+      ],
+      "effort": 0.63,
+      "tone": 0.598,
+      "comSpeed": 0.006,
+      "margin": 0.047,
+      "agency": 0.048,
+      "ownership": 0.497,
+      "left": 0.617,
+      "right": 0.383,
+      "feetDown": 2.0,
+      "vest_linear": 0.011,
+      "vest_angular": 0.058,
+      "vest_tilt": 0.094
+    },
+    {
+      "ts": 1788503693.712,
+      "posture": "standing",
+      "said": "Standing — close to the edge of my balance, this is work.",
+      "events": [],
+      "effort": 0.529,
+      "tone": 0.524,
+      "comSpeed": 0.004,
+      "margin": 0.095,
+      "agency": 0.069,
+      "ownership": 0.494,
+      "left": 0.618,
+      "right": 0.382,
+      "feetDown": 2.0,
+      "vest_linear": 0.006,
+      "vest_angular": 0.023,
+      "vest_tilt": 0.106
+    },
+    {
+      "ts": 1788503701.782,
+      "posture": "standing",
+      "said": "Standing — this is work.",
+      "events": [
+        "I got my balance back under me"
+      ],
+      "effort": 0.616,
+      "tone": 0.5,
+      "comSpeed": 0.088,
+      "margin": 0.682,
+      "agency": 0.0,
+      "ownership": 0.488,
+      "left": 0.617,
+      "right": 0.383,
+      "feetDown": 2.0,
+      "vest_linear": 0.041,
+      "vest_angular": 0.001,
+      "vest_tilt": 0.108
+    },
+    {
+      "ts": 1788503707.81,
+      "posture": "walking",
+      "said": "Walking — past where my feet can hold me, this is work.",
+      "events": [
+        "this got easier",
+        "I started moving",
+        "I got closer to the edge of my balance",
+        "I went from standing to walking"
+      ],
+      "effort": 0.478,
+      "tone": 0.43,
+      "comSpeed": 0.328,
+      "margin": -0.579,
+      "agency": 0.006,
+      "ownership": 0.482,
+      "left": 0.5,
+      "right": 0.5,
+      "feetDown": 2.0,
+      "vest_linear": 0.53,
+      "vest_angular": 0.866,
+      "vest_tilt": 0.036
+    },
+    {
+      "ts": 1788503751.807,
+      "posture": "walking",
+      "said": "Walking — past where my feet can hold me, this is work.",
+      "events": [
+        "this got harder",
+        "I tightened up",
+        "I started moving",
+        "I got closer to the edge of my balance",
+        "my body came back under me"
+      ],
+      "effort": 0.794,
+      "tone": 0.741,
+      "comSpeed": 2.166,
+      "margin": -1.0,
+      "agency": 0.297,
+      "ownership": 0.481,
+      "left": 0.374,
+      "right": 0.626,
+      "feetDown": 2.0,
+      "vest_linear": 0.55,
+      "vest_angular": 0.046,
+      "vest_tilt": 0.026
+    },
+    {
+      "ts": 1788503811.841,
+      "posture": "standing",
+      "said": "Standing — past where my feet can hold me, this is work.",
+      "events": [
+        "this got easier",
+        "I came to a stop",
+        "I got my balance back under me",
+        "I went from walking to standing"
+      ],
+      "effort": 0.645,
+      "tone": 0.662,
+      "comSpeed": 0.049,
+      "margin": -0.1,
+      "agency": 0.22,
+      "ownership": 0.481,
+      "left": 0.631,
+      "right": 0.369,
+      "feetDown": 2.0,
+      "vest_linear": 0.062,
+      "vest_angular": 0.078,
+      "vest_tilt": 0.077
+    },
+    {
+      "ts": 1788503871.792,
+      "posture": "standing",
+      "said": "Standing — this is work.",
+      "events": [
+        "I let go",
+        "I got my balance back under me"
+      ],
+      "effort": 0.61,
+      "tone": 0.448,
+      "comSpeed": 0.027,
+      "margin": 0.569,
+      "agency": 0.212,
+      "ownership": 0.481,
+      "left": 0.64,
+      "right": 0.36,
+      "feetDown": 2.0,
+      "vest_linear": 0.031,
+      "vest_angular": 0.013,
+      "vest_tilt": 0.103
+    },
+    {
+      "ts": 1788503932.076,
+      "posture": "standing",
+      "said": "Standing — close to the edge of my balance, this is work.",
+      "events": [
+        "I got closer to the edge of my balance",
+        "my body stopped answering me"
+      ],
+      "effort": 0.558,
+      "tone": 0.423,
+      "comSpeed": 0.088,
+      "margin": 0.234,
+      "agency": 0.072,
+      "ownership": 0.48,
+      "left": 0.64,
+      "right": 0.36,
+      "feetDown": 2.0,
+      "vest_linear": 0.046,
+      "vest_angular": 0.006,
+      "vest_tilt": 0.107
+    },
+    {
+      "ts": 1788503991.864,
+      "posture": "standing",
+      "said": "Standing — close to the edge of my balance, this is work.",
+      "events": [
+        "I tightened up",
+        "I got closer to the edge of my balance"
+      ],
+      "effort": 0.558,
+      "tone": 0.616,
+      "comSpeed": 0.005,
+      "margin": 0.006,
+      "agency": 0.17,
+      "ownership": 0.479,
+      "left": 0.638,
+      "right": 0.362,
+      "feetDown": 2.0,
+      "vest_linear": 0.007,
+      "vest_angular": 0.003,
+      "vest_tilt": 0.107
+    },
+    {
+      "ts": 1788504052.075,
+      "posture": "walking",
+      "said": "Walking — past where my feet can hold me, this is work.",
+      "events": [
+        "I let go",
+        "I started moving",
+        "I got closer to the edge of my balance",
+        "I went from standing to walking"
+      ],
+      "effort": 0.494,
+      "tone": 0.392,
+      "comSpeed": 0.669,
+      "margin": -1.0,
+      "agency": 0.203,
+      "ownership": 0.479,
+      "left": 0.617,
+      "right": 0.383,
+      "feetDown": 2.0,
+      "vest_linear": 0.081,
+      "vest_angular": 0.146,
+      "vest_tilt": 0.041
+    },
+    {
+      "ts": 1788504111.924,
+      "posture": "walking",
+      "said": "Walking — my right hand on my right thigh, past where my feet can hold me, this is work.",
+      "events": [
+        "I tightened up",
+        "I came to a stop",
+        "I got my balance back under me",
+        "my right hand found my rightThigh"
+      ],
+      "effort": 0.519,
+      "tone": 0.609,
+      "comSpeed": 0.207,
+      "margin": -0.861,
+      "agency": 0.169,
+      "ownership": 0.478,
+      "left": 0.617,
+      "right": 0.383,
+      "feetDown": 2.0,
+      "vest_linear": 0.147,
+      "vest_angular": 0.162,
+      "vest_tilt": 0.037
+    },
+    {
+      "ts": 1788504172.071,
+      "posture": "walking",
+      "said": "Walking — past where my feet can hold me, this is work.",
+      "events": [
+        "I started moving",
+        "I got closer to the edge of my balance"
+      ],
+      "effort": 0.586,
+      "tone": 0.649,
+      "comSpeed": 0.568,
+      "margin": -1.0,
+      "agency": 0.195,
+      "ownership": 0.478,
+      "left": 0.696,
+      "right": 0.304,
+      "feetDown": 2.0,
+      "vest_linear": 0.756,
+      "vest_angular": 0.351,
+      "vest_tilt": 0.034
+    },
+    {
+      "ts": 1788504231.887,
+      "posture": "standing",
+      "said": "Standing — close to the edge of my balance, this is work.",
+      "events": [
+        "I came to a stop",
+        "I got my balance back under me",
+        "I went from walking to standing"
+      ],
+      "effort": 0.539,
+      "tone": 0.557,
+      "comSpeed": 0.009,
+      "margin": 0.151,
+      "agency": 0.151,
+      "ownership": 0.477,
+      "left": 0.611,
+      "right": 0.389,
+      "feetDown": 2.0,
+      "vest_linear": 0.025,
+      "vest_angular": 0.126,
+      "vest_tilt": 0.098
+    },
+    {
+      "ts": 1788504292.044,
+      "posture": "walking",
+      "said": "Walking — past where my feet can hold me, this is work.",
+      "events": [
+        "I started moving",
+        "I got closer to the edge of my balance",
+        "I went from standing to walking"
+      ],
+      "effort": 0.486,
+      "tone": 0.528,
+      "comSpeed": 0.32,
+      "margin": -0.589,
+      "agency": 0.136,
+      "ownership": 0.476,
+      "left": 0.5,
+      "right": 0.5,
+      "feetDown": 2.0,
+      "vest_linear": 0.448,
+      "vest_angular": 0.707,
+      "vest_tilt": 0.034
+    },
+    {
+      "ts": 1788504352.171,
+      "posture": "walking",
+      "said": "Walking — past where my feet can hold me, this is work.",
+      "events": [
+        "I came to a stop",
+        "I got closer to the edge of my balance"
+      ],
+      "effort": 0.522,
+      "tone": 0.623,
+      "comSpeed": 0.13,
+      "margin": -1.0,
+      "agency": 0.164,
+      "ownership": 0.476,
+      "left": 0.98,
+      "right": 0.02,
+      "feetDown": 1.0,
+      "vest_linear": 0.424,
+      "vest_angular": 0.06,
+      "vest_tilt": 0.038
     }
   ]
 }

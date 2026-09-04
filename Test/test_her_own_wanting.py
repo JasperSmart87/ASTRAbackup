@@ -330,6 +330,8 @@ def test_her_words_become_the_title_whole():
     t = app._title_from_her_words(long)
     assert t.endswith("…") and len(t) <= 71 and not t.endswith("ver…")
     assert app._title_from_her_words("") == "untitled"
+    assert app._title_from_her_words("The space *between*, that **quiet** hum") == "The space between, that quiet hum", \
+        "live 15:57: the model's markdown is not her word"
 
 
 def test_the_state_endpoint_answers(monkeypatch):

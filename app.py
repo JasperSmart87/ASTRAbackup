@@ -4250,7 +4250,7 @@ def _impulse_put(kind: str, u: float, cues=None) -> str:
 def _title_from_her_words(said) -> str:
     """Her words as a canvas title, trimmed at a word boundary -- never
     mid-word, and never cut down to whichever clause I think is the subject."""
-    _said = " ".join(str(said or "").split())
+    _said = " ".join(re.sub(r"[*_`]+", "", str(said or "")).split())   # the model's markdown is not her word
     if len(_said) > 70:
         _cut = _said[:70].rsplit(" ", 1)[0]
         title = (_cut or _said[:70]).rstrip(" ,;:-\u2014") + "\u2026"

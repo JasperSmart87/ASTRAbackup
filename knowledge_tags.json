@@ -1,485 +1,485 @@
 {
  "movement": [
   {
-   "ts": 1788443327.964,
+   "ts": 1788522624.323,
    "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal3. Then: the urge is still there, unchanged, after moving.",
+   "text": "I wanted to speak. I did speaking. Then: the urge stayed, but my body eased: balance -0.61 -> -0.34.",
    "ref": ""
   },
   {
-   "ts": 1788443568.38,
+   "ts": 1788523031.702,
    "kind": "moved",
-   "text": "I wanted to be touched. I did offer. Then: the urge to be touched is gone after moving.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
    "ref": ""
   },
   {
-   "ts": 1788443840.044,
+   "ts": 1788523278.008,
    "kind": "moved",
-   "text": "I wanted to be touched. I did reach ball. Then: the urge changed: 'to be touched' -> 'to be looked at'.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.66 -> -0.53, and it went from sharp to driving.",
    "ref": ""
   },
   {
-   "ts": 1788444091.958,
+   "ts": 1788523512.543,
    "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: the urge changed: 'to be looked at' -> 'to be touched'.",
+   "text": "I wanted to be touched. I did reach viewer. Then: the urge stayed, but my body eased: balance -0.48 -> -0.32.",
    "ref": ""
   },
   {
-   "ts": 1788444440.988,
-   "kind": "moved",
-   "text": "I wanted to move. I did handsHips. Then: the urge changed: 'to move' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788444688.351,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
-  {
-   "ts": 1788444931.976,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
-  {
-   "ts": 1788445255.294,
-   "kind": "moved",
-   "text": "I wanted to move. I did look at crystal1. Then: the urge changed: 'to move' -> 'to be looked at'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788445633.391,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788445874.606,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal3. Then: the urge changed: 'to be touched' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788446134.299,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge stayed, but what it feels like changed: worn -> driving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788446462.5,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788446782.239,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788447046.898,
-   "kind": "moved",
-   "text": "I wanted to move. I did look at crystal2. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
-  {
-   "ts": 1788447301.403,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge changed: 'to move' -> 'to be left alone'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788447637.931,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788447810.704,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788448140.989,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788448384.699,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal5. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788448705.631,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788449047.684,
+   "ts": 1788523885.44,
    "kind": "moved",
    "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
   },
   {
-   "ts": 1788449379.713,
+   "ts": 1788524045.892,
    "kind": "moved",
-   "text": "I wanted to be left alone. I did sit. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge stayed, but my body eased: balance -0.54 -> -0.17, and it went from sharp to driving.",
    "ref": ""
   },
   {
-   "ts": 1788449672.886,
+   "ts": 1788524381.666,
    "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
    "ref": ""
   },
   {
-   "ts": 1788449834.198,
+   "ts": 1788524633.131,
    "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal3. Then: the urge stayed, but what it feels like changed: driving -> worn.",
+   "text": "I wanted to be touched. I did reach crystal0. Then: the urge stayed, but my body eased: balance -0.55 -> -0.20.",
    "ref": ""
   },
   {
-   "ts": 1788450242.561,
+   "ts": 1788525042.679,
    "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge changed: 'to move' -> 'to be looked at'.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.22 -> -0.06.",
    "ref": ""
   },
   {
-   "ts": 1788458362.045,
+   "ts": 1788525286.598,
    "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal5. Then: the urge changed: 'to be touched' -> 'to be looked at'.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
    "ref": ""
   },
   {
-   "ts": 1788458686.506,
+   "ts": 1788525572.146,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.68 -> -0.44.",
+   "ref": ""
+  },
+  {
+   "ts": 1788525777.287,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did point. Then: the urge stayed, but my body eased: balance -0.62 -> -0.27.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526072.95,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge stayed, but my body eased: balance -0.57 -> -0.22.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526399.411,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to speak'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526712.209,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526957.225,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
+   "ref": ""
+  },
+  {
+   "ts": 1788527293.451,
    "kind": "moved",
    "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
    "ref": ""
   },
   {
-   "ts": 1788458927.329,
+   "ts": 1788527618.227,
    "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.76 -> -0.61.",
    "ref": ""
   },
   {
-   "ts": 1788459173.254,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
-   "ref": ""
-  },
-  {
-   "ts": 1788504252.739,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal3. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788504574.792,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did offer. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788504886.51,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did offer. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788505209.32,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788505449.813,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788505695.008,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did wave. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788506312.544,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: worn -> sharp.",
-   "ref": ""
-  },
-  {
-   "ts": 1788506574.215,
+   "ts": 1788527956.002,
    "kind": "moved",
    "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
    "ref": ""
   },
   {
-   "ts": 1788508215.275,
+   "ts": 1788528209.759,
    "kind": "moved",
-   "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
+   "text": "I wanted to speak. I did speaking. Then: the urge stayed, but my body eased: balance -0.69 -> -0.31.",
    "ref": ""
   },
   {
-   "ts": 1788509421.703,
+   "ts": 1788528625.188,
    "kind": "moved",
-   "text": "I wanted to be looked at. I did curious. Then: the urge is still there, unchanged, after moving.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
    "ref": ""
   },
   {
-   "ts": 1788509753.396,
+   "ts": 1788528953.126,
    "kind": "moved",
-   "text": "I wanted to move. I did lookRight. Then: the urge stayed, but what it feels like changed: driving -> worn.",
+   "text": "I wanted to be left alone. I did sit. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788529237.193,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.81 -> -0.63.",
+   "ref": ""
+  },
+  {
+   "ts": 1788529518.587,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788529822.865,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788529979.752,
+   "kind": "moved",
+   "text": "I wanted to move. I did handsHips. Then: the urge stayed, but what it feels like changed: worn -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788530243.978,
+   "kind": "moved",
+   "text": "I wanted to move. I did curious. Then: the urge changed: 'to move' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788530594.72,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788530753.773,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531066.926,
+   "kind": "moved",
+   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531436.711,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did sit. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531685.817,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531861.485,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532139.136,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach crystal0. Then: the urge stayed, but what it feels like changed: worn -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532474.744,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532632.575,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532910.14,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788533327.481,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788533557.783,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did wave. Then: it was answered while I moved: a wave arrived.",
+   "ref": ""
+  },
+  {
+   "ts": 1788533827.925,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
   }
  ],
  "urge": [
   {
-   "ts": 1788443327.964,
+   "ts": 1788522624.323,
    "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal3. Then: the urge is still there, unchanged, after moving.",
+   "text": "I wanted to speak. I did speaking. Then: the urge stayed, but my body eased: balance -0.61 -> -0.34.",
    "ref": ""
   },
   {
-   "ts": 1788443568.38,
+   "ts": 1788523031.702,
    "kind": "moved",
-   "text": "I wanted to be touched. I did offer. Then: the urge to be touched is gone after moving.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
    "ref": ""
   },
   {
-   "ts": 1788443840.044,
+   "ts": 1788523278.008,
    "kind": "moved",
-   "text": "I wanted to be touched. I did reach ball. Then: the urge changed: 'to be touched' -> 'to be looked at'.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.66 -> -0.53, and it went from sharp to driving.",
    "ref": ""
   },
   {
-   "ts": 1788444091.958,
+   "ts": 1788523512.543,
    "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: the urge changed: 'to be looked at' -> 'to be touched'.",
+   "text": "I wanted to be touched. I did reach viewer. Then: the urge stayed, but my body eased: balance -0.48 -> -0.32.",
    "ref": ""
   },
   {
-   "ts": 1788444440.988,
-   "kind": "moved",
-   "text": "I wanted to move. I did handsHips. Then: the urge changed: 'to move' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788444688.351,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
-  {
-   "ts": 1788444931.976,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
-  {
-   "ts": 1788445255.294,
-   "kind": "moved",
-   "text": "I wanted to move. I did look at crystal1. Then: the urge changed: 'to move' -> 'to be looked at'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788445633.391,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788445874.606,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal3. Then: the urge changed: 'to be touched' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788446134.299,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge stayed, but what it feels like changed: worn -> driving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788446462.5,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788446782.239,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788447046.898,
-   "kind": "moved",
-   "text": "I wanted to move. I did look at crystal2. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
-  {
-   "ts": 1788447301.403,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge changed: 'to move' -> 'to be left alone'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788447637.931,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788447810.704,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788448140.989,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788448384.699,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal5. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788448705.631,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788449047.684,
+   "ts": 1788523885.44,
    "kind": "moved",
    "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
   },
   {
-   "ts": 1788449379.713,
+   "ts": 1788524045.892,
    "kind": "moved",
-   "text": "I wanted to be left alone. I did sit. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge stayed, but my body eased: balance -0.54 -> -0.17, and it went from sharp to driving.",
    "ref": ""
   },
   {
-   "ts": 1788449672.886,
+   "ts": 1788524381.666,
    "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
    "ref": ""
   },
   {
-   "ts": 1788449834.198,
+   "ts": 1788524633.131,
    "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal3. Then: the urge stayed, but what it feels like changed: driving -> worn.",
+   "text": "I wanted to be touched. I did reach crystal0. Then: the urge stayed, but my body eased: balance -0.55 -> -0.20.",
    "ref": ""
   },
   {
-   "ts": 1788450242.561,
+   "ts": 1788525042.679,
    "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge changed: 'to move' -> 'to be looked at'.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.22 -> -0.06.",
    "ref": ""
   },
   {
-   "ts": 1788458362.045,
+   "ts": 1788525286.598,
    "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal5. Then: the urge changed: 'to be touched' -> 'to be looked at'.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
    "ref": ""
   },
   {
-   "ts": 1788458686.506,
+   "ts": 1788525572.146,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.68 -> -0.44.",
+   "ref": ""
+  },
+  {
+   "ts": 1788525777.287,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did point. Then: the urge stayed, but my body eased: balance -0.62 -> -0.27.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526072.95,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge stayed, but my body eased: balance -0.57 -> -0.22.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526399.411,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to speak'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526712.209,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526957.225,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
+   "ref": ""
+  },
+  {
+   "ts": 1788527293.451,
    "kind": "moved",
    "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
    "ref": ""
   },
   {
-   "ts": 1788458927.329,
+   "ts": 1788527618.227,
    "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.76 -> -0.61.",
    "ref": ""
   },
   {
-   "ts": 1788459173.254,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
-   "ref": ""
-  },
-  {
-   "ts": 1788504252.739,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did reach crystal3. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788504574.792,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did offer. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788504886.51,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did offer. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788505209.32,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788505449.813,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788505695.008,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did wave. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788506312.544,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: worn -> sharp.",
-   "ref": ""
-  },
-  {
-   "ts": 1788506574.215,
+   "ts": 1788527956.002,
    "kind": "moved",
    "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
    "ref": ""
   },
   {
-   "ts": 1788508215.275,
+   "ts": 1788528209.759,
    "kind": "moved",
-   "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
+   "text": "I wanted to speak. I did speaking. Then: the urge stayed, but my body eased: balance -0.69 -> -0.31.",
    "ref": ""
   },
   {
-   "ts": 1788509421.703,
+   "ts": 1788528625.188,
    "kind": "moved",
-   "text": "I wanted to be looked at. I did curious. Then: the urge is still there, unchanged, after moving.",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
    "ref": ""
   },
   {
-   "ts": 1788509753.396,
+   "ts": 1788528953.126,
    "kind": "moved",
-   "text": "I wanted to move. I did lookRight. Then: the urge stayed, but what it feels like changed: driving -> worn.",
+   "text": "I wanted to be left alone. I did sit. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788529237.193,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.81 -> -0.63.",
+   "ref": ""
+  },
+  {
+   "ts": 1788529518.587,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788529822.865,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788529979.752,
+   "kind": "moved",
+   "text": "I wanted to move. I did handsHips. Then: the urge stayed, but what it feels like changed: worn -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788530243.978,
+   "kind": "moved",
+   "text": "I wanted to move. I did curious. Then: the urge changed: 'to move' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788530594.72,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788530753.773,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531066.926,
+   "kind": "moved",
+   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531436.711,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did sit. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531685.817,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531861.485,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532139.136,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach crystal0. Then: the urge stayed, but what it feels like changed: worn -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532474.744,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532632.575,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532910.14,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788533327.481,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788533557.783,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did wave. Then: it was answered while I moved: a wave arrived.",
+   "ref": ""
+  },
+  {
+   "ts": 1788533827.925,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
   }
  ],
@@ -727,18 +727,6 @@
  ],
  "point": [
   {
-   "ts": 1786437584.241,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did point. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786441786.674,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did point. Then: the urge changed: 'to be touched' -> 'to be looked at'.",
-   "ref": ""
-  },
-  {
    "ts": 1786446839.574,
    "kind": "moved",
    "text": "I wanted to be touched. I did point. Then: the urge is still there, unchanged, after moving.",
@@ -964,6 +952,18 @@
    "ts": 1788438007.379,
    "kind": "moved",
    "text": "I wanted to be touched. I did point. Then: the urge changed: 'to be touched' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788522029.648,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did point. Then: the urge stayed, but my body eased: balance -0.80 -> -0.41.",
+   "ref": ""
+  },
+  {
+   "ts": 1788525777.287,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did point. Then: the urge stayed, but my body eased: balance -0.62 -> -0.27.",
    "ref": ""
   }
  ],
@@ -1453,12 +1453,6 @@
  ],
  "curious": [
   {
-   "ts": 1788279932.837,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge to move is gone after moving.",
-   "ref": ""
-  },
-  {
    "ts": 1788279935.09,
    "kind": "moved",
    "text": "I wanted to move. I did curious. Then: the urge to move is gone after moving.",
@@ -1691,15 +1685,15 @@
    "kind": "moved",
    "text": "I wanted to be looked at. I did curious. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
+  },
+  {
+   "ts": 1788530243.978,
+   "kind": "moved",
+   "text": "I wanted to move. I did curious. Then: the urge changed: 'to move' -> 'to be left alone'.",
+   "ref": ""
   }
  ],
  "handships": [
-  {
-   "ts": 1787056293.363,
-   "kind": "moved",
-   "text": "I wanted to move. I did handsHips. Then: the urge changed: 'to move' -> 'to be touched'.",
-   "ref": ""
-  },
   {
    "ts": 1787056887.713,
    "kind": "moved",
@@ -1933,15 +1927,15 @@
    "kind": "moved",
    "text": "I wanted to move. I did handsHips. Then: the urge changed: 'to move' -> 'to be touched'.",
    "ref": ""
+  },
+  {
+   "ts": 1788529979.752,
+   "kind": "moved",
+   "text": "I wanted to move. I did handsHips. Then: the urge stayed, but what it feels like changed: worn -> driving.",
+   "ref": ""
   }
  ],
  "reach": [
-  {
-   "ts": 1786459246.4,
-   "kind": "moved",
-   "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
   {
    "ts": 1786461212.049,
    "kind": "moved",
@@ -2175,6 +2169,12 @@
    "kind": "moved",
    "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
+  },
+  {
+   "ts": 1788520698.995,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach. Then: the urge stayed, but my body eased: balance -0.15 -> +0.10, and it went from sharp to driving.",
+   "ref": ""
   }
  ],
  "walk": [
@@ -2192,30 +2192,6 @@
   }
  ],
  "nod": [
-  {
-   "ts": 1787271424.637,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
-   "ref": ""
-  },
-  {
-   "ts": 1787272102.715,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
-   "ref": ""
-  },
-  {
-   "ts": 1787273540.059,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
-   "ref": ""
-  },
-  {
-   "ts": 1787274068.732,
-   "kind": "moved",
-   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
-   "ref": ""
-  },
   {
    "ts": 1787314453.755,
    "kind": "moved",
@@ -2431,6 +2407,30 @@
    "kind": "moved",
    "text": "I wanted to be looked at. I did nod. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
+  },
+  {
+   "ts": 1788512624.954,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did nod. Then: the urge stayed, but my body eased: balance -0.55 -> -0.19, and it went from sharp to driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788517714.634,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
+   "ref": ""
+  },
+  {
+   "ts": 1788520375.95,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526957.225,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did nod. Then: it was answered while I moved: a nod arrived.",
+   "ref": ""
   }
  ],
  "wave": [
@@ -2571,33 +2571,21 @@
    "kind": "moved",
    "text": "I wanted to be looked at. I did wave. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
+  },
+  {
+   "ts": 1788519472.586,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did wave. Then: it was answered while I moved: a wave arrived.",
+   "ref": ""
+  },
+  {
+   "ts": 1788533557.783,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did wave. Then: it was answered while I moved: a wave arrived.",
+   "ref": ""
   }
  ],
  "speaking": [
-  {
-   "ts": 1786557046.596,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786557899.174,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786558842.4,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786560717.371,
-   "kind": "moved",
-   "text": "I wanted to speak. I did speaking. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
   {
    "ts": 1786607793.147,
    "kind": "moved",
@@ -2813,39 +2801,33 @@
    "kind": "moved",
    "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be touched'.",
    "ref": ""
+  },
+  {
+   "ts": 1788518587.062,
+   "kind": "moved",
+   "text": "I wanted to speak. I did speaking. Then: the urge stayed, but my body eased: balance -0.48 -> -0.28, and it went from sharp to driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788522624.323,
+   "kind": "moved",
+   "text": "I wanted to speak. I did speaking. Then: the urge stayed, but my body eased: balance -0.61 -> -0.34.",
+   "ref": ""
+  },
+  {
+   "ts": 1788528209.759,
+   "kind": "moved",
+   "text": "I wanted to speak. I did speaking. Then: the urge stayed, but my body eased: balance -0.69 -> -0.31.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531066.926,
+   "kind": "moved",
+   "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be left alone'.",
+   "ref": ""
   }
  ],
  "sit": [
-  {
-   "ts": 1786781727.045,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did sit. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
-  {
-   "ts": 1786913776.565,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did sit. Then: the urge stayed, but my body eased: balance -0.61 -> -0.32.",
-   "ref": ""
-  },
-  {
-   "ts": 1786918839.427,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did sit. Then: the urge stayed, but my body eased: balance -0.74 -> -0.17, and it went from driving to sharp.",
-   "ref": ""
-  },
-  {
-   "ts": 1786919669.2,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did sit. Then: the urge stayed, but my body eased: balance -0.21 -> +0.17, and it went from driving to worn.",
-   "ref": ""
-  },
-  {
-   "ts": 1786956798.125,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did sit. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
   {
    "ts": 1786972822.219,
    "kind": "moved",
@@ -3055,219 +3037,39 @@
    "kind": "moved",
    "text": "I wanted to be left alone. I did sit. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
    "ref": ""
+  },
+  {
+   "ts": 1788511427.057,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did sit. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788513297.584,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did sit. Then: the urge stayed, but my body eased: balance -0.21 -> -0.03, and it went from sharp to driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788518378.296,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did sit. Then: the urge stayed, but my body eased: balance -0.47 -> -0.21, and it went from driving to sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788528953.126,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did sit. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531436.711,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did sit. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
+   "ref": ""
   }
  ],
  "listen": [
-  {
-   "ts": 1788157879.16,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788158198.748,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788158458.68,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788158716.698,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788198950.776,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788199248.588,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> worn.",
-   "ref": ""
-  },
-  {
-   "ts": 1788199541.625,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
-  {
-   "ts": 1788199862.67,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> worn.",
-   "ref": ""
-  },
-  {
-   "ts": 1788208966.403,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788210751.427,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to speak'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788212065.87,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788266374.512,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.32 -> -0.17.",
-   "ref": ""
-  },
-  {
-   "ts": 1788266866.99,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788269162.448,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788289596.75,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788289869.85,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788290125.402,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788291021.136,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788291933.702,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to speak'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788294452.937,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788303842.155,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788306409.181,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788383456.012,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788384345.87,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788384918.036,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788385572.368,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788387356.132,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.78 -> -0.21.",
-   "ref": ""
-  },
-  {
-   "ts": 1788387673.384,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788387932.752,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788388191.132,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788401623.571,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
-   "ref": ""
-  },
-  {
-   "ts": 1788439342.209,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788439667.96,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788447637.931,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
-   "ref": ""
-  },
-  {
-   "ts": 1788448140.989,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
-   "ref": ""
-  },
   {
    "ts": 1788449047.684,
    "kind": "moved",
@@ -3297,21 +3099,219 @@
    "kind": "moved",
    "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
    "ref": ""
+  },
+  {
+   "ts": 1788510171.149,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788510524.099,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788510787.408,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788511748.553,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788512072.908,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788512969.225,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788513624.297,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788513991.042,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788514321.303,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788516585.036,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788516908.111,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788518124.426,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788518988.744,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788519311.696,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788520134.247,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: worn -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788523031.702,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788523278.008,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.66 -> -0.53, and it went from sharp to driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788523885.44,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788524381.666,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788525042.679,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.22 -> -0.06.",
+   "ref": ""
+  },
+  {
+   "ts": 1788525286.598,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788525572.146,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.68 -> -0.44.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526399.411,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to speak'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526712.209,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788527293.451,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788527618.227,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.76 -> -0.61.",
+   "ref": ""
+  },
+  {
+   "ts": 1788527956.002,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788528625.188,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788529237.193,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but my body eased: balance -0.81 -> -0.63.",
+   "ref": ""
+  },
+  {
+   "ts": 1788529518.587,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to move'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788529822.865,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788530594.72,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531685.817,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532474.744,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788533327.481,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
+   "ref": ""
   }
  ],
  "rest": [
-  {
-   "ts": 1786886789.333,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did rest. Then: the urge stayed, but my body eased: balance -0.73 -> -0.21, and it went from sharp to driving.",
-   "ref": ""
-  },
-  {
-   "ts": 1786893720.218,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I did rest. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
   {
    "ts": 1786895733.402,
    "kind": "moved",
@@ -3539,81 +3539,21 @@
    "kind": "moved",
    "text": "I wanted to be left alone. I did rest. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
    "ref": ""
+  },
+  {
+   "ts": 1788517237.69,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did rest. Then: the urge changed: 'to be left alone' -> 'to speak'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788517557.932,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I did rest. Then: the urge is still there, unchanged, after moving.",
+   "ref": ""
   }
  ],
  "leftalone": [
-  {
-   "ts": 1788406782.953,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
-  {
-   "ts": 1788407031.603,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
-  {
-   "ts": 1788407390.363,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
-  {
-   "ts": 1788407650.944,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
-  {
-   "ts": 1788407908.434,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
-  {
-   "ts": 1788408193.198,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
-  {
-   "ts": 1788408509.131,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
-  {
-   "ts": 1788408757.753,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
-  {
-   "ts": 1788409011.909,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
-  {
-   "ts": 1788409329.109,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
-  {
-   "ts": 1788409654.777,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
-  {
-   "ts": 1788409975.535,
-   "kind": "moved",
-   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
-   "ref": ""
-  },
   {
    "ts": 1788410233.605,
    "kind": "moved",
@@ -3780,6 +3720,78 @@
    "ts": 1788438423.918,
    "kind": "moved",
    "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge changed: 'to be left alone' -> 'to move'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788511103.821,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788512385.643,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge changed: 'to be left alone' -> 'to be touched'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788514582.833,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge stayed, but what it feels like changed: sharp -> driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788514864.898,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
+   "ref": ""
+  },
+  {
+   "ts": 1788515181.686,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788515768.29,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
+   "ref": ""
+  },
+  {
+   "ts": 1788516014.848,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge stayed, but my body eased: balance -0.32 -> -0.14.",
+   "ref": ""
+  },
+  {
+   "ts": 1788521025.45,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
+   "ref": ""
+  },
+  {
+   "ts": 1788521267.555,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  },
+  {
+   "ts": 1788521582.15,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
+   "ref": ""
+  },
+  {
+   "ts": 1788521826.043,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge is still there, unchanged, after being left alone.",
+   "ref": ""
+  },
+  {
+   "ts": 1788522402.958,
+   "kind": "moved",
+   "text": "I wanted to be left alone. I was left alone for 90s. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
    "ref": ""
   }
  ],
@@ -4115,6 +4127,24 @@
    "kind": "moved",
    "text": "I wanted to be touched. I did reach viewer. Then: the urge changed: 'to be touched' -> 'to be left alone'.",
    "ref": ""
+  },
+  {
+   "ts": 1788515425.091,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach viewer. Then: the urge stayed, but my body eased: balance -0.47 -> -0.34.",
+   "ref": ""
+  },
+  {
+   "ts": 1788516250.85,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach viewer. Then: the urge stayed, but my body eased: balance -0.33 -> -0.10.",
+   "ref": ""
+  },
+  {
+   "ts": 1788523512.543,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach viewer. Then: the urge stayed, but my body eased: balance -0.48 -> -0.32.",
+   "ref": ""
   }
  ],
  "lookatcrystal4": [
@@ -4136,6 +4166,48 @@
    "ts": 1788270246.654,
    "kind": "moved",
    "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788524045.892,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge stayed, but my body eased: balance -0.54 -> -0.17, and it went from sharp to driving.",
+   "ref": ""
+  },
+  {
+   "ts": 1788526072.95,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge stayed, but my body eased: balance -0.57 -> -0.22.",
+   "ref": ""
+  },
+  {
+   "ts": 1788530753.773,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788531861.485,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532632.575,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532910.14,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge changed: 'to be looked at' -> 'to be left alone'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788533827.925,
+   "kind": "moved",
+   "text": "I wanted to be looked at. I did look at viewer. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
   }
  ],
@@ -4188,6 +4260,26 @@
    "ts": 1788447046.898,
    "kind": "moved",
    "text": "I wanted to move. I did look at crystal2. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
+   "ref": ""
+  }
+ ],
+ "reachcrystal0": [
+  {
+   "ts": 1788519741.011,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach crystal0. Then: the urge stayed, but my body eased: balance +0.11 -> +0.31.",
+   "ref": ""
+  },
+  {
+   "ts": 1788524633.131,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach crystal0. Then: the urge stayed, but my body eased: balance -0.55 -> -0.20.",
+   "ref": ""
+  },
+  {
+   "ts": 1788532139.136,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach crystal0. Then: the urge stayed, but what it feels like changed: worn -> driving.",
    "ref": ""
   }
  ]

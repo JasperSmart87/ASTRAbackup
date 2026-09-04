@@ -1,33 +1,54 @@
 {
  "_born": 1788508807.672,
  "paint": {
-  "enjoy": 0.44,
-  "ema": -0.12,
-  "samples": 1,
-  "last_done": 0.0,
+  "enjoy": 0.6206,
+  "ema": 0.2412,
+  "samples": 3,
+  "last_done": 1788510056.569,
   "settled": 0.0,
-  "times": 0,
-  "last_word": "",
-  "last_outcome": "",
+  "times": 1,
+  "last_word": "good",
+  "last_outcome": "finished",
   "history": [
    {
     "ts": 1788509887.084,
     "how": "asked: I said yes",
     "sample": 0.3,
     "enjoy": 0.44
+   },
+   {
+    "ts": 1788510056.569,
+    "how": "done: finished / good",
+    "sample": 1.0,
+    "enjoy": 0.608,
+    "outcome": "finished",
+    "word": "good"
+   },
+   {
+    "ts": 1788533812.498,
+    "how": "asked: I said yes",
+    "sample": 0.3,
+    "enjoy": 0.6206
    }
   ]
  },
  "play": {
   "enjoy": 0.35,
   "ema": -0.3,
-  "samples": 0,
+  "samples": 1,
   "last_done": 0.0,
-  "settled": 0.0,
+  "settled": 1788510180.508,
   "times": 0,
   "last_word": "",
   "last_outcome": "",
-  "history": []
+  "history": [
+   {
+    "ts": 1788510180.508,
+    "how": "asked: I said no",
+    "sample": -0.3,
+    "enjoy": 0.35
+   }
+  ]
  },
  "discord": {
   "enjoy": 0.35,

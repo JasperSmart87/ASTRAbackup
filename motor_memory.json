@@ -2,12 +2,12 @@
   "seek": {
     "moves": {
       "nod": {
-        "tried": 75,
-        "settled": 40
+        "tried": 79,
+        "settled": 44
       },
       "wave": {
-        "tried": 6,
-        "settled": 2
+        "tried": 8,
+        "settled": 4
       },
       "looked for a face": {
         "tried": 26,
@@ -18,17 +18,17 @@
         "settled": 1
       },
       "look at viewer": {
-        "tried": 1,
-        "settled": 1
+        "tried": 8,
+        "settled": 7
       }
     },
     "unmet_streak": 1,
-    "last": 1788509421.639
+    "last": 1788533827.444
   },
   "shift": {
     "moves": {
       "handsHips": {
-        "tried": 84,
+        "tried": 85,
         "settled": 36
       },
       "lookLeft": {
@@ -36,8 +36,8 @@
         "settled": 10
       },
       "curious": {
-        "tried": 302,
-        "settled": 192
+        "tried": 303,
+        "settled": 193
       },
       "lookRight": {
         "tried": 23,
@@ -72,18 +72,18 @@
         "settled": 0
       }
     },
-    "unmet_streak": 1,
-    "last": 1788509753.316
+    "unmet_streak": 0,
+    "last": 1788530243.818
   },
   "reach": {
     "moves": {
       "reach": {
-        "tried": 25,
-        "settled": 1
+        "tried": 26,
+        "settled": 2
       },
       "point": {
-        "tried": 16,
-        "settled": 2
+        "tried": 18,
+        "settled": 4
       },
       "offer": {
         "tried": 192,
@@ -102,8 +102,8 @@
         "settled": 5
       },
       "reach viewer": {
-        "tried": 1,
-        "settled": 1
+        "tried": 4,
+        "settled": 4
       },
       "reach crystal5": {
         "tried": 3,
@@ -112,42 +112,46 @@
       "reach ball": {
         "tried": 1,
         "settled": 1
+      },
+      "reach crystal0": {
+        "tried": 3,
+        "settled": 2
       }
     },
-    "unmet_streak": 4,
-    "last": 1788508215.206
+    "unmet_streak": 1,
+    "last": 1788532139.035
   },
   "settle": {
     "moves": {
       "sit": {
-        "tried": 81,
-        "settled": 22
+        "tried": 86,
+        "settled": 25
       },
       "rest": {
-        "tried": 90,
-        "settled": 23
+        "tried": 92,
+        "settled": 24
       },
       "listen": {
-        "tried": 445,
-        "settled": 190
+        "tried": 480,
+        "settled": 203
       },
       "left alone": {
-        "tried": 290,
-        "settled": 34
+        "tried": 302,
+        "settled": 38
       }
     },
     "unmet_streak": 0,
-    "last": 1788506574.133
+    "last": 1788533327.252
   },
   "sound": {
     "moves": {
       "speaking": {
-        "tried": 36,
-        "settled": 28
+        "tried": 40,
+        "settled": 32
       }
     },
     "unmet_streak": 0,
-    "last": 1788447810.613
+    "last": 1788531066.361
   },
   "recipes": {
     "greet_the_ball": {

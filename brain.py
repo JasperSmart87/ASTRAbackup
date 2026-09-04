@@ -478,6 +478,12 @@ class Brain:
         if not sep or not about or not fact or len(about) > 60:
             log.info(f"[REFLECT] not a keeping: {first[:80]!r}")
             return ""
+        if about.lower() in ("about", "topic", "name", "person", "subject", "fact"):
+            # Live 2026-09-04 19:41 she wrote "about: salt vs. soup seasoning"
+            # and it was filed under the subject "about". A template word
+            # is not a subject.
+            log.info(f"[REFLECT] not a keeping (the label is the template's word): {first[:80]!r}")
+            return ""
         try:
             import noted as _nt_r  # noqa: PLC0415
             said = _nt_r.keep(about, fact,

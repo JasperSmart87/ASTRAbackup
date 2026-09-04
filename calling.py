@@ -72,6 +72,18 @@ _CALL_RE = re.compile(
 # pedantry paid for with a whole extra round.
 _FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
 
+# 2026-09-04 19:41, in chat, and posted to her Discord as text:
+#   [[CALL: {"fn": "remember", "args": {"about": "Jaspie", "fact": "..."}}]] And now? ...
+# The old router's [[ ]] around the new form, with prose after it on the
+# same line. _CALL_RE wants a whole line and allows no [ in its decoration,
+# so this neither ran nor was stripped. One level of nesting inside the
+# JSON (the args object) is the shape every call has.
+_CALL_INLINE_RE = re.compile(
+    r"\[\[\s*call\s*:\s*(\{(?:[^{}]|\{[^{}]*\})*\})\s*\]\]",
+    re.IGNORECASE)
+# A reply cut off mid-call leaves "[[CALL: {"fn": "" behind: never speech.
+_CALL_DANGLING_RE = re.compile(r"\[\[\s*call\s*:[^\n]*", re.IGNORECASE)
+
 # The way a person writes a call:  CALL: look_up(book="body", about="...")
 # She wrote exactly that on 2026-09-02, to a real function with a real book,
 # and because only the JSON shape was parsed it neither ran nor was stripped
@@ -368,7 +380,8 @@ def parse_calls(text: str, names=None, arg_order=None) -> Tuple[List[Dict[str, A
             continue
         seen.add(key)
         calls.append({"fn": name, "args": args})
-    for m in list(_CALL_RE.finditer(raw)) + list(_FENCE_RE.finditer(raw)):
+    for m in (list(_CALL_RE.finditer(raw)) + list(_FENCE_RE.finditer(raw))
+              + list(_CALL_INLINE_RE.finditer(raw))):
         blob = m.group(1).strip()
         if blob in seen:
             continue
@@ -408,6 +421,8 @@ def strip_calls(text: str, names=None) -> str:
     out = _CALL_RE.sub("", str(text or ""))
     out = _FENCE_RE.sub("", out)
     out = _CALL_FN_RE.sub("", out)
+    out = _CALL_INLINE_RE.sub("", out)
+    out = _CALL_DANGLING_RE.sub("", out)
     if names:
         known = set(names)
         out = _BARE_FN_RE.sub(lambda m: "" if m.group(1) in known else m.group(0), out)

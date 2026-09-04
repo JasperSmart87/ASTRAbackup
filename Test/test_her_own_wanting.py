@@ -140,6 +140,22 @@ def test_a_cue_from_the_world_raises_that_urge():
     assert abs(impulse.urge("discord", 0.6) - 0.9) < 1e-9
 
 
+def test_a_mention_she_has_not_answered_is_a_reason_on_its_own(monkeypatch):
+    """Live 22:06: two mentions that hit the per-minute cap waited under a
+    0.6 ceiling. Someone spoke to her; that crosses the threshold alone."""
+    import discord_state
+    rows = [{"id": "1", "mentions_me": False}, {"id": "2", "mentions_me": False}]
+    monkeypatch.setattr(discord_state, "on", lambda: True)
+    monkeypatch.setattr(discord_state, "new_messages", lambda: rows)
+    assert abs(impulse.cues()["discord"] - 0.4) < 1e-9, "two messages: not enough on their own"
+    rows.append({"id": "3", "mentions_me": True})
+    assert abs(impulse.cues()["discord"] - 0.8) < 1e-9 and 0.8 >= impulse.threshold()
+    rows.extend([{"id": "4", "mentions_me": True}, {"id": "5", "mentions_me": True}])
+    assert impulse.cues()["discord"] == 0.95, "capped"
+    monkeypatch.setattr(discord_state, "new_messages", lambda: [])
+    assert impulse.cues() == {}
+
+
 def test_her_word_is_read_one_way():
     assert impulse.word_of("Good.") == "good"
     assert impulse.word_of("It was flat, honestly") == "flat"

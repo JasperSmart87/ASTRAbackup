@@ -968,7 +968,8 @@ class ImpulseConfig:
     idle_min: float = 5.0                  # not within this many minutes of a human typing or speaking
     settle_min: float = 15.0               # nothing for this long after she wakes
     discord_cue_per_message: float = 0.2   # a new message on her Discord raises that urge by this
-    discord_cue_max: float = 0.6
+    discord_cue_per_mention: float = 0.4   # and a mention she has not answered by this: someone spoke to her
+    discord_cue_max: float = 0.95
     body_min_rows: int = 5                 # body rows inside the span before her body's word counts
     body_hours: float = 24.0               # the baseline window for the pleasure channel
     history_cap: int = 60

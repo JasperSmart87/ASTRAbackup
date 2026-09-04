@@ -151,15 +151,20 @@ def enjoy(kind: str) -> float:
 
 def cues() -> Dict[str, float]:
     """What the world offers right now: new messages on my Discord, each
-    worth a little, capped. Nothing else yet."""
+    worth a little, and a mention I have not answered worth more -- someone
+    spoke to me; that is a reason on its own (live 22:06, two mentions that
+    hit the per-minute cap waited under a 0.6 ceiling). Capped."""
     out: Dict[str, float] = {}
     try:
         import discord_state as _ds  # noqa: PLC0415
         if _ds.on():
-            n = len(_ds.new_messages())
-            if n:
-                out["discord"] = min(float(_cfg("discord_cue_max", 0.6)),
-                                     n * float(_cfg("discord_cue_per_message", 0.2)))
+            rows = _ds.new_messages()
+            n_ment = sum(1 for r in rows if r.get("mentions_me"))
+            n = len(rows) - n_ment
+            if rows:
+                out["discord"] = min(float(_cfg("discord_cue_max", 0.95)),
+                                     n * float(_cfg("discord_cue_per_message", 0.2))
+                                     + n_ment * float(_cfg("discord_cue_per_mention", 0.4)))
     except Exception:  # noqa: BLE001
         pass
     return out

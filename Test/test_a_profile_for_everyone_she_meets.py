@@ -208,8 +208,9 @@ def test_it_is_wired():
     src = io.open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
     i = src.index("def _discord_free_time_step(")
     step = src[i:src.index("\ndef ", i + 10)]
-    assert step.index("_ppl_r.register_discord(str(_r.get(\"author_id\") or \"\"), str(_r.get(\"author\") or \"\"))") \
-        < step.index("_discord_visit(_ds.new_text(), rows=rows)")
+    assert step.index("_discord_register(rows)") < step.index("_discord_visit(_ds.new_text(), rows=rows)")
+    j = src.index("def _discord_register(rows)")
+    assert "_ppl_r.register_discord(str(_r.get(\"author_id\") or \"\"), str(_r.get(\"author\") or \"\"))" in src[j:j + 700]
     i = src.index("def _discord_visit(new_text: str, rows=None)")
     visit = src[i:src.index("\ndef ", i + 10)]
     assert "who = _ds.names_in(rows)" in visit

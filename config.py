@@ -741,6 +741,7 @@ class WebConfig:
         ("the easel", "asks whether I want to paint, and what"),
         ("the game table", "offers me a game"),
         ("my Discord", "tells me what is new there, and asks if I want to look"),
+        ("my wanting", "what I feel like doing, grown from what I have enjoyed; it asks whether I want to now"),
     )
     event_queue_cap: int = 100
     sse_heartbeat_seconds: int = 25
@@ -944,6 +945,27 @@ class GamesConfig:
 
 
 @dataclass(frozen=True)
+class ImpulseConfig:
+    """Her wanting (2026-09-04): an urge for each thing she does (paint,
+    play, her Discord), grown from what she has enjoyed -- impulse.py.
+    On/off is ASTRA_IMPULSE. With it on, the game table's and Discord's
+    free-time clocks stand down: a clock is not a reason."""
+    threshold: float = 0.7                 # an urge this strong is put to her when she is free
+    hours_to_threshold: float = 4.0        # with enjoy 1; with enjoy 0.5, twice as long
+    novelty: float = 0.35                  # enjoy for a thing never tried: a reason to try it once
+    alpha: float = 0.3                     # how far one sample moves enjoy (running average)
+    block_min: float = 0.5                 # an urge this strong is in her prompt as WHAT I WANT RIGHT NOW
+    ask_min_interval_min: float = 45.0     # how often, at most, her wanting is put to her
+    idle_min: float = 5.0                  # not within this many minutes of a human typing or speaking
+    settle_min: float = 15.0               # nothing for this long after she wakes
+    discord_cue_per_message: float = 0.2   # a new message on her Discord raises that urge by this
+    discord_cue_max: float = 0.6
+    body_min_rows: int = 5                 # body rows inside the span before her body's word counts
+    body_hours: float = 24.0               # the baseline window for the pleasure channel
+    history_cap: int = 60
+
+
+@dataclass(frozen=True)
 class AstraConfig:
     llm: LLMConfig = field(default_factory=LLMConfig)
     temp: Temperatures = field(default_factory=Temperatures)
@@ -958,6 +980,7 @@ class AstraConfig:
     web: WebConfig = field(default_factory=WebConfig)
     discord: DiscordConfig = field(default_factory=DiscordConfig)
     games: GamesConfig = field(default_factory=GamesConfig)
+    impulse: ImpulseConfig = field(default_factory=ImpulseConfig)
     comfy: ComfyConfig = field(default_factory=ComfyConfig)
     loop_fine: LoopFineConfig = field(default_factory=LoopFineConfig)
     rotation: RotationConfig = field(default_factory=RotationConfig)

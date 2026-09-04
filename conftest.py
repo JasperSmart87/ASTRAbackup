@@ -112,6 +112,8 @@ def _isolate_her_state(tmp_path_factory):
             # keep facts about people she has never met otherwise
             ("people", "STATE_PATH", "people.json"),
             ("noted", "PATH", "noted.jsonl"),
+            # her wanting (2026-09-04)
+            ("impulse", "PATH", "impulse.json"),
             # the thread gist (B1, 2026-09-02)
             ("brain", "THREAD_GIST_PATH", "thread_gist.json"),
             # her Discord mirror (F, 2026-09-02): a directory, created on write

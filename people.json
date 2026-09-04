@@ -207,7 +207,10 @@
       "2026-08-21",
       "2026-08-22"
     ],
-    "last_reflected": 1788458433.797
+    "last_reflected": 1788458433.797,
+    "aliases": [
+      "Jaspie"
+    ]
   },
   "someone unfamiliar": {
     "name": "someone unfamiliar",
@@ -327,6 +330,7 @@
     "kind": "discord",
     "platform_ids": {
       "discord": "760197816001364008"
-    }
+    },
+    "same_as": "Jasper"
   }
 }

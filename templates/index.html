@@ -303,14 +303,23 @@
         .dbg-cfg-val{color:var(--accent);font-family:var(--font-mono);font-size:10.5px;max-width:160px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
         .dbg-astra-surface{min-height:80px;background:var(--bg-input);border:1px dashed var(--border);border-radius:4px;padding:10px;font-size:11px;color:var(--text-dim);font-style:italic;line-height:1.6;}
         /* Trust admin panel */
-        #trust-overlay,#paint-overlay,#discord-overlay,#game-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);align-items:center;justify-content:center;}
-        #trust-overlay.open,#paint-overlay.open,#discord-overlay.open,#game-overlay.open{display:flex;}
+        #trust-overlay,#paint-overlay,#discord-overlay,#game-overlay,#want-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);align-items:center;justify-content:center;}
+        #trust-overlay.open,#paint-overlay.open,#discord-overlay.open,#game-overlay.open,#want-overlay.open{display:flex;}
         #discord-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(640px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
         #discord-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
         #discord-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
         #discord-panel-close{cursor:pointer;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;border:1px solid transparent;}
         #discord-panel-close:hover{border-color:var(--border);color:var(--text-primary);}
         #discord-panel-body{flex:1;overflow-y:auto;padding:14px 18px;font-size:12px;}
+        #want-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(600px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.5);}
+        #want-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
+        #want-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
+        #want-panel-close{cursor:pointer;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;border:1px solid transparent;}
+        #want-panel-close:hover{border-color:var(--border);color:var(--text-primary);}
+        #want-panel-body{flex:1;overflow-y:auto;padding:14px 18px;font-size:12px;}
+        .want-row{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);}
+        .want-bar{height:6px;background:var(--bg-input);border:1px solid var(--border);border-radius:3px;overflow:hidden;margin:4px 0;}
+        .want-bar>div{height:100%;background:var(--accent);}
         .discord-list{background:var(--bg-card,#111);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:6px 0 12px;font-family:var(--font-mono);font-size:11px;line-height:1.5;white-space:pre-wrap;word-break:break-word;}
         /* Her game table: the board as she sees it, live. */
         #game-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(640px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
@@ -415,6 +424,8 @@
                 title="Her own Discord: what is there, and what she did. She reads and answers what she decides.">&#x1F4AC; Discord</button>
         <button class="nav-ctrl-btn" id="game-btn" onclick="openGamePanel()"
                 title="Her game table: the board as she sees it, and every move as she makes it. She decides whether to play, and which.">&#x1F3B2; Play</button>
+        <button class="nav-ctrl-btn" id="want-btn" onclick="openWantPanel()"
+                title="Her own wanting: an urge for each thing she does, grown from what she has enjoyed. When one is strong and she is free it is put to her; she answers.">&#x26A1; Wanting</button>
         <button class="nav-ctrl-btn" id="pause-btn" onclick="togglePause()" title="Pause / resume dream cycle">⏸ Pause</button>
         <button class="nav-ctrl-btn" id="restart-btn" onclick="restartAstra()" title="Restart ASTRA process">↺ Restart</button>
         <button class="nav-ctrl-btn" id="ask-stop-btn" onclick="askAstraToStop()" title="Ask her to shut down. She may use the word, or decline.">◐ Ask to stop</button>
@@ -1021,6 +1032,11 @@
                         + (_gd.lesson ? '\n      kept: "' + String(_gd.lesson).slice(0,140) + '"' : '\n      kept nothing')});
                     _gameButtonTint(false);
                     if(_gameIsOpen()) refreshGame();
+                }
+                if(event.type==='impulse'){
+                    // her wanting was put to her, or something she did ended
+                    if(document.getElementById('want-overlay').classList.contains('open')) refreshWant();
+                    else refreshWantTint();
                 }
             };
             es.onerror=()=>{sseConnected=false;
@@ -1811,6 +1827,87 @@
             document.getElementById('game-overlay').classList.remove('open');
             if(_gameTimer){ clearInterval(_gameTimer); _gameTimer = null; }
         }
+        // ---- her wanting (impulse.py): what she wants, how strong, how it grew
+        let _wantTimer = null;
+        function _wantAgo(ts){
+            if(!ts) return 'never';
+            const s = (Date.now()/1000) - ts;
+            if(s < 90) return 'just now';
+            if(s < 3600) return Math.floor(s/60) + ' min ago';
+            if(s < 172800) return Math.round(s/3600) + ' h ago';
+            return Math.round(s/86400) + ' days ago';
+        }
+        function _wantButtonTint(strong){
+            const b = document.getElementById('want-btn');
+            if(b) b.style.color = strong ? 'var(--accent)' : '';
+        }
+        async function refreshWant(){
+            try{
+                const r = await fetch('/api/impulse/state');
+                const s = await r.json();
+                const st = document.getElementById('want-status');
+                if(!s.on){
+                    st.textContent = 'her wanting is off (ASTRA_IMPULSE=0)' + (s.error ? ' \u2014 ' + s.error : '');
+                }else{
+                    st.textContent = 'put to her at ' + s.threshold + ' when she is free \u2014 right now she is ' + (s.free||'?')
+                        + ' \u2014 with enjoy 1 an urge takes ' + s.hours_to_threshold + ' h to get there';
+                }
+                const rows = (s.kinds||[]).map(k => {
+                    const pct = Math.round((k.urge||0)*100);
+                    return '<div class="want-row"><div style="flex:1">'
+                        + '<div><b>' + k.verb + '</b> <span style="opacity:.7">' + k.strength + (k.cue ? ' \u00b7 something new there' : '') + '</span></div>'
+                        + '<div class="want-bar"><div style="width:' + pct + '%"></div></div>'
+                        + '<div style="font-size:11px;opacity:.7">urge ' + (k.urge||0).toFixed(2) + ' \u00b7 enjoy ' + (k.enjoy||0).toFixed(2)
+                        + ' from ' + (k.samples||0) + ' sample(s) \u00b7 done ' + (k.times||0) + 'x, last ' + _wantAgo(k.last_done)
+                        + (k.last_word ? ', she called it ' + k.last_word : '') + '</div></div></div>';
+                }).join('');
+                document.getElementById('want-kinds').innerHTML = rows || '&mdash;';
+                const hist = [];
+                (s.kinds||[]).forEach(k => (k.history||[]).forEach(h => hist.push([h.ts,
+                    k.verb + ': ' + h.how + ' (' + (h.sample >= 0 ? '+' : '') + h.sample + ' \u2192 enjoy ' + h.enjoy + ')'])));
+                hist.sort((a,b) => b[0]-a[0]);
+                document.getElementById('want-history').textContent = hist.length
+                    ? hist.slice(0,12).map(h => new Date(h[0]*1000).toLocaleString() + '  ' + h[1]).join('\n') : 'nothing yet';
+                const l = s.last||{};
+                document.getElementById('want-last').textContent = l.at
+                    ? ('last put to her ' + new Date(l.at*1000).toLocaleTimeString() + ': ' + l.kind + ' (' + l.urge + ') \u2014 ' + l.what + (l.answer ? ' \u2014 she said: ' + l.answer : ''))
+                    : 'not yet put to her this session';
+                _wantButtonTint(!!s.on && (s.kinds||[]).some(k => k.strength === 'strong'));
+            }catch(e){ /* the dashboard must not break while the book is mid-write */ }
+        }
+        async function refreshWantTint(){
+            try{
+                const r = await fetch('/api/impulse/state');
+                const s = await r.json();
+                _wantButtonTint(!!s.on && (s.kinds||[]).some(k => k.strength === 'strong'));
+            }catch(e){}
+        }
+        async function putWantingToHer(){
+            const btn = document.getElementById('want-ask');
+            const ans = document.getElementById('want-answer');
+            btn.disabled = true; const was = btn.textContent;
+            btn.textContent = 'asking\u2026'; ans.textContent = 'putting it to her\u2026';
+            try{
+                const r = await fetch('/api/impulse/ask',{method:'POST',
+                    headers:{'Content-Type':'application/json'}, body:'{}'});
+                const s = await r.json();
+                ans.textContent = s.error ? ('not asked: ' + s.error) : ((s.kind ? s.kind + ' (' + s.urge + '): ' : '') + (s.what||'?'));
+            }catch(e){ ans.textContent = 'it did not reach her'; }
+            btn.disabled = false; btn.textContent = was;
+            refreshWant();
+        }
+        function openWantPanel(){
+            document.getElementById('want-overlay').classList.add('open');
+            refreshWant();
+            if(_wantTimer) clearInterval(_wantTimer);
+            _wantTimer = setInterval(refreshWant, 5000);
+        }
+        function closeWantPanel(){
+            document.getElementById('want-overlay').classList.remove('open');
+            if(_wantTimer){ clearInterval(_wantTimer); _wantTimer = null; }
+        }
+        setInterval(refreshWantTint, 60000);
+        refreshWantTint();
         function openTrustPanel(){
             document.getElementById('trust-overlay').classList.add('open');
             loadTrust();
@@ -2225,6 +2322,28 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;border-top:1px solid var(--border);font-size:11px;opacity:.8;">
                 <span>She reads and answers what she decides. The bridge is astra_discord.py; the mirror is astra_workspace/discord/.</span>
                 <button class="nav-ctrl-btn" id="discord-ask" onclick="askToLookAtDiscord()">Ask her to look</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="want-overlay" onclick="if(event.target===this)closeWantPanel()">
+        <div id="want-panel">
+            <div id="want-panel-header">
+                <span id="want-panel-title">&#x26A1; Her wanting</span>
+                <span id="want-panel-close" onclick="closeWantPanel()">&#x2715;</span>
+            </div>
+            <div id="want-panel-body">
+                <div id="want-answer" style="min-height:1.3em;font-style:italic;opacity:.9;margin-bottom:6px;"></div>
+                <div id="want-status" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
+                <div id="want-last" style="font-size:11px;opacity:.65;margin-bottom:10px;">&mdash;</div>
+                <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What she wants, strongest first</div>
+                <div id="want-kinds">&mdash;</div>
+                <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;margin-top:10px;">How it grew</div>
+                <div class="discord-list" id="want-history">&mdash;</div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;border-top:1px solid var(--border);font-size:11px;opacity:.8;">
+                <span>Grown from her own record: her yes and no, what she started herself, what she finished, her word after. She answers; nothing is done for her. The book is impulse.json.</span>
+                <button class="nav-ctrl-btn" id="want-ask" onclick="putWantingToHer()">Put it to her now</button>
             </div>
         </div>
     </div>

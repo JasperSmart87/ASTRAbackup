@@ -1854,6 +1854,8 @@ def start_background_services() -> None:
             log.warning(f"[GAME] boot reconcile skipped: {type(_gbe).__name__}: {_gbe}")
         threading.Thread(target=games_watcher, daemon=True,
                          name="astra-games-watch").start()
+        threading.Thread(target=impulse_watcher, daemon=True,
+                         name="astra-wanting").start()
         _services_started = True
 
 
@@ -4045,6 +4047,7 @@ def _discord_visit(new_text: str, rows=None) -> dict:
         _discord_keep_once([n for n, _ in who], out["words"])
     except Exception as _ke:  # noqa: BLE001
         log.warning(f"[DISCORD] keep suppressed: {type(_ke).__name__}: {_ke}")
+    _impulse_done("discord", "replied" if acts else "nothing", started)
     _discord_last_visit.update(out)
     log.info(f"[DISCORD] visit: {len(acts)} act(s) queued; she said: {out['words'][:100]!r}")
     push_event("discord_visit", out)
@@ -4065,6 +4068,18 @@ def _in_conversation(idle_min: float) -> bool:
         return human > 0.0 and (time.time() - human) < float(idle_min) * 60.0
     except Exception:  # noqa: BLE001
         return False
+
+
+def _discord_register(rows) -> None:
+    """Everyone who wrote is registered on first sight -- a mention was the
+    only door before, so a stranger talking to someone else in #general
+    was nobody to her. A profile starts the moment they appear."""
+    try:
+        import people as _ppl_r  # noqa: PLC0415
+        for _r in rows or []:
+            _ppl_r.register_discord(str(_r.get("author_id") or ""), str(_r.get("author") or ""))
+    except Exception as _re:  # noqa: BLE001
+        log.debug(f"[DISCORD] registering who wrote: {_re}")
 
 
 def _discord_free_time_step() -> str:
@@ -4088,15 +4103,7 @@ def _discord_free_time_step() -> str:
     rows = _ds.new_messages()
     if not rows:
         return "nothing new"
-    # Everyone who wrote is registered on first sight -- a mention was the
-    # only door before, so a stranger talking to someone else in #general
-    # was nobody to her. A profile starts the moment they appear.
-    try:
-        import people as _ppl_r  # noqa: PLC0415
-        for _r in rows:
-            _ppl_r.register_discord(str(_r.get("author_id") or ""), str(_r.get("author") or ""))
-    except Exception as _re:  # noqa: BLE001
-        log.debug(f"[DISCORD] registering who wrote: {_re}")
+    _discord_register(rows)
     gap_s = float(_discord_cfg("visit_min_interval_min", 30.0)) * 60.0
     if time.time() - float(_discord_last_ask_ts[0] or 0.0) < gap_s:
         return "asked recently"
@@ -4128,13 +4135,288 @@ def discord_watcher() -> None:
             time.sleep(0.5)
             continue
         try:
-            what = _discord_free_time_step()
+            # With her wanting on, the half-hour clock stands down: she goes
+            # when she wants to, and a mention still reaches her as a turn.
+            what = "her wanting decides" if _impulse_on() else _discord_free_time_step()
             if what not in ("off", "nothing new", "asked recently", "busy", "occupied",
-                            "in conversation"):
+                            "in conversation", "her wanting decides"):
                 log.info(f"[DISCORD] free time: {what}")
         except Exception as _we:  # noqa: BLE001
             log.warning(f"[DISCORD] watcher: {type(_we).__name__}: {_we}")
         time.sleep(30.0)
+
+
+# ------------------------------------------------------------ her wanting (impulse)
+# impulse.py: an urge for each thing she does (paint, play, her Discord),
+# grown from what she has enjoyed -- her yes and no, what she started
+# herself, what she finished, her own word after, her body once there are
+# enough rows. When the strongest crosses the threshold and she is free it
+# is put to her in her own voice; yes starts the thing through the same
+# paths as the buttons. With this on the game table's and Discord's
+# free-time clocks stand down: a clock is not a reason.
+_impulse_last_ask_ts = [0.0]
+_impulse_last = {"at": 0.0, "kind": "", "urge": 0.0, "answer": "", "what": ""}
+_impulse_acting = [""]            # the kind being started because she said yes to her wanting
+_impulse_self = ["", 0.0]         # the kind her own paint()/play() call is starting, and when
+
+
+def _impulse_on() -> bool:
+    return _os.environ.get("ASTRA_IMPULSE", "0") == "1"
+
+
+def _impulse_cfg(key, default):
+    try:
+        return type(default)(getattr(getattr(CONFIG, "impulse", None), key, default))
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def _impulse_free() -> str:
+    """'' when she is free for her own wanting; otherwise why not."""
+    if cognitive_lock.locked() or _sitting_in_progress():
+        return "busy"
+    try:
+        if watch_status().get("on") or _MIC_OPEN[0]:
+            return "occupied"
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import waking_mind as _wm  # noqa: PLC0415
+        if _wm.is_asleep():
+            return "asleep"
+    except Exception:  # noqa: BLE001
+        pass
+    if dreamer is not None and getattr(dreamer, "is_dreaming", False):
+        return "dreaming"
+    if _in_conversation(_impulse_cfg("idle_min", 5.0)):
+        return "in conversation"
+    if not _settled(_impulse_cfg("settle_min", 15.0)):
+        return "still waking"
+    return ""
+
+
+def _impulse_step() -> str:
+    """One step of the watcher: the strongest urge, if it is strong enough
+    and she is free, is put to her. Returns what happened."""
+    if not _impulse_on():
+        return "off"
+    import impulse as _im  # noqa: PLC0415
+    cues = _im.cues()
+    kind, u = _im.top(cues)
+    if not kind or u < _im.threshold():
+        return "nothing strong enough"
+    if kind == "play" and not _games_on():
+        return "play is off"
+    if kind == "discord" and not _discord_on():
+        return "discord is off"
+    why = _impulse_free()
+    if why:
+        return why
+    gap_s = float(_impulse_cfg("ask_min_interval_min", 45.0)) * 60.0
+    if time.time() - float(_impulse_last_ask_ts[0] or 0.0) < gap_s:
+        return "asked recently"
+    _impulse_last_ask_ts[0] = time.time()
+    return _impulse_put(kind, u, cues)
+
+
+def _impulse_put(kind: str, u: float, cues=None) -> str:
+    """Her wanting, put to her in her own voice. Yes starts the thing; no
+    settles the urge; an answer that is neither changes nothing."""
+    import impulse as _im  # noqa: PLC0415
+    q = _im.ask_text(kind, cues)
+    push_event("message", {"sender": "user", "text": "[my wanting] " + q})
+    a, busy = _ask_her(q, speaker="my wanting")
+    out = {"at": time.time(), "kind": kind, "urge": round(float(u), 3),
+           "answer": " ".join(str(a or "").split())[:200], "what": ""}
+    if busy:
+        out["what"] = "busy"
+    elif not _reply_is_hers(a or ""):
+        out["what"] = "no answer of hers"
+    else:
+        push_event("message", {"sender": "astra", "text": a})
+        wants = _read_yes_no(a or "")
+        if wants is None:
+            out["what"] = "could not read her answer: " + repr(str(a or "")[:80])
+        elif wants is False:
+            _im.answered(kind, False)
+            out["what"] = "no"
+        else:
+            _im.answered(kind, True)
+            out["what"] = _impulse_act(kind, str(a or ""))
+    _impulse_last.update(out)
+    log.info(f"[WANT] {kind} ({float(u):.2f}): {out['what']}")
+    push_event("impulse", dict(out))
+    return out["what"]
+
+
+def _title_from_her_words(said) -> str:
+    """Her words as a canvas title, trimmed at a word boundary -- never
+    mid-word, and never cut down to whichever clause I think is the subject."""
+    _said = " ".join(str(said or "").split())
+    if len(_said) > 70:
+        _cut = _said[:70].rsplit(" ", 1)[0]
+        title = (_cut or _said[:70]).rstrip(" ,;:-\u2014") + "\u2026"
+    else:
+        title = _said
+    return title or "untitled"
+
+
+def _impulse_act(kind: str, answer: str) -> str:
+    """She said yes to her own wanting: the same paths as the buttons.
+    What she paints, which game, what she does on her Discord: hers."""
+    _impulse_acting[0] = kind
+    try:
+        if kind == "paint":
+            q2 = "What do I want to paint? A few words."
+            push_event("message", {"sender": "user", "text": "[my wanting] " + q2})
+            a2, busy2 = _ask_her(q2, speaker="my wanting")
+            if busy2 or not _reply_is_hers(a2 or ""):
+                return "yes, then no answer for what"
+            push_event("message", {"sender": "astra", "text": a2})
+            res = _open_and_paint(_title_from_her_words(a2))
+            if res.get("painting"):
+                return "painting " + repr(str(res.get("subject") or "")[:60])
+            return "yes, but the easel: " + " ".join(str(res.get("tool") or res).split())[:80]
+        if kind == "play":
+            names = _game_names()
+            low = str(answer or "").lower()
+            pick = next((g for g in names if g in low), "")
+            if not pick:
+                q2 = "Which one: " + ", ".join(names) + "? Just the name."
+                push_event("message", {"sender": "user", "text": "[my wanting] " + q2})
+                a2, busy2 = _ask_her(q2, speaker="my wanting")
+                if busy2 or not _reply_is_hers(a2 or ""):
+                    return "yes, then no answer for which"
+                push_event("message", {"sender": "astra", "text": a2})
+                low = str(a2 or "").lower()
+                pick = next((g for g in names if g in low), "")
+                if not pick:
+                    return "yes, but named no game: " + repr(str(a2 or "")[:60])
+            res = _open_and_play(pick)
+            return ("playing " + pick) if res.get("playing") else ("yes, but the table: " + str(res)[:80])
+        if kind == "discord":
+            import discord_state as _ds  # noqa: PLC0415
+            rows = _ds.new_messages()
+            _discord_register(rows)
+            _discord_visit(_ds.new_text(), rows=rows)
+            return "visited"
+        return "no way to act on " + kind
+    finally:
+        _impulse_acting[0] = ""
+
+
+def _impulse_started(kind: str) -> None:
+    """It began. By her own call (paint(), play()) unasked: the strongest
+    sign she enjoys it. By a yes -- to her wanting or to a button -- it is
+    already counted, or was never hers to want."""
+    if not _impulse_on():
+        return
+    try:
+        import impulse as _im  # noqa: PLC0415
+        by_me = (_impulse_self[0] == kind
+                 and time.time() - float(_impulse_self[1] or 0.0) < 30.0
+                 and _impulse_acting[0] != kind)
+        if _impulse_self[0] == kind:
+            _impulse_self[0], _impulse_self[1] = "", 0.0
+        _im.started(kind, by_me=by_me)
+        if by_me:
+            log.info(f"[WANT] I started {kind} myself; enjoy now {_im.enjoy(kind):.2f}")
+    except Exception as _se:  # noqa: BLE001
+        log.debug(f"[WANT] start not noted for {kind}: {_se}")
+
+
+def _impulse_word(kind: str, outcome: str) -> str:
+    """After it: one word of hers -- good, flat, or bad -- or nothing."""
+    import impulse as _im  # noqa: PLC0415
+    q = (f"I was {_im.DOING.get(kind, kind)}; it ended: {outcome or 'it is over'}. "
+         "How was it, for me: good, flat, or bad? One word.")
+    try:
+        with cognitive_lock:
+            out = brain.query_lm(q, system="I am Astra. I answer with one word: good, flat, or bad.",
+                                 temp=0.3) or ""
+    except Exception as _we:  # noqa: BLE001
+        log.warning(f"[WANT] my word not asked: {_we}")
+        return ""
+    if not _reply_is_hers(out):
+        return ""
+    w = _im.word_of(out)
+    if not w:
+        log.info(f"[WANT] my word could not be read: {str(out)[:60]!r}")
+    return w
+
+
+def _impulse_done(kind: str, outcome: str, since_ts: float = 0.0) -> None:
+    """It ended: what came of it, her one word on it, her body during it."""
+    if not _impulse_on():
+        return
+    try:
+        import impulse as _im  # noqa: PLC0415
+        word = _impulse_word(kind, outcome)
+        body = _im.body_delta(float(since_ts), time.time()) if since_ts else None
+        e = _im.done(kind, outcome, word=word, body=body)
+        log.info(f"[WANT] after {kind}: {outcome}; my word: {word or '(none)'}"
+                 + (f"; body {body:+.3f}" if body is not None else "")
+                 + f"; enjoy now {float(e.get('enjoy') or 0):.2f}")
+        push_event("impulse", {"at": time.time(), "kind": kind, "done": outcome, "word": word,
+                               "enjoy": e.get("enjoy")})
+    except Exception as _de:  # noqa: BLE001
+        log.warning(f"[WANT] not recorded for {kind}: {type(_de).__name__}: {_de}")
+
+
+def impulse_watcher() -> None:
+    """Her wanting, once a minute. Everything that matters is decided in
+    _impulse_step."""
+    quiet = ("off", "nothing strong enough", "busy", "occupied", "asleep", "dreaming",
+             "in conversation", "still waking", "asked recently", "play is off", "discord is off")
+    while True:
+        if _shutting_down:
+            time.sleep(0.5)
+            continue
+        try:
+            what = _impulse_step()
+            if what not in quiet:
+                log.info(f"[WANT] free time: {what}")
+        except Exception as _we:  # noqa: BLE001
+            log.warning(f"[WANT] watcher: {type(_we).__name__}: {_we}")
+        time.sleep(60.0)
+
+
+@app.route("/api/impulse/state", methods=["GET"])
+def api_impulse_state():
+    """Her wanting, for the dashboard. Read-only."""
+    try:
+        import impulse as _im  # noqa: PLC0415
+        s = _im.summary()
+        s["on"] = _impulse_on()
+        s["last"] = dict(_impulse_last)
+        s["free"] = _impulse_free() or "free"
+        return jsonify(s)
+    except Exception as _ie:  # noqa: BLE001
+        return jsonify({"on": False, "error": str(_ie)})
+
+
+@app.route("/api/impulse/ask", methods=["POST"])
+def api_impulse_ask():
+    """The dashboard button: put her strongest wanting to her now, whatever
+    its strength. The interval is set aside because a person pressed it;
+    the answer is still hers."""
+    if not _impulse_on():
+        return jsonify({"error": "ASTRA_IMPULSE is off"}), 403
+    _ensure_astra()
+    try:
+        import impulse as _im  # noqa: PLC0415
+        why = _impulse_free()
+        if why:
+            return jsonify({"what": why})
+        cues = _im.cues()
+        kind, u = _im.top(cues)
+        _impulse_last_ask_ts[0] = time.time()
+        what = _impulse_put(kind, u, cues)
+        log.info(f"[WANT] asked from the dashboard: {kind} ({u:.2f}): {what}")
+        return jsonify({"what": what, "kind": kind, "urge": round(u, 3)})
+    except Exception as _ae:  # noqa: BLE001
+        log.warning(f"[WANT] ask failed: {type(_ae).__name__}: {_ae}")
+        return jsonify({"error": str(_ae)}), 500
 
 
 # ------------------------------------------------------------ the game table (C2)
@@ -4213,6 +4495,7 @@ def _game_sitting(game: str, seed=None) -> None:
             push_event("game_move", {"action": m.get("action"), "outcome": m.get("outcome"),
                                      "text": str(m.get("text") or "")[:160]})
 
+        _since = time.time()
         log.info(f"[GAME] sitting: {game}")
         push_event("game_open", {"game": game})
         result = _gr.run_puzzle(game, seed, _ask, max_rounds=_games_cfg("max_rounds", 40),
@@ -4221,6 +4504,8 @@ def _game_sitting(game: str, seed=None) -> None:
                  f"{result.get('moves')} move(s), {result.get('illegal')} refused, "
                  f"{result.get('rounds')} round(s).")
         lesson = _game_lesson(result) if result.get("moves") else ""
+        if result.get("moves"):
+            _impulse_done("play", str(result.get("outcome") or ""), _since)
         _game_last.update({"at": time.time(), "game": result.get("game", game),
                            "outcome": result.get("outcome", ""), "moves": result.get("moves", 0),
                            "lesson": lesson})
@@ -4244,6 +4529,7 @@ def _open_and_play(game: str, seed=None) -> dict:
         return {"already": True, "game": st.get("game") or "a sitting", "open": True}
     import game_state as _gs
     _gs.offer()
+    _impulse_started("play")
     threading.Thread(target=_game_sitting, args=(game, seed), daemon=True).start()
     return {"game": game, "open": True, "playing": True}
 
@@ -4289,6 +4575,7 @@ def api_game_play():
     _ensure_astra()
     try:
         body = request.get_json(silent=True) or {}
+        _impulse_self[0], _impulse_self[1] = "play", time.time()     # her own call: unasked
         out = _open_and_play(str(body.get("game") or ""), body.get("seed"))
         return jsonify(out), (400 if out.get("error") else 200)
     except Exception as _pe:  # noqa: BLE001
@@ -4405,8 +4692,11 @@ def games_watcher() -> None:
             time.sleep(0.5)
             continue
         try:
-            what = _game_free_time_step()
-            if what not in ("off", "offered recently", "busy", "occupied", "in conversation"):
+            # With her wanting on, the six-hour clock stands down: the table
+            # is hers when she wants it, not when the hour comes round.
+            what = "her wanting decides" if _impulse_on() else _game_free_time_step()
+            if what not in ("off", "offered recently", "busy", "occupied", "in conversation",
+                            "her wanting decides"):
                 log.info(f"[GAME] free time: {what}")
         except Exception as _we:  # noqa: BLE001
             log.warning(f"[GAME] watcher: {type(_we).__name__}: {_we}")
@@ -4470,6 +4760,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
     """
     import brush_state as _bs
     laid = 0
+    _opened_ts = float((_bs.canvas() or {}).get("opened_ts") or time.time())
     refused = []          # what the last round would not take, and why
     told = []             # what her other commands answered, shown next round
     try:
@@ -4587,6 +4878,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
             if _abandoned:
                 log.info("[BRUSH] she abandoned the canvas after {} stroke(s); "
                          "nothing saved.".format(laid))
+                _impulse_done("paint", "abandoned", _opened_ts)
                 return
             if laid >= max_strokes:
                 break
@@ -4598,6 +4890,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
         log.info("[BRUSH] {} stroke(s) down. {}".format(
             laid, (out or "").splitlines()[0][:160] if out else "saved"))
         push_event("brush_done", {"strokes": laid})
+        _impulse_done("paint", "finished", _opened_ts)
     except Exception as _pe:  # noqa: BLE001
         log.warning("[BRUSH] painting stopped: {}: {}".format(type(_pe).__name__, _pe))
 
@@ -4688,6 +4981,7 @@ def _open_and_paint(title):
         # She has a canvas and a subject; painting is hers to do now. On a
         # thread so the caller returns at once and the Paint panel, which
         # polls every 3s already, shows the strokes arriving.
+        _impulse_started("paint")
         threading.Thread(target=_paint_until_finished, args=(_on_easel,),
                          daemon=True).start()
     return {"subject": _on_easel, "requested": title, "adopted": _adopted,
@@ -4708,6 +5002,7 @@ def api_brush_paint():
         import brush_state as _bs
         body = request.get_json(silent=True) or {}
         subject = " ".join(str(body.get("subject") or "").split())[:70]
+        _impulse_self[0], _impulse_self[1] = "paint", time.time()    # her own call: unasked
         if not subject:
             return jsonify({"error": "no subject",
                             "open": bool(_bs.canvas())}), 400
@@ -4852,15 +5147,7 @@ def api_brush_ask():
                             "said": a1, "subject": None,
                             "open": bool(_bs.canvas())}), 503
         append_chat("astra", a2)
-        # Her words, trimmed at a word boundary -- never mid-word, and never
-        # cut down to whichever clause I think is the subject.
-        _said = " ".join(str(a2 or "").split())
-        if len(_said) > 70:
-            _cut = _said[:70].rsplit(" ", 1)[0]
-            title = (_cut or _said[:70]).rstrip(" ,;:-\u2014") + "\u2026"
-        else:
-            title = _said
-        title = title or "untitled"
+        title = _title_from_her_words(a2)
 
         _res = _open_and_paint(title)
         return jsonify(dict({"asked": True, "wants": True, "said": a1}, **_res))

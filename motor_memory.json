@@ -10,7 +10,7 @@
         "settled": 2
       },
       "looked for a face": {
-        "tried": 19,
+        "tried": 24,
         "settled": 11
       },
       "curious": {
@@ -22,8 +22,8 @@
         "settled": 1
       }
     },
-    "unmet_streak": 4,
-    "last": 1788505929.613
+    "unmet_streak": 9,
+    "last": 1788507884.404
   },
   "shift": {
     "moves": {
@@ -128,8 +128,8 @@
         "settled": 23
       },
       "listen": {
-        "tried": 443,
-        "settled": 189
+        "tried": 445,
+        "settled": 190
       },
       "left alone": {
         "tried": 290,
@@ -137,7 +137,7 @@
       }
     },
     "unmet_streak": 0,
-    "last": 1788458686.423
+    "last": 1788506574.133
   },
   "sound": {
     "moves": {

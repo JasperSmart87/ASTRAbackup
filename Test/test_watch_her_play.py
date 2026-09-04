@@ -530,7 +530,10 @@ def test_free_time_is_not_free_time_mid_conversation(monkeypatch):
         assert 'return "in conversation"' in seg, fn
         assert seg.index("_in_conversation(") < seg.index("_settled("), (
             fn + ": before the settle clock, so the line says which it was")
-    assert src.count('"in conversation")') == 2, "both watchers keep quiet about it"
+    # both watchers keep quiet about it; since 2026-09-04 their quiet lists end
+    # with "her wanting decides" (impulse.py), so the count is of that tail
+    assert src.count('"her wanting decides")') == 2, "both watchers keep quiet about it"
+    assert src.count('"in conversation"') >= 4, "in conversation is still on both lists"
     import config
     assert config.CONFIG.games.idle_min == 5.0
     assert config.CONFIG.discord.visit_idle_min == 5.0

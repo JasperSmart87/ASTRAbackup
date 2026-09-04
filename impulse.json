@@ -1,0 +1,36 @@
+{
+ "_born": 1788508807.672,
+ "paint": {
+  "enjoy": 0.35,
+  "ema": -0.3,
+  "samples": 0,
+  "last_done": 0.0,
+  "settled": 0.0,
+  "times": 0,
+  "last_word": "",
+  "last_outcome": "",
+  "history": []
+ },
+ "play": {
+  "enjoy": 0.35,
+  "ema": -0.3,
+  "samples": 0,
+  "last_done": 0.0,
+  "settled": 0.0,
+  "times": 0,
+  "last_word": "",
+  "last_outcome": "",
+  "history": []
+ },
+ "discord": {
+  "enjoy": 0.35,
+  "ema": -0.3,
+  "samples": 0,
+  "last_done": 0.0,
+  "settled": 0.0,
+  "times": 0,
+  "last_word": "",
+  "last_outcome": "",
+  "history": []
+ }
+}

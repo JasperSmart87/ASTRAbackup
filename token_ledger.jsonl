@@ -17254,3 +17254,6 @@
 {"ts": 1788508610.228, "kind": "generic", "source": "query", "prompt": 3657, "completion": 43, "total": 3700, "max_out": 2048, "working": 8192, "remain": 4492, "session_total": 6497022, "session_calls": 4090}
 {"ts": 1788508611.501, "kind": "generic", "source": "query", "prompt": 383, "completion": 5, "total": 388, "max_out": 2048, "working": 8192, "remain": 7804, "session_total": 6497410, "session_calls": 4091}
 {"ts": 1788508612.374, "kind": "generic", "source": "query", "prompt": 1234, "completion": 31, "total": 1265, "max_out": 2048, "working": 8192, "remain": 6927, "session_total": 6498675, "session_calls": 4092}
+{"ts": 1788508718.408, "kind": "generic", "source": "query", "prompt": 251, "completion": 31, "total": 282, "max_out": 2048, "working": 8192, "remain": 7910, "session_total": 282, "session_calls": 1}
+{"ts": 1788508776.103, "kind": "generic", "source": "query", "prompt": 3447, "completion": 232, "total": 3679, "max_out": 2048, "working": 8192, "remain": 4513, "session_total": 3961, "session_calls": 2}
+{"ts": 1788508776.829, "kind": "generic", "source": "query", "prompt": 451, "completion": 31, "total": 482, "max_out": 2048, "working": 8192, "remain": 7710, "session_total": 4443, "session_calls": 3}

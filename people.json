@@ -332,5 +332,16 @@
       "discord": "760197816001364008"
     },
     "same_as": "Jasper"
+  },
+  "my wanting": {
+    "name": "my wanting",
+    "first_met": 1788508667.789,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [],
+    "last_conversation": null,
+    "kind": "system",
+    "note": "what I feel like doing, grown from what I have enjoyed; it asks whether I want to now"
   }
 }

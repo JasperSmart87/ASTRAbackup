@@ -4180,12 +4180,10 @@ def _impulse_free() -> str:
             return "occupied"
     except Exception:  # noqa: BLE001
         pass
-    try:
-        import waking_mind as _wm  # noqa: PLC0415
-        if _wm.is_asleep():
-            return "asleep"
-    except Exception:  # noqa: BLE001
-        pass
+    # Not gated on waking_mind.is_asleep(): a dark camera sets that within
+    # a minute of boot and keeps it set all day in a dark room, and by
+    # design it gates only the waking beat. A dream cycle holds the
+    # cognitive lock, which reads as busy above.
     if dreamer is not None and getattr(dreamer, "is_dreaming", False):
         return "dreaming"
     if _in_conversation(_impulse_cfg("idle_min", 5.0)):
@@ -4366,7 +4364,7 @@ def _impulse_done(kind: str, outcome: str, since_ts: float = 0.0) -> None:
 def impulse_watcher() -> None:
     """Her wanting, once a minute. Everything that matters is decided in
     _impulse_step."""
-    quiet = ("off", "nothing strong enough", "busy", "occupied", "asleep", "dreaming",
+    quiet = ("off", "nothing strong enough", "busy", "occupied", "dreaming",
              "in conversation", "still waking", "asked recently", "play is off", "discord is off")
     while True:
         if _shutting_down:

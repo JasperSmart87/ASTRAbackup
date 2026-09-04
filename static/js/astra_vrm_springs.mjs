@@ -235,7 +235,7 @@ function applySpringFeel(vrm, feel = "natural") {
       stiff = (base.stiff - fStiff * tipDrop) * p.stiffMul;
       drag = (base.drag + fDrag * tipDrag) * p.dragMul;
       grav = (base.grav + fStiff * tipGrav) * p.gravMul;
-      hit = base.hit + fStiff * 0.022;
+      hit = base.hit + fStiff * 0.014;
       /* The per-strand profiles (astra_hair_strands) compose from a cached
        * base; a new feel is a new base, so the cache goes and the driver
        * re-applies them on top. */
@@ -267,6 +267,7 @@ function applySpringFeel(vrm, feel = "natural") {
     // half-apply -- latently true of setSpringFeel() already, and load-bearing
     // now that her autonomic state re-applies at runtime.
     _baseGrav.set(j, grav);
+    _baseDrag.set(j, drag);
     n++;
   }
   return n;
@@ -339,21 +340,34 @@ function attachHairBodyColliders(vrm) {
     const dir = t.clone().normalize();
     const head = dir.clone().multiplyScalar(-0.02);
     const tail = t.clone().add(dir.clone().multiplyScalar(0.02));
-    capsule(sh, `astra-collider-shoulder-${side}`, [head.x, head.y + 0.01, head.z], [tail.x, tail.y + 0.01, tail.z], 0.055);
+    capsule(sh, `astra-collider-shoulder-${side}`, [head.x, head.y + 0.01, head.z], [tail.x, tail.y + 0.01, tail.z], 0.04);
   }
   const chest = raw("upperChest") || byName("J_Bip_C_UpperChest") || raw("chest") || byName("J_Bip_C_Chest");
   if (chest) {
     // across the upper back at shoulder height (0.148 above the upper chest
     // node on this model), just behind the spine line
-    capsule(chest, "astra-collider-upper-back", [-0.10, 0.14, -0.045], [0.10, 0.14, -0.045], 0.07);
+    capsule(chest, "astra-collider-upper-back", [-0.10, 0.14, -0.045], [0.10, 0.14, -0.045], 0.06);
     // and down the back to where the chest sphere takes over
     capsule(chest, "astra-collider-back", [0, 0.13, -0.05], [0, -0.02, -0.05], 0.085);
   }
   if (!added.length) return 0;
   const group = { name: "astra-hair-body", colliders: added };
+  /* The arms and hands carry the hair. Jasper's recording (2026-09-04),
+   * sliced: every time an arm came up the long locks lay along it at
+   * shoulder height. A sphere sweeping up through a lock lifts it and
+   * holds it -- a shelf, where hair slides off an arm. The VRoid export
+   * gives the hair every arm and hand collider; they go. An arm passing
+   * through the hair reads as an arm passing through hair, which is what
+   * it is in every VRM viewer that does this. */
+  const armOrHand = (g) => {
+    const n = String(g && g.name || "");
+    if (/UpperArm|LowerArm|Hand|astra-hands/i.test(n)) return true;
+    return (g.colliders || []).some((c) => /UpperArm|LowerArm|Hand/i.test(String(c.parent && c.parent.name || "")));
+  };
   for (const j of mgr.joints) {
     if (classify(j) !== "hair") continue;
     if (!j.colliderGroups) j.colliderGroups = [];
+    j.colliderGroups = j.colliderGroups.filter((g) => !armOrHand(g));
     if (!j.colliderGroups.some((g) => g.name === "astra-hair-body")) j.colliderGroups.push(group);
   }
   return added.length;
@@ -960,6 +974,12 @@ function setupVrmSprings(vrm, feel = "natural") {
   };
 }
 const _baseGrav = /* @__PURE__ */ new WeakMap();
+/* Resting drag per joint. The gait pulse used to RAISE drag on every turn
+ * and never lower it: measured live 2026-09-04, every hair joint sat at the
+ * 0.78 cap, root to tip, 78% damped, hanging wherever the last walk left
+ * it, until a softness change re-applied the feel and it all dropped at
+ * once. Drag relaxes here the way gravity does. */
+const _baseDrag = /* @__PURE__ */ new WeakMap();
 /**
  * Drive secondary motion from gait. Bust/skirt get heel impact on gravity.
  * Hair gets a light gravity + drag pulse from walk and yaw rate so tips lag
@@ -979,18 +999,28 @@ function pulseSpringsFromGait(vrm, impact, walk, yawRate = 0) {
     }
     const base = _baseGrav.get(j);
     if (kind === "hair") {
+      if (!_baseDrag.has(j)) _baseDrag.set(j, j.settings.dragForce);
+      const baseDrag = _baseDrag.get(j);
       // Settle when still; while moving, tips hang a little more and drag rises
       // with yaw so twin-tails trail the turn instead of locking to the head.
       if (walk < 0.04 && yaw < 0.08) {
         j.settings.gravityPower += (base - j.settings.gravityPower) * 0.1;
+        if (j.settings.dragForce != null) {
+          j.settings.dragForce += (baseDrag - j.settings.dragForce) * 0.1;
+        }
         continue;
       }
       const boost = Math.min(0.1, impact * 0.08 + walk * 0.04 + yaw * 0.035);
       const target = base + boost;
       j.settings.gravityPower += (target - j.settings.gravityPower) * 0.28;
-      // Slight drag rise on hard yaw so tips do not whip forever.
-      if (j.settings.dragForce != null && yaw > 0.4) {
-        j.settings.dragForce = Math.min(0.78, j.settings.dragForce + yaw * 0.004);
+      // Slight drag rise on hard yaw so tips do not whip forever -- bounded
+      // above the resting drag, and it comes back down when she is still.
+      if (j.settings.dragForce != null) {
+        if (yaw > 0.4) {
+          j.settings.dragForce = Math.min(Math.min(0.78, baseDrag + 0.12), j.settings.dragForce + yaw * 0.004);
+        } else {
+          j.settings.dragForce += (baseDrag - j.settings.dragForce) * 0.06;
+        }
       }
       continue;
     }
@@ -1097,6 +1127,26 @@ function attachPointerCollider(vrm, radius = 0.075) {
 }
 
 /** One-shot soft impulse for contact gestures (fist bump, high-five). */
+/**
+ * The resting gravity the gait pulse and the impulses relax toward, taken
+ * from the joints as they are NOW. applySpringFeel caches it before the
+ * per-strand hair profiles multiply gravity, so after every walk the hair
+ * drained back to the un-profiled value (2026-09-04, seen live as the walk
+ * "resetting" the hair). Called after the profiles go on.
+ */
+function rebaseGravity(vrm, kind = "hair") {
+  const mgr = vrm && vrm.springBoneManager;
+  if (!mgr) return 0;
+  let n = 0;
+  for (const j of mgr.joints) {
+    if (kind && classify(j) !== kind) continue;
+    _baseGrav.set(j, j.settings.gravityPower);
+    _baseDrag.set(j, j.settings.dragForce);
+    n++;
+  }
+  return n;
+}
+
 function impulseSprings(vrm, amount = 0.12) {
   const mgr = vrm.springBoneManager;
   if (!mgr) return;
@@ -1112,6 +1162,7 @@ function impulseSprings(vrm, amount = 0.12) {
 }
 export {
   attachHairBodyColliders,
+  rebaseGravity,
   SPRING_PROFILES,
   applySpringFeel,
   springFeelFromSoftness,

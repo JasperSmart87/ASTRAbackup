@@ -51,7 +51,7 @@ import { VRMLoaderPlugin, VRMUtils } from "/static/js/vendor/three-vrm.module.mi
 import {
   createVrmGaitState, applyVrmGait, finalizeVrmFrame, VRM_FOOT_OFFSET_Y,
 } from "/static/js/astra_vrm_gait.mjs";
-import { setupVrmSprings, applySpringFeel, springFeelFromSoftness, pulseSpringsFromGait, impulseSprings, attachPointerCollider } from "/static/js/astra_vrm_springs.mjs";
+import { setupVrmSprings, applySpringFeel, springFeelFromSoftness, pulseSpringsFromGait, impulseSprings, attachPointerCollider, rebaseGravity } from "/static/js/astra_vrm_springs.mjs";
 import { createFootstepState } from "/static/js/astra_footstep_gait.mjs";
 import { POSES, poseFromAction } from "/static/js/astra_vrm_poses.mjs";
 import { AstraFace } from "/static/js/astra_face.mjs";
@@ -614,8 +614,10 @@ export class VrmDriver {
    *  change from her body silently flattened them. */
   _reapplyHair() {
     if (!this.hairStrands) return;
-    try { this.hairStrands = applyHairStrandProfiles(this.vrm, this.bones && this.bones.head); }
-    catch (e) { console.warn("[VRM] hair strands failed:", e.message); }
+    try {
+      this.hairStrands = applyHairStrandProfiles(this.vrm, this.bones && this.bones.head);
+      rebaseGravity(this.vrm, "hair");     // the walk pulse relaxes to the profiled value now
+    } catch (e) { console.warn("[VRM] hair strands failed:", e.message); }
   }
 
   /** Hand the springs back to her body (or take them away without changing
@@ -725,6 +727,7 @@ export class VrmDriver {
       this._hairPending = false;
       try {
         this.hairStrands = applyHairStrandProfiles(vrm, this.bones && this.bones.head);
+        rebaseGravity(vrm, "hair");
       } catch (e) { console.warn("[VRM] hair strands failed:", e.message); }
       // Long and side locks push one another aside; the fringe overlaps as it should.
       try {

@@ -137,7 +137,7 @@ import { NervousSystem } from "/static/js/astra_nervous_system.mjs";
 import { Proprioception } from "/static/js/astra_proprioception.mjs";
 import { Efference } from "/static/js/astra_efference.mjs";
 import { BodySchema } from "/static/js/astra_body_schema.mjs";
-import { applyHairStrandProfiles } from "/static/js/astra_hair_strands.mjs";
+import { applyHairStrandProfiles, attachHairSelfColliders } from "/static/js/astra_hair_strands.mjs";
 
 const TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
@@ -604,8 +604,18 @@ export class VrmDriver {
   setSpringFeel(feel) {
     this.springFeel = feel;
     this.springAuto = false;
-    try { return applySpringFeel(this.vrm, feel); }
+    try { const n = applySpringFeel(this.vrm, feel); this._reapplyHair(); return n; }
     catch (e) { console.warn("[VRM] spring feel failed:", e.message); return 0; }
+  }
+
+  /** The per-strand hair profiles sit on top of the base feel and compose
+   *  from a cached base; a new feel clears that cache, so they go back on.
+   *  Until 2026-09-04 they were applied once at load and the next softness
+   *  change from her body silently flattened them. */
+  _reapplyHair() {
+    if (!this.hairStrands) return;
+    try { this.hairStrands = applyHairStrandProfiles(this.vrm, this.bones && this.bones.head); }
+    catch (e) { console.warn("[VRM] hair strands failed:", e.message); }
   }
 
   /** Hand the springs back to her body (or take them away without changing
@@ -613,7 +623,7 @@ export class VrmDriver {
   setSpringAuto(on) {
     this.springAuto = !!on;
     this._softApplied = -1;        // re-apply on the next tick either way
-    if (!on) { try { applySpringFeel(this.vrm, this.springFeel); } catch { } }
+    if (!on) { try { applySpringFeel(this.vrm, this.springFeel); this._reapplyHair(); } catch { } }
     return this.springAuto;
   }
 
@@ -638,6 +648,7 @@ export class VrmDriver {
     try {
       applySpringFeel(this.vrm, springFeelFromSoftness(soft));
       this._softApplied = soft;
+      this._reapplyHair();
     } catch (e) {
       console.warn("[VRM] spring softness failed:", e.message);
       this.springAuto = false;      // do not retry a broken path every 1.5 s
@@ -715,6 +726,13 @@ export class VrmDriver {
       try {
         this.hairStrands = applyHairStrandProfiles(vrm, this.bones && this.bones.head);
       } catch (e) { console.warn("[VRM] hair strands failed:", e.message); }
+      // Long and side locks push one another aside; the fringe overlaps as it should.
+      try {
+        this.hairSelf = attachHairSelfColliders(vrm, this.bones && this.bones.head);
+        if (this.hairSelf && this.hairSelf.strands) {
+          console.info(`[VRM] hair self-collision: ${this.hairSelf.strands} strands, ${this.hairSelf.colliders} colliders`);
+        }
+      } catch (e) { console.warn("[VRM] hair self colliders failed:", e.message); }
     }
 
     // --- body plane -------------------------------------------------

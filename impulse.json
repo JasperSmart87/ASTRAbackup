@@ -46,7 +46,8 @@
     "outcome": "finished",
     "word": "good"
    }
-  ]
+  ],
+  "urge": 0.0098
  },
  "play": {
   "enjoy": 0.35,
@@ -64,7 +65,8 @@
     "sample": -0.3,
     "enjoy": 0.35
    }
-  ]
+  ],
+  "urge": 0.0053
  },
  "discord": {
   "enjoy": 0.3206,
@@ -96,6 +98,8 @@
     "sample": -0.3,
     "enjoy": 0.3206
    }
-  ]
- }
+  ],
+  "urge": 0.0045
+ },
+ "_tick": 1788554809.981
 }

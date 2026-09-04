@@ -219,15 +219,27 @@ function applySpringFeel(vrm, feel = "natural") {
     let grav;
     let hit;
     if (kind === "hair") {
+      /* Hair as fabric (2026-09-04). The tips hang: gravity rises to ~0.42
+       * along the outer third and stiffness falls to the floor, so a lock
+       * follows the ground when she tilts or lies down instead of holding
+       * the rest direction of the scalp. The hit radius GROWS toward the
+       * tips -- it used to shrink to 0.010 exactly where the strand is
+       * thickest and lands on the shoulders, so the joint slipped between
+       * the body's spheres and the lock sank in. 0.040 is the strand's own
+       * half-thickness plus a little air. */
       const fStiff = hairStiffFalloffT(t);
       const fDrag = hairDragRiseT(t);
-      const tipDrop = 0.28;
+      const tipDrop = 0.34;
       const tipDrag = 0.2;
-      const tipGrav = 0.14;
+      const tipGrav = 0.30;
       stiff = (base.stiff - fStiff * tipDrop) * p.stiffMul;
       drag = (base.drag + fDrag * tipDrag) * p.dragMul;
       grav = (base.grav + fStiff * tipGrav) * p.gravMul;
-      hit = Math.max(8e-3, base.hit - fStiff * 8e-3);
+      hit = base.hit + fStiff * 0.022;
+      /* The per-strand profiles (astra_hair_strands) compose from a cached
+       * base; a new feel is a new base, so the cache goes and the driver
+       * re-applies them on top. */
+      if (j.settings && j.settings.__hairBase !== undefined) delete j.settings.__hairBase;
     } else {
       const depthEff = depth * 0.55 + t * Math.max(kindMax[kind], 1) * 0.45;
       stiff = (base.stiff - depthEff * base.stiffFalloff) * p.stiffMul;
@@ -277,6 +289,76 @@ function assignSpringCenters(vrm) {
     }
   }
 }
+/**
+ * The body UNDER the hair (2026-09-04). config.vrm ships colliders on the
+ * spine, chest, neck, head, arms and legs -- all spheres -- and none on the
+ * shoulders or the upper back. Measured on the rest pose: the shoulders sit
+ * at y 1.877 with the upper-arm roots 0.119 out; the chest sphere (r 0.128)
+ * is centred 0.148 below that line and has thinned to nothing by it; the
+ * neck sphere (r 0.064) covers the neck. The three long locks run ~0.52 m
+ * from the scalp, straight through that gap and into the back.
+ *
+ * Three capsules, hair joints only:
+ *   shoulder L/R  along J_Bip_L/R_Shoulder to its upper arm, r 0.055
+ *   upper back    across J_Bip_C_UpperChest at shoulder height, behind the
+ *                 spine line, r 0.07
+ *   back          down from there to the chest sphere, r 0.085
+ * Group "astra-hair-body". Idempotent.
+ */
+function attachHairBodyColliders(vrm) {
+  const mgr = vrm && vrm.springBoneManager;
+  if (!mgr || mgr.joints.size === 0) return 0;
+  for (const j of mgr.joints) {
+    if (j.colliderGroups?.some((g) => g.name === "astra-hair-body")) return 0;
+  }
+  const sceneScale = vrm.scene?.scale?.x || 1;
+  const rMul = sceneScale > 0.05 && sceneScale < 0.95 ? 1 / sceneScale * 0.92 : 1;
+  const raw = (name) => vrm.humanoid?.getRawBoneNode(name) ?? null;
+  const byName = (n) => vrm.scene.getObjectByName(n);
+  const added = [];
+  const capsule = (bone, name, offset, tail, radius) => {
+    const c = new VRMSpringBoneCollider(
+      new VRMSpringBoneColliderShapeCapsule({
+        radius: radius * rMul,
+        offset: new THREE.Vector3(offset[0] * rMul, offset[1] * rMul, offset[2] * rMul),
+        tail: new THREE.Vector3(tail[0] * rMul, tail[1] * rMul, tail[2] * rMul),
+      })
+    );
+    c.name = name;
+    bone.add(c);
+    added.push(c);
+  };
+  for (const side of ["L", "R"]) {
+    const sh = raw(side === "L" ? "leftShoulder" : "rightShoulder") || byName(`J_Bip_${side}_Shoulder`);
+    const arm = raw(side === "L" ? "leftUpperArm" : "rightUpperArm") || byName(`J_Bip_${side}_UpperArm`);
+    if (!sh) continue;
+    // the capsule runs the length of the shoulder bone, a little past the
+    // arm root and a little back toward the neck, so a lock that lands on
+    // the trapezius meets something
+    const t = (arm && arm.parent === sh) ? arm.position.clone() : new THREE.Vector3(side === "L" ? 0.09 : -0.09, 0, 0);
+    const dir = t.clone().normalize();
+    const head = dir.clone().multiplyScalar(-0.02);
+    const tail = t.clone().add(dir.clone().multiplyScalar(0.02));
+    capsule(sh, `astra-collider-shoulder-${side}`, [head.x, head.y + 0.01, head.z], [tail.x, tail.y + 0.01, tail.z], 0.055);
+  }
+  const chest = raw("upperChest") || byName("J_Bip_C_UpperChest") || raw("chest") || byName("J_Bip_C_Chest");
+  if (chest) {
+    // across the upper back at shoulder height (0.148 above the upper chest
+    // node on this model), just behind the spine line
+    capsule(chest, "astra-collider-upper-back", [-0.10, 0.14, -0.045], [0.10, 0.14, -0.045], 0.07);
+    // and down the back to where the chest sphere takes over
+    capsule(chest, "astra-collider-back", [0, 0.13, -0.05], [0, -0.02, -0.05], 0.085);
+  }
+  if (!added.length) return 0;
+  const group = { name: "astra-hair-body", colliders: added };
+  for (const j of mgr.joints) {
+    if (classify(j) !== "hair") continue;
+    if (!j.colliderGroups) j.colliderGroups = [];
+    if (!j.colliderGroups.some((g) => g.name === "astra-hair-body")) j.colliderGroups.push(group);
+  }
+  return added.length;
+}
+
 function attachBodyColliders(vrm) {
   const mgr = vrm.springBoneManager;
   if (!mgr || mgr.joints.size === 0) return 0;
@@ -837,6 +919,10 @@ function setupVrmSprings(vrm, feel = "natural") {
   notes.push(
     added > 0 ? `Added ${added} soft-tissue colliders` : "Body colliders already present / skipped"
   );
+  const underHair = attachHairBodyColliders(vrm);
+  notes.push(
+    underHair > 0 ? `Shoulders and back under the hair: ${underHair} capsules` : "Hair body colliders already present"
+  );
   const flesh = attachFleshColliders(vrm);
   notes.push(
     flesh > 0
@@ -1025,6 +1111,7 @@ function impulseSprings(vrm, amount = 0.12) {
   }
 }
 export {
+  attachHairBodyColliders,
   SPRING_PROFILES,
   applySpringFeel,
   springFeelFromSoftness,

@@ -1950,6 +1950,17 @@ class Brain:
                  example='CALL: {"fn": "play", "args": {"game": "wordle"}}',
                  schema={"game": {"required": True, "enum": _games}})
 
+        # Her boredom (boredom.py, 2026-09-04): when it is high she is told
+        # the two numbers and that they read as boredom; the word is hers.
+        if os.environ.get("ASTRA_IMPULSE", "0") == "1":
+            import boredom as _bor  # noqa: PLC0415
+            _add("bored", lambda answer="": _bor.contest(answer),
+                 {"answer": "yes, no, or resting"},
+                 "my word on the boredom I am told of: yes (it is), no or resting (it is not; holds it down a while)",
+                 doing=True,
+                 example='CALL: {"fn": "bored", "args": {"answer": "resting"}}',
+                 schema={"answer": {"required": True, "enum": ("yes", "no", "resting")}})
+
         # F: my Discord, a place of my own. The bridge holds the network;
         # these read and write its mirror. What is new, a page of a channel,
         # a reply under one message, a post, a reaction. Offered, never

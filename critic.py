@@ -43,6 +43,14 @@ _GLOBAL = "__global__"          # per-verb prior across all contexts
 _ALL = "__all_verbs__"          # prior across everything (day-one fallback)
 
 
+# A cell forgets: past this many samples each new one weighs 1/_CELL_N_CAP,
+# so a world that changed shows within about fifty cycles. Measured
+# 2026-09-04: EXPERIMENT@...|nov=1 held n=374, mean 0.40, while 389 of
+# 389 outcomes that day were 0.00 -- the mean moved by 0.001 a cycle and
+# the critic could not see its own world.
+_CELL_N_CAP = 50
+
+
 @dataclass
 class CriticPrediction:
     """One falsifiable forecast: 'this verb, in this context, earns X.'"""
@@ -110,7 +118,7 @@ class TableCritic:
     # ── cell math (Welford) ────────────────────────────────────────────
     @staticmethod
     def _cell_update(cell: Dict[str, float], x: float) -> None:
-        n = int(cell.get("n", 0)) + 1
+        n = min(int(cell.get("n", 0)) + 1, _CELL_N_CAP)
         mean = float(cell.get("mean", 0.0))
         m2 = float(cell.get("m2", 0.0))
         delta = x - mean

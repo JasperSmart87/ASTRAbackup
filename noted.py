@@ -180,6 +180,11 @@ def append(about: str, fact: str, speaker: str = "",
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
             fh.flush()
             os.fsync(fh.fileno())
+    try:
+        import boredom as _bo  # noqa: PLC0415
+        _bo.note_return("something I kept")     # my own loop yielded something
+    except Exception:  # noqa: BLE001
+        pass
     return row
 
 

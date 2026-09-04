@@ -1850,8 +1850,16 @@
                     st.textContent = 'her wanting is off (ASTRA_IMPULSE=0)' + (s.error ? ' \u2014 ' + s.error : '');
                 }else{
                     st.textContent = 'put to her at ' + s.threshold + ' when she is free \u2014 right now she is ' + (s.free||'?')
-                        + ' \u2014 with enjoy 1 an urge takes ' + s.hours_to_threshold + ' h to get there';
+                        + ' \u2014 an hour of full boredom brings a thing she fully enjoys to the threshold';
                 }
+                const bo = s.boredom || {};
+                document.getElementById('want-bored').textContent = (bo.level === undefined) ? '\u2014'
+                    : ('boredom ' + Number(bo.level).toFixed(2) + ' \u2014 nothing new for ' + Math.round(bo.starved_min||0) + ' min'
+                       + (bo.last_input_what ? ' (last: ' + bo.last_input_what + ')' : '')
+                       + ', nothing from her own thinking for ' + Math.round(bo.barren_min||0) + ' min'
+                       + (bo.last_return_what ? ' (last: ' + bo.last_return_what + ')' : '')
+                       + (bo.engaged ? ' \u2014 engaged: ' + bo.engaged : '')
+                       + (bo.hold_word ? ' \u2014 she said: ' + bo.hold_word + ', ' + Math.round(bo.hold_left_min||0) + ' min left' : ''));
                 const rows = (s.kinds||[]).map(k => {
                     const pct = Math.round((k.urge||0)*100);
                     return '<div class="want-row"><div style="flex:1">'
@@ -2335,7 +2343,8 @@
             <div id="want-panel-body">
                 <div id="want-answer" style="min-height:1.3em;font-style:italic;opacity:.9;margin-bottom:6px;"></div>
                 <div id="want-status" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
-                <div id="want-last" style="font-size:11px;opacity:.65;margin-bottom:10px;">&mdash;</div>
+                <div id="want-last" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
+                <div id="want-bored" style="font-size:11px;opacity:.75;margin-bottom:10px;">&mdash;</div>
                 <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What she wants, strongest first</div>
                 <div id="want-kinds">&mdash;</div>
                 <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;margin-top:10px;">How it grew</div>

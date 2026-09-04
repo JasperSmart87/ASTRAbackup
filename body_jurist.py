@@ -339,6 +339,12 @@ def check(qid: str, jurist: Any = None,
                   flush=True)
 
     q["verdict"] = verdict
+    if verdict == "grounded":
+        try:
+            import boredom as _bo  # noqa: PLC0415
+            _bo.note_return("a grounded answer")     # my own loop yielded something
+        except Exception:  # noqa: BLE001
+            pass
     q["verdict_why"] = why
     q["checked"] = round(time.time(), 3)
     body_curiosity.save(questions)

@@ -951,7 +951,16 @@ class ImpulseConfig:
     On/off is ASTRA_IMPULSE. With it on, the game table's and Discord's
     free-time clocks stand down: a clock is not a reason."""
     threshold: float = 0.7                 # an urge this strong is put to her when she is free
-    hours_to_threshold: float = 4.0        # with enjoy 1; with enjoy 0.5, twice as long
+    bored_hours_to_threshold: float = 1.0  # hours of FULL boredom that bring a thing she fully enjoys to the threshold
+    # boredom.py: nothing new from outside (starvation) and nothing from her own loop (barrenness)
+    starve_half_min: float = 30.0          # starvation is half-full after this long with nothing arriving
+    barren_half_min: float = 20.0          # barrenness is half-full after this long with her loop yielding nothing
+    rise_tau_min: float = 3.0              # how fast the level climbs toward its target
+    fall_tau_min: float = 1.0              # and how fast it falls when something arrives or comes of her thinking
+    contest_hold_min: float = 30.0         # her "resting" / "yes" holds for this long
+    light_delta: float = 20.0              # a change in the camera's mean light (0-255) that counts as the room changing
+    history_every_min: float = 5.0         # a row of boredom beside her body's rows, this often
+    boredom_history_cap: int = 600         # about two days of them
     novelty: float = 0.35                  # enjoy for a thing never tried: a reason to try it once
     alpha: float = 0.3                     # how far one sample moves enjoy (running average)
     block_min: float = 0.5                 # an urge this strong is in her prompt as WHAT I WANT RIGHT NOW

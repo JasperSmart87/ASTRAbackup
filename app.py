@@ -1448,7 +1448,13 @@ def waking_watcher() -> None:
                             if small is not None:
                                 import numpy as _np  # noqa: PLC0415
                                 arr = _np.asarray(small)
-                                _wm.note_light(float(arr.mean()), float(arr.max()))
+                                _mean_now = float(arr.mean())
+                                # the room changing is something reaching her (boredom.py)
+                                if (_last_light[0] is not None
+                                        and abs(_mean_now - float(_last_light[0])) >= float(_impulse_cfg("light_delta", 20.0))):
+                                    _boredom_input("the room changed")
+                                _last_light[0] = _mean_now
+                                _wm.note_light(_mean_now, float(arr.max()))
             except Exception as _ce:
                 log.info("[SLEEP] cam poll error: " + str(_ce)[:160])
             watch_on = False
@@ -1741,6 +1747,7 @@ def audio_process_loop() -> None:
                             with cognitive_lock:
                                 last_interaction_time = time.time()
                                 last_human_time = time.time()
+                                _boredom_input("a word from a person")
                                 social_guard.last_spoke_ts = time.time()
                                 response, status = brain.think(
                                     _msg, speaker=_spk or "",
@@ -1791,6 +1798,7 @@ def audio_process_loop() -> None:
                     with cognitive_lock:
                         last_interaction_time = time.time()
                         last_human_time = time.time()
+                        _boredom_input("a word from a person")
                         _capture_person_testimony(user_voice, _spk or "", _how)
                         _offer_carry(brain, _spk or "Jasper")
                         # Pre-think guard: don't let a second utterance fire
@@ -2100,6 +2108,7 @@ def chat():
     with cognitive_lock:
         last_interaction_time = time.time()
         last_human_time = time.time()
+        _boredom_input("a word from a person")
         try:
             import waking_mind as _wm_h  # noqa: PLC0415
             _wm_h.note_activity()
@@ -3894,6 +3903,7 @@ def api_discord_inbound():
         import discord_state as _ds
         import people as _ppl
         body = request.get_json(silent=True) or {}
+        _boredom_input("a message on my Discord")
         text = " ".join(str(body.get("text") or "").split())[:2000]
         mid = str(body.get("id") or "")
         if not text or not mid:
@@ -3922,6 +3932,7 @@ def api_discord_inbound():
             log.info(f"[DISCORD] no answer of hers for {name}; nothing queued")
             return jsonify({"answered": False, "queued": False})
         said = _ds.reply(mid, reply)
+        _boredom_return("a reply on my Discord")
         try:
             _ppl.spoke(name)                 # a real exchange, on their profile
         except Exception as _spe:  # noqa: BLE001
@@ -4166,6 +4177,42 @@ _impulse_last_ask_ts = [0.0]
 _impulse_last = {"at": 0.0, "kind": "", "urge": 0.0, "answer": "", "what": ""}
 _impulse_acting = [""]            # the kind being started because she said yes to her wanting
 _impulse_self = ["", 0.0]         # the kind her own paint()/play() call is starting, and when
+_impulse_seen_new = [0]           # how many new Discord messages the last tick saw
+_last_light = [None]              # the camera's mean light at the last look (boredom: the room changing)
+
+
+def _boredom_input(what: str) -> None:
+    """Something reached her from outside her own loop (boredom.py)."""
+    try:
+        import boredom as _bo  # noqa: PLC0415
+        _bo.note_input(what)
+    except Exception as _be:  # noqa: BLE001
+        log.debug(f"[WANT] input not noted ({what}): {_be}")
+
+
+def _boredom_return(what: str) -> None:
+    """Her own loop yielded something (boredom.py)."""
+    try:
+        import boredom as _bo  # noqa: PLC0415
+        _bo.note_return(what)
+    except Exception as _be:  # noqa: BLE001
+        log.debug(f"[WANT] return not noted ({what}): {_be}")
+
+
+def _impulse_engaged() -> str:
+    """Why she is not idle right now, for boredom: '' when she is."""
+    if _sitting_in_progress():
+        return "a sitting"
+    if _in_conversation(_impulse_cfg("idle_min", 5.0)):
+        return "a conversation"
+    try:
+        if watch_status().get("on"):
+            return "a watch"
+        if _MIC_OPEN[0]:
+            return "the mic"
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
 
 
 def _impulse_on() -> bool:
@@ -4206,9 +4253,24 @@ def _impulse_step() -> str:
     and she is free, is put to her. Returns what happened."""
     if not _impulse_on():
         return "off"
+    import boredom as _bo  # noqa: PLC0415
     import impulse as _im  # noqa: PLC0415
     cues = _im.cues()
-    kind, u = _im.top(cues)
+    # Something new waiting on my Discord is something that reached me.
+    _n_new = 0
+    if _discord_on():
+        try:
+            import discord_state as _dsn  # noqa: PLC0415
+            _n_new = len(_dsn.new_messages())
+        except Exception:  # noqa: BLE001
+            _n_new = 0
+    if _n_new > int(_impulse_seen_new[0]):
+        _boredom_input("a message on my Discord")
+    _impulse_seen_new[0] = _n_new
+    # Boredom first, then the urges it grows: once a minute, from here.
+    level = _bo.tick(engaged=_impulse_engaged())
+    urges = _im.tick(level, cues)
+    kind, u = urges[0] if urges else ("", 0.0)
     if not kind or u < _im.threshold():
         return "nothing strong enough"
     if kind == "play" and not _games_on():
@@ -4363,6 +4425,7 @@ def _impulse_done(kind: str, outcome: str, since_ts: float = 0.0) -> None:
         word = _impulse_word(kind, outcome)
         body = _im.body_delta(float(since_ts), time.time()) if since_ts else None
         e = _im.done(kind, outcome, word=word, body=body)
+        _boredom_return(f"{kind}: {outcome}")
         log.info(f"[WANT] after {kind}: {outcome}; my word: {word or '(none)'}"
                  + (f"; body {body:+.3f}" if body is not None else "")
                  + f"; enjoy now {float(e.get('enjoy') or 0):.2f}")
@@ -4503,6 +4566,7 @@ def _game_sitting(game: str, seed=None) -> None:
         def _on_move(m):
             push_event("game_move", {"action": m.get("action"), "outcome": m.get("outcome"),
                                      "text": str(m.get("text") or "")[:160]})
+            _boredom_return("a move at the table")
 
         _since = time.time()
         log.info(f"[GAME] sitting: {game}")
@@ -4884,6 +4948,7 @@ def _paint_sitting(title, max_rounds=12, max_strokes=60):
                     continue
                 laid += 1
                 push_event("brush_stroke", {"n": laid, "cmd": " ".join(c)})
+                _boredom_return("a stroke")
             if _abandoned:
                 log.info("[BRUSH] she abandoned the canvas after {} stroke(s); "
                          "nothing saved.".format(laid))

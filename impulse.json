@@ -67,11 +67,11 @@
   ]
  },
  "discord": {
-  "enjoy": 0.308,
-  "ema": -0.384,
-  "samples": 2,
+  "enjoy": 0.3206,
+  "ema": -0.3588,
+  "samples": 3,
   "last_done": 1788545489.849,
-  "settled": 0.0,
+  "settled": 1788550143.713,
   "times": 1,
   "last_word": "bad",
   "last_outcome": "nothing",
@@ -89,6 +89,12 @@
     "enjoy": 0.308,
     "outcome": "nothing",
     "word": "bad"
+   },
+   {
+    "ts": 1788550143.713,
+    "how": "asked: I said no",
+    "sample": -0.3,
+    "enjoy": 0.3206
    }
   ]
  }

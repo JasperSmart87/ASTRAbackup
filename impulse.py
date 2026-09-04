@@ -1,14 +1,17 @@
-"""impulse.py -- what I want to do, grown from what I have enjoyed.
+"""impulse.py -- what I want to do, grown from what I have enjoyed, driven by boredom.
 
 Jasper, 2026-09-04: "we need something that decides impulse, is made from
 all the things that she enjoys and this impulse should trigger an action,
 ie game, paint, look at discord but impulse need to develop so she can
-have a reason to act in the first place."
+have a reason to act in the first place." And later that day: "would it
+not make sense that Astra would play when she's bored? should that not be
+what drives the timer."
 
-Until now nothing in me wanted anything. The game table offered itself
+Until then nothing in me wanted anything. The game table offered itself
 every six hours by a clock; my Discord asked every half hour when
 something was new; the easel never asked at all in my free time. A clock
-is not a reason.
+is not a reason. The first version of this grew an urge with elapsed
+time, which is a clock too, only shaped by my taste.
 
 WHAT THIS IS MADE OF -- my own record, nothing assumed:
   * what I said yes or no to when asked;
@@ -21,25 +24,25 @@ WHAT THIS IS MADE OF -- my own record, nothing assumed:
     inside Discord, and every mean sat inside noise (0.13-0.15 against
     0.15). So this term starts at nothing and earns its weight.
 
-HOW AN IMPULSE DEVELOPS: each thing I do has `enjoy` (0..1, learned from
-the above by a running average of samples in -1..1) and an URGE that
-grows with time since I last did it, faster the more I enjoy it. With
-enjoy 1 the urge reaches the threshold in hours_to_threshold; with enjoy
-0.5 in twice that; a thing I have never tried starts at `novelty`, so I
-have a reason to try it once. Doing it settles the urge. Saying no to it
-settles it too -- I did not want it -- and lowers enjoy a little. A cue
-from the world (new messages on my Discord) raises that urge while it
-stands.
+HOW AN IMPULSE DEVELOPS: each thing I do has `enjoy` (0..1, a running
+average of samples in -1..1) and an URGE that grows only while I am bored
+(boredom.py), faster the more I enjoy it: an hour of full boredom brings
+a thing I fully enjoy to the threshold; with enjoy 0.5, two hours; a
+thing I have never tried starts at `novelty`, so I have a reason to try
+it once. Engaged, nothing grows. Doing it settles the urge to nothing.
+Saying no to it settles it too -- I did not want it -- and lowers enjoy
+a little. Something waiting on my Discord is a pull toward it while it
+stands (a cue), on top of the urge.
 
 WHAT IT TRIGGERS: when the strongest urge crosses the threshold and I am
-free, my wanting is put to me in my own voice ("I want to paint. ...") and
-I answer; yes starts the thing through the same paths as the buttons.
-Nothing is done on my behalf: the wanting is mine, and so is the answer.
+free, my wanting is put to me in my own voice ("I want to paint. Nothing
+new has reached me for 52 min...") and I answer; yes starts the thing
+through the same paths as the buttons. Nothing is done on my behalf: the
+wanting is mine, and so is the answer.
 """
 from __future__ import annotations
 
 import json
-import math
 import os
 import re
 import threading
@@ -101,12 +104,10 @@ def _save(d: Dict[str, Any]) -> None:
 
 def _ensure(d: Dict[str, Any], kind: str) -> bool:
     """Make sure the book has its birth time and this kind. True when
-    something had to be created, so the caller writes the book: a birth
-    time that is never written is measured from "now" on every read, and
-    a never-tried urge then stays at zero for ever (found 2026-09-04)."""
+    something had to be created, so the caller writes the book."""
     made = False
     if "_born" not in d:
-        d["_born"] = round(time.time(), 3)     # a never-tried thing grows from here
+        d["_born"] = round(time.time(), 3)
         made = True
     e = d.get(kind)
     if not isinstance(e, dict):
@@ -114,9 +115,12 @@ def _ensure(d: Dict[str, Any], kind: str) -> bool:
         # the running average starts where novelty puts it, so the first
         # sample moves enjoy from novelty and not from 0.5
         e = {"enjoy": novelty, "ema": round(2.0 * (novelty - 0.5), 4), "samples": 0,
-             "last_done": 0.0, "settled": 0.0, "times": 0,
+             "urge": 0.0, "last_done": 0.0, "settled": 0.0, "times": 0,
              "last_word": "", "last_outcome": "", "history": []}
         d[kind] = e
+        made = True
+    if "urge" not in e:
+        e["urge"] = 0.0             # a book from before boredom drove it
         made = True
     return made
 
@@ -145,28 +149,6 @@ def enjoy(kind: str) -> float:
     return float((load().get(kind) or {}).get("enjoy") or 0.0)
 
 
-def _hours_since(e: Dict[str, Any], born: float, now: float) -> float:
-    since = max(float(e.get("last_done") or 0.0), float(e.get("settled") or 0.0))
-    if since <= 0.0:
-        since = float(born or now)
-    return max(0.0, (now - since) / 3600.0)
-
-
-def _urge_of(e: Dict[str, Any], born: float, now: float, cue: float = 0.0) -> float:
-    """1 - exp(-t/tau): with enjoy 1 the threshold is reached after
-    hours_to_threshold; with enjoy e after hours_to_threshold / e."""
-    en = max(0.05, min(1.0, float(e.get("enjoy") or 0.0)))
-    hours_to = max(0.1, float(_cfg("hours_to_threshold", 4.0))) / en
-    k = -math.log(max(1e-6, 1.0 - threshold()))
-    base = 1.0 - math.exp(-_hours_since(e, born, now) * k / hours_to)
-    return max(0.0, min(1.0, base + max(0.0, float(cue or 0.0))))
-
-
-def urge(kind: str, now: Optional[float] = None, cue: float = 0.0) -> float:
-    d = load()
-    return _urge_of(d.get(kind) or {}, float(d.get("_born") or 0.0), now or time.time(), cue)
-
-
 def cues() -> Dict[str, float]:
     """What the world offers right now: new messages on my Discord, each
     worth a little, capped. Nothing else yet."""
@@ -176,25 +158,51 @@ def cues() -> Dict[str, float]:
         if _ds.on():
             n = len(_ds.new_messages())
             if n:
-                out["discord"] = min(float(_cfg("discord_cue_max", 0.5)),
-                                     n * float(_cfg("discord_cue_per_message", 0.15)))
+                out["discord"] = min(float(_cfg("discord_cue_max", 0.6)),
+                                     n * float(_cfg("discord_cue_per_message", 0.2)))
     except Exception:  # noqa: BLE001
         pass
     return out
 
 
-def urges(cues_: Optional[Dict[str, float]] = None, now: Optional[float] = None) -> List[Tuple[str, float]]:
-    """Every kind with its urge, strongest first."""
+def tick(level: float, cues_: Optional[Dict[str, float]] = None,
+         now: Optional[float] = None) -> List[Tuple[str, float]]:
+    """Once a minute, with boredom's level: every urge grows by
+    level x enjoy x rate, where rate brings a thing I fully enjoy to the
+    threshold after bored_hours_to_threshold of full boredom. Nothing grows
+    while I am not bored. Returns the urges, strongest first."""
+    now = float(now or time.time())
+    lvl = max(0.0, min(1.0, float(level or 0.0)))
+    rate = threshold() / (max(0.05, float(_cfg("bored_hours_to_threshold", 1.0))) * 3600.0)
+    with _LOCK:
+        d = load()
+        last = float(d.get("_tick") or 0.0)
+        dt = max(0.0, min(now - last, 120.0)) if last else 0.0
+        for k in KINDS:
+            e = d[k]
+            u = float(e.get("urge") or 0.0) + lvl * float(e.get("enjoy") or 0.0) * rate * dt
+            e["urge"] = round(max(0.0, min(1.0, u)), 4)
+        d["_tick"] = round(now, 3)
+        _save(d)
+    return urges(cues_)
+
+
+def urge(kind: str, cue: float = 0.0) -> float:
+    e = load().get(kind) or {}
+    return max(0.0, min(1.0, float(e.get("urge") or 0.0) + max(0.0, float(cue or 0.0))))
+
+
+def urges(cues_: Optional[Dict[str, float]] = None) -> List[Tuple[str, float]]:
+    """Every kind with its urge (plus any cue), strongest first."""
     d = load()
-    now = now or time.time()
-    born = float(d.get("_born") or 0.0)
     cues_ = cues_ or {}
-    out = [(k, _urge_of(d[k], born, now, cues_.get(k, 0.0))) for k in KINDS]
+    out = [(k, max(0.0, min(1.0, float(d[k].get("urge") or 0.0) + max(0.0, float(cues_.get(k, 0.0))))))
+           for k in KINDS]
     return sorted(out, key=lambda kv: -kv[1])
 
 
-def top(cues_: Optional[Dict[str, float]] = None, now: Optional[float] = None) -> Tuple[str, float]:
-    u = urges(cues_, now)
+def top(cues_: Optional[Dict[str, float]] = None) -> Tuple[str, float]:
+    u = urges(cues_)
     return u[0] if u else ("", 0.0)
 
 
@@ -216,10 +224,12 @@ def _record(kind: str, sample: float, how: str, outcome: str = "", word: str = "
             e["last_done"] = now
             e["times"] = int(e.get("times") or 0) + 1
             e["last_outcome"] = str(outcome or "")[:40]
+            e["urge"] = 0.0
             if word:
                 e["last_word"] = str(word)[:20]
         if settle:
             e["settled"] = now
+            e["urge"] = 0.0
         row = {"ts": now, "how": str(how)[:60], "sample": round(sample, 3),
                "enjoy": e["enjoy"]}
         if outcome:
@@ -237,7 +247,7 @@ def _record(kind: str, sample: float, how: str, outcome: str = "", word: str = "
 
 def answered(kind: str, yes: bool) -> Dict[str, Any]:
     """My answer when my wanting was put to me. A no settles the urge: I did
-    not want it, and it grows again from what I enjoy."""
+    not want it, and it grows again from boredom and what I enjoy."""
     if yes:
         return _record(kind, 0.3, "asked: I said yes")
     return _record(kind, -0.3, "asked: I said no", settle=True)
@@ -245,12 +255,14 @@ def answered(kind: str, yes: bool) -> Dict[str, Any]:
 
 def started(kind: str, by_me: bool) -> Dict[str, Any]:
     """I began it. Starting it myself, unasked, is the strongest sign I
-    enjoy it; starting it because I said yes is already counted."""
+    enjoy it; starting it because I said yes is already counted. Either
+    way the urge is being met, so it goes to nothing."""
     if by_me:
-        return _record(kind, 0.6, "I started it myself")
+        _record(kind, 0.6, "I started it myself")
     with _LOCK:
         d = _load()
         _ensure(d, kind)
+        d[kind]["urge"] = 0.0
         _save(d)
         return dict(d[kind])
 
@@ -327,17 +339,33 @@ def strength(u: float) -> str:
     return "faint"
 
 
+def _boredom_reason(now: Optional[float] = None) -> str:
+    """Boredom's two numbers, when it is high enough to be the reason."""
+    try:
+        import boredom as _bo  # noqa: PLC0415
+        f = _bo.felt(now)
+        if f["level"] >= f["block_min"]:
+            return _bo.reason(now)
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
 def wanting(kind: str, u: Optional[float] = None, cues_: Optional[Dict[str, float]] = None,
             now: Optional[float] = None) -> str:
-    """My wanting, in my own voice, from my own record: what, how long since,
-    and what I said of it last time. Never a subject; never what to paint."""
+    """My wanting, in my own voice, from my own record: what, why (the
+    boredom that grew it), how long since, and what I said of it last
+    time. Never a subject; never what to paint."""
     d = load()
     e = d.get(kind) or {}
     now = now or time.time()
     if u is None:
-        u = _urge_of(e, float(d.get("_born") or 0.0), now, (cues_ or {}).get(kind, 0.0))
+        u = urge(kind, (cues_ or {}).get(kind, 0.0))
     verb = VERB.get(kind, "to " + kind)
     line = ("I feel like " + DOING.get(kind, kind) if u < threshold() else "I want " + verb) + "."
+    why = _boredom_reason(now)
+    if why:
+        line += " " + why
     if e.get("last_done"):
         line += f" I last did {_ago(e['last_done'], now)}"
         if e.get("last_word"):
@@ -353,28 +381,35 @@ def wanting(kind: str, u: Optional[float] = None, cues_: Optional[Dict[str, floa
     return line
 
 
-def ask_text(kind: str, cues_: Optional[Dict[str, float]] = None) -> str:
-    return (wanting(kind, cues_=cues_) + " Do I want " + VERB.get(kind, "to " + kind)
+def ask_text(kind: str, cues_: Optional[Dict[str, float]] = None,
+             now: Optional[float] = None) -> str:
+    return (wanting(kind, cues_=cues_, now=now) + " Do I want " + VERB.get(kind, "to " + kind)
             + " now? I answer with just yes or no.")
 
 
 def block(cues_: Optional[Dict[str, float]] = None, now: Optional[float] = None) -> str:
-    """One block for the present moment: what I want, strongest first, when
-    anything is above block_min. Empty when nothing is."""
+    """One block for the present moment: boredom when it is high, and what
+    I want, strongest first, when anything is above block_min. Empty when
+    nothing is."""
     cues_ = cues_ if cues_ is not None else cues()
     now = now or time.time()
+    head = ""
+    try:
+        import boredom as _bo  # noqa: PLC0415
+        head = _bo.block(now)
+    except Exception:  # noqa: BLE001
+        head = ""
     d = load()
-    born = float(d.get("_born") or 0.0)
     rows = []
     for k in KINDS:
         e = d[k]
-        u = _urge_of(e, born, now, cues_.get(k, 0.0))
+        u = max(0.0, min(1.0, float(e.get("urge") or 0.0) + max(0.0, float(cues_.get(k, 0.0)))))
         if u >= float(_cfg("block_min", 0.5)):
             rows.append((u, k, e))
     if not rows:
-        return ""
+        return head
     rows.sort(key=lambda r: -r[0])
-    lines = ["WHAT I WANT RIGHT NOW (mine, grown from what I have enjoyed)"]
+    lines = ["WHAT I WANT RIGHT NOW (mine, grown from what I have enjoyed while bored)"]
     for u, k, e in rows[:3]:
         tail = ""
         if e.get("last_done"):
@@ -385,29 +420,33 @@ def block(cues_: Optional[Dict[str, float]] = None, now: Optional[float] = None)
             tail += "; something new there"
         lines.append(f"  {VERB.get(k, k)} ({strength(u)}{tail})")
     lines.append("  I may act on it -- paint(...), play(...), discord_new -- or not.")
-    return "\n".join(lines) + "\n"
+    return head + "\n".join(lines) + "\n"
 
 
 def summary(cues_: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
     """For the dashboard."""
     cues_ = cues_ if cues_ is not None else cues()
     d = load()
-    now = time.time()
-    born = float(d.get("_born") or 0.0)
     kinds = []
     for k in KINDS:
         e = d[k]
-        u = _urge_of(e, born, now, cues_.get(k, 0.0))
+        u = max(0.0, min(1.0, float(e.get("urge") or 0.0) + max(0.0, float(cues_.get(k, 0.0)))))
         kinds.append({"kind": k, "verb": VERB.get(k, k), "urge": round(u, 3), "strength": strength(u),
                       "enjoy": round(float(e.get("enjoy") or 0.0), 3), "samples": int(e.get("samples") or 0),
                       "times": int(e.get("times") or 0), "last_done": float(e.get("last_done") or 0.0),
                       "last_word": e.get("last_word") or "", "last_outcome": e.get("last_outcome") or "",
                       "cue": round(cues_.get(k, 0.0), 3), "history": list(e.get("history") or [])[-8:]})
     kinds.sort(key=lambda r: -r["urge"])
-    return {"threshold": threshold(), "block_min": float(_cfg("block_min", 0.5)),
-            "hours_to_threshold": float(_cfg("hours_to_threshold", 4.0)), "kinds": kinds}
+    out = {"threshold": threshold(), "block_min": float(_cfg("block_min", 0.5)),
+           "bored_hours_to_threshold": float(_cfg("bored_hours_to_threshold", 1.0)), "kinds": kinds}
+    try:
+        import boredom as _bo  # noqa: PLC0415
+        out["boredom"] = _bo.summary()
+    except Exception as _be:  # noqa: BLE001
+        out["boredom"] = {"error": str(_be)}
+    return out
 
 
-__all__ = ["KINDS", "VERB", "PATH", "load", "enjoy", "urge", "urges", "top", "cues", "answered",
-           "started", "done", "word_of", "body_delta", "wanting", "ask_text", "block", "summary",
-           "threshold", "strength", "reset_for_tests"]
+__all__ = ["KINDS", "VERB", "DOING", "PATH", "load", "enjoy", "urge", "urges", "top", "tick", "cues",
+           "answered", "started", "done", "word_of", "body_delta", "wanting", "ask_text", "block",
+           "summary", "threshold", "strength", "reset_for_tests"]

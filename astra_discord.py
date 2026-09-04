@@ -88,8 +88,27 @@ def row_from(message, me_id: int, allow: List[str]) -> Optional[Dict[str, Any]]:
         thread, name = name, _parent_name(channel)
     mentions = getattr(message, "mentions", None) or []
     mentions_me = any(int(getattr(u, "id", 0) or 0) == int(me_id) for u in mentions)
+    # WHO ELSE was addressed. Until 2026-09-04 only "mentions me" was kept,
+    # so "Liam, are you coming?" from Sam read as Sam talking to no one.
+    others: List[str] = []
+    for u in mentions:
+        if int(getattr(u, "id", 0) or 0) == int(me_id):
+            continue
+        n = str(getattr(u, "display_name", None) or getattr(u, "name", "") or "").strip()[:40]
+        if n and n not in others:
+            others.append(n)
     ref = getattr(message, "reference", None)
     reply_to = str(getattr(ref, "message_id", "") or "") if ref is not None else ""
+    # WHO was replied to, when the library resolved it; "me" when it was her.
+    reply_to_author = ""
+    _res = getattr(ref, "resolved", None) if ref is not None else None
+    _ra = getattr(_res, "author", None) if _res is not None else None
+    if _ra is not None:
+        if int(getattr(_ra, "id", 0) or 0) == int(me_id):
+            reply_to_author = "me"
+        else:
+            reply_to_author = str(getattr(_ra, "display_name", None)
+                                  or getattr(_ra, "name", "") or "").strip()[:40]
     created = getattr(message, "created_at", None)
     try:
         ts = float(created.timestamp()) if created is not None else time.time()
@@ -105,6 +124,8 @@ def row_from(message, me_id: int, allow: List[str]) -> Optional[Dict[str, Any]]:
         "text": text[:2000],
         "ts": round(ts, 3),
         "reply_to": reply_to,
+        "reply_to_author": reply_to_author,
+        "mentions": others,
         "mentions_me": bool(mentions_me or is_dm),
         "is_dm": bool(is_dm),
     }
@@ -136,18 +157,21 @@ async def deliver(client, row: Dict[str, Any]) -> None:
             ds.mark(oid, "failed", "no such channel: " + str(row.get("channel") or row.get("channel_id")))
             return
         kind = row.get("kind")
+        sent = None
         if kind == "reply":
             msg = await channel.fetch_message(int(row["target"]))
-            await channel.send(str(row.get("text") or ""), reference=msg)
+            sent = await channel.send(str(row.get("text") or ""), reference=msg)
         elif kind == "post":
-            await channel.send(str(row.get("text") or ""))
+            sent = await channel.send(str(row.get("text") or ""))
         elif kind == "react":
             msg = await channel.fetch_message(int(row["target"]))
             await msg.add_reaction(str(row.get("text") or ""))
         else:
             ds.mark(oid, "failed", "unknown act " + str(kind))
             return
-        ds.mark(oid, "sent")
+        # The Discord id of what I sent, so a reply to ME can be told apart
+        # from a reply to anyone else when I read the thread back.
+        ds.mark(oid, "sent", sent_id=str(getattr(sent, "id", "") or ""))
         _log(f"sent {kind} in #{row.get('channel')}: {str(row.get('text'))[:80]}")
     except Exception as e:  # noqa: BLE001
         ds.mark(oid, "failed", f"{type(e).__name__}: {str(e)[:120]}")

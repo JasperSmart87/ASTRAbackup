@@ -160,7 +160,7 @@ def test_the_registry_offers_remember_behind_the_flag_and_it_changes_things():
     assert '_add("remember"' in src
     assert 'ASTRA_REMEMBER_TOOL' in src
     # the window opens at the flag check, where _remember is defined
-    seg = src[src.index('ASTRA_REMEMBER_TOOL'):][:1400]
+    seg = src[src.index('ASTRA_REMEMBER_TOOL'):][:2000]   # the identity-claim gate sits before the schema
     assert "doing=True" in seg, "[DID] must say CHANGED, not read"
     assert '"about": {"required": True' in seg and '"fact": {"required": True' in seg
     assert "_nt.keep(" in seg or "noted.keep(" in seg

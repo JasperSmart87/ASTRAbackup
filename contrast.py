@@ -70,6 +70,7 @@ def known_names() -> List[str]:
     d = _load_people()
     return sorted(n for n, e in d.items()
                   if str((e or {}).get("kind") or "person") != "system"
+                  and not (e or {}).get("same_as")      # a linked alias is the same person
                   and not _placeholder(n))
 
 

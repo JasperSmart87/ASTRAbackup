@@ -2,15 +2,15 @@
   "seek": {
     "moves": {
       "nod": {
-        "tried": 73,
+        "tried": 75,
         "settled": 40
       },
       "wave": {
-        "tried": 5,
+        "tried": 6,
         "settled": 2
       },
       "looked for a face": {
-        "tried": 18,
+        "tried": 19,
         "settled": 11
       },
       "curious": {
@@ -22,8 +22,8 @@
         "settled": 1
       }
     },
-    "unmet_streak": 0,
-    "last": 1788459173.17
+    "unmet_streak": 4,
+    "last": 1788505929.613
   },
   "shift": {
     "moves": {
@@ -86,7 +86,7 @@
         "settled": 2
       },
       "offer": {
-        "tried": 190,
+        "tried": 192,
         "settled": 29
       },
       "asked out loud": {
@@ -114,8 +114,8 @@
         "settled": 1
       }
     },
-    "unmet_streak": 1,
-    "last": 1788504252.664
+    "unmet_streak": 3,
+    "last": 1788504886.443
   },
   "settle": {
     "moves": {

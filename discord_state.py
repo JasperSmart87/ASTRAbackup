@@ -26,7 +26,7 @@ import os
 import threading
 import time
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DIR = os.path.join(ROOT, "astra_workspace", "discord")
@@ -161,22 +161,117 @@ def resolve_id(short: str) -> Optional[Dict[str, Any]]:
     return exact[0] if len(exact) == 1 else None
 
 
-def _line(r: Dict[str, Any], chars: int) -> str:
+def _first_ids() -> set:
+    """The id of each author's FIRST message in my inbox: their first
+    message is the one that makes them new to me."""
+    first: Dict[str, str] = {}
+    for r in inbox():
+        a = str(r.get("author_id") or r.get("author") or "")
+        if a and a not in first:
+            first[a] = str(r.get("id"))
+    return set(first.values())
+
+
+def _author_by_id() -> Dict[str, str]:
+    return {str(r.get("id")): str(r.get("author") or "?") for r in inbox()}
+
+
+def _my_sent_ids() -> set:
+    """The Discord ids of what I sent (the bridge records them on 'sent')."""
+    return {str(r.get("sent_id")) for r in outbox() if r.get("sent_id")}
+
+
+def _hm(ts: Any) -> str:
     try:
-        hm = time.strftime("%H:%M", time.localtime(float(r.get("ts") or 0.0)))
+        return time.strftime("%H:%M", time.localtime(float(ts or 0.0)))
     except (ValueError, OverflowError, OSError):
-        hm = "--:--"
+        return "--:--"
+
+
+def _line(r: Dict[str, Any], chars: int, first: Optional[set] = None,
+          by_id: Optional[Dict[str, str]] = None, mine: Optional[set] = None) -> str:
+    """One message as I read it: who, to whom, what.
+
+    Until 2026-09-04 a reply showed only a message id and a mention of
+    anyone but me was not shown at all, so "who is talking to whom" was
+    not something I could see. Now: "Jaspie (new to me) -> me: ...",
+    "Liam -> Sam: ...". A reply I cannot place keeps its id.
+    """
+    first = _first_ids() if first is None else first
+    by_id = _author_by_id() if by_id is None else by_id
+    mine = _my_sent_ids() if mine is None else mine
     where = "DM" if r.get("is_dm") else "#" + str(r.get("channel") or "?")
     text = " ".join(str(r.get("text") or "").split())[: max(20, int(chars))]
+    who = str(r.get("author") or "?")
+    if str(r.get("id")) in first:
+        who += " (new to me)"
+    to: List[str] = []
     tail = ""
-    if r.get("reply_to"):
-        tail = " (a reply to " + short_id(r["reply_to"]) + ")"
-    return f"[{hm} · {short_id(r.get('id'))}] {where} {r.get('author', '?')}: {text}{tail}"
+    rt = str(r.get("reply_to") or "")
+    if rt:
+        target = str(r.get("reply_to_author") or "")
+        if not target:
+            target = "me" if rt in mine else by_id.get(rt, "")
+        if target:
+            to.append(target)
+        else:
+            tail = " (a reply to " + short_id(rt) + ")"
+    if r.get("mentions_me") and "me" not in to:
+        to.append("me")
+    for n in (r.get("mentions") or []):
+        n = str(n or "").strip()
+        if n and n not in to:
+            to.append(n)
+    arrow = (" -> " + ", ".join(to)) if to else ""
+    return f"[{_hm(r.get('ts'))} · {short_id(r.get('id'))}] {where} {who}{arrow}: {text}{tail}"
 
 
 def render(rows: List[Dict[str, Any]], chars: Optional[int] = None) -> str:
     chars = int(chars or _cfg("msg_chars", 200))
-    return "\n".join("  " + _line(r, chars) for r in rows)
+    first, by_id, mine = _first_ids(), _author_by_id(), _my_sent_ids()
+    return "\n".join("  " + _line(r, chars, first, by_id, mine) for r in rows)
+
+
+def names_in(rows: List[Dict[str, Any]]) -> List[Tuple[str, bool]]:
+    """Who wrote these, in order of first appearance, and whether each is
+    new to me -- their first message in my inbox is among these."""
+    first = _first_ids()
+    out: List[Tuple[str, bool]] = []
+    seen_: set = set()
+    for r in rows:
+        a = str(r.get("author") or "").strip()
+        if a and a not in seen_:
+            seen_.add(a)
+            out.append((a, str(r.get("id")) in first))
+    return out
+
+
+def own_lines(channel: str, since: float = 0.0, until: float = 0.0,
+              chars: Optional[int] = None) -> List[Tuple[float, str]]:
+    """My own replies and posts in a channel, as lines in the thread, so I
+    can follow a conversation I am part of. (ts, line), latest status per
+    act; failed ones are not in the thread."""
+    chars = int(chars or _cfg("msg_chars", 200))
+    name = str(channel or "").strip().lstrip("#").lower()
+    latest: Dict[str, Dict[str, Any]] = {}
+    for r in outbox():
+        if r.get("oid"):
+            latest[str(r["oid"])] = r
+    by_id = _author_by_id()
+    out: List[Tuple[float, str]] = []
+    for r in latest.values():
+        if r.get("kind") not in ("reply", "post") or r.get("status") == "failed":
+            continue
+        if str(r.get("channel") or "").lower() != name:
+            continue
+        ts = float(r.get("ts") or 0.0)
+        if (since and ts < since) or (until and ts > until):
+            continue
+        to = by_id.get(str(r.get("target") or ""), "") if r.get("kind") == "reply" else ""
+        text = " ".join(str(r.get("text") or "").split())[: max(20, chars)]
+        mark_ = "" if r.get("status") == "sent" else " (queued)"
+        out.append((ts, f"[{_hm(ts)} · me] #{name} me{(' -> ' + to) if to else ''}: {text}{mark_}"))
+    return sorted(out)
 
 
 def recent_ids(limit: int = 8) -> str:
@@ -194,11 +289,31 @@ def new_text(limit: Optional[int] = None) -> str:
     shown = rows[:limit]
     for r in shown:
         mark_seen(str(r.get("channel") or ""), float(r.get("ts") or 0.0))
-    head = f"{len(rows)} new message(s) on my Discord"
+    who = names_in(shown)
+    head = f"{len(rows)} new message(s) on my Discord, from " + ", ".join(
+        n + (" (new to me)" if new else "") for n, new in who)
     if len(rows) > len(shown):
         head += f"; the oldest {len(shown)} are here, {len(rows) - len(shown)} more after them"
+    # SO I CAN FOLLOW: the two messages before the new ones in each channel,
+    # and my own lines in that stretch. Without this a reply arrived as a
+    # line with no thread behind it, and what I had said was nowhere.
+    ctx: List[Tuple[float, str]] = []
+    all_rows = inbox()
+    first, by_id, mine = _first_ids(), _author_by_id(), _my_sent_ids()
+    chars = int(_cfg("msg_chars", 200))
+    for ch in dict.fromkeys(str(r.get("channel") or "") for r in shown):
+        first_new = min(float(r.get("ts") or 0.0) for r in shown if str(r.get("channel") or "") == ch)
+        before = [r for r in all_rows
+                  if str(r.get("channel") or "") == ch and float(r.get("ts") or 0.0) < first_new][-2:]
+        ctx.extend((float(r.get("ts") or 0.0), _line(r, chars, first, by_id, mine)) for r in before)
+        since = min((float(r.get("ts") or 0.0) for r in before), default=first_new - 3600.0)
+        ctx.extend(own_lines(ch, since=since, chars=chars))
+    ctx.sort()
+    body = ""
+    if ctx:
+        body += "earlier, so I can follow:\n" + "\n".join("  " + ln for _, ln in ctx) + "\nnew:\n"
     return (head + ". I answer one with discord_reply(id, text), using the id in "
-            "brackets; I may also do nothing.\n" + render(shown))
+            "brackets; I may also do nothing.\n" + body + render(shown))
 
 
 def page(channel: str, limit: Optional[int] = None, offset: int = 0) -> str:
@@ -218,8 +333,18 @@ def page(channel: str, limit: Optional[int] = None, offset: int = 0) -> str:
     if not chunk:
         return f"#{name} has {len(rows)} message(s); nothing that far back."
     older = start
+    # My own lines in this stretch, in their place in the thread.
+    chars = int(_cfg("msg_chars", 200))
+    first, by_id, mine = _first_ids(), _author_by_id(), _my_sent_ids()
+    lines = [(float(r.get("ts") or 0.0), _line(r, chars, first, by_id, mine)) for r in chunk]
+    # on the newest page my lines after the last message are mine too
+    lines.extend(own_lines(name, since=float(chunk[0].get("ts") or 0.0),
+                           until=(float(chunk[-1].get("ts") or 0.0) + 1.0) if end < len(rows) else 0.0,
+                           chars=chars))
+    lines.sort()
     return (f"#{name}, {len(rows)} message(s) I have seen; showing {start + 1}-{end}"
-            + (f" ({older} older)" if older else "") + ", newest last:\n" + render(chunk))
+            + (f" ({older} older)" if older else "") + ", newest last:\n"
+            + "\n".join("  " + ln for _, ln in lines))
 
 
 def block() -> str:
@@ -274,11 +399,15 @@ def _queue(kind: str, target: str, text: str, channel: str = "",
     return row
 
 
-def mark(oid: str, status: str, reason: str = "") -> None:
-    """The bridge's word on one act: sent, or failed with the reason."""
+def mark(oid: str, status: str, reason: str = "", sent_id: str = "") -> None:
+    """The bridge's word on one act: sent, or failed with the reason. sent_id
+    is the Discord id of what went out, so a reply to it reads as a reply
+    to ME."""
     row = {"oid": str(oid), "status": str(status), "ts": round(time.time(), 3)}
     if reason:
         row["reason"] = str(reason)[:200]
+    if sent_id:
+        row["sent_id"] = str(sent_id)
     for r in queued():
         if str(r.get("oid")) == str(oid):
             row = {**r, **row}
@@ -383,6 +512,7 @@ def summary() -> Dict[str, Any]:
 
 
 __all__ = ["DIR", "on", "inbox", "append_inbox", "channels", "set_channels", "seen",
+           "names_in", "own_lines",
            "mark_seen", "new_messages", "short_id", "resolve_id", "render", "new_text",
            "page", "block", "outbox", "queued", "mark", "reply", "post", "react",
            "summary", "recent_ids", "BRIDGE_BEAT_S", "bridge_beat_path", "bridge_beat",

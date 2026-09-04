@@ -18,6 +18,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import threading
 import time
 from typing import Any, Dict, List, Optional
@@ -56,6 +57,51 @@ def normalize_kind(text: str) -> str:
         if t in words:
             return kind
     return ""
+
+
+def parse_keep_line(text: str) -> Dict[str, str]:
+    """One keep-line, the way she writes it, for every keep-ask.
+
+    Measured 2026-09-04 over 36 asks: "my body: fact", "my body - fact",
+    "my body / fact", "about (category: my moves): fact", "**my body** --
+    *fact*", a bare "my body". Returns {status, kind, about, fact}:
+      none   she wrote NONE
+      shelf  a category and nothing on it
+      not    not a keep (no separator, or a fact under three words)
+      ok     kind (may be ""), about, fact
+    """
+    first = next((ln.strip() for ln in str(text or "").splitlines() if ln.strip()), "")
+    line = re.sub(r"[*_`]+", "", first).strip().strip("\"'").strip()
+    out = {"status": "not", "kind": "", "about": "", "fact": "", "line": line}
+    if not line or line.upper().startswith("NONE"):
+        out["status"] = "none"
+        return out
+    kind_hint = ""
+    m = re.search(r"\(\s*category\s*:\s*([^)]+)\)", line, re.I)
+    if m:
+        kind_hint = normalize_kind(m.group(1))
+        line = (line[:m.start()] + " " + line[m.end():]).strip()
+        out["line"] = line
+    sep = next((s for s in (":", " -- ", " - ", " \u2014 ", " \u2013 ", " -> ", "/")
+                if s in line[1:]), "")
+    if not sep:
+        out["status"] = "shelf" if normalize_kind(line) else "not"
+        return out
+    pos = line.find(sep, 1)
+    head, fact = line[:pos].strip(), line[pos + len(sep):].strip()
+    kind, about = "", head
+    if "/" in head:
+        k_txt, _, a_txt = head.partition("/")
+        kind, about = normalize_kind(k_txt), a_txt.strip()
+    elif normalize_kind(head):
+        kind, about = normalize_kind(head), ""
+    kind = kind or kind_hint
+    fact = " ".join(fact.split()).strip("\"'.;,- ")
+    about = " ".join(about.split()).strip("\"'.;,- ")
+    if len(fact.split()) < 3 or normalize_kind(fact):
+        return out
+    out.update(status="ok", kind=kind, about=about or kind or "myself", fact=fact)
+    return out
 
 
 def kind_of(row: Dict[str, Any]) -> str:

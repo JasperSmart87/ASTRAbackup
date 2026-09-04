@@ -143,7 +143,7 @@ def test_in_her_free_time_she_is_asked_and_yes_means_a_visit(monkeypatch):
     _msg(1, mentions_me=False)
     asked, visited = [], []
     monkeypatch.setattr(app, "_ask_her", lambda q, speaker="": (asked.append((q, speaker)) or ("yes", False)))
-    monkeypatch.setattr(app, "_discord_visit", lambda new: visited.append(new) or {})
+    monkeypatch.setattr(app, "_discord_visit", lambda new, rows=None: visited.append(new) or {})
     monkeypatch.setattr(app, "push_event", lambda k, d: None)
     monkeypatch.setattr(app, "watch_status", lambda: {"on": False})
     assert app._discord_free_time_step() == "visited"
@@ -227,7 +227,7 @@ def test_the_state_endpoint_answers(client, monkeypatch):
     r = client.get("/api/discord/state")
     s = r.get_json()
     assert s["on"] is True and s["new"] == 1 and s["seen_total"] == 1
-    assert "last_visit" in s and "Liam: hello 1" in s["recent"][0]
+    assert "last_visit" in s and "Liam (new to me) -> me: hello 1" in s["recent"][0]
 
 
 def test_the_ask_button_asks_now_and_reports_what_happened(client, monkeypatch):

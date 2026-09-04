@@ -49,8 +49,8 @@ def test_new_is_what_she_has_not_read_and_reading_marks_it():
         _msg(i)
     assert len(ds.new_messages()) == 3
     out = ds.new_text(limit=2)
-    assert out.startswith("3 new message(s) on my Discord; the oldest 2 are here, 1 more")
-    assert "#general Liam: message 0" in out and "message 1" in out and "message 2" not in out
+    assert out.startswith("3 new message(s) on my Discord, from Liam (new to me); the oldest 2 are here, 1 more")
+    assert "#general Liam (new to me): message 0" in out and "message 1" in out and "message 2" not in out
     assert len(ds.new_messages()) == 1
     out2 = ds.new_text()
     assert "message 2" in out2
@@ -150,4 +150,4 @@ def test_the_summary_for_the_dashboard():
     _msg(1)
     s = ds.summary()
     assert s["on"] is True and s["new"] == 1 and s["seen_total"] == 1
-    assert s["recent"] and "Liam: message 1" in s["recent"][0]
+    assert s["recent"] and "Liam (new to me): message 1" in s["recent"][0]

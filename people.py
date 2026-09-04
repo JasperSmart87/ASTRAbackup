@@ -15,6 +15,7 @@ import json
 import os
 import tempfile
 import threading
+import re
 import time
 from typing import Any, Dict, List
 
@@ -201,7 +202,7 @@ def notice_tokens(description: str) -> List[str]:
 
 def spoke(name: str) -> None:
     """A real exchange happened with them (voice or chat)."""
-    name = str(name or "").strip()
+    name = resolve(str(name or "").strip())
     if not name:
         return
     with _LOCK:
@@ -284,6 +285,82 @@ def register_discord(user_id: str, name: str) -> str:
     return name
 
 
+def link(alias: str, primary: str) -> bool:
+    """One person, two names: `alias` (say, Jaspie on Discord) IS `primary`
+    (Jasper). Facts, exchanges and the digest go to the primary; the alias
+    stays as the door they came in by. Only through identity_claim() when
+    the person themselves vouches, or by hand: python -m people link A B."""
+    alias, primary = str(alias or "").strip(), str(primary or "").strip()
+    if not alias or not primary or alias == primary:
+        return False
+    with _LOCK:
+        d = _load()
+        if alias not in d or primary not in d:
+            return False
+        if str((d.get(primary) or {}).get("same_as") or ""):
+            return False                     # never chain: the primary must be primary
+        d[alias]["same_as"] = primary
+        al = [a for a in (d[primary].get("aliases") or []) if a != alias] + [alias]
+        d[primary]["aliases"] = al
+        _save(d)
+    return True
+
+
+def resolve(name: str) -> str:
+    """The primary name for an alias; the name itself otherwise."""
+    name = str(name or "").strip()
+    try:
+        e = _load().get(name) or {}
+        return str(e.get("same_as") or name)
+    except Exception:  # noqa: BLE001
+        return name
+
+
+def aliases_of(name: str) -> List[str]:
+    try:
+        return [str(a) for a in ((_load().get(resolve(name)) or {}).get("aliases") or [])]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+_CLAIM_RE = re.compile(
+    r"^\s*(?:is|am|was|=)\s+(?:(me)|the same (?:person )?as\s+(.+?)|(.+?))\s*"
+    r"(?:\s+(?:on|from|via)\s+\w+)?\s*[.!]?\s*$", re.I)
+
+
+def identity_claim(about: str, fact: str, speaker: str = "") -> str:
+    """A remember() that says one name IS another. Only the person
+    themselves can vouch for their own alias: Jasper, identified by camera
+    or voice, saying "Jaspie is me" links them. A stranger on Discord saying
+    "I am Jasper" is kept as THEIR claim on their own profile, never as a
+    link -- a stranger's claim never becomes a truth. Returns the sentence
+    she reads after the call, or '' when this is not an identity claim."""
+    about = str(about or "").strip()
+    m = _CLAIM_RE.match(str(fact or ""))
+    if not about or not m:
+        return ""
+    speaker = str(speaker or "").strip()
+    target = speaker if m.group(1) else str(m.group(2) or m.group(3) or "").strip().strip("\"'")
+    if not target:
+        return ""
+    names = {k.lower(): k for k in _load().keys()}
+    about_k = names.get(about.lower(), "")
+    target_k = names.get(target.lower(), "")
+    if not about_k:
+        return f"I do not know {about}."
+    if not target_k:
+        return f"I do not know anyone called {target}, so I cannot say {about} is them."
+    if about_k == target_k:
+        return f"{about_k} is {target_k} already."
+    if speaker and speaker.lower() == target_k.lower():
+        if link(about_k, target_k):
+            return f"Linked: {about_k} is {target_k}. What I keep about either goes to {target_k}."
+        return f"I could not link {about_k} to {target_k}."
+    note_fact(about_k, f"says they are {target_k}", source="claim")
+    return (f"Kept as their claim, not as a fact: {about_k} says they are {target_k}. "
+            f"Only {target_k} can vouch for that.")
+
+
 def kind_of(name: str) -> str:
     """"person" unless recorded otherwise -- the old entries are all people."""
     try:
@@ -299,7 +376,7 @@ def note_fact(name: str, text: str, source: str = "observed",
     (Jasper's economy law, 2026-08-24). `category`: like / dislike /
     event / story / habit / relation -- so a question about likes can
     pull just the likes."""
-    name = str(name or "").strip()
+    name = resolve(str(name or "").strip())
     text = str(text or "").strip()
     if not name or not text:
         return False
@@ -438,7 +515,8 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
     fields say nothing -- silence over invention. `about` narrows the
     facts: a category word (like/dislike/event/story/habit/relation)
     pulls just that shelf; other words filter by content."""
-    name = str(name or "").strip()
+    given = str(name or "").strip()
+    name = resolve(given)
     if not name:
         return ""
     e = _load().get(name)
@@ -452,6 +530,11 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
     lines = [f"{name} -- known since {met}; seen {_ago(e.get('last_seen'))} "
              f"({int(e.get('sightings') or 0)} sightings); last spoke "
              f"{_ago(e.get('last_spoke'))}."]
+    if name != given:
+        lines.insert(0, f"{given} is {name}" + (" (on Discord)" if kind_of(given) == "discord" else "") + ".")
+    al = [a for a in (e.get("aliases") or []) if a != given]
+    if al:
+        lines.append("  also known to me as: " + ", ".join(al))
     lk = (e.get("looks") or {}).get("current")
     if lk:
         lines.append(f"  looks: {lk}")
@@ -601,11 +684,16 @@ def digest_line(name: str, cap: int = 240) -> str:
     when I look; this is what I carry into the room, capped, the way
     humour.person_line is.
     """
-    name = str(name or "").strip()
+    given = str(name or "").strip()
+    name = resolve(given)
     e = _load().get(name) if name else None
     if not isinstance(e, dict):
         return ""
     bits = []
+    if name != given:
+        bits.append(f"{given} is {name}" + (" (on Discord)" if kind_of(given) == "discord" else ""))
+    elif str(e.get("kind") or "") == "discord":
+        bits.append("on Discord")
     fm = e.get("first_met")
     if fm:
         try:
@@ -618,6 +706,25 @@ def digest_line(name: str, cap: int = 240) -> str:
     lc = e.get("last_conversation") or {}
     if lc.get("gist"):
         bits.append("last we talked about: " + " ".join(str(lc.get("gist")).split()))
+    # What I have kept about them comes into the room with them. Jaspie had
+    # a profile with nothing on it for two days; when there is something,
+    # the latest of it is here, and the count says there is more to look up.
+    facts = [f for f in (e.get("facts") or []) if f.get("text")]
+    if facts:
+        bits.append(f"I have kept {len(facts)} thing(s) about them, the latest: "
+                    + " ".join(str(facts[-1].get("text")).split())[:90])
     if not bits:
         return ""
     return ("About them: " + "; ".join(bits))[: max(40, int(cap or 240))]
+
+
+if __name__ == "__main__":  # python -m people link Jaspie Jasper | show Jasper
+    import sys as _sys
+    _a = _sys.argv[1:]
+    if len(_a) == 3 and _a[0] == "link":
+        print("linked" if link(_a[1], _a[2]) else "not linked (both must exist; the primary must not itself be an alias)")
+    elif len(_a) == 2 and _a[0] == "show":
+        print(biography(_a[1]) or "no such person")
+    else:
+        print("usage: python -m people link <alias> <primary> | show <name>")
+

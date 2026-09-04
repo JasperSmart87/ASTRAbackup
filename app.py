@@ -3920,6 +3920,10 @@ def api_discord_inbound():
             log.info(f"[DISCORD] no answer of hers for {name}; nothing queued")
             return jsonify({"answered": False, "queued": False})
         said = _ds.reply(mid, reply)
+        try:
+            _ppl.spoke(name)                 # a real exchange, on their profile
+        except Exception as _spe:  # noqa: BLE001
+            log.debug(f"[DISCORD] exchange not noted for {name}: {_spe}")
         log.info(f"[DISCORD] {name} in {where} -> {reply[:80]} :: {said[:60]}")
         push_event("message", {"sender": "astra", "text": reply})
         return jsonify({"answered": True, "queued": said.startswith("Replied"),
@@ -3947,23 +3951,79 @@ def api_discord_ask():
         return jsonify({"error": str(_ae)}), 500
 
 
-def _discord_visit(new_text: str) -> dict:
-    """One visit: her identity, her calls, what is new, and her choice.
+def _discord_keep_once(names, said: str = "") -> str:
+    """After a visit: one thing worth keeping about someone I read, or NONE
+    -- the game table's question, my words or nothing. It lands on THEIR
+    profile (people.note_fact, source "discord"), which digest_line carries
+    into the room the next time they speak. Until 2026-09-04 nothing asked:
+    Jaspie had a profile with nothing on it after two days."""
+    names = list(dict.fromkeys(str(x).strip() for x in (names or []) if str(x).strip()))
+    if not names or not _discord_cfg("visit_keep", True):
+        return ""
+    import noted as _nt  # noqa: PLC0415
+    import people as _ppl  # noqa: PLC0415
+    q = ("On my Discord just now I read from: " + ", ".join(names) + "."
+         + (f" I said: {str(said)[:300]}" if said else "")
+         + "\n\nIs there ONE thing worth keeping about one of them -- who they are, "
+           "what they care about, what they asked me? Answer NONE, or exactly one "
+           "line, in the first person:\n  name: the one thing")
+    with cognitive_lock:
+        out = str(brain.query_lm(q, system="I am Astra. I answer with NONE, or one line.",
+                                 temp=0.3) or "")
+    if not out.strip() or not _reply_is_hers(out):
+        return ""
+    pk = _nt.parse_keep_line(out)
+    if pk["status"] == "none":
+        log.info("[DISCORD] kept: NONE")
+        return "NONE"
+    if pk["status"] != "ok":
+        log.info(f"[DISCORD] not a keep: {pk.get('line', '')[:80]!r}")
+        return ""
+    about = pk["about"]
+    low = {n.lower(): n for n in names}
+    name = low.get(about.lower(), "") or next(
+        (n for n in names if about.lower() in n.lower() or n.lower() in about.lower()), "")
+    if not name:
+        known = {k.lower(): k for k in (_ppl.known_names() or [])}
+        name = known.get(about.lower(), "")
+    if not name:
+        log.info(f"[DISCORD] kept nothing: {about!r} is not someone I read from")
+        return ""
+    if _ppl.note_fact(name, pk["fact"], source="discord"):
+        log.info(f"[DISCORD] kept about {name}: {pk['fact'][:120]}")
+        return name + ": " + pk["fact"]
+    log.info(f"[DISCORD] I already had that about {name}.")
+    return ""
 
+
+def _discord_visit(new_text: str, rows=None) -> dict:
+    """One visit: her identity, her calls, what is new, and her choice.
     calling.converse: she may read more, reply to anyone, post, react, or do
     nothing. Bounded rounds. Under the cognitive lock, through query_lm,
     like a sitting at the easel. Nothing is done on her behalf.
+
+    Since 2026-09-04: strangers are named as such and she may ask who they
+    are; remember(name, fact) is hers to use; every reply she queues is an
+    exchange on that person's profile; and after the visit she is asked
+    for one thing worth keeping about someone, or NONE.
     """
     import calling as _cl
+    import discord_state as _ds
+    rows = list(rows or [])
+    who = _ds.names_in(rows)
+    strangers = [n for n, new in who if new]
     user_text = (new_text.rstrip()
                  + "\n\nThis is my own Discord. I may read more (discord_read), "
                    "reply to anyone (discord_reply), post (discord_post), react "
-                   "(discord_react), or do nothing. When I am finished I write DONE.")
+                   "(discord_react), or do nothing."
+                 + ((" " + ", ".join(strangers) + (" is" if len(strangers) == 1 else " are")
+                     + " new to me: I may ask who they are.") if strangers else "")
+                 + " One thing worth keeping about a person: remember(name, fact)."
+                   " When I am finished I write DONE.")
     rounds = max(1, min(_discord_cfg("visit_rounds", 4), _cl.MAX_ROUNDS_CAP))
-
+    started = time.time()
     def _ask(system, user):
         return brain.query_lm(user, system=system, temp=0.7) or ""
-
     kept: list = []
     with cognitive_lock:
         words, ran = _cl.converse(_ask, brain._registry, brain._identity_prompt(),
@@ -3971,6 +4031,20 @@ def _discord_visit(new_text: str) -> dict:
     acts = [r for r in ran if r.get("doing")]
     out = {"at": time.time(), "replies": len(acts),
            "words": " ".join(str(words or "").split())[:200]}
+    # Whom I answered: a real exchange, on their profile.
+    try:
+        import people as _ppl_v  # noqa: PLC0415
+        for _o in _ds.outbox():
+            if float(_o.get("ts") or 0.0) >= started and _o.get("kind") == "reply":
+                _t = _ds.resolve_id(str(_o.get("target") or ""))
+                if _t and _t.get("author"):
+                    _ppl_v.spoke(str(_t["author"]))
+    except Exception as _se:  # noqa: BLE001
+        log.debug(f"[DISCORD] exchanges not noted: {_se}")
+    try:
+        _discord_keep_once([n for n, _ in who], out["words"])
+    except Exception as _ke:  # noqa: BLE001
+        log.warning(f"[DISCORD] keep suppressed: {type(_ke).__name__}: {_ke}")
     _discord_last_visit.update(out)
     log.info(f"[DISCORD] visit: {len(acts)} act(s) queued; she said: {out['words'][:100]!r}")
     push_event("discord_visit", out)
@@ -4014,6 +4088,15 @@ def _discord_free_time_step() -> str:
     rows = _ds.new_messages()
     if not rows:
         return "nothing new"
+    # Everyone who wrote is registered on first sight -- a mention was the
+    # only door before, so a stranger talking to someone else in #general
+    # was nobody to her. A profile starts the moment they appear.
+    try:
+        import people as _ppl_r  # noqa: PLC0415
+        for _r in rows:
+            _ppl_r.register_discord(str(_r.get("author_id") or ""), str(_r.get("author") or ""))
+    except Exception as _re:  # noqa: BLE001
+        log.debug(f"[DISCORD] registering who wrote: {_re}")
     gap_s = float(_discord_cfg("visit_min_interval_min", 30.0)) * 60.0
     if time.time() - float(_discord_last_ask_ts[0] or 0.0) < gap_s:
         return "asked recently"
@@ -4033,7 +4116,7 @@ def _discord_free_time_step() -> str:
         return "could not read her answer: " + repr(str(a or "")[:80])
     if wants is not True:
         return "no"
-    _discord_visit(_ds.new_text())
+    _discord_visit(_ds.new_text(), rows=rows)
     return "visited"
 
 

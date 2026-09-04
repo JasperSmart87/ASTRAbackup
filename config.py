@@ -924,6 +924,7 @@ class DiscordConfig:
     max_inbound_per_min: int = 2            # mentions/DMs put to her as turns, per minute
     visit_min_interval_min: float = 30.0    # how often, at most, she is asked whether she wants to look
     visit_idle_min: float = 5.0             # no offer within this many minutes of a human typing or speaking
+    visit_keep: bool = True                 # after a visit she is asked for one thing to keep about someone, or NONE
     settle_min: float = 10.0                # nothing asks her anything for this long after she wakes
     visit_rounds: int = 4                   # call rounds in one visit (capped by calling.MAX_ROUNDS_CAP)
 

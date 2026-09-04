@@ -1869,9 +1869,18 @@ class Brain:
         if os.environ.get("ASTRA_REMEMBER_TOOL", "0") == "1":
             def _remember(about="", fact=""):
                 import noted as _nt  # noqa: PLC0415
-                return _nt.keep(about, fact,
-                                speaker=str(getattr(self, "_speaker", "") or ""),
-                                source="chosen")
+                _spk = str(getattr(self, "_speaker", "") or "")
+                # "Jaspie is me" / "Jaspie is Jasper": an identity claim goes
+                # through the vouching rule first. Only the person themselves
+                # links their alias; anyone else's word is kept as a claim.
+                try:
+                    import people as _pp_ic  # noqa: PLC0415
+                    _ic = _pp_ic.identity_claim(about, fact, speaker=_spk)
+                    if _ic:
+                        return _ic
+                except Exception as _ice:  # noqa: BLE001
+                    log.debug(f"[REMEMBER] identity claim not checked: {_ice}")
+                return _nt.keep(about, fact, speaker=_spk, source="chosen")
             _add("remember", _remember,
                  {"about": "a person I know, or a topic, in a word or two",
                   "fact": "the one thing to keep, in one sentence"},

@@ -129,6 +129,19 @@ function chainDepth(j) {
   if (td > 0 || /J_Sec_/i.test(j.bone?.parent?.name ?? "")) return td;
   return nameDepth(j);
 }
+/** How many joints the chain this joint belongs to has. */
+function chainLen(j, all) {
+  let root = j.bone;
+  while (root?.parent && /J_Sec_/i.test(root.parent.name)) root = root.parent;
+  const rootName = root?.name ?? j.bone?.name ?? "";
+  let n = 0;
+  for (const other of all) {
+    let r = other.bone;
+    while (r?.parent && /J_Sec_/i.test(r.parent.name)) r = r.parent;
+    if ((r?.name ?? other.bone?.name) === rootName) n++;
+  }
+  return n;
+}
 function chainT(j, all) {
   const d = chainDepth(j);
   let root = j.bone;
@@ -229,12 +242,24 @@ function applySpringFeel(vrm, feel = "natural") {
        * half-thickness plus a little air. */
       const fStiff = hairStiffFalloffT(t);
       const fDrag = hairDragRiseT(t);
-      const tipDrop = 0.34;
-      const tipDrag = 0.2;
-      const tipGrav = 0.30;
-      stiff = (base.stiff - fStiff * tipDrop) * p.stiffMul;
-      drag = (base.drag + fDrag * tipDrag) * p.dragMul;
-      grav = (base.grav + fStiff * tipGrav) * p.gravMul;
+      const longLock = chainLen(j, mgr.joints) >= 5;
+      if (longLock) {
+        /* A lock of five joints or more hangs as fabric: measured live
+         * 2026-09-04, with the styled numbers the long locks settled at
+         * 40-52 degrees from vertical; gravity 1.0 and stiffness 0.15 took
+         * 8 off, the colliders the rest. Stiffness is a faint memory of
+         * the style, gravity does the hanging. */
+        stiff = (0.35 - t * 0.20) * p.stiffMul;
+        drag = (base.drag + fDrag * 0.15) * p.dragMul;
+        grav = (0.35 + t * 0.35) * p.gravMul;
+      } else {
+        const tipDrop = 0.34;
+        const tipDrag = 0.2;
+        const tipGrav = 0.30;
+        stiff = (base.stiff - fStiff * tipDrop) * p.stiffMul;
+        drag = (base.drag + fDrag * tipDrag) * p.dragMul;
+        grav = (base.grav + fStiff * tipGrav) * p.gravMul;
+      }
       hit = base.hit + fStiff * 0.014;
       /* The per-strand profiles (astra_hair_strands) compose from a cached
        * base; a new feel is a new base, so the cache goes and the driver
@@ -252,9 +277,9 @@ function applySpringFeel(vrm, feel = "natural") {
       drag = clamp(drag, 0.9, 1);
       grav = 0;
     } else {
-      stiff = clamp(stiff, 0.18, 0.95);
+      stiff = clamp(stiff, kind === "hair" ? 0.15 : 0.18, 0.95);
       drag = clamp(drag, 0.22, 0.78);
-      grav = clamp(grav, 0, 0.45);
+      grav = clamp(grav, 0, kind === "hair" ? 0.75 : 0.45);
     }
     j.settings.stiffness = stiff;
     j.settings.dragForce = drag;
@@ -312,17 +337,22 @@ function attachHairBodyColliders(vrm) {
   for (const j of mgr.joints) {
     if (j.colliderGroups?.some((g) => g.name === "astra-hair-body")) return 0;
   }
-  const sceneScale = vrm.scene?.scale?.x || 1;
-  const rMul = sceneScale > 0.05 && sceneScale < 0.95 ? 1 / sceneScale * 0.92 : 1;
+  /* In the MODEL'S units, like the VRoid colliders and the bust spheres,
+   * with no scene-scale multiplier: these were placed from the model's own
+   * rest pose. Measured 2026-09-04 with the multiplier on offsets and tails
+   * too (1.31 here): the back capsule became an 11 cm cylinder held 6 cm
+   * behind her spine and the upper-back bar sat at neck height, and the
+   * long locks settled at 40-52 degrees from vertical, 28-32 cm off her
+   * spine. Without it they came down to 26-36. */
   const raw = (name) => vrm.humanoid?.getRawBoneNode(name) ?? null;
   const byName = (n) => vrm.scene.getObjectByName(n);
   const added = [];
   const capsule = (bone, name, offset, tail, radius) => {
     const c = new VRMSpringBoneCollider(
       new VRMSpringBoneColliderShapeCapsule({
-        radius: radius * rMul,
-        offset: new THREE.Vector3(offset[0] * rMul, offset[1] * rMul, offset[2] * rMul),
-        tail: new THREE.Vector3(tail[0] * rMul, tail[1] * rMul, tail[2] * rMul),
+        radius,
+        offset: new THREE.Vector3(offset[0], offset[1], offset[2]),
+        tail: new THREE.Vector3(tail[0], tail[1], tail[2]),
       })
     );
     c.name = name;
@@ -333,22 +363,20 @@ function attachHairBodyColliders(vrm) {
     const sh = raw(side === "L" ? "leftShoulder" : "rightShoulder") || byName(`J_Bip_${side}_Shoulder`);
     const arm = raw(side === "L" ? "leftUpperArm" : "rightUpperArm") || byName(`J_Bip_${side}_UpperArm`);
     if (!sh) continue;
-    // the capsule runs the length of the shoulder bone, a little past the
-    // arm root and a little back toward the neck, so a lock that lands on
-    // the trapezius meets something
+    // the capsule runs along the shoulder bone from the joint to just
+    // short of the arm root -- past it, the end cap held the lock out
+    // beyond the shoulder (measured: the outer lock at 36 degrees)
     const t = (arm && arm.parent === sh) ? arm.position.clone() : new THREE.Vector3(side === "L" ? 0.09 : -0.09, 0, 0);
-    const dir = t.clone().normalize();
-    const head = dir.clone().multiplyScalar(-0.02);
-    const tail = t.clone().add(dir.clone().multiplyScalar(0.02));
-    capsule(sh, `astra-collider-shoulder-${side}`, [head.x, head.y + 0.01, head.z], [tail.x, tail.y + 0.01, tail.z], 0.04);
+    const tail = t.clone().multiplyScalar(0.85);
+    capsule(sh, `astra-collider-shoulder-${side}`, [0, 0.01, 0], [tail.x, tail.y + 0.01, tail.z], 0.04);
   }
   const chest = raw("upperChest") || byName("J_Bip_C_UpperChest") || raw("chest") || byName("J_Bip_C_Chest");
   if (chest) {
     // across the upper back at shoulder height (0.148 above the upper chest
     // node on this model), just behind the spine line
-    capsule(chest, "astra-collider-upper-back", [-0.10, 0.14, -0.045], [0.10, 0.14, -0.045], 0.06);
+    capsule(chest, "astra-collider-upper-back", [-0.07, 0.14, -0.04], [0.07, 0.14, -0.04], 0.05);
     // and down the back to where the chest sphere takes over
-    capsule(chest, "astra-collider-back", [0, 0.13, -0.05], [0, -0.02, -0.05], 0.085);
+    capsule(chest, "astra-collider-back", [0, 0.13, -0.035], [0, -0.02, -0.035], 0.07);
   }
   if (!added.length) return 0;
   const group = { name: "astra-hair-body", colliders: added };

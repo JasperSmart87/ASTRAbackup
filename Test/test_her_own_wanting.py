@@ -148,6 +148,26 @@ def test_her_body_counts_only_with_enough_rows(monkeypatch):
     assert e["history"][-1]["body"] == round(d, 3)
 
 
+def test_a_fresh_book_keeps_its_birth_time():
+    """Found 2026-09-04 before her first restart: _born lived in memory only,
+    so a never-tried urge measured from "now" on every read and stayed at
+    zero for ever."""
+    assert not os.path.exists(impulse.PATH)
+    born = impulse.load()["_born"]
+    assert os.path.exists(impulse.PATH)
+    time.sleep(0.01)
+    assert impulse.load()["_born"] == born
+    assert impulse.urge("paint", now=born + 4.0 / 0.35 * H) > 0.69
+
+
+def test_novelty_is_the_prior_the_first_sample_moves_from():
+    """A no to a never-tried thing must not raise her taste for it."""
+    e = impulse.answered("play", False)
+    assert e["enjoy"] == 0.35
+    e2 = impulse.answered("paint", True)
+    assert 0.35 < e2["enjoy"] < 0.5
+
+
 # ------------------------------------------------------------- in her voice
 def test_the_wanting_is_in_her_own_voice_and_names_no_subject():
     t0 = time.time()

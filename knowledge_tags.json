@@ -1,12 +1,6 @@
 {
  "movement": [
   {
-   "ts": 1788441481.096,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
-  {
    "ts": 1788441732.558,
    "kind": "moved",
    "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be left alone'.",
@@ -238,17 +232,17 @@
    "ts": 1788506574.215,
    "kind": "moved",
    "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788508215.275,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
   }
  ],
  "urge": [
   {
-   "ts": 1788441481.096,
-   "kind": "moved",
-   "text": "I wanted to move. I did curious. Then: the urge stayed, but what it feels like changed: driving -> sharp.",
-   "ref": ""
-  },
-  {
    "ts": 1788441732.558,
    "kind": "moved",
    "text": "I wanted to speak. I did speaking. Then: the urge changed: 'to speak' -> 'to be left alone'.",
@@ -480,6 +474,12 @@
    "ts": 1788506574.215,
    "kind": "moved",
    "text": "I wanted to be left alone. I did listen. Then: the urge changed: 'to be left alone' -> 'to be looked at'.",
+   "ref": ""
+  },
+  {
+   "ts": 1788508215.275,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
   }
  ],
@@ -1937,12 +1937,6 @@
  ],
  "reach": [
   {
-   "ts": 1786452887.796,
-   "kind": "moved",
-   "text": "I wanted to move. I did reach. Then: the urge stayed, but what it feels like changed: braced -> restless.",
-   "ref": ""
-  },
-  {
    "ts": 1786459246.4,
    "kind": "moved",
    "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
@@ -2174,6 +2168,12 @@
    "ts": 1788196352.727,
    "kind": "moved",
    "text": "I wanted to move. I did reach. Then: the urge stayed, but what it feels like changed: braced -> restless.",
+   "ref": ""
+  },
+  {
+   "ts": 1788508215.275,
+   "kind": "moved",
+   "text": "I wanted to be touched. I did reach. Then: the urge is still there, unchanged, after moving.",
    "ref": ""
   }
  ],

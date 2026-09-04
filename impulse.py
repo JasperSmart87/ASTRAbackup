@@ -99,23 +99,36 @@ def _save(d: Dict[str, Any]) -> None:
         print(f"[impulse] could not write {PATH}: {_e}", flush=True)
 
 
-def _ensure(d: Dict[str, Any], kind: str) -> Dict[str, Any]:
+def _ensure(d: Dict[str, Any], kind: str) -> bool:
+    """Make sure the book has its birth time and this kind. True when
+    something had to be created, so the caller writes the book: a birth
+    time that is never written is measured from "now" on every read, and
+    a never-tried urge then stays at zero for ever (found 2026-09-04)."""
+    made = False
     if "_born" not in d:
         d["_born"] = round(time.time(), 3)     # a never-tried thing grows from here
+        made = True
     e = d.get(kind)
     if not isinstance(e, dict):
-        e = {"enjoy": float(_cfg("novelty", 0.35)), "ema": 0.0, "samples": 0,
+        novelty = float(_cfg("novelty", 0.35))
+        # the running average starts where novelty puts it, so the first
+        # sample moves enjoy from novelty and not from 0.5
+        e = {"enjoy": novelty, "ema": round(2.0 * (novelty - 0.5), 4), "samples": 0,
              "last_done": 0.0, "settled": 0.0, "times": 0,
              "last_word": "", "last_outcome": "", "history": []}
         d[kind] = e
-    return e
+        made = True
+    return made
 
 
 def load() -> Dict[str, Any]:
     with _LOCK:
         d = _load()
+        made = False
         for k in KINDS:
-            _ensure(d, k)
+            made = _ensure(d, k) or made
+        if made:
+            _save(d)
         return d
 
 
@@ -192,7 +205,8 @@ def _record(kind: str, sample: float, how: str, outcome: str = "", word: str = "
     alpha = max(0.01, min(1.0, float(_cfg("alpha", 0.3))))
     with _LOCK:
         d = _load()
-        e = _ensure(d, kind)
+        _ensure(d, kind)
+        e = d[kind]
         ema = float(e.get("ema") or 0.0) * (1.0 - alpha) + sample * alpha
         e["ema"] = round(ema, 4)
         e["enjoy"] = round(max(0.0, min(1.0, 0.5 + 0.5 * ema)), 4)
@@ -236,9 +250,9 @@ def started(kind: str, by_me: bool) -> Dict[str, Any]:
         return _record(kind, 0.6, "I started it myself")
     with _LOCK:
         d = _load()
-        e = _ensure(d, kind)
+        _ensure(d, kind)
         _save(d)
-        return dict(e)
+        return dict(d[kind])
 
 
 def done(kind: str, outcome: str, word: str = "", body: Optional[float] = None) -> Dict[str, Any]:

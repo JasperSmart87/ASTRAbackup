@@ -10,7 +10,7 @@
         "settled": 2
       },
       "looked for a face": {
-        "tried": 24,
+        "tried": 25,
         "settled": 11
       },
       "curious": {
@@ -22,8 +22,8 @@
         "settled": 1
       }
     },
-    "unmet_streak": 9,
-    "last": 1788507884.404
+    "unmet_streak": 10,
+    "last": 1788508521.131
   },
   "shift": {
     "moves": {
@@ -78,7 +78,7 @@
   "reach": {
     "moves": {
       "reach": {
-        "tried": 24,
+        "tried": 25,
         "settled": 1
       },
       "point": {
@@ -114,8 +114,8 @@
         "settled": 1
       }
     },
-    "unmet_streak": 3,
-    "last": 1788504886.443
+    "unmet_streak": 4,
+    "last": 1788508215.206
   },
   "settle": {
     "moves": {

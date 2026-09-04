@@ -82,20 +82,43 @@ _CALL_FN_RE = re.compile(
     r"[*_`(]*\bcall\s*:\s*`?([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\)`?[*_`)]*",
     re.IGNORECASE)
 
+# The way she wrote it on 2026-09-04 19:11, with no CALL: at all:
+#     discord_reply(950056, "Work's been a blur...")
+# It was read as prose; nothing was queued, nothing told her, and she called
+# the visit bad believing she had replied. A WHOLE LINE that is a name the
+# registry knows, with parentheses, is a call. Only for registered names
+# (parse_calls gets them from converse), so prose never matches; anchored
+# to the line so "call(ing) it done" inside a sentence never does either.
+_BARE_FN_RE = re.compile(
+    r"^[ \t]*[*_`(]*([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\)[*_`).;]*[ \t]*$",
+    re.MULTILINE)
 
-def _parse_fn_call(name: str, argstr: str):
-    """(args, complaint). Keyword arguments only, read with ast so quotes and
-    apostrophes inside values are handled the way Python handles them."""
+
+def _parse_fn_call(name: str, argstr: str, order=None):
+    """(args, complaint). Read with ast so quotes and apostrophes inside
+    values are handled the way Python handles them. Keyword arguments as
+    always; bare values are taken in the order the tool declares its
+    arguments when `order` is given, else refused with the old complaint."""
     import ast
     try:
         node = ast.parse("__f({})".format(argstr), mode="eval").body
     except SyntaxError as e:
         return None, (f"I wrote {name}({argstr[:60]}) and I could not read the "
                       f"arguments ({str(e)[:40]}). Each one is NAME=\"VALUE\".")
-    if getattr(node, "args", None):
+    args = {}
+    bare = list(getattr(node, "args", None) or [])
+    if bare and not order:
         return None, (f"I wrote {name}(...) with a bare value in it. Every "
                       f"argument needs its name: NAME=\"VALUE\".")
-    args = {}
+    if bare and len(bare) > len(order):
+        return None, (f"I wrote {name}(...) with {len(bare)} values and it takes "
+                      f"{len(order)}: {', '.join(order)}.")
+    for i, a in enumerate(bare):
+        try:
+            args[str(order[i])] = ast.literal_eval(a)
+        except Exception:  # noqa: BLE001
+            return None, (f"I wrote {name}(...) and a value in it is not a plain "
+                          f"string or number.")
     for kw in getattr(node, "keywords", []) or []:
         try:
             args[str(kw.arg)] = ast.literal_eval(kw.value)
@@ -311,23 +334,32 @@ def breath_manual(have=None):
             pass
     return chr(10).join(lines) + chr(10)
 
-def parse_calls(text: str) -> Tuple[List[Dict[str, Any]], List[str]]:
+def parse_calls(text: str, names=None, arg_order=None) -> Tuple[List[Dict[str, Any]], List[str]]:
     """Every call in a reply, and every thing that looked like one and was not.
 
     Returns (calls, complaints). A complaint is a sentence I will be shown, so
     that a call I wrote badly comes back to me as a correction rather than as
     nothing happening at all.
+
+    `names`: the registry's names; with them a whole line that is
+    name(...) is a call even without CALL: in front. `arg_order`: name ->
+    the tool's argument names in order, so bare values find their names.
     """
     calls: List[Dict[str, Any]] = []
     complaints: List[str] = []
     raw = str(text or "")
+    names = set(names or ())
+    arg_order = dict(arg_order or {})
 
     seen = set()
     # The function-call form first: CALL: name(arg="value"). Converted into
     # the same {fn, args} the rest of this function already handles.
-    for m in _CALL_FN_RE.finditer(raw):
-        name, argstr = m.group(1), m.group(2)
-        args, complaint = _parse_fn_call(name, argstr)
+    found = [(m.group(1), m.group(2)) for m in _CALL_FN_RE.finditer(raw)]
+    if names:
+        found += [(m.group(1), m.group(2)) for m in _BARE_FN_RE.finditer(raw)
+                  if m.group(1) in names]
+    for name, argstr in found:
+        args, complaint = _parse_fn_call(name, argstr, arg_order.get(name))
         if complaint:
             complaints.append(complaint)
             continue
@@ -367,14 +399,18 @@ def parse_calls(text: str) -> Tuple[List[Dict[str, Any]], List[str]]:
     return calls, complaints
 
 
-def strip_calls(text: str) -> str:
+def strip_calls(text: str, names=None) -> str:
     """My reply with the call lines taken out, so they are never spoken.
 
-    All three shapes. The function form was missing here, which is how a raw
+    All three shapes, and the bare line for a registered name when `names`
+    is given. The function form was missing here, which is how a raw
     look_up(...) reached her mouth on 2026-09-02."""
     out = _CALL_RE.sub("", str(text or ""))
     out = _FENCE_RE.sub("", out)
     out = _CALL_FN_RE.sub("", out)
+    if names:
+        known = set(names)
+        out = _BARE_FN_RE.sub(lambda m: "" if m.group(1) in known else m.group(0), out)
     return out.strip()
 
 
@@ -670,10 +706,14 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
     sys_prompt = (system + "\n\n" + manual) if manual else system
     convo = user_text
     ran: List[str] = []
+    # What I can call, so a bare name(...) line of mine is a call and its
+    # bare values find their names in the order the tool declares them.
+    names = list(reg.names())
+    order = {n: list(((reg.get(n) and reg.get(n).args) or {}).keys()) for n in names}
 
     for i in range(rounds):
         reply = ask(sys_prompt, convo) or ""
-        calls, complaints = parse_calls(reply)
+        calls, complaints = parse_calls(reply, names=names, arg_order=order)
         if not calls and not complaints:
             return reply, ran
         if i == rounds - 1:
@@ -695,7 +735,7 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
                      + "\n\nThat is the last look I get this turn. Answer now, "
                        "from what is above. Do not write another CALL line.")
             final = ask(sys_prompt, convo) or ""
-            return strip_calls(final), ran
+            return strip_calls(final, names), ran
         results = []
         for c in calls:
             out, real = run_call(reg, c)
@@ -709,7 +749,7 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
         convo = (user_text + "\n\n=== WHAT MY CALLS RETURNED ===\n"
                  + "\n\n".join(results + complaints)
                  + "\n\nNow answer, or call again if I genuinely need more.")
-    return strip_calls(convo), ran
+    return strip_calls(convo, names), ran
 
 
 __all__ = ["Tool", "Registry", "parse_calls", "strip_calls", "run_call", "spend",

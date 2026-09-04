@@ -3978,6 +3978,14 @@ def _discord_keep_once(names, said: str = "") -> str:
     if pk["status"] == "none":
         log.info("[DISCORD] kept: NONE")
         return "NONE"
+    if pk["status"] == "not" and len(names) == 1:
+        # One person in the room: a line about "them" is about them. Live
+        # 19:11 she wrote "I remember their patience -- how they'd pause..."
+        # with no name in front, and it was thrown away as not a keep.
+        _line = str(pk.get("line") or "").strip("\"'.;,- ")
+        if len(_line.split()) >= 5 and re.search(
+                r"\b(they|their|them|he|she|his|her|him)\b|" + re.escape(names[0]), _line, re.I):
+            pk = {"status": "ok", "kind": "", "about": names[0], "fact": _line}
     if pk["status"] != "ok":
         log.info(f"[DISCORD] not a keep: {pk.get('line', '')[:80]!r}")
         return ""

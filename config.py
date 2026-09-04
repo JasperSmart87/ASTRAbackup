@@ -822,18 +822,18 @@ class FlagsConfig:
         ("ASTRA_ELLIPSIS_GUARD", "1"),  # reject top-level `data = ...` bare-Ellipsis placeholders before run (Run 86)
         ("ASTRA_PATCH_HEAL", "1"),
         ("ASTRA_TOOL_GATE", "1"),
-        ("ASTRA_CALL_SCHEMAS", "0"),  # C1: typed CALL arguments checked before a call runs; the manual shows legal values
-        ("ASTRA_HISTORY_SPEAKERS", "0"),  # A1: each turn in her working context says who said it; an unplaced speaker is said to be unplaced
-        ("ASTRA_REMEMBER_TOOL", "0"),  # A2: the remember(about, fact) call: she keeps one thing, in her people book or her noted book
-        ("ASTRA_SPEAKER_DIGEST", "0"),  # A2: one capped line about the person talking to her, under the speaker line
-        ("ASTRA_THREAD_GIST", "0"),  # B1: turns that leave her working context are folded into a gist that stays
-        ("ASTRA_RETAIN_CALLS", "0"),  # B1: the first line of a retained call (paint, remember) stays for retain_turns turns
-        ("ASTRA_TURN_REFLECTION", "0"),  # B2: every reflect_every_turns turns, one small completion asks what is worth keeping; NONE keeps nothing
-        ("ASTRA_DISCORD", "0"),  # F: her own Discord: the tools, the inbound turns, the free-time visits, and the bridge itself
-        ("ASTRA_GAMES", "0"),  # C2: the game table: the play call, the button, the free-time offer
-        ("ASTRA_PLAYING_REFLECTION", "0"),  # she reads her own record at the table in free time and keeps one line from it; the table shows it back while she plays
-        ("ASTRA_PERSONA_GGUF", "0"),  # D: tools/adapter_merge_gguf.py may merge a signed-off identity adapter and export a GGUF; nothing loads by itself
-        ("ASTRA_BARGE_IN", "0"),  # E: her ears stay open while she speaks; someone speaking over her stops her mouth, and she is told she was cut off
+        ("ASTRA_CALL_SCHEMAS", "1"),  # C1: typed CALL arguments checked before a call runs; the manual shows legal values
+        ("ASTRA_HISTORY_SPEAKERS", "1"),  # A1: each turn in her working context says who said it; an unplaced speaker is said to be unplaced
+        ("ASTRA_REMEMBER_TOOL", "1"),  # A2: the remember(about, fact) call: she keeps one thing, in her people book or her noted book
+        ("ASTRA_SPEAKER_DIGEST", "1"),  # A2: one capped line about the person talking to her, under the speaker line
+        ("ASTRA_THREAD_GIST", "1"),  # B1: turns that leave her working context are folded into a gist that stays
+        ("ASTRA_RETAIN_CALLS", "1"),  # B1: the first line of a retained call (paint, remember) stays for retain_turns turns
+        ("ASTRA_TURN_REFLECTION", "1"),  # B2: every reflect_every_turns turns, one small completion asks what is worth keeping; NONE keeps nothing
+        ("ASTRA_DISCORD", "1"),  # F: her own Discord: the tools, the inbound turns, the free-time visits, and the bridge itself
+        ("ASTRA_GAMES", "1"),  # C2: the game table: the play call, the button, the free-time offer
+        ("ASTRA_PLAYING_REFLECTION", "1"),  # she reads her own record at the table in free time and keeps one line from it; the table shows it back while she plays
+        ("ASTRA_PERSONA_GGUF", "1"),  # D: tools/adapter_merge_gguf.py may merge a signed-off identity adapter and export a GGUF; nothing loads by itself
+        ("ASTRA_BARGE_IN", "1"),  # E: her ears stay open while she speaks; someone speaking over her stops her mouth, and she is told she was cut off
         ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
         ("ASTRA_CORPUS_ADV_MIN", "0.15"),   # P5.0: min advantage for an arc to enter the corpus
         ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),
@@ -841,7 +841,7 @@ class FlagsConfig:
         ("ASTRA_CORPUS_VERB_GATE", "1"),
         ("ASTRA_PATCH_WHOLEFILE", "1"),   # one-pipe PATCH (file|body) -> whole-file rewrite (my native register)
         ("ASTRA_ACTOR_COUPLING", "1"),  # Phase 4: critic picks among CANDIDATE ACTIONS (default ON for AASI)
-        ("ASTRA_DREAM_NATIVE_TOOLS", "0"),  # dream architect emits the command as a trained tool call; prose frame unchanged
+        ("ASTRA_DREAM_NATIVE_TOOLS", "1"),  # dream architect emits the command as a trained tool call; prose frame unchanged
         ("ASTRA_SI_AUTO_SHADOW", "1"),  # D3: auto multi_shadow when shadow_candidates ready during SI
         ("ASTRA_CAP_WEIGHT", "0.7"),  # A2: capability_score weight in composite delta
         ("ASTRA_REG_WEIGHT", "0.3"),  # A2: graded suite weight in composite delta

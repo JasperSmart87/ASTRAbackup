@@ -135,11 +135,25 @@ def mark_seen(channel: str, ts: float) -> None:
             _write_json(_p("seen.json"), d)
 
 
+def answered_ids() -> set:
+    """Messages I have replied to (queued or sent, not failed). Live
+    2026-09-04 19:10 a mention was answered as a turn and a minute later my
+    visit showed it as new, so I answered it twice. Dealt with is not new."""
+    latest: Dict[str, Dict[str, Any]] = {}
+    for r in outbox():
+        if r.get("oid"):
+            latest[str(r["oid"])] = r
+    return {str(r.get("target")) for r in latest.values()
+            if r.get("kind") == "reply" and r.get("status") != "failed" and r.get("target")}
+
+
 def new_messages() -> List[Dict[str, Any]]:
-    """What I have not read yet, oldest first."""
+    """What I have not read yet and not answered, oldest first."""
     s = seen()
+    done = answered_ids()
     return [r for r in inbox()
-            if float(r.get("ts") or 0.0) > s.get(str(r.get("channel") or ""), 0.0)]
+            if float(r.get("ts") or 0.0) > s.get(str(r.get("channel") or ""), 0.0)
+            and str(r.get("id")) not in done]
 
 
 # --------------------------------------------------------------- rendering

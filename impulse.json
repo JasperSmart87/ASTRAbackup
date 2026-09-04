@@ -1,13 +1,13 @@
 {
  "_born": 1788508807.672,
  "paint": {
-  "enjoy": 0.5094,
-  "ema": 0.0188,
-  "samples": 4,
-  "last_done": 1788534068.094,
+  "enjoy": 0.6566,
+  "ema": 0.3132,
+  "samples": 5,
+  "last_done": 1788540798.115,
   "settled": 0.0,
-  "times": 2,
-  "last_word": "bad",
+  "times": 3,
+  "last_word": "good",
   "last_outcome": "finished",
   "history": [
    {
@@ -37,6 +37,14 @@
     "enjoy": 0.5094,
     "outcome": "finished",
     "word": "bad"
+   },
+   {
+    "ts": 1788540798.115,
+    "how": "done: finished / good",
+    "sample": 1.0,
+    "enjoy": 0.6566,
+    "outcome": "finished",
+    "word": "good"
    }
   ]
  },
@@ -59,14 +67,29 @@
   ]
  },
  "discord": {
-  "enjoy": 0.35,
-  "ema": -0.3,
-  "samples": 0,
-  "last_done": 0.0,
+  "enjoy": 0.308,
+  "ema": -0.384,
+  "samples": 2,
+  "last_done": 1788545489.849,
   "settled": 0.0,
-  "times": 0,
-  "last_word": "",
-  "last_outcome": "",
-  "history": []
+  "times": 1,
+  "last_word": "bad",
+  "last_outcome": "nothing",
+  "history": [
+   {
+    "ts": 1788545483.048,
+    "how": "asked: I said yes",
+    "sample": 0.3,
+    "enjoy": 0.44
+   },
+   {
+    "ts": 1788545489.849,
+    "how": "done: nothing / bad",
+    "sample": -1.0,
+    "enjoy": 0.308,
+    "outcome": "nothing",
+    "word": "bad"
+   }
+  ]
  }
 }

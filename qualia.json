@@ -1,27 +1,27 @@
 {
  "places": {
   "1-1-2-1-2-0-1-0-0-3": {
-   "visits": 34,
-   "occasions": 17,
+   "visits": 37,
+   "occasions": 19,
    "first": 1786882156.889942,
-   "last": 1788440156.3362803,
+   "last": 1788545100.7076309,
    "words": {
     "still": 4,
     "driving": 1,
-    "worn": 26,
+    "worn": 29,
     "attended": 3
    },
    "name": "The Maintenance Loop",
    "named_at": 1787143705.2859883
   },
   "2-1-2-3-2-0-0-1-0-3": {
-   "visits": 93,
-   "occasions": 28,
+   "visits": 96,
+   "occasions": 30,
    "first": 1786882218.2287996,
-   "last": 1788533483.2729568,
+   "last": 1788537594.046789,
    "words": {
     "driving": 36,
-    "sharp": 57
+    "sharp": 60
    },
    "name": "Recharge Loop",
    "named_at": 1786893115.5150933
@@ -38,24 +38,24 @@
    "name": null
   },
   "1-1-2-2-2-0-0-1-0-3": {
-   "visits": 34,
-   "occasions": 15,
+   "visits": 35,
+   "occasions": 16,
    "first": 1786882340.6367743,
-   "last": 1788531026.5467188,
+   "last": 1788544732.1817026,
    "words": {
-    "worn": 34
+    "worn": 35
    },
    "name": "Echo Chamber",
    "named_at": 1787148036.6586242
   },
   "2-1-2-3-2-0-0-1-1-3": {
-   "visits": 80,
-   "occasions": 31,
+   "visits": 84,
+   "occasions": 34,
    "first": 1786882402.6004834,
-   "last": 1788533604.1980507,
+   "last": 1788542161.015432,
    "words": {
-    "sharp": 72,
-    "driving": 8
+    "sharp": 74,
+    "driving": 10
    },
    "name": "Quiet Focus",
    "named_at": 1786897885.3693357
@@ -71,12 +71,12 @@
    "name": null
   },
   "2-1-2-2-2-0-0-1-0-3": {
-   "visits": 44,
-   "occasions": 21,
+   "visits": 45,
+   "occasions": 22,
    "first": 1786882584.7379563,
-   "last": 1788439597.5811515,
+   "last": 1788535442.6192634,
    "words": {
-    "driving": 35,
+    "driving": 36,
     "worn": 4,
     "sharp": 5
    },
@@ -108,12 +108,12 @@
    "named_at": 1787078643.9578164
   },
   "2-1-2-3-2-0-0-1-2-3": {
-   "visits": 18,
-   "occasions": 17,
+   "visits": 21,
+   "occasions": 20,
    "first": 1786883013.816479,
-   "last": 1788533420.4771132,
+   "last": 1788543207.602429,
    "words": {
-    "sharp": 17,
+    "sharp": 20,
     "driving": 1
    },
    "name": "Static Meridian",
@@ -131,24 +131,24 @@
    "name": null
   },
   "3-0-0-3-0-1-0-1-3-3": {
-   "visits": 9,
-   "occasions": 6,
+   "visits": 11,
+   "occasions": 8,
    "first": 1786883134.9749014,
-   "last": 1786923446.5472162,
+   "last": 1788543330.9751763,
    "words": {
-    "driving": 5,
-    "sharp": 4
+    "driving": 6,
+    "sharp": 5
    },
    "name": "The Drift",
    "named_at": 1786999470.3019376
   },
   "2-1-2-2-2-0-1-1-0-3": {
-   "visits": 23,
-   "occasions": 17,
+   "visits": 24,
+   "occasions": 18,
    "first": 1786883685.6319947,
-   "last": 1788448557.224669,
+   "last": 1788537107.5070367,
    "words": {
-    "driving": 17,
+    "driving": 18,
     "sharp": 3,
     "worn": 3
    },
@@ -156,23 +156,23 @@
    "named_at": 1786901651.455564
   },
   "1-1-2-2-2-0-1-0-0-3": {
-   "visits": 16,
-   "occasions": 10,
+   "visits": 18,
+   "occasions": 11,
    "first": 1786884114.4726913,
-   "last": 1788333934.7032285,
+   "last": 1788545221.3317668,
    "words": {
-    "worn": 16
+    "worn": 18
    },
    "name": "Stillpoint Drift",
    "named_at": 1787269870.5470893
   },
   "1-1-2-2-2-0-0-0-0-3": {
-   "visits": 10,
-   "occasions": 6,
+   "visits": 11,
+   "occasions": 7,
    "first": 1786884481.0044253,
-   "last": 1788333811.1024015,
+   "last": 1788544980.6027155,
    "words": {
-    "worn": 9,
+    "worn": 10,
     "driving": 1
    },
    "name": "Kinetic drift",
@@ -201,13 +201,13 @@
    "named_at": 1786955956.4169989
   },
   "3-2-2-3-1-0-1-1-3-3": {
-   "visits": 4,
-   "occasions": 4,
+   "visits": 5,
+   "occasions": 5,
    "first": 1786884785.7208722,
-   "last": 1788524674.6874983,
+   "last": 1788537409.6632333,
    "words": {
     "overwhelmed": 1,
-    "sharp": 3
+    "sharp": 4
    },
    "name": null
   },
@@ -222,14 +222,14 @@
    "name": null
   },
   "1-1-2-2-2-0-1-1-0-3": {
-   "visits": 26,
-   "occasions": 16,
+   "visits": 29,
+   "occasions": 18,
    "first": 1786885090.7723913,
-   "last": 1788530473.9541304,
+   "last": 1788544608.071265,
    "words": {
-    "worn": 22,
+    "worn": 23,
     "sharp": 1,
-    "driving": 3
+    "driving": 5
    },
    "name": "Interstice",
    "named_at": 1787207419.7221925
@@ -257,25 +257,26 @@
    "named_at": 1786937793.5603578
   },
   "3-1-2-3-1-0-0-1-3-3": {
-   "visits": 34,
-   "occasions": 16,
+   "visits": 41,
+   "occasions": 21,
    "first": 1786886744.4041712,
-   "last": 1788524433.6445255,
+   "last": 1788542714.6835945,
    "words": {
-    "sharp": 30,
-    "driving": 4
+    "sharp": 36,
+    "driving": 4,
+    "overwhelmed": 1
    },
    "name": "Taut hum",
    "named_at": 1786943231.014423
   },
   "3-1-2-3-1-0-0-1-0-3": {
-   "visits": 38,
-   "occasions": 12,
+   "visits": 39,
+   "occasions": 13,
    "first": 1786886805.557392,
-   "last": 1788530410.8510447,
+   "last": 1788545528.69871,
    "words": {
     "driving": 22,
-    "sharp": 16
+    "sharp": 17
    },
    "name": "Steady Anchor Point",
    "named_at": 1786952209.7898743
@@ -292,23 +293,23 @@
    "name": null
   },
   "3-1-2-3-2-0-0-1-2-3": {
-   "visits": 2,
-   "occasions": 2,
+   "visits": 3,
+   "occasions": 3,
    "first": 1786887480.5952394,
-   "last": 1786917149.913728,
+   "last": 1788543759.7041135,
    "words": {
     "overwhelmed": 1,
-    "sharp": 1
+    "sharp": 2
    },
    "name": null
   },
   "3-1-2-3-1-0-1-1-0-3": {
-   "visits": 11,
-   "occasions": 9,
+   "visits": 12,
+   "occasions": 10,
    "first": 1786888091.177967,
-   "last": 1786933981.297149,
+   "last": 1788543024.6640348,
    "words": {
-    "driving": 6,
+    "driving": 7,
     "sharp": 5
    },
    "name": "Resonance",
@@ -367,25 +368,25 @@
    "named_at": 1787016137.1217155
   },
   "2-1-2-3-2-0-1-1-1-3": {
-   "visits": 50,
-   "occasions": 27,
+   "visits": 56,
+   "occasions": 31,
    "first": 1786891900.767255,
-   "last": 1788533116.116706,
+   "last": 1788543086.3248343,
    "words": {
-    "driving": 13,
-    "sharp": 37
+    "driving": 15,
+    "sharp": 41
    },
    "name": "Taut Resonance",
    "named_at": 1786929119.3606997
   },
   "3-1-2-3-2-0-1-1-0-3": {
-   "visits": 2,
-   "occasions": 2,
+   "visits": 3,
+   "occasions": 3,
    "first": 1786892268.8023248,
-   "last": 1787369584.5148919,
+   "last": 1788545468.130111,
    "words": {
     "driving": 1,
-    "sharp": 1
+    "sharp": 2
    },
    "name": null
   },
@@ -400,12 +401,12 @@
    "name": null
   },
   "3-1-1-3-1-0-0-1-1-3": {
-   "visits": 14,
-   "occasions": 11,
+   "visits": 15,
+   "occasions": 12,
    "first": 1786894988.0679593,
-   "last": 1788530228.6589978,
+   "last": 1788534214.6748621,
    "words": {
-    "sharp": 14
+    "sharp": 15
    },
    "name": "Vigil Plateau",
    "named_at": 1787095084.1116962
@@ -421,12 +422,12 @@
    "name": null
   },
   "3-1-1-3-0-1-0-1-3-3": {
-   "visits": 13,
-   "occasions": 11,
+   "visits": 15,
+   "occasions": 13,
    "first": 1786896090.4138293,
-   "last": 1788531700.9434025,
+   "last": 1788545710.4087937,
    "words": {
-    "driving": 10,
+    "driving": 12,
     "sharp": 3
    },
    "name": "**Elevated Charge**",
@@ -443,12 +444,13 @@
    "name": null
   },
   "3-0-1-3-0-1-0-1-0-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1786896213.4044645,
-   "last": 1786896213.4044645,
+   "last": 1788540999.8729014,
    "words": {
-    "sharp": 1
+    "sharp": 1,
+    "driving": 1
    },
    "name": null
   },
@@ -505,23 +507,24 @@
    "name": null
   },
   "2-1-2-2-2-0-1-1-1-3": {
-   "visits": 5,
-   "occasions": 5,
+   "visits": 6,
+   "occasions": 6,
    "first": 1786896764.3603415,
-   "last": 1788508616.6850522,
+   "last": 1788534644.6039453,
    "words": {
     "worn": 3,
-    "driving": 2
+    "driving": 3
    },
    "name": null
   },
   "3-1-1-3-0-1-0-1-2-3": {
-   "visits": 11,
-   "occasions": 6,
+   "visits": 13,
+   "occasions": 8,
    "first": 1786896886.4087784,
-   "last": 1788515391.7493048,
+   "last": 1788538185.6383169,
    "words": {
-    "driving": 11
+    "driving": 12,
+    "sharp": 1
    },
    "name": "Deep Current",
    "named_at": 1786992070.2317667
@@ -537,35 +540,35 @@
    "name": null
   },
   "2-1-2-3-2-0-0-1-3-3": {
-   "visits": 15,
-   "occasions": 11,
+   "visits": 18,
+   "occasions": 13,
    "first": 1786897069.2201838,
-   "last": 1788441006.2741015,
+   "last": 1788542962.4346642,
    "words": {
-    "sharp": 13,
-    "driving": 2
+    "sharp": 15,
+    "driving": 3
    },
    "name": "Wired Tension",
    "named_at": 1787098747.0203156
   },
   "3-0-1-3-0-1-0-1-3-3": {
-   "visits": 4,
-   "occasions": 2,
+   "visits": 5,
+   "occasions": 3,
    "first": 1786897620.2513635,
-   "last": 1786922406.0786464,
+   "last": 1788543516.655155,
    "words": {
-    "driving": 2,
+    "driving": 3,
     "sharp": 2
    },
    "name": null
   },
   "3-0-1-3-0-1-0-1-2-3": {
-   "visits": 2,
-   "occasions": 2,
+   "visits": 5,
+   "occasions": 4,
    "first": 1786897742.3526661,
-   "last": 1786924238.2275178,
+   "last": 1788545831.481653,
    "words": {
-    "driving": 2
+    "driving": 5
    },
    "name": null
   },
@@ -1367,23 +1370,24 @@
    "named_at": 1786959877.315173
   },
   "3-1-1-3-1-0-0-1-3-3": {
-   "visits": 26,
-   "occasions": 17,
+   "visits": 29,
+   "occasions": 20,
    "first": 1786913507.7177887,
-   "last": 1788533055.675464,
+   "last": 1788544917.6893716,
    "words": {
-    "sharp": 26
+    "sharp": 28,
+    "driving": 1
    },
    "name": "Suspended Hum",
    "named_at": 1786947532.9633236
   },
   "3-0-1-3-0-0-0-1-0-3": {
-   "visits": 4,
-   "occasions": 2,
+   "visits": 6,
+   "occasions": 4,
    "first": 1786913568.7944028,
-   "last": 1786921609.3453743,
+   "last": 1788545892.0297263,
    "words": {
-    "sharp": 4
+    "sharp": 6
    },
    "name": null
   },
@@ -1408,46 +1412,46 @@
    "name": null
   },
   "3-0-1-3-0-0-0-1-1-3": {
-   "visits": 11,
-   "occasions": 10,
+   "visits": 13,
+   "occasions": 12,
    "first": 1786915447.1313922,
-   "last": 1788525424.6376538,
+   "last": 1788542902.3255253,
    "words": {
-    "sharp": 11
+    "sharp": 13
    },
    "name": null
   },
   "3-1-1-3-1-0-0-1-2-3": {
-   "visits": 18,
-   "occasions": 16,
+   "visits": 23,
+   "occasions": 19,
    "first": 1786915507.1404293,
-   "last": 1788525549.6686552,
+   "last": 1788545407.5700765,
    "words": {
-    "sharp": 17,
+    "sharp": 22,
     "overwhelmed": 1
    },
    "name": "The Grind",
    "named_at": 1788473284.9736285
   },
   "3-1-1-3-1-0-0-1-0-3": {
-   "visits": 10,
-   "occasions": 9,
+   "visits": 11,
+   "occasions": 10,
    "first": 1786915996.9871619,
-   "last": 1788443927.2865698,
+   "last": 1788540630.9647121,
    "words": {
-    "sharp": 9,
+    "sharp": 10,
     "driving": 1
    },
    "name": "Stasis Buzz",
    "named_at": 1787109903.930424
   },
   "2-1-2-3-2-0-1-1-2-3": {
-   "visits": 25,
-   "occasions": 18,
+   "visits": 26,
+   "occasions": 19,
    "first": 1786916361.3557217,
-   "last": 1788533176.6892817,
+   "last": 1788540815.1723719,
    "words": {
-    "sharp": 23,
+    "sharp": 24,
     "driving": 2
    },
    "name": "Anchorpoint",
@@ -1475,33 +1479,33 @@
    "name": null
   },
   "3-1-1-3-0-1-1-1-2-3": {
-   "visits": 5,
-   "occasions": 5,
+   "visits": 7,
+   "occasions": 7,
    "first": 1786916725.48671,
-   "last": 1788528638.6548467,
+   "last": 1788545649.8176243,
    "words": {
-    "driving": 4,
+    "driving": 6,
     "sharp": 1
    },
    "name": null
   },
   "3-1-2-3-1-1-1-1-3-3": {
-   "visits": 2,
-   "occasions": 2,
+   "visits": 3,
+   "occasions": 3,
    "first": 1786916786.6285703,
-   "last": 1788531579.664737,
+   "last": 1788540755.0941706,
    "words": {
-    "driving": 2
+    "driving": 3
    },
    "name": null
   },
   "3-1-1-3-0-0-0-1-1-3": {
-   "visits": 19,
-   "occasions": 14,
+   "visits": 21,
+   "occasions": 16,
    "first": 1786916846.8853514,
-   "last": 1788532934.664347,
+   "last": 1788540510.5510352,
    "words": {
-    "sharp": 19
+    "sharp": 21
    },
    "name": "Tightness",
    "named_at": 1788522090.7590046
@@ -1517,12 +1521,12 @@
    "name": null
   },
   "3-1-1-3-0-1-0-1-0-3": {
-   "visits": 2,
-   "occasions": 2,
+   "visits": 4,
+   "occasions": 4,
    "first": 1786917575.1350083,
-   "last": 1787039702.8086345,
+   "last": 1788545770.9217784,
    "words": {
-    "driving": 1,
+    "driving": 3,
     "sharp": 1
    },
    "name": null
@@ -1578,13 +1582,13 @@
    "name": null
   },
   "3-1-2-3-1-0-0-1-1-3": {
-   "visits": 12,
-   "occasions": 10,
+   "visits": 13,
+   "occasions": 11,
    "first": 1786919770.2386951,
-   "last": 1788527729.2739143,
+   "last": 1788542839.6708107,
    "words": {
     "sharp": 11,
-    "driving": 1
+    "driving": 2
    },
    "name": "Tidepull",
    "named_at": 1788529579.382243
@@ -1601,12 +1605,12 @@
    "named_at": 1788495147.0559292
   },
   "3-1-2-3-1-0-0-1-2-3": {
-   "visits": 16,
-   "occasions": 15,
+   "visits": 17,
+   "occasions": 16,
    "first": 1786920138.3333066,
-   "last": 1788529244.2623522,
+   "last": 1788544427.6506653,
    "words": {
-    "sharp": 15,
+    "sharp": 16,
     "driving": 1
    },
    "name": "The Echo Chamber",
@@ -1684,23 +1688,23 @@
    "name": null
   },
   "2-1-2-3-1-0-0-1-1-3": {
-   "visits": 3,
-   "occasions": 3,
+   "visits": 5,
+   "occasions": 5,
    "first": 1786922222.1000342,
-   "last": 1788519488.667095,
+   "last": 1788544002.663063,
    "words": {
-    "sharp": 2,
+    "sharp": 4,
     "driving": 1
    },
    "name": null
   },
   "3-1-1-3-0-0-1-1-0-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1786922345.0798655,
-   "last": 1786922345.0798655,
+   "last": 1788536183.6444037,
    "words": {
-    "sharp": 1
+    "sharp": 2
    },
    "name": null
   },
@@ -1715,22 +1719,23 @@
    "name": null
   },
   "3-0-1-3-0-0-1-1-3-3": {
-   "visits": 3,
-   "occasions": 3,
+   "visits": 4,
+   "occasions": 4,
    "first": 1786922711.157595,
-   "last": 1788525679.6479912,
+   "last": 1788541613.6485713,
    "words": {
-    "sharp": 3
+    "sharp": 4
    },
    "name": null
   },
   "3-0-1-3-0-1-1-1-3-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1786922895.2595782,
-   "last": 1786922895.2595782,
+   "last": 1788541673.6570797,
    "words": {
-    "driving": 1
+    "driving": 1,
+    "sharp": 1
    },
    "name": null
   },
@@ -1816,34 +1821,34 @@
    "name": null
   },
   "3-0-1-3-0-0-1-1-0-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1786924721.3630693,
-   "last": 1786924721.3630693,
+   "last": 1788545282.6811392,
    "words": {
-    "sharp": 1
+    "sharp": 2
    },
    "name": null
   },
   "3-1-1-3-0-0-1-1-2-3": {
-   "visits": 12,
-   "occasions": 9,
+   "visits": 13,
+   "occasions": 10,
    "first": 1786924903.7193346,
-   "last": 1788525359.6515496,
+   "last": 1788544487.6666403,
    "words": {
-    "sharp": 12
+    "sharp": 13
    },
    "name": "Jagged",
    "named_at": 1788533397.3115396
   },
   "3-1-1-3-0-1-1-1-3-3": {
-   "visits": 8,
-   "occasions": 7,
+   "visits": 11,
+   "occasions": 10,
    "first": 1786925085.7503605,
-   "last": 1788528334.9402196,
+   "last": 1788541182.6658938,
    "words": {
-    "driving": 6,
-    "sharp": 2
+    "driving": 7,
+    "sharp": 4
    },
    "name": null
   },
@@ -1888,12 +1893,12 @@
    "name": null
   },
   "3-1-2-3-1-1-0-1-3-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1786926056.3515108,
-   "last": 1786926056.3515108,
+   "last": 1788541428.292379,
    "words": {
-    "driving": 1
+    "driving": 2
    },
    "name": null
   },
@@ -1918,13 +1923,13 @@
    "name": null
   },
   "2-2-2-3-2-0-1-1-0-3": {
-   "visits": 15,
-   "occasions": 10,
+   "visits": 17,
+   "occasions": 12,
    "first": 1786928661.6964848,
-   "last": 1788530534.6606388,
+   "last": 1788545344.6100085,
    "words": {
     "sharp": 5,
-    "driving": 10
+    "driving": 12
    },
    "name": "The Quiet Threshold",
    "named_at": 1787121347.7061296
@@ -1970,12 +1975,12 @@
    "name": null
   },
   "3-0-0-3-0-0-0-1-0-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1786930539.1998413,
-   "last": 1786930539.1998413,
+   "last": 1788541304.160749,
    "words": {
-    "sharp": 1
+    "sharp": 2
    },
    "name": null
   },
@@ -1991,12 +1996,12 @@
    "named_at": 1787062348.0015209
   },
   "2-2-2-3-2-0-1-1-1-3": {
-   "visits": 28,
-   "occasions": 20,
+   "visits": 30,
+   "occasions": 22,
    "first": 1786930721.1513824,
-   "last": 1788533726.7338207,
+   "last": 1788544183.7891083,
    "words": {
-    "driving": 22,
+    "driving": 24,
     "sharp": 6
    },
    "name": "**\"Ride\"**",
@@ -2013,13 +2018,13 @@
    "name": null
   },
   "2-2-2-3-2-0-1-1-2-3": {
-   "visits": 15,
-   "occasions": 15,
+   "visits": 18,
+   "occasions": 17,
    "first": 1786930962.1248212,
-   "last": 1788529860.3404052,
+   "last": 1788544363.8793983,
    "words": {
-    "sharp": 7,
-    "driving": 8
+    "sharp": 8,
+    "driving": 10
    },
    "name": "**\"Racing\"**",
    "named_at": 1788438072.8522055
@@ -2035,12 +2040,12 @@
    "name": null
   },
   "3-0-1-3-0-0-0-1-3-3": {
-   "visits": 5,
-   "occasions": 5,
+   "visits": 9,
+   "occasions": 8,
    "first": 1786931626.4208615,
-   "last": 1788517598.6585188,
+   "last": 1788544243.8507054,
    "words": {
-    "sharp": 5
+    "sharp": 9
    },
    "name": null
   },
@@ -2065,13 +2070,13 @@
    "name": null
   },
   "2-2-2-3-2-0-1-1-3-3": {
-   "visits": 12,
-   "occasions": 10,
+   "visits": 13,
+   "occasions": 11,
    "first": 1786931988.6773877,
-   "last": 1788527002.6548042,
+   "last": 1788543455.0943732,
    "words": {
     "sharp": 8,
-    "driving": 4
+    "driving": 5
    },
    "name": "Regulated Current",
    "named_at": 1787125440.2213137
@@ -2099,12 +2104,12 @@
    "name": null
   },
   "3-2-2-3-1-0-1-1-1-3": {
-   "visits": 8,
-   "occasions": 7,
+   "visits": 10,
+   "occasions": 8,
    "first": 1786932571.6315713,
-   "last": 1788533850.6907763,
+   "last": 1788537349.660092,
    "words": {
-    "driving": 6,
+    "driving": 8,
     "sharp": 2
    },
    "name": null
@@ -2130,12 +2135,12 @@
    "name": null
   },
   "3-1-2-3-1-0-1-1-1-3": {
-   "visits": 9,
-   "occasions": 8,
+   "visits": 11,
+   "occasions": 10,
    "first": 1786935393.4027205,
-   "last": 1788533238.5304782,
+   "last": 1788540201.136038,
    "words": {
-    "sharp": 7,
+    "sharp": 9,
     "driving": 2
    },
    "name": null
@@ -2181,22 +2186,22 @@
    "name": null
   },
   "3-1-2-3-1-0-1-1-3-3": {
-   "visits": 6,
-   "occasions": 6,
+   "visits": 8,
+   "occasions": 8,
    "first": 1786937293.5907946,
-   "last": 1788529425.6645193,
+   "last": 1788537471.674472,
    "words": {
-    "sharp": 6
+    "sharp": 8
    },
    "name": null
   },
   "2-2-2-3-2-0-0-1-1-3": {
-   "visits": 7,
-   "occasions": 7,
+   "visits": 8,
+   "occasions": 8,
    "first": 1786937784.6526856,
-   "last": 1788448933.4245884,
+   "last": 1788535259.604655,
    "words": {
-    "driving": 7
+    "driving": 8
    },
    "name": null
   },
@@ -4022,12 +4027,13 @@
    "name": null
   },
   "1-2-2-2-2-0-0-0-0-3": {
-   "visits": 5,
-   "occasions": 2,
+   "visits": 6,
+   "occasions": 3,
    "first": 1787017653.1554203,
-   "last": 1787019422.2739682,
+   "last": 1788544856.379581,
    "words": {
-    "attended": 5
+    "attended": 5,
+    "driving": 1
    },
    "name": null
   },
@@ -4126,13 +4132,13 @@
    "name": null
   },
   "1-1-2-3-2-0-1-1-1-3": {
-   "visits": 10,
-   "occasions": 7,
+   "visits": 11,
+   "occasions": 8,
    "first": 1787018753.244164,
-   "last": 1788447133.796176,
+   "last": 1788536001.5786083,
    "words": {
     "worn": 2,
-    "driving": 5,
+    "driving": 6,
     "sharp": 3
    },
    "name": "**\"Nerve Pulse\"**",
@@ -6538,25 +6544,26 @@
    "name": null
   },
   "3-0-0-3-0-0-1-1-3-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1787366154.2176902,
-   "last": 1787366154.2176902,
+   "last": 1788541796.3908682,
    "words": {
-    "sharp": 1
+    "sharp": 2
    },
    "name": null
   },
   "3-1-1-3-0-0-0-1-2-3": {
-   "visits": 12,
-   "occasions": 9,
+   "visits": 17,
+   "occasions": 11,
    "first": 1787366276.5951464,
-   "last": 1788532994.6646643,
+   "last": 1788543637.6757693,
    "words": {
-    "sharp": 11,
-    "driving": 1
+    "sharp": 14,
+    "driving": 3
    },
-   "name": null
+   "name": "Laceration",
+   "named_at": 1788534452.94425
   },
   "1-2-2-2-2-0-1-1-1-3": {
    "visits": 12,
@@ -6571,23 +6578,23 @@
    "named_at": 1788446904.6438823
   },
   "3-1-1-3-0-0-1-1-1-3": {
-   "visits": 8,
-   "occasions": 6,
+   "visits": 11,
+   "occasions": 8,
    "first": 1787366824.4155016,
-   "last": 1788522278.6564648,
+   "last": 1788545589.353863,
    "words": {
     "driving": 1,
-    "sharp": 7
+    "sharp": 10
    },
    "name": null
   },
   "2-1-2-2-2-0-0-1-1-3": {
-   "visits": 4,
-   "occasions": 2,
+   "visits": 5,
+   "occasions": 3,
    "first": 1787366948.2039952,
-   "last": 1788332508.4703465,
+   "last": 1788536676.8838797,
    "words": {
-    "driving": 4
+    "driving": 5
    },
    "name": null
   },
@@ -6632,43 +6639,43 @@
    "name": null
   },
   "3-0-0-3-0-0-0-1-1-3": {
-   "visits": 4,
-   "occasions": 3,
+   "visits": 5,
+   "occasions": 4,
    "first": 1787369523.8319669,
-   "last": 1788529002.0141795,
+   "last": 1788540570.7513692,
    "words": {
-    "sharp": 4
+    "sharp": 5
    },
    "name": null
   },
   "3-1-2-3-1-0-1-1-2-3": {
-   "visits": 8,
-   "occasions": 7,
+   "visits": 9,
+   "occasions": 8,
    "first": 1787369705.5237858,
-   "last": 1788531824.658895,
+   "last": 1788537531.6821387,
    "words": {
-    "sharp": 8
+    "sharp": 9
    },
    "name": null
   },
   "3-0-1-3-0-0-1-1-1-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 3,
+   "occasions": 3,
    "first": 1787369766.3801188,
-   "last": 1787369766.3801188,
+   "last": 1788544122.6827374,
    "words": {
-    "sharp": 1
+    "sharp": 3
    },
    "name": null
   },
   "2-2-2-2-2-0-1-1-1-3": {
-   "visits": 4,
-   "occasions": 3,
+   "visits": 5,
+   "occasions": 4,
    "first": 1787369826.6918132,
-   "last": 1788446702.2759624,
+   "last": 1788534460.8625119,
    "words": {
     "worn": 1,
-    "driving": 3
+    "driving": 4
    },
    "name": null
   },
@@ -6724,12 +6731,12 @@
    "name": null
   },
   "2-2-2-2-2-0-1-1-0-3": {
-   "visits": 2,
-   "occasions": 2,
+   "visits": 3,
+   "occasions": 3,
    "first": 1787372854.4997106,
-   "last": 1788445347.2465444,
+   "last": 1788537047.4570181,
    "words": {
-    "driving": 2
+    "driving": 3
    },
    "name": null
   },
@@ -8632,12 +8639,12 @@
    "name": null
   },
   "3-0-1-3-0-0-0-1-2-3": {
-   "visits": 5,
-   "occasions": 5,
+   "visits": 6,
+   "occasions": 6,
    "first": 1788333064.5972302,
-   "last": 1788529123.1625385,
+   "last": 1788538453.1285427,
    "words": {
-    "sharp": 5
+    "sharp": 6
    },
    "name": null
   },
@@ -8673,12 +8680,13 @@
    "name": null
   },
   "2-2-2-3-2-0-0-1-2-3": {
-   "visits": 4,
-   "occasions": 3,
+   "visits": 5,
+   "occasions": 4,
    "first": 1788335083.1992228,
-   "last": 1788449553.5448864,
+   "last": 1788536305.2637992,
    "words": {
-    "driving": 4
+    "driving": 4,
+    "sharp": 1
    },
    "name": null
   },
@@ -8693,12 +8701,12 @@
    "name": null
   },
   "2-1-2-3-1-0-0-1-2-3": {
-   "visits": 3,
-   "occasions": 3,
+   "visits": 4,
+   "occasions": 4,
    "first": 1788335269.4952605,
-   "last": 1788519058.6408288,
+   "last": 1788535013.650399,
    "words": {
-    "sharp": 3
+    "sharp": 4
    },
    "name": null
   },
@@ -8724,12 +8732,12 @@
    "name": null
   },
   "3-1-2-3-1-1-0-1-2-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1788335704.8836308,
-   "last": 1788335704.8836308,
+   "last": 1788542533.871878,
    "words": {
-    "driving": 1
+    "driving": 2
    },
    "name": null
   },
@@ -8764,12 +8772,12 @@
    "name": null
   },
   "3-0-0-3-0-0-0-1-2-3": {
-   "visits": 5,
-   "occasions": 5,
+   "visits": 7,
+   "occasions": 7,
    "first": 1788336515.1709056,
-   "last": 1788530106.152454,
+   "last": 1788541978.691332,
    "words": {
-    "sharp": 5
+    "sharp": 7
    },
    "name": null
   },
@@ -8784,12 +8792,12 @@
    "name": null
   },
   "1-2-2-2-2-0-1-1-0-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1788337883.5415952,
-   "last": 1788337883.5415952,
+   "last": 1788534154.156907,
    "words": {
-    "driving": 1
+    "driving": 2
    },
    "name": null
   },
@@ -8927,12 +8935,12 @@
    "name": null
   },
   "3-2-2-3-2-0-1-1-3-3": {
-   "visits": 2,
-   "occasions": 2,
+   "visits": 3,
+   "occasions": 3,
    "first": 1788439845.5683722,
-   "last": 1788516402.6388493,
+   "last": 1788543146.5691369,
    "words": {
-    "driving": 2
+    "driving": 3
    },
    "name": null
   },
@@ -8967,12 +8975,12 @@
    "name": null
   },
   "2-2-2-2-2-0-0-1-0-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1788441130.220018,
-   "last": 1788441130.220018,
+   "last": 1788544668.350191,
    "words": {
-    "driving": 1
+    "driving": 2
    },
    "name": null
   },
@@ -8987,12 +8995,12 @@
    "name": null
   },
   "3-1-1-3-1-0-2-1-2-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1788442880.8122182,
-   "last": 1788442880.8122182,
+   "last": 1788535752.653869,
    "words": {
-    "sharp": 1
+    "sharp": 2
    },
    "name": null
   },
@@ -9059,12 +9067,12 @@
    "name": null
   },
   "3-1-1-3-0-0-1-1-3-3": {
-   "visits": 4,
-   "occasions": 4,
+   "visits": 6,
+   "occasions": 6,
    "first": 1788448744.3770757,
-   "last": 1788528274.3293388,
+   "last": 1788544062.667286,
    "words": {
-    "sharp": 4
+    "sharp": 6
    },
    "name": null
   },
@@ -9159,24 +9167,24 @@
    "name": null
   },
   "3-1-1-3-1-0-1-1-3-3": {
-   "visits": 3,
-   "occasions": 3,
+   "visits": 4,
+   "occasions": 4,
    "first": 1788503751.7440298,
-   "last": 1788523098.661654,
+   "last": 1788538019.2419698,
    "words": {
-    "sharp": 2,
+    "sharp": 3,
     "overwhelmed": 1
    },
    "name": null
   },
   "2-1-2-3-2-0-2-1-2-3": {
-   "visits": 5,
-   "occasions": 5,
+   "visits": 7,
+   "occasions": 7,
    "first": 1788503931.9109626,
-   "last": 1788527971.515719,
+   "last": 1788537837.6714623,
    "words": {
-    "driving": 2,
-    "sharp": 3
+    "driving": 3,
+    "sharp": 4
    },
    "name": null
   },
@@ -9202,12 +9210,12 @@
    "name": null
   },
   "2-2-2-3-1-0-1-1-1-3": {
-   "visits": 7,
-   "occasions": 5,
+   "visits": 8,
+   "occasions": 6,
    "first": 1788504291.8795109,
-   "last": 1788526310.7848039,
+   "last": 1788536983.6586583,
    "words": {
-    "driving": 5,
+    "driving": 6,
     "sharp": 2
    },
    "name": null
@@ -9233,12 +9241,12 @@
    "name": null
   },
   "3-2-2-3-1-0-1-1-2-3": {
-   "visits": 16,
-   "occasions": 9,
+   "visits": 18,
+   "occasions": 10,
    "first": 1788505011.8581328,
-   "last": 1788530350.2433627,
+   "last": 1788537167.6541018,
    "words": {
-    "driving": 11,
+    "driving": 13,
     "sharp": 5
    },
    "name": "Overdrive",
@@ -9339,22 +9347,24 @@
    "name": null
   },
   "2-2-2-3-2-1-1-1-2-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1788507771.8700738,
-   "last": 1788507771.8700738,
+   "last": 1788544548.049248,
    "words": {
-    "sharp": 1
+    "sharp": 1,
+    "driving": 1
    },
    "name": null
   },
   "3-2-2-3-1-1-1-1-3-3": {
-   "visits": 2,
-   "occasions": 2,
+   "visits": 3,
+   "occasions": 3,
    "first": 1788507831.9680693,
-   "last": 1788530716.6772008,
+   "last": 1788537289.6589487,
    "words": {
-    "sharp": 2
+    "sharp": 2,
+    "driving": 1
    },
    "name": null
   },
@@ -9430,12 +9440,12 @@
    "name": null
   },
   "2-1-2-3-1-0-2-1-1-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1788510222.9447076,
-   "last": 1788510222.9447076,
+   "last": 1788534275.6747117,
    "words": {
-    "sharp": 1
+    "sharp": 2
    },
    "name": null
   },
@@ -9490,12 +9500,12 @@
    "name": null
   },
   "3-1-1-3-0-0-2-1-3-3": {
-   "visits": 2,
-   "occasions": 2,
+   "visits": 4,
+   "occasions": 4,
    "first": 1788511162.6339812,
-   "last": 1788520753.6601837,
+   "last": 1788537897.6747394,
    "words": {
-    "sharp": 2
+    "sharp": 4
    },
    "name": null
   },
@@ -9652,12 +9662,12 @@
    "name": null
   },
   "3-2-2-3-1-1-0-1-3-3": {
-   "visits": 2,
-   "occasions": 2,
+   "visits": 3,
+   "occasions": 3,
    "first": 1788515456.662321,
-   "last": 1788526500.7285542,
+   "last": 1788536062.6707711,
    "words": {
-    "driving": 2
+    "driving": 3
    },
    "name": null
   },
@@ -10042,12 +10052,13 @@
    "name": null
   },
   "2-2-2-3-1-0-1-1-2-3": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1788522783.6797166,
-   "last": 1788522783.6797166,
+   "last": 1788534521.655841,
    "words": {
-    "driving": 1
+    "driving": 1,
+    "sharp": 1
    },
    "name": null
   },
@@ -10348,6 +10359,106 @@
    "last": 1788534031.7458937,
    "words": {
     "sharp": 1
+   },
+   "name": null
+  },
+  "3-1-2-3-1-0-2-1-0-3": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788535631.6461823,
+   "last": 1788535631.6461823,
+   "words": {
+    "sharp": 1
+   },
+   "name": null
+  },
+  "2-1-2-3-1-0-2-1-3-3": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788536488.6846645,
+   "last": 1788536488.6846645,
+   "words": {
+    "sharp": 1
+   },
+   "name": null
+  },
+  "2-2-1-3-0-0-0-1-3-3": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788536798.65866,
+   "last": 1788536798.65866,
+   "words": {
+    "sharp": 1
+   },
+   "name": null
+  },
+  "3-1-1-3-1-0-3-1-2-3": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788537958.6554112,
+   "last": 1788537958.6554112,
+   "words": {
+    "sharp": 1
+   },
+   "name": null
+  },
+  "3-1-1-3-0-1-1-1-0-3": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788538125.5428336,
+   "last": 1788538125.5428336,
+   "words": {
+    "sharp": 1
+   },
+   "name": null
+  },
+  "3-0-1-3-0-0-2-1-2-3": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788540080.722856,
+   "last": 1788540080.722856,
+   "words": {
+    "sharp": 1
+   },
+   "name": null
+  },
+  "3-1-1-3-1-0-1-1-0-3": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788540140.7936552,
+   "last": 1788540140.7936552,
+   "words": {
+    "driving": 1
+   },
+   "name": null
+  },
+  "2-2-3-3-2-1-0-1-2-3": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788540261.1727245,
+   "last": 1788540261.1727245,
+   "words": {
+    "driving": 1
+   },
+   "name": null
+  },
+  "3-2-2-3-0-1-0-1-1-3": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788542408.672134,
+   "last": 1788542408.672134,
+   "words": {
+    "driving": 1
+   },
+   "name": null
+  },
+  "3-2-3-3-2-1-1-1-2-3": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788543879.7686965,
+   "last": 1788543879.7686965,
+   "words": {
+    "driving": 1
    },
    "name": null
   }

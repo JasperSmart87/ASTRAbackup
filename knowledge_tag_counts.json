@@ -1,21 +1,21 @@
 {
  "counts": {
-  "movement": 1753,
-  "urge": 1753,
+  "movement": 1766,
+  "urge": 1766,
   "lookleft": 46,
   "point": 48,
   "lookright": 52,
   "offer": 215,
   "curious": 348,
-  "handships": 108,
+  "handships": 109,
   "reach": 50,
   "walk": 2,
   "nod": 96,
   "wave": 25,
-  "speaking": 65,
+  "speaking": 66,
   "sit": 92,
-  "listen": 479,
-  "rest": 92,
+  "listen": 484,
+  "rest": 93,
   "leftalone": 307,
   "vagal": 213,
   "touch": 213,
@@ -26,12 +26,12 @@
   "lookatball": 1,
   "reachviewer": 4,
   "lookatcrystal4": 1,
-  "lookatviewer": 9,
+  "lookatviewer": 12,
   "reachcrystal5": 3,
   "lookatcrystal3": 1,
   "reachball": 1,
   "lookatcrystal1": 1,
   "lookatcrystal2": 1,
-  "reachcrystal0": 3
+  "reachcrystal0": 5
  }
 }

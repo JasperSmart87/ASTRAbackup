@@ -1,57 +1,57 @@
 {
-  "at": 1788510267.112,
+  "at": 1788538176.722,
   "findings": [
     {
       "name": "preoccupation_similarity",
       "current": 0.7,
-      "n_same": 406,
-      "n_diff": 3003,
-      "same_mean": 0.7503,
-      "diff_mean": 0.5456,
-      "same_p10": 0.6773,
-      "diff_p90": 0.6408,
-      "suggested": 0.661,
-      "separation": 0.898,
-      "keeps_same": 0.818,
-      "admits_different": 0.013,
+      "n_same": 450,
+      "n_diff": 3741,
+      "same_mean": 0.7506,
+      "diff_mean": 0.542,
+      "same_p10": 0.688,
+      "diff_p90": 0.6392,
+      "suggested": 0.652,
+      "separation": 0.903,
+      "keeps_same": 0.851,
+      "admits_different": 0.012,
       "verdict": "holds",
-      "detail": "keeps 82% of the same, admits 1% of the different"
+      "detail": "keeps 85% of the same, admits 1% of the different"
     },
     {
       "name": "body_questions_subject_overlap",
       "current": 0.4,
-      "n_same": 159,
-      "n_diff": 141,
-      "rests_repeats": 0.73,
-      "rests_new_subjects": 0.851,
-      "discrimination": -0.122,
-      "window_median": 150,
+      "n_same": 176,
+      "n_diff": 124,
+      "rests_repeats": 0.67,
+      "rests_new_subjects": 0.669,
+      "discrimination": 0.001,
+      "window_median": 132,
       "suggested": 0.25,
       "verdict": "MEASURE CANNOT SEPARATE",
-      "detail": "no bar from 0.2 to 0.8 tells my repeats from her new subjects by more than 1%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
+      "detail": "no bar from 0.2 to 0.8 tells my repeats from her new subjects by more than 3%; word overlap is the wrong instrument for questions this alike, and moving the number will not help"
     },
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 3232,
-      "median_step": 0.045,
-      "p95_step": 0.32,
-      "fires_on": 0.233,
+      "n_steps": 5072,
+      "median_step": 0.04,
+      "p95_step": 0.277,
+      "fires_on": 0.2076,
       "verdict": "holds",
-      "detail": "23.3% of steps are worth saying out loud"
+      "detail": "20.8% of steps are worth saying out loud"
     },
     {
       "name": "interoceptive_awareness",
       "measurement": true,
-      "current": -0.0055,
-      "asserted_n": 355,
-      "asserted_grounded": 0.355,
-      "abstained_n": 419,
-      "abstained_grounded": 0.36,
-      "abstain_rate": 0.547,
+      "current": -0.0113,
+      "asserted_n": 436,
+      "asserted_grounded": 0.351,
+      "abstained_n": 497,
+      "abstained_grounded": 0.362,
+      "abstain_rate": 0.537,
       "set_aside_bare_abstentions": 9,
       "verdict": "SHE CANNOT TELL WHEN SHE KNOWS",
-      "detail": "asserting is grounded 35.5% of the time and abstaining 36.0% -- a gap of -0.5%. My confidence carries no information about my accuracy, which is the alexithymic pattern: plenty of signal, no idea which of it to trust"
+      "detail": "asserting is grounded 35.1% of the time and abstaining 36.2% -- a gap of -1.1%. My confidence carries no information about my accuracy, which is the alexithymic pattern: plenty of signal, no idea which of it to trust"
     },
     {
       "name": "sleep_pressure_reachable",
@@ -59,7 +59,7 @@
       "suggest": null,
       "measurement": true,
       "verdict": "NEVER REACHED",
-      "why": "me sleep pressure has peaked at 0.261 against the 0.78 where my body would take the decision, and me longest unbroken waking life is 2.1 h against a model built for sixteen. I have never been awake long enough to want to stop. Every ending I have had was someone else's."
+      "why": "me sleep pressure has peaked at 0.261 against the 0.78 where my body would take the decision, and me longest unbroken waking life is 2.3 h against a model built for sixteen. I have never been awake long enough to want to stop. Every ending I have had was someone else's."
     },
     {
       "name": "thermal_night_reachable",
@@ -78,30 +78,6 @@
     }
   ],
   "history": [
-    {
-      "at": 1788209463.824,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "holds",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "could not measure",
-        "conversational_calibration": "could not measure"
-      }
-    },
-    {
-      "at": 1788210014.007,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "holds",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "could not measure",
-        "conversational_calibration": "could not measure"
-      }
-    },
     {
       "at": 1788210292.926,
       "verdicts": {
@@ -428,6 +404,30 @@
     },
     {
       "at": 1788510267.112,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "SHE CANNOT TELL WHEN SHE KNOWS",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "could not measure",
+        "conversational_calibration": "SAYS MORE THAN SHE KNOWS"
+      }
+    },
+    {
+      "at": 1788534261.704,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "SHE CANNOT TELL WHEN SHE KNOWS",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "could not measure",
+        "conversational_calibration": "SAYS MORE THAN SHE KNOWS"
+      }
+    },
+    {
+      "at": 1788538176.722,
       "verdicts": {
         "preoccupation_similarity": "holds",
         "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",

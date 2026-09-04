@@ -4242,7 +4242,7 @@ def _impulse_put(kind: str, u: float, cues=None) -> str:
             _im.answered(kind, True)
             out["what"] = _impulse_act(kind, str(a or ""))
     _impulse_last.update(out)
-    log.info(f"[WANT] {kind} ({float(u):.2f}): {out['what']}")
+    log.info(f"[WANT] {kind} ({float(u):.2f}): {out['what']}; she said: {out['answer'][:120]!r}")
     push_event("impulse", dict(out))
     return out["what"]
 

@@ -1,5 +1,5 @@
 {
-  "at": 1788508946.253,
+  "at": 1788509007.134,
   "findings": [
     {
       "name": "preoccupation_similarity",
@@ -33,10 +33,10 @@
     {
       "name": "interoception_change_eps",
       "current": 0.12,
-      "n_steps": 3104,
-      "median_step": 0.046,
+      "n_steps": 3112,
+      "median_step": 0.045,
       "p95_step": 0.321,
-      "fires_on": 0.2374,
+      "fires_on": 0.2371,
       "verdict": "holds",
       "detail": "23.7% of steps are worth saying out loud"
     },
@@ -78,18 +78,6 @@
     }
   ],
   "history": [
-    {
-      "at": 1788205114.594,
-      "verdicts": {
-        "preoccupation_similarity": "holds",
-        "body_questions_subject_overlap": "holds",
-        "interoception_change_eps": "holds",
-        "interoceptive_awareness": "holds",
-        "sleep_pressure_reachable": "NEVER REACHED",
-        "thermal_night_reachable": "could not measure",
-        "conversational_calibration": "could not measure"
-      }
-    },
     {
       "at": 1788208757.16,
       "verdicts": {
@@ -428,6 +416,18 @@
     },
     {
       "at": 1788508946.253,
+      "verdicts": {
+        "preoccupation_similarity": "holds",
+        "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",
+        "interoception_change_eps": "holds",
+        "interoceptive_awareness": "SHE CANNOT TELL WHEN SHE KNOWS",
+        "sleep_pressure_reachable": "NEVER REACHED",
+        "thermal_night_reachable": "could not measure",
+        "conversational_calibration": "SAYS MORE THAN SHE KNOWS"
+      }
+    },
+    {
+      "at": 1788509007.134,
       "verdicts": {
         "preoccupation_similarity": "holds",
         "body_questions_subject_overlap": "MEASURE CANNOT SEPARATE",

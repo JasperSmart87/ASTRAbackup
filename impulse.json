@@ -1,15 +1,22 @@
 {
  "_born": 1788508807.672,
  "paint": {
-  "enjoy": 0.35,
-  "ema": -0.3,
-  "samples": 0,
+  "enjoy": 0.44,
+  "ema": -0.12,
+  "samples": 1,
   "last_done": 0.0,
   "settled": 0.0,
   "times": 0,
   "last_word": "",
   "last_outcome": "",
-  "history": []
+  "history": [
+   {
+    "ts": 1788509887.084,
+    "how": "asked: I said yes",
+    "sample": 0.3,
+    "enjoy": 0.44
+   }
+  ]
  },
  "play": {
   "enjoy": 0.35,

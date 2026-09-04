@@ -1,6 +1,6 @@
 {
-  "signature": "4012133040422372089",
-  "at": 1788473278.856,
+  "signature": "2652011776051588582",
+  "at": 1788509184.451,
   "voiced": [
     "acceptance",
     "affect",
@@ -47,6 +47,7 @@
     "identity",
     "identity_corpus",
     "identity_eval",
+    "impulse",
     "interlocutor_trust",
     "interoception",
     "literature",
@@ -138,6 +139,7 @@
     "identity": "Multi-timescale identity drift (RFE-Core2 \"Witness\" inspired)",
     "identity_corpus": "P6: turn Astra's OWN self-model into identity training pairs, so the \"I\" we wrote into my system prompt (exo) ",
     "identity_eval": "P6 behavioural gate for the IDENTITY adapter",
+    "impulse": "what I want to do, grown from what I have enjoyed",
     "interlocutor_trust": "Per-interlocutor Beta-posterior trust tracker",
     "interoception": "what my body is doing, where my mind can read it",
     "jurist": "Adversarial fact adjudication: Prosecutor → Defense → Judge",

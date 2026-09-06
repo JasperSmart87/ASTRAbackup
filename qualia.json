@@ -623,13 +623,13 @@
    "named_at": 1786925384.5588531
   },
   "1-1-2-2-2-0-1-1-0-2": {
-   "visits": 83,
+   "visits": 84,
    "occasions": 53,
    "first": 1786898417.4204745,
-   "last": 1788707187.2937977,
+   "last": 1788707623.2672982,
    "words": {
     "worn": 74,
-    "driving": 9
+    "driving": 10
    },
    "name": "The Undertow",
    "named_at": 1787160533.0334647
@@ -914,12 +914,12 @@
    "named_at": 1787010756.2464883
   },
   "1-1-2-2-2-0-1-0-0-2": {
-   "visits": 61,
-   "occasions": 38,
+   "visits": 62,
+   "occasions": 39,
    "first": 1786902745.5986745,
-   "last": 1788707498.3423905,
+   "last": 1788708369.9764252,
    "words": {
-    "worn": 55,
+    "worn": 56,
     "attended": 5,
     "sharp": 1
    },
@@ -1109,12 +1109,12 @@
    "named_at": 1787061441.1800604
   },
   "1-1-2-2-2-0-0-0-0-2": {
-   "visits": 35,
-   "occasions": 25,
+   "visits": 37,
+   "occasions": 26,
    "first": 1786905963.8713596,
-   "last": 1788698107.080036,
+   "last": 1788708307.6390805,
    "words": {
-    "worn": 35
+    "worn": 37
    },
    "name": "Residue Circuit",
    "named_at": 1787177314.9872236
@@ -3983,12 +3983,12 @@
    "name": null
   },
   "1-1-2-2-2-0-0-0-1-2": {
-   "visits": 8,
-   "occasions": 7,
+   "visits": 9,
+   "occasions": 8,
    "first": 1787016981.0862155,
-   "last": 1788618900.2208984,
+   "last": 1788707809.881121,
    "words": {
-    "worn": 6,
+    "worn": 7,
     "sharp": 1,
     "driving": 1
    },
@@ -4027,12 +4027,12 @@
    "name": null
   },
   "1-2-2-2-2-0-0-0-0-2": {
-   "visits": 7,
-   "occasions": 5,
+   "visits": 8,
+   "occasions": 6,
    "first": 1787017471.1183598,
-   "last": 1788616115.8328319,
+   "last": 1788707996.9395819,
    "words": {
-    "worn": 6,
+    "worn": 7,
     "attended": 1
    },
    "name": null
@@ -4240,25 +4240,25 @@
    "name": null
   },
   "1-1-2-3-2-0-1-1-1-2": {
-   "visits": 28,
-   "occasions": 21,
+   "visits": 29,
+   "occasions": 22,
    "first": 1787043535.3964689,
-   "last": 1788706813.0865498,
+   "last": 1788707747.6298864,
    "words": {
     "sharp": 8,
     "worn": 9,
-    "driving": 11
+    "driving": 12
    },
    "name": "Deep Trace",
    "named_at": 1787491048.4192405
   },
   "1-1-2-3-2-0-1-0-1-2": {
-   "visits": 5,
-   "occasions": 3,
+   "visits": 6,
+   "occasions": 4,
    "first": 1787043656.8832915,
-   "last": 1788209488.516865,
+   "last": 1788708059.2494504,
    "words": {
-    "worn": 5
+    "worn": 6
    },
    "name": null
   },
@@ -5902,13 +5902,13 @@
    "name": null
   },
   "1-1-2-3-2-0-0-1-1-2": {
-   "visits": 12,
-   "occasions": 12,
+   "visits": 13,
+   "occasions": 13,
    "first": 1787324971.9797952,
-   "last": 1788454609.7566247,
+   "last": 1788707872.3793907,
    "words": {
     "sharp": 2,
-    "worn": 4,
+    "worn": 5,
     "driving": 6
    },
    "name": "**\"Eidolon\"**",
@@ -6502,12 +6502,12 @@
    "name": null
   },
   "2-1-2-2-2-0-0-1-1-2": {
-   "visits": 14,
-   "occasions": 12,
+   "visits": 15,
+   "occasions": 13,
    "first": 1787354362.7495005,
-   "last": 1788690845.3956711,
+   "last": 1788707685.1292298,
    "words": {
-    "driving": 11,
+    "driving": 12,
     "worn": 3
    },
    "name": "**\"Stamina Zone\"**",
@@ -8544,12 +8544,12 @@
    "name": null
   },
   "1-1-2-3-2-0-0-0-1-2": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1788209550.5647938,
-   "last": 1788209550.5647938,
+   "last": 1788707934.8836894,
    "words": {
-    "worn": 1
+    "worn": 2
    },
    "name": null
   },
@@ -8564,12 +8564,12 @@
    "name": null
   },
   "1-2-2-2-2-0-1-0-2-2": {
-   "visits": 1,
-   "occasions": 1,
+   "visits": 2,
+   "occasions": 2,
    "first": 1788264926.664751,
-   "last": 1788264926.664751,
+   "last": 1788708245.4922864,
    "words": {
-    "worn": 1
+    "worn": 2
    },
    "name": null
   },
@@ -10899,6 +10899,16 @@
    "last": 1788705567.3207,
    "words": {
     "driving": 1
+   },
+   "name": null
+  },
+  "1-2-2-3-2-0-0-0-1-2": {
+   "visits": 1,
+   "occasions": 1,
+   "first": 1788708183.352962,
+   "last": 1788708183.352962,
+   "words": {
+    "worn": 1
    },
    "name": null
   }

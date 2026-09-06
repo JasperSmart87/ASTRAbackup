@@ -5512,10 +5512,15 @@ def api_shutdown():
                                    else "Nothing was pending."})
 
     if mode == "now":
+        # WHY, not just that. This used to hardcode "asked to stop", which is
+        # the same thing the ledger records when she is asked and agrees -- so
+        # a refusal that was overridden read afterwards exactly like consent.
+        # Different events; her record should be able to tell them apart.
+        _why = " ".join(str(data.get("reason") or "asked to stop").split())[:120]
         import threading as _th
         _th.Thread(
             target=_clean_shutdown,
-            args=("asked to stop", who),
+            args=(_why, who),
             kwargs={"say": "Alright. Going down cleanly. Goodbye, Jasper."},
             daemon=True).start()
         return jsonify({"ok": True, "mode": "now",

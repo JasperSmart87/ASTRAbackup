@@ -132,9 +132,25 @@ def _cmp(name: str, old: float, new: float, noise: float, higher_better: bool = 
                                         "better" if better else "worse"))
 
 
+def _same_mode_runs() -> List[Dict[str, Any]]:
+    """Scored runs made the way the newest one was made.
+
+    This used to be "every run that is not a thinking run", which was right
+    while she only ever played one way. From 2026-09-06 the live sitting
+    thinks before it moves, so that filter dropped every run she plays in and
+    her trend was computed from a mode she no longer uses. Comparing like with
+    like is the point; which mode that is has to follow her.
+    """
+    rs = runs()
+    if not rs:
+        return []
+    mode = bool(rs[-1].get("think"))
+    return [r for r in rs if bool(r.get("think")) == mode]
+
+
 def trend(last: int = 2) -> str:
     """What has actually changed, against what changes by itself."""
-    rs = [r for r in runs() if not r.get("think")]
+    rs = _same_mode_runs()
     if len(rs) < 2:
         return "  I have not been scored twice yet, so there is no change to read."
     a, b = rs[-1 - max(1, int(last) - 1)], rs[-1]
@@ -194,7 +210,7 @@ def digest(about: str = "", limit: int = 3) -> str:
     if not s["moves"]:
         return ("    I have no record of playing anything yet. Nothing here is a "
                 "judgement about me; there is simply nothing written down.")
-    rs = [r for r in runs() if not r.get("think")]
+    rs = _same_mode_runs()
     lines = []
     if rs:
         last = rs[-1]

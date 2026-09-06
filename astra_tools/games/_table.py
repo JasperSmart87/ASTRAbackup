@@ -173,7 +173,7 @@ def status_text(st: Optional[Dict[str, Any]] = None) -> str:
     return "\n".join(lines)
 
 
-def play(action: str) -> Tuple[str, Optional[str]]:
+def play(action: str, reply: str = "") -> Tuple[str, Optional[str]]:
     """One action on the open game. Returns (text, outcome). A move the game
     will not take comes back with the legal ones, and is recorded as such."""
     with _LOCK:
@@ -190,6 +190,11 @@ def play(action: str) -> Tuple[str, Optional[str]]:
         row = {"game": st["game"], "seed": st["seed"], "state_before": before,
                "action": " ".join(tokens), "legal": legal(st), "n_moves": len(st["moves"]),
                "ts": round(time.time(), 3), "prompt_version": PROMPT_VERSION}
+        # WHAT SHE WROTE, not only what was parsed out of it. The move is the
+        # label; the answer is the thing that produced it, and without it a
+        # graded move cannot be read back to see how she got there.
+        if reply:
+            row["reply"] = str(reply)[:1200]
         if not tokens:
             row.update(outcome="illegal", state_after=before)
             record(row)
@@ -208,7 +213,13 @@ def play(action: str) -> Tuple[str, Optional[str]]:
                 except Exception as e:  # noqa: BLE001
                     text = "I could not work it out ({}: {}).".format(
                         type(e).__name__, str(e)[:80])
-            row.update(outcome="considered", state_after=before)
+            # WHAT THE LOOK SAID. It used to be handed to her and written
+            # down nowhere, so the record could not tell a look that named one
+            # remaining code from a look that named forty. Measured over her
+            # 221 mastermind games: 65 looks would have printed the single code
+            # that fits and she guessed something else every one of those times.
+            row.update(outcome="considered", state_after=before,
+                       looked=str(text)[:800])
             record(row)
             return text, None
         if tokens[0].lower() == "resign":

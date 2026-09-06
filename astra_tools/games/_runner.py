@@ -116,7 +116,7 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
                 considered += 1
             else:
                 looked_only = False
-            text, outcome = _table.play(a)
+            text, outcome = _table.play(a, reply=reply)
             transcript[-1].setdefault("results", []).append(text[:300])
             if is_look:
                 # What I asked for, put where I will actually see it. It went

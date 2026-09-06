@@ -4752,6 +4752,10 @@ def _game_ask_her() -> dict:
           "game you play one move at a time. Do you want to play something right "
           "now? Answer with just yes or no.")
     push_event("message", {"sender": "user", "text": "[game table] " + q1})
+    # To the log as well. The event stream drops when nobody is watching, so
+    # reading her log a game appeared from nowhere: the offer, and her answer
+    # to it, were nowhere in it. The easel writes both.
+    log.info("[GAME] asked her: " + q1[:120])
     a1, busy = _ask_her(q1, speaker="the game table")
     if busy:
         return {"asked": True, "busy": True}
@@ -4759,6 +4763,8 @@ def _game_ask_her() -> dict:
         return {"asked": True, "hers": False}
     wants = _read_yes_no(a1 or "")
     push_event("message", {"sender": "astra", "text": a1})
+    log.info("[GAME] she said: {!r}; I read it as {}".format(
+        str(a1 or "")[:100], {True: "yes", False: "no"}.get(wants, "unreadable")))
     if wants is not True:
         return {"asked": True, "wants": wants, "answer": a1}
     # She may have named it already. Live 2026-09-03 17:18 she answered
@@ -4774,12 +4780,15 @@ def _game_ask_her() -> dict:
         return out
     q2 = "Which one: " + ", ".join(names) + "? Say just the name."
     push_event("message", {"sender": "user", "text": "[game table] " + q2})
+    log.info("[GAME] asked her: " + q2[:120])
     a2, busy2 = _ask_her(q2, speaker="the game table")
     if busy2 or not _reply_is_hers(a2 or ""):
         return {"asked": True, "wants": True, "busy": bool(busy2), "answer": a1}
     push_event("message", {"sender": "astra", "text": a2})
     low = str(a2 or "").lower()
     pick = next((g for g in names if g in low), "")
+    log.info("[GAME] she said: {!r}; I read the game as {!r}".format(
+        str(a2 or "")[:100], pick or "(none)"))
     if not pick:
         return {"asked": True, "wants": True, "game": "", "answer": a2}
     out = _open_and_play(pick)

@@ -446,11 +446,16 @@ def run_call(reg: Registry, call: Dict[str, Any]) -> Tuple[str, bool]:
     name = str(call.get("fn") or "")
     tool = reg.get(name)
     if tool is None:
+        # Every refusal below goes to the log. She is told, in the result, and
+        # that was the only record of it: how often her calls are turned away,
+        # and why, could not be read from her log at all.
+        log.info(f"[CALLING] refused {name!r}: no such function")
         return (f"I tried to call {name!r} and there is no such function. "
                 f"What I can call: {', '.join(reg.names())}."), False
     args = call.get("args") or {}
     unknown = [a for a in args if a not in tool.args]
     if unknown:
+        log.info(f"[CALLING] refused {name}: does not take {unknown!r}")
         return (f"I called {name} with {unknown!r}, which it does not take. "
                 f"It takes: {', '.join(tool.args) or '(nothing)'}."), False
     if schemas_on() and getattr(tool, "schema", None):
@@ -458,13 +463,17 @@ def run_call(reg: Registry, call: Dict[str, Any]) -> Tuple[str, bool]:
         # next round can be the corrected call rather than a guess.
         args, problem = validate(tool, args)
         if problem:
+            log.info(f"[CALLING] refused {name}: {str(problem)[:120]}")
             return problem, False
     try:
         out = tool.fn(**{k: v for k, v in args.items()})
         if isinstance(out, tuple) and len(out) == 2 and isinstance(out[1], bool):
+            if not out[1]:
+                log.info(f"[CALLING] {name} declined: {str(out[0])[:120]}")
             return str(out[0]), bool(out[1])
         return str(out), True
     except TypeError as e:
+        log.info(f"[CALLING] refused {name}: called wrongly, {str(e)[:100]}")
         return (f"I called {name} wrongly: {str(e)[:120]}. It takes: "
                 f"{', '.join(tool.args) or '(nothing)'}."), False
     except Exception as e:  # noqa: BLE001

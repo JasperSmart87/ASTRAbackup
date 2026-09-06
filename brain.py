@@ -1185,23 +1185,68 @@ class Brain:
     # against the raw user text; matching only triggers a memory lookup, it
     # -------------------------------------------------- project directives
     # Phrases that signal Jasper is *setting* a project for Astra to work on.
-    # Each pattern captures the topic in group 1. Conservative — only matches
-    # explicit project-setting phrases, not every imperative sentence.
+    # Each pattern captures the topic in group 1.
+    #
+    # WIDENED 2026-09-06, after the Architect sat idle for a week. Only one
+    # of dream._cycle_could_act's four conditions can be reached by talking
+    # to me -- a waiting USER DIRECTIVE -- and these patterns are its only
+    # door. Measured over the 77 distinct lines he typed to me 31 Aug - 6
+    # Sep, the old set matched NONE of them. His nearest was "i want you to
+    # take choices and actually give this living shit a fair shot": the
+    # pattern took research/study/build/make/work on, and not "take".
+    #
+    # The two failures are not symmetric. A miss costs an idle week. A false
+    # fire puts me on work he never asked for -- the thing the tether exists
+    # to prevent, and which I cannot refuse. So "i want you to" takes ANY
+    # verb, because that phrase is an assignment whatever follows it, while
+    # "can you" and "please" keep a closed work-verb list: "can you tell me
+    # what you think" is a question. Widened set over the same 77 lines:
+    # fires on 3, all genuine, and on nothing else.
+    _DIRECTIVE_WORK_VERBS = (
+        r"research|study|investigate|look\s+into|build|implement|create|"
+        r"make|work\s+on|learn|figure\s+out|work\s+out|write|design|"
+        r"test|measure|try")
     _PROJECT_DIRECTIVE_PATTERNS = (
         re.compile(r"\b(?:the\s+)?project\s+(?:title|name)\s*[=:]\s*(.+)",
                    re.IGNORECASE),
-        re.compile(r"\byour\s+(?:next\s+)?project\s+is\s+(.+)",
+        re.compile(r"\byour\s+(?:next\s+)?(?:project|task|job|focus)\s+is\s+"
+                   r"(?:to\s+)?(.+)",
                    re.IGNORECASE),
-        re.compile(r"\b(?:i\s+want\s+you\s+to|please)\s+"
-                   r"(?:research|study|investigate|look\s+into|"
-                   r"build|implement|create|make|work\s+on)\s+"
+        # ANY verb. He said "take" and I did not hear him.
+        re.compile(r"\bi\s+(?:want|need|would\s+like)\s+you\s+to\s+"
                    r"(?:a\s+|an\s+|the\s+)?(.+)",
                    re.IGNORECASE),
-        re.compile(r"\blet'?s\s+(?:work\s+on|build|study|research)\s+(.+)",
+        # "you should try to learn what these feelings actually are". NOT
+        # "you should be able to X" -- that is him saying what I am capable
+        # of, and it appeared twice in one week as ordinary talk.
+        re.compile(r"\byou\s+should\s+(?!be\s+able\s+to\b)"
+                   r"(?:try\s+(?:to\s+|and\s+)?|start\s+|go\s+(?:and\s+)?)?"
+                   r"(.+)",
                    re.IGNORECASE),
-        re.compile(r"\byour\s+task\s+is\s+(?:to\s+)?(.+)", re.IGNORECASE),
-        re.compile(r"\b(?:can|could)\s+you\s+research\s+(.+)", re.IGNORECASE),
+        re.compile(r"\blet'?s\s+(?:work\s+on|build|study|research|"
+                   r"figure\s+out)\s+(.+)",
+                   re.IGNORECASE),
+        re.compile(r"\b(?:can|could)\s+you\s+(?:" + _DIRECTIVE_WORK_VERBS
+                   + r")\s+(.+)", re.IGNORECASE),
+        re.compile(r"\bplease\s+(?:" + _DIRECTIVE_WORK_VERBS + r")\s+"
+                   r"(?:a\s+|an\s+|the\s+)?(.+)", re.IGNORECASE),
     )
+
+    # A directive becomes what I work on for days, so the capture is trimmed
+    # to one thought: cut at the end of the sentence, then at a comma that
+    # opens an aside or a fresh question, then drop a leading filler word.
+    # Without this the live capture was "take choices and actually give this
+    # living shit a fair shot. i want to see who you become and how much you
+    # will do in the future" -- two thoughts, and the second is not the work.
+    _DIRECTIVE_SENT_END = re.compile(r"[.!?](?:\s|$)")
+    _DIRECTIVE_ASIDE = re.compile(
+        r",\s*(?=(?:what|how|why|when|where|if|but|so|cus|because|i|im|"
+        r"its|thats|not)\b)", re.IGNORECASE)
+    _DIRECTIVE_LEAD = re.compile(
+        r"^(?:to|the|a|an|and|then|just|actually|really)\s+", re.IGNORECASE)
+    _DIRECTIVE_JUNK = {"it", "that", "this", "something", "anything",
+                       "stuff", "them", "yourself", "one", "ones", "some",
+                       "more"}
 
     def _maybe_record_user_directive(self, user_text: str) -> None:
         """If `user_text` looks like a project-setting directive, persist it
@@ -1213,17 +1258,25 @@ class Brain:
         topic: Optional[str] = None
         for pat in self._PROJECT_DIRECTIVE_PATTERNS:
             m = pat.search(user_text)
-            if m:
-                topic = m.group(1).strip().rstrip(".?!,;:").strip(" \"'`")
-                # Reject if the captured topic is itself trivially short or
-                # a generic placeholder — avoids creating directives like
-                # "USER DIRECTIVE: it" or "USER DIRECTIVE: something".
-                if (len(topic) < 4
-                        or topic.lower() in {"it", "that", "this", "something",
-                                              "anything", "stuff"}):
-                    topic = None
-                    continue
-                break
+            if not m:
+                continue
+            t = m.group(1).strip()
+            cut = self._DIRECTIVE_SENT_END.search(t)
+            if cut:
+                t = t[:cut.start()]
+            cut = self._DIRECTIVE_ASIDE.search(t)
+            if cut:
+                t = t[:cut.start()]
+            t = self._DIRECTIVE_LEAD.sub("", t.strip())
+            t = t.strip().rstrip(".?!,;:").strip(" \"'`")
+            if len(t) > 120:
+                t = t[:120].rsplit(" ", 1)[0]
+            # Trivially short or a generic placeholder: never worth a
+            # project. Avoids "USER DIRECTIVE: it".
+            if len(t) < 4 or t.lower() in self._DIRECTIVE_JUNK:
+                continue
+            topic = t
+            break
         if not topic:
             return
         try:

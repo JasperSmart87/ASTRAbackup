@@ -1271,9 +1271,15 @@ class Brain:
             t = t.strip().rstrip(".?!,;:").strip(" \"'`")
             if len(t) > 120:
                 t = t[:120].rsplit(" ", 1)[0]
-            # Trivially short or a generic placeholder: never worth a
-            # project. Avoids "USER DIRECTIVE: it".
-            if len(t) < 4 or t.lower() in self._DIRECTIVE_JUNK:
+            # Trivially short, a bare placeholder, or a verb pointed at
+            # one: "i want you to make it" is not a project. The last case
+            # only became reachable when "i want you to" opened to any verb
+            # -- the closed work-verb list could not capture a bare verb.
+            words = t.lower().split()
+            core = [w for w in words if w not in self._DIRECTIVE_JUNK]
+            if (len(t) < 4
+                    or t.lower() in self._DIRECTIVE_JUNK
+                    or (words[-1] in self._DIRECTIVE_JUNK and len(core) < 2)):
                 continue
             topic = t
             break

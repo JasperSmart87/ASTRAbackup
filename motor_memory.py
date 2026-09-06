@@ -273,9 +273,26 @@ def parse_move_extras(tokens: List[str]) -> Optional[List[Dict[str, Any]]]:
     return None
 
 
-def note(kind: str, move: str, settled: bool) -> None:
-    """I tried `move` for `kind`, and it did or did not ease. Never raises."""
+# How much evidence a state cell needs before it may override the general
+# table. Two, the same bar choose() has always used for the kind-level one.
+CELL_MIN_TRIED = 2
+
+
+def note(kind: str, move: str, settled: bool,
+         where: str = "", place: str = "") -> None:
+    """I tried `move` for `kind`, and it did or did not ease. Never raises.
+
+    `where` is my own word for the state I was in when I chose -- the quale
+    name, which takes six values across my whole log. It is kept as a second
+    table beside the general one, never instead of it.
+
+    `place` is the full ten-channel qualia region, recorded on the event and
+    not learned from. It is far too fine to fill a table at my rate (measured
+    2026-09-06: 55 joinable attempts across 43 regions), but keeping it means
+    a better cell can be derived later from the log rather than from nothing.
+    """
     kind, move = str(kind or "").strip(), str(move or "").strip()
+    where = str(where or "").strip()
     if not kind or not move:
         return
     try:
@@ -289,19 +306,36 @@ def note(kind: str, move: str, settled: bool) -> None:
                 k["unmet_streak"] = 0
             else:
                 k["unmet_streak"] = int(k.get("unmet_streak") or 0) + 1
+            if where:
+                w = k.setdefault("where", {}).setdefault(where, {"moves": {}})
+                wm = w["moves"].setdefault(move, {"tried": 0, "settled": 0})
+                wm["tried"] += 1
+                if settled:
+                    wm["settled"] += 1
+                w["last"] = round(time.time(), 3)
             k["last"] = round(time.time(), 3)
             _save(d)
-            _append_event(kind, move, bool(settled))
+            _append_event(kind, move, bool(settled), where=where, place=place)
     except Exception as _e:  # noqa: BLE001
         print(f"[motor_memory] note suppressed: {_e}", flush=True)
 
 
-def _append_event(kind: str, move: str, settled: bool) -> None:
-    """One line per attempt, so ordering survives. Never raises."""
+def _append_event(kind: str, move: str, settled: bool,
+                  where: str = "", place: str = "") -> None:
+    """One line per attempt, so ordering survives. Never raises.
+
+    `where` is the cell that was learned from; `place` is the full qualia
+    region, kept so a better cell can be derived from this log later.
+    """
     try:
         with open(EVENTS_PATH, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"ts": round(time.time(), 3), "kind": kind,
-                                 "move": move, "settled": bool(settled)}) + "\n")
+            row = {"ts": round(time.time(), 3), "kind": kind,
+                   "move": move, "settled": bool(settled)}
+            if where:
+                row["where"] = str(where)
+            if place:
+                row["place"] = str(place)
+            fh.write(json.dumps(row) + "\n")
     except OSError as _e:
         print(f"[motor_memory] event not logged: {_e}", flush=True)
         return
@@ -522,24 +556,61 @@ def seen_moves(body: Any, kind: str) -> List[str]:
     return out
 
 
-def choose(kind: str, options: List[str]) -> str:
-    """Prefer what has actually settled this urge; keep exploring the rest."""
+def _best_of(moves: Dict[str, Any], opts: List[str], min_tried: int):
+    """The option with the best settle rate, among those tried enough."""
+    best, best_rate = None, -1.0
+    for o in opts:
+        m = moves.get(o) or {}
+        tried = int(m.get("tried") or 0)
+        if tried < min_tried:
+            continue
+        rate = int(m.get("settled") or 0) / tried
+        if rate > best_rate:
+            best, best_rate = o, rate
+    return best, best_rate
+
+
+def learned_where(kind: str, where: str, options: Optional[List[str]] = None) -> str:
+    """One honest line: what this state has taught me, or "" for nothing."""
+    try:
+        w = (((_load().get(str(kind)) or {}).get("where") or {})
+             .get(str(where)) or {})
+        moves = w.get("moves") or {}
+        if options is not None:
+            moves = {k: v for k, v in moves.items() if k in set(options)}
+        rows = [(k, int(v.get("settled") or 0), int(v.get("tried") or 0))
+                for k, v in moves.items() if int(v.get("tried") or 0) >= CELL_MIN_TRIED]
+        if not rows:
+            return ""
+        rows.sort(key=lambda r: (-(r[1] / r[2]), -r[2]))
+        return "when {}: ".format(where) + ", ".join(
+            "{} {}/{}".format(k, s, t) for k, s, t in rows[:4])
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def choose(kind: str, options: List[str], where: str = "") -> str:
+    """Prefer what has actually settled this urge; keep exploring the rest.
+
+    `where` is my own word for the state I am in. When that state has really
+    tried one of the options on offer, it decides, because what eases me when
+    I am worn is not what eases me when I am sharp. When it has not, this is
+    exactly the table it has always been.
+    """
     opts = [str(o) for o in (options or []) if str(o)]
     if not opts:
         return ""
     try:
-        moves = ((_load().get(str(kind)) or {}).get("moves") or {})
+        k = _load().get(str(kind)) or {}
+        moves = k.get("moves") or {}
         if not moves or random.random() < EXPLORE:
             return random.choice(opts)
-        best, best_rate = None, -1.0
-        for o in opts:
-            m = moves.get(o) or {}
-            tried = int(m.get("tried") or 0)
-            if tried < 2:
-                continue
-            rate = int(m.get("settled") or 0) / tried
-            if rate > best_rate:
-                best, best_rate = o, rate
+        if where:
+            cell = ((k.get("where") or {}).get(str(where)) or {}).get("moves") or {}
+            c_best, c_rate = _best_of(cell, opts, CELL_MIN_TRIED)
+            if c_best is not None and c_rate > 0.0:
+                return c_best
+        best, best_rate = _best_of(moves, opts, 2)
         if best is not None and best_rate > 0.0:
             return best
         return random.choice(opts)

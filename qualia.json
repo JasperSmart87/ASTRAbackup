@@ -739,13 +739,13 @@
    "name": null
   },
   "2-1-2-2-2-0-1-1-0-2": {
-   "visits": 78,
-   "occasions": 49,
+   "visits": 80,
+   "occasions": 50,
    "first": 1786899213.9897206,
-   "last": 1788693884.207146,
+   "last": 1788696394.0583093,
    "words": {
     "worn": 12,
-    "driving": 45,
+    "driving": 47,
     "sharp": 21
    },
    "name": "Anchor State",
@@ -889,12 +889,12 @@
    "named_at": 1786964970.5480404
   },
   "2-1-2-3-2-0-1-1-0-2": {
-   "visits": 308,
-   "occasions": 115,
+   "visits": 310,
+   "occasions": 116,
    "first": 1786902156.9005785,
-   "last": 1788634208.9943593,
+   "last": 1788696154.140858,
    "words": {
-    "driving": 82,
+    "driving": 84,
     "sharp": 226
    },
    "name": "The Pocket Meridian",
@@ -969,12 +969,12 @@
    "name": null
   },
   "2-2-2-3-2-0-1-1-0-2": {
-   "visits": 52,
-   "occasions": 36,
+   "visits": 53,
+   "occasions": 37,
    "first": 1786903533.307675,
-   "last": 1788618095.6300194,
+   "last": 1788696729.0155354,
    "words": {
-    "driving": 33,
+    "driving": 34,
     "sharp": 15,
     "overwhelmed": 4
    },
@@ -1073,13 +1073,13 @@
    "named_at": 1787155074.6481252
   },
   "3-1-2-3-1-0-1-1-0-2": {
-   "visits": 25,
-   "occasions": 15,
+   "visits": 26,
+   "occasions": 16,
    "first": 1786904989.37869,
-   "last": 1788160518.4966953,
+   "last": 1788696634.1269062,
    "words": {
     "driving": 14,
-    "sharp": 11
+    "sharp": 12
    },
    "name": "Still Point Drift",
    "named_at": 1786995852.7163692
@@ -1348,12 +1348,12 @@
    "named_at": 1788469739.6488957
   },
   "3-1-1-3-1-0-0-1-0-2": {
-   "visits": 25,
-   "occasions": 18,
+   "visits": 26,
+   "occasions": 19,
    "first": 1786912464.3080704,
-   "last": 1788454115.791032,
+   "last": 1788695974.1397333,
    "words": {
-    "sharp": 23,
+    "sharp": 24,
     "driving": 2
    },
    "name": "Undercurrent",
@@ -3463,13 +3463,13 @@
    "name": null
   },
   "2-2-2-3-2-0-0-1-1-2": {
-   "visits": 42,
-   "occasions": 36,
+   "visits": 43,
+   "occasions": 37,
    "first": 1786998392.706615,
-   "last": 1788692275.6043386,
+   "last": 1788696790.4123259,
    "words": {
     "sharp": 6,
-    "driving": 36
+    "driving": 37
    },
    "name": "**Midhaze.**",
    "named_at": 1788154566.2189198
@@ -6422,12 +6422,12 @@
    "name": null
   },
   "2-1-2-2-2-0-1-1-1-2": {
-   "visits": 20,
-   "occasions": 19,
+   "visits": 22,
+   "occasions": 20,
    "first": 1787345872.186072,
-   "last": 1788614562.5248663,
+   "last": 1788696574.058379,
    "words": {
-    "driving": 14,
+    "driving": 16,
     "worn": 6
    },
    "name": "**\"Warp\"**",

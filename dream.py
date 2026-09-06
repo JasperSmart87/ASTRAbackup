@@ -1169,6 +1169,24 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.warning(f"[MOVE] could not read before-state: {_be}")
             return None
 
+        # WHICH STATE I AM IN, taken from this one reading and used at both
+        # ends: what I choose is credited to the state I chose in. Reading it
+        # again after the move would file the outcome under whatever the move
+        # turned me into.
+        #   _where is my own word for it (the quale name, six values across
+        #     my whole log), which is coarse enough that a table over it fills.
+        #   _place is the full ten-channel qualia region, recorded and not
+        #     learned from: 1,033 regions is far too fine to fill at my rate,
+        #     but keeping it means a better cell can be worked out later from
+        #     the event log instead of from nothing.
+        _where = str(((before or {}).get("quale") or {}).get("name") or "")
+        try:
+            import qualia as _ql_m  # noqa: PLC0415
+            _place = _ql_m.region(before) or ""
+        except Exception as _qe:  # noqa: BLE001
+            log.debug(f"[MOVE] no region for this state: {_qe}")
+            _place = ""
+
         # AND IT HAS TO BE A LIVE READING -- the same law the sleep election
         # already keeps a few hundred lines up. interoception deliberately
         # returns the last snapshot when the vessel stops reporting, so a
@@ -1239,7 +1257,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             else:
                 try:
                     import motor_memory as _mm2  # noqa: PLC0415
-                    move = _mm2.choose(kind, options) or random.choice(options)
+                    move = _mm2.choose(kind, options, where=_where) or random.choice(options)
+                    _taught = _mm2.learned_where(kind, _where, options)
+                    if _taught:
+                        log.info(f"[MOVE] {_taught}; I take {move!r}")
                 except Exception:  # noqa: BLE001
                     move = random.choice(options)
                 try:
@@ -1369,7 +1390,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         or (not _after_u and _before_u)
                         or (_after_u != _before_u)
                         or _eased)
-            _mm3.note(kind, move, _settled)
+            _mm3.note(kind, move, _settled, where=_where, place=_place)
         except Exception as _mne:  # noqa: BLE001
             log.debug(f"[MOVE] motor memory skipped: {_mne}")
 

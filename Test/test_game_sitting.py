@@ -94,9 +94,23 @@ def test_a_second_sitting_does_not_start_while_one_is_in_progress(monkeypatch):
         app._sitting.release()
 
 
+def _stands_in_for_a_sitting(started):
+    """A fake _game_sitting that takes the table, the way the real one does.
+
+    The opener waits to be told the sitting has it before answering, so a
+    stand-in that never answers is a sitting that never started.
+    """
+    def _fake(g, s=None, started_at=None):
+        started.append(g)
+        if started_at is not None:
+            started_at["ok"] = True
+            started_at["evt"].set()
+    return _fake
+
+
 def test_the_play_endpoint_opens_a_game_she_named(client, monkeypatch):
     started = []
-    monkeypatch.setattr(app, "_game_sitting", lambda g, s=None: started.append(g))
+    monkeypatch.setattr(app, "_game_sitting", _stands_in_for_a_sitting(started))
     r = client.post("/api/game/play", json={"game": "Wordle"})
     assert r.status_code == 200 and r.get_json()["playing"] is True
     for _ in range(50):
@@ -115,7 +129,7 @@ def test_the_ask_puts_two_questions_and_names_no_game(client, monkeypatch):
     answers = iter(["yes", "Sokoban, please."])
     monkeypatch.setattr(app, "_ask_her", lambda q, speaker="": (asked.append((q, speaker)) or (next(answers), False)))
     started = []
-    monkeypatch.setattr(app, "_game_sitting", lambda g, s=None: started.append(g))
+    monkeypatch.setattr(app, "_game_sitting", _stands_in_for_a_sitting(started))
     monkeypatch.setattr(app, "push_event", lambda k, d: None)
     out = client.post("/api/game/ask", json={}).get_json()
     assert out["wants"] is True and out["game"] == "sokoban" and out["playing"] is True
@@ -158,7 +172,7 @@ def test_the_state_endpoint(client):
 def test_play_exists_only_with_the_flag_and_is_typed():
     brain_mod = pytest.importorskip("brain")
     src = inspect.getsource(brain_mod.Brain._build_registry)
-    seg = src[src.index("ASTRA_GAMES"):][:2400]
+    seg = src[src.index("ASTRA_GAMES"):][:3200]
     assert '_add("play"' in seg and "/api/game/play" in seg
     assert "doing=True, retain=True" in seg
     assert '"enum": _games' in seg

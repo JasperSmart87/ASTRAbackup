@@ -221,10 +221,22 @@ def client(monkeypatch):
 
 @pytest.fixture
 def sitting_in_progress():
+    """A paint sitting, holding the lock AND saying it is the easel.
+
+    The lock alone is not enough any more, and that is the point: it is
+    shared with the game table, so holding it never meant a hand was on this
+    canvas. /api/brush/ask answered "painting": true from a mastermind
+    sitting (2026-09-04 23:49).
+    """
+    import brush_state
     assert app._sitting.acquire(blocking=False)
+    app._sitting_who[0] = "the easel"
+    brush_state.sitting_begin()
     try:
         yield
     finally:
+        brush_state.sitting_end()
+        app._sitting_who[0] = ""
         app._sitting.release()
 
 
@@ -275,6 +287,7 @@ def test_the_ask_button_does_not_start_a_second_loop(
     out = client.post("/api/brush/ask").get_json()
     assert out["already"] is True and out["resumed"] is False
     assert out["strokes"] == 18 and out["painting"] is True
+    assert out["held_by"] == "the easel"
 
 
 def test_with_no_sitting_the_ask_button_still_resumes(client, monkeypatch):

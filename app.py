@@ -3838,10 +3838,19 @@ def _menu_cut(text):
 # when the ask endpoint "resumed", and the brush processes collided
 # (PermissionError, WinError 32). Eighteen strokes were never saved.
 _sitting = threading.Lock()
+# WHICH of the two holds it. One lock is shared by the easel and the table, so
+# "is a sitting in progress" could not tell them apart: /api/brush/ask answered
+# "painting": true while she was at a mastermind table (2026-09-04 23:49).
+_sitting_who = [""]
 
 
 def _sitting_in_progress():
     return _sitting.locked()
+
+
+def _sitting_kind() -> str:
+    """What the sitting is, or "" when nobody is sitting."""
+    return _sitting_who[0] if _sitting.locked() else ""
 
 
 # ------------------------------------------------------------ her Discord (F)
@@ -4549,12 +4558,31 @@ def _game_lesson(result: dict) -> str:
     return said
 
 
-def _game_sitting(game: str, seed=None) -> None:
-    """One game, under the sitting lock, through her own PLAY lines."""
+def _game_sitting(game: str, seed=None, started=None) -> None:
+    """One game, under the sitting lock, through her own PLAY lines.
+
+    started, when given, is how the opener finds out what really happened:
+    the offer, the spent urge and the answer "I am playing it now" used to be
+    written before this acquire, so a lost race told her all three and nothing
+    ever took them back.
+    """
+    def _say(ok: bool, why: str = "") -> None:
+        if started is not None:
+            started["ok"] = ok
+            started["why"] = why
+            started["evt"].set()
+
     if not _sitting.acquire(blocking=False):
         log.info("[GAME] a sitting is already in progress; not starting another.")
+        _say(False, "something else has the table: " + (_sitting_kind() or "a sitting"))
         return
+    _sitting_who[0] = "the game table"
     try:
+        # The table is hers now, so the offer and the wanting can be spent.
+        import game_state as _gs_open  # noqa: PLC0415
+        _gs_open.offer()
+        _impulse_started("play")
+        _say(True)
         from astra_tools.games import _runner as _gr
         # She thinks before she moves. SYSTEM leaves her nowhere to reason:
         # measured 2026-09-02 in _runner's own comment, about eight tokens a
@@ -4592,7 +4620,19 @@ def _game_sitting(game: str, seed=None) -> None:
         push_event("game_done", dict(_game_last))
     except Exception as _ge:  # noqa: BLE001
         log.warning(f"[GAME] sitting stopped: {type(_ge).__name__}: {_ge}")
+        # It ended, and why. _table.abandon was written for exactly this and
+        # only boot ever called it, so a crashed sitting read as a live game
+        # -- on the dashboard and in her own prompt -- until the next restart.
+        try:
+            from astra_tools.games import _table as _tb_ab  # noqa: PLC0415
+            _left = _tb_ab.abandon("the sitting stopped: {}".format(type(_ge).__name__))
+            if _left:
+                log.info(f"[GAME] {_left} was left open by the crash; closed as abandoned.")
+        except Exception as _ae:  # noqa: BLE001
+            log.warning(f"[GAME] could not close the crashed sitting: {_ae}")
     finally:
+        _say(False, "the sitting stopped")
+        _sitting_who[0] = ""
         _sitting.release()
 
 
@@ -4607,10 +4647,15 @@ def _open_and_play(game: str, seed=None) -> dict:
         import game_state as _gs_t  # noqa: PLC0415
         st = _gs_t.table() or {}
         return {"already": True, "game": st.get("game") or "a sitting", "open": True}
-    import game_state as _gs
-    _gs.offer()
-    _impulse_started("play")
-    threading.Thread(target=_game_sitting, args=(game, seed), daemon=True).start()
+    started = {"evt": threading.Event(), "ok": False, "why": ""}
+    threading.Thread(target=_game_sitting, args=(game, seed, started), daemon=True).start()
+    # Wait for the sitting to say it has the table. It is the sitting that
+    # writes the offer and spends the urge now, so what comes back here is
+    # what happened rather than what was about to be attempted.
+    started["evt"].wait(timeout=5.0)
+    if not started["ok"]:
+        return {"game": game, "open": False, "playing": False,
+                "why": started["why"] or "the table did not open"}
     return {"game": game, "open": True, "playing": True}
 
 
@@ -4825,9 +4870,24 @@ def _paint_until_finished(title, max_rounds=12, max_strokes=60):
         log.info("[BRUSH] a sitting is already in progress; not starting a "
                  "second loop on the canvas.")
         return
+    _sitting_who[0] = "the easel"
+    # So the canvas can say whether a hand is on it. Without this her prompt
+    # reads I AM PAINTING RIGHT NOW off an open canvas.json alone, which
+    # outlives the thread and the process.
+    try:
+        import brush_state as _bs_live  # noqa: PLC0415
+        _bs_live.sitting_begin()
+    except Exception:  # noqa: BLE001
+        pass
     try:
         _paint_sitting(title, max_rounds=max_rounds, max_strokes=max_strokes)
     finally:
+        try:
+            import brush_state as _bs_done  # noqa: PLC0415
+            _bs_done.sitting_end()
+        except Exception:  # noqa: BLE001
+            pass
+        _sitting_who[0] = ""
         _sitting.release()
 
 
@@ -5143,13 +5203,17 @@ def api_brush_ask():
             _t = str(_already.get("title") or "")
             _n = len(_already.get("strokes") or [])
             if _sitting_in_progress():
+                _who = _sitting_kind() or "a sitting"
                 log.info("[BRUSH] canvas already open ({!r}, {} stroke(s)) "
-                         "and a sitting is in progress; nothing to "
-                         "start.".format(_t, _n))
+                         "and {} has the sitting; nothing to "
+                         "start.".format(_t, _n, _who))
+                # "painting" means a hand is on THIS canvas, not that the one
+                # shared lock is held by something. It was answering true from
+                # a mastermind table.
                 return jsonify({"asked": False, "resumed": False,
                                 "already": True, "wants": True,
                                 "subject": _t, "strokes": _n, "open": True,
-                                "painting": True})
+                                "painting": _bs.sitting_live(), "held_by": _who})
             log.info("[BRUSH] canvas already open ({!r}, {} stroke(s)) - "
                      "resuming rather than re-asking.".format(_t, _n))
             threading.Thread(target=_paint_until_finished, args=(_t,),

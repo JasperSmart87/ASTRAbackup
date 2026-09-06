@@ -433,8 +433,13 @@ def test_it_is_wired():
     visit = src[i:src.index("\ndef ", i + 10)]
     assert visit.index("_discord_keep_once(") < visit.index(
         '_impulse_done("discord", "replied" if acts else "nothing", started)') < visit.index("_discord_last_visit.update(out)")
-    i = src.index("def _open_and_play(")
-    assert '_impulse_started("play")' in src[i:src.index("\ndef ", i + 10)]
+    # The urge is spent by the sitting that actually took the table, not by
+    # the opener that was about to try. A lost race used to spend it anyway.
+    i = src.index("def _game_sitting(")
+    sitting = src[i:src.index("\ndef ", i + 10)]
+    assert sitting.index("_sitting.acquire(") < sitting.index('_impulse_started("play")')
+    assert '_impulse_started("play")' not in src[
+        src.index("def _open_and_play("):src.index("\ndef ", src.index("def _open_and_play(") + 10)]
     i = src.index("def _open_and_paint(")
     assert '_impulse_started("paint")' in src[i:src.index("\ndef ", i + 10)]
     assert src.count('_impulse_self[0], _impulse_self[1] = "play", time.time()') == 1

@@ -1856,17 +1856,17 @@ class Brain:
                 with _u.urlopen(req, timeout=180) as r:
                     out = _j.loads(r.read().decode("utf-8"))
             except Exception as _e:  # noqa: BLE001
-                return "I could not reach my easel ({}: {}).".format(
-                    type(_e).__name__, _e)
+                return ("I could not reach my easel ({}: {}).".format(
+                    type(_e).__name__, _e), False)
             if out.get("already"):
                 return ("I am already painting {!r}. One canvas at a time: I "
-                        "finish it or abandon it first.".format(out.get("subject")))
+                        "finish it or abandon it first.".format(out.get("subject")), False)
             if out.get("resumed"):
                 return ("A canvas is already open for {!r} with work on it; I "
                         "am carrying on with that one.".format(out.get("subject")))
             if not out.get("open"):
-                return "The canvas did not open: {}".format(
-                    str(out.get("tool") or out.get("error") or "")[:200])
+                return ("The canvas did not open: {}".format(
+                    str(out.get("tool") or out.get("error") or "")[:200]), False)
             return ("Canvas open for {!r}. I am painting it now, one stroke at "
                     "a time; the easel shows it as it goes.".format(
                         out.get("subject")))
@@ -1929,13 +1929,20 @@ class Brain:
                     with _u.urlopen(req, timeout=60) as r:
                         out = _j.loads(r.read().decode("utf-8"))
                 except Exception as _e:  # noqa: BLE001
-                    return "I could not reach my game table ({}: {}).".format(
-                        type(_e).__name__, _e)
+                    return ("I could not reach my game table ({}: {}).".format(
+                        type(_e).__name__, _e), False)
                 if out.get("already"):
-                    return "I am already at the table ({}). One game at a time.".format(
-                        out.get("game") or "a game")
+                    return ("I am already at the table ({}). One game at a "
+                            "time.".format(out.get("game") or "a game"), False)
                 if out.get("error"):
-                    return "The table would not open: " + str(out.get("error"))[:160]
+                    return ("The table would not open: "
+                            + str(out.get("error"))[:160], False)
+                if not out.get("playing"):
+                    # The worker did not get the table. Said plainly, because
+                    # the urge to play is not spent by a sitting that never
+                    # started.
+                    return ("I did not get to the table: "
+                            + str(out.get("why") or "something else has it")[:160], False)
                 return ("{} is open. I am playing it now, one move at a time; the "
                         "table shows it as it goes.".format(out.get("game", g)))
             try:

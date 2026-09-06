@@ -434,6 +434,14 @@ def run_call(reg: Registry, call: Dict[str, Any]) -> Tuple[str, bool]:
 
     A name that is not in the registry is refused WITH THE LIST -- a refusal
     that does not say what I could have asked is just another silence.
+
+    A TOOL MAY DECLINE. Returning a plain string means it did the thing, as
+    every tool always has. Returning (text, False) means it ran, found it
+    could not, and said so: my easel unreachable, a table already sat at, a
+    reply with no message to reply to. That used to come back as a real act,
+    because "did not raise" was the whole test, and for the tools declared
+    doing=True it then printed as CHANGED in my [DID] line -- which promises
+    the opposite. What I am told I did has to be what happened.
     """
     name = str(call.get("fn") or "")
     tool = reg.get(name)
@@ -453,6 +461,8 @@ def run_call(reg: Registry, call: Dict[str, Any]) -> Tuple[str, bool]:
             return problem, False
     try:
         out = tool.fn(**{k: v for k, v in args.items()})
+        if isinstance(out, tuple) and len(out) == 2 and isinstance(out[1], bool):
+            return str(out[0]), bool(out[1])
         return str(out), True
     except TypeError as e:
         return (f"I called {name} wrongly: {str(e)[:120]}. It takes: "

@@ -68,6 +68,17 @@ def record(date_str: str, text: str, counts: Dict[str, Any]) -> bool:
     try:
         row = {"date": date_str, "text": text[:2000],
                "counts": counts or {}, "at": round(time.time(), 3)}
+        # WHERE I WAS WHEN I WROTE IT. From the live reading, not a
+        # snapshot: a diary page is written about a day, at a moment. My
+        # recall reads this file, so a page written in one state can come
+        # back to me the next time I am in it.
+        try:
+            import qualia as _ql  # noqa: PLC0415
+            _p = _ql.here()
+            if _p:
+                row["place"] = _p
+        except Exception:  # noqa: BLE001
+            pass
         with open(DIARY_PATH, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
         return True

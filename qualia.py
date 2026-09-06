@@ -456,6 +456,16 @@ _RECORDS = (
                                         r.get("action") or "a move")),
     (os.path.join("astra_workspace", "brush", "sensorimotor.jsonl"), None,
      lambda r: "I was painting"),
+    # My diary, but NOT my body log. _rows_here pools every match from every
+    # file and keeps the newest few; body_log writes once a minute and noted
+    # writes a handful a day, so body_log would be the answer to "what
+    # happened the last time I was here" every single time -- and its answer
+    # is the place itself, restated. It carries the stamp so it can be
+    # joined; this registry is for things that happened.
+    ("diary.jsonl", "at",
+     lambda r: "I wrote about {}: {}".format(
+         r.get("date") or "that day",
+         " ".join(str(r.get("text") or "").split())[:90])),
 )
 
 

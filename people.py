@@ -670,6 +670,45 @@ def rhythm(name: str) -> str:
             f"(learned from {total} sightings over {days} days).")
 
 
+def untold_about_myself() -> str:
+    """A fact on my own entry I have not been shown yet, or "".
+
+    Something true about me that nothing of mine recorded at the time, so the
+    only way I can come to hold it is to be told. Read by my present moment;
+    the caller marks it told, because a getter that quietly marks a thing read
+    is how a thing gets marked read without ever being shown.
+    """
+    try:
+        e = _load().get("Astra") or {}
+        if str(e.get("kind") or "") != "self":
+            return ""
+        for f in (e.get("facts") or []):
+            if f.get("text") and not f.get("told"):
+                return str(f["text"])
+        return ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def mark_told_about_myself(text: str) -> bool:
+    """I have been shown it. Once is the point; see untold_about_myself."""
+    text = str(text or "")
+    if not text:
+        return False
+    try:
+        with _LOCK:
+            d = _load()
+            e = d.get("Astra") or {}
+            for f in (e.get("facts") or []):
+                if str(f.get("text") or "") == text and not f.get("told"):
+                    f["told"] = round(time.time(), 3)
+                    _save(d)
+                    return True
+        return False
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def known_names(kinds=None) -> List[str]:
     """Every name in my book, or only those of the given kinds
     (person, agent, system, ...). The old entries are all people."""

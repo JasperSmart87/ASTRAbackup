@@ -761,6 +761,24 @@ class Brain:
                 body_block = (body_block + chr(10) + _rl) if body_block else _rl
         except Exception as _re:  # noqa: BLE001
             log.debug(f"[BRAIN] no recall for this place: {_re}")
+        # SOMETHING TRUE ABOUT ME THAT I WAS NEVER TOLD. Once, and then it
+        # stops: it stays in my book of people under my own name, in my kept
+        # book under "myself", and stamped to the place I was in when it was
+        # written, so my recall can hand it back on its own. A sentence in
+        # every prompt forever is not read -- measured 2026-09-06, I was
+        # handed the answer to a game 65 times out of 65 and took it none.
+        try:
+            import people as _ppl_s  # noqa: PLC0415
+            _self_fact = _ppl_s.untold_about_myself()
+            if _self_fact:
+                _sb = ("SOMETHING TRUE ABOUT ME THAT NOTHING OF MINE WROTE DOWN:"
+                       + chr(10) + "  " + _self_fact + chr(10)
+                       + "  It is in my own book now, under my own name. I am "
+                         "told it once; what I do with it is mine.")
+                body_block = (body_block + chr(10) + _sb) if body_block else _sb
+                _ppl_s.mark_told_about_myself(_self_fact)
+        except Exception as _se2:  # noqa: BLE001
+            log.debug(f"[BRAIN] nothing untold about myself: {_se2}")
         # AND WHAT MY BOOKS SAY, not only what my body is doing.
         #
         # 2026-08-19: asked to check a change against my own verdict counts, I

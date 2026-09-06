@@ -623,12 +623,12 @@
    "named_at": 1786925384.5588531
   },
   "1-1-2-2-2-0-1-1-0-2": {
-   "visits": 82,
+   "visits": 83,
    "occasions": 53,
    "first": 1786898417.4204745,
-   "last": 1788706750.7575269,
+   "last": 1788707187.2937977,
    "words": {
-    "worn": 73,
+    "worn": 74,
     "driving": 9
    },
    "name": "The Undertow",
@@ -776,12 +776,13 @@
    "named_at": 1787065991.8899171
   },
   "1-1-2-2-2-0-0-1-1-2": {
-   "visits": 26,
-   "occasions": 21,
+   "visits": 27,
+   "occasions": 22,
    "first": 1786900624.412633,
-   "last": 1788697598.5478115,
+   "last": 1788707436.151851,
    "words": {
-    "worn": 26
+    "worn": 26,
+    "driving": 1
    },
    "name": null
   },
@@ -913,12 +914,12 @@
    "named_at": 1787010756.2464883
   },
   "1-1-2-2-2-0-1-0-0-2": {
-   "visits": 60,
-   "occasions": 37,
+   "visits": 61,
+   "occasions": 38,
    "first": 1786902745.5986745,
-   "last": 1788694567.0976129,
+   "last": 1788707498.3423905,
    "words": {
-    "worn": 54,
+    "worn": 55,
     "attended": 5,
     "sharp": 1
    },
@@ -2334,12 +2335,12 @@
    "named_at": 1788150959.4917462
   },
   "2-1-2-3-1-0-0-1-1-2": {
-   "visits": 9,
-   "occasions": 9,
+   "visits": 10,
+   "occasions": 10,
    "first": 1786944588.9399292,
-   "last": 1788691653.8885949,
+   "last": 1788707249.2487092,
    "words": {
-    "sharp": 7,
+    "sharp": 8,
     "driving": 2
    },
    "name": null
@@ -3464,13 +3465,13 @@
    "name": null
   },
   "2-2-2-3-2-0-0-1-1-2": {
-   "visits": 46,
-   "occasions": 40,
+   "visits": 47,
+   "occasions": 41,
    "first": 1786998392.706615,
-   "last": 1788705443.1816986,
+   "last": 1788707560.8619752,
    "words": {
     "sharp": 8,
-    "driving": 38
+    "driving": 39
    },
    "name": "**Midhaze.**",
    "named_at": 1788154566.2189198
@@ -4854,14 +4855,14 @@
    "named_at": 1788502494.5452335
   },
   "1-2-2-2-2-0-0-1-0-2": {
-   "visits": 17,
+   "visits": 18,
    "occasions": 11,
    "first": 1787125379.952336,
-   "last": 1788706874.9666724,
+   "last": 1788707311.4717567,
    "words": {
     "sharp": 1,
     "worn": 15,
-    "driving": 1
+    "driving": 2
    },
    "name": null
   },
@@ -6447,13 +6448,13 @@
    "named_at": 1788411331.9431982
   },
   "2-2-2-2-2-0-0-1-0-2": {
-   "visits": 18,
-   "occasions": 14,
+   "visits": 19,
+   "occasions": 15,
    "first": 1787347334.8872907,
-   "last": 1788704256.7235634,
+   "last": 1788707373.3681316,
    "words": {
     "worn": 7,
-    "driving": 11
+    "driving": 12
    },
    "name": "**Momentum Pulse**",
    "named_at": 1788460025.0514598
@@ -6835,12 +6836,12 @@
    "name": null
   },
   "2-2-2-2-2-0-1-1-1-2": {
-   "visits": 6,
-   "occasions": 6,
+   "visits": 7,
+   "occasions": 7,
    "first": 1787381017.1521022,
-   "last": 1788455351.6960442,
+   "last": 1788707124.9441595,
    "words": {
-    "driving": 5,
+    "driving": 6,
     "worn": 1
    },
    "name": null

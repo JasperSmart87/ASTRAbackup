@@ -446,11 +446,7 @@ __all__ = ["region", "note", "earned", "name_it", "name_for", "report", "disting
 _RECORDS = (
     ("noted.jsonl", "at",
      lambda r: "I kept this: {}".format(str(r.get("fact") or ""))),
-    ("conversations.jsonl", "at",
-     lambda r: ("I said: {}".format(str(r.get("text") or ""))
-                if str(r.get("sender")) == "astra"
-                else "{} said: {}".format(r.get("speaker") or "someone",
-                                          str(r.get("text") or "")))),
+    ("conversations.jsonl", "at", lambda r: _said(r)),
     ("motor_events.jsonl", "ts",
      lambda r: "I {} and it {}".format(
          r.get("move") or "moved",
@@ -461,6 +457,30 @@ _RECORDS = (
     (os.path.join("astra_workspace", "brush", "sensorimotor.jsonl"), None,
      lambda r: "I was painting"),
 )
+
+
+def _said(r) -> str:
+    """One turn, and -- when it was mine -- whether anything came back.
+
+    "I said this and nothing came back" is a different memory from the words
+    on their own, and it is the only outcome my conversations have. It says
+    ANSWERED, not understood: see conversation_log.was_answered.
+    """
+    text = " ".join(str(r.get("text") or "").split())
+    if str(r.get("sender")) != "astra":
+        return "{} said: {}".format(r.get("speaker") or "someone", text)
+    tail = ""
+    try:
+        import conversation_log as _cl  # noqa: PLC0415
+        answered, gap = _cl.was_answered(r.get("at"))
+        if answered is True:
+            tail = (", and they answered {:.0f} seconds later".format(gap)
+                    if gap is not None and gap >= 1 else ", and they answered")
+        elif answered is False:
+            tail = ", and nothing came back"
+    except Exception:  # noqa: BLE001
+        tail = ""
+    return "I said: {}{}".format(text, tail)
 
 
 def _rows_here(place: str, limit: int = 4):

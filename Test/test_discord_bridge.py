@@ -29,16 +29,22 @@ class _User:
 
 
 class _Channel:
-    def __init__(self, cid, name, parent=None):
+    def __init__(self, cid, name, parent=None, send_error=None):
         self.id, self.name, self.parent = cid, name, parent
         self.sent = []
         self.messages = {}
+        self.send_error = send_error
+        self.fetched = []
 
     async def fetch_message(self, mid):
+        self.fetched.append(int(mid))
         return self.messages[int(mid)]
 
     async def send(self, text, reference=None):
-        self.sent.append((text, getattr(reference, "id", None)))
+        if self.send_error is not None:
+            raise self.send_error
+        target = getattr(reference, "message_id", None)
+        self.sent.append((text, int(target) if target is not None else None))
 
 
 class DMChannel:
@@ -51,7 +57,8 @@ class DMChannel:
         return self.messages[int(mid)]
 
     async def send(self, text, reference=None):
-        self.sent.append((text, getattr(reference, "id", None)))
+        target = getattr(reference, "message_id", None)
+        self.sent.append((text, int(target) if target is not None else None))
 
 
 class _Ref:
@@ -131,6 +138,27 @@ def test_deliver_sends_a_reply_under_the_message_and_marks_it_sent():
     asyncio.run(bridge.deliver(_Client(ch), row))
     assert ch.sent == [("Hello Liam.", 123)]
     assert ds.queued() == [] and ds.outbox()[-1]["status"] == "sent"
+    # nothing was fetched: the reference is the two ids off the row
+    assert ch.fetched == []
+
+
+def test_a_reply_to_a_message_that_is_gone_still_lands():
+    """2026-09-05 15:49: three replies died fetching a deleted message,
+    after she had already been told she had answered."""
+    ch = _Channel(777, "general")
+    m = _Message(123, _User(42, "Liam"), ch, "hello")
+    ds.append_inbox(bridge.row_from(m, ME, ["general"]))
+    ds.reply("123", "Hello Liam.")          # ch.messages is empty: it is gone
+    asyncio.run(bridge.deliver(_Client(ch), ds.queued()[0]))
+    assert ch.sent == [("Hello Liam.", 123)]
+    assert ds.outbox()[-1]["status"] == "sent"
+
+
+def test_the_reply_reference_does_not_fail_when_the_message_is_gone():
+    ref = bridge._reply_reference({"target": "123", "channel_id": "777"})
+    assert ref.message_id == 123 and ref.channel_id == 777
+    assert ref.fail_if_not_exists is False
+    assert ref.to_dict()["fail_if_not_exists"] is False
 
 
 def test_deliver_posts_and_reacts():
@@ -150,10 +178,10 @@ def test_deliver_posts_and_reacts():
 
 
 def test_a_failure_is_marked_with_its_reason_and_the_pump_goes_on():
-    ch = _Channel(777, "general")
+    ch = _Channel(777, "general", send_error=KeyError(9))
     m = _Message(9, _User(42, "Liam"), ch, "hi")
     ds.append_inbox(bridge.row_from(m, ME, ["general"]))
-    ds.reply("9", "hello")  # the channel has no message 9 fetched: KeyError
+    ds.reply("9", "hello")  # the send itself raises: KeyError
     row = ds.queued()[0]
     asyncio.run(bridge.deliver(_Client(ch), row))
     last = ds.outbox()[-1]

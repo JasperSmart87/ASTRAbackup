@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 app = pytest.importorskip("app")
 _table = pytest.importorskip("astra_tools.games._table")
+_runner = pytest.importorskip("astra_tools.games._runner")
 noted = pytest.importorskip("noted")
 
 
@@ -62,7 +63,11 @@ def test_a_sitting_plays_her_lines_records_and_asks_for_a_lesson(monkeypatch):
     app._game_sitting("sokoban", 0)
     assert app._game_last["outcome"] == "won" and app._game_last["moves"] == 2
     assert [k for k, _ in events] == ["game_open", "game_move", "game_move", "game_done"]
-    assert b.prompts[0][1].startswith("I am playing a game. I answer ONLY with PLAY lines")
+    # She thinks before she moves: the system line and the round's tail
+    # have to agree, or she is told to reason and then asked not to.
+    assert b.prompts[0][1].startswith("I am playing a game. I think first, then I move.")
+    assert b.prompts[0][1] == _runner.SYSTEM_THINK
+    assert b.prompts[0][0].endswith(_runner.TAIL_THINK)
     assert len(_table.moves()) == 2
     assert "lesson" in app._game_last and "noted book" in app._game_last["lesson"]
     rows = noted.rows()

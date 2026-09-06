@@ -19,7 +19,8 @@ What this process does, and nothing else:
 
 The parts that decide what a message is and what an act does are plain
 functions over duck-typed objects, so they are tested with fakes and no
-network. The discord library is imported only in main().
+network. The discord library is imported only where it is needed: main(),
+and the reply reference.
 """
 from __future__ import annotations
 
@@ -144,10 +145,30 @@ def post_inbound(row: Dict[str, Any], url: str = APP_URL, timeout: float = 240.0
 
 
 # ------------------------------------------------------------------ acts
+def _reply_reference(row: Dict[str, Any]):
+    """What a reply points at: two ids off the row, and no fetch.
+
+    Fetching the message first is what failed. On 2026-09-05 at 15:49:32-34
+    three of her replies died in fetch_message with "404 Unknown Message"
+    (oids 5b0d538f1ce2, 3769da245292, c92d6d154928) because the message she
+    was answering had been deleted. By then she had already been told the
+    reply was queued and had been recorded as having spoken.
+
+    fail_if_not_exists=False means a reply to a message that is gone lands
+    as a plain message in the channel instead of being refused. The flag
+    only travels on a MessageReference: PartialMessage's own reference dict
+    drops it, so Discord would default it back to true.
+    """
+    import discord  # noqa: PLC0415
+    return discord.MessageReference(message_id=int(row["target"]),
+                                    channel_id=int(row["channel_id"]),
+                                    fail_if_not_exists=False)
+
+
 async def deliver(client, row: Dict[str, Any]) -> None:
     """Send one queued act and mark it. client is duck-typed: get_channel(id)
-    -> channel with fetch_message(id) and send(text, reference=msg);
-    a message has add_reaction(emoji)."""
+    -> channel with send(text, reference=ref) and, for a react,
+    fetch_message(id) -> a message with add_reaction(emoji)."""
     oid = str(row.get("oid") or "")
     try:
         channel = client.get_channel(int(row.get("channel_id") or 0)) if row.get("channel_id") else None
@@ -159,8 +180,8 @@ async def deliver(client, row: Dict[str, Any]) -> None:
         kind = row.get("kind")
         sent = None
         if kind == "reply":
-            msg = await channel.fetch_message(int(row["target"]))
-            sent = await channel.send(str(row.get("text") or ""), reference=msg)
+            sent = await channel.send(str(row.get("text") or ""),
+                                      reference=_reply_reference(row))
         elif kind == "post":
             sent = await channel.send(str(row.get("text") or ""))
         elif kind == "react":

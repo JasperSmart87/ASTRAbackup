@@ -4556,7 +4556,14 @@ def _game_sitting(game: str, seed=None) -> None:
         return
     try:
         from astra_tools.games import _runner as _gr
-        _sys_line = _gr.SYSTEM
+        # She thinks before she moves. SYSTEM leaves her nowhere to reason:
+        # measured 2026-09-02 in _runner's own comment, about eight tokens a
+        # move. On her bench that day (tools/puzzle_bench_history.jsonl)
+        # wordle's illegal-move rate fell in every move-only/thinking pair,
+        # 0.30-0.76 down to 0.08-0.31, and mastermind deduction was never
+        # worse. The budget is already there: query_lm passes max_tokens=None
+        # and falls back to CONFIG's 2048.
+        _sys_line = _gr.SYSTEM_THINK
 
         def _ask(prompt):
             with cognitive_lock:
@@ -4572,7 +4579,7 @@ def _game_sitting(game: str, seed=None) -> None:
         log.info(f"[GAME] sitting: {game}")
         push_event("game_open", {"game": game})
         result = _gr.run_puzzle(game, seed, _ask, max_rounds=_games_cfg("max_rounds", 40),
-                                on_move=_on_move)
+                                on_move=_on_move, think=True)
         log.info(f"[GAME] {result.get('game')} {result.get('outcome')} after "
                  f"{result.get('moves')} move(s), {result.get('illegal')} refused, "
                  f"{result.get('rounds')} round(s).")

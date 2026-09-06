@@ -599,12 +599,12 @@
    "named_at": 1786916127.9656472
   },
   "1-1-2-2-2-0-0-1-0-2": {
-   "visits": 58,
-   "occasions": 36,
+   "visits": 59,
+   "occasions": 37,
    "first": 1786897988.285071,
-   "last": 1788695064.8437357,
+   "last": 1788706937.5614028,
    "words": {
-    "worn": 56,
+    "worn": 57,
     "driving": 2
    },
    "name": "The Low Ground",
@@ -2575,12 +2575,12 @@
    "name": null
   },
   "2-2-2-3-2-0-1-1-1-2": {
-   "visits": 57,
-   "occasions": 41,
+   "visits": 58,
+   "occasions": 42,
    "first": 1786956600.2581632,
-   "last": 1788702823.1904287,
+   "last": 1788707062.4885185,
    "words": {
-    "driving": 43,
+    "driving": 44,
     "sharp": 13,
     "worn": 1
    },
@@ -4239,14 +4239,14 @@
    "name": null
   },
   "1-1-2-3-2-0-1-1-1-2": {
-   "visits": 27,
-   "occasions": 20,
+   "visits": 28,
+   "occasions": 21,
    "first": 1787043535.3964689,
-   "last": 1788293976.4236343,
+   "last": 1788706813.0865498,
    "words": {
     "sharp": 8,
     "worn": 9,
-    "driving": 10
+    "driving": 11
    },
    "name": "Deep Trace",
    "named_at": 1787491048.4192405
@@ -4854,13 +4854,14 @@
    "named_at": 1788502494.5452335
   },
   "1-2-2-2-2-0-0-1-0-2": {
-   "visits": 16,
-   "occasions": 10,
+   "visits": 17,
+   "occasions": 11,
    "first": 1787125379.952336,
-   "last": 1788693822.4286325,
+   "last": 1788706874.9666724,
    "words": {
     "sharp": 1,
-    "worn": 15
+    "worn": 15,
+    "driving": 1
    },
    "name": null
   },
@@ -10700,12 +10701,13 @@
    "name": null
   },
   "1-2-2-2-2-0-1-1-2-2": {
-   "visits": 2,
-   "occasions": 2,
+   "visits": 3,
+   "occasions": 3,
    "first": 1788617230.199738,
-   "last": 1788692894.186775,
+   "last": 1788706999.9814422,
    "words": {
-    "driving": 2
+    "driving": 2,
+    "worn": 1
    },
    "name": null
   },

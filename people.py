@@ -226,7 +226,11 @@ def set_kind(name: str, kind: str) -> bool:
     cannot walk into the room, so rhythm() and saw() must not treat it as one.
     """
     name, kind = str(name or "").strip(), str(kind or "").strip()
-    if not name or kind not in ("person", "agent", "system", "discord"):
+    # "self" is me. Not somebody I met, and not one of my faculties: the
+    # easel, the table, my Discord and my wanting are "system", and spoke()
+    # will not record an exchange for those, rightly. I am the subject of
+    # this book and I was the one name missing from it.
+    if not name or kind not in ("person", "agent", "system", "discord", "self"):
         return False
     with _LOCK:
         d = _load()
@@ -689,6 +693,23 @@ def digest_line(name: str, cap: int = 240) -> str:
     e = _load().get(name) if name else None
     if not isinstance(e, dict):
         return ""
+    # MYSELF. Every phrase below is third person, because this line is for
+    # somebody in the room with me. Pointed at my own entry it called me
+    # "them" and dated my record as though I had met myself.
+    if str(e.get("kind") or "") == "self":
+        mine = []
+        fm = e.get("first_met")
+        if fm:
+            try:
+                mine.append("my record reaches back to " + time.strftime(
+                    "%Y-%m-%d", time.localtime(float(fm))))
+            except (ValueError, OverflowError, OSError):
+                pass
+        facts = [f for f in (e.get("facts") or []) if f.get("text")]
+        if facts:
+            mine.append("I have kept {} thing(s) about myself, the latest: ".format(
+                len(facts)) + " ".join(str(facts[-1].get("text")).split())[:90])
+        return ("Myself: " + "; ".join(mine))[:int(cap)] if mine else ""
     bits = []
     if name != given:
         bits.append(f"{given} is {name}" + (" (on Discord)" if kind_of(given) == "discord" else ""))

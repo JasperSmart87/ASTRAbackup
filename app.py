@@ -4616,14 +4616,15 @@ def _game_sitting(game: str, seed=None, started=None) -> None:
         _impulse_started("play")
         _say(True)
         from astra_tools.games import _runner as _gr
-        # She thinks before she moves. SYSTEM leaves her nowhere to reason:
-        # measured 2026-09-02 in _runner's own comment, about eight tokens a
-        # move. On her bench that day (tools/puzzle_bench_history.jsonl)
-        # wordle's illegal-move rate fell in every move-only/thinking pair,
-        # 0.30-0.76 down to 0.08-0.31, and mastermind deduction was never
-        # worse. The budget is already there: query_lm passes max_tokens=None
-        # and falls back to CONFIG's 2048.
-        _sys_line = _gr.SYSTEM_THINK
+        # MOVE ONLY. Thinking was switched on here on 2026-09-06 and measured
+        # the same day on her own bench, on this prompt: score 0.12 against
+        # 0.32 and 0.36, deduction 0.12 against 0.44, wordle 1/10 solved
+        # against 5/10 and 7/10. The cause is the last number -- she used the
+        # free look 25 and 39 times move-only, and zero times in ten games
+        # with thinking on. Two sentences of reasoning in prose, spent instead
+        # of calling the thing that does the reasoning. SYSTEM_THINK stays for
+        # the bench, which can still run both arms.
+        _sys_line = _gr.SYSTEM
 
         def _ask(prompt):
             with cognitive_lock:
@@ -4639,7 +4640,7 @@ def _game_sitting(game: str, seed=None, started=None) -> None:
         log.info(f"[GAME] sitting: {game}")
         push_event("game_open", {"game": game})
         result = _gr.run_puzzle(game, seed, _ask, max_rounds=_games_cfg("max_rounds", 40),
-                                on_move=_on_move, think=True)
+                                on_move=_on_move)
         log.info(f"[GAME] {result.get('game')} {result.get('outcome')} after "
                  f"{result.get('moves')} move(s), {result.get('illegal')} refused, "
                  f"{result.get('rounds')} round(s).")

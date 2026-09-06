@@ -133,19 +133,15 @@ def _cmp(name: str, old: float, new: float, noise: float, higher_better: bool = 
 
 
 def _same_mode_runs() -> List[Dict[str, Any]]:
-    """Scored runs made the way the newest one was made.
+    """Scored runs made the way the live sitting plays: move only.
 
-    This used to be "every run that is not a thinking run", which was right
-    while she only ever played one way. From 2026-09-06 the live sitting
-    thinks before it moves, so that filter dropped every run she plays in and
-    her trend was computed from a mode she no longer uses. Comparing like with
-    like is the point; which mode that is has to follow her.
+    Comparing like with like is the point. app.py's _game_sitting passes
+    _runner.SYSTEM and no think flag, so a thinking run is a bench
+    experiment, not a reading of how she plays. If the sitting ever changes,
+    this changes with it -- on 2026-09-06 thinking was on here for a few
+    hours and this filter silently dropped every run she was playing in.
     """
-    rs = runs()
-    if not rs:
-        return []
-    mode = bool(rs[-1].get("think"))
-    return [r for r in rs if bool(r.get("think")) == mode]
+    return [r for r in runs() if not r.get("think")]
 
 
 def trend(last: int = 2) -> str:

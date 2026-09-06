@@ -1,15 +1,15 @@
 {
- "level": 0.3536,
- "last_input": 1788696476.668,
+ "level": 0.0766,
+ "last_input": 1788698006.181,
  "last_input_what": "the room changed",
  "last_return": 1788690337.615,
  "last_return_what": "discord: replied",
  "hold_until": 0.0,
  "hold_word": "",
  "hold_said": 0.0,
- "last_tick": 1788697792.914,
+ "last_tick": 1788698092.992,
  "engaged": "",
- "last_row": 1788697698.02,
+ "last_row": 1788698032.967,
  "history": [
   {
    "ts": 1788552889.5,
@@ -919,6 +919,13 @@
    "level": 0.3298,
    "starved_min": 20.4,
    "barren_min": 122.7,
+   "engaged": ""
+  },
+  {
+   "ts": 1788698033.0,
+   "level": 0.1525,
+   "starved_min": 0.4,
+   "barren_min": 128.3,
    "engaged": ""
   }
  ]

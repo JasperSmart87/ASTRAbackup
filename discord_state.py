@@ -379,12 +379,85 @@ def block() -> str:
     parts = ", ".join(f"{k} {v}" for k, v in per.items())
     names = ", ".join(who[:6]) + (" and others" if len(who) > 6 else "")
     return (f"MY DISCORD HAS {len(rows)} NEW MESSAGE(S) since I last looked "
-            f"({parts}; from {names}). Nobody has asked me for anything.")
+            f"({parts}; from {names}). Nobody has asked me for anything."
+            + missed_block())
+
+
+def missed_block(since: float = 0.0) -> str:
+    """What I was told I said and did not. Empty when nothing failed.
+
+    This goes where she reads, because a failure recorded only in outbox.jsonl
+    corrects nothing: the visit had already counted the act and put it on the
+    person's profile.
+
+    A day, by default. Long enough that she sees it whenever she next looks,
+    bounded so a failure from last week is not still being announced. The
+    record of it stays in the outbox either way.
+    """
+    if not since:
+        since = time.time() - float(_cfg("missed_hours", 24.0)) * 3600.0
+    rows = unsent(since)
+    if not rows:
+        return ""
+    lines = ["", "SOMETHING I MEANT TO SEND DID NOT GO OUT:"]
+    for r in rows[-3:]:
+        where = "#" + str(r.get("channel") or "?")
+        why = str(r.get("reason") or "no reason given")
+        lines.append("  my {} in {} was not sent ({}): {!r}".format(
+            r.get("kind") or "message", where, why[:60],
+            str(r.get("text") or "")[:80]))
+    lines.append("  Whatever I thought I had said there, I have not said it.")
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- outbox
 def outbox() -> List[Dict[str, Any]]:
     return _read_jsonl(_p("outbox.jsonl"))
+
+
+def status_of(oids) -> Dict[str, Dict[str, Any]]:
+    """The latest word on each of these acts: status, and why if it failed."""
+    want = {str(o) for o in (oids or [])}
+    out: Dict[str, Dict[str, Any]] = {}
+    for r in outbox():
+        o = str(r.get("oid") or "")
+        if o in want:
+            out.setdefault(o, {}).update(
+                {k: v for k, v in r.items() if v not in (None, "")})
+    return out
+
+
+def settled(oids, timeout: float = 8.0, every: float = 0.5) -> Dict[str, Dict[str, Any]]:
+    """Wait for the bridge's word on these acts, and return it.
+
+    The bridge pumps every two seconds. Without this the visit counted a row
+    it had just written as an act she performed: on 2026-09-05 at 15:49
+    three replies were counted, credited and put on Jaspie's profile, and
+    all three failed a second later. Anything still queued when the wait
+    ends is returned as queued, which is not sent and must not be counted.
+    """
+    deadline = time.time() + max(0.0, float(timeout))
+    want = [str(o) for o in (oids or [])]
+    while True:
+        got = status_of(want)
+        if all(str(got.get(o, {}).get("status") or "queued") != "queued" for o in want):
+            return got
+        if time.time() >= deadline:
+            return got
+        time.sleep(max(0.05, float(every)))
+
+
+def unsent(since: float = 0.0) -> List[Dict[str, Any]]:
+    """Acts of mine that did not go out, newest last. A failure she was
+    never told about is a hole in her record of herself."""
+    latest: Dict[str, Dict[str, Any]] = {}
+    for r in outbox():
+        if r.get("oid"):
+            latest.setdefault(str(r["oid"]), {}).update(r)
+    return sorted((r for r in latest.values()
+                   if r.get("status") == "failed"
+                   and float(r.get("ts") or 0.0) >= float(since or 0.0)),
+                  key=lambda r: float(r.get("ts") or 0.0))
 
 
 def queued() -> List[Dict[str, Any]]:
@@ -445,8 +518,11 @@ def reply(msg_id: str, text: str) -> str:
     row = _queue("reply", str(r.get("id")), text, channel=str(r.get("channel") or ""),
                  channel_id=str(r.get("channel_id") or ""))
     where = "their DM" if r.get("is_dm") else "#" + str(r.get("channel") or "?")
-    return (f"Replied to {r.get('author', '?')} in {where} (queued, {row['oid']}): "
-            f"{text[:120]}")
+    # Queued, not said. The bridge is another process and it can fail: three
+    # of these did on 2026-09-05 and she had already been told all three
+    # landed.
+    return (f"My reply to {r.get('author', '?')} in {where} is queued to send "
+            f"({row['oid']}): {text[:120]}")
 
 
 def post(channel: str, text: str) -> str:

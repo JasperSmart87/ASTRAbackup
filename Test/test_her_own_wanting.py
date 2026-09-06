@@ -432,7 +432,9 @@ def test_it_is_wired():
     i = src.index("def _discord_visit(")
     visit = src[i:src.index("\ndef ", i + 10)]
     assert visit.index("_discord_keep_once(") < visit.index(
-        '_impulse_done("discord", "replied" if acts else "nothing", started)') < visit.index("_discord_last_visit.update(out)")
+        '_impulse_done("discord", "replied" if _sent else "nothing", started)') < visit.index("_discord_last_visit.update(out)")
+    # The reward is for what went out, not for what was written to a file.
+    assert visit.index("_ds.settled(") < visit.index('_impulse_done("discord"')
     # The urge is spent by the sitting that actually took the table, not by
     # the opener that was about to try. A lost race used to spend it anyway.
     i = src.index("def _game_sitting(")

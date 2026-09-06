@@ -101,7 +101,7 @@ def test_each_line_carries_a_short_id_she_can_answer():
 def test_a_reply_is_queued_under_the_message_and_an_unknown_id_is_refused():
     r = _msg(7, author="Liam")
     said = ds.reply(r["id"][-6:], "Hello Liam, good to see you.")
-    assert said.startswith("Replied to Liam in #general (queued,")
+    assert said.startswith("My reply to Liam in #general is queued to send (")
     q = ds.queued()
     assert len(q) == 1 and q[0]["kind"] == "reply" and q[0]["target"] == r["id"]
     assert q[0]["channel_id"] == "777" and q[0]["status"] == "queued"
@@ -128,7 +128,7 @@ def test_the_hourly_cap_holds(monkeypatch):
     monkeypatch.setattr(ds, "_cfg", lambda key, default: 2 if key == "max_posts_per_hour" else default)
     r = _msg(1)
     ds.set_channels([{"id": "777", "name": "general"}])
-    assert ds.reply(r["id"][-6:], "one").startswith("Replied")
+    assert ds.reply(r["id"][-6:], "one").startswith("My reply to")
     assert ds.post("general", "two").startswith("Posted")
     assert ds.reply(r["id"][-6:], "three") == "I have posted 2 times this hour, which is my cap. Later."
 

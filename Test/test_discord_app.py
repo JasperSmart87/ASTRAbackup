@@ -181,10 +181,24 @@ def test_busy_or_occupied_means_no_question(monkeypatch):
         app.cognitive_lock.release()
 
 
+def _tool_that_really_queues(sent=True):
+    """A discord_reply that puts a row in the outbox, and a bridge that then
+    either sends it or does not. The visit counts what went out, so a fake
+    that queues nothing has done nothing."""
+    def _fn(id="", text=""):
+        said = ds.reply(str(id), str(text))
+        for row in ds.queued():          # the bridge, taking what she queued
+            ds.mark(str(row["oid"]), "sent" if sent else "failed",
+                    "" if sent else "NotFound: 404 Unknown Message",
+                    sent_id="9001" if sent else "")
+        return said
+    return _fn
+
+
 def test_a_visit_runs_her_calls_and_counts_what_she_did(monkeypatch):
     import calling
     reg = calling.Registry()
-    reg.add(calling.Tool("discord_reply", lambda id="", text="": "Replied to Liam (queued)",
+    reg.add(calling.Tool("discord_reply", _tool_that_really_queues(sent=True),
                          {"id": "i", "text": "t"}, "reply", retain=True))
     replies = ['CALL: {"fn": "discord_reply", "args": {"id": "00001", "text": "Hello Liam."}}',
                "DONE"]
@@ -203,10 +217,48 @@ def test_a_visit_runs_her_calls_and_counts_what_she_did(monkeypatch):
     monkeypatch.setattr(app, "brain", _B())
     monkeypatch.setattr(app, "push_event", lambda k, d: None)
     reg.get("discord_reply").doing = True
+    ds.append_inbox(_msg(1))
     out = app._discord_visit("1 new message(s)\n  [08:30 · 00001] #general Liam: hello")
     assert out["replies"] == 1 and out["words"] == "DONE"
+    assert out["not_sent"] == 0
     assert "This is my own Discord" in asks[0] and "do nothing" in asks[0]
     assert app._discord_last_visit["replies"] == 1
+
+
+def test_a_reply_that_did_not_send_is_not_a_reply_she_made(monkeypatch):
+    """2026-09-05 15:49: three replies failed at the bridge with 404 Unknown
+    Message. The visit had already counted three acts, credited her wanting
+    and written spoke(Jaspie) three times. Her record said she answered him.
+    She had not."""
+    import calling
+    import people as _ppl
+    reg = calling.Registry()
+    reg.add(calling.Tool("discord_reply", _tool_that_really_queues(sent=False),
+                         {"id": "i", "text": "t"}, "reply", retain=True))
+    replies = ['CALL: {"fn": "discord_reply", "args": {"id": "00001", "text": "Hello Liam."}}',
+               "DONE"]
+    asks = []
+
+    class _B:
+        _registry = reg
+
+        def _identity_prompt(self):
+            return "I am Astra."
+
+        def query_lm(self, prompt, system=None, temp=0.7, history=None, max_tokens=None):
+            asks.append(prompt)
+            return replies[len(asks) - 1] if len(asks) <= len(replies) else "DONE"
+
+    monkeypatch.setattr(app, "brain", _B())
+    monkeypatch.setattr(app, "push_event", lambda k, d: None)
+    reg.get("discord_reply").doing = True
+    ds.append_inbox(_msg(1))
+    out = app._discord_visit("1 new message(s)\n  [08:30 · 00001] #general Liam: hello")
+    assert out["replies"] == 0, "nothing went out, so nothing was said"
+    assert out["queued"] == 1 and out["not_sent"] == 1
+    assert "Liam" not in (_ppl._load() or {}), "an exchange that did not happen"
+    # and she is told, where she reads
+    assert "DID NOT GO OUT" in ds.missed_block(since=1.0)
 
 
 def test_her_calls_exist_only_with_the_flag():

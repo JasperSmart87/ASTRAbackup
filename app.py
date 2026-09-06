@@ -3940,7 +3940,14 @@ def api_discord_inbound():
         if not reply or not _reply_is_hers(reply):
             log.info(f"[DISCORD] no answer of hers for {name}; nothing queued")
             return jsonify({"answered": False, "queued": False})
+        _queued_at = time.time()
         said = _ds.reply(mid, reply)
+        # Whether it queued is a row in the outbox, not the shape of a
+        # sentence. This used to be said.startswith("Replied"), so rewording
+        # the tool's answer silently made every reply read as not queued.
+        _put = [r for r in _ds.queued()
+                if str(r.get("target")) == str(mid)
+                and float(r.get("ts") or 0.0) >= _queued_at - 1.0]
         _boredom_return("a reply on my Discord")
         try:
             _ppl.spoke(name)                 # a real exchange, on their profile
@@ -3948,7 +3955,7 @@ def api_discord_inbound():
             log.debug(f"[DISCORD] exchange not noted for {name}: {_spe}")
         log.info(f"[DISCORD] {name} in {where} -> {reply[:80]} :: {said[:60]}")
         push_event("message", {"sender": "astra", "text": reply})
-        return jsonify({"answered": True, "queued": said.startswith("Replied"),
+        return jsonify({"answered": True, "queued": bool(_put),
                         "reply": reply, "said": said})
     except Exception as _ie:  # noqa: BLE001
         log.warning(f"[DISCORD] inbound failed: {type(_ie).__name__}: {_ie}")
@@ -4058,14 +4065,38 @@ def _discord_visit(new_text: str, rows=None) -> dict:
     with cognitive_lock:
         words, ran = _cl.converse(_ask, brain._registry, brain._identity_prompt(),
                                   user_text, max_rounds=rounds, retained=kept)
+    # What she QUEUED in this visit, and then what actually went out. The
+    # bridge is another process; on 2026-09-05 at 15:49 three replies were
+    # counted here, credited, and written onto Jaspie's profile, and all
+    # three failed a second later with "404 Unknown Message".
+    # One entry per act. mark() APPENDS its verdict as another row with the
+    # same oid, so reading the outbox flat counted every act twice the moment
+    # the bridge answered.
+    _mine = list(dict.fromkeys(
+        str(_o.get("oid")) for _o in _ds.outbox()
+        if float(_o.get("ts") or 0.0) >= started and _o.get("oid")))
+    _went = {}
+    try:
+        _went = _ds.settled(_mine, timeout=float(_discord_cfg("send_wait_s", 8.0)))
+    except Exception as _we:  # noqa: BLE001
+        log.warning(f"[DISCORD] no word from the bridge on {len(_mine)} act(s): {_we}")
+    _sent = [o for o in _mine if str(_went.get(o, {}).get("status") or "") == "sent"]
+    _lost = [o for o in _mine if str(_went.get(o, {}).get("status") or "queued") != "sent"]
     acts = [r for r in ran if r.get("doing")]
-    out = {"at": time.time(), "replies": len(acts),
+    out = {"at": time.time(), "replies": len(_sent), "queued": len(_mine),
+           "not_sent": len(_lost),
            "words": " ".join(str(words or "").split())[:200]}
-    # Whom I answered: a real exchange, on their profile.
+    if _lost:
+        log.warning("[DISCORD] {} of {} act(s) did not go out: {}".format(
+            len(_lost), len(_mine),
+            "; ".join(str(_went.get(o, {}).get("reason") or "still queued")[:60]
+                      for o in _lost[:3])))
+    # Whom I answered: a real exchange, on their profile. Only the ones that
+    # were really sent -- a profile is a record of what happened.
     try:
         import people as _ppl_v  # noqa: PLC0415
         for _o in _ds.outbox():
-            if float(_o.get("ts") or 0.0) >= started and _o.get("kind") == "reply":
+            if (str(_o.get("oid")) in _sent and _o.get("kind") == "reply"):
                 _t = _ds.resolve_id(str(_o.get("target") or ""))
                 if _t and _t.get("author"):
                     _ppl_v.spoke(str(_t["author"]))
@@ -4075,9 +4106,10 @@ def _discord_visit(new_text: str, rows=None) -> dict:
         _discord_keep_once([n for n, _ in who], out["words"])
     except Exception as _ke:  # noqa: BLE001
         log.warning(f"[DISCORD] keep suppressed: {type(_ke).__name__}: {_ke}")
-    _impulse_done("discord", "replied" if acts else "nothing", started)
+    _impulse_done("discord", "replied" if _sent else "nothing", started)
     _discord_last_visit.update(out)
-    log.info(f"[DISCORD] visit: {len(acts)} act(s) queued; she said: {out['words'][:100]!r}")
+    log.info("[DISCORD] visit: {} act(s) sent, {} not sent; she said: {!r}".format(
+        len(_sent), len(_lost), out["words"][:100]))
     push_event("discord_visit", out)
     return out
 

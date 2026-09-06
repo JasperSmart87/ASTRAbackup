@@ -360,7 +360,22 @@ class Omega:
             advantage = None
             if self.critic is not None:
                 try:
-                    advantage = self.critic.resolve_pending(base)
+                    # THE CRISP OUTCOME, not the shaped reward. `good` is two
+                    # lines up: whether the command actually worked, read off
+                    # the action log. Measured 2026-09-06, replaying this very
+                    # algorithm over her 3,176 logged forecasts: on the shaped
+                    # reward its mean absolute error is 0.4867 against 0.4808
+                    # for guessing the average, so it LOSES to a constant; on
+                    # the binary outcome the same code scores 0.2275 and beats
+                    # the constant by 0.119. Its cells differ by 0.05 on the
+                    # reward and the noise inside them is 0.5, so there was
+                    # never anything there to learn.
+                    #
+                    # advantage now means "this worked more often than expected
+                    # here", not "this earned more than expected". The bandit
+                    # still reinforces on eff_reward below; only the advantage
+                    # term changes.
+                    advantage = self.critic.resolve_pending(1.0 if good else 0.0)
                 except Exception as e:  # noqa: BLE001
                     log.warn(f"[CRITIC] resolve failed (no advantage this "
                              f"cycle -- policy falls back to raw reward): {e}")

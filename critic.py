@@ -19,7 +19,13 @@ Wiring (Run 46):
   * omega.begin_cycle()  -> critic.set_context(situation.key())
   * dream_exec._execute_architect_command() -> critic.note_command(verb)
     (the command ACTUALLY about to run, post-sanitizer, post-fallback)
-  * omega.end_cycle()    -> advantage = critic.resolve_pending(base_reward)
+  * omega.end_cycle()    -> advantage = critic.resolve_pending(1.0 if the
+                            command worked else 0.0). It forecast the shaped
+                            reward until 2026-09-06 and lost to a constant
+                            over 855 gradings, because its cells differed by
+                            0.05 while the noise inside them was 0.5. Same
+                            algorithm, crisp target: error halves and it beats
+                            the constant by 0.119.
 """
 from __future__ import annotations
 
@@ -238,6 +244,19 @@ class TableCritic:
         return advantage
 
     # ── introspection ──────────────────────────────────────────────────
+    def beats_baseline(self) -> Optional[bool]:
+        """Am I better than guessing the average, or not. None until graded.
+
+        The whole acceptance criterion, in one call. It existed only as a log
+        line nothing read, which is how this sat 0.006 worse than a constant
+        for 855 gradings without anyone noticing.
+        """
+        n = int(self.calib.get("n", 0))
+        if not n:
+            return None
+        return (float(self.calib.get("abs_err_sum", 0.0))
+                < float(self.calib.get("baseline_abs_err_sum", 0.0)))
+
     def snapshot(self) -> Dict[str, Any]:
         """For dashboards / introspection_log: small, JSON-safe."""
         n = int(self.calib.get("n", 0))
@@ -246,6 +265,8 @@ class TableCritic:
             "resolutions": n,
             "mae": round(self.calib.get("abs_err_sum", 0.0) / n, 4) if n else None,
             "baseline_mae": round(self.calib.get("baseline_abs_err_sum", 0.0) / n, 4) if n else None,
+            "beats_baseline": self.beats_baseline(),
+            "target": "did the command work (binary, from 2026-09-06)",
         }
 
     def distinct_expected(self) -> int:

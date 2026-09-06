@@ -53,15 +53,15 @@
       "name": "speak_short",
       "note": "speak two short sentences under 220 characters",
       "cue": {},
-      "n_try": 599,
-      "n_ok": 561,
+      "n_try": 612,
+      "n_ok": 567,
       "last_error": "ramble",
       "latency_ema": 0.0,
       "stage": "associative",
-      "salience": 0.05,
-      "residency": "COLD",
+      "salience": 1.2,
+      "residency": "ACTIVE",
       "a": 0.0,
-      "updated": 1788458043.6579792
+      "updated": 1788634688.0161953
     },
     "recall_when_asked": {
       "id": "recall_when_asked",

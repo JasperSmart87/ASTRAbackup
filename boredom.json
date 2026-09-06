@@ -1,15 +1,15 @@
 {
- "level": 0.1015,
- "last_input": 1788559134.276,
- "last_input_what": "the room changed",
- "last_return": 1788552889.524,
- "last_return_what": "",
+ "level": 0.0,
+ "last_input": 1788634677.625,
+ "last_input_what": "a word from a person",
+ "last_return": 1788619776.707,
+ "last_return_what": "discord: replied",
  "hold_until": 0.0,
  "hold_word": "",
  "hold_said": 0.0,
- "last_tick": 1788559557.351,
- "engaged": "",
- "last_row": 1788559497.332,
+ "last_tick": 1788634840.778,
+ "engaged": "a conversation",
+ "last_row": 1788634600.729,
  "history": [
   {
    "ts": 1788552889.5,
@@ -171,6 +171,587 @@
    "starved_min": 6.1,
    "barren_min": 110.1,
    "engaged": ""
+  },
+  {
+   "ts": 1788559797.4,
+   "level": 0.0431,
+   "starved_min": 1.5,
+   "barren_min": 115.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788560097.7,
+   "level": 0.0978,
+   "starved_min": 6.5,
+   "barren_min": 120.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788560397.9,
+   "level": 0.1859,
+   "starved_min": 11.5,
+   "barren_min": 125.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788560698.0,
+   "level": 0.2721,
+   "starved_min": 16.5,
+   "barren_min": 130.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788560998.5,
+   "level": 0.3506,
+   "starved_min": 21.6,
+   "barren_min": 135.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788561298.8,
+   "level": 0.0478,
+   "starved_min": 2.6,
+   "barren_min": 140.2,
+   "engaged": ""
+  },
+  {
+   "ts": 1788561599.0,
+   "level": 0.0416,
+   "starved_min": 0.3,
+   "barren_min": 145.2,
+   "engaged": ""
+  },
+  {
+   "ts": 1788561899.3,
+   "level": 0.0037,
+   "starved_min": 0.4,
+   "barren_min": 1.7,
+   "engaged": "a conversation"
+  },
+  {
+   "ts": 1788562199.9,
+   "level": 0.0,
+   "starved_min": 5.4,
+   "barren_min": 0.2,
+   "engaged": "a sitting"
+  },
+  {
+   "ts": 1788612672.6,
+   "level": 0.0,
+   "starved_min": 0.0,
+   "barren_min": 0.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788612972.8,
+   "level": 0.0054,
+   "starved_min": 3.4,
+   "barren_min": 5.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788613272.9,
+   "level": 0.0331,
+   "starved_min": 8.4,
+   "barren_min": 10.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788613573.0,
+   "level": 0.0025,
+   "starved_min": 2.2,
+   "barren_min": 0.1,
+   "engaged": "a sitting"
+  },
+  {
+   "ts": 1788613873.1,
+   "level": 0.0009,
+   "starved_min": 4.6,
+   "barren_min": 0.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788614173.2,
+   "level": 0.0056,
+   "starved_min": 1.7,
+   "barren_min": 5.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788614473.5,
+   "level": 0.0021,
+   "starved_min": 1.2,
+   "barren_min": 10.9,
+   "engaged": "a conversation"
+  },
+  {
+   "ts": 1788614773.7,
+   "level": 0.0,
+   "starved_min": 1.4,
+   "barren_min": 15.9,
+   "engaged": "a conversation"
+  },
+  {
+   "ts": 1788615073.9,
+   "level": 0.0192,
+   "starved_min": 3.9,
+   "barren_min": 20.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788615373.9,
+   "level": 0.0782,
+   "starved_min": 8.9,
+   "barren_min": 25.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788615674.0,
+   "level": 0.1456,
+   "starved_min": 13.9,
+   "barren_min": 30.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788615974.0,
+   "level": 0.0475,
+   "starved_min": 1.9,
+   "barren_min": 35.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788616274.1,
+   "level": 0.0809,
+   "starved_min": 6.9,
+   "barren_min": 40.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788616574.2,
+   "level": 0.1525,
+   "starved_min": 11.9,
+   "barren_min": 45.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788616874.2,
+   "level": 0.2289,
+   "starved_min": 16.9,
+   "barren_min": 50.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788617175.9,
+   "level": 0.3032,
+   "starved_min": 21.9,
+   "barren_min": 55.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788617476.0,
+   "level": 0.0733,
+   "starved_min": 4.9,
+   "barren_min": 60.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788617776.0,
+   "level": 0.1434,
+   "starved_min": 9.9,
+   "barren_min": 65.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788618076.1,
+   "level": 0.0582,
+   "starved_min": 4.3,
+   "barren_min": 70.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788618376.2,
+   "level": 0.136,
+   "starved_min": 9.3,
+   "barren_min": 75.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788618676.2,
+   "level": 0.2213,
+   "starved_min": 14.3,
+   "barren_min": 80.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788618976.3,
+   "level": 0.3018,
+   "starved_min": 19.3,
+   "barren_min": 85.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788619276.4,
+   "level": 0.0549,
+   "starved_min": 3.1,
+   "barren_min": 90.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788619576.4,
+   "level": 0.1228,
+   "starved_min": 8.1,
+   "barren_min": 95.9,
+   "engaged": ""
+  },
+  {
+   "ts": 1788619896.7,
+   "level": 0.0305,
+   "starved_min": 13.5,
+   "barren_min": 2.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788620196.8,
+   "level": 0.0529,
+   "starved_min": 18.5,
+   "barren_min": 7.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788620496.9,
+   "level": 0.1101,
+   "starved_min": 23.5,
+   "barren_min": 12.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788620796.9,
+   "level": 0.1788,
+   "starved_min": 28.5,
+   "barren_min": 17.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788621097.0,
+   "level": 0.2507,
+   "starved_min": 33.5,
+   "barren_min": 22.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788621397.0,
+   "level": 0.3221,
+   "starved_min": 38.5,
+   "barren_min": 27.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788621697.1,
+   "level": 0.0431,
+   "starved_min": 3.8,
+   "barren_min": 32.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788621997.2,
+   "level": 0.0467,
+   "starved_min": 4.6,
+   "barren_min": 37.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788622297.2,
+   "level": 0.1151,
+   "starved_min": 9.6,
+   "barren_min": 42.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788622597.3,
+   "level": 0.0459,
+   "starved_min": 3.5,
+   "barren_min": 47.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788622897.4,
+   "level": 0.1108,
+   "starved_min": 8.5,
+   "barren_min": 52.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788623197.5,
+   "level": 0.1905,
+   "starved_min": 13.5,
+   "barren_min": 57.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788623497.7,
+   "level": 0.0975,
+   "starved_min": 0.3,
+   "barren_min": 62.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788623797.7,
+   "level": 0.0335,
+   "starved_min": 2.5,
+   "barren_min": 67.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788624097.8,
+   "level": 0.1044,
+   "starved_min": 7.5,
+   "barren_min": 72.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788624397.9,
+   "level": 0.0435,
+   "starved_min": 3.1,
+   "barren_min": 77.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788624698.0,
+   "level": 0.0441,
+   "starved_min": 3.4,
+   "barren_min": 82.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788624998.0,
+   "level": 0.0318,
+   "starved_min": 2.1,
+   "barren_min": 87.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788625298.1,
+   "level": 0.0256,
+   "starved_min": 1.1,
+   "barren_min": 92.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788625598.2,
+   "level": 0.086,
+   "starved_min": 6.1,
+   "barren_min": 97.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788625898.2,
+   "level": 0.1747,
+   "starved_min": 11.1,
+   "barren_min": 102.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788626198.3,
+   "level": 0.2611,
+   "starved_min": 16.1,
+   "barren_min": 107.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788626498.4,
+   "level": 0.34,
+   "starved_min": 21.1,
+   "barren_min": 112.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788626798.4,
+   "level": 0.411,
+   "starved_min": 26.1,
+   "barren_min": 117.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788627098.5,
+   "level": 0.4747,
+   "starved_min": 31.1,
+   "barren_min": 122.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788627398.6,
+   "level": 0.0838,
+   "starved_min": 1.0,
+   "barren_min": 127.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788627698.6,
+   "level": 0.0152,
+   "starved_min": 0.5,
+   "barren_min": 132.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788627998.8,
+   "level": 0.0756,
+   "starved_min": 5.5,
+   "barren_min": 137.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788628299.0,
+   "level": 0.0611,
+   "starved_min": 0.4,
+   "barren_min": 142.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788628599.2,
+   "level": 0.0812,
+   "starved_min": 5.5,
+   "barren_min": 147.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788628899.3,
+   "level": 0.0377,
+   "starved_min": 2.6,
+   "barren_min": 152.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788629199.3,
+   "level": 0.0316,
+   "starved_min": 2.6,
+   "barren_min": 157.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788629499.4,
+   "level": 0.114,
+   "starved_min": 7.6,
+   "barren_min": 162.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788629799.5,
+   "level": 0.2061,
+   "starved_min": 12.6,
+   "barren_min": 167.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788630099.6,
+   "level": 0.0674,
+   "starved_min": 3.8,
+   "barren_min": 172.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788630399.6,
+   "level": 0.0289,
+   "starved_min": 1.8,
+   "barren_min": 177.0,
+   "engaged": ""
+  },
+  {
+   "ts": 1788630699.7,
+   "level": 0.0186,
+   "starved_min": 0.3,
+   "barren_min": 182.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788630999.8,
+   "level": 0.0331,
+   "starved_min": 1.9,
+   "barren_min": 187.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788631299.9,
+   "level": 0.0058,
+   "starved_min": 0.1,
+   "barren_min": 192.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788631599.9,
+   "level": 0.0601,
+   "starved_min": 4.7,
+   "barren_min": 197.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788631900.1,
+   "level": 0.011,
+   "starved_min": 0.3,
+   "barren_min": 202.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788632200.2,
+   "level": 0.0721,
+   "starved_min": 5.3,
+   "barren_min": 207.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788632500.3,
+   "level": 0.1645,
+   "starved_min": 10.3,
+   "barren_min": 212.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788632800.3,
+   "level": 0.254,
+   "starved_min": 15.3,
+   "barren_min": 217.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788633100.4,
+   "level": 0.335,
+   "starved_min": 20.3,
+   "barren_min": 222.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788633400.5,
+   "level": 0.0832,
+   "starved_min": 1.9,
+   "barren_min": 227.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788633700.5,
+   "level": 0.111,
+   "starved_min": 6.9,
+   "barren_min": 232.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788634000.6,
+   "level": 0.0759,
+   "starved_min": 0.7,
+   "barren_min": 237.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788634300.7,
+   "level": 0.0027,
+   "starved_min": 1.2,
+   "barren_min": 242.1,
+   "engaged": "a conversation"
+  },
+  {
+   "ts": 1788634600.7,
+   "level": 0.0,
+   "starved_min": 0.4,
+   "barren_min": 247.1,
+   "engaged": "a conversation"
   }
  ]
 }

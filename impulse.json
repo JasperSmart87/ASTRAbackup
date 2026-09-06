@@ -1,12 +1,12 @@
 {
  "_born": 1788508807.672,
  "paint": {
-  "enjoy": 0.6566,
-  "ema": 0.3132,
-  "samples": 5,
-  "last_done": 1788540798.115,
+  "enjoy": 0.7596,
+  "ema": 0.5192,
+  "samples": 6,
+  "last_done": 1788613819.515,
   "settled": 0.0,
-  "times": 3,
+  "times": 4,
   "last_word": "good",
   "last_outcome": "finished",
   "history": [
@@ -45,38 +45,63 @@
     "enjoy": 0.6566,
     "outcome": "finished",
     "word": "good"
+   },
+   {
+    "ts": 1788613819.515,
+    "how": "done: finished / good",
+    "sample": 1.0,
+    "enjoy": 0.7596,
+    "outcome": "finished",
+    "word": "good",
+    "body": -0.049
    }
   ],
-  "urge": 0.0837
+  "urge": 0.3479
  },
  "play": {
-  "enjoy": 0.35,
-  "ema": -0.3,
-  "samples": 1,
-  "last_done": 0.0,
+  "enjoy": 0.1715,
+  "ema": -0.657,
+  "samples": 3,
+  "last_done": 1788561924.958,
   "settled": 1788510180.508,
-  "times": 0,
-  "last_word": "",
-  "last_outcome": "",
+  "times": 2,
+  "last_word": "bad",
+  "last_outcome": "lost",
   "history": [
    {
     "ts": 1788510180.508,
     "how": "asked: I said no",
     "sample": -0.3,
     "enjoy": 0.35
+   },
+   {
+    "ts": 1788561799.259,
+    "how": "done: lost / bad",
+    "sample": -1.0,
+    "enjoy": 0.245,
+    "outcome": "lost",
+    "word": "bad"
+   },
+   {
+    "ts": 1788561924.958,
+    "how": "done: lost / bad",
+    "sample": -1.0,
+    "enjoy": 0.1715,
+    "outcome": "lost",
+    "word": "bad"
    }
   ],
-  "urge": 0.0445
+  "urge": 0.0787
  },
  "discord": {
-  "enjoy": 0.3206,
-  "ema": -0.3588,
-  "samples": 3,
-  "last_done": 1788545489.849,
+  "enjoy": 0.3536,
+  "ema": -0.2928,
+  "samples": 5,
+  "last_done": 1788619776.706,
   "settled": 1788550143.713,
-  "times": 1,
+  "times": 2,
   "last_word": "bad",
-  "last_outcome": "nothing",
+  "last_outcome": "replied",
   "history": [
    {
     "ts": 1788545483.048,
@@ -97,9 +122,23 @@
     "how": "asked: I said no",
     "sample": -0.3,
     "enjoy": 0.3206
+   },
+   {
+    "ts": 1788619766.373,
+    "how": "asked: I said yes",
+    "sample": 0.3,
+    "enjoy": 0.4194
+   },
+   {
+    "ts": 1788619776.706,
+    "how": "done: replied / bad",
+    "sample": -0.6,
+    "enjoy": 0.3536,
+    "outcome": "replied",
+    "word": "bad"
    }
   ],
-  "urge": 0.0406
+  "urge": 0.119
  },
- "_tick": 1788559557.353
+ "_tick": 1788634840.782
 }

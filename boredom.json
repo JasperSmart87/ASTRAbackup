@@ -1,15 +1,15 @@
 {
- "level": 0.0892,
- "last_input": 1788702124.988,
- "last_input_what": "the room changed",
- "last_return": 1788702444.349,
+ "level": 0.2696,
+ "last_input": 1788705636.169,
+ "last_input_what": "a word from a person",
+ "last_return": 1788706744.732,
  "last_return_what": "something I kept",
  "hold_until": 0.0,
  "hold_word": "",
  "hold_said": 0.0,
- "last_tick": 1788703191.832,
+ "last_tick": 1788706710.678,
  "engaged": "",
- "last_row": 1788702951.783,
+ "last_row": 1788706590.651,
  "history": [
   {
    "ts": 1788552889.5,
@@ -968,6 +968,90 @@
    "level": 0.0469,
    "starved_min": 13.8,
    "barren_min": 8.5,
+   "engaged": ""
+  },
+  {
+   "ts": 1788703251.8,
+   "level": 0.1011,
+   "starved_min": 18.8,
+   "barren_min": 13.5,
+   "engaged": ""
+  },
+  {
+   "ts": 1788703551.9,
+   "level": 0.1658,
+   "starved_min": 23.8,
+   "barren_min": 18.5,
+   "engaged": ""
+  },
+  {
+   "ts": 1788703852.0,
+   "level": 0.235,
+   "starved_min": 28.8,
+   "barren_min": 23.5,
+   "engaged": ""
+  },
+  {
+   "ts": 1788704189.7,
+   "level": 0.0455,
+   "starved_min": 4.7,
+   "barren_min": 29.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788704489.9,
+   "level": 0.1047,
+   "starved_min": 9.7,
+   "barren_min": 34.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788704790.0,
+   "level": 0.1763,
+   "starved_min": 14.7,
+   "barren_min": 39.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788705090.1,
+   "level": 0.2494,
+   "starved_min": 19.7,
+   "barren_min": 44.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788705390.2,
+   "level": 0.0678,
+   "starved_min": 4.9,
+   "barren_min": 49.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788705690.3,
+   "level": 0.0441,
+   "starved_min": 0.9,
+   "barren_min": 54.1,
+   "engaged": "a conversation"
+  },
+  {
+   "ts": 1788705990.4,
+   "level": 0.0321,
+   "starved_min": 5.9,
+   "barren_min": 59.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788706290.4,
+   "level": 0.1481,
+   "starved_min": 10.9,
+   "barren_min": 64.1,
+   "engaged": ""
+  },
+  {
+   "ts": 1788706590.7,
+   "level": 0.2372,
+   "starved_min": 15.9,
+   "barren_min": 69.1,
    "engaged": ""
   }
  ]

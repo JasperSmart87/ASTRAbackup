@@ -4559,14 +4559,45 @@ def _game_names() -> tuple:
         return ("mastermind", "sokoban", "wordle")
 
 
+def _played_line(result: dict) -> str:
+    """How she played, in the one number the game can actually say.
+
+    deduction() is: of the guesses I made, how many were still possible when
+    I made them. Mastermind and Wordle compute it; Sokoban returns None and
+    its docstring says why, so nothing is claimed there. The scale comes with
+    it, because 0.14 on its own means nothing: mastermind's own docstring
+    records that random guessing scores about 0.16 and reading the answers
+    scores 1.00.
+    """
+    try:
+        from astra_tools.games import _table as _gt_d  # noqa: PLC0415
+        d = _gt_d.deduction()
+    except Exception as _de:  # noqa: BLE001
+        log.debug(f"[GAME] no deduction reading: {_de}")
+        return ""
+    if d is None:
+        return ""
+    return (" Of the guesses I made, {:.0%} were still possible when I made "
+            "them. Guessing at random scores about 0.16 here; using what I "
+            "had already been told scores 1.00.").format(d)
+
+
 def _game_lesson(result: dict) -> str:
     """After the game: one thing to keep, or NONE. Kept under game:<name>,
-    source "game". Her words, or nothing."""
+    source "game". Her words, or nothing.
+
+    She used to be asked this knowing only whether she won and how many
+    moves it took. The ten lessons she wrote that way were about colour
+    cycles and black and white pegs, and measured on her own bench they cost
+    her about a third of her deduction score. She is shown how she played
+    first now.
+    """
     import noted as _nt
-    q = ("The game is over: {} at {} after {} move(s). Is there one thing worth "
+    q = ("The game is over: {} at {} after {} move(s).{} Is there one thing worth "
          "keeping for next time? Answer NONE, or exactly one line `about: fact`, "
          "where about is the game's name.").format(
-        result.get("outcome"), result.get("game"), result.get("moves"))
+        result.get("outcome"), result.get("game"), result.get("moves"),
+        _played_line(result))
     try:
         with cognitive_lock:
             out = brain.query_lm(q, system="I am Astra. I answer with NONE, or one line.",
@@ -4641,9 +4672,16 @@ def _game_sitting(game: str, seed=None, started=None) -> None:
         push_event("game_open", {"game": game})
         result = _gr.run_puzzle(game, seed, _ask, max_rounds=_games_cfg("max_rounds", 40),
                                 on_move=_on_move)
+        try:
+            from astra_tools.games import _table as _gt_r  # noqa: PLC0415
+            _ded = _gt_r.deduction()
+        except Exception:  # noqa: BLE001
+            _ded = None
         log.info(f"[GAME] {result.get('game')} {result.get('outcome')} after "
                  f"{result.get('moves')} move(s), {result.get('illegal')} refused, "
-                 f"{result.get('rounds')} round(s).")
+                 f"{result.get('rounds')} round(s), "
+                 f"{result.get('considered', 0)} look(s), used what she was told "
+                 + ("n/a." if _ded is None else f"{_ded:.0%}."))
         lesson = _game_lesson(result) if result.get("moves") else ""
         if result.get("moves"):
             _impulse_done("play", str(result.get("outcome") or ""), _since)

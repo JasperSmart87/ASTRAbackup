@@ -125,7 +125,9 @@ class WhenSheDoesNotMove(_MotorCase):
     def test_a_seen_thing_is_named_as_a_move(self):
         import motor_memory
         real = motor_memory.choose
-        motor_memory.choose = lambda kind, options: next(
+        # `where` is the state she is in; the real choose() takes it and so
+        # must a stand-in, or the call raises and her move becomes random.
+        motor_memory.choose = lambda kind, options, where="": next(
             (o for o in options if "crystal0" in o), options[0] if options else "")
         try:
             before = {

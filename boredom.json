@@ -1,5 +1,5 @@
 {
- "level": 0.0592,
+ "level": 0.2631,
  "last_input": 1788696476.668,
  "last_input_what": "the room changed",
  "last_return": 1788690337.615,
@@ -7,9 +7,9 @@
  "hold_until": 0.0,
  "hold_word": "",
  "hold_said": 0.0,
- "last_tick": 1788696737.778,
+ "last_tick": 1788697457.965,
  "engaged": "",
- "last_row": 1788696737.778,
+ "last_row": 1788697397.952,
  "history": [
   {
    "ts": 1788552889.5,
@@ -898,6 +898,20 @@
    "level": 0.0592,
    "starved_min": 4.4,
    "barren_min": 106.7,
+   "engaged": ""
+  },
+  {
+   "ts": 1788697097.9,
+   "level": 0.1318,
+   "starved_min": 10.4,
+   "barren_min": 112.7,
+   "engaged": ""
+  },
+  {
+   "ts": 1788697398.0,
+   "level": 0.2447,
+   "starved_min": 15.4,
+   "barren_min": 117.7,
    "engaged": ""
   }
  ]

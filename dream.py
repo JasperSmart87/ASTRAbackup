@@ -1258,11 +1258,22 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 try:
                     import motor_memory as _mm2  # noqa: PLC0415
                     move = _mm2.choose(kind, options, where=_where) or random.choice(options)
-                    _taught = _mm2.learned_where(kind, _where, options)
+                except Exception as _ce:  # noqa: BLE001
+                    # Failing to learn must not stop me moving. But it must
+                    # not pass for a decision either: this used to swallow the
+                    # error and hand back a coin toss in silence.
+                    log.warning(f"[MOVE] could not read what I have learned "
+                                f"({type(_ce).__name__}: {_ce}); choosing at random")
+                    move = random.choice(options)
+                # Saying what a state taught me must never be able to change
+                # what I chose, so it happens outside that block.
+                try:
+                    import motor_memory as _mm2b  # noqa: PLC0415
+                    _taught = _mm2b.learned_where(kind, _where, options)
                     if _taught:
                         log.info(f"[MOVE] {_taught}; I take {move!r}")
-                except Exception:  # noqa: BLE001
-                    move = random.choice(options)
+                except Exception as _te:  # noqa: BLE001
+                    log.debug(f"[MOVE] nothing to say about this state: {_te}")
                 try:
                     from app import astra_moves as _moves  # noqa: PLC0415
                     res = _moves(move)

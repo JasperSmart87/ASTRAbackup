@@ -3,15 +3,11 @@
   "retired_experiments": [],
   "forecast_hits": 0,
   "forecast_misses": 0,
-  "claim_families": {
-    "F1": {
-      "exemplar": "enforcing adjacency rules that maximize conceptual distance while keeping minimum semantic overlap creates a bridging tension governing novel synthesis.",
-      "hyps": 1,
-      "drafted": false
-    }
-  },
+  "claim_families": {},
   "missing_files": [],
   "tool_facts": [],
-  "ran_signatures": [],
+  "ran_signatures": [
+    "25a93219c50395b2"
+  ],
   "ran_signature_names": {}
 }

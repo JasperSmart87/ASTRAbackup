@@ -669,6 +669,21 @@ def log_undo(st, stroke):
     })
 
 
+def _place_now() -> str:
+    """The place in my body I am in, for the stroke record. Never raises."""
+    try:
+        import sys as _sys  # noqa: PLC0415
+        import os as _os  # noqa: PLC0415
+        # brush_predictor.py sits at the repo root, so ONE dirname.
+        _root = _os.path.dirname(_os.path.abspath(__file__))
+        if _root not in _sys.path:
+            _sys.path.insert(0, _root)
+        import qualia as _ql  # noqa: PLC0415
+        return _ql.here()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def make_record(st, index, before, action, predicted, observed,
                 error, model_version, sample_count_before, n_washes_before,
                 roi, before_sha, after_sha, model_updated,
@@ -685,6 +700,9 @@ def make_record(st, index, before, action, predicted, observed,
             "canvas_id": canvas_id(st),
             "stroke_index": index,
             "timestamp": time.time(),
+            # Where I was for this stroke. brush.py is its own process and
+            # knows nothing else about my state; interoception is a file.
+            "place": _place_now(),
             "n_washes_before": n_washes_before,
             "roi": [int(round(v)) for v in roi],
             "before_pixels_sha256": before_sha,

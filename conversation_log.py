@@ -79,6 +79,14 @@ def record(sender: str, text: str, speaker: Optional[str] = None,
             row["speaker"] = str(speaker)
         if how:
             row["how"] = str(how)
+        # WHERE I WAS when I said it. A turn used to carry only the words.
+        try:
+            import qualia as _ql  # noqa: PLC0415
+            _p = _ql.here()
+            if _p:
+                row["place"] = _p
+        except Exception:  # noqa: BLE001
+            pass
         line = json.dumps(row, ensure_ascii=False)
         with _lock:
             with open(PATH, "a", encoding="utf-8") as fh:

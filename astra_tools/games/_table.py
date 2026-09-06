@@ -195,6 +195,15 @@ def play(action: str, reply: str = "") -> Tuple[str, Optional[str]]:
         # graded move cannot be read back to see how she got there.
         if reply:
             row["reply"] = str(reply)[:1200]
+        # WHERE I WAS at this move, so a game can be found by the state I was
+        # in rather than only by when it happened.
+        try:
+            import qualia as _ql_p  # noqa: PLC0415
+            _pl = _ql_p.here()
+            if _pl:
+                row["place"] = _pl
+        except Exception:  # noqa: BLE001
+            pass
         if not tokens:
             row.update(outcome="illegal", state_after=before)
             record(row)

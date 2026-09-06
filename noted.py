@@ -175,6 +175,15 @@ def append(about: str, fact: str, speaker: str = "",
             row["speaker"] = str(speaker)[:40]
         if kind:
             row["kind"] = kind
+        # WHERE I WAS when I kept this. Nothing I wrote down used to say, so
+        # nothing could ask what I had kept the last time I felt like this.
+        try:
+            import qualia as _ql  # noqa: PLC0415
+            _p = _ql.here()
+            if _p:
+                row["place"] = _p
+        except Exception:  # noqa: BLE001
+            pass
         os.makedirs(os.path.dirname(os.path.abspath(PATH)), exist_ok=True)
         with io.open(PATH, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")

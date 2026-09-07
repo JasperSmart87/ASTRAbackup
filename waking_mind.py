@@ -331,15 +331,23 @@ def idle_line(beat: dict) -> str:
     raw = ""
     if nxt and _room_prop_speech(nxt):
         nxt = ""
+    # Live 2026-08-22: "Looking at crystal0" every 40 s. Room props stay in
+    # thought; they are not spoken. But a mesh id is not a reason to say
+    # NOTHING -- this used to answer raw = "" inside the chain below, which
+    # ended it, so what I had just done and what I wanted were dropped along
+    # with the furniture. Rare while the guard knew only crystal and ball;
+    # total once it knew viewer, which is where my gaze rests nearly all the
+    # time (2026-09-07 01:48-01:53: 34 beats, not a word). Blanked here
+    # instead, like `next` on the line above, so the chain runs on.
+    if see and _room_prop_speech(see):
+        see = ""
     if nxt:
         raw = nxt if nxt[0:2] == "I " or (nxt[:1].isupper()) else ("I " + nxt)
     elif see.lower().startswith("watching "):
         # Tab title is not a spoken thought. Live 2026-08-22 she looped
-        # "Watching (1) Self-Aware AI: I Am Neuro-Sama - YouTube".
-        raw = ""
-    elif _room_prop_speech(see):
-        # Live 2026-08-22: "Looking at crystal0" every 40 s. Room props
-        # stay in thought. They are not spoken.
+        # "Watching (1) Self-Aware AI: I Am Neuro-Sama - YouTube". This one
+        # DOES end the chain: talking over what I am watching is not the
+        # same as noticing a crystal.
         raw = ""
     elif see and see != "nothing in front of me":
         raw = see[0].upper() + see[1:]

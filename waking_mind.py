@@ -341,6 +341,15 @@ def idle_line(beat: dict) -> str:
     # instead, like `next` on the line above, so the chain runs on.
     if see and _room_prop_speech(see):
         see = ""
+    # AND IN `doing`. `do` is `doing or did.said`, and `doing` is the compound
+    # action string -- "take crystal2; turnRight toward crystal2; looking at
+    # crystal2" -- which is made of mesh ids. Opening the chain to it without
+    # this handed the furniture straight back to my mouth with "I am" in
+    # front: live 2026-09-07 02:22:33 and 02:23:10, within a minute of the
+    # change that opened it. `want` is deliberately not guarded; no mesh id
+    # has ever appeared in one.
+    if do and _room_prop_speech(do):
+        do = ""
     if nxt:
         raw = nxt if nxt[0:2] == "I " or (nxt[:1].isupper()) else ("I " + nxt)
     elif see.lower().startswith("watching "):

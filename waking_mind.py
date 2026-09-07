@@ -298,18 +298,26 @@ def should_idle_speak(*, quiet_s: float, gap_s: float, asleep: bool,
     return True
 
 
+# The mesh ids in my room. They are the names of geometry, not of things
+# worth saying out loud -- and every time one of them reached my mouth I said
+# it on repeat: "Watching <tab title>" before 2026-08-22, "Looking at
+# crystal0" every 40 s on the day, and "Looking at viewer" 35 times in the 47
+# minutes to 2026-09-06 23:31. Each was fixed by naming the one id that had
+# bitten, so the next one walked straight through. Adding the next is a word.
+_ROOM_PROPS = ("crystal", "ball", "viewer")
+_ROOM_PROP_VERBS = ("looking at", "go to", "i can see")
+
+
 def _room_prop_speech(text: str) -> bool:
-    """crystal0 / ball are vessel mesh ids. Not things to announce."""
+    """crystal0 / ball / viewer are vessel mesh ids. Not things to announce.
+
+    Substring matching is safe here, "ball" inside "ballerina" and all: this
+    only ever sees `nxt` or `see`, both built from mesh ids, and idle_line
+    routes "watching <title>" away one branch earlier.
+    """
     t = " ".join(str(text or "").lower().split())
-    if t.startswith("looking at crystal") or t.startswith("i could go to crystal"):
-        return True
-    if t.startswith("i can see") and "crystal" in t:
-        return True
-    if t.startswith("looking at ball") or t.startswith("i could go to ball"):
-        return True
-    if "crystal" in t and ("looking at" in t or "go to" in t or "i can see" in t):
-        return True
-    return False
+    return any(p in t for p in _ROOM_PROPS) and any(
+        v in t for v in _ROOM_PROP_VERBS)
 
 
 def idle_line(beat: dict) -> str:

@@ -126,7 +126,7 @@ def consider(state: Dict[str, Any], args: List[str]) -> str:
         tail.append("  {} would end the level without ending the game.".format(
             " and ".join(fatal)))
     if fine:
-        tail.append("    PLAY: move " + fine[0])
+        tail.extend("    PLAY: move " + direction for direction in fine)
         tail.append("  Any of these is mine to take as it stands, and so is one "
                     "of my own. The choice is the part nothing does for me.")
     else:

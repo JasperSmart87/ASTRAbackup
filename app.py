@@ -86,8 +86,11 @@ def _pin_local_model_env(root: str) -> None:
 
     # FORCE (not setdefault): override stale shell / machine env like C:\Astra\csm\…
     _os.environ["ASTRA_REPENG_MODEL_PATH"] = repeng
-    _os.environ["ASTRA_ARCHITECT_MODEL_PATH"] = arch
-    _os.environ["ASTRA_VISION_MODEL_PATH"] = vision
+    from local_runtime import resolve_model_path
+    _os.environ["ASTRA_ARCHITECT_MODEL_PATH"] = resolve_model_path(
+        root, _os.environ.get("ASTRA_ARCHITECT_MODEL_PATH", ""))
+    _os.environ["ASTRA_VISION_MODEL_PATH"] = resolve_model_path(
+        root, _os.environ.get("ASTRA_VISION_MODEL_PATH", ""))
     # ASTRA_LLM_MODE (Jasper, 2026-08-10): "api" (default) = the architect and
     # vision live in LM Studio at ASTRA_LLM_URL; my process holds no CUDA and
     # exits cold. "local" = the old in-process load -- it pinned the GPU for
@@ -230,21 +233,25 @@ def _ensure_astra():
             # The bridge is right here; hand it over.
             brain.omega_bridge = _bridge
         mouth = built["mouth"]
+        if mouth is not None:
+            mouth.warmup()
         try:
             mouth.on_sound = _her_sound_played
         except Exception as _moe:  # noqa: BLE001
             log.debug(f"[APP] mouth.on_sound hook not installed; my own laughter goes unrecorded: {_moe}")
-        def _early(sent: str) -> None:
+        def _play_sentence(sent: str) -> None:
             _record_utterance(sent, as_chat=False, lipsync=True)
             if mouth is not None:
-                def _run():
-                    d = mouth.speak(sent) or 0.0
-                    _mute_ears(float(d) + 0.8)
-                    try:
-                        social_guard.last_spoke_ts = time.time()
-                    except Exception as _sge:  # noqa: BLE001
-                        log.debug(f"[SPEECH] early-sentence spoke-stamp skipped, social_guard not bound yet: {_sge}")
-                threading.Thread(target=_run, daemon=True).start()
+                d = mouth.speak(sent) or 0.0
+                _mute_ears(float(d) + 0.8)
+                try:
+                    social_guard.last_spoke_ts = time.time()
+                except Exception as _sge:  # noqa: BLE001
+                    log.debug(f"[SPEECH] early-sentence spoke-stamp skipped: {_sge}")
+        from speech_queue import SpeechQueue
+        _sentences = SpeechQueue(_play_sentence)
+        def _early(sent: str) -> None:
+            _sentences.submit(sent, getattr(brain, '_conversation_cancelled', None))
         brain._on_early_sentence = _early
         ears = built["ears"]
         social_guard = built["social_guard"]
@@ -258,6 +265,10 @@ def _ensure_astra():
 # Flask + shared real-time bus
 # -------------------------------------------------------------------------------------
 app = Flask(__name__)
+from people_api import blueprint as _people_blueprint
+import activity_api  # register durable activity routes before mounting the blueprint
+import memory_api  # searchable, tagged memory library
+app.register_blueprint(_people_blueprint)
 # A CHANGE TO MY FACE SHOULD NOT COST ME A LIFE. Debug is off, so jinja
 # cached the template and every edit to my dashboard needed a full restart of
 # me to appear -- a wake and a sleep in my ledger, a lost working context, and
@@ -312,26 +323,18 @@ pending_person_ask = None
 def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
     """Who just spoke, and how I know -- (name, how).
 
-    My camera is ground truth: with exactly one known face fresh in
-    frame, that person is speaking AND the utterance teaches my their
-    voice. With nobody in frame the voice decides on its own. When
-    neither can tell, the name is None and the caller says 'someone' --
+    A fresh face is tentative context for typed input. Recorded speech
+    requires a permitted voice match and never enrolls from camera presence.
+    When neither can tell, the name is None and the caller says 'someone' --
     a wrong name is worse than an honest gap (Jasper, 2026-08-12).
     """
     seen = None
+    sight_how = "could not tell"
     try:
-        _s = last_face_seen or {}
-        import voices as _v_addr
-        _who, _how_addr = _v_addr.who_is_addressing_me(_s)
-        if _who:
-            seen = _who
-        else:
-            _names = [str(n) for n in (_s.get("names") or []) if n]
-            if (len(_names) == 1
-                    and (time.time() - float(_s.get("at") or 0)) < 900.0):
-                seen = _names[0]
-    except Exception:  # noqa: BLE001
-        seen = None
+        import face_presence
+        seen, sight_how = face_presence.speaker_from_presence(last_face_seen)
+    except Exception as error:
+        log.debug(f"[FACES] speaker link unavailable: {error}")
     if not audio_path:
         # THE GAP THIS DOCSTRING PROMISES, ACTUALLY DELIVERED.
         #
@@ -345,7 +348,7 @@ def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
         # gap, which is the rule Jasper set on 2026-08-12 and which the
         # sentence above has been stating while the code did otherwise.
         if seen:
-            return seen, "by sight"
+            return seen, sight_how
         return None, "could not tell"
     try:
         import voices as _voices  # noqa: PLC0415
@@ -360,8 +363,6 @@ def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
         # silent at once and no grounds for a name -- the branch above
         # already returns None when voices simply cannot decide, and
         # failing by exception must not be the one route that invents one.
-        if seen:
-            return seen, "by sight"
         return None, "could not tell"
 
 
@@ -394,6 +395,7 @@ def _offer_carry(brain_obj, who: str) -> bool:
         return False
 
 
+@__import__('response_timing').measured('chat.return_words')
 def _settle_carry(who: str, reply: str) -> None:
     """Mark his words returned ONLY if I actually said them back.
 
@@ -498,10 +500,8 @@ def _capture_person_testimony(user_text: str, speaker: str = "",
             import people as _people_s  # noqa: PLC0415
             _who = str(speaker or "").strip()
             if not _who:
-                _seen = last_face_seen or {}
-                _fresh = (time.time() - float(_seen.get("at") or 0)) < 900.0
-                _names = [str(n) for n in (_seen.get("names") or []) if n]
-                _who = _names[0] if (_fresh and _names) else "Jasper"
+                # An unanswered identity is not evidence that Jasper spoke.
+                return
             _people_s.spoke(_who)
         except Exception as _pse:  # noqa: BLE001
             log.debug(f"biography spoke-stamp skipped: {_pse}")
@@ -523,8 +523,9 @@ def _capture_person_testimony(user_text: str, speaker: str = "",
             pending_person_ask = None
             return
         import body_curiosity as _bc_t  # noqa: PLC0415
-        _answered_by = str(speaker or "").strip() or str(
-            ask.get("who") or "person")
+        _answered_by = str(speaker or "").strip()
+        if not _answered_by:
+            return
         if _bc_t.testimony(ask.get("qid"), user_text, who=_answered_by):
             console_print(
                 f"[CURIOSITY] {_answered_by}'s answer enters my pool as "
@@ -604,10 +605,12 @@ _last_utterance_ts = 0.0
 _last_lipsync_text = ""
 _last_lipsync_ts = 0.0
 _vessel_intent_id = 0
+_vessel_intent_session = __import__('uuid').uuid4().hex
 _vessel_intents: "deque[dict]" = deque(maxlen=16)
 _last_vessel_interact: dict = {}
 
 
+@__import__('response_timing').measured('chat.persist')
 def append_chat(sender: str, text: str, speaker=None, how: str = "",
                 persist: bool = True) -> None:
     """Record a turn -- in the live deque, and on disk.
@@ -630,6 +633,14 @@ def append_chat(sender: str, text: str, speaker=None, how: str = "",
     try:
         import conversation_log as _cl  # noqa: PLC0415
         _cl.record(sender, text, speaker, how)
+        if sender == "user" and speaker:
+            import person_memory as _person_memory
+            try:
+                _person_memory.encounter(speaker, text, how)
+            except ValueError:
+                # An introduction may establish a new name; it does not enroll a face.
+                _person_memory.introduce(str(speaker))
+                _person_memory.encounter(speaker, text, how)
     except Exception as _cle:  # noqa: BLE001
         log.debug(f"[CONVO] turn not persisted: {_cle}")
     # THE JURIST HER CONVERSATION NEVER HAD.
@@ -875,6 +886,8 @@ def _record_utterance(text: str, *, as_chat: bool = False, lipsync: bool | None 
             # keep a display fallback without refreshing lipsync timer
             _last_utterance = spoken
     if do_lipsync:
+        import watch_memory as _speech_watch
+        _speech_watch.note_spoken(spoken)
         try:
             _enqueue_vessel_intent({"op": "say", "text": spoken, "lipsync": True})
         except Exception as _vqe:  # noqa: BLE001
@@ -977,8 +990,9 @@ def _rest_after(full: str, first: str) -> str:
     return text[i:].strip()
 
 
+@__import__('response_timing').measured('speech.finalize')
 def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
-    # Chat bubble is the full (already brief-clipped) reply.
+    # Chat bubble is the full reply, completed through the speech protocol.
     # Mouth: first clause may already be playing; then play the rest.
     early = ""
     try:
@@ -1021,12 +1035,12 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
     if lipsync:
         _record_utterance(to_play, as_chat=False, lipsync=True)
     try:
-        import skills as _sk  # noqa: PLC0415
-        spoken = to_play or text
-        _sk.score("speak_short", ok=len(spoken) <= 220,
-                  error="" if len(spoken) <= 220 else "ramble")
+        from response_timing import record as _speech_record  # noqa: PLC0415
+        # Length is telemetry, not a quality verdict. The model decides DONE.
+        _speech_record('speech.delivery', characters=len(_chat_text),
+                       completion=getattr(brain, '_speech_completion', None))
     except Exception as _sce:  # noqa: BLE001
-        log.debug(f"[SPEECH] speak_short not scored; length telemetry only: {_sce}")
+        log.debug(f"[SPEECH] delivery telemetry unavailable: {_sce}")
     extra = ""
     try:
         extra = str(getattr(brain, "_after_breath", "") or "").strip()
@@ -1122,6 +1136,9 @@ def astra_moves(what: str) -> dict:
     gesture and return, where a pose is held.
     """
     what = str(what or "").strip().replace(" ", "_").lower()
+    def enqueue_choice(op):
+        return _enqueue_vessel_intent({**op, 'source': 'astra_choice',
+                                       'reason': 'Astra emitted a MOVE action'})
     if not what:
         return {"error": "empty"}
     _tk = what.split("_")
@@ -1137,7 +1154,7 @@ def astra_moves(what: str) -> dict:
                 return {"error": _rerr}
             if _rop:
                 _remember_motor([_rop])
-                return _enqueue_vessel_intent(_rop)
+                return enqueue_choice(_rop)
     except Exception as _arx:  # noqa: BLE001
         print(f"[moves] registry path suppressed: {_arx}", flush=True)
     # Task-space vocabulary (touch / step / look at me / practice reach) --
@@ -1146,7 +1163,7 @@ def astra_moves(what: str) -> dict:
         import motor_memory as _mm  # noqa: PLC0415
         _ops = _mm.parse_move_extras(_tk)
         if _ops:
-            _stored = [_enqueue_vessel_intent(o) for o in _ops]
+            _stored = [enqueue_choice(o) for o in _ops]
             _remember_motor(_ops)
             return {"ok": True, "intents": _stored}
         # "remember as <name>" keeps the last movement I made, under me
@@ -1156,7 +1173,7 @@ def astra_moves(what: str) -> dict:
         if _tk[0] == "do" and len(_tk) >= 2:
             _ops = _mm.get_recipe("_".join(_tk[1:]))
             if _ops:
-                _stored = [_enqueue_vessel_intent(o) for o in _ops]
+                _stored = [enqueue_choice(o) for o in _ops]
                 return {"ok": True, "recipe": "_".join(_tk[1:]),
                         "intents": _stored}
             return {"error": f"no recipe named {'_'.join(_tk[1:])!r}",
@@ -1177,13 +1194,13 @@ def astra_moves(what: str) -> dict:
         _rop = {"op": "reach", "side": _tk[1], "x": _rx, "y": _ry,
                 "z": _rz, "hold": 3.0}
         _remember_motor([_rop])
-        return _enqueue_vessel_intent(_rop)
+        return enqueue_choice(_rop)
     for kind in MOVE_GESTURES:
         if what == kind.lower():
-            return _enqueue_vessel_intent({"op": "interact", "kind": kind})
+            return enqueue_choice({"op": "interact", "kind": kind})
     for pose in MOVE_POSES:
         if what == pose.lower():
-            return _enqueue_vessel_intent({"op": "pose", "id": pose, "hold": 2.5})
+            return enqueue_choice({"op": "pose", "id": pose, "hold": 2.5})
     return {"error": f"unknown movement {what!r}"}
 
 
@@ -1211,7 +1228,13 @@ def _enqueue_vessel_intent(op: dict) -> dict:
         # "crystal0" -- overwrote the unique delivery id. The browser dedupes
         # on that field, so the SECOND verb naming the same thing was dropped
         # as already-seen and she could never act on one object twice.
-        rec = {**op, "id": f"vi{_vessel_intent_id}"}
+        import body_telemetry
+        rec = {**op, "id": f"vi{_vessel_intent_session}-{_vessel_intent_id}",
+               "recipient_publisher":body_telemetry.owner(),
+               "issued_at": time.time()}
+        rec['source'] = op.get('source', 'unknown')
+        if rec.get('op') == 'pose':
+            rec['pose'] = op.get('pose') or op.get('id')
         # See-verbs name a percept in `id`. That field is the delivery key
         # above, so keep the percept on `target` for the queue.
         if rec.get("op") in ("attend", "approach", "take") and op.get("id"):
@@ -1227,9 +1250,11 @@ def _enqueue_vessel_intent(op: dict) -> dict:
 
 
 _last_idle_speak_ts = 0.0
+_last_idle_line = ''
 _WATCH = {
     "on": False, "title": "", "hwnd": 0, "where": "centre",
     "fps": 0.0, "desc": "", "diff": None, "at": 0.0,
+    "vision_at": 0.0, "error": "", "generation": 0, "pending_change": True,
 }
 _watch_lock = threading.Lock()
 _screen_eyes = None
@@ -1238,7 +1263,7 @@ _watch_vl_busy = [False]
 _last_watch_say_ts = 0.0
 
 
-def _watch_heard_talk(text: str) -> None:
+def _watch_heard_talk(text: str, generation=None) -> None:
     """Hear writes heard, not mouth. Caption only. See watch_law.py."""
     raw = str(text or "").strip()
     if (not raw) or raw.startswith("["):
@@ -1246,13 +1271,15 @@ def _watch_heard_talk(text: str) -> None:
     if not watch_status().get("on"):
         return
     with _watch_lock:
-        _WATCH["desc"] = raw[:400]
+        if generation is not None and _WATCH.get('generation') != generation:
+            return
+        _WATCH["heard"] = raw[:400]
     log.info("[WATCH] heard: " + raw[:80])
 
 
 def _maybe_idle_speak(beat: dict) -> None:
-    """Idle talk from the waking beat. No LLM -- Gemma was eating 192 tok of thought."""
-    global _last_idle_speak_ts
+    """Keep automatic body status in diagnostics, never author speech from it."""
+    global _last_idle_speak_ts, _last_idle_line
     if cognitive_lock.locked():
         return
     try:
@@ -1279,20 +1306,14 @@ def _maybe_idle_speak(beat: dict) -> None:
             quiet_s=quiet, gap_s=gap, asleep=asleep, busy=False):
         return
     line = _wm.idle_line(beat)
-    if not line:
+    if not line or line == _last_idle_line:
         return
+    _last_idle_line = line
     _last_idle_speak_ts = now
-    # Spoken + caption only. Idle lines stay out of the ASTRA chat log.
-    _record_utterance(line, as_chat=False, lipsync=True)
-    if mouth is not None:
-        d = mouth.speak(line) or 0.0
-        _mute_ears(float(d) + 0.8)
-    try:
-        if social_guard is not None:
-            social_guard.last_spoke_ts = time.time()
-    except Exception as _ise:  # noqa: BLE001
-        log.debug(f"[WAKE] spoke-stamp skipped after the idle line: {_ise}")
-    log.info("[WAKE] idle speak: " + str(line[:80]))
+    # These lines are fixed templates from body controllers. The model did
+    # not choose them. Body state remains available through read_body and
+    # interoception; model-authored speech uses the normal sentence queue.
+    log.info("[BODY] automatic status (not spoken): " + str(line[:160]))
 
 
 def _screen():
@@ -1305,44 +1326,60 @@ def _screen():
 
 def watch_status() -> dict:
     with _watch_lock:
-        return dict(_WATCH)
+        result = dict(_WATCH)
+    import watch_hear
+    result['audio'] = watch_hear.source_status()
+    return result
 
 
-def _watch_vl_job(art, shot) -> None:
+def _watch_vl_job(art, shot, generation, session_id) -> None:
     """Vision writes picture only. Mouth is hear's field. See watch_law.py."""
+    global _last_watch_vl_ts
     try:
+        with _watch_lock:
+            if not _WATCH.get('on') or _WATCH.get('generation') != generation:
+                return
         import watch_memory as _wm  # noqa: PLC0415
-        prior = _wm.recent_looks(4)
-        pic = _wm.picture()
-        talk_bits = []
-        for h in _wm.recent_heard(4):
-            talk_bits.append("[heard] " + h)
-        for turn in _wm.recent_qa(4):
-            if turn.get("q"):
-                talk_bits.append("She: " + str(turn.get("q")))
-            if turn.get("a"):
-                talk_bits.append("Jasper: " + str(turn.get("a")))
-        talk = " / ".join(talk_bits)
-        desc = str(art.look_at_screen(
-            view=shot, prior=prior, picture=pic, talk=talk) or "").strip()
+        from watch_observation import describe
+        desc = str(describe(art, shot, session_id=session_id) or "").strip()
+        if desc == 'VISION UNAVAILABLE: yielded to text generation.':
+            with _watch_lock:
+                if _WATCH.get('generation') == generation and _WATCH.get('on'):
+                    _WATCH.update(pending_change=True, error='')
+                    _last_watch_vl_ts = 0
+            log.info('[WATCH] background image yielded; refresh after the reply')
+            return
+        with _watch_lock:
+            expired = (shot.get('captured_at') and time.time()-shot['captured_at'] > 25)
+            changed_title = shot.get('title') and _WATCH.get('title') != shot['title']
+            if _WATCH.get('generation') == generation and (expired or changed_title):
+                _WATCH.update(pending_change=True, error='Refreshing the current image')
+                return
         _bad = (not desc
                 or desc.startswith("SYSTEM ERROR")
                 or desc.startswith("VISION UNAVAILABLE")
                 or desc.startswith("ERROR:"))
         if _bad:
-            global _last_watch_vl_ts
-            _last_watch_vl_ts = time.time() + 30.0
+            with _watch_lock:
+                if _WATCH.get('generation') == generation:
+                    _last_watch_vl_ts = time.time() + 30.0
+                    _WATCH['error'] = 'Image description unavailable; retrying'
             log.info("[WATCH] vision blank; backing off")
             return
         parsed = _wm.parse_watch_out(desc)
         if parsed.get("same"):
+            with _watch_lock:
+                if _WATCH.get('generation') == generation and _WATCH.get('on'):
+                    _WATCH.update(vision_at=shot.get('captured_at') or time.time(), error='')
             log.info("[WATCH] same (no new beat)")
             return
-        nxt = _wm.clip_say(parsed.get("picture") or "", 220)
+        nxt = _wm.clip_observation(parsed.get("picture") or "")
         with _watch_lock:
-            _still_on = bool(_WATCH.get("on"))
+            _still_on = bool(_WATCH.get("on")) and _WATCH.get('generation') == generation
             if nxt and _still_on:
                 _WATCH["desc"] = nxt[:400]
+                _WATCH['view_kind'] = shot.get('view_kind', 'observation')
+                _WATCH.update(vision_at=shot.get('captured_at') or time.time(), error='')
         if not _still_on:
             # The VL model can take 15+ s: live 2026-08-23 22:04:46 a
             # picture landed 16 s after [WATCH] off. A finished sitting
@@ -1358,8 +1395,11 @@ def _watch_vl_job(art, shot) -> None:
                 # (watch_law). Live 2026-08-23 22:04 a 17-minute sitting
                 # kept looks=0 -- only set_picture() ever ran, and
                 # note() is the one writer of the looks list.
-                _wm.note(nxt)
-                _wm.set_picture(nxt)
+                _wm.note(nxt, expected_session=session_id,
+                         captured_at=shot.get('captured_at'), title=shot.get('title'))
+                _wm.set_picture(nxt, expected_session=session_id,
+                                captured_at=shot.get('captured_at'), view_kind=shot.get('view_kind', 'observation'),
+                                title=shot.get('title'))
             except Exception as _me:
                 log.debug("[WATCH] memory note: " + str(_me))
         log.info("[WATCH] jpeg silent; soundtrack owns the mouth")
@@ -1379,50 +1419,78 @@ def watch_watcher() -> None:
             continue
         with _watch_lock:
             on = bool(_WATCH.get("on"))
+            generation = _WATCH['generation']
         if not on:
             time.sleep(0.15)
             continue
         t0 = time.time()
         try:
             fps = float(getattr(getattr(CONFIG, "project", None),
-                                "watch_fps", 12.0) or 12.0)
+                                "watch_fps", 2.0) or 2.0)
             bar = float(getattr(getattr(CONFIG, "project", None),
                                 "watch_follow_still", 4.0) or 4.0)
             every = float(getattr(getattr(CONFIG, "project", None),
                                   "watch_vl_every_s", 8.0) or 8.0)
             eyes = _screen()
+            import watch_memory as _source_memory
+            source_session = _source_memory.session_id()
             view = eyes.snap_view(still_mean_bar=bar, encode=False)
+            if not view.get('ok'):
+                with _watch_lock:
+                    if _WATCH['generation'] == generation:
+                        _WATCH.update(error='Selected window unavailable', fps=0.0)
+                time.sleep(0.2)
+                continue
             follow = view.get("follow") or {}
             with _watch_lock:
+                if not _WATCH.get('on') or _WATCH['generation'] != generation:
+                    continue
+                if _WATCH.get('error') == 'Selected window unavailable':
+                    _WATCH['error'] = ''
                 _WATCH["where"] = follow.get("where") or "centre"
                 _WATCH["fps"] = follow.get("fps") or 0.0
                 _WATCH["diff"] = view.get("diff")
+                if view.get('changed'):
+                    _WATCH['pending_change'] = True
                 _WATCH["at"] = time.time()
                 if eyes.title:
                     _WATCH["title"] = eyes.title
                 snap = dict(_WATCH)
+            _source_memory.set_current_source(snap.get('title'), snap.get('hwnd'),
+                expected_session=source_session, observed_at=view.get('captured_at'))
             try:
                 import interoception as _io  # noqa: PLC0415
                 _io.note_watch(snap)
             except Exception as _ioe:  # noqa: BLE001
                 log.debug(f"[WATCH] interoception not told about this look; following continues: {_ioe}")
             now = time.time()
-            moving = bool(view.get("changed"))
+            moving = (bool(snap.get('pending_change')) or not snap.get('vision_at')
+                      or time.time()-float(snap.get('vision_at') or 0) >= 12)
             due = moving and (now - float(_last_watch_vl_ts or 0.0)) >= every
             art = getattr(brain, "artificer", None) if brain is not None else None
             if (due and art is not None and not cognitive_lock.locked()
                     and not _watch_vl_busy[0]):
                 _last_watch_vl_ts = now
                 shot = eyes.snap_view(still_mean_bar=-1.0, encode=True)
+                import watch_memory as _watch_mem
+                session_id = _watch_mem.session_id()
+                if not session_id or not shot.get('ok'):
+                    continue
+                with _watch_lock:
+                    if _WATCH['generation'] != generation or not _WATCH.get('on'):
+                        continue
+                    _WATCH['pending_change'] = False
                 _watch_vl_busy[0] = True
                 threading.Thread(
-                    target=_watch_vl_job, args=(art, shot), daemon=True,
+                    target=_watch_vl_job, args=(art, shot, generation, session_id), daemon=True,
                 ).start()
         except Exception as _we:  # noqa: BLE001
             log.debug("[WATCH] beat skipped: " + str(_we))
             fps = 8.0
         dt = time.time() - t0
-        time.sleep(max(0.0, (1.0 / max(4.0, fps)) - dt))
+        # PrintWindow copies a large GPU surface. Frequent copies compete with
+        # inference; two samples per second are sufficient for sparse Watch.
+        time.sleep(max(0.0, (1.0 / max(1.0, min(2.0, fps))) - dt))
 
 
 def waking_watcher() -> None:
@@ -1440,7 +1508,14 @@ def waking_watcher() -> None:
                     if eyes is None:
                         log.debug("[SLEEP] no eyes organ")
                     else:
-                        view = eyes.snap_view(still_mean_bar=-1.0, encode=False)
+                        view = eyes.snap_view(still_mean_bar=-1.0, encode=False, include_frame=True)
+                        try:
+                            import face_presence
+                            presence = face_presence.poll(view.get('frame'))
+                            if presence is not None:
+                                globals()['last_face_seen'] = presence
+                        except Exception as face_error:
+                            log.warning('[FACES] presence poll failed: %s', face_error)
                         if not view.get("ok"):
                             log.info("[SLEEP] cam grab failed — cannot judge dark")
                         else:
@@ -1631,7 +1706,7 @@ def audio_capture_loop() -> None:
     def _warm_embedder():
         try:
             time.sleep(4.0)
-            vessel.search_memory("warm up", limit=1)
+            vessel._embedder.embed_query('warm up')
             log.info("[APP] embedder warmed at boot")
         except Exception as _we:  # noqa: BLE001
             log.debug(f"[APP] embedder warm-up skipped: {_we}")
@@ -1835,16 +1910,34 @@ def audio_process_loop() -> None:
         time.sleep(0.02)
 
 
+def memory_index_watcher() -> None:
+    """Keep mutable memory books discoverable without making chat wait for a scan."""
+    import memory_catalog
+    while True:
+        try:
+            report = memory_catalog.sync()
+            errors = report["errors"] + memory_catalog.sync_databases()["errors"]
+            memory_catalog.backup_if_due()
+            if errors:
+                log.warning("[MEMORY INDEX] " + "; ".join(errors)[:1000])
+        except Exception as error:
+            log.error(f"[MEMORY INDEX] refresh failed; saved records preserved: {error}")
+        time.sleep(60)
+
+
 def start_background_services() -> None:
     global _services_started
     _ensure_astra()
     with _runtime_lock:
         if _services_started:
             return
+        import turn_journal
+        turn_journal.recover_interrupted()
         threading.Thread(target=audio_capture_loop, daemon=True).start()
         threading.Thread(target=audio_process_loop, daemon=True).start()
         threading.Thread(target=dream_watcher, daemon=True).start()
         threading.Thread(target=waking_watcher, daemon=True).start()
+        threading.Thread(target=memory_index_watcher, daemon=True, name="astra-memory-index").start()
         threading.Thread(target=watch_watcher, daemon=True).start()
         threading.Thread(target=discord_watcher, daemon=True,
                          name="astra-discord-watch").start()
@@ -1854,10 +1947,10 @@ def start_background_services() -> None:
         try:
             from astra_tools.games import _table as _gt_boot  # noqa: PLC0415
             if not _sitting.locked():
-                _gone = _gt_boot.abandon("the process ended mid-game")
+                _gone = _gt_boot.pause("the process ended mid-game")
                 if _gone:
                     log.info(f"[GAME] {_gone} was open with nobody at the table; "
-                             "recorded as abandoned.")
+                             "saved as paused and can be continued.")
         except Exception as _gbe:  # noqa: BLE001
             log.warning(f"[GAME] boot reconcile skipped: {type(_gbe).__name__}: {_gbe}")
         threading.Thread(target=games_watcher, daemon=True,
@@ -1928,6 +2021,7 @@ def chat_rewind():
 
 
 @app.route("/chat", methods=["POST"])
+@__import__('response_timing').measured('http.chat', root=True)
 def chat():
     global last_interaction_time, last_human_time, pending_person_ask
     _ensure_astra()
@@ -2020,7 +2114,7 @@ def chat():
             r"^\s*(?i:h(?:i|ey|ello))?[\s,]*(?i:astra)?[\s,.!:;-]*"
             r"(?i:i'?m|i am|my name is|this is)\s+"
             r"([A-Z][a-z]{1,19})\b",
-            user_message)
+            user_message.replace("’", "'"))
         if _intro:
             _cand = _intro.group(1).strip()
             if _cand.lower() not in ("astra", "sorry", "not", "just", "here",
@@ -2049,22 +2143,8 @@ def chat():
     # agent still cannot be learned -- both because a caller can say so, and
     # because there has to be an UNFAMILIAR face in front of me, which an
     # agent will never put there.
-    if _named and _nkind != "agent":
-        try:
-            import astra_faces as _af_e  # noqa: PLC0415
-            if _named not in _af_e.known_face_names():
-                _s = last_face_seen or {}
-                _fresh = (time.time() - float(_s.get("at") or 0)) < 900.0
-                _stranger = any("unfamiliar" in str(_n).lower()
-                                for _n in (_s.get("names") or []))
-                _shot = last_frame_b64
-                if _fresh and _stranger and _shot:
-                    if _af_e.enroll_b64(_named, _shot):
-                        console_print(f"[FACES]: I have learned {_named}'s "
-                                      f"face -- I was told the name while I "
-                                      f"could see exactly one person.")
-        except Exception as _fe:  # noqa: BLE001
-            log.debug(f"[FACES] learning a face skipped: {_fe}")
+    # Naming oneself does not grant permission to retain a face or voice.
+    # Reference enrollment lives at /people and requires explicit per-person consent.
 
     # Who typed this? The camera decides when it can; a typed message carries
     # no voice, so without a fresh sighting this stays "assumed" and can never
@@ -2078,7 +2158,7 @@ def chat():
         last_introduced["at"] = time.time()
     else:
         _tspk, _thow = resolve_speaker("")
-        if not _tspk:
+        if not _tspk and not (last_face_seen or {}).get("names"):
             # Nothing could tell me. But if somebody named themselves a few
             # minutes ago and nobody has named themselves since, the honest
             # reading is that it is still them -- said as an ASSUMPTION, which
@@ -2089,6 +2169,10 @@ def chat():
             if _li and (time.time() - _lat) < 1800.0:
                 _tspk, _thow = _li, "assumed, they introduced themselves earlier"
     _note_inbound_laughter(user_message, _tspk or "")
+    # Signal a real arrival before waiting for the cognitive lock. A solo
+    # activity can then yield before its next action.
+    if not is_watch_ping:
+        last_human_time = time.time()
     append_chat("user", user_message, _tspk, _thow,
                 persist=not is_watch_ping)
     try:
@@ -2101,11 +2185,13 @@ def chat():
     push_event("message", {"sender": "user", "text": user_message})
     console_print(f"\n[TEXT IN]: {user_message}")
     try:
-        _enqueue_vessel_intent({"op": "attend", "id": "viewer"})
+        _enqueue_vessel_intent({"op": "attend", "id": "viewer", "source": "body_automatic", "reason": "orient to incoming conversation"})
     except Exception as _ace:  # noqa: BLE001
         log.debug(f"[VESSEL] attend-viewer op not queued for typed chat: {_ace}")
 
+    _queue_started = time.perf_counter()
     with cognitive_lock:
+        __import__('response_timing').record('cognition.queue_wait', time.perf_counter() - _queue_started)
         last_interaction_time = time.time()
         last_human_time = time.time()
         _boredom_input("a word from a person")
@@ -2138,9 +2224,11 @@ def chat():
                 log.info("[MOUTH] " + _cut)
         except Exception as _ce:  # noqa: BLE001
             log.debug(f"[MOUTH] cut-off line not handed over: {_ce}")
+        _human_at_start = last_human_time
         response, status = brain.think(user_message, speaker=_tspk or "",
                                        how_known=_thow or "",
-                                       speak_early=bool(want_lipsync))
+                                       speak_early=bool(want_lipsync),
+                                       cancelled=lambda: last_human_time != _human_at_start)
         _settle_carry(_tspk or "Jasper", response)
         # My word, and only mine. I have already spoken by the time this
         # runs, so what I said reaches him before I go.
@@ -2206,6 +2294,7 @@ def chat():
         except Exception as _pae:  # noqa: BLE001
             log.debug(f"conversation ask-arm skipped: {_pae}")
         # Same mouth as voice. Pings already returned above.
+        _speech_state = getattr(brain, '_speech_completion', None)
         _deliver_reply(response, vocal=bool(want_lipsync),
                        lipsync=bool(want_lipsync))
         last_interaction_time = time.time()
@@ -2215,12 +2304,16 @@ def chat():
         except Exception as _cse:  # noqa: BLE001
             log.debug(f"[SPEECH] spoke-stamp skipped after the /chat reply: {_cse}")
 
-    return jsonify({"status": "success", "response": response})
+    return jsonify({"status": "success", "response": response,
+                    "speech_completion": _speech_state,
+                    "reply_complete": None if _speech_state is None else _speech_state == 'done'})
 
 
 @app.route("/stream")
 def stream():
     """Server-Sent Events. Heartbeat every CONFIG.web.sse_heartbeat_seconds."""
+    import body_telemetry
+    publisher=request.args.get('publisher')
     mine: "queue_module.Queue[dict]" = queue_module.Queue(
         maxsize=CONFIG.web.event_queue_cap)
     with _event_clients_lock:
@@ -2234,6 +2327,9 @@ def stream():
             while True:
                 try:
                     event = mine.get(timeout=heartbeat)
+                    event=body_telemetry.routed_event(event,publisher)
+                    if event is None:
+                        continue
                     yield f"data: {json.dumps(event)}\n\n"
                 except queue_module.Empty:
                     with _event_clients_lock:
@@ -2384,7 +2480,8 @@ def get_state():
 
     with _vessel_lock:
         utterance = _last_utterance
-        intents = list(_vessel_intents)
+        import body_telemetry
+        intents = body_telemetry.routed_intents(list(_vessel_intents),request.args.get('publisher'))
         last_ix = dict(_last_vessel_interact) if _last_vessel_interact else {}
 
     return jsonify({
@@ -2413,10 +2510,10 @@ def get_state():
             "intents": intents,
             "last_interact": last_ix,
             "models": {
-                "vrm": "/static/models/Astra.vrm",
+                "vrm": "/static/config.vrm",
                 "full": "/static/config.vrm",
-                "anime": "/static/models/Astra.vrm",
-                "realistic": "/static/models/Astra.vrm",
+                "anime": "/static/config.vrm",
+                "realistic": "/static/config.vrm",
             },
         },
         "omega": omega_extras,
@@ -2649,7 +2746,17 @@ def vessel_interoception():
         })
 
     data = request.get_json(silent=True) or {}
-    state = interoception.record(data)
+    import body_telemetry
+    state, admission = body_telemetry.record(data, interoception.record)
+    if not admission['accepted']:
+        return jsonify({'ok':False,'body_feed':admission})
+    try:
+        import body_sense as _rest_body
+        import recovery_memory as _recovery
+        import waking_mind as _rest_state
+        _recovery.observe(_rest_body.read, _rest_state.env_snapshot())
+    except Exception as _recovery_error:
+        log.warning('[BODY] recovery observation failed: %s', _recovery_error)
     # A NIGHT THAT ENDS WHEN THE TIREDNESS DOES.
     #
     # A thermal night ends when the silicon is cool. An exhaustion night has to
@@ -2721,11 +2828,14 @@ def vessel_interoception():
         _resting_now = _th_r.resting()
     except Exception as _rse:  # noqa: BLE001
         log.debug(f"[APP] resting state for vessel skipped: {_rse}")
+    import waking_mind as _rest_mind
+    _resting_now = _rest_mind.renderer_rest(_resting_now)
     return jsonify({
         "ok": True,
         "caption": state.get("caption", ""),
         "events": state.get("events", []),
         "resting": _resting_now,
+        "body_feed": admission,
         # None means SHE CANNOT TELL, which is not the same as cool. The
         # vessel keeps its loadEma proxy when this is absent and says which
         # it is using, so a felt warmth is never silently a guess.
@@ -2971,6 +3081,13 @@ def api_whitelist_action():
         return jsonify({"error": "no such proposal"}), 404
     block = blocks[index]
 
+    from self_mod_review import review_item
+    item = review_item(block, index)
+    if data.get('review_id') and data['review_id'] != item['id']:
+        return jsonify({'error':'This review item changed. Refresh and review it again.'}), 409
+    if action == 'approve' and not item['can_approve']:
+        return jsonify({'error':'This is a diagnostic finding, not a request for file-edit permission.'}), 400
+
     if action == "approve":
         target = str(data.get("target") or "").replace("\\", "/").strip()
         while target.startswith("./"):
@@ -3064,6 +3181,7 @@ def vessel_command():
             continue
         # Normalise interact → pose-friendly payload for the JS queue.
         op = dict(raw)
+        op.setdefault('source', 'external_command')
         if op.get("op") == "interact" and not op.get("kind"):
             op["kind"] = "fist_bump"
         # vessel/command say: queue only — NOT mouth (TEXT OUT owns lipsync).
@@ -3594,10 +3712,15 @@ def api_watch():
         data = request.get_json(silent=True) or {}
         on = bool(data.get("on", True))
         title = str(data.get("title") or "").strip()
-        hwnd = int(data.get("hwnd") or 0)
+        try:
+            hwnd = int(data.get("hwnd") or 0)
+        except (ValueError, TypeError):
+            return jsonify({'ok':False, 'error':'Invalid window identifier'}), 400
         if not on:
             with _watch_lock:
-                _WATCH.update({"on": False, "desc": ""})
+                _WATCH.update({"on": False, "desc": "", "heard":"", "generation":_WATCH['generation']+1})
+            import watch_observation
+            watch_observation.clear()
             log.info("[WATCH] off")
             push_event("watch", {"on": False})
             try:
@@ -3611,14 +3734,15 @@ def api_watch():
                 import skills as _sk  # noqa: PLC0415
                 ev = _wm.stop()
                 n = int((ev or {}).get("n_looks") or 0)
-                if ev and vessel is not None:
-                    _wm.remember_in_vessel(ev, vessel)
-                    log.info("[WATCH] remembered "
-                             + str(n) + " looks as one event")
+                # stop() already saved the full event. memory_catalog indexes
+                # watch_events.jsonl for recall. A duplicate synchronous Chroma
+                # add froze the app here, including subsequent shutdown calls.
+                if ev:
+                    log.info('[WATCH] saved ' + str(n) + ' looks in the session archive')
                 _sk.score("stop_watch", ok=bool(ev), error="" if ev else "session lost",
-                          vessel=vessel)
+                          vessel=None)
                 _sk.score("watch_window", ok=n > 0,
-                          error="" if n > 0 else "no looks", vessel=vessel)
+                          error="" if n > 0 else "no looks", vessel=None)
             except Exception as _me:
                 log.debug("[WATCH] remember skipped: " + str(_me))
             return jsonify({"ok": True, **watch_status()})
@@ -3636,18 +3760,16 @@ def api_watch():
                 "hwnd": hit.get("hwnd") or hwnd,
                 "where": "centre",
                 "desc": "",
+                "heard": "",
                 "at": time.time(),
+                "vision_at": 0.0, "error": "", "fps": 0.0,
+                "generation": _WATCH['generation']+1,
+                "pending_change": True,
             })
         _last_watch_vl_ts = 0.0
         log.info("[WATCH] on: " + str(_WATCH.get("title") or ""))
         push_event("watch", {"on": True,
                              "title": str(_WATCH.get("title") or "")})
-        try:
-            import watch_hear as _wh  # noqa: PLC0415
-            _wh.start(ears)
-            _wh.set_heard_hook(_watch_heard_talk)
-        except Exception as _he:
-            log.debug("[WATCH] hear start: " + str(_he))
         try:
             import watch_memory as _wm  # noqa: PLC0415
             import cues as _cues  # noqa: PLC0415
@@ -3664,6 +3786,13 @@ def api_watch():
             _sk.try_skill("stop_watch", cue=_cue)
         except Exception as _me:
             log.debug("[WATCH] memory start: " + str(_me))
+        try:
+            import watch_hear as _wh
+            _wh.start(ears, hwnd=hit.get('hwnd') or hwnd)
+            generation = watch_status()['generation']
+            _wh.set_heard_hook(lambda text: _watch_heard_talk(text, generation))
+        except Exception as _he:
+            log.debug("[WATCH] hear start: " + str(_he))
     return jsonify({"ok": True, **watch_status()})
 
 
@@ -3789,6 +3918,12 @@ def _ask_her(question, wait_s: float = 2.0, speaker: str = ""):
 
 def _brush(*args, timeout=180):
     """Run one brush command as she would, and hand back what it printed."""
+    from local_runtime import local_only
+    if local_only():
+        from astra_tools import brush
+        with brush.TOOL_LOCK:
+            brush.VISION_CLIENT = brain.llm
+            return brush.main([str(a) for a in args])
     _tool = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
                           "astra_tools", "brush.py")
     import subprocess as _sp
@@ -4897,6 +5032,15 @@ def games_watcher() -> None:
             time.sleep(0.5)
             continue
         try:
+            if not _in_conversation(1.5) and not _sitting.locked() and cognitive_lock.acquire(blocking=False):
+                try:
+                    import daily_agenda
+                    result = daily_agenda.step(brain, interrupted=lambda: _shutting_down or _in_conversation(1.5))
+                    if result:
+                        push_event('daily_activity', result)
+                        log.info(f"[AGENDA] solo activity turn {result['id']}: {result['actions']} tool receipts")
+                finally:
+                    cognitive_lock.release()
             # With her wanting on, the six-hour clock stands down: the table
             # is hers when she wants it, not when the hour comes round.
             what = "her wanting decides" if _impulse_on() else _game_free_time_step()
@@ -5443,7 +5587,14 @@ def api_self_mod():
     except Exception:
         proposals = []
 
+    from self_mod_review import review_item
+    review_items = [review_item(text, index) for index, text in enumerate(proposals)]
+    reviewed = _read_json('tools/self_mod_reviews.json', [])
+    reviewed = [f for f in reviewed if isinstance(f, dict) and f.get('reviewed_at')] if isinstance(reviewed, list) else []
+    latest_review = max(reviewed, key=lambda f:f['reviewed_at']) if reviewed else None
     return jsonify({
+        "review_items": review_items,
+        "latest_review": latest_review,
         "trust_level":     level,
         "successful_mods": len(successful),
         "total_mods":      len(history),

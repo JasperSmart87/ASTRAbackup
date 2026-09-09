@@ -38,6 +38,7 @@ import json
 import os
 import threading
 import time
+from response_timing import span
 from typing import Any, Dict, List, Optional
 
 try:
@@ -64,9 +65,13 @@ def record(sender: str, text: str, speaker: Optional[str] = None,
         text = str(text or "").strip()
         if not text:
             return False
+        now = time.time()
+        import memory_catalog
+        with span('conversation.archive'):
+            memory_catalog.capture("conversation_full", str(now),
+                {"at": now, "sender": sender, "speaker": speaker, "how": how}, text)
         if len(text) > MAX_TEXT:
             text = text[:MAX_TEXT] + " ... [truncated]"
-        now = time.time()
         row: Dict[str, Any] = {
             "at": round(now, 3),
             "day": time.strftime("%Y-%m-%d", time.localtime(now)),
@@ -88,7 +93,7 @@ def record(sender: str, text: str, speaker: Optional[str] = None,
         except Exception:  # noqa: BLE001
             pass
         line = json.dumps(row, ensure_ascii=False)
-        with _lock:
+        with span('conversation.append'), _lock:
             with open(PATH, "a", encoding="utf-8") as fh:
                 fh.write(line + "\n")
         return True

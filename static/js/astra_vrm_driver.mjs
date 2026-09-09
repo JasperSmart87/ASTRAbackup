@@ -1152,8 +1152,8 @@ export class VrmDriver {
         yaw: F.yaw,
         face: this.face ? this.face.expr : null,
       });
-      this.schema.observe(clamped, this.proprio, ef);
       this._trackSchemaPose();
+      this.schema.observe(clamped, this.proprio, ef);
       this._noteArmSpan();
     }
   }
@@ -1172,15 +1172,20 @@ export class VrmDriver {
     const now = this.bodyMode === "walk"
       ? (this.forcePose === "stroll" ? "stroll" : "walk")
       : (this.gait.poseId || null);
-    if (now === this._schemaPose) return;
+    const settled = this.bodyMode === "walk"
+      || (this.gait.poseBlend == null ? 1 : this.gait.poseBlend) > 0.9;
+    if (now === this._schemaPose) {
+      this._schemaSettled = this._schemaSettled || settled;
+      return;
+    }
     if (this._schemaPose) {
-      // Completed means it ran to its own end rather than being cut off. A
-      // pose that is still blending in when the next one arrives did not
-      // finish, and that is exactly what `failed` is counting.
-      const settled = (this.gait.poseBlend == null ? 1 : this.gait.poseBlend) > 0.9;
-      this.schema.end(settled);
+      // The current blend belongs to the NEW pose. Retain whether the old
+      // episode reached its pose; otherwise every normal transition looks
+      // interrupted. Record the new frame only after closing the old episode.
+      this.schema.end(this._schemaSettled === true);
     }
     this._schemaPose = now;
+    this._schemaSettled = settled;
     if (now) this.schema.begin(now, this.proprio, null);
   }
 

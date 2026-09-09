@@ -239,10 +239,10 @@ def _subject_words(t: str) -> set:
     return out
 
 
-def _same_subject(a: str, b: str) -> bool:
-    wa, wb = _subject_words(a), _subject_words(b)
+def _subject_overlap_score(wa: set, wb: set) -> Optional[float]:
+    """Shared by the live guard and its audit. None means no valid match."""
     if not wa or not wb:
-        return False
+        return None
     # Scaffolding sizes the denominator but cannot carry a match: live
     # 2026-08-13, "Is my offer count higher than my point count?" was
     # rested against a curiosity question on the shared words
@@ -251,8 +251,13 @@ def _same_subject(a: str, b: str) -> bool:
     # And one word in common is not a subject match either -- min() in the
     # denominator means a two-word question is rested by a single hit.
     if len(shared) < SUBJECT_MIN_SHARED:
-        return False
-    return len(shared) / min(len(wa), len(wb)) >= SUBJECT_OVERLAP
+        return None
+    return len(shared) / min(len(wa), len(wb))
+
+
+def _same_subject(a: str, b: str) -> bool:
+    score = _subject_overlap_score(_subject_words(a), _subject_words(b))
+    return score is not None and score >= SUBJECT_OVERLAP
 
 
 def _recently_covered(text: str, questions: List[Dict[str, Any]]) -> bool:

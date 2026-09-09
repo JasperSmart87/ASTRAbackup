@@ -29,12 +29,13 @@ def _load() -> Dict[str, Any]:
     try:
         with open(STATE_PATH, "r", encoding="utf-8") as fh:
             d = json.load(fh)
-        return d if isinstance(d, dict) else {}
+        if not isinstance(d, dict):
+            raise ValueError('People state must contain a JSON object. Existing file was retained.')
+        return d
     except FileNotFoundError:
         return {}
     except (OSError, json.JSONDecodeError) as _e:
-        print(f"[people] unreadable {STATE_PATH}: {_e}", flush=True)
-        return {}
+        raise ValueError(f'People state is unreadable. Restore a checked backup before writing: {STATE_PATH}') from _e
 
 
 def _save(d: Dict[str, Any]) -> None:
@@ -559,7 +560,7 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
     _CATS = ("like", "dislike", "event", "story", "habit", "relation",
              "humour")
     cat = next((c for c in _CATS if c in ab), "")
-    facts = list(e.get("facts") or [])
+    facts = [f for f in (e.get("facts") or []) if not f.get("superseded_at")]
     if cat:
         facts = [f for f in facts if str(f.get("category", "")).startswith(cat)]
     elif ab:
@@ -744,7 +745,7 @@ def digest_line(name: str, cap: int = 240) -> str:
                     "%Y-%m-%d", time.localtime(float(fm))))
             except (ValueError, OverflowError, OSError):
                 pass
-        facts = [f for f in (e.get("facts") or []) if f.get("text")]
+        facts = [f for f in (e.get("facts") or []) if f.get("text") and not f.get("superseded_at")]
         if facts:
             mine.append("I have kept {} thing(s) about myself, the latest: ".format(
                 len(facts)) + " ".join(str(facts[-1].get("text")).split())[:90])
@@ -769,7 +770,7 @@ def digest_line(name: str, cap: int = 240) -> str:
     # What I have kept about them comes into the room with them. Jaspie had
     # a profile with nothing on it for two days; when there is something,
     # the latest of it is here, and the count says there is more to look up.
-    facts = [f for f in (e.get("facts") or []) if f.get("text")]
+    facts = [f for f in (e.get("facts") or []) if f.get("text") and not f.get("superseded_at")]
     if facts:
         bits.append(f"I have kept {len(facts)} thing(s) about them, the latest: "
                     + " ".join(str(facts[-1].get("text")).split())[:90])
@@ -787,4 +788,3 @@ if __name__ == "__main__":  # python -m people link Jaspie Jasper | show Jasper
         print(biography(_a[1]) or "no such person")
     else:
         print("usage: python -m people link <alias> <primary> | show <name>")
-

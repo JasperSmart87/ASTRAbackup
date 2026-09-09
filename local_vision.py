@@ -75,6 +75,7 @@ class LocalVision:
         self._model_path = model_path or os.environ.get(_VISION_PATH_ENV, "").strip()
         self._model = None
         self._processor = None
+        self._shared = False
 
     @classmethod
     def instance(cls) -> "LocalVision":
@@ -90,6 +91,8 @@ class LocalVision:
                      f"{self._model_path!r} — staying on LM Studio for vision.")
             return False
         try:
+            from local_runtime import prepare_dependencies, load_model
+            prepare_dependencies()
             import torch
             from transformers import AutoProcessor, BitsAndBytesConfig
             try:
@@ -105,7 +108,25 @@ class LocalVision:
         if device == "cuda" and not has_cuda:
             device = "cpu"
         try:
-            self._processor = AutoProcessor.from_pretrained(self._model_path, trust_remote_code=True)
+            self._processor = AutoProcessor.from_pretrained(self._model_path, trust_remote_code=True,
+                                                           local_files_only=True, fix_mistral_regex=True)
+            # Text and sight use the same multimodal checkpoint on this laptop.
+            # Borrow its resident model instead of unloading and rereading 8 GB.
+            if self._share_architect():
+                import local_architect
+                architect = local_architect.LocalArchitect.instance()
+                if not architect.available:
+                    return False
+                self._model = architect._model
+                self._shared = True
+                log.info("[VISION_LOCAL] sharing the resident local text/vision model.")
+                return True
+            if _keep_warm() and not _evict_architect_enabled():
+                # Load conversation first. Its startup memory guard must not
+                # mistake the already-resident eyes for another application.
+                from local_architect import LocalArchitect, architect_local_enabled
+                if architect_local_enabled() and not LocalArchitect.instance().available:
+                    return False
             if device == "cuda":
                 bnb = BitsAndBytesConfig(
                     load_in_4bit=True, bnb_4bit_quant_type="nf4",
@@ -115,17 +136,21 @@ class LocalVision:
                 # device_map={"":0} forces the whole (small ~2B) model onto the GPU:
                 # no CPU/disk offload, so none of the meta-device/shape corruption a
                 # too-large model hit. The architect is evicted first to make room.
-                self._model = _VLM.from_pretrained(
+                self._model = load_model(
                     self._model_path, quantization_config=bnb,
-                    device_map={"": 0}, trust_remote_code=True)
+                    dtype=torch.bfloat16,
+                    device_map={"": 0}, trust_remote_code=True, local_files_only=True)
             else:
                 # CPU: 4-bit isn't supported; load in the model's native dtype. Heavy
                 # on RAM for a multi-B model -- only sensible with KEEP_WARM + lots of RAM.
                 log.info(f"[VISION_LOCAL] loading vision model on CPU from {self._model_path} …")
-                self._model = _VLM.from_pretrained(
-                    self._model_path, torch_dtype=torch.float32,
-                    trust_remote_code=True)
+                self._model = load_model(
+                    self._model_path, dtype=torch.float32,
+                    trust_remote_code=True, local_files_only=True)
             self._model.eval()
+            from vision_runtime import optimise_patch_embedding
+            if optimise_patch_embedding(self._model):
+                log.info('[VISION_LOCAL] using equivalent linear image patch projection.')
             log.info("[VISION_LOCAL] local vision ONLINE.")
             _log_vram("after_vision_load")
             return True
@@ -137,10 +162,19 @@ class LocalVision:
             self._processor = None
             return False
 
+    def _share_architect(self) -> bool:
+        if os.environ.get("ASTRA_VISION_SHARE_MODEL", "1") != "1":
+            return False
+        from local_architect import LocalArchitect, architect_local_enabled
+        return bool(architect_local_enabled() and self._model_path
+                    and os.path.normcase(os.path.realpath(self._model_path)) ==
+                    os.path.normcase(os.path.realpath(LocalArchitect._resolve_model_path())))
+
     def _free(self) -> None:
         # Always drop refs first so GC can reclaim even if CUDA is sticky.
         self._model = None
         self._processor = None
+        self._shared = False
         try:
             import gc
             gc.collect()
@@ -170,35 +204,69 @@ class LocalVision:
             log.warn(f"[VISION_LOCAL] free suppressed: {e}")
 
     # ------------------------------------------------------------------ generate
-    def _generate(self, prompt: str, image_b64: str, max_tokens: int) -> Optional[str]:
-        import base64
-        import io
+    def _generate(self, prompt: str, image_b64: str | dict, max_tokens: int) -> Optional[str]:
         import torch
         # The torch/torchvision reinstalls left a broken cuDNN symbol
         # (cudnnGetLibConfig) that hard-crashes the process (0xC0000409) when the
         # ViT runs a conv. Disable cuDNN so convs use the native kernel; the text
         # models never touch cuDNN, so nothing else is affected.
         torch.backends.cudnn.enabled = False
-        from PIL import Image
-        img = Image.open(io.BytesIO(base64.b64decode(image_b64))).convert("RGB")
-        messages = [{"role": "user", "content": [
-            {"type": "image", "image": img},
-            {"type": "text", "text": prompt}]}]
+        from vision_frames import images
+        frames = images(image_b64)
+        content = []
+        detail_index = image_b64.get('detail_index') if isinstance(image_b64, dict) else None
+        for i, img in enumerate(frames):
+            if len(frames) > 1:
+                count = len(frames)-(1 if detail_index is not None else 0)
+                label = ' (newest)' if i == count-1 else ' (earlier)'
+                caption = (f'Frame {i+1} of {count}{label}:' if i != detail_index else
+                           'Detail crop of the SAME newest frame, not another moment:')
+                content.append({'type':'text', 'text':caption})
+            content.append({'type':'image', 'image':img})
+        content.append({'type':'text', 'text':prompt})
+        messages = [{'role':'user', 'content':content}]
         enc = self._processor.apply_chat_template(
             messages, add_generation_prompt=True, tokenize=True,
             return_dict=True, return_tensors="pt")
         dev = next(self._model.parameters()).device
         enc = {k: (v.to(dev) if hasattr(v, "to") else v) for k, v in enc.items()}
         input_len = enc["input_ids"].shape[1]
+        reasoning_tokens = max(0, min(2048, int(os.environ.get('ASTRA_LOCAL_REASONING_TOKENS', '0')))) if self._shared else 0
+        extra = {}
+        yield_to_text = None
+        if isinstance(image_b64, dict) and image_b64.get('max_sentences'):
+            from transformers import StoppingCriteriaList
+            from vision_runtime import CaptionStop
+            extra['stopping_criteria'] = StoppingCriteriaList([
+                CaptionStop(self._processor.tokenizer, input_len, image_b64['max_sentences'])])
+        if isinstance(image_b64, dict) and image_b64.get('background'):
+            from transformers import StoppingCriteriaList
+            from vision_runtime import YieldToText
+            yield_to_text = YieldToText()
+            extra.setdefault('stopping_criteria', StoppingCriteriaList()).append(yield_to_text)
+        reasoning_overhead = 0
+        if reasoning_tokens:
+            from transformers import LogitsProcessorList
+            from local_runtime import ReasoningBudget
+            reasoner = ReasoningBudget(self._processor.tokenizer, input_len, reasoning_tokens)
+            reasoning_overhead = reasoning_tokens + reasoner.marker_tokens
+            extra['logits_processor'] = LogitsProcessorList([reasoner])
         with torch.no_grad():
             out = self._model.generate(
-                **enc, max_new_tokens=max_tokens, do_sample=False)
+                **enc, max_new_tokens=max_tokens + reasoning_overhead,
+                do_sample=False, **extra)
         text = self._processor.decode(out[0][input_len:], skip_special_tokens=True)
+        if yield_to_text is not None and yield_to_text.interrupted:
+            return yield_to_text.result(text)
+        if reasoning_tokens:
+            from local_runtime import final_content
+            raw = self._processor.decode(out[0][input_len:], skip_special_tokens=False)
+            text = final_content(raw).removesuffix(self._processor.tokenizer.eos_token or '</s>')
         return text.strip() or None
 
 
-    def describe(self, prompt: str, image_b64: str, *, max_tokens: int = 256) -> Optional[str]:
-        """Describe an image (base64 JPEG). Returns text, or None so llm.vision()
+    def describe(self, prompt: str, image_b64: str | dict, *, max_tokens: int = 256) -> Optional[str]:
+        """Describe one base64 image or a bounded image sequence. Returns text, or None so llm.vision()
         falls back to LM Studio. Borrows the GPU from the architect for the call
         unless KEEP_WARM. Never raises."""
         if not vision_local_enabled():
@@ -221,7 +289,7 @@ class LocalVision:
     def _describe_locked(self, prompt: str, image_b64: str, *, max_tokens: int = 256) -> Optional[str]:
         try:
             # Always try to free architect on 8GB before vision load (default ON).
-            if _evict_architect_enabled() and not _keep_warm():
+            if _evict_architect_enabled() and not _keep_warm() and not self._share_architect():
                 try:
                     import local_architect
                     local_architect.unload()
@@ -259,6 +327,9 @@ class LocalVision:
             if not _keep_warm():
                 self._free()
                 _log_vram("after_vision_free")
+            else:
+                from local_runtime import release_inference_cache
+                release_inference_cache('after_vision')
 
 def describe(prompt: str, image_b64: str, *, max_tokens: int = 256) -> Optional[str]:
     """Module-level convenience over the singleton. None => caller falls back."""

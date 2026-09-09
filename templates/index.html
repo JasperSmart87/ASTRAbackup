@@ -69,6 +69,39 @@
         #nav-restart-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--text);font-size:15px;}
         #nav-restart-overlay.show{display:flex;}
         .navbtn .dot.show{display:block;}
+        #nav-options{position:relative;margin-left:auto;}
+        #options-toggle{display:flex;align-items:center;gap:9px;list-style:none;padding:8px 12px;border:1px solid var(--border);border-radius:6px;color:var(--text-primary);cursor:pointer;font:500 12px var(--font-mono);}
+        #options-toggle::-webkit-details-marker{display:none;}
+        #options-toggle::after{content:'⌄';color:var(--text-secondary);transition:transform .15s;}
+        #nav-options[open] #options-toggle::after{transform:rotate(180deg);}
+        #nav-options[open] #options-toggle,#options-toggle:hover{background:var(--bg-card);border-color:var(--border-bright);}
+        #options-toggle:focus-visible,#options-panel :is(button,a):focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+        #options-panel{position:absolute;right:0;top:calc(100% + 9px);z-index:1000;width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 110px);overflow-y:auto;padding:16px;background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.5);}
+        .options-group + .options-group{margin-top:14px;padding-top:14px;border-top:1px solid var(--border);}
+        .options-heading{margin:0 0 8px;color:var(--text-secondary);font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;}
+        .options-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+        #options-panel :is(.navbtn,.nav-ctrl-btn,#steer-nav-btn){display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:38px;margin:0;padding:9px 10px;text-align:left;text-decoration:none;color:var(--text-primary);font:400 12px var(--font-mono);letter-spacing:normal;text-transform:none;border:1px solid transparent;border-radius:5px;opacity:1;}
+        #options-panel :is(button,a):hover{background:var(--bg-card);border-color:var(--border);}
+        #options-panel .navbtn.active{color:var(--accent);background:var(--accent-dim);border-color:var(--border-bright);}
+        #options-panel #stop-btn{color:var(--red);}
+        #options-panel #pause-btn.paused,#options-panel #game-btn.playing{background:var(--accent-dim);color:var(--accent);border-color:var(--accent);}
+        .options-paused,.options-notice{display:none;font-size:10px;color:var(--amber);}
+        #nav-options:has(#pause-btn.paused) .options-paused,#nav-options:has(.dot.show) .options-notice{display:inline;}
+        #nav-options:has(.navbtn.active) #options-toggle{border-color:var(--border-bright);color:var(--accent);}
+        #page-improvement{overflow-y:auto;}
+        .improvement-wrap{width:min(900px,100%);margin:0 auto;padding:24px;}
+        .improvement-wrap h1{font-size:20px;font-weight:500;margin-bottom:8px;}
+        .improvement-help{color:var(--text-secondary);line-height:1.6;margin-bottom:20px;}
+        .improvement-metrics{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0;}
+        .improvement-metric{flex:1;min-width:180px;padding:14px;border:1px solid var(--border);border-radius:8px;line-height:1.7;}
+        .improvement-metric small{display:block;color:var(--text-secondary);}
+        .review-card{padding:18px;margin:12px 0;border:1px solid var(--border);border-radius:8px;line-height:1.65;background:var(--bg-panel);}
+        .review-card h2{font-size:14px;margin:0 0 8px;color:var(--text-primary);}
+        .review-card details{margin-top:12px;color:var(--text-secondary);}
+        .review-card summary{cursor:pointer;}
+        .review-card pre{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 var(--font-mono);margin-top:12px;}
+        .review-card input{width:min(100%,360px);padding:9px;margin:8px 0;background:var(--bg-input);color:var(--text-primary);border:1px solid var(--border);border-radius:5px;}
+        .review-card button{padding:8px 12px;margin:4px 6px 0 0;background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-bright);border-radius:5px;cursor:pointer;}
 
         /* pages */
         #pages{flex:1;position:relative;overflow:hidden;}
@@ -409,28 +442,71 @@
     </div>
 
     <div id="nav-bar" ondblclick="if(event.target===this||event.target.id==='nav-bar')openTrustPanel()" title="">
-        <button class="navbtn active" id="nav-console" onclick="showPage('console')">Console<span class="dot" id="console-dot"></span></button>
+        <button class="navbtn active" id="nav-console" onclick="showPage('console')">Chat<span class="dot" id="console-dot"></span></button>
+        <button class="navbtn" id="nav-vessel" onclick="showPage('vessel')">Body</button>
+        <details id="nav-options">
+          <summary id="options-toggle" aria-controls="options-panel">Options <span class="options-paused">Paused</span><span class="options-notice">New</span></summary>
+          <div id="options-panel">
+            <section class="options-group" aria-labelledby="options-work">
+              <h2 class="options-heading" id="options-work">Activities and memory</h2>
+              <div class="options-items">
+                <a class="navbtn" href="/people">People</a>
+                <a class="navbtn" href="/activities" target="_blank" rel="noopener">Activities ↗</a>
+                <a class="navbtn" href="/memories" target="_blank" rel="noopener">Memory library ↗</a>
+                <button class="nav-ctrl-btn" id="paint-btn" onclick="openPaintPanel()" title="Open the painting panel and ask Astra whether she wants to paint">Paint</button>
+                <button class="nav-ctrl-btn" id="game-btn" onclick="openGamePanel()" title="Open Astra's game table">Play</button>
+                <button class="nav-ctrl-btn" id="discord-btn" onclick="openDiscordPanel()" title="Open Astra's Discord panel">Discord</button>
+              </div>
+            </section>
+            <section class="options-group" aria-labelledby="options-views">
+              <h2 class="options-heading" id="options-views">Views</h2>
+              <div class="options-items">
         <button class="navbtn" id="nav-mind" onclick="showPage('mind')">Mind</button>
-        <button id="steer-nav-btn" onclick="toggleSteering()" title="Toggle cognitive steering"><span id="nav-steer-dot"></span></button>
-        <button class="navbtn" id="nav-vessel" onclick="showPage('vessel')">Vessel</button>
         <button class="navbtn" id="nav-glass" onclick="showPage('glass')">Glass Mind</button>
         <button class="navbtn" id="nav-paper" onclick="showPage('paper')">Paper</button>
         <button class="navbtn" id="nav-subconscious" onclick="showPage('subconscious')">Subconscious<span class="dot" id="sub-dot"></span></button>
         <button class="navbtn" id="nav-debug" onclick="showPage('debug')">Debug</button>
-        <span style="flex:1"></span>
-        <button class="nav-ctrl-btn" id="paint-btn" onclick="openPaintPanel()"
-                title="Pull up paint and ask her if she wants to paint. She decides, and she decides what.">&#x1F58C; Paint</button>
-        <button class="nav-ctrl-btn" id="discord-btn" onclick="openDiscordPanel()"
-                title="Her own Discord: what is there, and what she did. She reads and answers what she decides.">&#x1F4AC; Discord</button>
-        <button class="nav-ctrl-btn" id="game-btn" onclick="openGamePanel()"
-                title="Her game table: the board as she sees it, and every move as she makes it. She decides whether to play, and which.">&#x1F3B2; Play</button>
+        <button class="navbtn" id="nav-improvement" onclick="showPage('improvement')">Self-improvement<span class="dot" id="improvement-dot"></span></button>
+              </div>
+            </section>
+            <section class="options-group" aria-labelledby="options-controls">
+              <h2 class="options-heading" id="options-controls">Controls</h2>
+              <div class="options-items">
+        <button id="steer-nav-btn" onclick="toggleSteering()" title="Toggle cognitive steering"><span id="nav-steer-dot"></span>Steering</button>
         <button class="nav-ctrl-btn" id="want-btn" onclick="openWantPanel()"
                 title="Her own wanting: an urge for each thing she does, grown from what she has enjoyed. When one is strong and she is free it is put to her; she answers.">&#x26A1; Wanting</button>
         <button class="nav-ctrl-btn" id="pause-btn" onclick="togglePause()" title="Pause / resume dream cycle">⏸ Pause</button>
         <button class="nav-ctrl-btn" id="restart-btn" onclick="restartAstra()" title="Restart ASTRA process">↺ Restart</button>
         <button class="nav-ctrl-btn" id="ask-stop-btn" onclick="askAstraToStop()" title="Ask her to shut down. She may use the word, or decline.">◐ Ask to stop</button>
         <button class="nav-ctrl-btn" id="stop-btn" onclick="stopAstra()" title="Shut her down cleanly now (your decision, not hers)">⏻ Shut down</button>
+              </div>
+            </section>
+          </div>
+        </details>
     </div>
+    <script>
+      (()=>{
+        const options=document.getElementById('nav-options');
+        const toggle=document.getElementById('options-toggle');
+        const panel=document.getElementById('options-panel');
+        document.addEventListener('pointerdown',event=>{
+          if(options.open && !options.contains(event.target)) options.open=false;
+        });
+        document.addEventListener('keydown',event=>{
+          if(event.key==='Escape' && options.open){
+            options.open=false;
+            toggle.focus();
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        });
+        panel.addEventListener('click',event=>{
+          if(!event.target.closest('button,a')) return;
+          options.open=false;
+          if(panel.contains(document.activeElement)) toggle.focus({preventScroll:true});
+        });
+      })();
+    </script>
     <div id="nav-restart-overlay"><div>↺ Restarting ASTRA…</div><div style="font-size:12px;color:var(--text-dim)">waiting for server</div></div>
 
     <div id="pages">
@@ -462,7 +538,8 @@
                         </div>
                     </div>
                     <div id="watch-picker" hidden>
-                        <div class="watch-picker-head">She watches a window already on this screen. You do not need a video file. YouTube in Chrome or DuckDuckGo is the video.</div>
+                        <div class="watch-picker-head">Choose a window to watch. You do not need a video file.</div>
+                        <p>Watch captures the selected window itself. Keep it open and restored. If capture fails, Watch reports it. Audio comes from computer output, which can include other apps.</p>
                         <div id="watch-picker-list"></div>
                         <div id="watch-picker-err" class="watch-picker-err" hidden></div>
                         <div class="watch-picker-actions">
@@ -1357,7 +1434,7 @@
             const b=document.getElementById('watch-btn');
             const line=document.getElementById('watch-line');
             if(!w || !w.on){
-                if(b){b.textContent='Watch';b.style.color='var(--text-dim)';}
+                if(b){b.textContent='Watch';b.style.color='var(--text-dim)';b.title='Choose a window for Astra to watch';}
                 if(line){line.style.display='none'; line.textContent='';}
                 return;
             }
@@ -1369,7 +1446,12 @@
             if(line){
                 const bits=['watching '+(w.title||'the screen')];
                 if(w.where && w.where!=='centre') bits.push('motion '+w.where);
-                if(typeof w.fps==='number' && w.fps>0) bits.push(Math.round(w.fps)+' fps');
+                if(w.error) bits.push(w.error);
+                if(w.vision_at) bits.push('last image observed '+Math.max(0,Math.round(Date.now()/1000-w.vision_at))+'s ago');
+                else bits.push('waiting for first image description');
+                if(w.audio && w.audio.status==='unavailable') bits.push('audio unavailable: '+(w.audio.error||'capture stopped'));
+                else if(w.audio && w.audio.mode==='selected_application') bits.push('application audio');
+                else if(w.audio && w.audio.mode==='computer_output') bits.push('all computer audio');
                 if(w.desc) bits.push(String(w.desc).slice(0,90));
                 line.textContent=bits.join(' · ');
                 line.style.display='inline';
@@ -1412,7 +1494,10 @@
             .then(cur=>{
                 if(cur && cur.on){
                     return fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},
-                        body:JSON.stringify({on:false})}).then(()=>paintWatch({on:false}));
+                        body:JSON.stringify({on:false})}).then(r=>r.json().then(d=>{
+                            if(!r.ok || !d.ok) throw new Error(d.error||'Stop request failed');
+                            paintWatch(d);
+                        }));
                 }
                 const p=document.getElementById('watch-picker');
                 const list=document.getElementById('watch-picker-list');
@@ -1424,6 +1509,7 @@
                     if(!r.ok) throw new Error('windows '+r.status);
                     return r.json();
                 }).then(d=>{
+                    if(!d.ok) throw new Error(d.error||'Could not list windows');
                     const wins=(d.windows||[]).slice();
                     wins.sort(function(a,b){
                         function yt(t){ return String(t||'').toLowerCase().indexOf(' - youtube')>=0 ? 0 : 1; }
@@ -1449,7 +1535,7 @@
                     });
                 });
             })
-            .catch(()=>{ watchFail('Watch is not on this Flask. Restart with run_astra.bat, then click Watch again.'); });
+            .catch(e=>{ watchFail('Could not update Watch: '+e.message+'. Check the connection and try again.'); });
         }
         document.addEventListener('click',function(e){
             if(e.target && e.target.id==='watch-picker-cancel') closeWatchPicker();
@@ -1741,7 +1827,7 @@
                 }else{
                     if(btn) btn.disabled = false;
                     if(s.open){
-                        st.textContent = 'playing ' + s.game + ' \u2014 move ' + (s.moves||0);
+                        st.textContent = (s.paused ? 'paused ' : 'playing ') + s.game + ' \u2014 move ' + (s.moves||0);
                     } else if(s.game){
                         st.textContent = s.game + ' \u2014 ' + (s.outcome||'over') + ' after ' + (s.moves||0) + ' move(s)';
                     } else {
@@ -2231,22 +2317,37 @@
     refreshCarryBadge(); setInterval(refreshCarryBadge, 10000);
     </script>
 
-    <!-- Trust Admin Panel (secret: double-click nav bar background) -->
-    <div id="selfmod-panel" style="border:1px solid #333;border-radius:8px;padding:12px;margin:8px 0">
-        <h3 style="margin:0 0 6px">Self-Improvement</h3>
-        <div id="selfmod-body">loading…</div>
-    </div>
+    <section class="page" id="page-improvement" aria-label="Self-improvement">
+      <div class="improvement-wrap" id="selfmod-panel">
+        <h1>Self-improvement</h1>
+        <p class="improvement-help">Review findings and file-edit requests here. Saved test scores describe earlier code checks, not Astra's intelligence.</p>
+        <div id="selfmod-body">Loading review status…</div>
+      </div>
+    </section>
     <script>
+    document.getElementById('pages').appendChild(document.getElementById('page-improvement'));
+    const selfModEscape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let selfModItems=[];
     async function refreshSelfMod(){
         try{
+            if(document.getElementById('selfmod-body').contains(document.activeElement)) return;
             const d = await (await fetch('/api/self_mod')).json();
-            document.getElementById('selfmod-body').innerHTML =
-            `<b>Trust level ${d.trust_level}</b> · ${d.successful_mods} successful mods `
-            + `(next in ${d.next_level_in})<br>`
-            + `Eval baseline: ${d.baseline.score} (${d.baseline.passed}/${d.baseline.total})<br>`
-            + `Pending whitelist proposals: ${d.whitelist_pending}<br>`
-            + `<small>recent: ${(d.recent||[]).slice(0,5).map(r=>`${r.target_file} ${(''+(r.delta>=0?'+':''))}${r.delta}`).join(' · ')||'none'}</small>`
-            + renderProposals(d.whitelist_proposals||[]);
+            selfModItems=d.review_items||[];
+            const permissionCount=selfModItems.filter(r=>r.kind==='permission').length;
+            const reviewCount=selfModItems.filter(r=>r.kind==='diagnostic').length;
+            document.getElementById('improvement-dot').classList.toggle('show',selfModItems.length>0);
+            const latest=d.latest_review;
+            const baseline=d.baseline||{};
+            const latestCard=latest ? `<article class="review-card"><h2>${selfModEscape(latest.review_title||'Latest measurement review')}</h2>
+              <p>${selfModEscape(latest.review_summary||latest.detail)}</p>
+              <p class="improvement-help">${selfModEscape(latest.label_basis||'')}</p>
+              <p>${selfModEscape(latest.action)}</p>
+              <details><summary>Measurement details</summary><pre>${selfModEscape(JSON.stringify(latest,null,2))}</pre></details></article>` : '';
+            document.getElementById('selfmod-body').innerHTML = `<p>${permissionCount} file-edit requests · ${reviewCount} findings to review</p>`
+              + (selfModItems.length ? '' : '<p class="improvement-help">No approval is needed.</p>') + latestCard + renderProposals(selfModItems)
+              + `<div class="improvement-metrics"><div class="improvement-metric">Recorded passing changes: ${selfModEscape(d.successful_mods)}<small>Trust level ${selfModEscape(d.trust_level)} · next level in ${selfModEscape(d.next_level_in)}</small></div>
+              <div class="improvement-metric">Saved test baseline: ${selfModEscape(baseline.passed??'—')}/${selfModEscape(baseline.total??'—')}<small>Recorded ${selfModEscape(baseline.timestamp||'date unavailable')}</small></div></div>`
+              + `<details><summary>Recent code-change records</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${selfModEscape((d.recent||[]).slice(0,5).map(r=>`${r.target_file}: score change ${r.delta}`).join('\n')||'No changes recorded.')}</pre></details>`;
         }catch(e){ document.getElementById('selfmod-body').textContent='unavailable'; }
     }
     // Her own recurring-gap proposals, with the click that closes the loop:
@@ -2255,31 +2356,29 @@
     // approved through this button.
     function renderProposals(list){
         if(!list.length) return '';
-        return '<div style="margin-top:8px">' + list.map((b,i)=>{
-            const esc = String(b).replace(/[<>&]/g, c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
-            const m = String(b).match(/([\w./-]+\.py)/);
-            const guess = m ? m[1] : '';
-            return `<div style="border:1px solid #444;border-radius:6px;padding:6px;margin:6px 0">
-              <pre style="white-space:pre-wrap;margin:0 0 6px;font-size:11px">${esc}</pre>
-              <input id="wl-t-${i}" value="${guess}" placeholder="target file to allow"
-                     style="width:220px;font-size:11px">
-              <button onclick="whitelistAct(${i},'approve')">approve</button>
-              <button onclick="whitelistAct(${i},'dismiss')">dismiss</button>
-              <span id="wl-s-${i}" style="font-size:11px;margin-left:6px"></span>
-            </div>`;
+        return '<div>' + list.map(b=>{
+            const i=b.index;
+            return `<article class="review-card"><h2>${selfModEscape(b.title)}</h2><p>${selfModEscape(b.next_action)}</p>
+              <details><summary>Original evidence</summary><pre>${selfModEscape(b.text)}</pre></details>
+              ${b.can_approve ? `<label for="wl-t-${i}">Exact file to allow</label><br><input id="wl-t-${i}" value="${selfModEscape(b.target)}" placeholder="path/to/file.py"><br><button onclick="whitelistAct(${i},'approve')">Allow file edits</button>` : ''}
+              <button onclick="whitelistAct(${i},'dismiss')">Dismiss item</button>
+              <span id="wl-s-${i}" role="status"></span>
+            </article>`;
         }).join('') + '</div>';
     }
     async function whitelistAct(i, action){
+        const item=selfModItems.find(r=>r.index===i);
+        if(!item || (action==='approve' && !item.can_approve)) return;
         const t = (document.getElementById('wl-t-'+i)||{}).value || '';
         const s = document.getElementById('wl-s-'+i);
         if(s) s.textContent = '...';
         try{
             const r = await fetch('/api/whitelist_action', {
                 method:'POST', headers:{'Content-Type':'application/json'},
-                body: JSON.stringify({index:i, action:action, target:t})});
+                body: JSON.stringify({index:i, action:action, target:t,review_id:item.id})});
             const d = await r.json();
             if(s) s.textContent = d.error ? ('refused: ' + d.error) : (action + 'd');
-            if(!d.error) setTimeout(refreshSelfMod, 600);
+            if(!d.error){ if(s) s.closest('article').querySelectorAll('button').forEach(b=>b.disabled=true); setTimeout(refreshSelfMod, 600); }
         }catch(e){ if(s) s.textContent = 'failed'; }
     }
     refreshSelfMod(); setInterval(refreshSelfMod, 15000);

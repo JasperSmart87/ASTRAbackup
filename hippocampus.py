@@ -265,6 +265,20 @@ def rates() -> Dict[str, float]:
 
 def replay_sleep(vessel: Any = None, events: Optional[List[Dict[str, Any]]] = None
                  ) -> str:
+    daily = ''
+    if events is None:
+        try:
+            import turn_journal
+            result = turn_journal.replay()
+            if result['indexed']:
+                daily = f"daily replay: {result['indexed']} action episodes indexed; learning not evaluated. "
+        except Exception as error:
+            log.warning(f'[HPC] daily action replay failed: {error}')
+            daily = 'daily replay failed; source episodes retained. '
+    return daily + _replay_watch(vessel, events)
+
+
+def _replay_watch(vessel: Any = None, events: Optional[List[Dict[str, Any]]] = None) -> str:
     """Pass 4: if two sittings share a title token, one semantic line."""
     if events is None:
         try:

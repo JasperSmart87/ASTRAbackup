@@ -25,6 +25,14 @@ log = get_logger("GPU_SLOT")
 _lock = threading.RLock()
 _holder: Optional[str] = None
 _holder_since: float = 0.0
+_waiters_lock = threading.Lock()
+_waiters = {}
+
+
+def waiting(who: str) -> bool:
+    """Whether another request is waiting for the current GPU operation."""
+    with _waiters_lock:
+        return _waiters.get(who, 0) > 0
 
 
 def holder() -> Optional[str]:
@@ -80,7 +88,16 @@ def hold(who: str, *, timeout_s: Optional[float] = None) -> Iterator[bool]:
             timeout_s = float(os.environ.get("ASTRA_GPU_SLOT_TIMEOUT_S", "120") or "120")
         except ValueError:
             timeout_s = 120.0
-    got = _lock.acquire(timeout=max(1.0, timeout_s))
+    started = time.perf_counter()
+    with _waiters_lock:
+        _waiters[who] = _waiters.get(who, 0) + 1
+    try:
+        got = _lock.acquire(timeout=max(1.0, timeout_s))
+    finally:
+        with _waiters_lock:
+            _waiters[who] -= 1
+    from response_timing import record
+    record('gpu.queue_wait', time.perf_counter() - started, worker=who, acquired=got)
     if not got:
         log.warn(f"[GPU_SLOT] {who} timed out waiting for slot (held by {_holder!r})")
         yield False

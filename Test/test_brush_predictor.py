@@ -65,6 +65,41 @@ def _open_canvas(w=96, h=96, title="test"):
     return brush._load()
 
 
+def test_native_grouped_coordinates_paint_the_requested_line(sandbox):
+    import daily_tools
+    from PIL import Image
+    _open_canvas()
+    result = daily_tools.execute('paint', {'command': 'stroke',
+        'args': ['line', '0 0', '95 95', 'black']})
+    assert result['canvas']['stroke_count'] == 1
+    assert 'WHAT I CAN DO NEXT' not in result['text']
+    with Image.open(brush._PNG).convert('RGB') as pixels:
+        assert pixels.getpixel((48, 48)) == (0, 0, 0)
+        assert pixels.getpixel((10, 80)) == (255, 255, 255)
+
+
+def test_native_open_cannot_replace_unfinished_work(sandbox):
+    import daily_tools
+    _open_canvas()
+    daily_tools.execute('paint', {'command': 'stroke', 'args': ['dot', '48', '48', '20', 'navy']})
+    before = brush._load()
+    with pytest.raises(ValueError, match='already open'):
+        daily_tools.execute('paint', {'command': 'open', 'args': ['96', '96', 'Another canvas']})
+    assert brush._load() == before
+
+
+def test_native_rectangle_name_paints_the_requested_area(sandbox):
+    import daily_tools
+    from PIL import Image
+    _open_canvas()
+    result = daily_tools.execute('paint', {'command': 'stroke',
+        'args': ['rectangle', '10 10 50 50', 'black']})
+    assert result['canvas']['stroke_count'] == 1
+    with Image.open(brush._PNG).convert('RGB') as pixels:
+        assert pixels.getpixel((30, 30)) == (0, 0, 0)
+        assert pixels.getpixel((70, 70)) == (255, 255, 255)
+
+
 def _read_log(sandbox):
     p = os.path.join(str(sandbox), "sensorimotor.jsonl")
     if not os.path.exists(p):

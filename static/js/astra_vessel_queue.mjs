@@ -31,7 +31,9 @@ function nextId() {
 }
 
 export class ActionQueue {
-  constructor() {
+  constructor(onStart = null, origin = () => null) {
+    this.onStart = onStart;
+    this.origin = origin;
     /** @type {object[]} */
     this.q = [];
     /** @type {object|null} */
@@ -60,6 +62,21 @@ export class ActionQueue {
     this._contactFired = false;
   }
 
+  /** Remove selected work without discarding an ongoing spoken reply. */
+  cancelWhere(predicate) {
+    const removed = [];
+    if (this.current && predicate(this.current)) {
+      removed.push(this.current);
+      this._finish();
+    }
+    this.q = this.q.filter(item => {
+      if (!predicate(item)) return true;
+      removed.push(item);
+      return false;
+    });
+    return removed;
+  }
+
   /**
    * Enqueue one op or an array. Caps soft intents so spam cannot pile up.
    * @param {object|object[]} ops
@@ -70,7 +87,7 @@ export class ActionQueue {
     const list = Array.isArray(ops) ? ops : [ops];
     for (const raw of list) {
       if (!raw || !raw.op) continue;
-      const item = { id: raw.id || nextId(), ...raw };
+      const item = { id: raw.id || nextId(), ...(this.origin() || {}), ...raw };
       this.q.push(item);
     }
     while (this.q.length > max) this.q.shift();
@@ -187,6 +204,7 @@ export class ActionQueue {
 
   _start(item, api) {
     this.current = item;
+    if (this.onStart) this.onStart(item);
     this._startedAt = performance.now();
     this._contactFired = false;
     this._holdLeft = item.hold != null ? item.hold : 0.6;
@@ -194,7 +212,7 @@ export class ActionQueue {
 
     const op = item.op;
     if (op === "pose") {
-      if (api.setPose) api.setPose(item.id || item.pose || null);
+      if (api.setPose) api.setPose(Object.hasOwn(item, 'pose') ? item.pose : (item.id || null));
       if (api.lookAtViewer) api.lookAtViewer(1.4);
       return;
     }
@@ -271,7 +289,8 @@ export class ActionQueue {
         this._finish();
         return;
       }
-      fn(thing, item.hold);
+      // Rejected actions have no hold to perform. Free the queue immediately.
+      if (fn(thing, item.hold, item) === false) this._finish();
       return;
     }
     if (op === "lean") {

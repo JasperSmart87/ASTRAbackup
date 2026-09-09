@@ -21,11 +21,19 @@ def _seg(seconds: float, rate: int = 16000):
 
 
 class HearQueue(unittest.TestCase):
+    def test_playback_mutes_capture_before_post_speech_timer(self):
+        from unittest.mock import patch
+        fake_app = SimpleNamespace(mouth=SimpleNamespace(_playing=True), _EARS_MUTE_UNTIL=[0.0])
+        with patch.dict(sys.modules, {'app': fake_app}):
+            self.assertTrue(wh._her_mouth_playing())
+            fake_app.mouth._playing = False
+            self.assertFalse(wh._her_mouth_playing())
+
     def setUp(self):
         self._old_flush = wh._flush
         self._old_q = wh._q
         self.calls = []
-        wh._flush = lambda parts, rate, ears: self.calls.append(
+        wh._flush = lambda parts, rate, ears, **kwargs: self.calls.append(
             (sum(p.size for p in parts), rate))
         wh._stop.clear()
         wh._dropped_s[0] = 0.0

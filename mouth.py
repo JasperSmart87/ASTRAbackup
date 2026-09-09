@@ -85,6 +85,18 @@ class AstraMouth:
             print(f"[MOUTH] Voice offline (missing: {', '.join(missing)}).")
             AstraMouth._MISSING_WARNED = True
 
+    def warmup(self):
+        """Load the installed CPU voice in the background without making sound."""
+        def prepare():
+            try:
+                import piper_runtime
+                command = self._base_cmd()
+                if piper_runtime.supports(command):
+                    piper_runtime.warm(command)
+            except Exception as error:
+                print(f'[MOUTH] voice warmup skipped: {error}', flush=True)
+        threading.Thread(target=prepare, name='piper-warmup', daemon=True).start()
+
     # ---- the sound organ (Jasper, 2026-08-24 22:47) --------------------
     # Sounds are built from HER OWN Piper syllables, DSP-shaped: her
     # laugh is her voice laughing, never a sample of someone else.
@@ -817,6 +829,7 @@ class AstraMouth:
             print(f"[MOUTH] cancelled: {self._stop_reason}", flush=True)
         return playing
 
+    @__import__('response_timing').measured('speech.audio_playback')
     def _play_wav(self, path):
         try:
             import token_account as _ta_w  # noqa: PLC0415
@@ -852,6 +865,7 @@ class AstraMouth:
             ev.clear()
             self._stop_reason = ""
             self._playing = True
+            __import__('response_timing').record('speech.playback_started')
             played = 0
             cancelled = False
             while data:
@@ -870,6 +884,7 @@ class AstraMouth:
         except Exception:
             return 0.0
         finally:
+            self._playing = False
             if stream is not None:
                 try:
                     stream.stop_stream()
@@ -1003,6 +1018,7 @@ class AstraMouth:
             cache[kind] = path
         return self._play_wav(path)
 
+    @__import__('response_timing').measured('speech.synthesis')
     def _speak_file(self, clean_text) -> bool:
         """Render clean_text to self.output_file. Returns True if a wav landed.
 
@@ -1027,7 +1043,14 @@ class AstraMouth:
             # may still succeed; if it does not, the guard below catches it.
             print(f"[MOUTH] could not clear stale wav: {_re}", flush=True)
         try:
-            cmd = self._base_cmd() + ["--output_file", self.output_file]
+            cmd = self._base_cmd()
+            try:
+                import piper_runtime
+                if piper_runtime.supports(cmd):
+                    return piper_runtime.render(cmd, clean_text, self.output_file)
+            except Exception as error:
+                print(f'[MOUTH] resident voice unavailable; trying Piper CLI: {error}', flush=True)
+            cmd += ["--output_file", self.output_file]
             proc = subprocess.Popen(
                 cmd,
                 stdin=subprocess.PIPE,
@@ -1035,6 +1058,10 @@ class AstraMouth:
                 stderr=subprocess.DEVNULL,
             )
             proc.communicate(input=clean_text.encode("utf-8"), timeout=60)
+            if proc.returncode:
+                if os.path.exists(self.output_file):
+                    os.remove(self.output_file)
+                return False
         except Exception as _pe:  # noqa: BLE001 - the mouth never raises at a caller
             print(f"[MOUTH] render FAILED, staying silent: "
                   f"{type(_pe).__name__}: {_pe}", flush=True)

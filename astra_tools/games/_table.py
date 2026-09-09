@@ -168,6 +168,8 @@ def status_text(st: Optional[Dict[str, Any]] = None) -> str:
     if st.get("outcome"):
         lines.append(f"GAME OVER: {st['outcome']}.")
     else:
+        if st.get('paused'):
+            lines.append('PAUSED: the saved board can be continued by making a move.')
         lines.append("WHAT I CAN DO NEXT (one per line, exactly like this):")
         lines.extend("  PLAY: " + a for a in legal(st))
     return "\n".join(lines)
@@ -232,6 +234,7 @@ def play(action: str, reply: str = "") -> Tuple[str, Optional[str]]:
             record(row)
             return text, None
         if tokens[0].lower() == "resign":
+            st.pop('paused', None)
             st["outcome"] = "resigned"
             save(st)
             row.update(outcome="resigned", state_after=before)
@@ -247,6 +250,7 @@ def play(action: str, reply: str = "") -> Tuple[str, Optional[str]]:
             # a refusal into her next prompt.
             return again + str(e) + " " + _legal_line(st), None
         st["state"] = new_state
+        st.pop('paused', None)
         st["moves"].append(" ".join(tokens))
         if outcome is None and len(st["moves"]) >= mod.MAX_MOVES:
             outcome = "lost"
@@ -303,6 +307,22 @@ def _again(st: Dict[str, Any], action: str) -> str:
     return note
 
 
+def pause(reason: str = '') -> Optional[str]:
+    """Retain an unfinished board across process loss without claiming live play."""
+    with _LOCK:
+        st = load()
+        if not st or st.get('outcome') or st.get('paused'):
+            return None
+        board = _module(st['game']).render(st['state'])
+        st['paused'] = {'at': time.time(), 'reason': reason}
+        save(st)
+        record({'game': st['game'], 'seed': st['seed'], 'state_before': board,
+                'state_after': board, 'action': '', 'outcome': 'paused',
+                'n_moves': len(st.get('moves') or []), 'ts': time.time(), 'reason': reason,
+                'prompt_version': PROMPT_VERSION})
+        return str(st['game'])
+
+
 def abandon(reason: str = "") -> Optional[str]:
     """Close an open game nobody is playing. Returns its name, or None.
 
@@ -332,6 +352,7 @@ def summary() -> Dict[str, Any]:
     st = load()
     rows = moves()
     return {"open": bool(st and st.get("outcome") is None),
+            "paused": bool(st and st.get('paused') and st.get('outcome') is None),
             "game": (st or {}).get("game", ""), "seed": (st or {}).get("seed"),
             "moves": len((st or {}).get("moves") or []), "outcome": (st or {}).get("outcome"),
             "progress": round(progress(st), 4),
@@ -340,4 +361,4 @@ def summary() -> Dict[str, Any]:
 
 __all__ = ["DIR", "PROMPT_VERSION", "GAMES", "Illegal", "load", "save", "clear", "record",
            "moves", "open_game", "legal", "progress", "deduction", "status_text",
-           "play", "summary", "abandon"]
+           "play", "summary", "pause", "abandon"]

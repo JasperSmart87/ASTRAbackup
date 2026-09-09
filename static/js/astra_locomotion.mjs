@@ -119,13 +119,18 @@ export class Locomotion {
     /** Name of the place she last set out for. "" on an unstructured wander. */
     this.lastPlace = "";
     this.autoWander = opts.autoWander !== false;
+    this.onCommand = opts.onCommand || null;
+    this.canWander = opts.canWander || null;
+    this.wanderBlocked = false;
   }
 
   /* ---------------------------------------------------------------- */
 
-  goTo(x, z) {
+  goTo(x, z, origin = null) {
     const b = this.bounds;
+    const changed = Math.hypot(this.target.x - clamp(x, -b, b), this.target.z - clamp(z, -b, b)) > 0.01;
     this.target.set(clamp(x, -b, b), 0, clamp(z, -b, b));
+    if (changed && this.onCommand) this.onCommand('goTo', origin || {});
   }
 
   /* Go somewhere, rather than to some coordinate.
@@ -142,22 +147,25 @@ export class Locomotion {
    * One in five stays unstructured, because a room crossed only on nine fixed
    * lines is a circuit and not a home. */
   wander(spread = 0.75, toward = null) {
+    this.wanderBlocked = this.canWander ? this.canWander() === false : false;
+    if (this.wanderBlocked) return false;
+    if (this.onCommand) this.onCommand('wander', {source: 'body_automatic', reason: 'locomotion wander selection'});
     if (toward && Number.isFinite(toward.x) && Number.isFinite(toward.z)) {
       this.lastPlace = toward.name || "";
-      this.goTo(toward.x, toward.z);
+      this.goTo(toward.x, toward.z, {source: 'body_automatic', reason: 'wander destination'});
       return;
     }
     const b = this.bounds * spread;
     if (Math.random() < WANDER_FREE_SHARE) {
       this.lastPlace = "";
-      this.goTo((Math.random() * 2 - 1) * b, (Math.random() * 2 - 1) * b);
+      this.goTo((Math.random() * 2 - 1) * b, (Math.random() * 2 - 1) * b, {source: 'body_automatic', reason: 'wander destination'});
       return;
     }
     const scale = b / WAYPOINT_RADIUS;
     const w = pickWaypoint([this.pos.x, this.pos.z], scale,
                            WANDER_JITTER * scale);
     this.lastPlace = w.name;
-    this.goTo(w.x, w.z);
+    this.goTo(w.x, w.z, {source: 'body_automatic', reason: 'wander destination'});
   }
 
   /** Where she is, in words. "" when the vessel has no room to speak of. */
@@ -410,7 +418,7 @@ export class Locomotion {
     this.prevYaw = this.yaw;
 
     // --- idle wander ----------------------------------------------------
-    if (this.autoWander && this.state === "idle") {
+    if (this.autoWander && !ctx.actionActive && this.state === "idle") {
       this.wanderIn -= dt;
       if (this.wanderIn <= 0) {
         const iv = prof.wanderInterval || [4.5, 8];
@@ -457,6 +465,7 @@ export class Locomotion {
       idleShift: +this.idle.shift.toFixed(2),
       pos: [+this.pos.x.toFixed(2), +this.pos.z.toFixed(2)],
       target: [+this.target.x.toFixed(2), +this.target.z.toFixed(2)],
+      wanderBlocked: this.wanderBlocked,
     };
   }
 }

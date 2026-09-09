@@ -6,6 +6,14 @@ folded into one beat, cheap enough to run while she talks.
 from __future__ import annotations
 
 import time
+import math
+import json
+import os
+from pathlib import Path
+import tempfile
+from atomic_io import replace_with_retry, read_text_with_retry
+import threading
+from functools import wraps
 from typing import Any, Dict, Optional
 
 _last_sound = {"kind": "", "at": 0.0}
@@ -17,10 +25,60 @@ _env = {
     "quiet_since": 0.0,
     "asleep": False,
     "asleep_at": 0.0,
+    "chosen_until": 0.0,
+    "rest_reason": "",
 }
+REST_PATH = Path(os.environ.get('ASTRA_REST_PATH', Path(__file__).with_name('chosen_rest.json')))
+_rest_loaded_path = None
+_rest_lock = threading.RLock()
 
 
+def _locked(function):
+    @wraps(function)
+    def call(*args, **kwargs):
+        with _rest_lock:
+            return function(*args, **kwargs)
+    return call
+
+
+def _restore_rest() -> None:
+    """Restore only a valid, unexpired chosen rest; camera state is never restored."""
+    global _rest_loaded_path
+    if _rest_loaded_path == REST_PATH:
+        return
+    _rest_loaded_path = REST_PATH
+    try:
+        data = json.loads(read_text_with_retry(REST_PATH))
+        now = time.time()
+        until = float(data['chosen_until'])
+        started = float(data['asleep_at'])
+        if math.isfinite(until) and math.isfinite(started) and started <= now < until <= started + 7200:
+            _env.update(asleep=True, asleep_at=started, chosen_until=until,
+                        rest_reason=str(data.get('rest_reason', 'chosen rest'))[:200])
+    except FileNotFoundError:
+        pass
+    except (ValueError, TypeError, KeyError, OSError) as error:
+        from log import get_logger
+        get_logger('WAKE').warning(f'Chosen rest could not be restored: {error}')
+
+
+def _save_rest(data: dict) -> None:
+    REST_PATH.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=REST_PATH.name, suffix='.tmp', dir=REST_PATH.parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            json.dump(data, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        replace_with_retry(name, REST_PATH)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+
+@_locked
 def note_sound(kind: str) -> None:
+    _restore_rest()
     _last_sound["kind"] = str(kind or "").strip()
     _last_sound["at"] = time.time()
     if str(kind or "").strip():
@@ -29,8 +87,10 @@ def note_sound(kind: str) -> None:
             wake("sound")
 
 
+@_locked
 def note_activity() -> None:
     """A human turn. Light or not, this is not sleep."""
+    _restore_rest()
     _last_sound["kind"] = "human"
     _last_sound["at"] = time.time()
     _env["quiet_since"] = 0.0
@@ -41,7 +101,9 @@ def note_activity() -> None:
 _last_cam_log = 0.0
 
 
+@_locked
 def note_light(mean: float, peak: float = 255.0, now: Optional[float] = None) -> None:
+    _restore_rest()
     t = float(now if now is not None else time.time())
     _env["light_mean"] = float(mean)
     _env["light_peak"] = float(peak)
@@ -68,7 +130,7 @@ def note_light(mean: float, peak: float = 255.0, now: Optional[float] = None) ->
     bar = _dark_bar()
     if float(mean) > bar * 1.8:
         _env["dark_since"] = 0.0
-        if _env["asleep"]:
+        if _env["asleep"] and not _env.get("chosen_until"):
             wake("light")
     elif _env["dark_since"] <= 0:
         _env["dark_since"] = t
@@ -93,7 +155,9 @@ def _hold_s() -> tuple:
         return 20.0, 15.0
 
 
+@_locked
 def env_snapshot() -> Dict[str, Any]:
+    _restore_rest()
     return {
         "light_mean": _env["light_mean"],
         "dark": _env["dark_since"] > 0,
@@ -101,14 +165,56 @@ def env_snapshot() -> Dict[str, Any]:
                  or not _last_sound.get("kind"),
         "asleep": bool(_env["asleep"]),
         "asleep_at": _env["asleep_at"],
+        "chosen_until": _env.get("chosen_until", 0.0),
+        "rest_reason": _env.get("rest_reason", ""),
     }
 
 
+@_locked
+def request_rest(minutes: float = 10, reason: str = "chosen rest") -> dict:
+    """Enter real rest even in a lit room; a human turn still wakes her."""
+    minutes = float(minutes)
+    if not math.isfinite(minutes) or not 1 <= minutes <= 120:
+        raise ValueError("Choose a rest of 1 to 120 minutes.")
+    _restore_rest()
+    now = time.time()
+    state = dict(asleep=True, asleep_at=now, chosen_until=now + minutes * 60,
+                 rest_reason=str(reason or "chosen rest")[:200])
+    _save_rest(state)
+    _env.update(state)
+    return env_snapshot()
+
+
+@_locked
+def renderer_rest(thermal_rest=None):
+    """Publish current rest as state, so reconnecting bodies can resume it."""
+    _restore_rest()
+    if thermal_rest:
+        return thermal_rest
+    if not _env.get('asleep'):
+        return None
+    until = float(_env.get('chosen_until') or 0)
+    if until:
+        if time.time() >= until:
+            return None
+        return {'reason': 'chosen_rest', 'source': 'astra_choice',
+                'since': _env['asleep_at'], 'until': until,
+                'explanation': _env.get('rest_reason', '')}
+    return {'reason': 'environment', 'source': 'body_automatic',
+            'since': _env['asleep_at']}
+
+
+@_locked
 def wake(why: str = "") -> None:
+    _restore_rest()
     if not _env["asleep"]:
         return
+    if _env.get('chosen_until'):
+        _save_rest({'chosen_until': 0, 'asleep_at': 0, 'rest_reason': '', 'wake_reason': why})
     _env["asleep"] = False
     _env["asleep_at"] = 0.0
+    _env["chosen_until"] = 0.0
+    _env["rest_reason"] = ""
     _env["dark_since"] = 0.0
     try:
         from log import get_logger  # noqa: PLC0415
@@ -119,9 +225,15 @@ def wake(why: str = "") -> None:
         pass
 
 
+@_locked
 def env_sleep_tick(now: Optional[float] = None, watch_on: bool = False) -> bool:
     """Dark AND quiet long enough → sleep. Light or sound → wake."""
+    _restore_rest()
     t = float(now if now is not None else time.time())
+    if _env["asleep"] and _env.get("chosen_until"):
+        if t >= _env["chosen_until"]:
+            wake("chosen rest complete")
+        return bool(_env["asleep"])
     dark_h, quiet_h = _hold_s()
     if _last_sound.get("at") and (t - float(_last_sound["at"])) < quiet_h:
         _env["quiet_since"] = 0.0
@@ -214,6 +326,14 @@ def beat(body: Optional[dict] = None, *, remember: str = "",
             nxt = "I could go to " + thing
         elif on == "viewer":
             nxt = "I could speak"
+    if not nxt and not doing and not is_asleep(body):
+        try:
+            import activities
+            saved = activities.context()
+            if saved:
+                nxt = "I could review an unfinished activity: " + saved[:300]
+        except Exception:
+            pass
     rem = str(remember or "").strip()[:140]
     if not rem:
         try:
@@ -256,8 +376,10 @@ def beat(body: Optional[dict] = None, *, remember: str = "",
     }
 
 
+@_locked
 def is_asleep(body: Optional[dict] = None) -> bool:
     """Dream runs here. Not on idle. Idle is still waking."""
+    _restore_rest()
     if body is None:
         try:
             import interoception as io  # noqa: PLC0415

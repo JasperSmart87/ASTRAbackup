@@ -43,6 +43,7 @@ import json
 import os
 import sys
 import time
+import threading
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(_HERE)
@@ -56,6 +57,8 @@ _PNG = os.path.join(_DIR, "canvas.png")
 _SAVED = os.path.join(_DIR, "paintings")
 
 MAX_STROKES = 400
+TOOL_LOCK = threading.RLock()
+VISION_CLIENT = None
 LLM_URL = os.environ.get("ASTRA_LLM_URL", "http://localhost:1234/v1")
 VISION_MODEL = os.environ.get("ASTRA_VISION_MODEL") or os.environ.get(
     "ASTRA_MODEL", "mistralai/ministral-3-3b")
@@ -234,6 +237,16 @@ def _look(st, img=None):
         small.thumbnail((384, 384))
         small.save(buf, format="JPEG", quality=70)
         b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        if VISION_CLIENT is not None:
+            said = VISION_CLIENT.vision(
+                'Describe the visible canvas marks, colours and positions. Do not invent hidden objects.',
+                b64, max_tokens=160)
+            if not said:
+                return '(The canvas is rendered, but the vision model did not answer.)'
+            if _sha:
+                import canvas_state
+                canvas_state.note_description(_sha, said)
+            return said
         body = json.dumps({
             "model": VISION_MODEL,
             "temperature": 0.2,

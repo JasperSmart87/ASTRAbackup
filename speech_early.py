@@ -236,7 +236,7 @@ def novel_tail(spoken: str, clause: str, min_overlap: int = 12) -> str:
     if len(rest) < 3:
         return ""
     # advance to a word boundary so no clause starts mid-word
-    if i > 0 and i < len(raw) and not raw[i - 1].isspace():
+    if i > 0 and i < len(raw) and raw[i - 1].isalnum() and raw[i].isalnum():
         sp_i = rest.find(" ")
         if 0 <= sp_i < 20:
             rest = rest[sp_i + 1:]

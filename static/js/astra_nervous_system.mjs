@@ -603,7 +603,14 @@ export class NervousSystem {
     this._resting = (rest && typeof rest === "object") ? rest : null;
   }
 
-  get resting() { return this._resting; }
+  get resting() {
+    // A disconnected browser must not extend a timed rest indefinitely.
+    if (this._resting?.reason === "chosen_rest"
+        && (!Number.isFinite(this._resting.until) || this._resting.until <= Date.now() / 1000)) {
+      this._resting = null;
+    }
+    return this._resting;
+  }
 
   setCoreTemp(celsius, limitC = 75, from = "") {
     if (typeof celsius === "number" && celsius > 5 && celsius < 125) {
@@ -1296,7 +1303,7 @@ export class NervousSystem {
     /* Process S climbs while she is awake and is not touched by resting.
      * ~16 h to reach 63% of the way up, which is the human figure and a
      * reasonable one for a body that keeps her hours. */
-    if (this._resting) {
+    if (this.resting) {
       /* A THERMAL NIGHT IS REST, and it is the only rest she can actually
        * reach. Measured 2026-08-15: her pressure has never once touched the
        * 0.78 where her own body would take the decision, because her median

@@ -68,6 +68,9 @@ def block() -> str:
                     "asked me for anything in particular.\n")
         return ""
     n = len(st.get("moves") or [])
+    if st.get('paused'):
+        return (f"MY SAVED {str(st.get('game', '')).upper()} GAME IS PAUSED.\n"
+                f"  {n} move(s) are saved. I can inspect and continue the same board.\n")
     return (f"I AM PLAYING {str(st.get('game', '')).upper()} RIGHT NOW.\n"
             f"  {n} move(s) so far. I look before I move; the table lists the "
             "moves I may make.\n")

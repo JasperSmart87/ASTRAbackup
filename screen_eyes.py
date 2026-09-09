@@ -85,7 +85,7 @@ def motion_where(prev, cur) -> Tuple[float, float, str]:
     return nx, ny, where
 
 
-def encode_jpeg_rgb(rgb, max_edge: int = 512, quality: int = 68) -> Optional[str]:
+def encode_jpeg_rgb(rgb, max_edge: int = 768, quality: int = 80) -> Optional[str]:
     if not HAS_PIL or rgb is None:
         return None
     import base64
@@ -196,14 +196,8 @@ def pick_window(title: str = "", hwnd: int = 0,
     if hwnd:
         for w in wins:
             if int(w.get("hwnd") or 0) == int(hwnd):
-                t = str(w.get("title") or "")
-                if _youtube_player_title(t):
-                    return w
-                if _is_search_tab(t):
-                    better = _youtube_player(wins)
-                    if better is not None:
-                        return better
                 return w
+        return None
     needle = str(title or "").strip().lower()
     if needle:
         hits = [w for w in wins if needle in str(w.get("title") or "").lower()]
@@ -261,7 +255,7 @@ class BITMAPINFOHEADER(ctypes.Structure):
 
 
 def _grab_hwnd(hwnd: int):
-    """PrintWindow of that hwnd. Desktop bbox grab can hit a different tab."""
+    """Ask only the selected window to render into an off-screen bitmap."""
     if not HAS_NP or sys.platform != "win32" or not hwnd:
         return None
     box = _rect_of(hwnd)
@@ -273,32 +267,62 @@ def _grab_hwnd(hwnd: int):
         return None
     user32 = ctypes.windll.user32
     gdi32 = ctypes.windll.gdi32
+    # GDI handles are pointer-sized on 64-bit Windows.
+    for fn, args, result in (
+        (user32.IsWindow, [wintypes.HWND], wintypes.BOOL),
+        (user32.IsIconic, [wintypes.HWND], wintypes.BOOL),
+        (user32.GetWindowDC, [wintypes.HWND], wintypes.HDC),
+        (user32.ReleaseDC, [wintypes.HWND, wintypes.HDC], ctypes.c_int),
+        (user32.PrintWindow, [wintypes.HWND, wintypes.HDC, wintypes.UINT], wintypes.BOOL),
+        (gdi32.CreateCompatibleDC, [wintypes.HDC], wintypes.HDC),
+        (gdi32.CreateCompatibleBitmap, [wintypes.HDC, ctypes.c_int, ctypes.c_int], wintypes.HBITMAP),
+        (gdi32.SelectObject, [wintypes.HDC, wintypes.HANDLE], wintypes.HANDLE),
+        (gdi32.DeleteObject, [wintypes.HANDLE], wintypes.BOOL),
+        (gdi32.DeleteDC, [wintypes.HDC], wintypes.BOOL),
+        (gdi32.GetDIBits, [wintypes.HDC, wintypes.HBITMAP, wintypes.UINT,
+                           wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p, wintypes.UINT], ctypes.c_int),
+    ):
+        fn.argtypes, fn.restype = args, result
+    if not user32.IsWindow(hwnd) or user32.IsIconic(hwnd):
+        return None
     hwnd_dc = user32.GetWindowDC(hwnd)
     if not hwnd_dc:
         return None
-    mem_dc = gdi32.CreateCompatibleDC(hwnd_dc)
-    bmp = gdi32.CreateCompatibleBitmap(hwnd_dc, w, h)
-    gdi32.SelectObject(mem_dc, bmp)
-    PW_RENDERFULLCONTENT = 2
-    ok = user32.PrintWindow(hwnd, mem_dc, PW_RENDERFULLCONTENT)
-    if not ok:
-        ok = user32.PrintWindow(hwnd, mem_dc, 0)
-    hdr = BITMAPINFOHEADER()
-    hdr.biSize = ctypes.sizeof(BITMAPINFOHEADER)
-    hdr.biWidth = w
-    hdr.biHeight = -h
-    hdr.biPlanes = 1
-    hdr.biBitCount = 32
-    hdr.biCompression = 0
-    buf = ctypes.create_string_buffer(w * h * 4)
-    gdi32.GetDIBits(mem_dc, bmp, 0, h, buf, ctypes.byref(hdr), 0)
-    gdi32.DeleteObject(bmp)
-    gdi32.DeleteDC(mem_dc)
-    user32.ReleaseDC(hwnd, hwnd_dc)
-    if not ok:
-        return None
-    bgra = np.frombuffer(buf, dtype=np.uint8).reshape((h, w, 4))
-    return bgra[:, :, 2::-1].copy()
+    mem_dc = bmp = previous = None
+    try:
+        mem_dc = gdi32.CreateCompatibleDC(hwnd_dc)
+        if not mem_dc:
+            return None
+        bmp = gdi32.CreateCompatibleBitmap(hwnd_dc, w, h)
+        if not bmp:
+            return None
+        previous = gdi32.SelectObject(mem_dc, bmp)
+        if not previous or previous == ctypes.c_void_p(-1).value:
+            previous = None
+            return None
+        if not user32.PrintWindow(hwnd, mem_dc, 2):
+            return None
+        # GetDIBits requires the bitmap to be deselected from its DC.
+        gdi32.SelectObject(mem_dc, previous)
+        previous = None
+        hdr = BITMAPINFOHEADER()
+        hdr.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+        hdr.biWidth, hdr.biHeight = w, -h
+        hdr.biPlanes, hdr.biBitCount = 1, 32
+        hdr.biCompression = 0
+        buf = ctypes.create_string_buffer(w * h * 4)
+        if gdi32.GetDIBits(mem_dc, bmp, 0, h, buf, ctypes.byref(hdr), 0) != h:
+            return None
+        bgra = np.frombuffer(buf, dtype=np.uint8).reshape((h, w, 4))
+        return bgra[:, :, 2::-1].copy()
+    finally:
+        if previous:
+            gdi32.SelectObject(mem_dc, previous)
+        if bmp:
+            gdi32.DeleteObject(bmp)
+        if mem_dc:
+            gdi32.DeleteDC(mem_dc)
+        user32.ReleaseDC(hwnd, hwnd_dc)
 
 
 def _rect_of(hwnd: int) -> Optional[Tuple[int, int, int, int]]:
@@ -393,6 +417,8 @@ class ScreenEyes:
     """Pull-based, same contract as AstraEyes.snap_view."""
 
     def __init__(self, grabber: Optional[Callable] = None):
+        from watch_focus import MotionDetail
+        self._motion_detail = MotionDetail()
         self._grabber = grabber
         self.hwnd = 0
         self.title = ""
@@ -411,13 +437,13 @@ class ScreenEyes:
                    windows: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         hit = pick_window(title=title, hwnd=hwnd, windows=windows)
         if not hit:
-            self.hwnd = 0
-            self.title = ""
             return {"ok": False, "why": "no window matched"}
         self.hwnd = int(hit.get("hwnd") or 0)
         self.title = str(hit.get("title") or "")
         self._last_small = None
         self._grab_logged = False
+        from watch_focus import MotionDetail
+        self._motion_detail = MotionDetail()
         kind = "window"
         if _youtube_player_title(self.title):
             kind = "YouTube player"
@@ -444,45 +470,24 @@ class ScreenEyes:
     def _grab_rgb(self):
         if self._grabber is not None:
             return self._grabber()
-        if not HAS_PIL:
+        if not self.hwnd:
             return None
-        if self.hwnd:
-            live = _title_of(self.hwnd)
-            if live:
-                self.title = live
-            desk = _grab_desktop(self.hwnd)
-            desk_m = _mean_center(desk)
-            chosen = desk
-            path = "desktop"
-            if desk is None or desk_m < 6.0:
-                pw = _grab_hwnd(self.hwnd)
-                pw_m = _mean_center(pw)
-                if pw is not None and pw_m > desk_m:
-                    chosen = pw
-                    path = "printwindow"
-            if chosen is not None:
-                if not self._grab_logged:
-                    self._grab_logged = True
-                    log.info("[WATCH] pixels=" + path
-                             + " mean=" + str(round(max(desk_m, 0.0), 1))
-                             + " " + self.title[:60])
-                return _trim_youtube_chrome(chosen, self.title)
-        bbox = _rect_of(self.hwnd) if self.hwnd else None
-        try:
-            im = ImageGrab.grab(bbox=bbox, all_screens=True)
-        except TypeError:
-            im = ImageGrab.grab(bbox=bbox)
-        except Exception as e:
-            log.debug("[WATCH] grab failed: " + str(e))
+        hwnd = self.hwnd
+        live = _title_of(hwnd)
+        if live and self.hwnd == hwnd:
+            self.title = live
+        rgb = _grab_hwnd(hwnd)
+        if self.hwnd != hwnd:
             return None
-        if im is None:
-            return None
-        rgb = np.asarray(im.convert("RGB")) if HAS_NP else None
+        if rgb is not None and not self._grab_logged:
+            self._grab_logged = True
+            log.info("[WATCH] pixels=selected-window hwnd=" + str(hwnd))
         return rgb
 
     def snap_view(self, still_mean_bar: float = 4.0,
                   encode: bool = True) -> Dict[str, Any]:
         rgb = self._grab_rgb()
+        captured_at = time.time()
         fps = self._tick_fps()
         if rgb is None:
             return {"ok": False, "changed": False, "diff": None, "b64": None,
@@ -491,6 +496,7 @@ class ScreenEyes:
         if small is None:
             return {"ok": False, "changed": False, "diff": None, "b64": None,
                     "follow": dict(self.last_follow)}
+        self._motion_detail.update(rgb)
         if self._last_small is None:
             changed, diff = True, None
             nx, ny, where = 0.5, 0.5, "centre"
@@ -506,8 +512,13 @@ class ScreenEyes:
             "where": where, "fps": round(float(fps), 1),
         }
         b64 = None
+        detail_b64, detail_box = None, None
         if encode and changed:
             b64 = encode_jpeg_rgb(rgb)
+            detail_box = self._motion_detail.box(rgb)
+            if detail_box:
+                x1,y1,x2,y2 = detail_box
+                detail_b64 = encode_jpeg_rgb(rgb[y1:y2,x1:x2])
         return {
             "ok": True,
             "changed": bool(changed),
@@ -515,4 +526,7 @@ class ScreenEyes:
             "b64": b64,
             "follow": dict(self.last_follow),
             "title": self.title,
+            "captured_at": captured_at,
+            "detail_b64": detail_b64,
+            "detail_box": detail_box,
         }

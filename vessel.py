@@ -37,8 +37,7 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional
 
-import chromadb
-from chromadb.config import Settings
+from chroma_runtime import create_client, ChromaEmbeddingAdapter
 
 from config import CONFIG
 from log import get_logger
@@ -78,29 +77,14 @@ class Vessel:
         # Telemetry off — it spawns background threads that have, in some chromadb
         # builds, taken down the host process on Windows. We don't need it.
         try:
-            self.client = chromadb.PersistentClient(
-                path=self.cfg.chroma_path,
-                settings=Settings(anonymized_telemetry=False),
-            )
+            self.client = create_client(self.cfg.chroma_path)
         except Exception as e:
-            log.warn(f"ChromaDB init failed: {e}. Attempting recovery...")
-            # Try clearing the corrupted db
-            import shutil
-            try:
-                shutil.rmtree(self.cfg.chroma_path)
-                os.makedirs(self.cfg.chroma_path, exist_ok=True)
-                self.client = chromadb.PersistentClient(
-                    path=self.cfg.chroma_path,
-                    settings=Settings(anonymized_telemetry=False),
-                )
-                log.info("ChromaDB recovered after clearing corrupted database")
-            except Exception as e2:
-                log.error(f"ChromaDB recovery failed: {e2}. Continuing with degraded memory...")
-                self.client = None
+            log.error(f"ChromaDB init failed; original database preserved: {e}")
+            self.client = None
         # LocalEmbedder avoids chromadb's ONNX default (which hard-kills Python on
         # this machine) and avoids SentenceTransformer (broken torch/torchvision).
         # See embedder.py for the strategy.
-        self._embedder = LocalEmbedder(cfg)
+        self._embedder = ChromaEmbeddingAdapter(LocalEmbedder(cfg))
         self.collection = self._open_collection_with_migration()
 
         self._lock = threading.RLock()
@@ -111,16 +95,7 @@ class Vessel:
 
     # ------------------------------------------------------------- migration
     def _open_collection_with_migration(self):
-        """
-        Open the collection with our embedder. If the persisted collection was
-        created with an incompatible embedder (ChromaDB 1.x stores the embedder
-        name in the collection config and refuses any other on get), we cannot
-        even instantiate the persisted default here — it crashes the process —
-        so the only path is to delete the stale collection and let it recreate
-        with our LocalEmbedder. Astra's core identity (traits/beliefs/project/
-        oracle/efficacy) is preserved in JSON files; this only resets the
-        episodic memory in ChromaDB.
-        """
+        """Open vector search without deleting records on an embedding conflict."""
         if self.client is None:
             log.warn("ChromaDB unavailable (permission denied or corrupted). Memory operations will be degraded.")
             return None
@@ -134,21 +109,9 @@ class Vessel:
             msg = str(e).lower()
             if "embedding function" not in msg or "conflict" not in msg:
                 raise
-            log.warn("Existing ChromaDB collection has a stale embedder configuration.")
-            log.warn("Auto-migrating: deleting the stale collection and recreating "
-                     "with the LocalEmbedder. Astra's identity (traits, beliefs, "
-                     "project, oracle, efficacy, mood) is in JSON files and is "
-                     "preserved. Only my episodic conversation memory resets.")
-            try:
-                self.client.delete_collection(name=self.cfg.collection)
-                log.info(f"Deleted stale collection '{self.cfg.collection}'.")
-            except Exception as ex:  # noqa: BLE001
-                log.error(f"delete_collection failed: {ex}")
-                raise
-            return self.client.get_or_create_collection(
-                name=self.cfg.collection,
-                embedding_function=self._embedder,
-            )
+            log.error("Embedding configuration conflict; existing collection preserved. "
+                      "Durable text archive remains available through recall_memory.")
+            return None
 
     # ------------------------------------------------------------- write path
     def add_memory(self, content: str, source: str = "System",
@@ -163,6 +126,8 @@ class Vessel:
         }
         metadata.update(kwargs)
         mem_id = str(uuid.uuid4())
+        import memory_catalog
+        memory_catalog.capture("vessel", mem_id, metadata, content)
         if self.collection is None:
             log.debug("add_memory: ChromaDB unavailable, storing in working memory only")
             self._push_working_memory(mem_id, content, metadata)
@@ -259,23 +224,19 @@ class Vessel:
             return "\n".join(lines)
 
     def search_memory(self, keyword: str, limit: int = 3) -> str:
-        if self.collection is None:
-            needle = (keyword or "").lower()
-            docs = [
-                doc for doc in self._working_docs(status_filter=None, limit=self.max_working_capacity)
-                if needle in doc.lower()
-            ][:limit]
-            return " | ".join(docs)
-        try:
-            results = self.collection.query(query_texts=[keyword], n_results=limit)
-            docs = results["documents"][0] if results and results["documents"] else []
-            ids = results["ids"][0] if results and results.get("ids") else []
-            if docs:
-                self._reinforce(ids)
-                return " | ".join(docs)
-            return ""
-        except Exception:  # noqa: BLE001
-            return ""
+        if self.collection is not None:
+            try:
+                results = self.collection.query(query_texts=[keyword], n_results=limit)
+                docs = results["documents"][0] if results and results["documents"] else []
+                ids = results["ids"][0] if results and results.get("ids") else []
+                if docs:
+                    self._reinforce(ids)
+                    return " | ".join(docs)
+            except Exception as error:
+                log.warning(f"Vector recall unavailable; searching preserved text: {error}")
+        import memory_catalog
+        rows = memory_catalog.search(keyword, source="vessel", limit=limit)
+        return " | ".join("[Archived " + row["time_label"] + "] " + row["text"] for row in rows)
 
     def get_random_insight(self) -> str:
         """Pull a random INSIGHT, weighted by salience so vivid memories surface more."""
@@ -490,21 +451,8 @@ class Vessel:
 
     # ------------------------------------------------------------- housekeeping
     def prune_false_memories(self, keep_last: Optional[int] = None) -> None:
-        """Evict the oldest FALSE memories beyond keep_last (query performance)."""
-        keep_last = keep_last or self.cfg.false_memory_keep
-        try:
-            results = self.collection.get(where={"status": "FALSE"}, limit=keep_last + 100)
-            ids = results.get("ids") if results else None
-            if not ids or len(ids) <= keep_last:
-                return
-            combined = list(zip(ids, results["metadatas"]))
-            combined.sort(key=lambda x: (x[1] or {}).get("timestamp", 0))
-            to_delete = [i for i, _ in combined[: len(ids) - keep_last]]
-            with self._lock:
-                self.collection.delete(ids=to_delete)
-            log.info(f"Pruned {len(to_delete)} stale FALSE memories.")
-        except Exception as e:  # noqa: BLE001
-            log.warn(f"Memory pruning failed: {e}")
+        """Keep disproven memories as historical evidence; never delete them."""
+        log.debug("FALSE memories retained. Recall filters control their use.")
 
     def consolidate(self) -> str:
         """
@@ -560,8 +508,6 @@ class Vessel:
             with self._lock:
                 if update_ids:
                     self.collection.update(ids=update_ids, metadatas=update_metas)
-                if evict_ids:
-                    self.collection.delete(ids=evict_ids)
             replay = ""
             try:
                 import hippocampus as _hpc  # noqa: PLC0415

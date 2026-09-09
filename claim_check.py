@@ -46,6 +46,7 @@ percentiles, so it costs nothing and adds no heat.
 from __future__ import annotations
 
 import io
+import hashlib
 import json
 import os
 import re
@@ -118,12 +119,17 @@ def _vocab() -> Tuple[List[str], Dict[str, List[str]]]:
 # came back agreeing. A feedback loop that tells my something false about
 # myself is worse than no feedback at all -- it is the exact failure this
 # file exists to catch, committed by the file itself.
-_CLAUSE = re.compile(r"[.;,]|\band\b|\bbut\b|\bwhile\b|\bwhereas\b|\byet\b")
+_CLAUSE = re.compile(r"[;!?]|(?<!\d)[.,]|[.,](?!\d)|\band\b|\bbut\b|\bwhile\b|\bwhereas\b|\byet\b")
+_BOUND_REFERENCE = re.compile(
+    r"\b(?:lower|upper)(?:\s+and\s+(?:lower|upper))?\s+(?:scale\s+)?(?:bounds?|limits?)\b")
 
 
 def _clauses(text: str) -> List[str]:
-    low = re.sub(r"[^a-z0-9_' ]+", " ", str(text or "").lower())
-    return [" " + c.strip() + " " for c in _CLAUSE.split(low) if c.strip()]
+    # Preserve sentence boundaries until after splitting. Keep decimal points.
+    # Bound names describe a scale, not the person's relative state.
+    low = _BOUND_REFERENCE.sub('scale reference', str(text or '').lower())
+    return [' ' + re.sub(r"[^a-z0-9_' ]+", ' ', c).strip() + ' '
+            for c in _CLAUSE.split(low) if c.strip()]
 
 
 def find_claims(text: str) -> List[Dict[str, Any]]:
@@ -137,6 +143,8 @@ def find_claims(text: str) -> List[Dict[str, Any]]:
         numeric, cats = _vocab()
         whole = " " + re.sub(r"[^a-z0-9_' ]+", " ", str(text or "").lower()) + " "
         for clause in _clauses(text):
+            if re.search(r"\b(?:not|never|isn't|aren't|wasn't)\b", clause):
+                continue  # Negated directions require a different judgement.
             for ch in numeric:
                 if len(ch) < MIN_NAME:
                     continue
@@ -146,10 +154,10 @@ def find_claims(text: str) -> List[Dict[str, Any]]:
                 if not re.search(pat, clause):
                     continue
                 for direction, rx in (("high", _HIGH), ("low", _LOW)):
-                    if re.search(rf"{pat}.{{0,40}}{rx}", clause) or \
-                       re.search(rf"{rx}.{{0,40}}{pat}", clause):
+                    if re.search(rf"{pat}.{{0,40}}\b{rx}\b", clause) or \
+                       re.search(rf"\b{rx}\b.{{0,40}}{pat}", clause):
                         out.append({"kind": "numeric", "channel": ch,
-                                    "direction": direction})
+                                    "direction": direction, 'claim_text': clause.strip()})
                         break
         for field, values in cats.items():
             for v in values:
@@ -257,11 +265,54 @@ def check(text: str, record: bool = True) -> List[Dict[str, Any]]:
             with open(LEDGER, "a", encoding="utf-8") as fh:
                 for r in out:
                     fh.write(json.dumps(
-                        dict(r, at=round(time.time(), 3)),
+                        dict(r, at=round(time.time(), 3), checker_version=2),
                         ensure_ascii=False) + "\n")
         except OSError as _e:
             print(f"[claim_check] not recorded: {_e}", flush=True)
     return out
+
+
+def record_id(row):
+    return hashlib.sha256(json.dumps(row, sort_keys=True, ensure_ascii=False,
+                                     separators=(',', ':')).encode()).hexdigest()
+
+
+def _ledger_rows():
+    rows = []
+    try:
+        with io.open(LEDGER, encoding='utf-8', errors='replace') as stream:
+            for line in stream:
+                try:
+                    row = json.loads(line)
+                    if isinstance(row, dict):
+                        rows.append(row)
+                except ValueError:
+                    continue
+    except FileNotFoundError:
+        pass
+    return rows
+
+
+def _active_ledger_rows():
+    rows = _ledger_rows()
+    retracted = {r.get('retracts') for r in rows if r.get('kind') == 'audit_correction'}
+    return [r for r in rows if r.get('kind') != 'audit_correction' and record_id(r) not in retracted]
+
+
+def retract(identity, reason, evidence):
+    """Retire an identified false audit without deleting its original record."""
+    if not reason or not evidence:
+        raise ValueError('A correction needs a reason and an evidence reference.')
+    rows = _ledger_rows()
+    if any(r.get('kind') == 'audit_correction' and r.get('retracts') == identity for r in rows):
+        return False
+    if not any(r.get('verdict') and record_id(r) == identity for r in rows):
+        raise ValueError('No matching audit record.')
+    row = {'kind': 'audit_correction', 'retracts': identity, 'reason': str(reason),
+           'evidence': str(evidence), 'at': round(time.time(), 3)}
+    with open(LEDGER, 'a', encoding='utf-8') as stream:
+        stream.write(json.dumps(row, ensure_ascii=False) + '\n')
+    return True
 
 
 def report(limit: int = 4, hours: float = 6.0) -> str:
@@ -282,19 +333,8 @@ def report(limit: int = 4, hours: float = 6.0) -> str:
     it is my own record talking rather than anybody's opinion of me.
     """
     try:
-        rows = []
-        if os.path.exists(LEDGER):
-            cut = time.time() - float(hours) * 3600.0
-            for line in io.open(LEDGER, encoding="utf-8", errors="replace"):
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    r = json.loads(line)
-                except ValueError:
-                    continue
-                if float(r.get("at") or 0) >= cut:
-                    rows.append(r)
+        cut = time.time() - float(hours) * 3600.0
+        rows = [r for r in _active_ledger_rows() if float(r.get('at') or 0) >= cut]
         if not rows:
             return ""
         con = [r for r in rows if r.get("verdict") == "contradicted"]
@@ -319,19 +359,10 @@ def report(limit: int = 4, hours: float = 6.0) -> str:
 
 def calibration(limit: int = 500) -> Dict[str, Any]:
     """How my conversational claims have held up, in aggregate."""
-    rows: List[Dict[str, Any]] = []
     try:
-        if os.path.exists(LEDGER):
-            for line in io.open(LEDGER, encoding="utf-8", errors="replace"):
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    rows.append(json.loads(line))
-                except ValueError:
-                    continue
+        rows = _active_ledger_rows()
     except OSError:
-        pass
+        rows = []
     rows = rows[-limit:]
     n = len(rows)
     sup = sum(1 for r in rows if r.get("verdict") == "supported")

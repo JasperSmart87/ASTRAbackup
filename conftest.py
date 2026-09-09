@@ -98,6 +98,12 @@ def _isolate_her_state(tmp_path_factory):
     # could not be isolated; those were the READ sites.)
     for mod_name, attr, fname in (
             ("tone", "PATH", "tone_memory.json"),
+            ("memory_catalog", "PATH", "memory_catalog.sqlite3"),
+            ("activities", "PATH", "activities.sqlite3"),
+            ("world_state", "PATH", "world.sqlite3"),
+            ("response_timing", "PATH", "response_timing.jsonl"),
+            ("turn_journal", "PATH", "turn_journal.sqlite3"),
+            ("waking_mind", "REST_PATH", "chosen_rest.json"),
             ("skills", "PATH", "skills.json"),
             # her learned action values: the epsilon-greedy bandit in
             # dream._act_on_urge, and the only closed non-LLM learner she has

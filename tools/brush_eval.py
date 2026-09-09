@@ -193,6 +193,28 @@ def _train_on(rows, epochs=1):
     return model, (tsum / max(1, len(rows)))
 
 
+def paired_alpha_check(model, rows):
+    """Change only wash strength on each held-out starting canvas.
+
+    Across-canvas correlation confounds alpha with starting contrast: even
+    exact pixel outcomes can have a positive correlation on varied canvases.
+    These are read-only counterfactual predictions, never training records.
+    """
+    import numpy as np
+    checks = []
+    for row in rows:
+        if float(np.mean(row['before']['std_rgb'])) < .01:
+            continue  # A nearly uniform canvas cannot show contrast loss.
+        predictions = []
+        for alpha in (.2, .4, .6, .8):
+            action = dict(row['action'], alpha=alpha)
+            x = bp.features(row['before'], action, (row.get('meta') or {}).get('n_washes_before', 0))
+            predictions.append(float(np.clip(model.predict(np.asarray([x]))[0], 0, 1)[3:6].mean()))
+        checks.append(bool(np.all(np.diff(predictions) <= 1e-6) and predictions[0] - predictions[-1] > 1e-4))
+    fraction = float(np.mean(checks)) if checks else 0.0
+    return {'cases': len(checks), 'fraction': fraction, 'pass': len(checks) >= 5 and fraction >= .9}
+
+
 def gate6_transfer(rows):
     """Freeze, then score a canvas the model has never seen. No partial_fit."""
     import numpy as np
@@ -250,6 +272,7 @@ def gate6_transfer(rows):
         if a.std() > 1e-9 and s.std() > 1e-9:
             corr = float(np.corrcoef(a, s)[0, 1])
 
+    paired = paired_alpha_check(model, test)
     out = {"held_out_canvases": sorted(held), "train_n": len(train),
            "test_n": len(test),
            "model_mae": float(np.mean(m_err)),
@@ -258,11 +281,12 @@ def gate6_transfer(rows):
            "persistence_mae": float(np.mean(p_err)),
            "running_mean_mae": float(np.mean(r_err)),
            "moves_toward_wash_colour": float(np.mean(toward)),
-           "alpha_vs_predicted_std_corr": corr}
+           "alpha_vs_predicted_std_corr": corr,
+           "paired_alpha": paired}
     out["pass"] = (out["model_mae"] < out["persistence_mae"]
                    and out["model_mae"] < out["running_mean_mae"]
                    and out["moves_toward_wash_colour"] >= 0.9
-                   and corr < -0.3)
+                   and paired['pass'])
     return out
 
 
@@ -648,8 +672,10 @@ def report(path):
             g6["mean_rgb_mae"], g6["std_rgb_mae"]))
         print("  moves toward the wash colour: {:.0%}".format(
             g6["moves_toward_wash_colour"]))
-        print("  alpha vs predicted std correlation: {:+.3f}  (want negative)"
+        print("  across-canvas alpha/std correlation: {:+.3f}  (diagnostic only; starting contrast varies)"
               .format(g6["alpha_vs_predicted_std_corr"]))
+        print("  same-canvas stronger-wash check: {:.0%} of {} cases (need >=90%, >=5 cases)"
+              .format(g6['paired_alpha']['fraction'], g6['paired_alpha']['cases']))
 
     g7 = gate7_ablation(ws, g6)
     print("\nGATE 7  ABLATION  {}".format(_line(g7.get("pass"))))

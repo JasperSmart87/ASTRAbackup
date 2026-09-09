@@ -20,6 +20,9 @@ import { AstraFace } from "/static/js/astra_face.mjs";
 import { VrmDriver, registerVrm, POSES } from "/static/js/astra_vrm_driver.mjs";
 import { ActionQueue } from "/static/js/astra_vessel_queue.mjs?v=sees1";
 import { createSight } from "/static/js/astra_sight.mjs";
+import { bindWorldStore } from "/static/js/astra_world_store.mjs";
+import { ActionSources } from "/static/js/astra_action_sources.mjs";
+import { IntentInbox } from "/static/js/astra_intent_inbox.mjs";
 import { createSalience } from "/static/js/astra_salience.mjs";
 import { stepL2 } from "/static/js/astra_anim_l2.mjs";
 import {
@@ -120,7 +123,7 @@ const MODELS = {
   // The published VRoid model. VRM 1.0: MToon toon shading, 26 spring chains
   // with colliders, and a full humanoid map — none of which survive a plain
   // GLTFLoader, which is why this one goes through VRMLoaderPlugin.
-  vrm: "/static/models/Astra.vrm",
+  vrm: "/static/config.vrm",
   /**
    * The FULL VRoid export, hair rig included.
    *
@@ -350,7 +353,12 @@ function buildRoom(scene) {
     const home = new THREE.Vector3(1.15, 1.15, 0.75);
     mesh.position.copy(home);
     scene.add(mesh);
-    return { mesh, home, vel: new THREE.Vector3(), lastReport: 0 };
+    const palette = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.12, 0.025, 24),
+      new THREE.MeshStandardMaterial({ color: 0xdfbc42, roughness: 0.8 }));
+    palette.position.set(0.85, 1.08, 0.75);
+    scene.add(palette);
+    return { mesh, palette, home, vel: new THREE.Vector3(), lastReport: 0 };
   })();
 
   scene.add(new THREE.AmbientLight(0xc4d0e0, 0.5));
@@ -549,12 +557,36 @@ async function mountVessel(canvas, hud) {
   const footPlantR = createFootPlant();
   // Position, yaw, gait phase, walk blend and idle fidget all live in the
   // state machine now — the vessel just reads its frame each tick.
-  const loco = new Locomotion({ bounds: HALF });
+  const actionSources = new ActionSources();
+  const loco = new Locomotion({ bounds: HALF, canWander: () => {
+    if (!vrmDriver?.proprioEnabled || !vrmDriver.proprio?.ready) return true;
+    const movement = vrmDriver.gait?.poseId === 'stroll' ? 'stroll' : 'walk';
+    return vrmDriver.schema.affords(movement, vrmDriver.proprio, vrmDriver.ns).possible;
+  }, onCommand: (action, origin) => {
+    actionSources.add(action, {...origin, ...(actionSources.context || {})});
+  }});
+  if (worldBall) bindWorldStore({ball: worldBall.mesh, palette: worldBall.palette}, () => {
+    if (!vrmDriver || !_sight) return null;
+    return {publisher:{id:actionSources.session},position: [loco.pos.x, loco.pos.z],
+      visible: _sight.candidates.map(c => c.id).filter(id => id === 'ball' || id === 'palette'),
+      gaze_error_degrees: Object.fromEntries(_sight.candidates
+        .filter(c => c.id === 'ball' || c.id === 'palette')
+        .map(c => [c.id, +(c.eccentricity * 180 / Math.PI).toFixed(3)])),
+      attention: vrmDriver.face ? vrmDriver.face.gazeOn : null,
+      did: _lastIntent, action_sources: actionSources.snapshot()};
+  });
   // Now that `loco` exists, apply whatever the OS preference already said.
   applyReducedMotion(reducedMotion);
-  const actionQueue = new ActionQueue();
+  const actionQueue = new ActionQueue(op => {
+    if (!['say', 'wait', 'clearPose'].includes(op.op)) actionSources.add(op.op, {
+      source: op.source, reason: op.reason, command_id: op.id,
+      target: op.target || op.pose || op.kind, outcome: 'dispatched'});
+  }, () => actionSources.context);
   let lastSpokenLine = null;
-  let lastIntentIds = new Set();
+  let intentStorage = null;
+  try { intentStorage = window.sessionStorage; } catch (_) {}
+  const intentInbox = new IntentInbox({storage: intentStorage,publisherId:actionSources.session,
+    openedAt: performance.timeOrigin / 1000});
   let modelLabel = modelKind;
 
   function vesselApi() {
@@ -573,9 +605,9 @@ async function mountVessel(canvas, hud) {
        * and did nothing -- while the op held for its full duration and the
        * queue looked perfectly healthy. Verified by calling the direct path,
        * which is the exact mistake this paragraph was written about. */
-      attend: (id, hold) => _doIntent("attend", id, hold),
-      approach: (id, hold) => _doIntent("approach", id, hold),
-      take: (id, hold) => _doIntent("take", id, hold),
+      attend: (id, hold, origin) => _doIntent("attend", id, hold, origin),
+      approach: (id, hold, origin) => _doIntent("approach", id, hold, origin),
+      take: (id, hold, origin) => _doIntent("take", id, hold, origin),
       loco,
       /* An object-directed reach: the server names a thing, the body resolves
        * where that thing is RELATIVE TO HER at this moment -- hips-anchored,
@@ -653,7 +685,7 @@ async function mountVessel(canvas, hud) {
         } catch (_e) { /* fall through */ }
         return null;
       },
-      setPose: (id) => { if (vrmDriver) vrmDriver.setPose(id); },
+      setPose: (id) => { if (vrmDriver && !_wasDown) vrmDriver.setPose(id); },
       say: (text) => {
         const f = activeFace();
         if (f) f.say(text);
@@ -957,6 +989,7 @@ async function mountVessel(canvas, hud) {
         snap.proprioception = bs.proprio;
         snap.efference = bs.efference;
         snap.bodySchema = bs.schema;
+        snap.publisher = {id: actionSources.session};
       }
       /* MY FACE, BACK TO ME. It has been efferent only for its whole
        * life: fifty-two blendshapes going out, and nothing coming back,
@@ -1017,6 +1050,12 @@ async function mountVessel(canvas, hud) {
       .then((r) => (r && r.ok ? r.json() : null))
       .then((d) => {
         if (!d) return;
+        if (d.body_feed && !d.body_feed.accepted) {
+          showCaption(d.body_feed.reason === 'reload_required'
+            ? 'Reload this vessel to reconnect body feedback.'
+            : 'Another vessel is sending body feedback.', 5000);
+          return;
+        }
         try {
           ns.setCoreTemp(
             typeof d.coreTempC === "number" ? d.coreTempC : null,
@@ -1206,7 +1245,8 @@ async function mountVessel(canvas, hud) {
   resize();
 
   function goTo(x, z) {
-    loco.goTo(x, z);
+    loco.goTo(x, z, _intended ? {source: _intended.source, command_id: _intended.command_id,
+      reason: 'movement for current object action'} : actionSources.context);
   }
   loco.wander();
 
@@ -1842,9 +1882,10 @@ async function mountVessel(canvas, hud) {
      * of what being asleep is. */
     try {
       const _n = vrmDriver && vrmDriver.ns && vrmDriver.ns.resting;
-      if (_n && _n.reason === "exhaustion") return null;
+      if (_n && ["exhaustion", "chosen_rest", "environment"].includes(_n.reason)) return null;
     } catch (_) { /* if I cannot tell, I act as I always did */ }
     const inv = !!urge.involuntary;
+    if (_intended) return null; // A current deliberate action has priority.
     const ins = urge.insistence || 0;
     const f = activeFace();
     if (f && f.speaking > 0.08) return null;
@@ -2227,6 +2268,7 @@ async function mountVessel(canvas, hud) {
   function _worldOfSeen(id) {
     if (!id || id === "viewer") return null;
     if (id === "ball" && worldBall && worldBall.mesh) return worldBall.mesh.position;
+    if (id === "palette" && worldBall && worldBall.palette) return worldBall.palette.position;
     if (String(id).indexOf("crystal") === 0) {
       const i = +String(id).slice(7);
       const mesh = (scene.userData.crystals || [])[i];
@@ -2316,7 +2358,7 @@ async function mountVessel(canvas, hud) {
   }
 
   function _actOnArrival(dt) {
-    if (_pendingTake) {
+    if (_pendingTake && !_intended) {
       _pendingTake.t -= dt;
       if (_pendingTake.t <= 0) {
         const id = _pendingTake.id;
@@ -2353,6 +2395,18 @@ async function mountVessel(canvas, hud) {
     _turnCool -= dt;
     if (_wasDown) { _turnFor = null; return false; }
 
+    // Body turns must follow the same target as deliberate gaze. Salience
+    // still measures other objects, but cannot redirect an active command.
+    if (_intended) {
+      if (_intended.verb === "approach") { _turnFor = null; return false; }
+      if (_turnFor !== _intended.id) _turnFor = null;
+      const target = _seenById(_intended.id)
+        || (_intended.verb === "attend" ? _sight?.recall(_intended.id) : null);
+      bearing = target && Math.abs(target.bearingYaw) > 65 * Math.PI / 180
+        ? target.bearingYaw : null;
+      id = target ? target.id : null;
+    }
+
     /* ALREADY TURNING FOR SOMETHING. Finish that first.
      *
      * Without this each turn manufactures its own next reason to turn: swinging
@@ -2362,8 +2416,8 @@ async function mountVessel(canvas, hud) {
      * at the end I could foveate exactly as many things as when I began. A body
      * chasing its own periphery. */
     if (_turnFor !== null) {
-      const still = _sight
-        ? _sight.candidates.find((c) => c.id === _turnFor) : null;
+      const still = _seenById(_turnFor)
+        || (_intended?.verb === "attend" && _intended.id === _turnFor ? _sight?.recall(_turnFor) : null);
       // Arrived: it is somewhere my eyes can reach. That was the whole point of
       // turning, so that is where turning ends.
       if (!still || Math.abs(still.bearingYaw) <= 60 * Math.PI / 180) {
@@ -2489,9 +2543,11 @@ async function mountVessel(canvas, hud) {
     const id = _intended.id;
     _lastIntent = {
       verb, id, outcome,
+      source: _intended.source || 'unknown', command_id: _intended.command_id || null,
       at: Date.now() / 1000,
       ...(detail || {}),
     };
+    actionSources.add(verb, {..._lastIntent, target: id});
     _intended = null;
     vrmDriver.clearReach && vrmDriver.clearReach();
     if (vrmDriver.clearBend) vrmDriver.clearBend();
@@ -2509,20 +2565,28 @@ async function mountVessel(canvas, hud) {
   }
 
   /**
-   * One of my own verbs. Resolved against what I can see RIGHT NOW.
-   *
-   * Naming something I cannot see fails and says so, rather than acting on a
-   * place that used to be right.
+   * Attend can search a recent optical memory. Reach and approach still need
+   * a current percept. A memory never counts as having seen the target again.
    */
-  function _doIntent(verb, id, hold) {
-    const seen = _seenById(id);
+  function _doIntent(verb, id, hold, origin = {}) {
+    const source = origin.source || actionSources.context?.source || 'unknown';
+    const command_id = origin.id || null;
+    const seen = _seenById(id) || (verb === "attend" ? _sight?.recall(id) : null);
     if (!seen) {
-      _lastIntent = { verb, id, outcome: "unseen", at: Date.now() / 1000,
+      _lastIntent = { verb, id, source, command_id, outcome: "unseen", at: Date.now() / 1000,
                       said: "I cannot see that" };
+      actionSources.add(verb, {..._lastIntent, target: id});
       return false;
     }
-    _intended = { verb, id, left: Math.max(0.4, hold || 3), side: _reachSide };
+    if (_intended) _intentDone("superseded");
+    _intended = { verb, id, source, command_id, left: Math.max(0.4, hold || 3), side: _reachSide,
+      searchRemaining: 3, usedMemory: !!seen.remembered, focusedSeconds: 0 };
     if (verb === "attend") {
+      // End travel toward the previous target through the normal locomotion
+      // stop path. An earlier automatic turn must not survive a new choice.
+      goTo(loco.pos.x, loco.pos.z);
+      _turnFor = null;
+      _turnCool = 0;
       // The same channel salience writes to, so my choice arrives the way a
       // reflex choice does and the oculomotor timing is untouched.
       if (vrmDriver.face) {
@@ -2599,12 +2663,22 @@ async function mountVessel(canvas, hud) {
   function _stepIntent(dt) {
     if (!_intended) return;
     _intended.left -= dt;
-    const seen = _seenById(_intended.id);
+    let seen = _seenById(_intended.id);
+    const visible = !!seen;
+    if (!seen && _intended.verb === "attend" && _intended.left > 0) {
+      _intended.searchRemaining -= dt;
+      if (_intended.searchRemaining > 0) seen = _sight?.recall(_intended.id);
+      if (seen) _intended.usedMemory = true;
+    }
     if (!seen && _intended.verb !== "approach") {
-      _intentDone("lost", { said: "I lost sight of it" });
+      _intentDone("lost", { said: "I lost sight of it", used_visual_memory: _intended.usedMemory,
+        reason: _intended.usedMemory ? "Recent visual memory did not restore sight within the search limit" : "No current sight or usable visual memory" });
       return;
     }
     if (_intended.verb === "attend" && seen && vrmDriver.face) {
+      if (visible && seen.detail === "sharp" && vrmDriver.face.gazeOn === _intended.id) {
+        _intended.focusedSeconds += dt;
+      }
       // Re-offered while the intent lasts. The face consumes a choice only
       // when its own fixation expires, so setting it once means my decision
       // holds for one fixation and then quietly stops being true.
@@ -2667,7 +2741,15 @@ async function mountVessel(canvas, hud) {
       return;
     }
     if (_intended.left <= 0) {
-      _intentDone(_intended.verb === "approach" ? "arrived" : "looked");
+      if (_intended.verb === "attend") {
+        const focused = visible && seen.detail === "sharp" && _intended.focusedSeconds >= 0.2;
+        _intentDone(focused ? "looked" : "not_fixated", {
+          used_visual_memory: _intended.usedMemory,
+          focused_seconds: +_intended.focusedSeconds.toFixed(3),
+          final_error_degrees: +(seen.eccentricity * 180 / Math.PI).toFixed(2),
+          reason: `Sharp gaze observed for ${_intended.focusedSeconds.toFixed(3)} s; visual memory used: ${_intended.usedMemory}; final focus confirmed: ${focused}`,
+        });
+      } else _intentDone("arrived");
     }
   }
 
@@ -2819,6 +2901,8 @@ async function mountVessel(canvas, hud) {
        * inside a standing reach -- something I can always do. */
       out.push({ id: "ball", object3d: worldBall.mesh, radius: 0.085,
                  worth: 0.5 });
+      out.push({ id: "palette", object3d: worldBall.palette, radius: 0.12,
+                 worth: 0.4 });
     }
     const crystals = scene.userData.crystals || [];
     for (let i = 0; i < crystals.length; i++) {
@@ -2896,27 +2980,32 @@ async function mountVessel(canvas, hud) {
        * server is where her pressure and that flag meet -- and then she simply
        * gets up, because nothing is holding her down any more. */
       const _night = vrmDriver.ns.resting;
-      const _downNow = !!(_night && _night.reason === "exhaustion");
+      const _downNow = !!(_night && ["exhaustion", "chosen_rest", "environment"].includes(_night.reason));
+      // Timed recovery uses the measured lying pose. The animated sleep pose
+      // can hold an arm raised and is not consistently low-load.
+      const _restPose = _night?.reason === "chosen_rest" ? "lay" : "sleep";
       if (_downNow) {
         if (!_wasDown) {
           _wasDown = true;
           _wanderBeforeNight = loco.autoWander;
           loco.autoWander = false;
-          vrmDriver.setPose("sleep");
-          showCaption("she is asleep — her body took the decision", 6000);
+          vrmDriver.setPose(_restPose);
+          actionSources.add(_restPose, {source: _night.source || 'body_automatic',
+            reason: _night.reason, outcome: 'requested'});
+          showCaption(_night.reason === "chosen_rest" ? "chosen rest" : "automatic rest", 6000);
         }
         /* ...and she is STILL in it. Set once and trusted, the pose lasted
          * until the first thing that changed it -- and across a hundred
          * minutes something will. Re-asserted only when it has actually
          * drifted, so the pose blend is not restarted every frame. */
-        else if (vrmDriver.gait && vrmDriver.gait.poseId !== "sleep") {
-          vrmDriver.setPose("sleep");
+        else if (vrmDriver.gait && vrmDriver.gait.poseId !== _restPose) {
+          vrmDriver.setPose(_restPose);
         }
       } else if (_wasDown) {
         _wasDown = false;
         loco.autoWander = _wanderBeforeNight;
         vrmDriver.setPose(null);
-        showCaption("she is up — the tiredness is gone, not the clock", 5000);
+        showCaption("rest ended", 5000);
       }
       /* Anticipation runs BEFORE the impulses and before the driver reads the
        * body, because it is the one layer that writes to the body for
@@ -2961,7 +3050,11 @@ async function mountVessel(canvas, hud) {
         // The body first, then the telling. An urge her mind hears about
         // before her body has done anything is a plan; this way round it is
         // something she notices herself doing.
-        try { urge.acted = actOnUrge(urge); } catch (_) { urge.acted = null; }
+        try {
+          urge.acted = actionSources.run('body_automatic', 'body urge: ' + urge.kind, () => actOnUrge(urge));
+          if (urge.acted) actionSources.add(urge.kind, {source: 'body_automatic',
+            reason: 'body urge', outcome: String(urge.acted)});
+        } catch (_) { urge.acted = null; }
         // Worth telling her mind now rather than at the next 2 s report: an
         // impulse that arrives late is a report, not an impulse.
         reportInteroception(true);
@@ -2974,7 +3067,17 @@ async function mountVessel(canvas, hud) {
     const ar = Math.max(0, moodState.arousal);
 
     // --- 0. action queue (chains + interactions + backend intents) ---
-    try { actionQueue.update(dt, vesselApi()); } catch (e) { /* non-fatal */ }
+    try {
+      if (_wasDown) {
+        for (const op of actionQueue.cancelWhere(op => op.op !== 'say' && op.op !== 'wait')) {
+          actionSources.add(op.op, {source: op.source, command_id: op.id,
+            target: op.target || op.pose || op.kind, outcome: 'cancelled_by_rest'});
+        }
+      }
+      const next = actionQueue.peek();
+      actionSources.run(next?.source || 'unknown', next?.reason || 'queued body action',
+        () => actionQueue.update(dt, vesselApi()));
+    } catch (e) { /* non-fatal */ }
 
     // While speaking: cognitive "speaking" so face palette + brows match talk,
     // and soft speak posture when Auto (no forced pose, not mid-walk).
@@ -3068,6 +3171,7 @@ async function mountVessel(canvas, hud) {
     // this is only here to stop a degenerate rig from dividing by ~zero.
     strideM = Math.min(2.2, Math.max(0.45, strideM));
     loco.update(dt, prof, {
+      actionActive: !!_intended || !!actionQueue.current,
       arousal: ar,
       curiosity: moodState.curiosity,
       cognitive: moodState.cog,
@@ -3514,7 +3618,7 @@ async function mountVessel(canvas, hud) {
     } else if (data.type === "astra-command" || data.type === "astra-intent") {
       const ops = (data.ops || data.intents || (data.data && data.data.ops) || []);
       // Same gate as the SSE twin: an unflagged say op does not get her voice.
-      if (ops.length) actionQueue.enqueue(ops.filter(speakableOp));
+      if (ops.length) actionQueue.enqueue(intentInbox.accept(ops).filter(speakableOp));
     } else if (data.type === "astra-interact") {
       playInteract(data.kind || "fist_bump");
     }
@@ -3523,7 +3627,7 @@ async function mountVessel(canvas, hud) {
   // Also listen to dashboard SSE if the page is top-level (not only iframe messages).
   try {
     if (typeof EventSource !== "undefined") {
-      const es = new EventSource("/stream");
+      const es = new EventSource("/stream?publisher="+encodeURIComponent(actionSources.session));
       es.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
@@ -3554,7 +3658,7 @@ async function mountVessel(canvas, hud) {
             showCaption(why ? `choosing sleep: ${why}` : "she chose sleep — restarting", 9000);
           } else if (msg.type === "astra-intent" || msg.type === "vessel_intent") {
             const ops = (msg.data && (msg.data.ops || msg.data.intents)) || msg.ops || [];
-            if (ops.length) actionQueue.enqueue(ops.filter(speakableOp));
+            if (ops.length) actionQueue.enqueue(intentInbox.accept(ops).filter(speakableOp));
           } else if (msg.type === "astra-seen") {
             /* The camera recognised a face. Being seen must FEEL like being
              * seen: feed the same gaze_attend a cursor hover feeds, so the
@@ -3593,7 +3697,7 @@ async function mountVessel(canvas, hud) {
   }
 
   function pollState() {
-    fetch("/state", { cache: "no-store" })
+    fetch("/state?publisher="+encodeURIComponent(actionSources.session), { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!d) return;
@@ -3614,22 +3718,10 @@ async function mountVessel(canvas, hud) {
           lastSpokenLine = line;
           actionQueue.enqueue({ op: "say", text: String(line) });
         }
-        // Backend intent list — each id consumed once.
+        // Use the same admission record as live events and iframe messages.
         const intents = (d.vessel && d.vessel.intents) || d.vessel_intents || [];
-        if (Array.isArray(intents) && intents.length) {
-          const fresh = [];
-          for (const it of intents) {
-            const id = it.id || JSON.stringify(it);
-            if (lastIntentIds.has(id)) continue;
-            lastIntentIds.add(id);
-            fresh.push(it);
-          }
-          if (fresh.length) actionQueue.enqueue(fresh.filter(speakableOp));
-          // Cap remembered ids
-          if (lastIntentIds.size > 40) {
-            lastIntentIds = new Set([...lastIntentIds].slice(-20));
-          }
-        }
+        const fresh = intentInbox.accept(intents, {snapshot: true});
+        if (fresh.length) actionQueue.enqueue(fresh.filter(speakableOp));
       })
       .catch(() => {});
   }

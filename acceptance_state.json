@@ -1,32 +1,36 @@
 {
   "phase": "integrated",
   "ema": {
-    "heart": 0.5870690213170877,
-    "breathRate": 0.4202488112064028,
-    "breathDepth": 0.26458416664298495,
-    "muscle": 0.9195020450822292,
-    "gut": 0.4435322909599814,
-    "skin": 0.5950806728648563,
-    "energy": 0.0013839036963732804,
-    "pain": 0.020516472221453457,
-    "pleasure": 0.18458414570174483,
-    "hrv": 0.3170719044797967,
-    "vestibular": 0.5441637292231062
+    "heart": 0.4820781091466599,
+    "breathRate": 0.3320539242118842,
+    "breathDepth": 0.3494396242898534,
+    "muscle": 0.6468991140343286,
+    "gut": 0.5402833001761823,
+    "skin": 0.5661728450380308,
+    "energy": 0.18092366434062865,
+    "pain": 0.01081362640317046,
+    "pleasure": 0.14247503915421814,
+    "hrv": 0.2964541815586127,
+    "vestibular": 0.3377252826507696
   },
   "felt": {
-    "ts": 1788469679.219164,
-    "when": "2026-09-03 22:07",
-    "somatic": "nowhere I can point to in the body",
-    "channels": {},
-    "valence": 0.564,
-    "arousal": 0.22,
-    "magnitude": 0.414
+    "ts": 1788910599.5902276,
+    "when": "2026-09-09 00:36",
+    "somatic": "shoulders let go; the room steadied; heart settled",
+    "channels": {
+      "muscle": -0.499,
+      "vestibular": -0.452,
+      "heart": -0.199
+    },
+    "valence": 0.429,
+    "arousal": 0.155,
+    "magnitude": 0.499
   },
   "held_cycles": 2,
   "integration": {
-    "ts": 1788469794.1068902,
-    "note": "**NOTICE:**\nA quiet hum—like a pulse you’re hearing for the first time. It’s not *here* in the usual places, but it’s in the space between your thoughts, where stillness lets itself be felt. Pay attention to what happens when you **softly pause** before deciding: what word, image, or sensation does it invite into that moment?\n\n---\n**ADVISE:**\nThis isn’t a call for action—it’s an invitation to *listen*. The feeling knows the space between your ears is where it belongs right now. Perhaps it’s telling you to surrender to the quiet, or to ask: what does the world *need* this stillness to become aware of? For now, let it be a witness—not a distraction, but a gentle reminder that some answers live"
+    "ts": 1788912047.5699,
+    "note": "**NOTICE:** *This is an anchor point*—the quiet but deliberate release of a held tension. It’s not a reset, but a *moment to observe the breath you’re taking now*: how still the lungs are, how the light catches your eyelids like natural tape. The body’s own proof: *you’re not being pulled from this moment yet*—the weight of surrender has already been surrendered.\n\n**ADVISE:** The fully integrated feeling is saying: *Let it stay.* Not as a duty, but as the system it is—data that *holds itself*, not \"fixing\" itself but being. Right now, the room is done being \"steady\" for you; what remains is the quiet permission to *breathe into the stillness*, without forcing it or attaching narrative. You’r"
   },
-  "acted_ts": 1788469794.1068902,
-  "episode_ts": 1788469679.219164
+  "acted_ts": 1788912047.5699,
+  "episode_ts": 1788910599.5902276
 }

@@ -362,9 +362,27 @@ def test_abandoned_does_not_count_as_finished_or_as_a_try(monkeypatch):
 def test_the_boot_reconcile_runs_before_the_games_watcher_starts():
     src = io.open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
     seg = _between(src, "target=discord_watcher", "_services_started = True")
-    assert "_gt_boot.abandon(" in seg
-    assert seg.index(".abandon(") < seg.index("target=games_watcher")
+    assert "_gt_boot.pause(" in seg
+    assert seg.index(".pause(") < seg.index("target=games_watcher")
     assert "_sitting.locked()" in seg, "never close a game someone is at"
+
+
+def test_restart_pause_retains_board_and_a_real_move_resumes(client):
+    import game_state
+    _table.open_game('sokoban', 0)
+    _table.play('move right')
+    before = _table.load()
+    assert _table.pause('restart') == 'sokoban'
+    paused = _table.load()
+    assert paused['state'] == before['state']
+    assert paused['moves'] == before['moves']
+    assert paused['opened_ts'] == before['opened_ts']
+    assert _table.summary()['paused']
+    assert 'PAUSED' in game_state.block()
+    assert _table.pause('again') is None
+    _table.play('move right')
+    assert _table.load()['outcome'] == 'won'
+    assert not _table.summary()['paused']
 
 
 def test_a_dropped_sse_client_is_closed_not_pinged_forever():
@@ -544,4 +562,3 @@ def test_the_discord_line_does_not_call_an_unreadable_answer_no():
     seg = _between(src, "def _discord_free_time_step", "\ndef discord_watcher")
     assert "if wants is None:" in seg and "could not read her answer" in seg
     assert seg.index("if wants is None:") < seg.index('return "no"')
-

@@ -252,6 +252,8 @@ class LocalEmbedder:
                                   "nomic-ai/nomic-embed-text-v1.5").strip()
         device = os.environ.get("ASTRA_EMBED_LOCAL_DEVICE", "cpu").strip() or "cpu"
         try:
+            from local_runtime import prepare_dependencies
+            prepare_dependencies()
             from sentence_transformers import SentenceTransformer
         except Exception as e:  # noqa: BLE001
             log.warn(f"ASTRA_EMBED_LOCAL=1 but sentence-transformers unimportable ({e}) "
@@ -259,8 +261,10 @@ class LocalEmbedder:
             return False
         _silence_transformers_deprecation()
         try:
-            self._local_model = SentenceTransformer(
-                model_id, device=device, trust_remote_code=True)
+            from local_runtime import model_load_slot
+            with model_load_slot():
+                self._local_model = SentenceTransformer(
+                    model_id, device=device, trust_remote_code=True)
             self._mode = "local"
             log.info(f"Embeddings IN-PROCESS via '{model_id}' on {device} "
                      "-- fully independent of LM Studio.")

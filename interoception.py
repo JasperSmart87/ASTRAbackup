@@ -512,6 +512,10 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     _last_snapshot_at[0] = time.time()
 
     prev = read()
+    from body_telemetry import publisher_id
+    publisher = publisher_id(snapshot)
+    if publisher != prev.get('publisher_id') and (publisher or prev.get('publisher_id')):
+        prev = {}
     prev_intero = prev.get("intero") or {}
     cur_intero = snapshot.get("intero") or {}
 
@@ -714,6 +718,7 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # and read() below reports it honestly for stored state.
         "present": True,
         "ts": round(now, 3),
+        "publisher_id": publisher,
         "mode": snapshot.get("mode"),
         "caption": snapshot.get("caption") or "",
         # Where my body is standing, in words ("over by the left wall").

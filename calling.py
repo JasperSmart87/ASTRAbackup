@@ -580,7 +580,7 @@ _SCAFFOLD = (
 )
 
 
-def is_scaffold_text(text: str) -> bool:
+def is_scaffold_text(text: str, preserve_answers: bool = False) -> bool:
     """True when this clause is planning, not speech to him."""
     s = str(text or "").strip()
     if not s:
@@ -588,21 +588,21 @@ def is_scaffold_text(text: str) -> bool:
     low = s.lower()
     if any(k in low for k in _SCAFFOLD):
         return True
-    if re.match(r"^\s*\d+\.\s+", s):
+    if not preserve_answers and re.match(r"^\s*\d+\.\s+", s):
         return True
-    if re.match(r"^\s*\*\*", s) or re.match(r"^\s*plan\s*:", low):
+    if (not preserve_answers and re.match(r"^\s*\*\*", s)) or re.match(r"^\s*plan\s*:", low):
         return True
-    if re.fullmatch(r"\d+\.", s):
+    if not preserve_answers and re.fullmatch(r"\d+\.", s):
         return True
     return False
 
 
-def strip_scaffold(text: str) -> str:
+def strip_scaffold(text: str, preserve_answers: bool = False) -> str:
     """Drop leaked budget/planning lines. Those are not speech."""
     out = []
     for line in str(text or "").splitlines():
         low = line.lower()
-        if re.match(r"^\s*(\d+\.\s+)?\*\*", line):
+        if not preserve_answers and re.match(r"^\s*(\d+\.\s+)?\*\*", line):
             continue
         if re.match(r"^\s*\*\s+", line) and is_scaffold_text(line):
             continue
@@ -611,15 +611,18 @@ def strip_scaffold(text: str) -> str:
         out.append(line)
     t = "\n".join(out).strip()
     kept = []
-    for part in re.findall(r"[^.!?]+[.!?]?", t):
+    pattern = (r'''(?s).+?(?:[.!?]["'\u201d\u2019\)\]]*(?=\s|$)|$)'''
+               if preserve_answers else r"[^.!?]+[.!?]?")
+    for part in re.findall(pattern, t):
         sent = part.strip()
         if not sent:
             continue
-        if is_scaffold_text(sent):
+        if is_scaffold_text(sent, preserve_answers=preserve_answers):
             continue
         kept.append(sent)
     t = " ".join(kept).strip()
-    t = re.sub(r"\s+\d+\.\s*$", "", t).rstrip()
+    if not preserve_answers:
+        t = re.sub(r"\s+\d+\.\s*$", "", t).rstrip()
     if not t and str(text or "").strip():
         # The whole reply read as scaffold and nothing reached Jasper. Live
         # 2026-09-03 18:02 eleven tokens came out as an empty TEXT OUT and

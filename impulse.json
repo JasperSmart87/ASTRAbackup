@@ -1,13 +1,13 @@
 {
  "_born": 1788508807.672,
  "paint": {
-  "enjoy": 0.7596,
-  "ema": 0.5192,
-  "samples": 6,
-  "last_done": 1788613819.515,
-  "settled": 0.0,
-  "times": 4,
-  "last_word": "good",
+  "enjoy": 0.5525,
+  "ema": 0.105,
+  "samples": 11,
+  "last_done": 1788720027.588,
+  "settled": 1788818157.783,
+  "times": 6,
+  "last_word": "bad",
   "last_outcome": "finished",
   "history": [
    {
@@ -54,9 +54,43 @@
     "outcome": "finished",
     "word": "good",
     "body": -0.049
+   },
+   {
+    "ts": 1788717868.753,
+    "how": "asked: I said yes",
+    "sample": 0.3,
+    "enjoy": 0.7267
+   },
+   {
+    "ts": 1788718036.473,
+    "how": "done: finished / good",
+    "sample": 1.0,
+    "enjoy": 0.8087,
+    "outcome": "finished",
+    "word": "good"
+   },
+   {
+    "ts": 1788719874.484,
+    "how": "I started it myself",
+    "sample": 0.6,
+    "enjoy": 0.8061
+   },
+   {
+    "ts": 1788720027.588,
+    "how": "done: finished / bad",
+    "sample": -0.5,
+    "enjoy": 0.6393,
+    "outcome": "finished",
+    "word": "bad"
+   },
+   {
+    "ts": 1788818157.783,
+    "how": "asked: I said no",
+    "sample": -0.3,
+    "enjoy": 0.5525
    }
   ],
-  "urge": 0.5507
+  "urge": 0.7419
  },
  "play": {
   "enjoy": 0.1715,
@@ -91,7 +125,7 @@
     "word": "bad"
    }
   ],
-  "urge": 0.1245
+  "urge": 0.5861
  },
  "discord": {
   "enjoy": 0.3536,
@@ -138,7 +172,7 @@
     "word": "bad"
    }
   ],
-  "urge": 0.2126
+  "urge": 1.0
  },
- "_tick": 1788708391.079
+ "_tick": 1788928924.031
 }

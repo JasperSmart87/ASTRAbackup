@@ -31,9 +31,8 @@
  *      a big reach, and a fatigued right shoulder gets answered by the left
  *      arm instead of by refusing.
  *
- * Substitution is the clearest evidence the loop is closed. If she reaches with
- * her left hand because her right one has been up too long, then something she
- * felt changed something she did, and nobody had to write "if tired then left".
+ * Arm substitution is an explicit policy using measured fatigue. Learned
+ * action costs also affect the choice. Neither establishes subjective feeling.
  *
  * WHY THE PRIORS ARE PRIORS AND NOT ANSWERS
  * ----------------------------------------
@@ -42,12 +41,59 @@
  * are honestly labelled: `count: 0` means nothing has been measured, and
  * `confidence` is reported everywhere the cost is, so a decision made on a
  * guess is distinguishable from one made on experience. Every observation moves
- * the estimate toward what actually happened, and after a handful of repeats
- * the prior is gone.
+ * the estimate toward what actually happened. The prior's weight decays.
+ * Separate pre-update errors show accuracy; counts alone cannot show it.
  */
 
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const finite = (x) => typeof x === "number" && Number.isFinite(x);
+const postureOf = (p) => typeof p?.posture?.name === "string"
+  ? p.posture.name.slice(0, 40) : "unknown";
+export const BODY_MEASUREMENT_VERSION = 4;
+
+// Error is measured against the estimate made BEFORE this episode. It is
+// not the smaller residual after fitting the observation just received.
+function learnCost(c, a, risk, drop, completed) {
+  const error = { effort: a.peakEffort - c.effort, risk: risk - c.risk };
+  if (!completed) { c.failed += 1; return error; }
+  const n = c.predictionSamples || 0;
+  for (const key of ["effort", "risk"]) {
+    const field = key + "Error";
+    const measured = Math.abs(error[key]);
+    c[field] = n ? c[field] + (measured - c[field]) * LEARN : measured;
+  }
+  c.predictionSamples = n + 1;
+  c.effort += error.effort * LEARN;
+  c.risk += error.risk * LEARN;
+  c.strain += (a.peakStrain - c.strain) * LEARN;
+  c.drop += (drop - c.drop) * LEARN;
+  c.count += 1;
+  c.seconds += a.t;
+  return error;
+}
+
+function accuracy(c) {
+  return { samples: c.predictionSamples || 0,
+    effort_error_ema: finite(c.effortError) ? +c.effortError.toFixed(3) : null,
+    risk_error_ema: finite(c.riskError) ? +c.riskError.toFixed(3) : null };
+}
+
+function restoreCost(src, dst) {
+  if (!src || typeof src !== "object") return;
+  for (const k of ["effort", "risk", "strain", "drop"]) {
+    if (finite(src[k])) dst[k] = clamp01(src[k]);
+  }
+  for (const k of ["count", "failed", "seconds"]) {
+    if (finite(src[k])) dst[k] = Math.max(0, src[k]);
+  }
+  if (Number.isInteger(src.predictionSamples) && src.predictionSamples > 0
+      && finite(src.effortError) && finite(src.riskError)) {
+    dst.predictionSamples = src.predictionSamples;
+    dst.effortError = clamp01(src.effortError);
+    dst.riskError = clamp01(src.riskError);
+  }
+}
 
 /* ------------------------------------------------------------------ *
  * What she can do, and what it plausibly demands
@@ -137,7 +183,7 @@ export const ACTION_PRIOR = {
  */
 const LEARN = 0.25;
 
-/** Observations before an estimate stops being reported as a guess. */
+/** Evidence-count scale for a heuristic, also reduced by prediction error. */
 const CONFIDENT_AT = 4;
 
 /**
@@ -194,6 +240,12 @@ export class BodySchema {
 
     /* --- the action currently running ------------------------------- */
     this.active = null;
+    // Context estimates start without inherited evidence counts. The global
+    // estimate remains a fallback, never evidence for an untried posture.
+    this.contextCost = {};
+    this.currentPosture = "unknown";
+    this.lastLearning = null;
+    this.previousCalibration = null;
 
     /** Why the last choice went the way it did — for her report, and for us. */
     this.lastChoice = null;
@@ -222,9 +274,20 @@ export class BodySchema {
       this.cost[id] = { effort: 0.25, risk: 0.10, strain: 0, drop: 0,
                         count: 0, failed: 0, seconds: 0 };
     }
+    const posture = postureOf(proprio);
+    const context = JSON.stringify([id, posture]);
+    if (!this.contextCost[context]) {
+      // Bound persistence even if the pose vocabulary changes over time.
+      const keys = Object.keys(this.contextCost);
+      if (keys.length >= 128) delete this.contextCost[keys[0]];
+      const c = this.cost[id];
+      this.contextCost[context] = { effort: c.effort, risk: c.risk,
+        strain: c.strain, drop: c.drop, count: 0, failed: 0, seconds: 0 };
+    }
     this.active = {
       id, side: side || null, t: 0,
-      peakEffort: 0, peakStrain: 0, minMargin: 1, peakTone: 0,
+      elapsed: 0, posture, context,
+      peakEffort: 0, peakStrain: 0, minMargin: 1, peakTone: 0, riskSum: 0,
       startMargin: proprio ? (proprio.support ? proprio.support.margin : 1) : 1,
       alien: 0, unansweredSum: 0,
     };
@@ -235,10 +298,16 @@ export class BodySchema {
    * One frame of whatever is running. Cheap, and safe to call with no action.
    */
   observe(dt, proprio, efference) {
+    if (!finite(dt) || dt <= 0) return;
     const d = clamp(dt, 1 / 240, 0.1);
     this.t += d;
+    this.currentPosture = postureOf(proprio);
     const a = this.active;
-    if (!a || !proprio) return;
+    if (!a) return;
+    a.elapsed += d;
+    // Missing or invalid sensors must not train a cheap, stable body.
+    if (!finite(proprio?.effort) || proprio.effort < 0 || proprio.effort > 1
+        || !finite(proprio?.support?.xcomMargin)) return;
     a.t += d;
     if (proprio.effort > a.peakEffort) a.peakEffort = proprio.effort;
     if (proprio.tone > a.peakTone) a.peakTone = proprio.tone;
@@ -249,11 +318,12 @@ export class BodySchema {
     if (worst > a.peakStrain) a.peakStrain = worst;
     const m = proprio.support ? proprio.support.xcomMargin : 1;
     if (typeof m === "number" && m < a.minMargin) a.minMargin = m;
+    a.riskSum += clamp01((MARGIN_SAFE - m) / MARGIN_SAFE) * d;
     if (efference) {
       if (efference.alien > a.alien) a.alien = efference.alien;
       // Integrated, so `end` can divide by the duration and get a mean. The
       // peak is the wrong statistic here — see the note in `end`.
-      a.unansweredSum += (efference.unanswered || 0) * d;
+      a.unansweredSum += (finite(efference.unanswered) ? clamp01(efference.unanswered) : 0) * d;
     }
   }
 
@@ -269,11 +339,9 @@ export class BodySchema {
     // An action that ran for under a fifth of a second never really happened —
     // a pose set and immediately replaced measures the transition, not the
     // pose, and learning from it teaches her that every gesture is cheap.
-    if (a.t < 0.2) return null;
+    if (a.t < 0.2 || a.t / a.elapsed < 0.8) return null;
 
     const c = this.cost[a.id];
-    c.effort += (a.peakEffort - c.effort) * LEARN;
-    c.strain += (a.peakStrain - c.strain) * LEARN;
     /* Risk is how close it took her to the EDGE, not how far the margin is
      * from a perfect score.
      *
@@ -287,17 +355,25 @@ export class BodySchema {
      * Below MARGIN_SAFE there is genuinely less room than a step could
      * recover; above it, there is nothing to report.
      */
-    const risk = clamp01((MARGIN_SAFE - a.minMargin) / MARGIN_SAFE);
-    c.risk += (risk - c.risk) * LEARN;
+    // Keep the worst sample visible, but learn the time-weighted deficit.
+    // One brief transient must not make every long-held pose cost 1 forever.
+    const peakRisk = clamp01((MARGIN_SAFE - a.minMargin) / MARGIN_SAFE);
+    const risk = a.riskSum / a.t;
     /* Unreliability is the AVERAGE shortfall across the action, not its worst
      * instant. Pose transitions spike `unanswered` for a frame or two while
      * the blend catches up, and taking the peak marked every gesture in the
      * library as one that "does not always land". */
     const drop = clamp01(a.t > 0 ? a.unansweredSum / a.t : 0);
-    c.drop += (drop - c.drop) * LEARN;
-    c.count += 1;
-    c.seconds += a.t;
-    if (!completed) c.failed += 1;
+    const contextual = this.contextCost[a.context];
+    const predicted = { effort: contextual.effort, risk: contextual.risk };
+    learnCost(c, a, risk, drop, completed);
+    const error = learnCost(contextual, a, risk, drop, completed);
+    this.lastLearning = { id: a.id, starting_posture: a.posture,
+      ended_at_body_s: this.t,
+      predicted, observed: { effort: a.peakEffort, risk, peak_risk: peakRisk }, error,
+      updated: completed, completed, seconds: +a.t.toFixed(2),
+      coverage: +(a.t / a.elapsed).toFixed(3),
+      meaning: "Peak effort and mean balance-margin deficit during a pose episode; not isolated causal effects." };
     return { id: a.id, effort: +a.peakEffort.toFixed(3), risk: +risk.toFixed(3),
              seconds: +a.t.toFixed(2), completed };
   }
@@ -327,8 +403,12 @@ export class BodySchema {
    */
   affords(id, proprio, body) {
     const prior = ACTION_PRIOR[id] || null;
-    const c = this.cost[id] || { effort: 0.25, risk: 0.1, drop: 0, count: 0 };
-    const confidence = clamp01(c.count / CONFIDENT_AT);
+    const context = this.contextCost[JSON.stringify([id, postureOf(proprio)])];
+    const c = context?.count > 0 ? context
+      : this.cost[id] || { effort: 0.25, risk: 0.1, drop: 0, count: 0 };
+    // This is an evidence heuristic, not a calibrated probability of success.
+    const confidence = clamp01((c.predictionSamples || 0) / CONFIDENT_AT)
+      * (1 - Math.max(c.effortError || 0, c.riskError || 0));
 
     const io = body ? (body.intero || body) : null;
     const energy = io && typeof io.energy === "number" ? io.energy : 0.75;
@@ -336,8 +416,7 @@ export class BodySchema {
       ? (typeof proprio.support.xcomMargin === "number"
           ? proprio.support.xcomMargin : 1)
       : 1;
-    const grounded = proprio && proprio.posture
-      ? proprio.posture.name === "grounded" : false;
+    const grounded = ["grounded", "lying", "kneeling"].includes(postureOf(proprio));
 
     /* --- fatigue in the joints this one leans on -------------------- */
     let side = null;
@@ -416,6 +495,8 @@ export class BodySchema {
       possible, cost: +cost.toFixed(3), risk: +risk.toFixed(3),
       confidence: +confidence.toFixed(3), why, side, instead,
       fatigue: +fatigue.toFixed(3),
+      estimate_scope: context?.count > 0 ? "starting_posture" : "pooled_history_or_prior",
+      prediction_error: accuracy(c),
     };
   }
 
@@ -601,6 +682,9 @@ export class BodySchema {
         effort: +c.effort.toFixed(3), risk: +c.risk.toFixed(3),
         strain: +c.strain.toFixed(3), drop: +c.drop.toFixed(3),
         count: c.count, failed: c.failed, seconds: +c.seconds.toFixed(1),
+        predictionSamples: c.predictionSamples || 0,
+        effortError: finite(c.effortError) ? c.effortError : null,
+        riskError: finite(c.riskError) ? c.riskError : null,
       };
     }
     // Only non-empty reach bins, as [index, hit, try] triples. A full pair of
@@ -615,26 +699,43 @@ export class BodySchema {
       }
       if (out.length) reach[side] = out;
     }
-    return { cost, reach, armSpan: +this.armSpan.toFixed(3) };
+    return { cost, reach, armSpan: +this.armSpan.toFixed(3),
+      contextCost: JSON.parse(JSON.stringify(this.contextCost)), learningVersion: 2,
+      measurementVersion: BODY_MEASUREMENT_VERSION,
+      previousCalibration: this.previousCalibration };
   }
 
   restore(model) {
     if (!model || typeof model !== "object") return false;
     const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
-    for (const id in (model.cost || {})) {
+    const compatible = model.measurementVersion === BODY_MEASUREMENT_VERSION;
+    // Calibration changes include joint planes, supported loads, balance, and
+    // geometry-based posture/contact instead of requested floor-pose flags.
+    // Retain old data for inspection, but do not use costs measured by a
+    // different instrument to prevent the corrected body trying anything.
+    this.previousCalibration = compatible ? model.previousCalibration || null : {
+      measurementVersion: model.measurementVersion || 0,
+      cost: JSON.parse(JSON.stringify(model.cost || {})),
+      contextCost: JSON.parse(JSON.stringify(model.contextCost || {})),
+      earlier: model.previousCalibration ? JSON.parse(JSON.stringify(model.previousCalibration)) : null,
+    };
+    for (const id in (compatible ? model.cost || {} : {})) {
       const src = model.cost[id];
       if (!src || typeof src !== "object") continue;
       const dst = this.cost[id] || (this.cost[id] = {
         effort: 0.25, risk: 0.1, strain: 0, drop: 0, count: 0, failed: 0, seconds: 0,
       });
-      for (const k of ["effort", "risk", "strain", "drop"]) {
-        const v = num(src[k]);
-        if (v != null) dst[k] = clamp01(v);
-      }
-      for (const k of ["count", "failed", "seconds"]) {
-        const v = num(src[k]);
-        if (v != null) dst[k] = Math.max(0, v);
-      }
+      restoreCost(src, dst);
+    }
+    for (const [key, src] of Object.entries(compatible ? model.contextCost || {} : {}).slice(-128)) {
+      let parts;
+      try { parts = JSON.parse(key); } catch { continue; }
+      if (!Array.isArray(parts) || parts.length !== 2
+          || !parts.every(x => typeof x === "string" && x.length <= 40)) continue;
+      const dst = { effort: 0.25, risk: 0.1, strain: 0, drop: 0,
+        count: 0, failed: 0, seconds: 0 };
+      restoreCost(src, dst);
+      this.contextCost[key] = dst;
     }
     for (const side of ["left", "right"]) {
       const rows = (model.reach || {})[side];
@@ -664,6 +765,7 @@ export class BodySchema {
       .map(([id, c]) => ({
         id, effort: +c.effort.toFixed(3), risk: +c.risk.toFixed(3),
         times: c.count, unreliable: c.drop > 0.3 ? +c.drop.toFixed(2) : undefined,
+        prediction_error: accuracy(c),
       }));
     let tried = 0, landed = 0;
     for (const side of ["left", "right"]) {
@@ -677,6 +779,19 @@ export class BodySchema {
       armSpan: +this.armSpan.toFixed(3),
       doing: this.active ? this.active.id : null,
       lastChoice: this.lastChoice,
+      learningVersion: 2,
+      measurementVersion: BODY_MEASUREMENT_VERSION,
+      retiredEstimateCount: Object.keys(this.previousCalibration?.cost || {}).length,
+      riskMetric: "mean_margin_deficit",
+      currentPosture: this.currentPosture,
+      contextual: Object.entries(this.contextCost)
+        .filter(([key, c]) => JSON.parse(key)[1] === this.currentPosture && c.count > 0)
+        .sort((a, b) => b[1].count - a[1].count).slice(0, 10)
+        .map(([key, c]) => ({ id: JSON.parse(key)[0], starting_posture: this.currentPosture,
+          effort: +c.effort.toFixed(3), risk: +c.risk.toFixed(3), times: c.count,
+          prediction_error: accuracy(c) })),
+      lastLearning: this.lastLearning ? {...this.lastLearning,
+        age_s: +(this.t - this.lastLearning.ended_at_body_s).toFixed(2)} : null,
       said: this.describe(),
     };
   }

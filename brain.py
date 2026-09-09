@@ -30,6 +30,7 @@ import json
 import time
 import re
 import threading
+from response_timing import measured, record as record_timing
 from typing import Dict, List, Optional, Tuple
 
 from config import CONFIG
@@ -222,7 +223,8 @@ class Brain:
         # Who said it travels with the turn, so "what did Liam just say?"
         # has an answer once Liam is two turns back. The raw text is kept
         # beside it for rewind_to, which matches what was typed.
-        entry = {"role": "user", "content": user_text}
+        entry = {"role": "user", "content": user_text,
+                 "speaker": str(getattr(self, "_speaker", "") or "")}
         if self._history_speakers_on():
             _who = str(getattr(self, "_speaker", "") or "")
             _how = str(getattr(self, "_speaker_how", "") or "")
@@ -303,7 +305,7 @@ class Brain:
                     line += "\n" + _hl
             except Exception as _he:  # noqa: BLE001
                 log.debug(f"[SPEAKER] humour line skipped: {_he}")
-            if os.environ.get("ASTRA_SPEAKER_DIGEST", "0") == "1":
+            if os.environ.get("ASTRA_SPEAKER_DIGEST", "1") == "1":
                 # one capped line about THEM: known since, last spoke, what
                 # we last talked about. The biography is for when I look.
                 try:
@@ -316,6 +318,13 @@ class Brain:
                         line += "\n" + _dl
                 except Exception as _de:  # noqa: BLE001
                     log.debug(f"[SPEAKER] digest line skipped: {_de}")
+            try:
+                import activities
+                shared = activities.context(_who)
+                if shared:
+                    line += "\n" + shared
+            except Exception as error:
+                log.debug(f"[ACTIVITY] shared context unavailable: {error}")
             return line
         if _how and self._history_speakers_on():
             return "Talking to me: someone I could not place (" + _how + ")"
@@ -555,8 +564,9 @@ class Brain:
         return "jasper"
 
     # ---------------------------------------------------------------- think
+    @measured('brain.turn')
     def think(self, user_text: str, speaker: str = "",
-              how_known: str = "", speak_early: bool = True) -> Tuple[str, str]:
+              how_known: str = "", speak_early: bool = True, cancelled=None) -> Tuple[str, str]:
         # Every lookup this turn, so the provenance block is built from what
         # actually ran and not from what was asked for. Reset per turn: a
         # receipt from an earlier reply must never validate a later one.
@@ -576,6 +586,9 @@ class Brain:
         self._registry = None
         self._early_spoken = ""
         self._stream_speech = False
+        self._conversation_cancelled = cancelled
+        self._speech_completion = None
+        self._last_body_command = None
         try:
             import token_account as _ta_turn  # noqa: PLC0415
             _ta_turn.turn_start()
@@ -599,6 +612,41 @@ class Brain:
         override = self._maybe_handle_override(user_text)
         if override is not None:
             return override
+
+        # The model chooses memory actions and sees their actual receipts.
+        import memory_agent
+        import daily_tools
+        import turn_journal
+        turn_id = turn_journal.record(self._speaker, user_text, 'In progress.', [], completed=False)
+        self._stream_speech = bool(speak_early)
+        memory_reply, memory_receipts = memory_agent.run(self.llm, user_text, self._speaker, max_rounds=12,
+            how_known=self._speaker_how, recent=self._history_snapshot(),
+            conversation={'emit': (lambda sentence: self._emit_early_sentence(sentence, deduplicate=False)) if speak_early else None,
+                          'cancelled': cancelled,
+                          'on_status': lambda status: setattr(self, '_speech_completion', status)},
+            on_receipt=lambda receipts: turn_journal.checkpoint(turn_id, receipts),
+            daily={'schema': daily_tools.SCHEMA,
+                   'interrupted': cancelled or (lambda: False),
+                   'execute': lambda name, args: daily_tools.execute(name, args, self._speaker, self)})
+        if memory_reply is not None:
+            import turn_journal
+            if cancelled and cancelled():
+                self._speech_completion = 'interrupted'
+                record_timing('conversation.completion', completion='interrupted')
+            try:
+                turn_journal.checkpoint(turn_id, memory_receipts, memory_reply, completed=True,
+                                        speech_completion=self._speech_completion)
+                self._last_tool_turn_id = turn_id
+            except Exception as error:
+                log.warning(f'[TURN] Could not save action evidence: {error}')
+            self._record_turn(user_text, memory_reply)
+            self._after_breath = ""
+            self._breath_said = memory_reply
+            self._did_calls = memory_receipts
+            completion = self._speech_completion
+            return memory_reply, ('SPEECH_' + completion.upper() if completion and completion != 'done' else 'MEMORY_TOOLS')
+
+        turn_journal.checkpoint(turn_id, memory_receipts, 'Delegated to other tools.', completed=True)
 
         # If Jasper's message is clearly a project directive (e.g. "the project
         # title = X", "I want you to research X"), persist it as a USER
@@ -1127,11 +1175,12 @@ class Brain:
 
         threading.Thread(target=_run, daemon=True, name="astra-first-line").start()
 
-    def _emit_early_sentence(self, sentence: str) -> None:
+    def _emit_early_sentence(self, sentence: str, *, deduplicate: bool = True) -> None:
+        record_timing('speech.sentence_ready')
         # the ledger rules the voice: never re-speak what the stream
         # already said (the continue's overlap, live 2026-08-25 11:21)
         try:
-            if self._early_spoken and getattr(self, "_stream_speech", False):
+            if deduplicate and self._early_spoken and getattr(self, "_stream_speech", False):
                 import speech_early as _se_nt  # noqa: PLC0415
                 _tail = _se_nt.novel_tail(self._early_spoken, sentence)
                 if _tail != str(sentence or "").strip():
@@ -1906,6 +1955,48 @@ class Brain:
                      "verdict": {"enum": _verdict_enum},
                      "limit": {"type": "int", "min": 1, "max": 5}})
 
+        import memory_catalog as _catalog
+        _add("recall_memory", _catalog.tool,
+             {"query": "keywords to find across all indexed memory books",
+              "tag": "optional #tag", "since": "optional Unix timestamp start",
+              "until": "optional Unix timestamp end", "source": "optional source filename or vessel",
+              "identity": "exact memory ID to read", "offset": "next page offset",
+              "start": "character offset when reading a long memory by ID"},
+             "Search timestamped, tagged memories across books and archived vector memories. "
+             "Use this for accumulated knowledge and prior events. Cite source and time; stored claims can be wrong.",
+             schema={"offset": {"type": "int", "min": 0}})
+
+        import activities as _activities
+        _add("activity", _activities.tool,
+             {"action": "list, read, create, save, pause, resume, or finish",
+              "identity": "activity ID from list or create", "revision": "revision from read",
+              "title": "new activity title", "purpose": "why this matters",
+              "participant": "optional confirmed person name or ID",
+              "notebook": "complete notebook text to save; omit to preserve",
+              "next_step": "concrete next step; omit to preserve",
+              "outcome": "account of the result when finishing"},
+             "Keep a real notebook and unfinished activity across restarts. Read before changing. "
+             "Saving prose does not verify its claims. Use a confirmed participant for shared work.",
+             schema={"action": {"enum": ("list", "read", "create", "save", "pause", "resume", "finish")},
+                     "revision": {"type": "int", "min": 0}})
+
+        def _rest(minutes=10, reason="chosen rest"):
+            import waking_mind
+            state = waking_mind.request_rest(minutes, reason)
+            return "Rest started. A human turn can wake me. Rest ends at " + str(state["chosen_until"])
+        _add("rest", _rest, {"minutes": "1 to 120", "reason": "why I choose to rest"},
+             "enter actual rest, including in a lit room; do this when choosing sleep",
+             schema={"minutes": {"type": "int", "min": 1, "max": 120}})
+
+        def _get_to_know(name=""):
+            import person_memory
+            entry = person_memory.profile(name)
+            return ("Ask one question naturally, then listen: " + person_memory.next_question(name)
+                    + ". Reference photos and voice recordings are optional; the person can register "
+                    + "them at /people with permission. Never claim to have saved a sample from words alone.")
+        _add("get_to_know", _get_to_know, {"name": "the person I am speaking with"},
+             "find a grounded question about an individual; does not record audio or photos")
+
         _add("what_time", lambda: f"System Time: {a.check_vitals()}", {},
              "the time and my vitals")
         _add("look_at_room", lambda: f"Visual Data (Room): {a.look_at_room(mode='SEE')}",
@@ -2559,6 +2650,13 @@ class Brain:
             _budget_line = ""
 
         this_turn = ""
+        try:
+            import watch_memory as _live_watch
+            _watch_context = _live_watch.live_now()
+            if _watch_context:
+                this_turn += '\n' + _watch_context + '\n'
+        except Exception as _wce:
+            log.debug(f"[WATCH] live context unavailable: {_wce}")
         _ctx = str(internal_context or "").strip()
         if _ctx and _ctx not in (
             "No tools required.",

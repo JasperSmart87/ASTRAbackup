@@ -111,6 +111,16 @@ def test_the_event_is_made_on_demand_for_a_mouth_built_before_this():
     assert m._stop_event() is m._stop_event()
 
 
+def test_output_failure_clears_playing_so_watch_can_listen_again(monkeypatch, tmp_path):
+    def fail(_):
+        raise OSError('output device disconnected')
+    stream = _Stream(on_write=fail)
+    m = _mouth(monkeypatch, stream)
+    assert m._play_wav(_wav(tmp_path)) == 0.0
+    assert m._playing is False
+    assert stream.stopped is True
+
+
 # ------------------------------------------------------------ the app side
 app = pytest.importorskip("app")
 

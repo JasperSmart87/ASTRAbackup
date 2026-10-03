@@ -1,0 +1,483 @@
+{
+  "action_status": "Live room inspection. ball: blue; revision 1; visible True; distance 0.54 m; rendered revision 1.\npalette: colour tool; revision 0; visible True; distance 0.64 m; rendered revision 0.\n\nI could not finish one action: Look at the object before colouring it.",
+  "at": 1788813527.8286738,
+  "completed": true,
+  "id": "458105a7-b2d8-49bb-a366-c0bdfa31e72d",
+  "origin": "human turn",
+  "process_id": 9824,
+  "receipts": [
+    {
+      "arguments": {
+        "action": "world",
+        "identity": "ball"
+      },
+      "result": {
+        "attention": "viewer",
+        "body_age_s": 0.95,
+        "body_live": true,
+        "last_body_action": {
+          "at": 1788813554.919,
+          "id": "crystal3",
+          "outcome": "never-saw-it",
+          "said": "I could not get my eyes on it well enough to reach for it",
+          "verb": "take"
+        },
+        "objects": [
+          {
+            "actions": [
+              "colour"
+            ],
+            "colour": "brown",
+            "distance_m": 1.88,
+            "id": "ball",
+            "kind": "editable object",
+            "position": [
+              1.15,
+              1.15,
+              0.75
+            ],
+            "rendered_revision": 0,
+            "revision": 0,
+            "visible": true
+          },
+          {
+            "actions": [
+              "inspect"
+            ],
+            "colours": {
+              "blue": "#356cce",
+              "brown": "#b07a4a",
+              "green": "#27845c",
+              "red": "#c44949",
+              "white": "#eeeeee",
+              "yellow": "#dfbc42"
+            },
+            "distance_m": 1.93,
+            "id": "palette",
+            "kind": "colour tool",
+            "position": [
+              0.85,
+              1.08,
+              0.75
+            ],
+            "rendered_revision": 0,
+            "revision": 0,
+            "visible": true
+          }
+        ],
+        "source": "Saved room state; visibility and distance come from the live renderer."
+      },
+      "success": true,
+      "tool_arguments": {
+        "action": "inspect",
+        "identity": "ball"
+      }
+    },
+    {
+      "arguments": {
+        "action": "world",
+        "identity": "ball"
+      },
+      "result": {
+        "body_result": {
+          "at": 1788813568.508,
+          "id": "ball",
+          "outcome": "no-depth",
+          "said": "I can see it but not how far away",
+          "verb": "approach"
+        },
+        "completed": false,
+        "queued": true,
+        "text": "The body reported no-depth; approach ball is not confirmed.",
+        "world": {
+          "attention": "viewer",
+          "body_age_s": 0.19,
+          "body_live": true,
+          "last_body_action": {
+            "at": 1788813568.508,
+            "id": "ball",
+            "outcome": "no-depth",
+            "said": "I can see it but not how far away",
+            "verb": "approach"
+          },
+          "objects": [
+            {
+              "actions": [
+                "colour"
+              ],
+              "colour": "brown",
+              "distance_m": 1.88,
+              "id": "ball",
+              "kind": "editable object",
+              "position": [
+                1.15,
+                1.15,
+                0.75
+              ],
+              "rendered_revision": 0,
+              "revision": 0,
+              "visible": true
+            },
+            {
+              "actions": [
+                "inspect"
+              ],
+              "colours": {
+                "blue": "#356cce",
+                "brown": "#b07a4a",
+                "green": "#27845c",
+                "red": "#c44949",
+                "white": "#eeeeee",
+                "yellow": "#dfbc42"
+              },
+              "distance_m": 1.93,
+              "id": "palette",
+              "kind": "colour tool",
+              "position": [
+                0.85,
+                1.08,
+                0.75
+              ],
+              "rendered_revision": 0,
+              "revision": 0,
+              "visible": true
+            }
+          ],
+          "source": "Saved room state; visibility and distance come from the live renderer."
+        }
+      },
+      "success": true,
+      "tool_arguments": {
+        "action": "approach",
+        "identity": "ball"
+      }
+    },
+    {
+      "arguments": {
+        "action": "world",
+        "identity": "ball"
+      },
+      "result": {
+        "completed": true,
+        "queued": true,
+        "text": "The body is now looking at ball.",
+        "world": {
+          "attention": "ball",
+          "body_age_s": 0.16,
+          "body_live": true,
+          "last_body_action": {
+            "at": 1788813568.508,
+            "id": "ball",
+            "outcome": "no-depth",
+            "said": "I can see it but not how far away",
+            "verb": "approach"
+          },
+          "objects": [
+            {
+              "actions": [
+                "colour"
+              ],
+              "colour": "brown",
+              "distance_m": 1.88,
+              "id": "ball",
+              "kind": "editable object",
+              "position": [
+                1.15,
+                1.15,
+                0.75
+              ],
+              "rendered_revision": 0,
+              "revision": 0,
+              "visible": true
+            },
+            {
+              "actions": [
+                "inspect"
+              ],
+              "colours": {
+                "blue": "#356cce",
+                "brown": "#b07a4a",
+                "green": "#27845c",
+                "red": "#c44949",
+                "white": "#eeeeee",
+                "yellow": "#dfbc42"
+              },
+              "distance_m": 1.93,
+              "id": "palette",
+              "kind": "colour tool",
+              "position": [
+                0.85,
+                1.08,
+                0.75
+              ],
+              "rendered_revision": 0,
+              "revision": 0,
+              "visible": true
+            }
+          ],
+          "source": "Saved room state; visibility and distance come from the live renderer."
+        }
+      },
+      "success": true,
+      "tool_arguments": {
+        "action": "attend",
+        "identity": "ball"
+      }
+    },
+    {
+      "arguments": {
+        "action": "world",
+        "identity": "ball"
+      },
+      "result": {
+        "already_in_reach": true,
+        "completed": false,
+        "queued": false,
+        "text": "ball is already within reach at 0.54 m. No movement was requested.",
+        "world": {
+          "attention": "ball",
+          "body_age_s": 0.19,
+          "body_live": true,
+          "last_body_action": {
+            "at": 1788813568.508,
+            "id": "ball",
+            "outcome": "no-depth",
+            "said": "I can see it but not how far away",
+            "verb": "approach"
+          },
+          "objects": [
+            {
+              "actions": [
+                "colour"
+              ],
+              "colour": "brown",
+              "distance_m": 0.54,
+              "id": "ball",
+              "kind": "editable object",
+              "position": [
+                1.15,
+                1.15,
+                0.75
+              ],
+              "rendered_revision": 0,
+              "revision": 0,
+              "visible": true
+            },
+            {
+              "actions": [
+                "inspect"
+              ],
+              "colours": {
+                "blue": "#356cce",
+                "brown": "#b07a4a",
+                "green": "#27845c",
+                "red": "#c44949",
+                "white": "#eeeeee",
+                "yellow": "#dfbc42"
+              },
+              "distance_m": 0.64,
+              "id": "palette",
+              "kind": "colour tool",
+              "position": [
+                0.85,
+                1.08,
+                0.75
+              ],
+              "rendered_revision": 0,
+              "revision": 0,
+              "visible": true
+            }
+          ],
+          "source": "Saved room state; visibility and distance come from the live renderer."
+        }
+      },
+      "success": true,
+      "tool_arguments": {
+        "action": "approach",
+        "identity": "ball"
+      }
+    },
+    {
+      "call": {
+        "arguments": "{\"action\": \"colour\", \"identity\": \"ball\", \"colour\": \"blue\", \"revision\": 0}",
+        "name": "world"
+      },
+      "error": "Look at the object before colouring it.",
+      "success": false
+    },
+    {
+      "arguments": {
+        "action": "world",
+        "identity": "ball"
+      },
+      "result": {
+        "completed": true,
+        "queued": true,
+        "text": "The body is now looking at ball.",
+        "world": {
+          "attention": "ball",
+          "body_age_s": 0.06,
+          "body_live": true,
+          "last_body_action": {
+            "at": 1788813591.854,
+            "id": "ball",
+            "outcome": "looked",
+            "verb": "attend"
+          },
+          "objects": [
+            {
+              "actions": [
+                "colour"
+              ],
+              "colour": "brown",
+              "distance_m": 0.54,
+              "id": "ball",
+              "kind": "editable object",
+              "position": [
+                1.15,
+                1.15,
+                0.75
+              ],
+              "rendered_revision": 0,
+              "revision": 0,
+              "visible": true
+            },
+            {
+              "actions": [
+                "inspect"
+              ],
+              "colours": {
+                "blue": "#356cce",
+                "brown": "#b07a4a",
+                "green": "#27845c",
+                "red": "#c44949",
+                "white": "#eeeeee",
+                "yellow": "#dfbc42"
+              },
+              "distance_m": 0.64,
+              "id": "palette",
+              "kind": "colour tool",
+              "position": [
+                0.85,
+                1.08,
+                0.75
+              ],
+              "rendered_revision": 0,
+              "revision": 0,
+              "visible": true
+            }
+          ],
+          "source": "Saved room state; visibility and distance come from the live renderer."
+        }
+      },
+      "success": true,
+      "tool_arguments": {
+        "action": "attend",
+        "identity": "ball"
+      }
+    },
+    {
+      "arguments": {
+        "action": "world",
+        "colour": "blue",
+        "identity": "ball",
+        "revision": 0
+      },
+      "result": {
+        "object": {
+          "actions": [
+            "colour"
+          ],
+          "colour": "blue",
+          "id": "ball",
+          "kind": "editable object",
+          "position": [
+            1.15,
+            1.15,
+            0.75
+          ],
+          "revision": 1
+        },
+        "rendered": false,
+        "saved": true,
+        "text": "Saved blue on ball, revision 1. Waiting for the renderer to confirm."
+      },
+      "success": true,
+      "tool_arguments": {
+        "action": "colour",
+        "colour": "blue",
+        "identity": "ball",
+        "revision": 0
+      }
+    },
+    {
+      "arguments": {
+        "action": "world"
+      },
+      "result": {
+        "attention": "ball",
+        "body_age_s": 0.84,
+        "body_live": true,
+        "last_body_action": {
+          "at": 1788813591.854,
+          "id": "ball",
+          "outcome": "looked",
+          "verb": "attend"
+        },
+        "objects": [
+          {
+            "actions": [
+              "colour"
+            ],
+            "colour": "blue",
+            "distance_m": 0.54,
+            "id": "ball",
+            "kind": "editable object",
+            "position": [
+              1.15,
+              1.15,
+              0.75
+            ],
+            "rendered_revision": 1,
+            "revision": 1,
+            "visible": true
+          },
+          {
+            "actions": [
+              "inspect"
+            ],
+            "colours": {
+              "blue": "#356cce",
+              "brown": "#b07a4a",
+              "green": "#27845c",
+              "red": "#c44949",
+              "white": "#eeeeee",
+              "yellow": "#dfbc42"
+            },
+            "distance_m": 0.64,
+            "id": "palette",
+            "kind": "colour tool",
+            "position": [
+              0.85,
+              1.08,
+              0.75
+            ],
+            "rendered_revision": 0,
+            "revision": 0,
+            "visible": true
+          }
+        ],
+        "source": "Saved room state; visibility and distance come from the live renderer."
+      },
+      "success": true,
+      "tool_arguments": {
+        "action": "inspect"
+      }
+    }
+  ],
+  "request": "Please change the ball in your virtual room to a colour you choose. Use the world tool to inspect, look and approach as needed, save the colour with the current revision, then verify the displayed revision.",
+  "response": "Live room inspection. ball: blue; revision 1; visible True; distance 0.54 m; rendered revision 1.\npalette: colour tool; revision 0; visible True; distance 0.64 m; rendered revision 0.\n\nI could not finish one action: Look at the object before colouring it.",
+  "source": "Astra live tool turn",
+  "speaker": null,
+  "updated_at": 1788813609.7881594
+}

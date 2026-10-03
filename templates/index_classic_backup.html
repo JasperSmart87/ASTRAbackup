@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Astra — Cognitive Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Spectral:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet">
+    <style>
+        /* ── DESIGN TOKENS ─────────────────────────────────────────────── */
+        :root {
+            --bg-root:        #07090f;
+            --bg-panel:       #0c1018;
+            --bg-card:        #111520;
+            --bg-input:       #070a10;
+            --border:         rgba(55, 75, 110, 0.45);
+            --border-bright:  rgba(88, 166, 255, 0.35);
+            --accent:         #58a6ff;
+            --accent-dim:     rgba(88, 166, 255, 0.18);
+            --violet:         #a78bfa;
+            --violet-dim:     rgba(167, 139, 250, 0.18);
+            --green:          #3fb950;
+            --green-dim:      rgba(63, 185, 80, 0.15);
+            --amber:          #d29922;
+            --amber-dim:      rgba(210, 153, 34, 0.15);
+            --red:            #f85149;
+            --red-dim:        rgba(248, 81, 73, 0.15);
+            --text-primary:   #cdd9e5;
+            --text-secondary: #768390;
+            --text-dim:       #444c56;
+            --font-mono:      'JetBrains Mono', monospace;
+            --font-serif:     'Spectral', Georgia, serif;
+            --radius:         6px;
+        }
+
+        /* ── RESET & BASE ───────────────────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; overflow: hidden; }
+
+        body {
+            background: var(--bg-root);
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 13px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ── TOP STATUS BAR ─────────────────────────────────────────────── */
+        #status-bar {
+            flex-shrink: 0;
+            height: 36px;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
+            gap: 20px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            letter-spacing: 0.06em;
+        }
+        #status-bar .brand {
+            color: var(--accent);
+            font-weight: 600;
+            font-size: 12px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+        #status-bar .sep { flex: 1; }
+        .status-dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: var(--text-dim);
+            display: inline-block;
+            margin-right: 5px;
+            transition: background 0.4s;
+        }
+        .status-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
+        .status-dot.dreaming  { background: var(--violet); box-shadow: 0 0 8px var(--violet); animation: pulse-violet 1.4s ease-in-out infinite; }
+        .status-dot.thinking  { background: var(--amber);  box-shadow: 0 0 8px var(--amber);  animation: pulse-amber 0.9s ease-in-out infinite; }
+        #clock { color: var(--text-secondary); font-size: 11px; }
+
+        /* ── MAIN LAYOUT ────────────────────────────────────────────────── */
+        #main-layout {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* ── PANELS ─────────────────────────────────────────────────────── */
+        .panel {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            padding: 14px;
+            gap: 12px;
+        }
+        .left-panel  { width: 23%; border-right: 1px solid var(--border); background: var(--bg-panel); }
+        .center-panel { flex: 1; background: var(--bg-root); }
+        .right-panel { width: 26%; border-left: 1px solid var(--border); background: var(--bg-panel); }
+
+        .panel-header {
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--accent);
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .scrollable {
+            flex: 1;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) transparent;
+        }
+        .scrollable::-webkit-scrollbar { width: 4px; }
+        .scrollable::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+        /* ── TRAIT CARDS ─────────────────────────────────────────────────── */
+        .trait-item {
+            padding: 8px 10px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            margin-bottom: 6px;
+        }
+        .trait-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 5px;
+        }
+        .trait-name { font-weight: 500; font-size: 12px; color: var(--text-primary); }
+        .trait-score { font-size: 11px; color: var(--text-secondary); }
+        .trait-bar-bg {
+            height: 3px;
+            background: var(--border);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .trait-bar-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.6s ease;
+        }
+        .trait-item.core   .trait-bar-fill { background: var(--violet); }
+        .trait-item.core   { border-left: 2px solid var(--violet); }
+        .trait-item.transient .trait-bar-fill { background: var(--accent); }
+        .trait-item.transient { border-left: 2px solid var(--accent); }
+
+        /* ── PROJECT PANEL ───────────────────────────────────────────────── */
+        #project-block {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 10px;
+            flex-shrink: 0;
+        }
+        #project-title {
+            font-size: 11px;
+            color: var(--text-primary);
+            font-style: italic;
+            font-family: var(--font-serif);
+            margin-bottom: 6px;
+            line-height: 1.4;
+        }
+        .step-badge {
+            display: inline-block;
+            background: var(--accent-dim);
+            color: var(--accent);
+            border: 1px solid var(--border-bright);
+            border-radius: 3px;
+            padding: 2px 7px;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+        }
+
+        /* ── CHAT PANEL ──────────────────────────────────────────────────── */
+        #chat-box {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) transparent;
+        }
+        #chat-box::-webkit-scrollbar { width: 4px; }
+        #chat-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+        .msg {
+            max-width: 82%;
+            animation: msg-in 0.2s ease forwards;
+        }
+        .msg-inner {
+            padding: 10px 14px;
+            border-radius: var(--radius);
+            line-height: 1.6;
+            font-family: var(--font-serif);
+            font-size: 14px;
+        }
+        .msg-meta {
+            font-size: 10px;
+            color: var(--text-dim);
+            margin-top: 3px;
+            font-family: var(--font-mono);
+        }
+        .msg.user { align-self: flex-end; }
+        .msg.user .msg-inner  { background: rgba(35, 134, 54, 0.2); border: 1px solid rgba(63, 185, 80, 0.3); color: var(--text-primary); }
+        .msg.user .msg-meta   { text-align: right; }
+        .msg.astra .msg-inner { background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary); }
+        .msg.astra .msg-inner strong { color: var(--accent); font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.1em; display: block; margin-bottom: 4px; }
+
+        /* Thinking indicator */
+        #thinking-indicator {
+            display: none;
+            align-self: flex-start;
+        }
+        #thinking-indicator .msg-inner {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            font-family: var(--font-mono);
+            font-size: 12px;
+            padding: 8px 14px;
+        }
+        .thinking-dots span {
+            display: inline-block;
+            animation: thinking-dot 1.2s ease-in-out infinite;
+            font-size: 18px;
+            line-height: 1;
+            color: var(--accent);
+        }
+        .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+        /* ── INPUT AREA ──────────────────────────────────────────────────── */
+        .input-area {
+            flex-shrink: 0;
+            padding: 12px 16px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 8px;
+            background: var(--bg-panel);
+        }
+        #user-input {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            background: var(--bg-input);
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        #user-input:focus { border-color: var(--accent); }
+        #user-input::placeholder { color: var(--text-dim); }
+        #send-btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: var(--radius);
+            background: var(--accent);
+            color: #070a10;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        #send-btn:hover { background: #79c0ff; }
+        #send-btn:active { transform: scale(0.97); }
+        #send-btn:disabled { background: var(--text-dim); cursor: not-allowed; transform: none; }
+
+        /* ── RIGHT PANEL TABS ────────────────────────────────────────────── */
+        .tab-bar {
+            display: flex;
+            gap: 2px;
+            flex-shrink: 0;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+        .tab {
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            cursor: pointer;
+            color: var(--text-secondary);
+            background: transparent;
+            border: 1px solid transparent;
+            transition: all 0.15s;
+        }
+        .tab:hover { color: var(--text-primary); border-color: var(--border); }
+        .tab.active { color: var(--accent); background: var(--accent-dim); border-color: var(--border-bright); }
+        .tab-content { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+        .tab-content.active { display: flex; }
+
+        /* ── DREAM / INSIGHT CARDS ───────────────────────────────────────── */
+        .insight-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 10px;
+            margin-bottom: 7px;
+            font-family: var(--font-serif);
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--text-primary);
+            border-left: 2px solid var(--violet);
+        }
+
+        /* ── TRIAL CARDS ─────────────────────────────────────────────────── */
+        .trial-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 10px;
+            margin-bottom: 7px;
+        }
+        .trial-verdict {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.1em;
+            padding: 2px 8px;
+            border-radius: 3px;
+            margin-bottom: 6px;
+        }
+        .trial-verdict.TRUE        { background: var(--green-dim);  color: var(--green);  border: 1px solid rgba(63,185,80,0.3); }
+        .trial-verdict.FALSE       { background: var(--red-dim);    color: var(--red);    border: 1px solid rgba(248,81,73,0.3); }
+        .trial-verdict.INCONCLUSIVE{ background: var(--amber-dim);  color: var(--amber);  border: 1px solid rgba(210,153,34,0.3); }
+        .trial-verdict.UNKNOWN     { background: var(--bg-card);    color: var(--text-dim); border: 1px solid var(--border); }
+        .trial-fact {
+            font-family: var(--font-serif);
+            font-size: 12px;
+            color: var(--text-primary);
+            line-height: 1.5;
+            margin-bottom: 5px;
+        }
+        .trial-summary {
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-style: italic;
+            font-family: var(--font-serif);
+        }
+
+        /* ── SECTION LABEL ───────────────────────────────────────────────── */
+        .section-label {
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            margin-bottom: 8px;
+            margin-top: 4px;
+        }
+
+        /* ── ANIMATIONS ──────────────────────────────────────────────────── */
+        @keyframes msg-in {
+            from { opacity: 0; transform: translateY(6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes thinking-dot {
+            0%, 80%, 100% { opacity: 0.2; transform: translateY(0); }
+            40%            { opacity: 1;   transform: translateY(-3px); }
+        }
+        @keyframes pulse-violet {
+            0%, 100% { box-shadow: 0 0 6px var(--violet); }
+            50%       { box-shadow: 0 0 14px var(--violet); }
+        }
+        @keyframes pulse-amber {
+            0%, 100% { box-shadow: 0 0 4px var(--amber); }
+            50%       { box-shadow: 0 0 12px var(--amber); }
+        }
+        @keyframes fade-in {
+            from { opacity: 0; } to { opacity: 1; }
+        }
+
+        /* ── LOADING STATE ───────────────────────────────────────────────── */
+        .loading-text { color: var(--text-dim); font-size: 11px; font-style: italic; padding: 8px 0; }
+
+        /* ── OVERRIDE STYLING ────────────────────────────────────────────── */
+        .msg.user .msg-inner.override {
+            background: rgba(248, 81, 73, 0.1);
+            border-color: rgba(248, 81, 73, 0.4);
+        }
+
+        /* ── MOOD LINE (status bar) ──────────────────────────────────────── */
+        #mood-line {
+            font-size: 11px;
+            color: var(--text-secondary);
+            letter-spacing: 0.04em;
+            font-style: italic;
+            font-family: var(--font-serif);
+            display: none;
+            transition: color 0.6s ease;
+        }
+        #mood-line.warm     { color: var(--amber); }
+        #mood-line.buoyant  { color: var(--green); }
+        #mood-line.even     { color: var(--text-secondary); }
+        #mood-line.subdued  { color: var(--violet); }
+        #mood-line.raw      { color: var(--red); }
+        #mood-line::before  { content: "· "; color: var(--text-dim); font-style: normal; }
+
+        /* ── COPING COUNTER (under project) ──────────────────────────────── */
+        #coping-counter {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed var(--border);
+            font-size: 10px;
+            letter-spacing: 0.08em;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+        #coping-counter .label { text-transform: uppercase; color: var(--text-dim); }
+        #coping-counter .value { color: var(--accent); font-weight: 600; font-size: 12px; }
+        #coping-counter .learned-tag {
+            color: var(--violet);
+            font-size: 10px;
+            font-style: italic;
+            font-family: var(--font-serif);
+            margin-left: 4px;
+        }
+
+        /* ── WHISPER (NOTES) CARDS ───────────────────────────────────────── */
+        .whisper-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-left: 2px solid var(--violet);
+            border-radius: var(--radius);
+            padding: 11px 13px;
+            margin-bottom: 8px;
+            font-family: var(--font-serif);
+            font-size: 13px;
+            line-height: 1.55;
+            color: var(--text-primary);
+            position: relative;
+            animation: whisper-fade 0.6s ease;
+        }
+        .whisper-card::before {
+            content: "“";
+            position: absolute;
+            top: -2px;
+            left: 8px;
+            font-family: var(--font-serif);
+            font-size: 28px;
+            color: var(--violet);
+            opacity: 0.35;
+            line-height: 1;
+        }
+        .whisper-card .whisper-text {
+            padding-left: 14px;
+        }
+        .whisper-card .whisper-meta {
+            margin-top: 7px;
+            padding-left: 14px;
+            font-family: var(--font-mono);
+            font-size: 10px;
+            color: var(--text-dim);
+            letter-spacing: 0.05em;
+        }
+        .whisper-empty {
+            font-family: var(--font-serif);
+            font-style: italic;
+            color: var(--text-dim);
+            font-size: 12px;
+            padding: 12px 4px;
+            line-height: 1.55;
+        }
+
+        /* New-whisper badge on the Notes tab */
+        .tab .badge {
+            display: inline-block;
+            margin-left: 5px;
+            min-width: 16px;
+            padding: 1px 5px;
+            border-radius: 8px;
+            background: var(--violet-dim);
+            border: 1px solid rgba(167, 139, 250, 0.35);
+            color: var(--violet);
+            font-size: 9px;
+            font-weight: 700;
+            line-height: 1.3;
+            text-align: center;
+        }
+        .tab .badge.zero { display: none; }
+
+        @keyframes whisper-fade {
+            from { opacity: 0; transform: translateY(4px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- STATUS BAR -->
+    <div id="status-bar">
+        <span class="brand">Astra</span>
+        <span id="connection-status"><span class="status-dot" id="conn-dot"></span><span id="conn-text">Connecting...</span></span>
+        <span id="cognitive-status" style="display:none"><span class="status-dot" id="cog-dot"></span><span id="cog-text"></span></span>
+        <span id="mood-line"></span>
+        <span class="sep"></span>
+        <span id="clock">--:--:--</span>
+    </div>
+
+    <!-- MAIN LAYOUT -->
+    <div id="main-layout">
+
+        <!-- LEFT: EGO MATRIX + PROJECT -->
+        <div class="panel left-panel">
+            <div class="panel-header">Ego Matrix</div>
+            <div class="scrollable" id="traits-scroll">
+                <div class="section-label">Core</div>
+                <div id="traits-core" class="loading-text">Loading...</div>
+                <div class="section-label" style="margin-top:10px;">Disposition</div>
+                <div id="traits-transient" class="loading-text">Loading...</div>
+            </div>
+            <div id="project-block">
+                <div class="panel-header" style="margin-bottom:8px;">Active Project</div>
+                <div id="project-title" class="loading-text">Loading...</div>
+                <span id="step-badge" class="step-badge" style="display:none;"></span>
+                <div id="coping-counter" style="display:none;">
+                    <span class="label">Coping recipes</span>
+                    <span>
+                        <span class="value" id="coping-count">0</span><!--
+                        --><span class="learned-tag" id="coping-learned-tag"></span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- CENTER: CHAT -->
+        <div class="panel center-panel" style="padding:0;">
+            <div id="chat-box">
+                <div class="msg astra">
+                    <div class="msg-inner">
+                        <strong>ASTRA //</strong>
+                        System online. Cognitive architecture initialized.
+                    </div>
+                    <div class="msg-meta">system</div>
+                </div>
+                <div id="thinking-indicator" class="msg astra">
+                    <div class="msg-inner">
+                        <span class="thinking-dots"><span>·</span><span>·</span><span>·</span></span>
+                    </div>
+                </div>
+            </div>
+            <div class="input-area">
+                <input type="text" id="user-input" placeholder="Speak with Astra..." autocomplete="off" />
+                <button id="send-btn" onclick="sendMessage()">SEND</button>
+            </div>
+        </div>
+
+        <!-- RIGHT: NOTES + SUBCONSCIOUS + TRIALS -->
+        <div class="panel right-panel">
+            <div class="tab-bar">
+                <div class="tab active" onclick="switchTab('notes')">Notes<span class="badge zero" id="notes-badge">0</span></div>
+                <div class="tab" onclick="switchTab('dreams')">Dreams</div>
+                <div class="tab" onclick="switchTab('trials')">Trials</div>
+            </div>
+
+            <!-- Notes Tab — Astra's whispers to Jasper -->
+            <div class="tab-content active" id="tab-notes">
+                <div class="scrollable" id="notes-container">
+                    <div class="whisper-empty">No notes yet. When Astra has something to say from her own side, it will appear here.</div>
+                </div>
+            </div>
+
+            <!-- Dreams Tab -->
+            <div class="tab-content" id="tab-dreams">
+                <div class="scrollable" id="dreams-container">
+                    <div class="loading-text">Loading subconscious ledger...</div>
+                </div>
+            </div>
+
+            <!-- Trials Tab -->
+            <div class="tab-content" id="tab-trials">
+                <div class="scrollable" id="trials-container">
+                    <div class="loading-text">Loading Jurist archive...</div>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /main-layout -->
+
+    <script>
+        // ── STATE ─────────────────────────────────────────────────────────
+        let renderedMessageCount = 0;
+        let isThinking = false;
+        let sseConnected = false;
+        let currentTab = 'notes';
+        let lastSeenWhisperCount = 0;     // track unseen notes for the badge
+
+        // ── CLOCK ─────────────────────────────────────────────────────────
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent =
+                now.toLocaleTimeString('en-GB', { hour12: false });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // ── TABS ──────────────────────────────────────────────────────────
+        function switchTab(name) {
+            currentTab = name;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelector(`.tab[onclick="switchTab('${name}')"]`).classList.add('active');
+            document.getElementById(`tab-${name}`).classList.add('active');
+            if (name === 'trials') loadTrials();
+            if (name === 'notes') {
+                loadWhispers();
+                // Reading the tab marks any new notes as seen.
+                document.getElementById('notes-badge').classList.add('zero');
+            }
+        }
+
+        // ── SSE CONNECTION ────────────────────────────────────────────────
+        function connectSSE() {
+            const es = new EventSource('/stream');
+
+            es.onopen = () => {
+                sseConnected = true;
+                setConnectionStatus('connected');
+            };
+
+            es.onmessage = (e) => {
+                const event = JSON.parse(e.data);
+
+                if (event.type === 'ping') return;
+
+                if (event.type === 'message') {
+                    hideThinking();
+                    appendMessage(event.data.sender, event.data.text);
+                    if (event.data.sender === 'astra') {
+                        setCognitiveStatus(null); // Clear "thinking" status
+                    }
+                }
+
+                if (event.type === 'dream_complete') {
+                    setCognitiveStatus('dreaming', 'Dream cycle complete');
+                    setTimeout(() => setCognitiveStatus(null), 4000);
+                    loadDreams(); // Refresh dream insights after a cycle
+                }
+            };
+
+            es.onerror = () => {
+                sseConnected = false;
+                setConnectionStatus('disconnected');
+                // Reconnect after 5 seconds
+                setTimeout(connectSSE, 5000);
+                es.close();
+            };
+        }
+
+        function setConnectionStatus(state) {
+            const dot = document.getElementById('conn-dot');
+            const text = document.getElementById('conn-text');
+            if (state === 'connected') {
+                dot.className = 'status-dot connected';
+                text.textContent = 'Connected';
+            } else {
+                dot.className = 'status-dot';
+                text.textContent = 'Reconnecting...';
+            }
+        }
+
+        function setCognitiveStatus(state, label) {
+            const bar = document.getElementById('cognitive-status');
+            const dot = document.getElementById('cog-dot');
+            const text = document.getElementById('cog-text');
+            if (!state) {
+                bar.style.display = 'none';
+                return;
+            }
+            bar.style.display = 'inline-flex';
+            bar.style.alignItems = 'center';
+            dot.className = `status-dot ${state}`;
+            text.textContent = label;
+        }
+
+        // ── CHAT ──────────────────────────────────────────────────────────
+        function appendMessage(sender, text) {
+            const chatBox = document.getElementById('chat-box');
+            const thinking = document.getElementById('thinking-indicator');
+
+            const div = document.createElement('div');
+            div.className = `msg ${sender}`;
+
+            const isOverride = sender === 'user' && text.toUpperCase().includes('[OVERRIDE]');
+            const innerClass = isOverride ? 'msg-inner override' : 'msg-inner';
+
+            const now = new Date().toLocaleTimeString('en-GB', { hour12: false });
+            if (sender === 'astra') {
+                div.innerHTML = `
+                    <div class="${innerClass}">
+                        <strong>ASTRA //</strong>
+                        ${escapeHtml(text)}
+                    </div>
+                    <div class="msg-meta">${now}</div>`;
+            } else {
+                div.innerHTML = `
+                    <div class="${innerClass}">${escapeHtml(text)}</div>
+                    <div class="msg-meta">${now}</div>`;
+            }
+
+            // Insert before thinking indicator
+            chatBox.insertBefore(div, thinking);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function showThinking() {
+            isThinking = true;
+            const el = document.getElementById('thinking-indicator');
+            el.style.display = 'block';
+            setCognitiveStatus('thinking', 'Processing');
+            const chatBox = document.getElementById('chat-box');
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function hideThinking() {
+            isThinking = false;
+            document.getElementById('thinking-indicator').style.display = 'none';
+        }
+
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/\n/g, '<br>');
+        }
+
+        // ── SEND ──────────────────────────────────────────────────────────
+        async function sendMessage() {
+            const input = document.getElementById('user-input');
+            const btn = document.getElementById('send-btn');
+            const text = input.value.trim();
+            if (!text) return;
+
+            input.value = '';
+            btn.disabled = true;
+            showThinking();
+
+            // NOTE: don't optimistically paint the user bubble here. The server
+            // echoes the user message back via SSE (push_event in /chat), and
+            // appending locally first would render the same message twice. SSE
+            // is the single source of truth for the chat tab.
+            // If SSE is down, we fall back to painting both sides from the
+            // response body below.
+
+            try {
+                const res = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text })
+                });
+
+                // If SSE is not connected, fall back to showing both messages directly
+                if (!sseConnected) {
+                    const data = await res.json();
+                    hideThinking();
+                    appendMessage('user', text);
+                    if (data.response) appendMessage('astra', data.response);
+                }
+            } catch (err) {
+                hideThinking();
+                appendMessage('astra', '[SYSTEM ERROR]: Backend unreachable.');
+            } finally {
+                btn.disabled = false;
+                input.focus();
+            }
+        }
+
+        function handleEnter(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
+        document.getElementById('user-input').addEventListener('keypress', handleEnter);
+
+        // ── TRAITS ────────────────────────────────────────────────────────
+        function renderTraits(traits) {
+            let coreHtml = '';
+            let transientHtml = '';
+
+            // Sort by score descending
+            const sorted = Object.entries(traits).sort((a, b) => b[1].score - a[1].score);
+
+            for (const [name, info] of sorted) {
+                const pct = Math.min(100, Math.max(0, info.score));
+                const card = `
+                    <div class="trait-item ${info.type}">
+                        <div class="trait-header">
+                            <span class="trait-name">${name}</span>
+                            <span class="trait-score">${pct}</span>
+                        </div>
+                        <div class="trait-bar-bg">
+                            <div class="trait-bar-fill" style="width:${pct}%"></div>
+                        </div>
+                    </div>`;
+                if (info.type === 'core') coreHtml += card;
+                else transientHtml += card;
+            }
+
+            document.getElementById('traits-core').innerHTML = coreHtml || '<div class="loading-text">None active.</div>';
+            document.getElementById('traits-transient').innerHTML = transientHtml || '<div class="loading-text">None active.</div>';
+        }
+
+        // ── PROJECT ───────────────────────────────────────────────────────
+        function renderProject(project) {
+            const title = project.title || 'No active project.';
+            const step = project.step || 0;
+
+            document.getElementById('project-title').textContent = title;
+            document.getElementById('project-title').style.cssText = '';
+
+            const badge = document.getElementById('step-badge');
+            if (step > 0) {
+                badge.textContent = `STEP ${step}`;
+                badge.style.display = 'inline-block';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        // ── MOOD LINE ────────────────────────────────────────────────────
+        function renderMood(mood) {
+            const el = document.getElementById('mood-line');
+            if (!mood || typeof mood.valence !== 'number') {
+                el.style.display = 'none';
+                return;
+            }
+            const v = mood.valence, a = mood.arousal || 0, cu = mood.curiosity || 0;
+            let tone, klass;
+            if      (v >  0.45) { tone = 'buoyant';  klass = 'buoyant'; }
+            else if (v >  0.15) { tone = 'warm';     klass = 'warm'; }
+            else if (v > -0.15) { tone = 'even';     klass = 'even'; }
+            else if (v > -0.45) { tone = 'subdued';  klass = 'subdued'; }
+            else                { tone = 'raw';      klass = 'raw'; }
+            const energy = a > 0.35 ? 'energised' : (a > 0.1 ? 'restless' : 'settled');
+            const spark  = cu > 0.55 ? ', curious' : '';
+            el.textContent = `mood: ${tone} and ${energy}${spark}`;
+            el.className = klass;          // sets the colour
+            el.style.display = 'inline';
+        }
+
+        // ── COPING COUNTER ───────────────────────────────────────────────
+        function renderCoping(total, learned) {
+            const box  = document.getElementById('coping-counter');
+            const val  = document.getElementById('coping-count');
+            const tag  = document.getElementById('coping-learned-tag');
+            if (!total && !learned) {
+                box.style.display = 'none';
+                return;
+            }
+            box.style.display = 'flex';
+            val.textContent = total;
+            tag.textContent = learned > 0 ? ` (${learned} learned)` : '';
+        }
+
+        // ── WHISPERS (Notes from Astra) ──────────────────────────────────
+        function renderWhispers(items) {
+            const box = document.getElementById('notes-container');
+            if (!items || items.length === 0) {
+                box.innerHTML = '<div class="whisper-empty">No notes yet. When Astra has something to say from her own side, it will appear here.</div>';
+                return;
+            }
+            // Newest first
+            const sorted = items.slice().reverse();
+            let html = '';
+            sorted.forEach(w => {
+                html += `
+                    <div class="whisper-card">
+                        <div class="whisper-text">${escapeHtml(w.text)}</div>
+                        <div class="whisper-meta">${escapeHtml(w.timestamp)}</div>
+                    </div>`;
+            });
+            box.innerHTML = html;
+        }
+
+        function loadWhispers() {
+            fetch('/whispers')
+                .then(r => r.json())
+                .then(data => {
+                    if (data.available === false) {
+                        document.getElementById('notes-container').innerHTML =
+                            '<div class="whisper-empty">Whisper channel not wired in this build.</div>';
+                        return;
+                    }
+                    renderWhispers(data.whispers || []);
+                })
+                .catch(() => {
+                    document.getElementById('notes-container').innerHTML =
+                        '<div class="whisper-empty">Could not reach /whispers.</div>';
+                });
+        }
+
+        function updateWhisperBadge(currentCount) {
+            const badge = document.getElementById('notes-badge');
+            const unseen = Math.max(0, currentCount - lastSeenWhisperCount);
+            if (currentTab === 'notes') {
+                lastSeenWhisperCount = currentCount;
+                badge.classList.add('zero');
+                return;
+            }
+            if (unseen > 0) {
+                badge.textContent = unseen;
+                badge.classList.remove('zero');
+            } else {
+                badge.classList.add('zero');
+            }
+        }
+
+        // ── DREAMS ───────────────────────────────────────────────────────
+        function loadDreams() {
+            fetch('/state')
+                .then(r => r.json())
+                .then(data => {
+                    let html = '';
+                    const insights = data.insights || [];
+                    if (!insights.length || insights[0] === 'The subconscious ledger is currently quiet.') {
+                        html = '<div class="loading-text">The subconscious ledger is quiet.</div>';
+                    } else {
+                        insights.forEach(i => {
+                            html += `<div class="insight-card">${escapeHtml(i)}</div>`;
+                        });
+                    }
+                    document.getElementById('dreams-container').innerHTML = html;
+                });
+        }
+
+        // ── TRIALS ───────────────────────────────────────────────────────
+        function loadTrials() {
+            fetch('/trials')
+                .then(r => r.json())
+                .then(data => {
+                    let html = '';
+                    const trials = data.trials || [];
+                    if (!trials.length) {
+                        html = '<div class="loading-text">No trials on record.</div>';
+                    } else {
+                        trials.forEach(t => {
+                            const verdict = t.verdict || 'UNKNOWN';
+                            const ts = t.timestamp ? new Date(t.timestamp * 1000).toLocaleDateString('en-GB') : '';
+                            html += `
+                                <div class="trial-card">
+                                    <span class="trial-verdict ${verdict}">${verdict}</span>
+                                    <div class="trial-fact">${escapeHtml(t.fact)}</div>
+                                    <div class="trial-summary">${escapeHtml(t.summary)}</div>
+                                    ${ts ? `<div class="msg-meta" style="margin-top:5px;">${ts} · v${t.version}</div>` : ''}
+                                </div>`;
+                        });
+                    }
+                    document.getElementById('trials-container').innerHTML = html;
+                })
+                .catch(() => {
+                    document.getElementById('trials-container').innerHTML =
+                        '<div class="loading-text">Trials endpoint unavailable.</div>';
+                });
+        }
+
+        // ── FULL STATE POLL (fallback + initial load) ─────────────────────
+        // Polls /state periodically to keep traits/project/dreams fresh.
+        // Chat messages come via SSE so we only sync the chat on initial load.
+        let initialChatLoaded = false;
+
+        function pollState() {
+            fetch('/state')
+                .then(r => r.json())
+                .then(data => {
+                    renderTraits(data.traits || {});
+                    renderProject(data.project || {});
+                    renderMood(data.mood);
+                    renderCoping(data.coping_count || 0, data.coping_learned || 0);
+                    updateWhisperBadge(data.whisper_count || 0);
+
+                    // If the current tab is Notes, refresh its content in case
+                    // a new whisper landed since last poll.
+                    if (currentTab === 'notes') loadWhispers();
+
+                    // Sync dream insights
+                    let dreamsHtml = '';
+                    const insights = data.insights || [];
+                    if (!insights.length || insights[0] === 'The subconscious ledger is currently quiet.') {
+                        dreamsHtml = '<div class="loading-text">The subconscious ledger is quiet.</div>';
+                    } else {
+                        insights.forEach(i => {
+                            dreamsHtml += `<div class="insight-card">${escapeHtml(i)}</div>`;
+                        });
+                    }
+                    document.getElementById('dreams-container').innerHTML = dreamsHtml;
+
+                    // On first load, seed the chat from history
+                    if (!initialChatLoaded && data.chat_history && data.chat_history.length > 0) {
+                        initialChatLoaded = true;
+                        // Clear the default startup message
+                        document.getElementById('chat-box').innerHTML =
+                            '<div id="thinking-indicator" class="msg astra" style="display:none;">' +
+                            '<div class="msg-inner"><span class="thinking-dots"><span>·</span><span>·</span><span>·</span></span></div>' +
+                            '</div>';
+                        data.chat_history.forEach(m => appendMessage(m.sender, m.text));
+                        renderedMessageCount = data.chat_history.length;
+                    }
+                })
+                .catch(() => {});
+        }
+
+        // ── INIT ──────────────────────────────────────────────────────────
+        connectSSE();
+        pollState();
+        loadWhispers();                  // open on Notes tab; pre-load contents
+        setInterval(pollState, 15000);   // Refresh traits/project every 15s
+    </script>
+</body>
+</html>

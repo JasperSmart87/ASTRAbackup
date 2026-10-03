@@ -1,0 +1,61 @@
+#!/bin/sh
+# ASTRA pre-commit guard.
+#
+# setup_git.bat points core.hooksPath here. The hook exists because of a real,
+# repeated failure in this project: an editing tool silently TRUNCATES a large
+# module at write time, and the damage is only noticed later when an organ fails
+# to import at boot. CLAUDE.md states the rule directly -- compile after every
+# change. This makes it mechanical, so a truncated or unparseable module can
+# never be committed.
+#
+# Two gates:
+#   1. tools/check_truncation.py  -- the project's own truncation detector
+#   2. py_compile over every staged .py -- catches syntax damage the detector
+#      is not looking for
+#
+# Bypass once, deliberately:  git commit --no-verify
+
+set -e
+
+# Prefer this tree's venv; fall back to whatever python is available.
+if [ -x ".venv/Scripts/python.exe" ]; then
+    PY=".venv/Scripts/python.exe"
+elif [ -x ".venv/bin/python" ]; then
+    PY=".venv/bin/python"
+elif command -v py >/dev/null 2>&1; then
+    PY="py -3"
+elif command -v python >/dev/null 2>&1; then
+    PY="python"
+else
+    echo "[pre-commit] no python found; cannot run the guards." >&2
+    echo "[pre-commit] bypass with: git commit --no-verify" >&2
+    exit 1
+fi
+
+echo "[pre-commit] truncation guard ..."
+if ! $PY tools/check_truncation.py; then
+    echo "[pre-commit] BLOCKED: truncated or damaged module(s) above." >&2
+    exit 1
+fi
+
+# Compile only what is actually staged, so the hook stays fast.
+staged=$(git diff --cached --name-only --diff-filter=ACM | grep '\.py$' || true)
+if [ -n "$staged" ]; then
+    echo "[pre-commit] compiling staged python ..."
+    for f in $staged; do
+        # A file staged for deletion-then-recreate may not be on disk.
+        [ -f "$f" ] || continue
+        # This one is a known non-module: a bare class-body fragment left over
+        # from the pass that spliced _synthesis_prompt into brain.py.
+        case "$f" in
+            tools/_synthesis_prompt_thin.py) continue ;;
+        esac
+        if ! $PY -m py_compile "$f"; then
+            echo "[pre-commit] BLOCKED: $f does not compile." >&2
+            exit 1
+        fi
+    done
+fi
+
+echo "[pre-commit] clean."
+exit 0

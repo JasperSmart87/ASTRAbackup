@@ -1,0 +1,318 @@
+{
+  "skeletal": {
+    "available": true,
+    "sampled_at": 1788922531.179,
+    "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+    "age_s": 0.88,
+    "posture": {
+      "name": "standing",
+      "height": 1.466,
+      "lean": 0.002,
+      "twist": -0.044,
+      "side": -0.261,
+      "hip_height": 0.969,
+      "trunk_upright": 0.998
+    },
+    "load": {
+      "effort": 0.285,
+      "effortRaw": 0.611,
+      "effortUnclamped": 0.611,
+      "tone": 0.686,
+      "comSpeed": 0.008,
+      "reachMiss": 0.01
+    },
+    "fatigue": {
+      "leftShoulder": 1,
+      "rightShoulder": 1,
+      "leftElbow": 1,
+      "rightElbow": 1,
+      "leftKnee": 0.239,
+      "rightKnee": 0.2788,
+      "neck": 0.0788
+    },
+    "support": {
+      "left": 0.5,
+      "right": 0.5,
+      "margin": 0.052,
+      "xcomMargin": 0.003,
+      "contactCount": 2,
+      "stable": true,
+      "on": "her feet"
+    },
+    "joints": {
+      "leftHipAbd": {
+        "at": -21.8,
+        "rate": 0.01,
+        "strain": 0.047
+      }
+    },
+    "prediction": {
+      "predictedness": 0.76,
+      "confidence": 1,
+      "unanswered": 0,
+      "prediction_accuracy": 0.197
+    },
+    "recent_change": {
+      "over_s": 5.07,
+      "delta": {
+        "effort": -0.131,
+        "tone": -0.093,
+        "comSpeed": -0.187,
+        "margin": 1.003
+      }
+    },
+    "self_contact": [],
+    "learning": {
+      "measurement_version": 4,
+      "retired_estimate_count": 7,
+      "pooled_estimates": [
+        {
+          "action": "walk",
+          "effort": 0.997,
+          "risk": 0.929,
+          "times": 58,
+          "prediction_error": {
+            "samples": 58,
+            "effort_error_ema": 0.009,
+            "risk_error_ema": 0.021
+          }
+        },
+        {
+          "action": "speak",
+          "effort": 0.366,
+          "risk": 0.021,
+          "times": 25,
+          "prediction_error": {
+            "samples": 25,
+            "effort_error_ema": 0.076,
+            "risk_error_ema": 0.062
+          }
+        },
+        {
+          "action": "celebrate",
+          "effort": 0.969,
+          "risk": 0.665,
+          "times": 9,
+          "prediction_error": {
+            "samples": 9,
+            "effort_error_ema": 0.117,
+            "risk_error_ema": 0.166
+          }
+        },
+        {
+          "action": "wave",
+          "effort": 0.381,
+          "risk": 0.047,
+          "times": 5,
+          "prediction_error": {
+            "samples": 5,
+            "effort_error_ema": 0.253,
+            "risk_error_ema": 0.045
+          }
+        },
+        {
+          "action": "stroll",
+          "effort": 0.688,
+          "risk": 0.548,
+          "times": 3,
+          "prediction_error": {
+            "samples": 3,
+            "effort_error_ema": 0.624,
+            "risk_error_ema": 0.647
+          }
+        },
+        {
+          "action": "idle",
+          "effort": 0.225,
+          "risk": 0.201,
+          "times": 1,
+          "prediction_error": {
+            "samples": 1,
+            "effort_error_ema": 0.822,
+            "risk_error_ema": 0.726
+          }
+        },
+        {
+          "action": "lay",
+          "effort": 0.595,
+          "risk": 0.211,
+          "times": 1,
+          "prediction_error": {
+            "samples": 1,
+            "effort_error_ema": 0.54,
+            "risk_error_ema": 0.276
+          }
+        }
+      ],
+      "current_posture_estimates": [
+        {
+          "action": "speak",
+          "effort": 0.366,
+          "risk": 0.021,
+          "times": 25,
+          "prediction_error": {
+            "samples": 25,
+            "effort_error_ema": 0.076,
+            "risk_error_ema": 0.062
+          },
+          "starting_posture": "standing"
+        },
+        {
+          "action": "celebrate",
+          "effort": 0.96,
+          "risk": 0.655,
+          "times": 8,
+          "prediction_error": {
+            "samples": 8,
+            "effort_error_ema": 0.136,
+            "risk_error_ema": 0.184
+          },
+          "starting_posture": "standing"
+        },
+        {
+          "action": "wave",
+          "effort": 0.381,
+          "risk": 0.047,
+          "times": 5,
+          "prediction_error": {
+            "samples": 5,
+            "effort_error_ema": 0.253,
+            "risk_error_ema": 0.045
+          },
+          "starting_posture": "standing"
+        },
+        {
+          "action": "idle",
+          "effort": 0.225,
+          "risk": 0.201,
+          "times": 1,
+          "prediction_error": {
+            "samples": 1,
+            "effort_error_ema": 0.822,
+            "risk_error_ema": 0.726
+          },
+          "starting_posture": "standing"
+        },
+        {
+          "action": "lay",
+          "effort": 0.595,
+          "risk": 0.211,
+          "times": 1,
+          "prediction_error": {
+            "samples": 1,
+            "effort_error_ema": 0.54,
+            "risk_error_ema": 0.276
+          },
+          "starting_posture": "standing"
+        },
+        {
+          "action": "stroll",
+          "effort": 0.584,
+          "risk": 0.428,
+          "times": 1,
+          "prediction_error": {
+            "samples": 1,
+            "effort_error_ema": 0.555,
+            "risk_error_ema": 0.332
+          },
+          "starting_posture": "standing"
+        }
+      ],
+      "last_episode": {
+        "action": "walk",
+        "starting_posture": "walking",
+        "seconds": 11,
+        "coverage": 1,
+        "age_s": 6,
+        "updated": true,
+        "completed": true,
+        "predicted": {
+          "effort": 0.9965,
+          "risk": 0.9404
+        },
+        "observed": {
+          "effort": 1,
+          "risk": 0.895,
+          "peak_risk": 1
+        },
+        "error": {
+          "effort": 0.0035,
+          "risk": -0.0454
+        }
+      },
+      "meaning": "Effort is estimated peak effort during a pose, not current effort. Risk is mean normalized balance-margin deficit; peak_risk is the worst sample, not injury probability. Retired estimates use older measurement rules and are not current predictions. Errors are measured before updating the estimate. Practice counts alone do not establish accuracy. These observations are not isolated causal effects."
+    },
+    "joint_loads": {
+      "raw_geometry": {
+        "leftShoulder": 0.269,
+        "rightShoulder": 0.246,
+        "leftElbow": 0.265,
+        "rightElbow": 0.315,
+        "leftHip": 0.142,
+        "rightHip": 0.168,
+        "leftKnee": 0.203,
+        "rightKnee": 0.272,
+        "neck": 0.139,
+        "trunk": 0.101
+      },
+      "after_estimated_support": {
+        "leftShoulder": 0.269,
+        "rightShoulder": 0.246,
+        "leftElbow": 0.265,
+        "rightElbow": 0.315,
+        "leftWrist": 0,
+        "rightWrist": 0,
+        "leftHip": 0.142,
+        "rightHip": 0.168,
+        "leftKnee": 0.203,
+        "rightKnee": 0.272,
+        "neck": 0.139,
+        "trunk": 0.101
+      }
+    }
+  },
+  "internal": {
+    "available": true,
+    "sampled_at": 1788922531.176,
+    "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+    "age_s": 0.88,
+    "levels": {
+      "heart": 0.502,
+      "heartInstant": 0.505,
+      "hrv": 0.158,
+      "breathRate": 0.358,
+      "breathDepth": 0.332,
+      "gut": 0.538,
+      "muscle": 0.855,
+      "skin": 0.547,
+      "vestibular": 0.251,
+      "energy": 0,
+      "pain": 0,
+      "pleasure": 0.099
+    },
+    "regulation": {
+      "sleepPressure": 0.6735,
+      "alertness": 0.593,
+      "worn": 0.674,
+      "thermalComfort": -0.006
+    },
+    "recent_change": {
+      "over_s": 5.08,
+      "delta": {
+        "muscle": -0.129
+      }
+    },
+    "recent_contact": [],
+    "thermal_source": "load-proxy"
+  },
+  "scales": {
+    "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+    "internal_levels": "energy is simulated reserve; muscle is activation, not joint fatigue; vestibular is motion/tilt, not alertness. Alertness is a separate regulation field.",
+    "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+  },
+  "provenance": {
+    "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+    "internal": "Internal body simulation; values are not human medical measurements.",
+    "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+  }
+}

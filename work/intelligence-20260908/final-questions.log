@@ -1,0 +1,83 @@
+[04:11:55] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+[04:12:01] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.45G >= 5.50G
+[04:12:02] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+
+Loading weights:   0%|          | 0/459 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/459 [00:00<04:37,  1.65it/s]
+Loading weights:   0%|          | 2/459 [00:01<04:39,  1.63it/s]
+Loading weights:   1%|          | 4/459 [00:01<01:58,  3.83it/s]
+Loading weights:   2%|1         | 9/459 [00:01<00:43, 10.46it/s]
+Loading weights:   3%|3         | 14/459 [00:01<00:26, 16.77it/s]
+Loading weights:   4%|4         | 20/459 [00:01<00:17, 25.07it/s]
+Loading weights:   7%|6         | 31/459 [00:01<00:10, 41.70it/s]
+Loading weights:   9%|8         | 41/459 [00:01<00:07, 53.68it/s]
+Loading weights:  11%|#1        | 51/459 [00:01<00:06, 63.74it/s]
+Loading weights:  14%|#3        | 63/459 [00:02<00:05, 77.78it/s]
+Loading weights:  16%|#6        | 74/459 [00:02<00:04, 85.86it/s]
+Loading weights:  19%|#8        | 85/459 [00:02<00:04, 90.12it/s]
+Loading weights:  21%|##        | 95/459 [00:02<00:04, 78.23it/s]
+Loading weights:  23%|##2       | 104/459 [00:02<00:05, 67.18it/s]
+Loading weights:  24%|##4       | 112/459 [00:02<00:05, 63.52it/s]
+Loading weights:  26%|##5       | 119/459 [00:02<00:05, 57.76it/s]
+Loading weights:  27%|##7       | 126/459 [00:03<00:06, 52.29it/s]
+Loading weights:  29%|##8       | 132/459 [00:03<00:06, 47.28it/s]
+Loading weights:  30%|###       | 139/459 [00:03<00:06, 51.85it/s]
+Loading weights:  32%|###1      | 145/459 [00:03<00:06, 49.17it/s]
+Loading weights:  33%|###2      | 151/459 [00:03<00:06, 46.29it/s]
+Loading weights:  34%|###4      | 157/459 [00:03<00:06, 48.17it/s]
+Loading weights:  35%|###5      | 162/459 [00:03<00:06, 45.68it/s]
+Loading weights:  36%|###6      | 167/459 [00:04<00:06, 44.34it/s]
+Loading weights:  37%|###7      | 172/459 [00:04<00:06, 45.58it/s]
+Loading weights:  39%|###8      | 177/459 [00:04<00:06, 42.15it/s]
+Loading weights:  40%|####      | 184/459 [00:04<00:05, 48.39it/s]
+Loading weights:  41%|####1     | 189/459 [00:04<00:05, 46.61it/s]
+Loading weights:  42%|####2     | 194/459 [00:04<00:05, 45.46it/s]
+Loading weights:  44%|####3     | 200/459 [00:04<00:05, 49.16it/s]
+Loading weights:  45%|####4     | 206/459 [00:04<00:05, 45.97it/s]
+Loading weights:  46%|####6     | 212/459 [00:05<00:05, 44.59it/s]
+Loading weights:  48%|####7     | 219/459 [00:05<00:04, 50.89it/s]
+Loading weights:  49%|####9     | 225/459 [00:05<00:05, 45.63it/s]
+Loading weights:  50%|#####     | 230/459 [00:05<00:05, 44.27it/s]
+Loading weights:  52%|#####1    | 237/459 [00:05<00:04, 50.61it/s]
+Loading weights:  57%|#####6    | 260/459 [00:05<00:02, 96.14it/s]
+Loading weights:  61%|######    | 278/459 [00:05<00:01, 116.77it/s]
+Loading weights:  65%|######5   | 299/459 [00:05<00:01, 142.27it/s]
+Loading weights:  70%|######9   | 321/459 [00:05<00:00, 161.73it/s]
+Loading weights:  74%|#######4  | 341/459 [00:06<00:00, 171.01it/s]
+Loading weights:  79%|#######9  | 364/459 [00:06<00:00, 187.60it/s]
+Loading weights:  84%|########3 | 385/459 [00:06<00:00, 192.94it/s]
+Loading weights:  89%|########8 | 407/459 [00:06<00:00, 200.76it/s]
+Loading weights:  94%|#########3| 430/459 [00:06<00:00, 204.24it/s]
+Loading weights:  98%|#########8| 452/459 [00:06<00:00, 208.20it/s]
+Loading weights: 100%|##########| 459/459 [00:06<00:00, 69.83it/s] 
+[04:12:11] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[04:12:11] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[04:12:11] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=3.62G total=8.59G
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[04:12:14] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "greeting", "answer": "Hello! How can I assist you today?", "expected": null, "automatic_match": true, "speech_completion": ["done"], "seconds": 18.94, "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[04:12:20] INFO  [MEMORY_AGENT] [MEMORY] tools=['calculate'] speaker=''
+{"case": "inventory_new", "answer": "The calculation confirms that 56 pieces remain after all steps.", "expected": 56, "automatic_match": false, "speech_completion": ["done"], "seconds": 6.23, "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[04:12:35] INFO  [MEMORY_AGENT] [MEMORY] tools=['calculate'] speaker=''
+{"case": "trace_new", "answer": "An action attempt failed during this turn: Use numbers, parentheses and + - * / // % ** only. No names or code.", "expected": [4, 5, 7, 8], "automatic_match": false, "speech_completion": [], "seconds": 15.09, "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[04:12:41] INFO  [MEMORY_AGENT] [MEMORY] tools=['calculate'] speaker=''
+{"case": "rule_new", "answer": "The result of `(3 trax 2) trax (2 trax 1)` is", "expected": 126, "automatic_match": false, "speech_completion": ["done"], "seconds": 5.72, "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=1033) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[04:13:28] INFO  [MEMORY_AGENT] [MEMORY] tools=['reason'] speaker=''
+{"case": "logic_new", "answer": "The conclusion that \"some oval things are not tave\" is entailed by the given statements. Clarification: The existential \"Some brin are oval\" is correctly interpreted as \"there exists at least one brin that is oval,\" leading to the entailment.", "expected": "entailed", "automatic_match": false, "speech_completion": ["done"], "seconds": 46.78, "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=1033) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[04:13:54] INFO  [MEMORY_AGENT] [MEMORY] tools=['reason'] speaker=''
+{"case": "order_new", "answer": "The ordered list based on the given constraints is:\n\nE, B, D, A, F, C", "expected": ["E", "B", "D", "A", "F", "C"], "automatic_match": false, "speech_completion": ["done"], "seconds": 26.01, "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."}
+[04:13:54] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] architect unloaded (GPU freed); will reload on next use.
+[04:13:54] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_unload: free=7.01G total=8.59G

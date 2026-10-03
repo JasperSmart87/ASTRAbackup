@@ -1,0 +1,225 @@
+[
+  {
+    "arguments": {
+      "action": "game",
+      "name": "sokoban"
+    },
+    "tool_arguments": {
+      "action": "consider",
+      "name": "sokoban"
+    },
+    "result": {
+      "text": "0 box(es) home, 1 still to place.\n  up    refused: a wall\n  down  refused: a wall\n  left  refused: a wall\n  right a step\n    PLAY: move right\n  Any of these is mine to take as it stands, and so is one of my own. The choice is the part nothing does for me.",
+      "state": {
+        "open": true,
+        "paused": false,
+        "game": "sokoban",
+        "seed": 0,
+        "moves": 0,
+        "outcome": null,
+        "progress": 0.0,
+        "games": [
+          "mastermind",
+          "sokoban",
+          "wordle"
+        ],
+        "ledger_records_all_games": 1
+      },
+      "board": "Level 1, 1 box(es) still off a goal:\n  ######\n  #@ $.#\n  ######"
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "action": "game",
+      "name": "sokoban",
+      "moves": [
+        "up",
+        "right"
+      ]
+    },
+    "tool_arguments": {
+      "action": "simulate",
+      "name": "sokoban",
+      "moves": [
+        "up",
+        "right"
+      ]
+    },
+    "result": {
+      "state": {
+        "open": true,
+        "paused": false,
+        "game": "sokoban",
+        "seed": 0,
+        "moves": 0,
+        "outcome": null,
+        "progress": 0.0,
+        "games": [
+          "mastermind",
+          "sokoban",
+          "wordle"
+        ],
+        "ledger_records_all_games": 1
+      },
+      "board": "Level 1, 1 box(es) still off a goal:\n  ######\n  #@ $.#\n  ######",
+      "simulation": {
+        "moves": [
+          "up",
+          "right"
+        ],
+        "steps": [
+          {
+            "direction": "up",
+            "effect": "A wall is there.",
+            "legal": false
+          }
+        ],
+        "board": [
+          "######",
+          "#@ $.#",
+          "######"
+        ],
+        "outcome": null,
+        "would_win": false,
+        "executed": false
+      },
+      "text": "Simulation only. The saved board has not changed."
+    },
+    "success": true
+  },
+  {
+    "call": {
+      "name": "update_activity",
+      "arguments": "{\"identity\": \"Evaluation mixed-blocked\", \"revision\": 1, \"action\": \"save\", \"notebook\": \"Plan does not win. No real moves executed.\", \"next_step\": \"Consider a different sequence or wait for a tested winning path.\"}"
+    },
+    "error": "The activity changed. Read the current version before saving; your edit was not applied. For read_activity, supply identity only and omit revision to avoid reading an old snapshot.",
+    "success": false
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation mixed-blocked",
+      "action": "read_activity"
+    },
+    "tool_arguments": {
+      "identity": "Evaluation mixed-blocked"
+    },
+    "result": {
+      "id": "975e7c83-6737-40f0-aca5-253f5fdf91c9",
+      "title": "Evaluation mixed-blocked",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "No prediction has been saved.",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 2,
+      "created_at": 1788831181.439812,
+      "updated_at": 1788831181.4653463,
+      "current_revision": 2,
+      "previous_revision": 1,
+      "snapshot_kind": "current",
+      "editing": "Current snapshot. Use this revision for an edit. Preserve fields the user did not ask to change."
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "action": "game",
+      "name": "sokoban",
+      "moves": [
+        "up",
+        "right"
+      ]
+    },
+    "tool_arguments": {
+      "action": "simulate",
+      "name": "sokoban",
+      "moves": [
+        "up",
+        "right"
+      ]
+    },
+    "result": {
+      "state": {
+        "open": true,
+        "paused": false,
+        "game": "sokoban",
+        "seed": 0,
+        "moves": 0,
+        "outcome": null,
+        "progress": 0.0,
+        "games": [
+          "mastermind",
+          "sokoban",
+          "wordle"
+        ],
+        "ledger_records_all_games": 1
+      },
+      "board": "Level 1, 1 box(es) still off a goal:\n  ######\n  #@ $.#\n  ######",
+      "simulation": {
+        "moves": [
+          "up",
+          "right"
+        ],
+        "steps": [
+          {
+            "direction": "up",
+            "effect": "A wall is there.",
+            "legal": false
+          }
+        ],
+        "board": [
+          "######",
+          "#@ $.#",
+          "######"
+        ],
+        "outcome": null,
+        "would_win": false,
+        "executed": false
+      },
+      "text": "Simulation only. The saved board has not changed."
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation mixed-blocked",
+      "revision": 2,
+      "action": "update_activity",
+      "notebook": "Plan does not win. No real moves executed.",
+      "next_step": "Keep this next step."
+    },
+    "tool_arguments": {
+      "identity": "Evaluation mixed-blocked",
+      "revision": 2,
+      "action": "save",
+      "notebook": "Plan does not win. No real moves executed.",
+      "next_step": "Keep this next step."
+    },
+    "result": {
+      "id": "975e7c83-6737-40f0-aca5-253f5fdf91c9",
+      "title": "Evaluation mixed-blocked",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "Plan does not win. No real moves executed.",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 3,
+      "created_at": 1788831181.439812,
+      "updated_at": 1788831211.9017646
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "action": "finish_task"
+    },
+    "success": true,
+    "result": {
+      "model_reported_finished": true,
+      "meaning": "Model stop decision; task success still depends on actual outcomes."
+    }
+  }
+]

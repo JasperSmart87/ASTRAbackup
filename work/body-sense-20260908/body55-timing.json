@@ -1,0 +1,643 @@
+{
+  "http_s": 36.47288775444031,
+  "trace": "c50a252cca254f5c8e1c966534c29c36",
+  "incoming_persist": {
+    "at": 1788924369.2407827,
+    "trace": "c50a252cca254f5c8e1c966534c29c36",
+    "stage": "chat.persist",
+    "elapsed_ms": 19.8,
+    "outcome": "ok",
+    "since_start_ms": 23.02
+  },
+  "index_overlap": [],
+  "events": [
+    {
+      "at": 1788924369.2206907,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "memory.capture_lock_wait",
+      "elapsed_ms": 0.0,
+      "outcome": "ok",
+      "since_start_ms": 3.49
+    },
+    {
+      "at": 1788924369.230225,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "memory.capture_write",
+      "elapsed_ms": 8.22,
+      "outcome": "ok",
+      "since_start_ms": 12.52
+    },
+    {
+      "at": 1788924369.2307422,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "conversation.archive",
+      "elapsed_ms": 10.1,
+      "outcome": "ok",
+      "since_start_ms": 13.35
+    },
+    {
+      "at": 1788924369.2332554,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "conversation.append",
+      "elapsed_ms": 0.4,
+      "outcome": "ok",
+      "since_start_ms": 16.22
+    },
+    {
+      "at": 1788924369.2397778,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "person.encounter",
+      "elapsed_ms": 5.73,
+      "outcome": "ok",
+      "since_start_ms": 22.57
+    },
+    {
+      "at": 1788924369.2407827,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "chat.persist",
+      "elapsed_ms": 19.8,
+      "outcome": "ok",
+      "since_start_ms": 23.02
+    },
+    {
+      "at": 1788924369.2417824,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "cognition.queue_wait",
+      "elapsed_ms": 0.0,
+      "since_start_ms": 24.14
+    },
+    {
+      "at": 1788924369.3792338,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "gpu.queue_wait",
+      "elapsed_ms": 0.01,
+      "worker": "architect",
+      "acquired": true,
+      "since_start_ms": 161.89
+    },
+    {
+      "at": 1788924369.3802493,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.ensure_loaded",
+      "elapsed_ms": 0.01,
+      "since_start_ms": 162.8
+    },
+    {
+      "at": 1788924369.3822348,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "before_chat",
+      "free_mb": 3980,
+      "allocated_mb": 2617,
+      "reserved_mb": 3418,
+      "since_start_ms": 164.37
+    },
+    {
+      "at": 1788924369.3924716,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.tokenize",
+      "elapsed_ms": 10.49,
+      "input_tokens": 3029,
+      "since_start_ms": 175.53
+    },
+    {
+      "at": 1788924370.6689403,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.first_token",
+      "elapsed_ms": 1274.51,
+      "since_start_ms": 1451.2
+    },
+    {
+      "at": 1788924370.9300022,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "after_prefill",
+      "free_mb": 3978,
+      "allocated_mb": 2943,
+      "reserved_mb": 3420,
+      "since_start_ms": 1712.64
+    },
+    {
+      "at": 1788924373.194237,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.generate",
+      "elapsed_ms": 3800.5,
+      "input_tokens": 3029,
+      "output_tokens": 11,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 3977.19
+    },
+    {
+      "at": 1788924373.1967483,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.call",
+      "elapsed_ms": 3817.2,
+      "outcome": "ok",
+      "since_start_ms": 3979.07
+    },
+    {
+      "at": 1788924373.2271934,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "tool.execute",
+      "elapsed_ms": 30.23,
+      "outcome": "ok",
+      "since_start_ms": 4010.18
+    },
+    {
+      "at": 1788924373.2377353,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "gpu.queue_wait",
+      "elapsed_ms": 0.02,
+      "worker": "architect",
+      "acquired": true,
+      "since_start_ms": 4020.57
+    },
+    {
+      "at": 1788924373.2387178,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.ensure_loaded",
+      "elapsed_ms": 0.01,
+      "since_start_ms": 4021.54
+    },
+    {
+      "at": 1788924373.2407298,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "before_chat",
+      "free_mb": 3980,
+      "allocated_mb": 2617,
+      "reserved_mb": 3418,
+      "since_start_ms": 4023.01
+    },
+    {
+      "at": 1788924373.2522442,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.tokenize",
+      "elapsed_ms": 10.78,
+      "input_tokens": 3006,
+      "since_start_ms": 4034.59
+    },
+    {
+      "at": 1788924374.6121583,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.first_token",
+      "elapsed_ms": 1302.58,
+      "since_start_ms": 5395.52
+    },
+    {
+      "at": 1788924374.7955334,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "after_prefill",
+      "free_mb": 3978,
+      "allocated_mb": 2941,
+      "reserved_mb": 3420,
+      "since_start_ms": 5577.72
+    },
+    {
+      "at": 1788924383.985755,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 14768.19
+    },
+    {
+      "at": 1788924383.9877622,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 0.11,
+      "since_start_ms": 14769.8
+    },
+    {
+      "at": 1788924385.4401748,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.synthesis",
+      "elapsed_ms": 1451.24,
+      "outcome": "ok",
+      "since_start_ms": 16223.11
+    },
+    {
+      "at": 1788924385.9042692,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 16686.35
+    },
+    {
+      "at": 1788924386.7139387,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 17496.82
+    },
+    {
+      "at": 1788924389.328948,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 20111.44
+    },
+    {
+      "at": 1788924392.6209767,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 23403.01
+    },
+    {
+      "at": 1788924395.2404761,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 26022.67
+    },
+    {
+      "at": 1788924396.9078069,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.generate",
+      "elapsed_ms": 23597.06,
+      "input_tokens": 3006,
+      "output_tokens": 192,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 27690.0
+    },
+    {
+      "at": 1788924396.9088101,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.call",
+      "elapsed_ms": 23671.11,
+      "outcome": "ok",
+      "since_start_ms": 27691.63
+    },
+    {
+      "at": 1788924396.911321,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "gpu.queue_wait",
+      "elapsed_ms": 0.01,
+      "worker": "architect",
+      "acquired": true,
+      "since_start_ms": 27694.25
+    },
+    {
+      "at": 1788924396.9133382,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.ensure_loaded",
+      "elapsed_ms": 0.01,
+      "since_start_ms": 27696.05
+    },
+    {
+      "at": 1788924396.914331,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "before_chat",
+      "free_mb": 3980,
+      "allocated_mb": 2617,
+      "reserved_mb": 3418,
+      "since_start_ms": 27697.35
+    },
+    {
+      "at": 1788924396.9239242,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.tokenize",
+      "elapsed_ms": 8.88,
+      "input_tokens": 2152,
+      "since_start_ms": 27706.82
+    },
+    {
+      "at": 1788924397.9628136,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.first_token",
+      "elapsed_ms": 1037.42,
+      "since_start_ms": 28745.03
+    },
+    {
+      "at": 1788924397.9673333,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "after_prefill",
+      "free_mb": 3978,
+      "allocated_mb": 2848,
+      "reserved_mb": 3420,
+      "since_start_ms": 28749.33
+    },
+    {
+      "at": 1788924401.1497962,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 31931.95
+    },
+    {
+      "at": 1788924405.3552992,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 36138.14
+    },
+    {
+      "at": 1788924405.55406,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.generate",
+      "elapsed_ms": 8628.9,
+      "input_tokens": 2152,
+      "output_tokens": 55,
+      "tools": false,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 36336.54
+    },
+    {
+      "at": 1788924405.5560596,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "model.call",
+      "elapsed_ms": 8644.46,
+      "outcome": "ok",
+      "since_start_ms": 36338.68
+    },
+    {
+      "at": 1788924405.5605698,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "conversation.completion",
+      "elapsed_ms": 8649.06,
+      "completion": "done",
+      "chunks": 2,
+      "since_start_ms": 36342.72
+    },
+    {
+      "at": 1788924405.5610774,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "tools.turn",
+      "elapsed_ms": 36189.19,
+      "outcome": "ok",
+      "since_start_ms": 36343.24
+    },
+    {
+      "at": 1788924405.5706148,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "brain.turn",
+      "elapsed_ms": 36207.2,
+      "outcome": "ok",
+      "since_start_ms": 36353.0
+    },
+    {
+      "at": 1788924405.5716116,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "chat.return_words",
+      "elapsed_ms": 0.41,
+      "outcome": "ok",
+      "since_start_ms": 36354.47
+    },
+    {
+      "at": 1788924405.5736654,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "memory.capture_lock_wait",
+      "elapsed_ms": 0.0,
+      "outcome": "ok",
+      "since_start_ms": 36355.98
+    },
+    {
+      "at": 1788924405.5816867,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "memory.capture_write",
+      "elapsed_ms": 7.61,
+      "outcome": "ok",
+      "since_start_ms": 36364.17
+    },
+    {
+      "at": 1788924405.5826938,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "conversation.archive",
+      "elapsed_ms": 9.07,
+      "outcome": "ok",
+      "since_start_ms": 36364.85
+    },
+    {
+      "at": 1788924405.584691,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "conversation.append",
+      "elapsed_ms": 0.65,
+      "outcome": "ok",
+      "since_start_ms": 36367.38
+    },
+    {
+      "at": 1788924405.6710498,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "chat.persist",
+      "elapsed_ms": 97.34,
+      "outcome": "ok",
+      "since_start_ms": 36453.07
+    },
+    {
+      "at": 1788924405.6720502,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.delivery",
+      "elapsed_ms": 0,
+      "characters": 980,
+      "completion": "done",
+      "since_start_ms": 36454.81
+    },
+    {
+      "at": 1788924405.674056,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.finalize",
+      "elapsed_ms": 2.99,
+      "outcome": "ok",
+      "since_start_ms": 36456.78
+    },
+    {
+      "at": 1788924405.6750484,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "http.chat",
+      "elapsed_ms": 36457.46,
+      "outcome": "ok",
+      "since_start_ms": 36457.47
+    },
+    {
+      "at": 1788924406.1678846,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 20725.61,
+      "outcome": "ok",
+      "since_start_ms": 36949.96
+    },
+    {
+      "at": 1788924406.1744056,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 22186.04,
+      "outcome": "ok",
+      "since_start_ms": 36956.97
+    },
+    {
+      "at": 1788924406.1754081,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 19460.01,
+      "since_start_ms": 36958.25
+    },
+    {
+      "at": 1788924406.3018787,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 37084.3
+    },
+    {
+      "at": 1788924406.8788486,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 698.59,
+      "outcome": "ok",
+      "since_start_ms": 37660.87
+    },
+    {
+      "at": 1788924407.0065587,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 37788.75
+    },
+    {
+      "at": 1788924415.1019168,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 8222.46,
+      "outcome": "ok",
+      "since_start_ms": 45884.43
+    },
+    {
+      "at": 1788924415.102915,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 8926.27,
+      "outcome": "ok",
+      "since_start_ms": 45885.18
+    },
+    {
+      "at": 1788924415.102915,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 25772.48,
+      "since_start_ms": 45885.66
+    },
+    {
+      "at": 1788924415.22891,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 46011.23
+    },
+    {
+      "at": 1788924415.806155,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 699.94,
+      "outcome": "ok",
+      "since_start_ms": 46588.65
+    },
+    {
+      "at": 1788924415.9514625,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 46733.89
+    },
+    {
+      "at": 1788924424.4223716,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 8597.65,
+      "outcome": "ok",
+      "since_start_ms": 55205.33
+    },
+    {
+      "at": 1788924424.4248881,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 9321.01,
+      "outcome": "ok",
+      "since_start_ms": 55207.17
+    },
+    {
+      "at": 1788924424.4248881,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 31800.47,
+      "since_start_ms": 55207.77
+    },
+    {
+      "at": 1788924424.5528233,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 55335.29
+    },
+    {
+      "at": 1788924425.1283538,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 699.68,
+      "outcome": "ok",
+      "since_start_ms": 55910.7
+    },
+    {
+      "at": 1788924425.2319016,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 56014.41
+    },
+    {
+      "at": 1788924433.7087045,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 8579.38,
+      "outcome": "ok",
+      "since_start_ms": 64491.13
+    },
+    {
+      "at": 1788924433.7107043,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 9284.89,
+      "outcome": "ok",
+      "since_start_ms": 64493.41
+    },
+    {
+      "at": 1788924433.7117045,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 38469.8,
+      "since_start_ms": 64494.03
+    },
+    {
+      "at": 1788924433.8345957,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 64617.05
+    },
+    {
+      "at": 1788924434.4113662,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 696.09,
+      "outcome": "ok",
+      "since_start_ms": 65193.48
+    },
+    {
+      "at": 1788924434.516901,
+      "trace": "c50a252cca254f5c8e1c966534c29c36",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 65299.9
+    }
+  ]
+}

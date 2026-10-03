@@ -1,0 +1,31 @@
+....F..F........F....................................................... [ 84%]
+.............                                                            [100%]
+================================== FAILURES ===================================
+_________ test_a_system_ask_with_no_account_of_a_speaker_gets_no_line _________
+Test\test_history_speakers.py:88: in test_a_system_ask_with_no_account_of_a_speaker_gets_no_line
+    assert b.conversation_history[0] == {"role": "user", "content": "do you want to sleep?"}
+E   AssertionError: assert {'role': 'use...'speaker': ''} == {'role': 'use...nt to sleep?'}
+E     
+E     Omitting 2 identical items, use -vv to show
+E     Left contains 1 more item:
+E     {'speaker': ''}
+E     Use -v to get more diff
+___________________ test_with_the_flag_off_nothing_changes ____________________
+Test\test_history_speakers.py:109: in test_with_the_flag_off_nothing_changes
+    assert b.conversation_history[0] == {"role": "user", "content": "hello there"}
+E   AssertionError: assert {'role': 'use...eaker': 'Zed'} == {'role': 'use...'hello there'}
+E     
+E     Omitting 2 identical items, use -vv to show
+E     Left contains 1 more item:
+E     {'speaker': 'Zed'}
+E     Use -v to get more diff
+_ test_learned_costs_and_pre_update_errors_reach_native_model_without_body_narration _
+Test\test_body_sense.py:49: in test_learned_costs_and_pre_update_errors_reach_native_model_without_body_narration
+    view=memory_agent._model_receipt(receipt)['result']['sensations']['learning']
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'sensations'
+=========================== short test summary info ===========================
+FAILED Test/test_history_speakers.py::test_a_system_ask_with_no_account_of_a_speaker_gets_no_line
+FAILED Test/test_history_speakers.py::test_with_the_flag_off_nothing_changes
+FAILED Test/test_body_sense.py::test_learned_costs_and_pre_update_errors_reach_native_model_without_body_narration
+3 failed, 82 passed in 2.49s

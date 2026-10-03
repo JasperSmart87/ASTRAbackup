@@ -1,0 +1,287 @@
+{"at": 1788836027.8340747, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836027.8340747, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836043.5674067, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 15732.98}
+{"at": 1788836043.6209214, "trace": null, "stage": "model.tokenize", "elapsed_ms": 52.14, "input_tokens": 212}
+{"at": 1788836044.6651974, "trace": null, "stage": "model.first_token", "elapsed_ms": 1043.43}
+{"at": 1788836068.0203717, "trace": null, "stage": "model.generate", "elapsed_ms": 24398.24, "input_tokens": 212, "output_tokens": 433, "tools": false}
+{"at": 1788836068.026369, "trace": null, "stage": "model.call", "elapsed_ms": 40192.18, "outcome": "ok"}
+{"at": 1788836068.026369, "trace": null, "stage": "cognition.draft", "elapsed_ms": 40193.58, "outcome": "ok"}
+{"at": 1788836068.027372, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.01, "worker": "architect", "acquired": true}
+{"at": 1788836068.027372, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836068.04037, "trace": null, "stage": "model.tokenize", "elapsed_ms": 12.39, "input_tokens": 2697}
+{"at": 1788836069.5914555, "trace": null, "stage": "model.first_token", "elapsed_ms": 1550.32}
+{"at": 1788836071.0474844, "trace": null, "stage": "model.generate", "elapsed_ms": 3005.89, "input_tokens": 2697, "output_tokens": 11, "tools": true}
+{"at": 1788836071.0574877, "trace": null, "stage": "model.call", "elapsed_ms": 3030.46, "outcome": "ok"}
+{"at": 1788836071.0594876, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836071.0594876, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836071.0654893, "trace": null, "stage": "model.tokenize", "elapsed_ms": 5.42, "input_tokens": 2574}
+{"at": 1788836072.4911177, "trace": null, "stage": "model.first_token", "elapsed_ms": 1424.74}
+{"at": 1788836073.5784254, "trace": null, "stage": "model.generate", "elapsed_ms": 2512.7, "input_tokens": 2574, "output_tokens": 6, "tools": true}
+{"at": 1788836073.5884242, "trace": null, "stage": "model.call", "elapsed_ms": 2528.63, "outcome": "ok"}
+{"at": 1788836073.5894256, "trace": null, "stage": "tool.execute", "elapsed_ms": 0.95, "outcome": "ok"}
+{"at": 1788836073.590425, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.01, "worker": "architect", "acquired": true}
+{"at": 1788836073.5914283, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836073.5934324, "trace": null, "stage": "model.tokenize", "elapsed_ms": 1.92, "input_tokens": 444}
+{"at": 1788836073.7253034, "trace": null, "stage": "model.first_token", "elapsed_ms": 131.57}
+{"at": 1788836086.668358, "trace": null, "stage": "model.generate", "elapsed_ms": 13074.5, "input_tokens": 444, "output_tokens": 236, "tools": false}
+{"at": 1788836086.6743588, "trace": null, "stage": "model.call", "elapsed_ms": 13083.25, "outcome": "ok"}
+{"at": 1788836086.6743588, "trace": null, "stage": "cognition.draft", "elapsed_ms": 13083.91, "outcome": "ok"}
+{"at": 1788836086.675359, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836086.675359, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836086.6803594, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.43, "input_tokens": 1896}
+{"at": 1788836087.4980745, "trace": null, "stage": "model.first_token", "elapsed_ms": 817.13}
+{"at": 1788836088.8963435, "trace": null, "stage": "model.generate", "elapsed_ms": 2215.6, "input_tokens": 1896, "output_tokens": 20, "tools": true}
+{"at": 1788836088.9023507, "trace": null, "stage": "model.call", "elapsed_ms": 2227.23, "outcome": "ok"}
+{"at": 1788836088.9043515, "trace": null, "stage": "tool.execute", "elapsed_ms": 1.86, "outcome": "ok"}
+{"at": 1788836088.905352, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836088.905352, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836088.9083498, "trace": null, "stage": "model.tokenize", "elapsed_ms": 2.07, "input_tokens": 706}
+{"at": 1788836089.121341, "trace": null, "stage": "model.first_token", "elapsed_ms": 212.97}
+{"at": 1788836104.2915342, "trace": null, "stage": "model.generate", "elapsed_ms": 15382.91, "input_tokens": 706, "output_tokens": 273, "tools": false}
+{"at": 1788836104.2925363, "trace": null, "stage": "model.call", "elapsed_ms": 15387.49, "outcome": "ok"}
+{"at": 1788836104.293535, "trace": null, "stage": "cognition.draft", "elapsed_ms": 15387.88, "outcome": "ok"}
+{"at": 1788836104.293535, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836104.2945344, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836104.2985344, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.4, "input_tokens": 2157}
+{"at": 1788836105.36254, "trace": null, "stage": "model.first_token", "elapsed_ms": 1062.94}
+{"at": 1788836112.603026, "trace": null, "stage": "model.generate", "elapsed_ms": 8303.56, "input_tokens": 2157, "output_tokens": 124, "tools": true}
+{"at": 1788836112.6100252, "trace": null, "stage": "model.call", "elapsed_ms": 8316.11, "outcome": "ok"}
+{"at": 1788836112.6205132, "trace": null, "stage": "tool.execute", "elapsed_ms": 10.0, "outcome": "ok"}
+{"at": 1788836112.6215138, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836112.6215138, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836112.6275136, "trace": null, "stage": "model.tokenize", "elapsed_ms": 5.09, "input_tokens": 2597}
+{"at": 1788836114.088548, "trace": null, "stage": "model.first_token", "elapsed_ms": 1460.44}
+{"at": 1788836120.8240254, "trace": null, "stage": "model.generate", "elapsed_ms": 8196.15, "input_tokens": 2597, "output_tokens": 99, "tools": true}
+{"at": 1788836120.8340251, "trace": null, "stage": "model.call", "elapsed_ms": 8212.05, "outcome": "ok"}
+{"at": 1788836120.8465812, "trace": null, "stage": "tool.execute", "elapsed_ms": 12.77, "outcome": "ok"}
+{"at": 1788836120.8485827, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836120.8485827, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836120.853583, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.64, "input_tokens": 2840}
+{"at": 1788836122.4830697, "trace": null, "stage": "model.first_token", "elapsed_ms": 1628.82}
+{"at": 1788836128.9521966, "trace": null, "stage": "model.generate", "elapsed_ms": 8097.75, "input_tokens": 2840, "output_tokens": 89, "tools": true}
+{"at": 1788836128.9621925, "trace": null, "stage": "model.call", "elapsed_ms": 8114.31, "outcome": "ok"}
+{"at": 1788836128.9743762, "trace": null, "stage": "tool.execute", "elapsed_ms": 11.6, "outcome": "ok"}
+{"at": 1788836128.9753802, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836128.9763808, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836128.9803755, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.46, "input_tokens": 2755}
+{"at": 1788836130.6336396, "trace": null, "stage": "model.first_token", "elapsed_ms": 1652.38}
+{"at": 1788836131.777178, "trace": null, "stage": "model.generate", "elapsed_ms": 2796.12, "input_tokens": 2755, "output_tokens": 5, "tools": true}
+{"at": 1788836131.788177, "trace": null, "stage": "model.call", "elapsed_ms": 2812.43, "outcome": "ok"}
+{"at": 1788836131.7965908, "trace": null, "stage": "tools.turn", "elapsed_ms": 103963.64, "outcome": "ok"}
+{"at": 1788836131.8295887, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836131.8295887, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836131.8315961, "trace": null, "stage": "model.tokenize", "elapsed_ms": 1.31, "input_tokens": 217}
+{"at": 1788836131.929638, "trace": null, "stage": "model.first_token", "elapsed_ms": 97.75}
+{"at": 1788836152.8923223, "trace": null, "stage": "model.generate", "elapsed_ms": 21060.25, "input_tokens": 217, "output_tokens": 381, "tools": false}
+{"at": 1788836152.8973184, "trace": null, "stage": "model.call", "elapsed_ms": 21068.29, "outcome": "ok"}
+{"at": 1788836152.8983188, "trace": null, "stage": "cognition.draft", "elapsed_ms": 21068.86, "outcome": "ok"}
+{"at": 1788836152.8983188, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836152.899319, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836152.90432, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.88, "input_tokens": 2650}
+{"at": 1788836154.407298, "trace": null, "stage": "model.first_token", "elapsed_ms": 1502.27}
+{"at": 1788836155.8636248, "trace": null, "stage": "model.generate", "elapsed_ms": 2959.11, "input_tokens": 2650, "output_tokens": 11, "tools": true}
+{"at": 1788836155.8726866, "trace": null, "stage": "model.call", "elapsed_ms": 2974.31, "outcome": "ok"}
+{"at": 1788836155.8736835, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836155.8746874, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836155.8796837, "trace": null, "stage": "model.tokenize", "elapsed_ms": 5.16, "input_tokens": 2579}
+{"at": 1788836157.342068, "trace": null, "stage": "model.first_token", "elapsed_ms": 1461.43}
+{"at": 1788836158.4929183, "trace": null, "stage": "model.generate", "elapsed_ms": 2612.3, "input_tokens": 2579, "output_tokens": 6, "tools": true}
+{"at": 1788836158.5009193, "trace": null, "stage": "model.call", "elapsed_ms": 2627.3, "outcome": "ok"}
+{"at": 1788836158.502922, "trace": null, "stage": "tool.execute", "elapsed_ms": 0.62, "outcome": "ok"}
+{"at": 1788836158.502922, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836158.5039241, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836158.5049214, "trace": null, "stage": "model.tokenize", "elapsed_ms": 1.28, "input_tokens": 456}
+{"at": 1788836158.6479614, "trace": null, "stage": "model.first_token", "elapsed_ms": 142.02}
+{"at": 1788836175.2786741, "trace": null, "stage": "model.generate", "elapsed_ms": 16773.1, "input_tokens": 456, "output_tokens": 299, "tools": false}
+{"at": 1788836175.2846751, "trace": null, "stage": "model.call", "elapsed_ms": 16781.57, "outcome": "ok"}
+{"at": 1788836175.2856727, "trace": null, "stage": "cognition.draft", "elapsed_ms": 16782.16, "outcome": "ok"}
+{"at": 1788836175.2856727, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836175.2866795, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836175.2906773, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.03, "input_tokens": 1913}
+{"at": 1788836176.175936, "trace": null, "stage": "model.first_token", "elapsed_ms": 884.6}
+{"at": 1788836176.881195, "trace": null, "stage": "model.generate", "elapsed_ms": 1590.18, "input_tokens": 1913, "output_tokens": 5, "tools": true}
+{"at": 1788836176.8871944, "trace": null, "stage": "model.call", "elapsed_ms": 1601.7, "outcome": "ok"}
+{"at": 1788836176.8891973, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.01, "worker": "architect", "acquired": true}
+{"at": 1788836176.8891973, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836176.8941946, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.08, "input_tokens": 2002}
+{"at": 1788836177.869046, "trace": null, "stage": "model.first_token", "elapsed_ms": 974.29}
+{"at": 1788836188.1986818, "trace": null, "stage": "model.generate", "elapsed_ms": 11304.25, "input_tokens": 2002, "output_tokens": 192, "tools": true}
+{"at": 1788836188.2046835, "trace": null, "stage": "model.call", "elapsed_ms": 11315.62, "outcome": "ok"}
+{"at": 1788836188.205686, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.01, "worker": "architect", "acquired": true}
+{"at": 1788836188.206687, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836188.2116838, "trace": null, "stage": "model.tokenize", "elapsed_ms": 5.06, "input_tokens": 2098}
+{"at": 1788836189.2983248, "trace": null, "stage": "model.first_token", "elapsed_ms": 1085.47}
+{"at": 1788836194.0326118, "trace": null, "stage": "model.generate", "elapsed_ms": 5820.16, "input_tokens": 2098, "output_tokens": 77, "tools": true}
+{"at": 1788836194.0396101, "trace": null, "stage": "model.call", "elapsed_ms": 5833.91, "outcome": "ok"}
+{"at": 1788836194.0517626, "trace": null, "stage": "tool.execute", "elapsed_ms": 11.17, "outcome": "ok"}
+{"at": 1788836194.0527613, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.01, "worker": "architect", "acquired": true}
+{"at": 1788836194.0537648, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836194.0587614, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.29, "input_tokens": 2397}
+{"at": 1788836195.4108331, "trace": null, "stage": "model.first_token", "elapsed_ms": 1351.7}
+{"at": 1788836197.3791437, "trace": null, "stage": "model.generate", "elapsed_ms": 3320.61, "input_tokens": 2397, "output_tokens": 23, "tools": true}
+{"at": 1788836197.3861442, "trace": null, "stage": "model.call", "elapsed_ms": 3332.61, "outcome": "ok"}
+{"at": 1788836197.388143, "trace": null, "stage": "tool.execute", "elapsed_ms": 1.7, "outcome": "ok"}
+{"at": 1788836197.3891413, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836197.3891413, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836197.3911424, "trace": null, "stage": "model.tokenize", "elapsed_ms": 1.95, "input_tokens": 780}
+{"at": 1788836197.6481981, "trace": null, "stage": "model.first_token", "elapsed_ms": 256.23}
+{"at": 1788836216.5421157, "trace": null, "stage": "model.generate", "elapsed_ms": 19149.68, "input_tokens": 780, "output_tokens": 344, "tools": false}
+{"at": 1788836216.543118, "trace": null, "stage": "model.call", "elapsed_ms": 19154.63, "outcome": "ok"}
+{"at": 1788836216.5441146, "trace": null, "stage": "cognition.draft", "elapsed_ms": 19155.11, "outcome": "ok"}
+{"at": 1788836216.5441146, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836216.545114, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836216.5501158, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.71, "input_tokens": 2609}
+{"at": 1788836218.1311512, "trace": null, "stage": "model.first_token", "elapsed_ms": 1580.51}
+{"at": 1788836220.1861997, "trace": null, "stage": "model.generate", "elapsed_ms": 3636.26, "input_tokens": 2609, "output_tokens": 20, "tools": true}
+{"at": 1788836220.1962054, "trace": null, "stage": "model.call", "elapsed_ms": 3651.95, "outcome": "ok"}
+{"at": 1788836220.2283328, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836220.2283328, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836220.2313325, "trace": null, "stage": "model.tokenize", "elapsed_ms": 1.74, "input_tokens": 801}
+{"at": 1788836220.4964113, "trace": null, "stage": "model.first_token", "elapsed_ms": 265.4}
+{"at": 1788836238.5926876, "trace": null, "stage": "model.generate", "elapsed_ms": 18361.23, "input_tokens": 801, "output_tokens": 325, "tools": false}
+{"at": 1788836238.5946856, "trace": null, "stage": "model.call", "elapsed_ms": 18365.91, "outcome": "ok"}
+{"at": 1788836238.5946856, "trace": null, "stage": "cognition.draft", "elapsed_ms": 18366.38, "outcome": "ok"}
+{"at": 1788836238.595687, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836238.595687, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836238.6006858, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.07, "input_tokens": 2254}
+{"at": 1788836239.8141794, "trace": null, "stage": "model.first_token", "elapsed_ms": 1213.23}
+{"at": 1788836241.2179534, "trace": null, "stage": "model.generate", "elapsed_ms": 2617.45, "input_tokens": 2254, "output_tokens": 13, "tools": true}
+{"at": 1788836241.2239544, "trace": null, "stage": "model.call", "elapsed_ms": 2628.56, "outcome": "ok"}
+{"at": 1788836241.2308166, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.01, "worker": "architect", "acquired": true}
+{"at": 1788836241.2318249, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836241.2328246, "trace": null, "stage": "model.tokenize", "elapsed_ms": 1.44, "input_tokens": 577}
+{"at": 1788836241.4093363, "trace": null, "stage": "model.first_token", "elapsed_ms": 175.37}
+{"at": 1788836255.428064, "trace": null, "stage": "model.generate", "elapsed_ms": 14194.04, "input_tokens": 577, "output_tokens": 253, "tools": false}
+{"at": 1788836255.4290628, "trace": null, "stage": "model.call", "elapsed_ms": 14198.39, "outcome": "ok"}
+{"at": 1788836255.4300642, "trace": null, "stage": "cognition.draft", "elapsed_ms": 14198.89, "outcome": "ok"}
+{"at": 1788836255.4300642, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836255.431063, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836255.435062, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.15, "input_tokens": 1995}
+{"at": 1788836256.47866, "trace": null, "stage": "model.first_token", "elapsed_ms": 1043.29}
+{"at": 1788836257.7827919, "trace": null, "stage": "model.generate", "elapsed_ms": 2346.96, "input_tokens": 1995, "output_tokens": 16, "tools": true}
+{"at": 1788836257.7907932, "trace": null, "stage": "model.call", "elapsed_ms": 2360.11, "outcome": "ok"}
+{"at": 1788836257.7927926, "trace": null, "stage": "tool.execute", "elapsed_ms": 1.29, "outcome": "ok"}
+{"at": 1788836257.7970786, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.01, "worker": "architect", "acquired": true}
+{"at": 1788836257.7970786, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836257.7992785, "trace": null, "stage": "model.tokenize", "elapsed_ms": 1.61, "input_tokens": 570}
+{"at": 1788836257.9835625, "trace": null, "stage": "model.first_token", "elapsed_ms": 182.75}
+{"at": 1788836271.3351634, "trace": null, "stage": "model.generate", "elapsed_ms": 13535.2, "input_tokens": 570, "output_tokens": 240, "tools": false}
+{"at": 1788836271.3371663, "trace": null, "stage": "model.call", "elapsed_ms": 13540.01, "outcome": "ok"}
+{"at": 1788836271.3371663, "trace": null, "stage": "cognition.draft", "elapsed_ms": 13540.5, "outcome": "ok"}
+{"at": 1788836271.338166, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836271.338166, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836271.3431654, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.7, "input_tokens": 2277}
+{"at": 1788836272.5628054, "trace": null, "stage": "model.first_token", "elapsed_ms": 1218.59}
+{"at": 1788836273.9773624, "trace": null, "stage": "model.generate", "elapsed_ms": 2633.66, "input_tokens": 2277, "output_tokens": 13, "tools": true}
+{"at": 1788836273.9833636, "trace": null, "stage": "model.call", "elapsed_ms": 2645.39, "outcome": "ok"}
+{"at": 1788836273.9901612, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.01, "worker": "architect", "acquired": true}
+{"at": 1788836273.9901612, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836273.9921675, "trace": null, "stage": "model.tokenize", "elapsed_ms": 1.52, "input_tokens": 563}
+{"at": 1788836274.17496, "trace": null, "stage": "model.first_token", "elapsed_ms": 181.71}
+{"at": 1788836293.137294, "trace": null, "stage": "model.generate", "elapsed_ms": 19144.22, "input_tokens": 563, "output_tokens": 341, "tools": false}
+{"at": 1788836293.138294, "trace": null, "stage": "model.call", "elapsed_ms": 19148.67, "outcome": "ok"}
+{"at": 1788836293.1392946, "trace": null, "stage": "cognition.draft", "elapsed_ms": 19149.1, "outcome": "ok"}
+{"at": 1788836293.1392946, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836293.1392946, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836293.1442945, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.35, "input_tokens": 2325}
+{"at": 1788836294.4866061, "trace": null, "stage": "model.first_token", "elapsed_ms": 1341.92}
+{"at": 1788836295.8986194, "trace": null, "stage": "model.generate", "elapsed_ms": 2753.37, "input_tokens": 2325, "output_tokens": 13, "tools": true}
+{"at": 1788836295.9036174, "trace": null, "stage": "model.call", "elapsed_ms": 2764.73, "outcome": "ok"}
+{"at": 1788836295.9066224, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836295.9066224, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836295.9086175, "trace": null, "stage": "model.tokenize", "elapsed_ms": 1.67, "input_tokens": 563}
+{"at": 1788836296.083174, "trace": null, "stage": "model.first_token", "elapsed_ms": 174.12}
+{"at": 1788836311.8792233, "trace": null, "stage": "model.generate", "elapsed_ms": 15970.43, "input_tokens": 563, "output_tokens": 286, "tools": false}
+{"at": 1788836311.8812258, "trace": null, "stage": "model.call", "elapsed_ms": 15975.0, "outcome": "ok"}
+{"at": 1788836311.8812258, "trace": null, "stage": "cognition.draft", "elapsed_ms": 15975.44, "outcome": "ok"}
+{"at": 1788836311.882224, "trace": null, "stage": "tools.turn", "elapsed_ms": 180053.15, "outcome": "ok"}
+{"at": 1788836311.910224, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836311.9112258, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836311.9132245, "trace": null, "stage": "model.tokenize", "elapsed_ms": 1.08, "input_tokens": 195}
+{"at": 1788836311.988741, "trace": null, "stage": "model.first_token", "elapsed_ms": 75.63}
+{"at": 1788836324.1704848, "trace": null, "stage": "model.generate", "elapsed_ms": 12256.79, "input_tokens": 195, "output_tokens": 221, "tools": false}
+{"at": 1788836324.175485, "trace": null, "stage": "model.call", "elapsed_ms": 12264.43, "outcome": "ok"}
+{"at": 1788836324.175485, "trace": null, "stage": "cognition.draft", "elapsed_ms": 12265.14, "outcome": "ok"}
+{"at": 1788836324.176487, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836324.176487, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836324.1814873, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.9, "input_tokens": 1969}
+{"at": 1788836325.15654, "trace": null, "stage": "model.first_token", "elapsed_ms": 974.19}
+{"at": 1788836326.6214778, "trace": null, "stage": "model.generate", "elapsed_ms": 2438.96, "input_tokens": 1969, "output_tokens": 18, "tools": true}
+{"at": 1788836326.6284778, "trace": null, "stage": "model.call", "elapsed_ms": 2451.92, "outcome": "ok"}
+{"at": 1788836326.6344779, "trace": null, "stage": "tool.execute", "elapsed_ms": 6.08, "outcome": "ok"}
+{"at": 1788836326.6354802, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836326.6364818, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836326.638478, "trace": null, "stage": "model.tokenize", "elapsed_ms": 2.46, "input_tokens": 623}
+{"at": 1788836326.831517, "trace": null, "stage": "model.first_token", "elapsed_ms": 191.59}
+{"at": 1788836352.443736, "trace": null, "stage": "model.generate", "elapsed_ms": 25803.81, "input_tokens": 623, "output_tokens": 457, "tools": false}
+{"at": 1788836352.4447358, "trace": null, "stage": "model.call", "elapsed_ms": 25809.18, "outcome": "ok"}
+{"at": 1788836352.4457345, "trace": null, "stage": "cognition.draft", "elapsed_ms": 25809.61, "outcome": "ok"}
+{"at": 1788836352.4457345, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836352.4457345, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836352.4507382, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.02, "input_tokens": 1553}
+{"at": 1788836353.1399508, "trace": null, "stage": "model.first_token", "elapsed_ms": 689.04}
+{"at": 1788836353.7521114, "trace": null, "stage": "model.generate", "elapsed_ms": 1301.19, "input_tokens": 1553, "output_tokens": 5, "tools": true}
+{"at": 1788836353.7541118, "trace": null, "stage": "model.call", "elapsed_ms": 1307.78, "outcome": "ok"}
+{"at": 1788836353.755111, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836353.755111, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836353.760112, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.29, "input_tokens": 1680}
+{"at": 1788836354.5519273, "trace": null, "stage": "model.first_token", "elapsed_ms": 791.71}
+{"at": 1788836355.8438745, "trace": null, "stage": "model.generate", "elapsed_ms": 2083.46, "input_tokens": 1680, "output_tokens": 18, "tools": true}
+{"at": 1788836355.8460815, "trace": null, "stage": "model.call", "elapsed_ms": 2090.86, "outcome": "ok"}
+{"at": 1788836355.8481014, "trace": null, "stage": "tool.execute", "elapsed_ms": 1.91, "outcome": "ok"}
+{"at": 1788836355.8491027, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836355.8491027, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836355.852101, "trace": null, "stage": "model.tokenize", "elapsed_ms": 2.12, "input_tokens": 916}
+{"at": 1788836356.1660757, "trace": null, "stage": "model.first_token", "elapsed_ms": 313.39}
+{"at": 1788836376.5926623, "trace": null, "stage": "model.generate", "elapsed_ms": 20740.26, "input_tokens": 916, "output_tokens": 372, "tools": false}
+{"at": 1788836376.5936627, "trace": null, "stage": "model.call", "elapsed_ms": 20745.11, "outcome": "ok"}
+{"at": 1788836376.5946653, "trace": null, "stage": "cognition.draft", "elapsed_ms": 20745.8, "outcome": "ok"}
+{"at": 1788836376.5946653, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836376.5956652, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836376.5996695, "trace": null, "stage": "model.tokenize", "elapsed_ms": 3.48, "input_tokens": 1575}
+{"at": 1788836377.326176, "trace": null, "stage": "model.first_token", "elapsed_ms": 725.71}
+{"at": 1788836379.046126, "trace": null, "stage": "model.generate", "elapsed_ms": 2446.14, "input_tokens": 1575, "output_tokens": 26, "tools": true}
+{"at": 1788836379.0471244, "trace": null, "stage": "model.call", "elapsed_ms": 2452.44, "outcome": "ok"}
+{"at": 1788836379.0491254, "trace": null, "stage": "tool.execute", "elapsed_ms": 0.73, "outcome": "error"}
+{"at": 1788836379.0501256, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836379.0501256, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836379.0541244, "trace": null, "stage": "model.tokenize", "elapsed_ms": 3.57, "input_tokens": 1508}
+{"at": 1788836379.6852965, "trace": null, "stage": "model.first_token", "elapsed_ms": 630.67}
+{"at": 1788836381.0369005, "trace": null, "stage": "model.generate", "elapsed_ms": 1982.79, "input_tokens": 1508, "output_tokens": 18, "tools": true}
+{"at": 1788836381.0389032, "trace": null, "stage": "model.call", "elapsed_ms": 1988.85, "outcome": "ok"}
+{"at": 1788836381.0399008, "trace": null, "stage": "tool.execute", "elapsed_ms": 0.72, "outcome": "ok"}
+{"at": 1788836381.0414135, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836381.0414135, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836381.0444124, "trace": null, "stage": "model.tokenize", "elapsed_ms": 2.13, "input_tokens": 873}
+{"at": 1788836381.3304174, "trace": null, "stage": "model.first_token", "elapsed_ms": 285.63}
+{"at": 1788836403.0201578, "trace": null, "stage": "model.generate", "elapsed_ms": 21975.99, "input_tokens": 873, "output_tokens": 392, "tools": false}
+{"at": 1788836403.0221581, "trace": null, "stage": "model.call", "elapsed_ms": 21981.41, "outcome": "ok"}
+{"at": 1788836403.0231583, "trace": null, "stage": "cognition.draft", "elapsed_ms": 21981.87, "outcome": "ok"}
+{"at": 1788836403.0231583, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836403.0231583, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836403.0291588, "trace": null, "stage": "model.tokenize", "elapsed_ms": 5.05, "input_tokens": 2019}
+{"at": 1788836404.091692, "trace": null, "stage": "model.first_token", "elapsed_ms": 1061.5}
+{"at": 1788836405.8988495, "trace": null, "stage": "model.generate", "elapsed_ms": 2869.12, "input_tokens": 2019, "output_tokens": 24, "tools": true}
+{"at": 1788836405.9049578, "trace": null, "stage": "model.call", "elapsed_ms": 2882.07, "outcome": "ok"}
+{"at": 1788836405.9079573, "trace": null, "stage": "tool.execute", "elapsed_ms": 2.26, "outcome": "ok"}
+{"at": 1788836405.9089572, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.01, "worker": "architect", "acquired": true}
+{"at": 1788836405.9099588, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836405.9139564, "trace": null, "stage": "model.tokenize", "elapsed_ms": 3.46, "input_tokens": 2032}
+{"at": 1788836406.9686418, "trace": null, "stage": "model.first_token", "elapsed_ms": 1055.03}
+{"at": 1788836408.7848244, "trace": null, "stage": "model.generate", "elapsed_ms": 2870.39, "input_tokens": 2032, "output_tokens": 24, "tools": true}
+{"at": 1788836408.7918239, "trace": null, "stage": "model.call", "elapsed_ms": 2882.39, "outcome": "ok"}
+{"at": 1788836408.7958283, "trace": null, "stage": "tool.execute", "elapsed_ms": 2.95, "outcome": "ok"}
+{"at": 1788836408.796826, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.0, "worker": "architect", "acquired": true}
+{"at": 1788836408.796826, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.0}
+{"at": 1788836408.8018262, "trace": null, "stage": "model.tokenize", "elapsed_ms": 4.4, "input_tokens": 1874}
+{"at": 1788836409.7386487, "trace": null, "stage": "model.first_token", "elapsed_ms": 935.98}
+{"at": 1788836411.4663482, "trace": null, "stage": "model.generate", "elapsed_ms": 2664.44, "input_tokens": 1874, "output_tokens": 24, "tools": true}
+{"at": 1788836411.4723494, "trace": null, "stage": "model.call", "elapsed_ms": 2676.03, "outcome": "ok"}
+{"at": 1788836411.4753487, "trace": null, "stage": "tool.execute", "elapsed_ms": 2.18, "outcome": "ok"}
+{"at": 1788836411.4763525, "trace": null, "stage": "gpu.queue_wait", "elapsed_ms": 0.01, "worker": "architect", "acquired": true}
+{"at": 1788836411.477352, "trace": null, "stage": "model.ensure_loaded", "elapsed_ms": 0.01}
+{"at": 1788836411.4813485, "trace": null, "stage": "model.tokenize", "elapsed_ms": 3.38, "input_tokens": 1930}
+{"at": 1788836412.5829844, "trace": null, "stage": "model.first_token", "elapsed_ms": 1101.68}
+{"at": 1788836413.3556154, "trace": null, "stage": "model.generate", "elapsed_ms": 1874.56, "input_tokens": 1930, "output_tokens": 5, "tools": true}
+{"at": 1788836413.3626149, "trace": null, "stage": "model.call", "elapsed_ms": 1886.38, "outcome": "ok"}
+{"at": 1788836413.3636148, "trace": null, "stage": "tools.turn", "elapsed_ms": 101453.62, "outcome": "ok"}

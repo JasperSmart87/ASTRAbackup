@@ -1,0 +1,213 @@
+"""
+thought_frame.py - Parse Astra's Architect reasoning into a structured frame.
+
+The dream prompt asks the Architect to think before acting. This module makes that
+thinking machine-readable without requiring the model to be perfect: old
+OBSERVATION/HYPOTHESIS/MOVE responses still parse, while the richer frame gives
+the bridge and goal stack cleaner material to inspect.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Dict, Optional
+
+
+_SECTION_NAMES = (
+    "OBSERVATION",
+    "HYPOTHESIS",
+    "KNOWN FACTS",
+    "BLOCKER",
+    "CANDIDATE ACTIONS",
+    "EXPECTED OUTCOME",
+    "FINAL COMMAND",
+    "MOVE",
+    "COMMAND",
+)
+
+_SECTION_RE = re.compile(
+    r"(?im)^\s*("
+    + "|".join(re.escape(name) for name in _SECTION_NAMES)
+    + r")\s*:\s*"
+)
+
+_COMMAND_SECTION_KEYS = {"FINAL COMMAND", "MOVE", "COMMAND"}
+_FRAME_START_KEY = "OBSERVATION"
+_FRAME_CONTEXT_KEYS = {
+    "HYPOTHESIS",
+    "KNOWN FACTS",
+    "BLOCKER",
+    "CANDIDATE ACTIONS",
+    "EXPECTED OUTCOME",
+}
+
+
+@dataclass(frozen=True)
+class ThoughtFrame:
+    raw: str
+    sections: Dict[str, str]
+
+    @property
+    def observation(self) -> str:
+        return self.sections.get("OBSERVATION", "")
+
+    @property
+    def hypothesis(self) -> str:
+        return self.sections.get("HYPOTHESIS", "")
+
+    @property
+    def known_facts(self) -> str:
+        return self.sections.get("KNOWN FACTS", "")
+
+    @property
+    def blocker(self) -> str:
+        return self.sections.get("BLOCKER", "")
+
+    @property
+    def candidate_actions(self) -> str:
+        return self.sections.get("CANDIDATE ACTIONS", "")
+
+    @property
+    def expected_outcome(self) -> str:
+        return self.sections.get("EXPECTED OUTCOME", "")
+
+    @property
+    def command(self) -> str:
+        command = (
+            self.sections.get("FINAL COMMAND")
+            or self.sections.get("MOVE")
+            or self.sections.get("COMMAND")
+            or ""
+        )
+        return _trim_repeated_frame_tail(command).strip()
+
+    def summary(self, limit: int = 500) -> str:
+        parts = []
+        if self.observation:
+            parts.append(f"Observation: {self.observation}")
+        if self.hypothesis:
+            parts.append(f"Hypothesis: {self.hypothesis}")
+        if self.blocker:
+            parts.append(f"Blocker: {self.blocker}")
+        if self.expected_outcome:
+            parts.append(f"Expected: {self.expected_outcome}")
+        out = " | ".join(parts) or self.raw.strip()
+        return out[:limit]
+
+
+def _looks_like_legal_command(line: str) -> bool:
+    """True if line starts with VERB: payload for a known verb."""
+    s = (line or "").strip()
+    if not s or s.startswith("["):
+        return False
+    while s.startswith("*"):
+        s = s.lstrip("*").strip()
+    if ":" not in s:
+        return False
+    head = s.split(":", 1)[0].strip().upper().replace(" ", "_")
+    if "LEGAL" in head or head in {"VERB", "ONE", "MOVE", "COMMAND", "FINAL"}:
+        return False
+    if "[ONE" in s.upper() or "LEGAL VERB" in s.upper():
+        return False
+    try:
+        from command_model import KNOWN_VERBS, canonicalize_verb
+        v = canonicalize_verb(s) or head
+        return v in KNOWN_VERBS
+    except Exception:
+        return head in {
+            "PATCH", "SELF_IMPROVE", "EXPERIMENT", "READ", "WRITE",
+            "RESEARCH", "DEBUG", "FORGE", "RECORD", "HYPOTHESIZE",
+            "GENERATE_SI_CANDIDATES", "GENERATE_CANDIDATES", "CITE",
+        }
+
+
+def _pick_last_legal_command(raw: str) -> str:
+    """Scan FINAL COMMAND tags; return last legal VERB: payload.
+
+    Live 2026-07-30 17:04:46: template echo then real command.
+    """
+    text = raw or ""
+    # `(?:\s*\*\*)?` before the colon: live 2026-08-07 22:22:37, the model
+    # wrote `**FINAL COMMAND**: EXPERIMENT: ...` (closing bold BEFORE the
+    # colon) and every parser missed it -- a complete valid monologue died as
+    # "failed to output a COMMAND tag" and the cycle was wasted.
+    pattern = re.compile(
+        r"(?im)^\s*(?:\*\*\s*)?(?:FINAL\s+COMMAND|MOVE|COMMAND)"
+        r"(?:\s*\*\*)?\s*:\s*(.+)$"
+    )
+    last = ""
+    for m in pattern.finditer(text):
+        body = (m.group(1) or "").strip()
+        # Markdown **Final Command:** leaves a trailing * before payload.
+        body = body.lstrip("*").strip()
+        first = body.splitlines()[0].strip() if body else ""
+        first = first.strip("*").strip()
+        if _looks_like_legal_command(first):
+            last = first
+            continue
+        for ln in body.splitlines()[1:8]:
+            ln = ln.strip().strip("*").strip()
+            if _looks_like_legal_command(ln):
+                last = ln
+                break
+    return last
+
+
+def parse_thought_frame(raw: str) -> ThoughtFrame:
+    text = raw or ""
+    matches = list(_SECTION_RE.finditer(text))
+    sections: Dict[str, str] = {}
+
+    for index, match in enumerate(matches):
+        key = match.group(1).upper()
+        start = match.end()
+        if key in _COMMAND_SECTION_KEYS:
+            # Body until next section (or EOF). Last command key wins below.
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        else:
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        value = text[start:end].strip()
+        if not value:
+            continue
+        # Narrative: first wins. Command sections: last wins (template echo).
+        if key in _COMMAND_SECTION_KEYS:
+            sections[key] = value
+        elif key not in sections:
+            sections[key] = value
+
+    # Prefer last legal-verb payload among FINAL COMMAND / MOVE / COMMAND tags.
+    best_cmd = _pick_last_legal_command(text)
+    if best_cmd:
+        sections["FINAL COMMAND"] = best_cmd
+
+    return ThoughtFrame(raw=text, sections=sections)
+
+
+def _trim_repeated_frame_tail(command: str) -> str:
+    """Drop duplicated thought frames accidentally appended after a command."""
+    text = command or ""
+    for match in _SECTION_RE.finditer(text):
+        if match.start() == 0:
+            continue
+        key = match.group(1).upper()
+        if key != _FRAME_START_KEY:
+            continue
+        tail = text[match.start():]
+        tail_keys = [m.group(1).upper() for m in _SECTION_RE.finditer(tail)]
+        if (
+            tail_keys
+            and tail_keys[0] == _FRAME_START_KEY
+            and any(k in _FRAME_CONTEXT_KEYS for k in tail_keys[1:])
+            and any(k in _COMMAND_SECTION_KEYS for k in tail_keys[1:])
+        ):
+            return text[:match.start()].rstrip()
+    return text
+
+
+def extract_command(raw: str) -> Optional[str]:
+    command = parse_thought_frame(raw).command
+    return command or None
+
+
+__all__ = ["ThoughtFrame", "parse_thought_frame", "extract_command", "_pick_last_legal_command", "_looks_like_legal_command"]

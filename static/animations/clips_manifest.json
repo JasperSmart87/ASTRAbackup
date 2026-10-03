@@ -1,0 +1,88 @@
+{
+  "present": {
+    "samba": {
+      "file": "SambaDancing.fbx",
+      "bytes": 3681360,
+      "url": "/static/animations/SambaDancing.fbx"
+    },
+    "mixamoChar": {
+      "file": "mixamo_character.fbx",
+      "bytes": 3080384,
+      "url": "/static/animations/mixamo_character.fbx"
+    },
+    "wave": {
+      "file": "Waving.fbx",
+      "bytes": 628272,
+      "url": "/static/animations/Waving.fbx"
+    },
+    "point": {
+      "file": "Pointing.fbx",
+      "bytes": 517440,
+      "url": "/static/animations/Pointing.fbx"
+    },
+    "highFive": {
+      "file": "StandingGreeting.fbx",
+      "bytes": 711008,
+      "url": "/static/animations/StandingGreeting.fbx"
+    },
+    "fistBump": {
+      "file": "Punching.fbx",
+      "bytes": 331680,
+      "url": "/static/animations/Punching.fbx"
+    },
+    "walk": {
+      "file": "Walking.fbx",
+      "bytes": 380496,
+      "url": "/static/animations/Walking.fbx"
+    },
+    "walkStart": {
+      "file": "FemaleStartWalking.fbx",
+      "bytes": 413616,
+      "url": "/static/animations/FemaleStartWalking.fbx"
+    },
+    "walkStop": {
+      "file": "FemaleStopWalking.fbx",
+      "bytes": 386624,
+      "url": "/static/animations/FemaleStopWalking.fbx"
+    },
+    "walkStopStart": {
+      "file": "FemaleStopAndStartWalking.fbx",
+      "bytes": 564816,
+      "url": "/static/animations/FemaleStopAndStartWalking.fbx"
+    },
+    "idle": {
+      "file": "Idle.fbx",
+      "bytes": 689232,
+      "url": "/static/animations/Idle.fbx"
+    },
+    "bored": {
+      "file": "Bored.fbx",
+      "bytes": 1157792,
+      "url": "/static/animations/Bored.fbx"
+    },
+    "situpToIdle": {
+      "file": "SitupToIdle.fbx",
+      "bytes": 660576,
+      "url": "/static/animations/SitupToIdle.fbx"
+    },
+    "turn": {
+      "file": "Turning.fbx",
+      "bytes": 373648,
+      "url": "/static/animations/Turning.fbx"
+    },
+    "turnLeft": {
+      "file": "LeftTurn.fbx",
+      "bytes": 366240,
+      "url": "/static/animations/LeftTurn.fbx"
+    },
+    "turnRight": {
+      "file": "Turning.fbx",
+      "bytes": 373648,
+      "url": "/static/animations/Turning.fbx"
+    }
+  },
+  "missing": [],
+  "extras": [],
+  "mixamo_download": "https://www.mixamo.com/",
+  "readme": "static/animations/README.md"
+}

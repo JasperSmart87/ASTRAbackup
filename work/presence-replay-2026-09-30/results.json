@@ -1,0 +1,1741 @@
+{
+ "segments": 434,
+ "RAW": 5265,
+ "ARRIVALS": 107,
+ "LEFT": 106,
+ "LONG": 27,
+ "EVENING": 0,
+ "PHANTOM": 0,
+ "stay_median_s": 1568.0,
+ "stay_max_s": 19601.0,
+ "absence_median_s_long": 4997.0,
+ "arrivals_by_day": {
+  "09-07": 3,
+  "09-08": 10,
+  "09-09": 6,
+  "09-10": 8,
+  "09-11": 1,
+  "09-12": 7,
+  "09-13": 2,
+  "09-14": 7,
+  "09-15": 8,
+  "09-16": 4,
+  "09-17": 1,
+  "09-18": 2,
+  "09-24": 5,
+  "09-25": 8,
+  "09-26": 6,
+  "09-27": 4,
+  "09-28": 14,
+  "09-29": 11
+ },
+ "edges": [
+  {
+   "edge": "arrived",
+   "at": 1788800427.0,
+   "absence_s": 87.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1788799404.0
+  },
+  {
+   "edge": "left",
+   "at": 1788808124.0,
+   "stay_s": 7697.0,
+   "segment_boot": 1788808322.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788817415.0,
+   "absence_s": 498.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788816887.0
+  },
+  {
+   "edge": "left",
+   "at": 1788819452.0,
+   "stay_s": 2037.0,
+   "segment_boot": 1788820071.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788821584.0,
+   "absence_s": 816.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788821212.0
+  },
+  {
+   "edge": "left",
+   "at": 1788826228.0,
+   "stay_s": 4644.0,
+   "segment_boot": 1788821800.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788831782.0,
+   "absence_s": 372.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788831413.0
+  },
+  {
+   "edge": "left",
+   "at": 1788831899.0,
+   "stay_s": 117.0,
+   "segment_boot": 1788832038.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788849620.0,
+   "absence_s": 17721.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788849374.0
+  },
+  {
+   "edge": "left",
+   "at": 1788852510.0,
+   "stay_s": 2890.0,
+   "segment_boot": 1788871127.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788871523.0,
+   "absence_s": 174.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788871127.0
+  },
+  {
+   "edge": "left",
+   "at": 1788873091.0,
+   "stay_s": 1568.0,
+   "segment_boot": 1788871990.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788875107.0,
+   "absence_s": 1338.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788871990.0
+  },
+  {
+   "edge": "left",
+   "at": 1788875224.0,
+   "stay_s": 117.0,
+   "segment_boot": 1788875682.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788880221.0,
+   "absence_s": 4997.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788875943.0
+  },
+  {
+   "edge": "left",
+   "at": 1788880350.0,
+   "stay_s": 129.0,
+   "segment_boot": 1788875943.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788885119.0,
+   "absence_s": 501.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788884669.0
+  },
+  {
+   "edge": "left",
+   "at": 1788885158.0,
+   "stay_s": 39.0,
+   "segment_boot": 1788885603.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788887421.0,
+   "absence_s": 2263.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788886599.0
+  },
+  {
+   "edge": "left",
+   "at": 1788887490.0,
+   "stay_s": 69.0,
+   "segment_boot": 1788886599.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788891226.0,
+   "absence_s": 2724.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788889579.0
+  },
+  {
+   "edge": "left",
+   "at": 1788891232.0,
+   "stay_s": 6.0,
+   "segment_boot": 1788892262.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788896696.0,
+   "absence_s": 140.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788896573.0
+  },
+  {
+   "edge": "left",
+   "at": 1788896870.0,
+   "stay_s": 174.0,
+   "segment_boot": 1788897433.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788903664.0,
+   "absence_s": 883.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1788903019.0
+  },
+  {
+   "edge": "left",
+   "at": 1788908902.0,
+   "stay_s": 5238.0,
+   "segment_boot": 1788909288.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788909591.0,
+   "absence_s": 689.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788909288.0
+  },
+  {
+   "edge": "left",
+   "at": 1788911371.0,
+   "stay_s": 1780.0,
+   "segment_boot": 1788911950.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788914798.0,
+   "absence_s": 3427.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788914630.0
+  },
+  {
+   "edge": "left",
+   "at": 1788914804.0,
+   "stay_s": 6.0,
+   "segment_boot": 1788915078.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788928874.0,
+   "absence_s": 14070.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788925913.0
+  },
+  {
+   "edge": "left",
+   "at": 1788928946.0,
+   "stay_s": 72.0,
+   "segment_boot": 1788968444.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788977057.0,
+   "absence_s": 1779.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788968444.0
+  },
+  {
+   "edge": "left",
+   "at": 1788977240.0,
+   "stay_s": 183.0,
+   "segment_boot": 1788968444.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788978284.0,
+   "absence_s": 1044.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788968444.0
+  },
+  {
+   "edge": "left",
+   "at": 1788983922.0,
+   "stay_s": 5638.0,
+   "segment_boot": 1788988303.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788994234.0,
+   "absence_s": 2954.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788991342.0
+  },
+  {
+   "edge": "left",
+   "at": 1788994429.0,
+   "stay_s": 195.0,
+   "segment_boot": 1788991342.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1788995593.0,
+   "absence_s": 1164.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788991342.0
+  },
+  {
+   "edge": "left",
+   "at": 1788996745.0,
+   "stay_s": 1152.0,
+   "segment_boot": 1788991342.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789022587.0,
+   "absence_s": 25842.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788991342.0
+  },
+  {
+   "edge": "left",
+   "at": 1789025623.0,
+   "stay_s": 3036.0,
+   "segment_boot": 1788991342.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789042282.0,
+   "absence_s": 16659.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1788991342.0
+  },
+  {
+   "edge": "left",
+   "at": 1789045043.0,
+   "stay_s": 2761.0,
+   "segment_boot": 1789043915.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789050545.0,
+   "absence_s": 5502.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789043915.0
+  },
+  {
+   "edge": "left",
+   "at": 1789052942.0,
+   "stay_s": 2397.0,
+   "segment_boot": 1789043915.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789055741.0,
+   "absence_s": 363.0,
+   "names": [
+    "someone unfamiliar",
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1789043915.0
+  },
+  {
+   "edge": "left",
+   "at": 1789058573.0,
+   "stay_s": 2832.0,
+   "segment_boot": 1789043915.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789060688.0,
+   "absence_s": 960.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789043915.0
+  },
+  {
+   "edge": "left",
+   "at": 1789060766.0,
+   "stay_s": 78.0,
+   "segment_boot": 1789043915.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789061537.0,
+   "absence_s": 771.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1789043915.0
+  },
+  {
+   "edge": "left",
+   "at": 1789063445.0,
+   "stay_s": 1908.0,
+   "segment_boot": 1789043915.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789064630.0,
+   "absence_s": 1185.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789043915.0
+  },
+  {
+   "edge": "left",
+   "at": 1789067363.0,
+   "stay_s": 2733.0,
+   "segment_boot": 1789043915.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789110556.0,
+   "absence_s": 96.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789110391.0
+  },
+  {
+   "edge": "left",
+   "at": 1789113549.0,
+   "stay_s": 2993.0,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789222669.0,
+   "absence_s": 204.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "left",
+   "at": 1789227652.0,
+   "stay_s": 4983.0,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789228576.0,
+   "absence_s": 924.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "left",
+   "at": 1789229578.0,
+   "stay_s": 1002.0,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789230592.0,
+   "absence_s": 1014.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "left",
+   "at": 1789232785.0,
+   "stay_s": 2193.0,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789234348.0,
+   "absence_s": 1563.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "left",
+   "at": 1789234897.0,
+   "stay_s": 549.0,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789235737.0,
+   "absence_s": 840.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "left",
+   "at": 1789239823.0,
+   "stay_s": 4086.0,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789243474.0,
+   "absence_s": 3651.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1789222084.0
+  },
+  {
+   "edge": "left",
+   "at": 1789245679.0,
+   "stay_s": 2205.0,
+   "segment_boot": 1789245229.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789246885.0,
+   "absence_s": 1206.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789245229.0
+  },
+  {
+   "edge": "left",
+   "at": 1789246891.0,
+   "stay_s": 6.0,
+   "segment_boot": 1789259657.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789261338.0,
+   "absence_s": 852.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789260381.0
+  },
+  {
+   "edge": "left",
+   "at": 1789267087.0,
+   "stay_s": 5749.0,
+   "segment_boot": 1789261399.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789267972.0,
+   "absence_s": 885.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789261399.0
+  },
+  {
+   "edge": "left",
+   "at": 1789269124.0,
+   "stay_s": 1152.0,
+   "segment_boot": 1789268038.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789371636.0,
+   "absence_s": 187.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1789371513.0
+  },
+  {
+   "edge": "left",
+   "at": 1789371692.0,
+   "stay_s": 56.0,
+   "segment_boot": 1789372262.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789372436.0,
+   "absence_s": 744.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789372262.0
+  },
+  {
+   "edge": "left",
+   "at": 1789372940.0,
+   "stay_s": 504.0,
+   "segment_boot": 1789373348.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789397582.0,
+   "absence_s": 2097.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1789397123.0
+  },
+  {
+   "edge": "left",
+   "at": 1789403858.0,
+   "stay_s": 6276.0,
+   "segment_boot": 1789397123.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789405538.0,
+   "absence_s": 309.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789397123.0
+  },
+  {
+   "edge": "left",
+   "at": 1789411177.0,
+   "stay_s": 5639.0,
+   "segment_boot": 1789411132.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789412986.0,
+   "absence_s": 75.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789411132.0
+  },
+  {
+   "edge": "left",
+   "at": 1789415722.0,
+   "stay_s": 2736.0,
+   "segment_boot": 1789411132.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789416589.0,
+   "absence_s": 867.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1789411132.0
+  },
+  {
+   "edge": "left",
+   "at": 1789421308.0,
+   "stay_s": 4719.0,
+   "segment_boot": 1789411132.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789425172.0,
+   "absence_s": 192.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789411132.0
+  },
+  {
+   "edge": "left",
+   "at": 1789425181.0,
+   "stay_s": 9.0,
+   "segment_boot": 1789427040.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789427307.0,
+   "absence_s": 99.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789427040.0
+  },
+  {
+   "edge": "left",
+   "at": 1789428612.0,
+   "stay_s": 1305.0,
+   "segment_boot": 1789427040.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789429434.0,
+   "absence_s": 822.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789427040.0
+  },
+  {
+   "edge": "left",
+   "at": 1789431734.0,
+   "stay_s": 2300.0,
+   "segment_boot": 1789429997.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789432547.0,
+   "absence_s": 813.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789429997.0
+  },
+  {
+   "edge": "left",
+   "at": 1789433817.0,
+   "stay_s": 1270.0,
+   "segment_boot": 1789432959.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789486954.0,
+   "absence_s": 48697.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789486585.0
+  },
+  {
+   "edge": "left",
+   "at": 1789494461.0,
+   "stay_s": 7507.0,
+   "segment_boot": 1789495589.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789497059.0,
+   "absence_s": 138.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789495589.0
+  },
+  {
+   "edge": "left",
+   "at": 1789497968.0,
+   "stay_s": 909.0,
+   "segment_boot": 1789495589.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789500209.0,
+   "absence_s": 2241.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789495589.0
+  },
+  {
+   "edge": "left",
+   "at": 1789500242.0,
+   "stay_s": 33.0,
+   "segment_boot": 1789495589.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789501928.0,
+   "absence_s": 1686.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789495589.0
+  },
+  {
+   "edge": "left",
+   "at": 1789505564.0,
+   "stay_s": 3636.0,
+   "segment_boot": 1789495589.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789506332.0,
+   "absence_s": 768.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789495589.0
+  },
+  {
+   "edge": "left",
+   "at": 1789506356.0,
+   "stay_s": 24.0,
+   "segment_boot": 1789495589.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789538603.0,
+   "absence_s": 15831.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1789495589.0
+  },
+  {
+   "edge": "left",
+   "at": 1789540733.0,
+   "stay_s": 2130.0,
+   "segment_boot": 1789580922.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789581075.0,
+   "absence_s": 123.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789580979.0
+  },
+  {
+   "edge": "left",
+   "at": 1789582021.0,
+   "stay_s": 946.0,
+   "segment_boot": 1789581379.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789584007.0,
+   "absence_s": 1986.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789581379.0
+  },
+  {
+   "edge": "left",
+   "at": 1789586995.0,
+   "stay_s": 2988.0,
+   "segment_boot": 1789581379.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789594027.0,
+   "absence_s": 1173.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789581379.0
+  },
+  {
+   "edge": "left",
+   "at": 1789600800.0,
+   "stay_s": 6773.0,
+   "segment_boot": 1789600275.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789602210.0,
+   "absence_s": 1410.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1789600275.0
+  },
+  {
+   "edge": "left",
+   "at": 1789610016.0,
+   "stay_s": 7806.0,
+   "segment_boot": 1789652424.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789728184.0,
+   "absence_s": 114.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1789727668.0
+  },
+  {
+   "edge": "left",
+   "at": 1789734184.0,
+   "stay_s": 6000.0,
+   "segment_boot": 1789733518.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1789735204.0,
+   "absence_s": 1020.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1789733518.0
+  },
+  {
+   "edge": "left",
+   "at": 1789735726.0,
+   "stay_s": 522.0,
+   "segment_boot": 1790266285.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790268557.0,
+   "absence_s": 300.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790267636.0
+  },
+  {
+   "edge": "left",
+   "at": 1790271793.0,
+   "stay_s": 3236.0,
+   "segment_boot": 1790271940.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790273608.0,
+   "absence_s": 1815.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790271940.0
+  },
+  {
+   "edge": "left",
+   "at": 1790273623.0,
+   "stay_s": 15.0,
+   "segment_boot": 1790273853.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790274402.0,
+   "absence_s": 779.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790273853.0
+  },
+  {
+   "edge": "left",
+   "at": 1790278172.0,
+   "stay_s": 3770.0,
+   "segment_boot": 1790276528.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790279168.0,
+   "absence_s": 996.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790276528.0
+  },
+  {
+   "edge": "left",
+   "at": 1790284663.0,
+   "stay_s": 5495.0,
+   "segment_boot": 1790279875.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790285641.0,
+   "absence_s": 978.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790279875.0
+  },
+  {
+   "edge": "left",
+   "at": 1790285656.0,
+   "stay_s": 15.0,
+   "segment_boot": 1790318557.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790341297.0,
+   "absence_s": 55641.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790340175.0
+  },
+  {
+   "edge": "left",
+   "at": 1790343262.0,
+   "stay_s": 1965.0,
+   "segment_boot": 1790340175.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790349255.0,
+   "absence_s": 587.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790348811.0
+  },
+  {
+   "edge": "left",
+   "at": 1790350059.0,
+   "stay_s": 804.0,
+   "segment_boot": 1790349330.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790350737.0,
+   "absence_s": 678.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790349330.0
+  },
+  {
+   "edge": "left",
+   "at": 1790351043.0,
+   "stay_s": 306.0,
+   "segment_boot": 1790349330.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790353428.0,
+   "absence_s": 2385.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790349330.0
+  },
+  {
+   "edge": "left",
+   "at": 1790355093.0,
+   "stay_s": 1665.0,
+   "segment_boot": 1790349330.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790360475.0,
+   "absence_s": 2823.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790349330.0
+  },
+  {
+   "edge": "left",
+   "at": 1790360514.0,
+   "stay_s": 39.0,
+   "segment_boot": 1790361607.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790368222.0,
+   "absence_s": 183.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790366356.0
+  },
+  {
+   "edge": "left",
+   "at": 1790369015.0,
+   "stay_s": 793.0,
+   "segment_boot": 1790368553.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790369735.0,
+   "absence_s": 720.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790368553.0
+  },
+  {
+   "edge": "left",
+   "at": 1790371825.0,
+   "stay_s": 2090.0,
+   "segment_boot": 1790376353.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790376869.0,
+   "absence_s": 123.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790376353.0
+  },
+  {
+   "edge": "left",
+   "at": 1790377430.0,
+   "stay_s": 561.0,
+   "segment_boot": 1790376353.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790401295.0,
+   "absence_s": 16602.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790376353.0
+  },
+  {
+   "edge": "left",
+   "at": 1790407772.0,
+   "stay_s": 6477.0,
+   "segment_boot": 1790376353.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790412419.0,
+   "absence_s": 137.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790412314.0
+  },
+  {
+   "edge": "left",
+   "at": 1790413119.0,
+   "stay_s": 700.0,
+   "segment_boot": 1790413429.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790426056.0,
+   "absence_s": 12937.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790416096.0
+  },
+  {
+   "edge": "left",
+   "at": 1790427168.0,
+   "stay_s": 1112.0,
+   "segment_boot": 1790427009.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790427879.0,
+   "absence_s": 711.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790427009.0
+  },
+  {
+   "edge": "left",
+   "at": 1790430897.0,
+   "stay_s": 3018.0,
+   "segment_boot": 1790431675.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790443092.0,
+   "absence_s": 852.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790441736.0
+  },
+  {
+   "edge": "left",
+   "at": 1790443098.0,
+   "stay_s": 6.0,
+   "segment_boot": 1790443234.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790447583.0,
+   "absence_s": 1722.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790445825.0
+  },
+  {
+   "edge": "left",
+   "at": 1790447625.0,
+   "stay_s": 42.0,
+   "segment_boot": 1790445825.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790494992.0,
+   "absence_s": 120.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790490864.0
+  },
+  {
+   "edge": "left",
+   "at": 1790497598.0,
+   "stay_s": 2606.0,
+   "segment_boot": 1790496371.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790498894.0,
+   "absence_s": 516.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790496371.0
+  },
+  {
+   "edge": "left",
+   "at": 1790512816.0,
+   "stay_s": 13922.0,
+   "segment_boot": 1790509519.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790513683.0,
+   "absence_s": 867.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790509519.0
+  },
+  {
+   "edge": "left",
+   "at": 1790533284.0,
+   "stay_s": 19601.0,
+   "segment_boot": 1790519172.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790533998.0,
+   "absence_s": 714.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790519172.0
+  },
+  {
+   "edge": "left",
+   "at": 1790536119.0,
+   "stay_s": 2121.0,
+   "segment_boot": 1790540568.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790572134.0,
+   "absence_s": 31464.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790568252.0
+  },
+  {
+   "edge": "left",
+   "at": 1790573127.0,
+   "stay_s": 993.0,
+   "segment_boot": 1790568252.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790579129.0,
+   "absence_s": 408.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790578514.0
+  },
+  {
+   "edge": "left",
+   "at": 1790579135.0,
+   "stay_s": 6.0,
+   "segment_boot": 1790579685.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790582064.0,
+   "absence_s": 225.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790581389.0
+  },
+  {
+   "edge": "left",
+   "at": 1790582070.0,
+   "stay_s": 6.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790596683.0,
+   "absence_s": 12231.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790596719.0,
+   "stay_s": 36.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790598339.0,
+   "absence_s": 1620.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790598390.0,
+   "stay_s": 51.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790599143.0,
+   "absence_s": 753.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790600979.0,
+   "stay_s": 1836.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790601756.0,
+   "absence_s": 132.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790601942.0,
+   "stay_s": 186.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790608110.0,
+   "absence_s": 666.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790608314.0,
+   "stay_s": 204.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790609634.0,
+   "absence_s": 534.0,
+   "names": [
+    "Chrissy"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790610258.0,
+   "stay_s": 624.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790611068.0,
+   "absence_s": 810.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790612277.0,
+   "stay_s": 1209.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790614227.0,
+   "absence_s": 711.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790615055.0,
+   "stay_s": 828.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790616996.0,
+   "absence_s": 258.0,
+   "names": [
+    "someone unfamiliar"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790617803.0,
+   "stay_s": 807.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790622306.0,
+   "absence_s": 906.0,
+   "names": [
+    "Chrissy"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790624616.0,
+   "stay_s": 2310.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790635260.0,
+   "absence_s": 2235.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790635968.0,
+   "stay_s": 708.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790637672.0,
+   "absence_s": 1704.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790638515.0,
+   "stay_s": 843.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790651436.0,
+   "absence_s": 12921.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "left",
+   "at": 1790652009.0,
+   "stay_s": 573.0,
+   "segment_boot": 1790582574.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790666745.0,
+   "absence_s": 222.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790666007.0
+  },
+  {
+   "edge": "left",
+   "at": 1790668380.0,
+   "stay_s": 1635.0,
+   "segment_boot": 1790666007.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790692588.0,
+   "absence_s": 2145.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790685751.0
+  },
+  {
+   "edge": "left",
+   "at": 1790695222.0,
+   "stay_s": 2634.0,
+   "segment_boot": 1790695607.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790696135.0,
+   "absence_s": 913.0,
+   "names": [
+    "Chrissy"
+   ],
+   "looking": false,
+   "segment_boot": 1790695958.0
+  },
+  {
+   "edge": "left",
+   "at": 1790701479.0,
+   "stay_s": 5344.0,
+   "segment_boot": 1790701965.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790702178.0,
+   "absence_s": 699.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790701965.0
+  },
+  {
+   "edge": "left",
+   "at": 1790704387.0,
+   "stay_s": 2209.0,
+   "segment_boot": 1790704820.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790705300.0,
+   "absence_s": 913.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790704820.0
+  },
+  {
+   "edge": "left",
+   "at": 1790705372.0,
+   "stay_s": 72.0,
+   "segment_boot": 1790705932.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790706046.0,
+   "absence_s": 674.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790705932.0
+  },
+  {
+   "edge": "left",
+   "at": 1790711052.0,
+   "stay_s": 5006.0,
+   "segment_boot": 1790711531.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790712133.0,
+   "absence_s": 1081.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790711914.0
+  },
+  {
+   "edge": "left",
+   "at": 1790714038.0,
+   "stay_s": 1905.0,
+   "segment_boot": 1790711914.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790714884.0,
+   "absence_s": 846.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790711914.0
+  },
+  {
+   "edge": "left",
+   "at": 1790721456.0,
+   "stay_s": 6572.0,
+   "segment_boot": 1790719728.0
+  },
+  {
+   "edge": "arrived",
+   "at": 1790722395.0,
+   "absence_s": 939.0,
+   "names": [
+    "Jasper"
+   ],
+   "looking": false,
+   "segment_boot": 1790719728.0
+  }
+ ]
+}

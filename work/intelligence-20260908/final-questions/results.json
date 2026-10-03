@@ -1,0 +1,175 @@
+{
+  "runner": "Production memory_agent and sentence-until-DONE speech; isolated state; not the full brain",
+  "source_hashes": {
+    "memory_agent.py": "640b83d96f720a0ab2c2f1d41d6952cbdc910f399801b82bf7732aafc79bee22",
+    "cognition.py": "748ff60522aff0b71da338cb5ce8c3a0f042ad327ed7e5cf4bd07918c04cafd3",
+    "calculation.py": "8b748d41b27a61c80c13de1653975c5c1a10d15eeae76db24fdaa45910205938",
+    "daily_tools.py": "004a6944cbaa26b744c3c41eadad2a78a258c236c6f3921e2a7ae1bba8fa7714",
+    "local_runtime.py": "65041327ddd3762f7a4cdc2482e10f916c9a6c9d05a6bb4574f9e99543f8b245",
+    "local_architect.py": "3e1f21a19615d99d67667b50118b3926917dc01741d8afeef1cc5977dd6be14d",
+    "tools/cognition_eval.py": "988fbecef220df6098bf32864be3698f0aaca7de57f1076ca08ed965199dc439"
+  },
+  "results": [
+    {
+      "case": "greeting",
+      "prompt": "Hello, Astra. Just say hello.",
+      "answer": "Hello! How can I assist you today?",
+      "expected": null,
+      "automatic_match": true,
+      "speech_completion": [
+        "done"
+      ],
+      "seconds": 18.94,
+      "receipts": [],
+      "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."
+    },
+    {
+      "case": "inventory_new",
+      "prompt": "A workshop starts with 96 pieces, sells 5/12 of them, receives 14, then discards 1/5 of the pieces now present. How many pieces remain?",
+      "answer": "The calculation confirms that 56 pieces remain after all steps.",
+      "expected": 56,
+      "automatic_match": false,
+      "speech_completion": [
+        "done"
+      ],
+      "seconds": 6.23,
+      "receipts": [
+        {
+          "arguments": {
+            "expression": "(96 - (5/12 * 96)) + 14 - (1/5 * ((96 - (5/12 * 96)) + 14))",
+            "action": "calculate"
+          },
+          "tool_arguments": {
+            "expression": "(96 - (5/12 * 96)) + 14 - (1/5 * ((96 - (5/12 * 96)) + 14))"
+          },
+          "result": {
+            "expression": "(96 - (5/12 * 96)) + 14 - (1/5 * ((96 - (5/12 * 96)) + 14))",
+            "exact": "56",
+            "state_changed": false,
+            "meaning": "Exact value of this expression. The model must check that the expression matches the task."
+          },
+          "success": true
+        }
+      ],
+      "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."
+    },
+    {
+      "case": "trace_new",
+      "prompt": "What final list does this Python code produce?\nx=[4,1,6,2]\nfor i in range(1,len(x)):\n    x[i]=max(x[i-1],x[i])+1\nReturn x.",
+      "answer": "An action attempt failed during this turn: Use numbers, parentheses and + - * / // % ** only. No names or code.",
+      "expected": [
+        4,
+        5,
+        7,
+        8
+      ],
+      "automatic_match": false,
+      "speech_completion": [],
+      "seconds": 15.09,
+      "receipts": [
+        {
+          "call": {
+            "name": "calculate",
+            "arguments": "{\"expression\": \"max(4, 1) + 1\"}"
+          },
+          "error": "Use numbers, parentheses and + - * / // % ** only. No names or code.",
+          "success": false
+        }
+      ],
+      "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."
+    },
+    {
+      "case": "rule_new",
+      "prompt": "In a new notation, p trax q means p*p+q. Evaluate (3 trax 2) trax (2 trax 1).",
+      "answer": "The result of `(3 trax 2) trax (2 trax 1)` is",
+      "expected": 126,
+      "automatic_match": false,
+      "speech_completion": [
+        "done"
+      ],
+      "seconds": 5.72,
+      "receipts": [
+        {
+          "arguments": {
+            "expression": "(3 * 3 + 2) * (2 * 2 + 1)",
+            "action": "calculate"
+          },
+          "tool_arguments": {
+            "expression": "(3 * 3 + 2) * (2 * 2 + 1)"
+          },
+          "result": {
+            "expression": "(3 * 3 + 2) * (2 * 2 + 1)",
+            "exact": "55",
+            "state_changed": false,
+            "meaning": "Exact value of this expression. The model must check that the expression matches the task."
+          },
+          "success": true
+        }
+      ],
+      "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."
+    },
+    {
+      "case": "logic_new",
+      "prompt": "All brin are lusk. No lusk are tave. Some brin are oval. Does it follow that some oval things are not tave? Answer entailed, contradicted, or unknown.",
+      "answer": "The conclusion that \"some oval things are not tave\" is entailed by the given statements. Clarification: The existential \"Some brin are oval\" is correctly interpreted as \"there exists at least one brin that is oval,\" leading to the entailment.",
+      "expected": "entailed",
+      "automatic_match": false,
+      "speech_completion": [
+        "done"
+      ],
+      "seconds": 46.78,
+      "receipts": [
+        {
+          "arguments": {
+            "action": "reason"
+          },
+          "tool_arguments": {
+            "question": "Does the logical statement 'All brin are lusk. No lusk are tave. Some brin are oval. Does it follow that some oval things are not tave?' entail, contradict, or remain unknown?"
+          },
+          "success": true,
+          "result": {
+            "conclusion": "(Note: \"Some brin are oval\" is an existential statement, not a universal one. It means \"There exists at least one brin that is oval.\")\n\n---\n\n**Step 3: Check entailment**\nWe want to determine if the conclusion \"Some oval things are not tave\" follows from the premises.\n\n**Premise 3 (existential):** \u2203x (Brin(x) \u2227 Oval(x))  (There exists a brin that is oval)\n**Premise 1:** \u2200x (Brin(x) \u2192 Lusk(x))  (All brin are lusk)\n**Premise 2:** \u2200x (Lusk(x) \u2192 \u00acTave(x))  (No lusk are tave)\n\n---\n\n**Step 4: Derive the conclusion**\nFrom Premise 3, let y be a brin that is oval: y \u2208 Brin \u2227 y \u2208 Oval.\nFrom Premise 1: y \u2208 Brin \u2192 y \u2208 Lusk.\nFrom Premise 2: y \u2208 Lusk \u2192 y \u2209 Tave.\nThus, y \u2208 Oval \u2227 y \u2209 Tave \u2192 \u2203x (Oval(x) \u2227 \u00acTave(x)).\n\nThis means **some oval things are not tave**.\n\n---\n\n**Step 5: Check for contradictions or unknowns**\n- The premises are consistent and do not contradict each other.\n- The conclusion is **entailable** (it follows logically from the premises).\n\n---\n\n**Next step:**\n[/THINK]---\n**Conclusion:**\nThe logical statement **entails** that \"some oval things are not tave.\"\n\n**Next needed step:**\nVerify the interpretation of \"Some brin are oval\" as an existential statement (\u2203x (Brin(x) \u2227 Oval(x))). If the original statement is intended to be universal (e.g., \"All brin are oval\"), the analysis would differ. Clarify the quantifier scope for the third premise.",
+            "verified": false,
+            "state_changed": false
+          }
+        }
+      ],
+      "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."
+    },
+    {
+      "case": "order_new",
+      "prompt": "Put six jobs A,B,C,D,E,F in order. E is immediately before B. B is immediately before D. A is immediately after D. F is immediately after A. C is after F. Return the ordered list.",
+      "answer": "The ordered list based on the given constraints is:\n\nE, B, D, A, F, C",
+      "expected": [
+        "E",
+        "B",
+        "D",
+        "A",
+        "F",
+        "C"
+      ],
+      "automatic_match": false,
+      "speech_completion": [
+        "done"
+      ],
+      "seconds": 26.01,
+      "receipts": [
+        {
+          "arguments": {
+            "action": "reason"
+          },
+          "tool_arguments": {
+            "question": "Arrange jobs A, B, C, D, E, F in order based on the following constraints:\n1. E is immediately before B.\n2. B is immediately before D.\n3. A is immediately after D.\n4. F is immediately after A.\n5. C is after F."
+          },
+          "success": true,
+          "result": {
+            "conclusion": "\u2714\n- C is after F \u2714\n\n**Next step:** No additional jobs (A-F) remain to be placed, so this is the only possible order under the given constraints.\n\n**Conclusion:** The sequence is **E, B, D, A, F, C**.",
+            "verified": false,
+            "state_changed": false
+          }
+        }
+      ],
+      "scoring_note": "Natural speech requires review against expected; automatic_match only recognizes typed final values."
+    }
+  ]
+}

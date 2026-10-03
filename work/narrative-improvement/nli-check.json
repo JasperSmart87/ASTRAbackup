@@ -1,0 +1,66 @@
+[
+  {
+    "claim": "The guard accuses the courier.",
+    "scores": {
+      "contradiction": 0.9973,
+      "entailment": 0.0015,
+      "neutral": 0.0012
+    }
+  },
+  {
+    "claim": "The guard accuses the visitor.",
+    "scores": {
+      "contradiction": 0.0015,
+      "entailment": 0.992,
+      "neutral": 0.0065
+    }
+  },
+  {
+    "claim": "The gardener does not take the ladder.",
+    "scores": {
+      "contradiction": 0.0015,
+      "entailment": 0.9898,
+      "neutral": 0.0087
+    }
+  },
+  {
+    "claim": "The gardener does not take the key.",
+    "scores": {
+      "contradiction": 0.0008,
+      "entailment": 0.9942,
+      "neutral": 0.005
+    }
+  },
+  {
+    "claim": "The parcel remains on the table.",
+    "scores": {
+      "contradiction": 0.9885,
+      "entailment": 0.0064,
+      "neutral": 0.0051
+    }
+  },
+  {
+    "claim": "The parcel is no longer visible.",
+    "scores": {
+      "contradiction": 0.0009,
+      "entailment": 0.9925,
+      "neutral": 0.0066
+    }
+  },
+  {
+    "claim": "The executives carried out the attack.",
+    "scores": {
+      "contradiction": 0.9932,
+      "entailment": 0.0002,
+      "neutral": 0.0066
+    }
+  },
+  {
+    "claim": "The executives plan an attack.",
+    "scores": {
+      "contradiction": 0.0002,
+      "entailment": 0.997,
+      "neutral": 0.0028
+    }
+  }
+]

@@ -1,0 +1,287 @@
+"""
+outcome.py - Deterministic outcome labels for Astra's actions.
+
+Omega currently learns from broad success/error strings. This module turns a raw
+command result into stable labels such as FILE_PATCHED, TEST_FAILED, or NO_OUTPUT
+so prompts, goal tracking, and policy rewards can reason over explicit state.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Dict, Optional
+
+
+def _short(text: str, limit: int = 200) -> str:
+    """Truncate summary text to keep Outcome labels compact."""
+    s = str(text or "")
+    return s if len(s) <= limit else s[:limit] + "…"
+
+
+def command_verb(command: str) -> str:
+    try:
+        from command_model import canonicalize_verb
+        c = canonicalize_verb(command)
+        if c:
+            return c
+    except Exception:
+        pass
+    return (str(command or "").split(":", 1)[0].strip().upper() or "UNKNOWN")
+
+
+@dataclass(frozen=True)
+class Outcome:
+    label: str
+    success: bool
+    command_verb: str
+    summary: str
+    step_advanced: bool = False
+    flags: Dict[str, object] | None = None
+
+    def line(self) -> str:
+        flag_text = ""
+        if self.flags:
+            compact = ", ".join(f"{k}={v}" for k, v in sorted(self.flags.items()))
+            flag_text = f" ({compact})"
+        return f"{self.label}: {self.summary}{flag_text}"
+
+
+def classify_outcome(
+    command: str,
+    result: str,
+    *,
+    old_step: Optional[int] = None,
+    new_step: Optional[int] = None,
+) -> Outcome:
+    verb = command_verb(command)
+    text = str(result or "").strip()
+    upper = text.upper()
+    step_advanced = (
+        old_step is not None
+        and new_step is not None
+        and int(new_step) > int(old_step)
+    )
+
+    def out(label: str, success: bool, summary: str, **flags: object) -> Outcome:
+        return Outcome(
+            label=label,
+            success=success,
+            command_verb=verb,
+            summary=_short(summary),
+            step_advanced=step_advanced,
+            flags=flags or None,
+        )
+
+    if not text:
+        return out("NO_OUTPUT", False, "Tool returned no text.")
+    if upper.startswith("ABORTED BY PREFLIGHT"):
+        return out("PREFLIGHT_ABORTED", False, text)
+    if upper.startswith("ABORTED BY VERIFICATION"):
+        return out("VERIFICATION_ABORTED", False, text)
+    if "EXPERIMENT DOWNGRADED" in upper:
+        return out("LIMITATION_RECORDED", True, text)
+    if "NO MODULE NAMED" in upper:
+        match = re.search(r"No module named\s+['\"]?([A-Za-z0-9_]+)", text)
+        return out("IMPORT_FAILED", False, text, missing=(match.group(1) if match else "unknown"))
+    if "TIMED OUT" in upper or "TIMEOUT" in upper:
+        return out("TIMEOUT", False, text)
+    if "TRACEBACK" in upper or upper.startswith("ERROR") or " FAILED" in upper:
+        if verb == "TEST" or upper.startswith("TEST"):
+            return out("TEST_FAILED", False, text)
+        if verb in {"RUN", "PYTHON", "DEBUG", "EXPERIMENT"}:
+            return out("RUNTIME_FAILED", False, text)
+        return out("COMMAND_FAILED", False, text)
+    if verb == "TEST" or upper.startswith("TEST"):
+        return out("TEST_PASSED" if "PASS" in upper else "TEST_RESULT", "PASS" in upper, text)
+    if verb == "CONTINUITY":
+        return out("CONTINUITY_REPORTED", True, text)
+    if verb in {"SEARCH", "RESEARCH"}:
+        # The request-gate refusal is not literature (live 2026-08-07 22:13:
+        # a refused RESEARCH was stamped LITERATURE_FOUND/success, the step
+        # advanced, and the critic scored the refusal 0.70 -- refusals were
+        # REWARDING the verb the gate exists to decline).
+        if "WAS NOT REQUESTED" in upper or upper.startswith("BLOCKED"):
+            return out("RESEARCH_NOT_REQUESTED", False, text)
+        if "NO RELEVANT DATA" in upper or "NO RESULTS" in upper:
+            return out("LITERATURE_NOT_FOUND", False, text)
+        return out("LITERATURE_FOUND", True, text)
+    # ADVICE_FOR_GROK_RUN10 §3.1: SI / checkpoint text is never an experiment.
+    # Live 16:20: EXPERIMENT_RAN + "produced output -> [checkpoint] autonomy=…"
+    if (
+        "[CHECKPOINT]" in upper
+        or "RUNNING SELF-EVAL" in upper
+        or "APPRENTICE AUTO-COMPLETE" in upper
+        or "PRE-MODIFY" in upper
+        or "POST-MODIFY" in upper
+        or "SELF_IMPROVE:" in upper
+    ) and verb in {
+        "SELF_IMPROVE", "PATCH", "SHADOW_MERGE", "EXPERIMENT", "WRITE", "",
+    }:
+        return out(
+            "SELF_MOD_STATUS",
+            True if "SUCCESS" in upper or "COMMITTED" in upper or "OK" in upper else False,
+            text,
+        )
+    if verb == "SELF_IMPROVE":
+        if "SUCCESS" in upper or "SNAPSHOT" in upper or "[CHECKPOINT]" in upper:
+            return out("SELF_MOD_STATUS", True, text)
+        if upper.startswith("ERROR") or "BLOCKED" in upper or "ROLLED" in upper:
+            return out("SELF_MOD_FAILED", False, text)
+        return out("SELF_MOD_STATUS", False, text)
+    if verb == "EXPERIMENT" and upper.startswith("SUCCESS:"):
+        # Never stamp checkpoint/self-mod banners as EXPERIMENT_RAN.
+        if (
+            "[CHECKPOINT]" in upper
+            or "AUTONOMY=" in upper
+            or "APPRENTICE AUTO-COMPLETE" in upper
+            or "RUNNING SELF-EVAL" in upper
+        ):
+            return out("SELF_MOD_STATUS", True, text)
+        # Guard: "SUCCESS" alone would match "successfully" inside [ALREADY RAN]
+        # and [OVERWRITE GUARD] messages, stamping them as EXPERIMENT_RAN and
+        # corrupting _unrecorded_experiment's result_hint. Real experiment
+        # success always starts "SUCCESS: EXPERIMENT '...' ran (saved as ...)".
+        #
+        # The summary feeds format_outcome_for_prompt -> the GROUND-TRUTH VERDICT
+        # the architect is told to trust over my own impression (dream.py Run 39).
+        # _short() keeps only the first ~200 chars, which for the success message
+        # is ALL "ran (saved as ...)/RESULT_REF/Use RECORD" boilerplate -- the
+        # actual printed output sits AFTER the first newline and was truncated
+        # away. I then read a "success" verdict that showed NO output and
+        # narrated 0.78-scoring runs as "produced no measurable output" (live
+        # 2026-07-21 22:59-23:29), looping RESEARCH against a false premise. Lead
+        # the summary with the real OUTPUT so the verdict shows what I COMPUTED
+        # (or says plainly that nothing was printed). Label/success/step unchanged.
+        _tail = text.split("\n", 1)
+        _run_out = _tail[1].strip() if len(_tail) > 1 else ""
+        # Drop system-status lines from the "produced output" lead-in
+        try:
+            from dream_prompts import split_measured_vs_system_output as _smv
+            _meas, _sys = _smv(_run_out)
+            if _meas and _meas != "(no measurable stdout)":
+                _summary = f"produced output -> {_meas}"
+            elif _sys and _sys != "(none)":
+                _summary = (
+                    "ran but MEASURED OUTPUT empty; SYSTEM STATUS only "
+                    f"(do not RECORD): {_sys[:180]}"
+                )
+            else:
+                _summary = (
+                    "ran but printed NOTHING measurable "
+                    "(add a print of a computed value to gather evidence)."
+                )
+        except Exception:
+            _summary = (f"produced output -> {_run_out}" if _run_out
+                        else "ran but printed NOTHING measurable "
+                             "(add a print of a computed value to gather evidence).")
+        return out("EXPERIMENT_RAN", True, _summary)
+    if verb == "READ" and upper.startswith("SUCCESS"):
+        return out("FILE_READ", True, text)
+    if verb in {"RUN", "PYTHON", "EXECUTE_TOOL"} and "SUCCESS" in upper:
+        return out("CODE_RAN", True, text)
+    if verb == "DELETE" and upper.startswith("SUCCESS") and "ARCHIVED" in upper:
+        return out("FILE_ARCHIVED", True, text)
+    if verb == "RESTORE" and upper.startswith("SUCCESS"):
+        return out("FILE_RESTORED", True, text)
+    if verb == "INSTALL" and upper.startswith("SUCCESS"):
+        return out("PACKAGE_INSTALLED", True, text)
+    if verb == "WRITE" and "SUCCESS" in upper:
+        return out("FILE_WRITTEN", True, text)
+    if verb == "PATCH" and "SUCCESS" in upper:
+        return out("FILE_PATCHED", True, text)
+    if verb == "FORGE" and "SUCCESS" in upper:
+        return out("TOOL_FORGED", True, text)
+    if verb == "CITE" and "SUCCESS" in upper:
+        return out("LITERATURE_CITED", True, text)
+    if verb in {"HYPOTHESIZE", "RECORD", "CITE", "VERIFY", "DRAFT", "SYNTHESIZE"}:
+        if upper.startswith("NOTE"):
+            return out("PAPER_NEEDS_EVIDENCE", False, text)
+        return out("PAPER_UPDATED", True, text)
+    if verb in {"RUN", "PYTHON", "DEBUG"} and "NO OUTPUT" in upper:
+        return out("NO_OUTPUT", True, text)
+    if "SUCCESS" in upper or upper.startswith("PASS"):
+        return out("GOAL_ADVANCED" if step_advanced else "COMMAND_SUCCEEDED", True, text)
+    return out("OBSERVED", False, text)
+
+
+def format_outcome_for_prompt(outcome: Optional[Outcome]) -> str:
+    if outcome is None:
+        return "(no classified outcome yet)"
+    status = "success" if outcome.success else "not-success"
+    step = "step advanced" if outcome.step_advanced else "step unchanged"
+    return f"{outcome.label} ({status}; {step}): {outcome.summary}"
+
+def classify_outcome_with_context(
+    command: str,
+    result: str,
+    prior_outcomes: list,
+    *,
+    old_step: Optional[int] = None,
+    new_step: Optional[int] = None,
+) -> "Outcome":
+    """Context-aware classify_outcome that can upgrade to CODE_BUG.
+
+    Calls classify_outcome for the base label, then checks whether
+    detect_code_bug_pattern fires across prior_outcomes + this new outcome.
+    If the same Python exception class has appeared in >=2 consecutive failed
+    outcomes (including this one), the label is upgraded to CODE_BUG so the
+    continuity bridge and goal-stack machinery can track it as a distinct
+    signal — not just a generic RUNTIME_FAILED.
+
+    Backward-compatible: callers that don't have prior_outcomes can pass [].
+    """
+    base = classify_outcome(command, result, old_step=old_step, new_step=new_step)
+    window = list(prior_outcomes or []) + [base]
+    bug_class = detect_code_bug_pattern(window)
+    if bug_class is None:
+        return base
+    # Upgrade the label; keep all other fields (success=False already for fails)
+    return Outcome(
+        label="CODE_BUG",
+        success=False,
+        command_verb=base.command_verb,
+        summary=f"[{bug_class} recurring] {base.summary}",
+        step_advanced=base.step_advanced,
+        flags={**(base.flags or {}), "bug_class": bug_class},
+    )
+
+
+
+
+# ---------------------------------------------------------------------------
+# Code-bug pattern detector
+# ---------------------------------------------------------------------------
+
+def detect_code_bug_pattern(recent_outcomes: list) -> Optional[str]:
+    """Scan the last N Outcome objects for a recurring error class.
+
+    Returns the exception class name (e.g. 'TypeError') if the same Python
+    exception class appears in >=2 consecutive RUNTIME_FAILED / COMMAND_FAILED
+    / TEST_FAILED outcomes, signalling that the bug is likely in ASTRA's own
+    code rather than the experiment.  Returns None otherwise.
+
+    Args:
+        recent_outcomes: list of Outcome objects (or None entries), newest last.
+    """
+    _EXC_RE = re.compile(r"\b([A-Z][a-zA-Z]+(?:Error|Exception))\b")
+    _FAIL_LABELS = {"RUNTIME_FAILED", "COMMAND_FAILED", "TEST_FAILED"}
+    consecutive_exc: list[str] = []
+    for outcome in reversed(recent_outcomes or []):
+        if outcome is None:
+            break
+        if getattr(outcome, "label", None) not in _FAIL_LABELS:
+            break
+        summary = getattr(outcome, "summary", "") or ""
+        m = _EXC_RE.search(summary)
+        if not m:
+            break
+        consecutive_exc.append(m.group(1))
+
+    if len(consecutive_exc) < 2:
+        return None
+    # All consecutive failures have the same exception class?
+    first = consecutive_exc[0]
+    if all(e == first for e in consecutive_exc):
+        return first
+    return None

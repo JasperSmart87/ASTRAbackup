@@ -1,0 +1,125 @@
+{
+  "action_status": "No daily action was recorded.",
+  "at": 1788821813.61918,
+  "completed": true,
+  "id": "01b68f2c-f3ea-4727-8a76-153ed181c310",
+  "origin": "human turn",
+  "process_id": 30588,
+  "receipts": [
+    {
+      "arguments": {
+        "action": "select_tools",
+        "group": "body"
+      },
+      "result": {
+        "available_tools": [
+          "read_body",
+          "world"
+        ],
+        "state_changed": false
+      },
+      "success": true
+    },
+    {
+      "arguments": {
+        "action": "world",
+        "identity": "ball"
+      },
+      "result": {
+        "command": {
+          "action": "attend",
+          "command_id": "vibc9e8e25e14c4436b73fc9c1918d2526-2",
+          "deliberate_model_choice": true,
+          "reason": "Astra selected the native world tool in this turn.",
+          "requested_at": 1788821861.959691,
+          "source": "astra_choice",
+          "target": "ball"
+        },
+        "completed": false,
+        "delivery": {
+          "intents": [
+            {
+              "hold": 15,
+              "id": "vibc9e8e25e14c4436b73fc9c1918d2526-2",
+              "op": "attend",
+              "reason": "Astra selected the native world tool",
+              "source": "astra_choice",
+              "target": "ball"
+            }
+          ],
+          "status": "ok"
+        },
+        "queued": true,
+        "text": "Requested attend ball. Inspect the live world to check the result."
+      },
+      "success": true,
+      "tool_arguments": {
+        "action": "attend",
+        "identity": "ball"
+      }
+    },
+    {
+      "arguments": {
+        "action": "read_body"
+      },
+      "result": {
+        "action_requested_this_turn": {
+          "action": "attend",
+          "command_id": "vibc9e8e25e14c4436b73fc9c1918d2526-2",
+          "deliberate_model_choice": true,
+          "movement_completed": false,
+          "outcome": null,
+          "reason": "Astra selected the native world tool in this turn.",
+          "requested_at": 1788821861.959691,
+          "source": "astra_choice",
+          "target": "ball"
+        },
+        "actions": [
+          {
+            "action": "attend",
+            "at": 1788821861.971,
+            "command_id": "vibc9e8e25e14c4436b73fc9c1918d2526-2",
+            "deliberate_model_choice": true,
+            "event_id": "1e3681a1-c26a-4c2e-af6a-37ecee0985d2:129",
+            "outcome": "dispatched",
+            "reason": "Astra selected the native world tool",
+            "source": "astra_choice",
+            "target": "ball"
+          },
+          {
+            "action": "attend",
+            "at": 1788821861.968,
+            "command_id": "vibc9e8e25e14c4436b73fc9c1918d2526-2",
+            "deliberate_model_choice": true,
+            "event_id": "1eb9526d-50bf-4773-93b9-ae49a0e1359f:10",
+            "outcome": "dispatched",
+            "reason": "Astra selected the native world tool",
+            "source": "astra_choice",
+            "target": "ball"
+          }
+        ],
+        "body_live": true,
+        "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement.",
+        "posture": {
+          "height": 1.468,
+          "lean": 0.123,
+          "name": "standing",
+          "parts": [
+            "this is work"
+          ],
+          "said": "Standing \u2014 this is work.",
+          "side": -0.004,
+          "twist": -0.009
+        }
+      },
+      "success": true,
+      "tool_arguments": {}
+    }
+  ],
+  "request": "Use select_tools with group body. Use world with action attend and identity ball in your virtual vessel. Do this once. Then call read_body. Explain who selected that command and whether it completed. This request concerns the virtual ball, not the physical camera.",
+  "response": "The attend command to the virtual ball was explicitly chosen by Astra, using the native world tool. It was queued but not completed. The body state confirms the action was dispatched (sent) but not yet delivered (executed).",
+  "source": "Astra live tool turn",
+  "speaker": null,
+  "speech_completion": "done",
+  "updated_at": 1788821885.065669
+}

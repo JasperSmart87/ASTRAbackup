@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Astra rig — self test</title>
+  <style>
+    body { background:#0b0e13; color:#e8eaee; font:13px/1.6 ui-monospace, Consolas, monospace; padding:20px; }
+    h1 { font-size:14px; letter-spacing:.14em; text-transform:uppercase; color:#ffb7d5; }
+    .pass { color:#7ddea8; } .fail { color:#ff7a9a; } .note { color:#8b919c; }
+    #out { white-space:pre-wrap; margin-top:14px; }
+    #summary { margin-top:16px; font-weight:700; }
+    canvas { border:1px solid #232a36; margin-top:16px; background:#0b0e13; }
+  </style>
+  <script type="importmap">
+  { "imports": { "three": "./js/vendor/three.module.min.js", "three/addons/": "./js/vendor/jsm/" } }
+  </script>
+</head>
+<body>
+  <h1>Astra rig · self test</h1>
+  <div class="note">Runs the rig + gait against a synthetic T-posed skeleton. No GLB needed.</div>
+  <div id="out"></div>
+  <div id="summary"></div>
+  <canvas id="preview" width="640" height="360"></canvas>
+
+<script type="module">
+import * as THREE from "three";
+import { Rig, poseWalk, strideLength, bodyOffset, classifyBone, GAIT } from "./js/astra_rig.mjs";
+
+const out = document.getElementById("out");
+let passed = 0, failed = 0;
+function check(name, ok, detail) {
+  (ok ? passed++ : failed++);
+  const div = document.createElement("div");
+  div.className = ok ? "pass" : "fail";
+  div.textContent = (ok ? "PASS  " : "FAIL  ") + name + (detail ? "   " + detail : "");
+  out.appendChild(div);
+}
+const near = (a, b, eps) => Math.abs(a - b) <= eps;
+
+/* ---------------- 1. name classification ---------------- */
+const NAME_CASES = [
+  ["Hips", "hips"], ["mixamorigHips", "hips"], ["J_Bip_C_Hips", "hips"],
+  ["Spine", "spine"], ["Spine1", "chest"], ["Spine2", "chestUpper"],
+  ["J_Bip_C_Chest", "chest"], ["J_Bip_C_UpperChest", "chestUpper"],
+  ["Neck", "neck"], ["Head", "head"], ["J_Bip_C_Head", "head"],
+  ["LeftArm", "leftArm"], ["J_Bip_L_UpperArm", "leftArm"], ["upper_arm.L", "leftArm"],
+  ["RightForeArm", "rightForeArm"], ["J_Bip_R_LowerArm", "rightForeArm"],
+  ["LeftUpLeg", "leftUpLeg"], ["J_Bip_L_UpperLeg", "leftUpLeg"], ["thigh.L", "leftUpLeg"],
+  ["LeftLeg", "leftLeg"], ["J_Bip_L_LowerLeg", "leftLeg"],
+  ["RightFoot", "rightFoot"], ["J_Bip_R_Foot", "rightFoot"],
+  ["LeftToeBase", "leftToe"], ["J_Sec_L_Bust1", "leftBust1"],
+  ["LeftEye", "leftEye"], ["J_Adj_L_FaceEye", "leftEye"],
+  ["Armature", null], ["HeadTop_End", null],
+];
+let nameFails = [];
+for (const [raw, want] of NAME_CASES) {
+  const got = classifyBone(raw);
+  if (got !== want) nameFails.push(`${raw} -> ${got} (want ${want})`);
+}
+check("bone names map across Mixamo / RPM / VRoid / Blender", nameFails.length === 0, nameFails.join("; "));
+
+/* ---------------- 2. synthetic T-posed skeleton ---------------- */
+function bone(name, x, y, z, parent) {
+  const b = new THREE.Bone();
+  b.name = name;
+  b.position.set(x, y, z);
+  parent.add(b);
+  return b;
+}
+function buildSkeleton() {
+  const root = new THREE.Group();
+  const model = new THREE.Group();
+  root.add(model);
+  const hips = bone("Hips", 0, 0.92, 0, model);
+  const spine = bone("Spine", 0, 0.10, 0, hips);
+  const chest = bone("Spine1", 0, 0.12, 0, spine);
+  const chestU = bone("Spine2", 0, 0.12, 0, chest);
+  const neck = bone("Neck", 0, 0.14, 0, chestU);
+  bone("Head", 0, 0.10, 0, neck);
+  for (const [side, sx] of [["Left", 1], ["Right", -1]]) {
+    // T-pose: arms straight out along X
+    const sh = bone(side + "Shoulder", sx * 0.05, 0.10, 0, chestU);
+    const arm = bone(side + "Arm", sx * 0.13, 0, 0, sh);
+    const fore = bone(side + "ForeArm", sx * 0.28, 0, 0, arm);
+    bone(side + "Hand", sx * 0.25, 0, 0, fore);
+    // Legs straight down, hips slightly apart
+    const up = bone(side + "UpLeg", sx * 0.09, -0.06, 0, hips);
+    const low = bone(side + "Leg", 0, -0.44, 0, up);
+    const foot = bone(side + "Foot", 0, -0.42, 0, low);
+    bone(side + "ToeBase", 0, -0.06, 0.10, foot);
+  }
+  root.updateMatrixWorld(true);
+  return { root, model };
+}
+
+const { root, model } = buildSkeleton();
+const rig = new Rig(root, model);
+const info = rig.summary();
+check("all core bones resolve on the synthetic rig", info.missing.length === 0, info.missing.join(","));
+check("leg length measured (~0.92m)", near(rig.legLength, 0.92, 0.05), "got " + rig.legLength);
+check("left/right lateral axes are opposite and measured",
+  rig.lateral.left === -rig.lateral.right, JSON.stringify(rig.lateral));
+
+/* ---------------- 3. rest correction brings the arms down ---------- */
+const wp = (b) => b.getWorldPosition(new THREE.Vector3());
+const tPoseHandY = wp(rig.bones.leftHand).y;
+const tPoseHandX = Math.abs(wp(rig.bones.leftHand).x);
+
+poseWalk(rig, { phase: 0, blend: 0, t: 0, profile: {} });
+root.updateMatrixWorld(true);
+const restHand = wp(rig.bones.leftHand);
+const restShoulder = wp(rig.bones.leftArm);
+check("T-pose is corrected: hand drops below the shoulder",
+  restHand.y < restShoulder.y - 0.25,
+  `hand y ${restHand.y.toFixed(3)} vs shoulder y ${restShoulder.y.toFixed(3)} (was ${tPoseHandY.toFixed(3)})`);
+check("arms tuck in toward the body",
+  Math.abs(restHand.x) < tPoseHandX * 0.5,
+  `hand |x| ${Math.abs(restHand.x).toFixed(3)} vs T-pose ${tPoseHandX.toFixed(3)}`);
+check("hands stay outside the hips (not clipping through the torso)",
+  Math.abs(restHand.x) > 0.06, `|x| ${Math.abs(restHand.x).toFixed(3)}`);
+
+/* ---------------- 4. gait: antiphase, knee timing, flat feet -------- */
+const N = 72;
+const samples = [];
+for (let i = 0; i < N; i++) {
+  const phase = (i / N) * Math.PI * 2;
+  poseWalk(rig, { phase, blend: 1, t: 0, profile: {} });
+  root.updateMatrixWorld(true);
+  samples.push({
+    phase,
+    lFoot: wp(rig.bones.leftFoot).clone(),
+    rFoot: wp(rig.bones.rightFoot).clone(),
+    lKnee: wp(rig.bones.leftLeg).clone(),
+    lFootQ: rig.bones.leftFoot.getWorldQuaternion(new THREE.Quaternion()).clone(),
+    hips: wp(rig.bones.hips).clone(),
+  });
+}
+
+const lz = samples.map((s) => s.lFoot.z);
+const rz = samples.map((s) => s.rFoot.z);
+const idxMax = (a) => a.indexOf(Math.max(...a));
+const phaseGap = Math.abs(samples[idxMax(lz)].phase - samples[idxMax(rz)].phase);
+check("legs are in antiphase (~pi apart)", near(Math.min(phaseGap, Math.PI * 2 - phaseGap), Math.PI, 0.5),
+  "gap " + phaseGap.toFixed(2) + " rad");
+
+const strideZ = Math.max(...lz) - Math.min(...lz);
+check("stride actually swings the foot fore/aft", strideZ > 0.25, "range " + strideZ.toFixed(3) + "m");
+
+// foot lift: highest during swing (cos(phase) > 0), lowest through stance
+const swingLift = Math.max(...samples.filter((s) => Math.cos(s.phase) > 0.5).map((s) => s.lFoot.y));
+const stanceLift = Math.max(...samples.filter((s) => Math.cos(s.phase) < -0.5).map((s) => s.lFoot.y));
+check("the foot lifts in swing and stays down in stance", swingLift > stanceLift + 0.02,
+  `swing ${swingLift.toFixed(3)} vs stance ${stanceLift.toFixed(3)}`);
+
+// sole stays level: foot world orientation barely changes through stance
+let maxTilt = 0;
+const restFootQ = samples[0].lFootQ;
+for (const s of samples) {
+  if (Math.cos(s.phase) < -0.3) {
+    const ang = restFootQ.angleTo(s.lFootQ);
+    maxTilt = Math.max(maxTilt, ang);
+  }
+}
+check("the sole stays flat through stance", maxTilt < 0.35, "max tilt " + (maxTilt * 57.3).toFixed(1) + "deg");
+
+// pelvis rises twice per stride
+const hy = samples.map((s) => s.hips.y);
+let peaks = 0;
+for (let i = 0; i < N; i++) {
+  const a = hy[(i - 1 + N) % N], b = hy[i], c = hy[(i + 1) % N];
+  if (b > a && b >= c) peaks++;
+}
+check("pelvis rises twice per stride (mid-stance peaks)", peaks === 2, "peaks " + peaks);
+
+/* ---------------- 5. no foot skating -------------------------------- */
+const speed = 1.1;
+const stride = strideLength(rig, {});
+check("stride length is plausible for a 1.66m figure", stride > 0.5 && stride < 1.5, stride.toFixed(3) + "m");
+// ground travel over one stride should match the foot's fore/aft excursion
+check("step length matches foot travel (no skating)",
+  near(stride / 2, strideZ, strideZ * 0.55),
+  `half-stride ${(stride / 2).toFixed(3)} vs foot range ${strideZ.toFixed(3)}`);
+
+/* ---------------- 6. sway is in phase with weight bearing ----------- */
+const swayAt = (p) => bodyOffset(rig, p, 1).x;
+// at phase pi the left leg is mid-stance, so the body should be over the left foot
+const leftMidStance = samples.find((s) => near(s.phase, Math.PI, 0.1));
+const leftSideSign = Math.sign(leftMidStance.lFoot.x - leftMidStance.rFoot.x);
+check("body sways over the weight-bearing leg",
+  Math.sign(swayAt(Math.PI)) === leftSideSign,
+  `sway ${swayAt(Math.PI).toFixed(3)}, left foot side ${leftSideSign}`);
+
+/* ---------------- 7. idle is quiet ---------------------------------- */
+poseWalk(rig, { phase: 1.0, blend: 0, t: 3.2, profile: {} });
+root.updateMatrixWorld(true);
+const idleL = wp(rig.bones.leftFoot), idleR = wp(rig.bones.rightFoot);
+check("feet are together and level when idle",
+  Math.abs(idleL.z - idleR.z) < 0.05 && Math.abs(idleL.y - idleR.y) < 0.03,
+  `dz ${(idleL.z - idleR.z).toFixed(3)} dy ${(idleL.y - idleR.y).toFixed(3)}`);
+check("stance is narrow (feet near the midline)",
+  Math.abs(idleL.x - idleR.x) < 0.30, `width ${Math.abs(idleL.x - idleR.x).toFixed(3)}m`);
+
+/* ---------------- summary + stick-figure preview -------------------- */
+const sum = document.getElementById("summary");
+sum.className = failed ? "fail" : "pass";
+sum.textContent = `${passed} passed, ${failed} failed`;
+window.__rigTest = { passed, failed, info, lateral: rig.lateral, stride };
+
+const ctx = document.getElementById("preview").getContext("2d");
+const LINKS = [
+  ["hips","spine"],["spine","chest"],["chest","chestUpper"],["chestUpper","neck"],["neck","head"],
+  ["chestUpper","leftShoulder"],["leftShoulder","leftArm"],["leftArm","leftForeArm"],["leftForeArm","leftHand"],
+  ["chestUpper","rightShoulder"],["rightShoulder","rightArm"],["rightArm","rightForeArm"],["rightForeArm","rightHand"],
+  ["hips","leftUpLeg"],["leftUpLeg","leftLeg"],["leftLeg","leftFoot"],["leftFoot","leftToe"],
+  ["hips","rightUpLeg"],["rightUpLeg","rightLeg"],["rightLeg","rightFoot"],["rightFoot","rightToe"],
+];
+let previewPhase = 0;
+function drawFrame() {
+  previewPhase = (previewPhase + 0.05) % (Math.PI * 2);
+  poseWalk(rig, { phase: previewPhase, blend: 1, t: performance.now() / 1000, profile: {} });
+  root.updateMatrixWorld(true);
+  const off = bodyOffset(rig, previewPhase, 1);
+  ctx.clearRect(0, 0, 640, 360);
+  ctx.strokeStyle = "#232a36";
+  ctx.beginPath(); ctx.moveTo(0, 330); ctx.lineTo(640, 330); ctx.stroke();
+  // two views: side (z,y) and front (x,y)
+  for (const [ox, proj, label] of [[170, (p) => [p.z, p.y], "side"], [470, (p) => [p.x, p.y], "front"]]) {
+    ctx.fillStyle = "#8b919c";
+    ctx.fillText(label, ox - 12, 24);
+    ctx.strokeStyle = "#ffb7d5";
+    ctx.lineWidth = 2.5;
+    for (const [a, b] of LINKS) {
+      const ba = rig.bones[a], bb = rig.bones[b];
+      if (!ba || !bb) continue;
+      const pa = proj(wp(ba)), pb = proj(wp(bb));
+      ctx.beginPath();
+      ctx.moveTo(ox + pa[0] * 160 + off.x * 160, 330 - (pa[1] + off.y) * 160);
+      ctx.lineTo(ox + pb[0] * 160 + off.x * 160, 330 - (pb[1] + off.y) * 160);
+      ctx.stroke();
+    }
+  }
+  requestAnimationFrame(drawFrame);
+}
+ctx.font = "11px monospace";
+drawFrame();
+</script>
+</body>
+</html>

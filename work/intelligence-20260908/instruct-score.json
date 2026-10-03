@@ -1,0 +1,148 @@
+{
+  "model": "C:\\Astra\\ASTRA-main\\models\\ministral-3-3b-bf16",
+  "total": 20,
+  "content_passed": 9,
+  "strict_passed": 6,
+  "results": [
+    {
+      "case": "arithmetic",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 2.49,
+      "output_tokens": 30
+    },
+    {
+      "case": "reverse_percentage",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 1.8,
+      "output_tokens": 32
+    },
+    {
+      "case": "logic_unknown",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 0.91,
+      "output_tokens": 15
+    },
+    {
+      "case": "logic_chain",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 0.76,
+      "output_tokens": 14
+    },
+    {
+      "case": "schedule",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 1.47,
+      "output_tokens": 26
+    },
+    {
+      "case": "code_trace",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 1.73,
+      "output_tokens": 31
+    },
+    {
+      "case": "new_rule",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 3.79,
+      "output_tokens": 67
+    },
+    {
+      "case": "evidence",
+      "content_passed": true,
+      "strict_passed": false,
+      "seconds": 0.94,
+      "output_tokens": 15
+    },
+    {
+      "case": "causal",
+      "content_passed": true,
+      "strict_passed": false,
+      "seconds": 1.72,
+      "output_tokens": 29
+    },
+    {
+      "case": "probability",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 0.97,
+      "output_tokens": 16
+    },
+    {
+      "case": "constraint",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 0.93,
+      "output_tokens": 17
+    },
+    {
+      "case": "state_updates",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 1.59,
+      "output_tokens": 28
+    },
+    {
+      "case": "uncertainty",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 0.79,
+      "output_tokens": 14
+    },
+    {
+      "case": "spatial",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 1.6,
+      "output_tokens": 28
+    },
+    {
+      "case": "correction",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 1.64,
+      "output_tokens": 29
+    },
+    {
+      "case": "conditions",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 0.76,
+      "output_tokens": 13
+    },
+    {
+      "case": "modular",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 0.87,
+      "output_tokens": 15
+    },
+    {
+      "case": "selection",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 1.25,
+      "output_tokens": 20
+    },
+    {
+      "case": "truth",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 1.01,
+      "output_tokens": 17
+    },
+    {
+      "case": "belief",
+      "content_passed": true,
+      "strict_passed": false,
+      "seconds": 2.15,
+      "output_tokens": 36
+    }
+  ]
+}

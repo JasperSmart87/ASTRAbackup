@@ -1,0 +1,49 @@
+[
+  {
+    "case": "arithmetic",
+    "reply_seconds": 20.76,
+    "first_audio_seconds": 24.22,
+    "completion": "done",
+    "tools": [
+      "calculate"
+    ],
+    "speech_played_chunks": 1,
+    "speech_skipped_chunks": 0,
+    "speech_failed_chunks": 0
+  },
+  {
+    "case": "logic",
+    "reply_seconds": 31.35,
+    "first_audio_seconds": 34.25,
+    "completion": "done",
+    "tools": [
+      "reason"
+    ],
+    "speech_played_chunks": 1,
+    "speech_skipped_chunks": 5,
+    "speech_failed_chunks": 0
+  },
+  {
+    "case": "new_rule",
+    "reply_seconds": 41.63,
+    "first_audio_seconds": 44.72,
+    "completion": "done",
+    "tools": [
+      "calculate",
+      "reason"
+    ],
+    "speech_played_chunks": 1,
+    "speech_skipped_chunks": 2,
+    "speech_failed_chunks": 0
+  },
+  {
+    "case": "speech",
+    "reply_seconds": 11.49,
+    "first_audio_seconds": 14.36,
+    "completion": "done",
+    "tools": [],
+    "speech_played_chunks": 6,
+    "speech_skipped_chunks": 0,
+    "speech_failed_chunks": 0
+  }
+]

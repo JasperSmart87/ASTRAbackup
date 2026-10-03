@@ -1,0 +1,320 @@
+[
+  {
+    "case": "playing13",
+    "split": "saved",
+    "mode": "system",
+    "question": "What is the speaker explaining now? Describe only what you can support from the latest video and audio.",
+    "acceptance": "Review against the saved evidence.",
+    "elapsed_s": 19.11983829998644,
+    "first_sentence_s": 5.904247500002384,
+    "answer": "The speaker is describing a modern drink formula, mentioning its \"more modern\" nature and comparing it to an older formula they previously called by name. They also note the drink's \"sugar thickness\" and ask how to make a free drink, implying a focus on the drink's characteristics and possibly its production or serving method. The audio transcript shows:\n- *\"I think that it's a more modern\"* (16.6 seconds ago)\n- *\"formula. Hmm, it's it's more That was what they call it\"* (11.6 seconds ago)\n- *\"they couldn't quite wrap in the 80s\"* (7.5 seconds ago)\n- *\"Like it's got that sugar thickness\"* (5.1 seconds ago)\n- *\"And how's that do?\"* (2.3 seconds ago)",
+    "completion": [
+      "done"
+    ],
+    "receipts": [],
+    "evidence": {
+      "active": true,
+      "image_observation": {
+        "description": "",
+        "status": "unavailable",
+        "time_reference": "No fresh image for the current source; earlier scenes are history",
+        "view_kind": "unknown",
+        "playback_status": "not established from sampled images",
+        "source": "vision model interpretation; details can be wrong",
+        "age_seconds": null
+      },
+      "recent_visual_sequence": [],
+      "scene_order": {
+        "earliest_observation_number": null,
+        "latest_observation_number": null,
+        "direction": "earlier -> later; higher observation numbers are more recent"
+      },
+      "sequence_guidance": "The numbered observations are ordered oldest to newest. A change in source_segment marks a title change. Do not invent actions between samples.",
+      "audio_transcripts_available": true,
+      "audio_guidance": "These are partial automatic transcripts. Preserve qualifications and what each number measures. An interval between events (every) is not a journey or action duration (takes). Do not complete a clipped sentence with guessed facts. Omit a number when its meaning is unclear. Explain what the speaker claims; these transcripts do not verify scientific claims. A transcript does not establish voice tone or which visible person spoke.",
+      "audio_source": {
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included",
+        "excludes_astra": true
+      },
+      "audio_transcripts": [
+        {
+          "text": "I think that it's a more modern.",
+          "age_seconds": 16.6,
+          "duration_seconds": 3.6053333333333333
+        },
+        {
+          "text": "formula. Hmm, it's it's more That was what they call it.",
+          "age_seconds": 11.6,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "they couldn't quite wrap in the 80s. How do you make a free drink?",
+          "age_seconds": 7.5,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "Like it's got that sugar thickness.",
+          "age_seconds": 5.1,
+          "duration_seconds": 2.1546666666666665
+        },
+        {
+          "text": "And how's that do? That's not about it.",
+          "age_seconds": 2.3,
+          "duration_seconds": 2.1333333333333333
+        }
+      ],
+      "sound_events": [],
+      "transcription_quality": "automatic speech recognition; music and singing can cause errors",
+      "audio_match_to_visible_person": "not assessed; these observations cannot establish a match or mismatch",
+      "source_lookup": "Use read_watch_source only for the selected window or page title. A title is not observation evidence."
+    }
+  },
+  {
+    "case": "playing14",
+    "split": "saved",
+    "mode": "system",
+    "question": "What is the speaker explaining now? Describe only what you can support from the latest video and audio.",
+    "acceptance": "Review against the saved evidence.",
+    "elapsed_s": 17.286563900008332,
+    "first_sentence_s": 5.447378300013952,
+    "answer": "The speaker is describing a mechanism involving a light band and mixing processes, likely related to a beverage fountain or similar device. The audio transcript suggests they are explaining how the beverages and light interact\u2014specifically mentioning a \"light band\" that affects the flow or appearance of the beverages, possibly as part of a mixing or dispensing system. The visible scene shows two men engaged in conversation, but the focus is on the audio description of the fountain mechanism. The key supported detail is the interaction between the light and the beverages, described as \"both of them mixing and mixing.\" The rest of the audio is unclear or incomplete due to automatic transcription errors.",
+    "completion": [
+      "done"
+    ],
+    "receipts": [],
+    "evidence": {
+      "active": true,
+      "image_observation": {
+        "description": "",
+        "status": "unavailable",
+        "time_reference": "No fresh image for the current source; earlier scenes are history",
+        "view_kind": "unknown",
+        "playback_status": "not established from sampled images",
+        "source": "vision model interpretation; details can be wrong",
+        "age_seconds": 30.4
+      },
+      "recent_visual_sequence": [
+        {
+          "observation_number": 1,
+          "time_reference": "LATEST recorded scene",
+          "description": "Two men are seated in armchairs in a cozy, well-decorated room with a fireplace. They are engaged in a conversation, with microphones in front of them.",
+          "age_seconds": 30.4,
+          "source_segment": 1
+        }
+      ],
+      "scene_order": {
+        "earliest_observation_number": 1,
+        "latest_observation_number": 1,
+        "direction": "earlier -> later; higher observation numbers are more recent"
+      },
+      "sequence_guidance": "The numbered observations are ordered oldest to newest. A change in source_segment marks a title change. Do not invent actions between samples.",
+      "audio_transcripts_available": true,
+      "audio_guidance": "These are partial automatic transcripts. Preserve qualifications and what each number measures. An interval between events (every) is not a journey or action duration (takes). Do not complete a clipped sentence with guessed facts. Omit a number when its meaning is unclear. Explain what the speaker claims; these transcripts do not verify scientific claims. A transcript does not establish voice tone or which visible person spoke.",
+      "audio_source": {
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included",
+        "excludes_astra": true
+      },
+      "audio_transcripts": [
+        {
+          "text": "I've seen it in a fountain, the beverages come out and you've got like a...",
+          "age_seconds": 18.4,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "And then a light band. Yeah. And that light band, that's both...",
+          "age_seconds": 14.8,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "both of them mixing and mixing.",
+          "age_seconds": 13.3,
+          "duration_seconds": 1.7493333333333334
+        },
+        {
+          "text": "Push your cup on the cheap scoot to the side.",
+          "age_seconds": 9.2,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "So the light being just falls in the way. You're mainly...",
+          "age_seconds": 5.5,
+          "duration_seconds": 3.989333333333333
+        }
+      ],
+      "sound_events": [],
+      "transcription_quality": "automatic speech recognition; music and singing can cause errors",
+      "audio_match_to_visible_person": "not assessed; these observations cannot establish a match or mismatch",
+      "source_lookup": "Use read_watch_source only for the selected window or page title. A title is not observation evidence."
+    }
+  },
+  {
+    "case": "playing11",
+    "split": "saved",
+    "mode": "system",
+    "question": "What is the speaker explaining now? Describe only what you can support from the latest video and audio.",
+    "acceptance": "Review against the saved evidence.",
+    "elapsed_s": 18.50660780002363,
+    "first_sentence_s": 9.26788050000323,
+    "answer": "The speaker is currently explaining that there is noone out there\u2014specifically, they state there is noone they can talk to in the current audio segment. The transcript says:\n\n*\"do. There's nobody out there.\" \"Anybody out there you can talk to?\"*\n*\"no i don't know and i know there's nobody out there that's\"*\n\nThe audio confirms they are questioning the presence of a communication partner or presence in general. The last statement explicitly denies interaction or presence.",
+    "completion": [
+      "done"
+    ],
+    "receipts": [],
+    "evidence": {
+      "active": true,
+      "image_observation": {
+        "description": "",
+        "status": "unavailable",
+        "time_reference": "No fresh image for the current source; earlier scenes are history",
+        "view_kind": "unknown",
+        "playback_status": "not established from sampled images",
+        "source": "vision model interpretation; details can be wrong",
+        "age_seconds": null
+      },
+      "recent_visual_sequence": [],
+      "scene_order": {
+        "earliest_observation_number": null,
+        "latest_observation_number": null,
+        "direction": "earlier -> later; higher observation numbers are more recent"
+      },
+      "sequence_guidance": "The numbered observations are ordered oldest to newest. A change in source_segment marks a title change. Do not invent actions between samples.",
+      "audio_transcripts_available": true,
+      "audio_guidance": "These are partial automatic transcripts. Preserve qualifications and what each number measures. An interval between events (every) is not a journey or action duration (takes). Do not complete a clipped sentence with guessed facts. Omit a number when its meaning is unclear. Explain what the speaker claims; these transcripts do not verify scientific claims. A transcript does not establish voice tone or which visible person spoke.",
+      "audio_source": {
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included",
+        "excludes_astra": true
+      },
+      "audio_transcripts": [
+        {
+          "text": "do. There's nobody out there.",
+          "age_seconds": 20.3,
+          "duration_seconds": 3.3493333333333335
+        },
+        {
+          "text": "Anybody out there you can talk to?",
+          "age_seconds": 16.2,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "And this is going to be back to a further perturbation theory QEC.",
+          "age_seconds": 12.6,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "no i don't know and i know there's nobody out there that's",
+          "age_seconds": 9.0,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "if I talk to the next, I know the next five or ten guys.",
+          "age_seconds": 3.6,
+          "duration_seconds": 3.989333333333333
+        }
+      ],
+      "sound_events": [],
+      "transcription_quality": "automatic speech recognition; music and singing can cause errors",
+      "audio_match_to_visible_person": "not assessed; these observations cannot establish a match or mismatch",
+      "source_lookup": "Use read_watch_source only for the selected window or page title. A title is not observation evidence."
+    }
+  },
+  {
+    "case": "image1",
+    "split": "saved",
+    "mode": "system",
+    "question": "What can you see in the newest image? Describe the visible scene without inferring intent.",
+    "acceptance": "Review against the saved evidence.",
+    "elapsed_s": 12.05912890000036,
+    "first_sentence_s": 7.019544700044207,
+    "answer": "The newest image shows a man in a white shirt sitting at a desk. He is speaking into a microphone and gesturing with his right hand. The background consists of a stone wall. The scene is focused on the man and his immediate surroundings.",
+    "completion": [
+      "done"
+    ],
+    "receipts": [],
+    "evidence": {
+      "active": true,
+      "image_observation": {
+        "description": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+        "status": "available",
+        "time_reference": "CURRENT VIEW: use this for what is on screen now; earlier scenes are history",
+        "view_kind": "scene",
+        "playback_status": "not established from sampled images",
+        "source": "vision model interpretation; details can be wrong",
+        "age_seconds": 19.1
+      },
+      "recent_visual_sequence": [
+        {
+          "observation_number": 1,
+          "time_reference": "EARLIER scene",
+          "description": "The main video shows a large, circular metallic structure with a small object hanging inside. A man in a white shirt is visible in a smaller frame on the left, speaking and gesturing.",
+          "age_seconds": 76.4,
+          "source_segment": 1
+        },
+        {
+          "observation_number": 2,
+          "time_reference": "EARLIER scene",
+          "description": "A man in a white shirt with a logo on the chest is speaking into a microphone. He is raising his right fist in a gesture of emphasis.",
+          "age_seconds": 63.9,
+          "source_segment": 1
+        },
+        {
+          "observation_number": 3,
+          "time_reference": "LATEST recorded scene",
+          "description": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+          "age_seconds": 19.1,
+          "source_segment": 1
+        }
+      ],
+      "scene_order": {
+        "earliest_observation_number": 1,
+        "latest_observation_number": 3,
+        "direction": "earlier -> later; higher observation numbers are more recent"
+      },
+      "sequence_guidance": "The numbered observations are ordered oldest to newest. A change in source_segment marks a title change. Do not invent actions between samples.",
+      "audio_transcripts_available": true,
+      "audio_guidance": "These are partial automatic transcripts. Preserve qualifications and what each number measures. An interval between events (every) is not a journey or action duration (takes). Do not complete a clipped sentence with guessed facts. Omit a number when its meaning is unclear. Explain what the speaker claims; these transcripts do not verify scientific claims. A transcript does not establish voice tone or which visible person spoke.",
+      "audio_source": {
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included",
+        "excludes_astra": true
+      },
+      "audio_transcripts": [
+        {
+          "text": "a data acquisition system and it's converted into information that can be",
+          "age_seconds": 24.1,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "that can be displayed on a screen. Back when we were showing the other movies, that little car...",
+          "age_seconds": 20.5,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "on running along the bottom, we would take all our data that will contact.",
+          "age_seconds": 16.7,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "and it's the fastest way to record 20 channels.",
+          "age_seconds": 9.5,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "This is where we've evolved to is full vacuum.",
+          "age_seconds": 5.9,
+          "duration_seconds": 3.989333333333333
+        }
+      ],
+      "sound_events": [],
+      "transcription_quality": "automatic speech recognition; music and singing can cause errors",
+      "audio_match_to_visible_person": "not assessed; these observations cannot establish a match or mismatch",
+      "source_lookup": "Use read_watch_source only for the selected window or page title. A title is not observation evidence."
+    }
+  }
+]

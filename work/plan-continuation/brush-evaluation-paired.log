@@ -1,0 +1,24 @@
+log: C:\Astra\ASTRA-main\astra_workspace\brush\sensorimotor.jsonl
+  582 record(s), 38 valid wash observation(s)
+
+DATA VARIATION  PASS
+  canvases=14 washes=38
+  alpha 0.16..0.86   before-contrast 0.000..0.313
+  washes laid over visible marks: 26%
+
+GATE 5  ONLINE (prequential)  PASS
+  scored 26 wash(es) after cold start
+  model 0.0773   persistence 0.1210   running-mean 0.0974
+
+GATE 6  TRANSFER (frozen)  PASS
+  held out 3 canvas(es) -- 7 washes; trained on 31
+  model 0.0515   persistence 0.0965   running-mean 0.0837
+  mean_rgb 0.0513   std_rgb 0.0542
+  moves toward the wash colour: 100%
+  across-canvas alpha/std correlation: -0.012  (diagnostic only; starting contrast varies)
+  same-canvas stronger-wash check: 100% of 7 cases (need >=90%, >=5 cases)
+
+GATE 7  ABLATION  PASS
+  no model 0.0965   with model 0.0515   improvement +0.0449
+
+VERDICT: the wash forward model learns and transfers

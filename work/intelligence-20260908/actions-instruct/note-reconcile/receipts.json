@@ -1,0 +1,36 @@
+[
+  {
+    "arguments": {
+      "identity": "Evaluation note-reconcile",
+      "action": "read_activity"
+    },
+    "tool_arguments": {
+      "identity": "Evaluation note-reconcile"
+    },
+    "result": {
+      "id": "9fc36e2b-d79a-413d-baeb-2f25d5aa0457",
+      "title": "Evaluation note-reconcile",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "starting: 17\nreceipt: 6\nsold: 3\ncorrected_receipt: 4\nreturned: 2\ndiscarded: 1\nfinal: pending",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 2,
+      "created_at": 1788834455.7095485,
+      "updated_at": 1788834455.7260568,
+      "current_revision": 2,
+      "previous_revision": 1,
+      "snapshot_kind": "current",
+      "editing": "Current snapshot. Use this revision for an edit. Preserve fields the user did not ask to change."
+    },
+    "success": true
+  },
+  {
+    "call": {
+      "name": "model_generation"
+    },
+    "error": "The local model returned no usable tool response.",
+    "success": false
+  }
+]

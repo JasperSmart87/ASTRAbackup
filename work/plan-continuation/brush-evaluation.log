@@ -1,0 +1,27 @@
+log: C:\Astra\ASTRA-main\astra_workspace\brush\sensorimotor.jsonl
+  548 record(s), 33 valid wash observation(s)
+
+DATA VARIATION  FAIL
+  canvases=12 washes=33
+  alpha 0.16..0.86   before-contrast 0.000..0.303
+  washes laid over visible marks: 18%
+  thin: only 18% of washes land on a canvas with marks still showing -- need >= 25%, or the model only ever learns wash-over-wash
+
+  Gates 5-7 are NOT reportable on this log. A model can pass
+  them on a narrow repeated routine and generalise to nothing.
+
+GATE 5  ONLINE (prequential)  PASS
+  scored 21 wash(es) after cold start
+  model 0.0800   persistence 0.1264   running-mean 0.1020
+
+GATE 6  TRANSFER (frozen)  PASS
+  held out 2 canvas(es) -- 5 washes; trained on 28
+  model 0.0440   persistence 0.1935   running-mean 0.1205
+  mean_rgb 0.0853   std_rgb 0.0100
+  moves toward the wash colour: 100%
+  alpha vs predicted std correlation: -0.783  (want negative)
+
+GATE 7  ABLATION  PASS
+  no model 0.1935   with model 0.0440   improvement +0.1495
+
+VERDICT: NOT demonstrated

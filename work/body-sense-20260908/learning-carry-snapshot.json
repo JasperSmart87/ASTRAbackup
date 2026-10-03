@@ -1,0 +1,398 @@
+{
+  "cost": {
+    "idle": {
+      "effort": 0.988,
+      "risk": 1,
+      "strain": 1,
+      "drop": 0.101,
+      "count": 2322,
+      "failed": 1717,
+      "seconds": 16532.9,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    },
+    "nod": {
+      "effort": 0.953,
+      "risk": 0.892,
+      "strain": 1,
+      "drop": 0.138,
+      "count": 41,
+      "failed": 12,
+      "seconds": 2548.5,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    },
+    "speak": {
+      "effort": 0.756,
+      "risk": 1,
+      "strain": 1,
+      "drop": 0.093,
+      "count": 2680,
+      "failed": 978,
+      "seconds": 13209,
+      "predictionSamples": 1,
+      "effortError": 0.14600000000000002,
+      "riskError": 0
+    },
+    "shy": {
+      "effort": 0.763,
+      "risk": 0.978,
+      "strain": 0.867,
+      "drop": 0.154,
+      "count": 13,
+      "failed": 13,
+      "seconds": 28.9,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    },
+    "wave": {
+      "effort": 0.488,
+      "risk": 0.957,
+      "strain": 1,
+      "drop": 0.092,
+      "count": 279,
+      "failed": 259,
+      "seconds": 54429.5,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    },
+    "reach": {
+      "effort": 0.49,
+      "risk": 0.516,
+      "strain": 0.438,
+      "drop": 0.091,
+      "count": 2,
+      "failed": 1,
+      "seconds": 2,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    },
+    "offer": {
+      "effort": 0.43,
+      "risk": 0.302,
+      "strain": 0.25,
+      "drop": 0.045,
+      "count": 1,
+      "failed": 0,
+      "seconds": 1.1,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    },
+    "fistBump": {
+      "effort": 0.46,
+      "risk": 0.31,
+      "strain": 0.25,
+      "drop": 0.087,
+      "count": 1,
+      "failed": 0,
+      "seconds": 1,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    },
+    "think": {
+      "effort": 0.833,
+      "risk": 1,
+      "strain": 1,
+      "drop": 0.113,
+      "count": 163,
+      "failed": 160,
+      "seconds": 1506.1,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    },
+    "celebrate": {
+      "effort": 0.935,
+      "risk": 1,
+      "strain": 1,
+      "drop": 0.161,
+      "count": 2414,
+      "failed": 886,
+      "seconds": 9950.2,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    },
+    "walk": {
+      "effort": 1,
+      "risk": 1,
+      "strain": 1,
+      "drop": 0.145,
+      "count": 10472,
+      "failed": 6179,
+      "seconds": 65839.8,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    },
+    "stroll": {
+      "effort": 0.584,
+      "risk": 0.511,
+      "strain": 0.438,
+      "drop": 0.049,
+      "count": 2,
+      "failed": 2,
+      "seconds": 680.5,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    },
+    "sleep": {
+      "effort": 1,
+      "risk": 0.989,
+      "strain": 1,
+      "drop": 0.061,
+      "count": 240,
+      "failed": 240,
+      "seconds": 9291.2,
+      "predictionSamples": 0,
+      "effortError": null,
+      "riskError": null
+    }
+  },
+  "reach": {
+    "left": [
+      [
+        30,
+        1,
+        1
+      ],
+      [
+        34,
+        1,
+        1
+      ],
+      [
+        35,
+        0,
+        4
+      ],
+      [
+        54,
+        1,
+        1
+      ],
+      [
+        58,
+        1,
+        1
+      ],
+      [
+        59,
+        1,
+        2
+      ],
+      [
+        83,
+        2,
+        8
+      ],
+      [
+        102,
+        1,
+        1
+      ],
+      [
+        106,
+        7,
+        7
+      ],
+      [
+        127,
+        0,
+        2
+      ],
+      [
+        130,
+        2,
+        2
+      ],
+      [
+        131,
+        0,
+        2
+      ],
+      [
+        154,
+        4,
+        4
+      ]
+    ],
+    "right": [
+      [
+        30,
+        3,
+        3
+      ],
+      [
+        31,
+        0,
+        1
+      ],
+      [
+        34,
+        6,
+        6
+      ],
+      [
+        54,
+        3,
+        3
+      ],
+      [
+        55,
+        0,
+        5
+      ],
+      [
+        58,
+        28,
+        29
+      ],
+      [
+        59,
+        4,
+        31
+      ],
+      [
+        78,
+        314,
+        314
+      ],
+      [
+        79,
+        0,
+        314
+      ],
+      [
+        82,
+        59,
+        59
+      ],
+      [
+        83,
+        0,
+        59
+      ],
+      [
+        103,
+        1,
+        2
+      ],
+      [
+        104,
+        382,
+        2857
+      ],
+      [
+        106,
+        20,
+        21
+      ],
+      [
+        107,
+        7,
+        132
+      ],
+      [
+        110,
+        146,
+        146
+      ],
+      [
+        111,
+        165,
+        320
+      ],
+      [
+        126,
+        2,
+        2
+      ],
+      [
+        127,
+        0,
+        2
+      ],
+      [
+        150,
+        4,
+        4
+      ],
+      [
+        151,
+        0,
+        6
+      ],
+      [
+        154,
+        4,
+        4
+      ],
+      [
+        155,
+        0,
+        2
+      ]
+    ]
+  },
+  "armSpan": 0.429,
+  "contextCost": {
+    "[\"idle\",\"standing\"]": {
+      "effort": 0.988,
+      "risk": 1,
+      "strain": 1,
+      "drop": 0.101,
+      "count": 0,
+      "failed": 4,
+      "seconds": 0
+    },
+    "[\"walk\",\"walking\"]": {
+      "effort": 1,
+      "risk": 1,
+      "strain": 1,
+      "drop": 0.145,
+      "count": 0,
+      "failed": 4,
+      "seconds": 0
+    },
+    "[\"think\",\"standing\"]": {
+      "effort": 0.833,
+      "risk": 1,
+      "strain": 1,
+      "drop": 0.113,
+      "count": 0,
+      "failed": 1,
+      "seconds": 0
+    },
+    "[\"wave\",\"standing\"]": {
+      "effort": 0.488,
+      "risk": 0.957,
+      "strain": 1,
+      "drop": 0.092,
+      "count": 0,
+      "failed": 1,
+      "seconds": 0
+    },
+    "[\"speak\",\"standing\"]": {
+      "effort": 0.7555000000000001,
+      "risk": 1,
+      "strain": 1,
+      "drop": 0.09311266394612393,
+      "count": 1,
+      "failed": 2,
+      "seconds": 21.258000000000102,
+      "effortError": 0.14600000000000002,
+      "riskError": 0,
+      "predictionSamples": 1
+    }
+  },
+  "learningVersion": 1
+}

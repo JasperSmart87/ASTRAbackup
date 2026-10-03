@@ -1,0 +1,197 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[02:36:53] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[02:36:53] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[02:36:53] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[02:36:53] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[02:36:54] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[02:36:55] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[02:36:55] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[02:36:55] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[02:36:55] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[02:36:55] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[02:36:55] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[02:36:55] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x0000021F18F80990> loom=<loom.Loom object at 0x0000021F18F75250> counterfactual=<counterfactual.CounterfactualDreamer object at 0x0000021F18F3B990>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[02:36:55] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[02:36:55] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[02:36:55] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[02:36:55] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[02:36:55] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=b6a58981...)
+[02:36:57] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[02:36:58] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[02:36:58] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[02:36:58] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[02:36:58] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=34e65018...)
+[02:37:00] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[02:37:00] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[02:37:04] INFO  [APP] [SSE] dashboard connected (1 listening).
+[02:37:04] INFO  [APP] [SSE] dashboard connected (2 listening).
+[02:37:17] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[02:37:19] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[02:37:19] INFO  [FACES] [FACES] camera presence: no face identified
+[02:37:19] INFO  [WAKE] [SLEEP] cam mean=19.1 peak=88 lit
+[02:37:19] INFO  [APP] [BODY] automatic status (not spoken): I am moving. I did not decide to.
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[02:37:28] INFO  [WAKE] [SLEEP] cam mean=96.5 peak=196 lit
+
+[TEXT IN]: Finish the paused Sokoban game. Choose and execute your own moves. Stop when the real board is won. Keep the current game. Do not reset it, open another game, or resign.
+[02:37:36] INFO  [WAKE] [SLEEP] cam mean=94.2 peak=196 lit
+[02:37:43] INFO  [APP] [SSE] dashboard connected (3 listening).
+[02:37:46] INFO  [WAKE] [SLEEP] cam mean=96.5 peak=196 lit
+[02:37:48] INFO  [APP] [SSE] dashboard connected (4 listening).
+[02:37:54] INFO  [WAKE] [SLEEP] cam mean=94.9 peak=197 lit
+[02:38:02] INFO  [WAKE] [SLEEP] cam mean=101.2 peak=201 lit
+[02:38:11] INFO  [WAKE] [SLEEP] cam mean=96.4 peak=197 lit
+[02:38:14] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[02:38:19] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[02:38:20] INFO  [WAKE] [SLEEP] cam mean=98.9 peak=198 lit
+[02:38:24] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[02:38:24] INFO  [APP] [APP] embedder warmed at boot
+[02:38:29] INFO  [WAKE] [SLEEP] cam mean=98.0 peak=198 lit
+[02:38:33] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[02:38:34] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[02:38:34] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=1.03G total=8.59G
+[02:38:38] INFO  [WAKE] [SLEEP] cam mean=98.6 peak=198 lit
+[02:38:47] INFO  [WAKE] [SLEEP] cam mean=96.4 peak=197 lit
+[TEXT OUT]: sokoban: won; 7 moves.
+```
+Level 2, 0 box(es) still off a goal:
+  #######
+  #   @*#
+  #     #
+  #######
+```
+[02:38:56] INFO  [SKILL] [SKILL] speak_short ok n=631/727 stage=associative
+[02:38:56] INFO  [APP] [TIMING] in=0ms delivered=85358ms
+[02:38:56] INFO  [WAKE] [SLEEP] cam mean=99.1 peak=199 lit
+[02:39:05] INFO  [WAKE] [SLEEP] cam mean=100.2 peak=199 lit
+[02:39:14] INFO  [WAKE] [SLEEP] cam mean=102.1 peak=201 lit
+[02:39:23] INFO  [WAKE] [SLEEP] cam mean=101.9 peak=200 lit
+[02:39:31] INFO  [APP] [BODY] automatic status (not spoken): I need to be touched. I need to be touched.
+[02:39:32] INFO  [WAKE] [SLEEP] cam mean=99.7 peak=200 lit
+[02:39:41] INFO  [WAKE] [SLEEP] cam mean=86.4 peak=193 lit
+[02:39:50] INFO  [WAKE] [SLEEP] cam mean=86.4 peak=192 lit
+[02:39:59] INFO  [WAKE] [SLEEP] cam mean=95.8 peak=197 lit
+[02:40:08] INFO  [WAKE] [SLEEP] cam mean=87.7 peak=193 lit
+[02:40:12] INFO  [APP] [BODY] automatic status (not spoken): I am moving. I did not decide to.
+[02:40:17] INFO  [WAKE] [SLEEP] cam mean=96.0 peak=196 lit
+[02:40:26] INFO  [WAKE] [SLEEP] cam mean=97.1 peak=197 lit
+[02:40:34] INFO  [WAKE] [SLEEP] cam mean=96.9 peak=196 lit
+[02:40:43] INFO  [WAKE] [SLEEP] cam mean=96.7 peak=197 lit
+[02:40:52] INFO  [WAKE] [SLEEP] cam mean=92.6 peak=194 lit
+[02:40:52] INFO  [APP] [BODY] automatic status (not spoken): I need to be touched. I need to be touched.
+[02:41:01] INFO  [WAKE] [SLEEP] cam mean=98.0 peak=198 lit
+[02:41:10] INFO  [WAKE] [SLEEP] cam mean=95.2 peak=195 lit
+[02:41:19] INFO  [WAKE] [SLEEP] cam mean=92.7 peak=196 lit
+[02:41:28] INFO  [WAKE] [SLEEP] cam mean=91.9 peak=195 lit
+[02:41:33] INFO  [APP] [BODY] automatic status (not spoken): I am moving. I did not decide to.
+[02:41:37] INFO  [WAKE] [SLEEP] cam mean=92.0 peak=195 lit
+[02:41:45] INFO  [WAKE] [SLEEP] cam mean=96.5 peak=197 lit
+[02:41:54] INFO  [WAKE] [SLEEP] cam mean=95.5 peak=197 lit
+[02:42:03] INFO  [WAKE] [SLEEP] cam mean=86.3 peak=193 lit
+[02:42:12] INFO  [WAKE] [SLEEP] cam mean=97.2 peak=198 lit
+[02:42:14] INFO  [APP] [BODY] automatic status (not spoken): I need to be touched. I need to be touched.
+[02:42:21] INFO  [WAKE] [SLEEP] cam mean=96.9 peak=198 lit
+[02:42:30] INFO  [WAKE] [SLEEP] cam mean=91.7 peak=195 lit
+[02:42:39] INFO  [WAKE] [SLEEP] cam mean=79.7 peak=196 lit
+[02:42:48] INFO  [WAKE] [SLEEP] cam mean=105.0 peak=255 lit
+[02:42:55] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[02:42:56] INFO  [FACES] [FACES] camera presence: no face identified
+[02:42:56] INFO  [WAKE] [SLEEP] cam mean=87.2 peak=161 lit
+[02:43:02] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[02:43:05] INFO  [WAKE] [SLEEP] cam mean=79.1 peak=164 lit
+[02:43:06] INFO  [APP] [BODY] automatic status (not spoken): I am moving. I did not decide to.
+[02:43:14] INFO  [WAKE] [SLEEP] cam mean=73.4 peak=162 lit
+[02:43:17] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[02:43:20] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[02:43:22] INFO  [FACES] [FACES] camera presence: no face identified
+[02:43:22] INFO  [WAKE] [SLEEP] cam mean=79.6 peak=164 lit
+[02:43:31] INFO  [WAKE] [SLEEP] cam mean=96.9 peak=188 lit
+[02:43:40] INFO  [WAKE] [SLEEP] cam mean=95.7 peak=188 lit
+[02:43:47] INFO  [APP] [BODY] automatic status (not spoken): Looking at palette.
+[02:43:49] INFO  [WAKE] [SLEEP] cam mean=89.0 peak=182 lit
+[02:43:58] INFO  [WAKE] [SLEEP] cam mean=86.2 peak=181 lit
+[02:44:06] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[02:44:06] INFO  [WAKE] [SLEEP] cam mean=71.7 peak=150 lit
+[02:44:15] INFO  [FACES] [FACES] camera presence: no face identified
+[02:44:15] INFO  [WAKE] [SLEEP] cam mean=65.0 peak=142 lit
+[02:44:24] INFO  [WAKE] [SLEEP] cam mean=66.9 peak=144 lit
+[02:44:28] INFO  [APP] [BODY] automatic status (not spoken): I am moving. I did not decide to.
+[02:44:33] INFO  [WAKE] [SLEEP] cam mean=58.2 peak=136 lit
+[02:44:42] INFO  [WAKE] [SLEEP] cam mean=67.6 peak=142 lit
+[02:44:50] INFO  [WAKE] [SLEEP] cam mean=67.1 peak=147 lit
+[02:44:59] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[02:44:59] INFO  [WAKE] [SLEEP] cam mean=48.3 peak=137 lit
+[02:45:01] INFO  [FACES] [FACES] camera presence: no face identified
+[02:45:08] INFO  [WAKE] [SLEEP] cam mean=70.5 peak=141 lit
+[02:45:08] INFO  [APP] [BODY] automatic status (not spoken): I need to be touched. I need to be touched.
+[02:45:17] INFO  [WAKE] [SLEEP] cam mean=58.1 peak=138 lit
+[02:45:25] INFO  [WAKE] [SLEEP] cam mean=60.9 peak=138 lit
+[02:45:34] INFO  [WAKE] [SLEEP] cam mean=59.7 peak=138 lit
+[02:45:43] INFO  [WAKE] [SLEEP] cam mean=52.6 peak=137 lit
+[02:45:49] INFO  [APP] [BODY] automatic status (not spoken): I am moving. I did not decide to.
+[02:45:51] INFO  [WAKE] [SLEEP] cam mean=67.7 peak=141 lit
+[02:46:00] INFO  [WAKE] [SLEEP] cam mean=55.5 peak=137 lit
+[02:46:09] INFO  [WAKE] [SLEEP] cam mean=70.4 peak=142 lit
+[02:46:18] INFO  [WAKE] [SLEEP] cam mean=71.4 peak=141 lit
+[02:46:27] INFO  [WAKE] [SLEEP] cam mean=71.5 peak=141 lit
+
+[SHUTDOWN] asked to stop (asked by Codex: compare verified plan progress on isolated tasks)
+[02:46:32] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: compare verified plan progress on isolated tasks
+[MOUTH]: wav 8412.4 ms played
+[02:46:41] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[02:46:41] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[02:46:42] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

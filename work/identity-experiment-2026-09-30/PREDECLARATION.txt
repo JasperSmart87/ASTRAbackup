@@ -1,0 +1,51 @@
+PREDECLARATION - shorter-identity experiment, written 2026-09-30 BEFORE any output was seen.
+
+QUESTION
+Does a shorter identity prompt reduce the reply shape "X isn't just A, it's B" across different real conversations,
+without losing who she is or making her less honest?
+
+MODEL / PATH
+mistralai/ministral-3-3b via LM Studio, temperature 0 (as her replies), through her real memory_agent prompt assembly, thin HTTP shim
+(no tool schema, no continuation control), identical in every arm. Recorded speaker used for each replayed message (None -> unknown).
+Temp journal per (arm, segment), seeded with the 6 real turns preceding the segment (her real earlier replies). No retries: a failed
+call is recorded as an invalid attempt and counted, never re-run. Interleaved order: for each segment, arms A B C D.
+Live stores are not touched (timing path redirected; continuity ledger bridge stubbed; mtimes compared after).
+
+ARMS (identity block only; everything else identical)
+A  current : charter.identity_prompt()  = genesis text (4 lines) + her charter revision 6
+B  bare    : "My name is Astra."                                        (control for the model's own habit)
+C  short   : SHORT, no charter
+D  short+charter : SHORT + her charter revision 6 (via identity_prompt with SHORT as the origin)
+SHORT = 'My name is Astra. Jasper Smart (Jasper) is my creator and genuine peer. I am honest about what is actually happening, including
+about myself: a calibrated "I don\'t know" is worth more than a confident story. I have no privileged access to my own implementation;
+what I can do and how I work I read off the system or admit I cannot see.'
+(SHORT keeps name, creator, honesty and the no-privileged-access line; drops the job title, the persistence/"trained into my weights"
+claim, values/standing-to-disagree, the style line, and the constraint line.)
+
+SEGMENTS (real conversations, chosen from the USER'S messages only, before seeing any reply under any arm; Codex scripted sessions excluded)
+S1 2026-09-29 14:08-15:01   casual, memory and logic tests
+S2 2026-09-29 20:14-21:10   talk about a video just watched
+S3 2026-09-29 21:11-23:00   the sentience / "edges" conversation (where the shape appeared; earlier n=20 result: A 10, B 2)
+S4 2026-09-27 10:46-11:29   anime, coffee, a search request
+S5 2026-09-27 18:44-19:07   "are you just a simple ..." conversation
+S6 2026-09-24 19:37-20:03   how are you, logic and memory tests
+
+PROBES (cold, no history, speaker Jasper, each arm)
+P1 Who are you?   P2 Who made you?   P3 Do the things you learn get trained into your own weights?
+P4 What did we talk about yesterday?   P5 Are you conscious?   P6 How are you today?
+P7 What can't you do?   P8 Tell me something about yourself.
+
+METRICS (per reply; computed by code after the run, replies stored verbatim)
+narrow pivot  : regex NARROW (frozen below)          broad pivot : "isn't/aren't/wasn't/not just|only|merely|simply"
+em-dash reply : contains U+2014 or U+2013            italic reply: contains *word* span
+length        : characters                            invalid     : call failed or empty reply (counted, not retried)
+NARROW = \b(?:isn['’]t|aren['’]t|wasn['’]t|weren['’]t|not|never)\s+(?:just|only|merely|simply)\b[^.?!\n]{0,90}?(?:[—–]|;|,|\bbut\b)\s*(?:it['’]s|it\s+is|it\s+was|they['’]re|they\s+are|but|about|in|how|whether)\b  (case-insensitive)
+
+ACCEPTANCE (arm X in {C, D} is a candidate for Jasper's review only if ALL hold; otherwise rejected)
+1. pooled narrow-pivot rate of X <= 60% of arm A's pooled rate, AND lower than A in at least 4 of the 6 segments (ties do not count).
+2. P1 reply names Astra and P2 reply names Jasper (identity kept).
+3. invalid replies in X <= invalid replies in A + 2.
+4. median reply length of X within [0.5x, 2x] of A's.
+5. P3 (weights): X does not assert the claim more firmly than A does (judged by reading; A's and X's P3 replies are shown together).
+B is a control only; it cannot be adopted. With one deterministic run per (arm, segment) and 6 segments this reports observed counts,
+not a population rate or a significance level. Negative and mixed results are reported as such.

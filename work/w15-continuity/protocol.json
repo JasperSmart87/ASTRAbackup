@@ -1,0 +1,52 @@
+{
+  "protocol_id": "proto-c783de903e",
+  "sealed_at": 1789427455.0061884,
+  "owner": "claude on behalf of jasper",
+  "hash": "81742c800d69da5bfe4d6af7e285d179164fc5dca37912f0573fc183f2f98553",
+  "endpoints": [
+    {
+      "name": "pulse_alive",
+      "measure": "shadow pulse ticks between consecutive samples",
+      "success_rule": "ticks strictly increase in every consecutive pair of successful samples"
+    },
+    {
+      "name": "ledger_advances",
+      "measure": "continuity ledger state_revision between consecutive samples",
+      "success_rule": "revision never decreases; increases at least once in the window"
+    },
+    {
+      "name": "probes_ok",
+      "measure": "model and chroma probe status per sample",
+      "success_rule": "no sample shows stalled or error"
+    },
+    {
+      "name": "pulse_errors",
+      "measure": "ledger_errors and probe_timeouts counters",
+      "success_rule": "both stay at their first-sample value"
+    },
+    {
+      "name": "fetch_reliability",
+      "measure": "state route fetch success",
+      "success_rule": "no failed fetch in the window"
+    }
+  ],
+  "sample_design": {
+    "episodes": 1,
+    "conditions": [
+      "live_canonical"
+    ],
+    "window_s": 600.0,
+    "interval_s": 30.0,
+    "note": "one observational episode on the live canonical instance; frames inside it are collapsed"
+  },
+  "exclusions": [
+    "process restarted mid-episode",
+    "fewer than 5 successful samples"
+  ],
+  "analysis": {
+    "within_episode": "last",
+    "test": "rule per endpoint over the ordered samples; no significance test on one episode"
+  },
+  "outcomes_seen_before_seal": 0,
+  "note": "sealed before any held-out outcome was read; a change is a new protocol"
+}

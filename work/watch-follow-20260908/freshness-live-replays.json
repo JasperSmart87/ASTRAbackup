@@ -1,0 +1,242 @@
+[
+  {
+    "case": "playing13",
+    "source": {
+      "active": true,
+      "window_title": "Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo",
+      "hwnd": 724572,
+      "provenance": "Native window title; page label supplied by the publisher.",
+      "verified_speaker_identity": false,
+      "verified_claims": false
+    },
+    "packet": {
+      "active": true,
+      "image_observation": {
+        "description": "",
+        "status": "unavailable",
+        "time_reference": "No fresh image for the current source; earlier scenes are history",
+        "view_kind": "unknown",
+        "playback_status": "not established from sampled images",
+        "source": "vision model interpretation; details can be wrong",
+        "age_seconds": null
+      },
+      "recent_visual_sequence": [],
+      "scene_order": {
+        "earliest_observation_number": null,
+        "latest_observation_number": null,
+        "direction": "earlier -> later; higher observation numbers are more recent"
+      },
+      "sequence_guidance": "The numbered observations are ordered oldest to newest. A change in source_segment marks a title change. Do not invent actions between samples.",
+      "audio_transcripts_available": true,
+      "audio_guidance": "These are partial automatic transcripts. Preserve qualifications and what each number measures. An interval between events (every) is not a journey or action duration (takes). Do not complete a clipped sentence with guessed facts. Omit a number when its meaning is unclear. Explain what the speaker claims; these transcripts do not verify scientific claims. A transcript does not establish voice tone or which visible person spoke.",
+      "audio_source": {
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included",
+        "excludes_astra": true
+      },
+      "audio_transcripts": [
+        {
+          "text": "I think that it's a more modern.",
+          "age_seconds": 16.6,
+          "duration_seconds": 3.6053333333333333
+        },
+        {
+          "text": "formula. Hmm, it's it's more That was what they call it.",
+          "age_seconds": 11.6,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "they couldn't quite wrap in the 80s. How do you make a free drink?",
+          "age_seconds": 7.5,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "Like it's got that sugar thickness.",
+          "age_seconds": 5.1,
+          "duration_seconds": 2.1546666666666665
+        },
+        {
+          "text": "And how's that do? That's not about it.",
+          "age_seconds": 2.3,
+          "duration_seconds": 2.1333333333333333
+        }
+      ],
+      "sound_events": [],
+      "transcription_quality": "automatic speech recognition; music and singing can cause errors",
+      "audio_match_to_visible_person": "not assessed; these observations cannot establish a match or mismatch",
+      "source_lookup": "Use read_watch_source only for the selected window or page title. A title is not observation evidence."
+    },
+    "opening_title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo"
+  },
+  {
+    "case": "playing14",
+    "source": {
+      "active": true,
+      "window_title": "Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo",
+      "hwnd": 724572,
+      "provenance": "Native window title; page label supplied by the publisher.",
+      "verified_speaker_identity": false,
+      "verified_claims": false
+    },
+    "packet": {
+      "active": true,
+      "image_observation": {
+        "description": "",
+        "status": "unavailable",
+        "time_reference": "No fresh image for the current source; earlier scenes are history",
+        "view_kind": "unknown",
+        "playback_status": "not established from sampled images",
+        "source": "vision model interpretation; details can be wrong",
+        "age_seconds": 30.4
+      },
+      "recent_visual_sequence": [
+        {
+          "observation_number": 1,
+          "time_reference": "LATEST recorded scene",
+          "description": "Two men are seated in armchairs in a cozy, well-decorated room with a fireplace. They are engaged in a conversation, with microphones in front of them.",
+          "age_seconds": 30.4,
+          "source_segment": 1
+        }
+      ],
+      "scene_order": {
+        "earliest_observation_number": 1,
+        "latest_observation_number": 1,
+        "direction": "earlier -> later; higher observation numbers are more recent"
+      },
+      "sequence_guidance": "The numbered observations are ordered oldest to newest. A change in source_segment marks a title change. Do not invent actions between samples.",
+      "audio_transcripts_available": true,
+      "audio_guidance": "These are partial automatic transcripts. Preserve qualifications and what each number measures. An interval between events (every) is not a journey or action duration (takes). Do not complete a clipped sentence with guessed facts. Omit a number when its meaning is unclear. Explain what the speaker claims; these transcripts do not verify scientific claims. A transcript does not establish voice tone or which visible person spoke.",
+      "audio_source": {
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included",
+        "excludes_astra": true
+      },
+      "audio_transcripts": [
+        {
+          "text": "I've seen it in a fountain, the beverages come out and you've got like a...",
+          "age_seconds": 18.4,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "And then a light band. Yeah. And that light band, that's both...",
+          "age_seconds": 14.8,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "both of them mixing and mixing.",
+          "age_seconds": 13.3,
+          "duration_seconds": 1.7493333333333334
+        },
+        {
+          "text": "Push your cup on the cheap scoot to the side.",
+          "age_seconds": 9.2,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "So the light being just falls in the way. You're mainly...",
+          "age_seconds": 5.5,
+          "duration_seconds": 3.989333333333333
+        }
+      ],
+      "sound_events": [],
+      "transcription_quality": "automatic speech recognition; music and singing can cause errors",
+      "audio_match_to_visible_person": "not assessed; these observations cannot establish a match or mismatch",
+      "source_lookup": "Use read_watch_source only for the selected window or page title. A title is not observation evidence."
+    },
+    "opening_title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo"
+  },
+  {
+    "case": "source21",
+    "source": {
+      "active": true,
+      "window_title": "Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo",
+      "hwnd": 724572,
+      "provenance": "Native window title; page label supplied by the publisher.",
+      "verified_speaker_identity": false,
+      "verified_claims": false
+    },
+    "packet": {
+      "active": true,
+      "image_observation": {
+        "description": "Two men are seated in armchairs, facing each other, in a room with a fireplace and decorative items on the mantle. They are both holding microphones and appear to be engaged in a conversation.",
+        "status": "available",
+        "time_reference": "CURRENT VIEW: use this for what is on screen now; earlier scenes are history",
+        "view_kind": "scene",
+        "playback_status": "not established from sampled images",
+        "source": "vision model interpretation; details can be wrong",
+        "age_seconds": 20.3
+      },
+      "recent_visual_sequence": [
+        {
+          "observation_number": 1,
+          "time_reference": "EARLIER scene",
+          "description": "A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is in a room with a lamp and a green wall in the background.",
+          "age_seconds": 47.3,
+          "source_segment": 1
+        },
+        {
+          "observation_number": 2,
+          "time_reference": "EARLIER scene",
+          "description": "A man with a beard and glasses sits in a brown leather armchair, speaking into a microphone. He is wearing a brown shirt and grey pants, and is gesturing with his hands as he speaks.",
+          "age_seconds": 34.9,
+          "source_segment": 1
+        },
+        {
+          "observation_number": 3,
+          "time_reference": "LATEST recorded scene",
+          "description": "Two men are seated in armchairs, facing each other, in a room with a fireplace and decorative items on the mantle. They are both holding microphones and appear to be engaged in a conversation.",
+          "age_seconds": 20.3,
+          "source_segment": 1
+        }
+      ],
+      "scene_order": {
+        "earliest_observation_number": 1,
+        "latest_observation_number": 3,
+        "direction": "earlier -> later; higher observation numbers are more recent"
+      },
+      "sequence_guidance": "The numbered observations are ordered oldest to newest. A change in source_segment marks a title change. Do not invent actions between samples.",
+      "audio_transcripts_available": true,
+      "audio_guidance": "These are partial automatic transcripts. Preserve qualifications and what each number measures. An interval between events (every) is not a journey or action duration (takes). Do not complete a clipped sentence with guessed facts. Omit a number when its meaning is unclear. Explain what the speaker claims; these transcripts do not verify scientific claims. A transcript does not establish voice tone or which visible person spoke.",
+      "audio_source": {
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included",
+        "excludes_astra": true
+      },
+      "audio_transcripts": [
+        {
+          "text": "consumed by a human. It's not cherries, it's not even safe.",
+          "age_seconds": 19.6,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "And Cherries, it's just something that was found. That's their secret.",
+          "age_seconds": 15.9,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "Hmm. You can use equipment to analyze.",
+          "age_seconds": 12.3,
+          "duration_seconds": 3.968
+        },
+        {
+          "text": "what the chemical components of something are. And if you put in co-",
+          "age_seconds": 6.9,
+          "duration_seconds": 3.989333333333333
+        },
+        {
+          "text": "and Coca-Cola Dr. Pepper, you don't get like, puters and spit out.",
+          "age_seconds": 4.5,
+          "duration_seconds": 3.989333333333333
+        }
+      ],
+      "sound_events": [],
+      "transcription_quality": "automatic speech recognition; music and singing can cause errors",
+      "audio_match_to_visible_person": "not assessed; these observations cannot establish a match or mismatch",
+      "source_lookup": "Use read_watch_source only for the selected window or page title. A title is not observation evidence."
+    },
+    "opening_title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo"
+  }
+]

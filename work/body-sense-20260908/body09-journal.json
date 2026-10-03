@@ -1,0 +1,448 @@
+{
+  "id": "aeefffdd-b1f4-466c-a8f3-e305c3c70418",
+  "at": 1788904836.06271,
+  "speaker": "Codex",
+  "request": "Use read_body, then use world to attend to the ball, then read_body again. What changed during your command? Did you select it, and did the body complete it? Use the recorded source and outcome.",
+  "response": "Changes observed during the attend command:\n- Skeletal load: Reduced effort (effort: -0.104), slight decrease in tone and speed. - Fatigue: Right hip increased slightly (0.0359), neck fatigue decreased (-0.0317). - Internal levels: Muscle tone decreased (-0.045), heart rate variability (hrv) increased (0.034), breath depth decreased (-0.067). Command outcome:\n- Source: The command was explicitly selected by Astra (`source: astra_choice`). - Movement completion: The body did not complete the attend action (`movement_completed: false`, `completion_status: pending`). The body feedback only records the observed changes during the command interval, not the actual completion. Body feedback interpretation:\nThe recorded changes are observed during the command interval but do not confirm that the body was deliberate\u2014only the command\u2019s recorded source and the body\u2019s pending status confirm Astra\u2019s selection and incomplete action.",
+  "receipts": [
+    {
+      "arguments": {
+        "action": "read_body"
+      },
+      "tool_arguments": {},
+      "result": {
+        "body_live": true,
+        "posture": {
+          "name": "standing",
+          "height": 1.468,
+          "lean": -0.015,
+          "twist": 0,
+          "side": 0
+        },
+        "sensations": {
+          "skeletal": {
+            "available": true,
+            "sampled_at": 1788904834.097,
+            "age_s": 3.89,
+            "posture": {
+              "name": "standing",
+              "height": 1.468,
+              "lean": -0.015,
+              "twist": 0,
+              "side": 0
+            },
+            "load": {
+              "effort": 0.286,
+              "effortRaw": 0.571,
+              "tone": 0.507,
+              "comSpeed": 0.011,
+              "reachMiss": 0.01
+            },
+            "fatigue": {
+              "leftShoulder": 1,
+              "rightShoulder": 1,
+              "leftElbow": 1,
+              "rightElbow": 1,
+              "rightHip": 0.689,
+              "neck": 0.6734
+            },
+            "support": {
+              "left": 0.573,
+              "right": 0.427,
+              "margin": 0.647,
+              "xcomMargin": 0.642,
+              "contactCount": 2,
+              "stable": true
+            },
+            "joints": {
+              "rightHipAbd": {
+                "at": -31.6,
+                "rate": 0.01,
+                "strain": 1
+              }
+            },
+            "prediction": {
+              "predictedness": 0.778,
+              "confidence": 1,
+              "unanswered": 0,
+              "prediction_accuracy": 0.207
+            },
+            "recent_change": {
+              "over_s": 4.1,
+              "delta": {
+                "effort": 0.052,
+                "tone": 0.029,
+                "comSpeed": -0.001,
+                "margin": -0.003
+              }
+            },
+            "self_contact": []
+          },
+          "internal": {
+            "available": true,
+            "sampled_at": 1788904834.096,
+            "age_s": 3.89,
+            "levels": {
+              "heart": 0.454,
+              "heartInstant": 0.507,
+              "hrv": 0.137,
+              "breathRate": 0.326,
+              "breathDepth": 0.4,
+              "gut": 0.633,
+              "muscle": 0.768,
+              "skin": 0.547,
+              "vestibular": 0.102,
+              "energy": 0,
+              "pain": 0,
+              "pleasure": 0.092
+            },
+            "regulation": {
+              "sleepPressure": 0.7781,
+              "alertness": 0.414,
+              "worn": 0.773,
+              "thermalComfort": -0.06
+            },
+            "recent_change": {
+              "over_s": 4.1,
+              "delta": {
+                "muscle": -0.011
+              }
+            },
+            "recent_contact": [],
+            "thermal_source": "load-proxy"
+          },
+          "scales": {
+            "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+            "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+          },
+          "provenance": {
+            "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+            "internal": "Internal body simulation; values are not human medical measurements.",
+            "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+          }
+        },
+        "action_requested_this_turn": null,
+        "body_feedback": null,
+        "actions": [
+          {
+            "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:5670",
+            "at": 1788904768.098,
+            "source": "astra_choice",
+            "action": "attend",
+            "reason": "",
+            "target": "ball",
+            "command_id": "vi8742bf90ba8745b19cea5c90e55badeb-2",
+            "outcome": "looked",
+            "deliberate_model_choice": true
+          },
+          {
+            "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:5669",
+            "at": 1788904753.098,
+            "source": "astra_choice",
+            "action": "attend",
+            "reason": "Astra selected the native world tool",
+            "target": "ball",
+            "command_id": "vi8742bf90ba8745b19cea5c90e55badeb-2",
+            "outcome": "dispatched",
+            "deliberate_model_choice": true
+          },
+          {
+            "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:5668",
+            "at": 1788904741.085,
+            "source": "astra_choice",
+            "action": "attend",
+            "reason": "Astra selected the native world tool",
+            "target": "ball",
+            "command_id": "vi8742bf90ba8745b19cea5c90e55badeb-2",
+            "outcome": "dispatched",
+            "deliberate_model_choice": true
+          },
+          {
+            "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:5667",
+            "at": 1788904721.972,
+            "source": "unknown",
+            "action": "goTo",
+            "reason": "",
+            "target": "",
+            "command_id": "",
+            "outcome": "requested",
+            "deliberate_model_choice": null
+          }
+        ],
+        "action_history_limit": 4,
+        "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+      },
+      "success": true
+    },
+    {
+      "arguments": {
+        "action": "world",
+        "identity": "ball"
+      },
+      "tool_arguments": {
+        "action": "attend",
+        "identity": "ball"
+      },
+      "result": {
+        "queued": true,
+        "completed": false,
+        "command": {
+          "command_id": "vi8742bf90ba8745b19cea5c90e55badeb-13",
+          "action": "attend",
+          "target": "ball",
+          "source": "astra_choice",
+          "deliberate_model_choice": true,
+          "requested_at": 1788904839.8540123,
+          "reason": "Astra selected the native world tool in this turn."
+        },
+        "delivery": {
+          "intents": [
+            {
+              "hold": 15,
+              "id": "vi8742bf90ba8745b19cea5c90e55badeb-13",
+              "op": "attend",
+              "reason": "Astra selected the native world tool",
+              "source": "astra_choice",
+              "target": "ball"
+            }
+          ],
+          "status": "ok"
+        },
+        "text": "Requested attend ball. Inspect the live world to check the result.",
+        "body_feedback": {
+          "status": "observed",
+          "changes": {
+            "skeletal": {
+              "load": {
+                "effort": -0.104,
+                "effortRaw": -0.06,
+                "tone": -0.057,
+                "comSpeed": 0.005
+              },
+              "fatigue": {
+                "rightHip": 0.0359,
+                "neck": -0.0317
+              }
+            },
+            "internal": {
+              "levels": {
+                "heart": -0.012,
+                "heartInstant": 0.04,
+                "hrv": 0.034,
+                "breathRate": 0.007,
+                "breathDepth": -0.067,
+                "gut": -0.001,
+                "muscle": -0.045,
+                "skin": -0.001,
+                "vestibular": -0.008,
+                "pleasure": -0.005
+              },
+              "regulation": {
+                "thermalComfort": 0.001
+              }
+            }
+          },
+          "sample_times": {
+            "skeletal": {
+              "before": 1788904838.227,
+              "after": 1788904846.841
+            },
+            "internal": {
+              "before": 1788904838.208,
+              "after": 1788904846.84
+            }
+          },
+          "cause_established": false,
+          "interpretation": "Changes observed during the command interval. They do not prove that the command caused them."
+        }
+      },
+      "success": true
+    },
+    {
+      "arguments": {
+        "action": "read_body"
+      },
+      "tool_arguments": {},
+      "result": {
+        "body_live": true,
+        "posture": {
+          "name": "standing",
+          "height": 1.47,
+          "lean": 0.023,
+          "twist": -0.031,
+          "side": 0.007
+        },
+        "sensations": {
+          "skeletal": {
+            "available": true,
+            "sampled_at": 1788904850.955,
+            "age_s": 1.01,
+            "posture": {
+              "name": "standing",
+              "height": 1.47,
+              "lean": 0.023,
+              "twist": -0.031,
+              "side": 0.007
+            },
+            "load": {
+              "effort": 0.177,
+              "effortRaw": 0.509,
+              "tone": 0.448,
+              "comSpeed": 0.018,
+              "reachMiss": 0.01
+            },
+            "fatigue": {
+              "leftShoulder": 1,
+              "rightShoulder": 1,
+              "leftElbow": 1,
+              "rightElbow": 1,
+              "rightHip": 0.7617,
+              "neck": 0.6105
+            },
+            "support": {
+              "left": 0.573,
+              "right": 0.427,
+              "margin": 0.697,
+              "xcomMargin": 0.678,
+              "contactCount": 2,
+              "stable": true
+            },
+            "joints": {
+              "rightHipAbd": {
+                "at": -26.2,
+                "rate": -0.01,
+                "strain": 1
+              }
+            },
+            "prediction": {
+              "predictedness": 1,
+              "confidence": 1,
+              "unanswered": 0.449,
+              "prediction_accuracy": 0.27
+            },
+            "recent_change": {
+              "over_s": 4.11,
+              "delta": {
+                "effort": -0.033,
+                "tone": -0.018,
+                "comSpeed": 0.002,
+                "margin": 0.016
+              }
+            },
+            "self_contact": []
+          },
+          "internal": {
+            "available": true,
+            "sampled_at": 1788904850.954,
+            "age_s": 1.01,
+            "levels": {
+              "heart": 0.451,
+              "heartInstant": 0.527,
+              "hrv": 0.306,
+              "breathRate": 0.342,
+              "breathDepth": 0.438,
+              "gut": 0.635,
+              "muscle": 0.819,
+              "skin": 0.547,
+              "vestibular": 0.1,
+              "energy": 0,
+              "pain": 0,
+              "pleasure": 0.095
+            },
+            "regulation": {
+              "sleepPressure": 0.7781,
+              "alertness": 0.414,
+              "worn": 0.772,
+              "thermalComfort": -0.057
+            },
+            "recent_change": {
+              "over_s": 4.11,
+              "delta": {
+                "muscle": 0.096
+              }
+            },
+            "recent_contact": [],
+            "thermal_source": "load-proxy"
+          },
+          "scales": {
+            "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+            "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+          },
+          "provenance": {
+            "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+            "internal": "Internal body simulation; values are not human medical measurements.",
+            "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+          }
+        },
+        "action_requested_this_turn": {
+          "command_id": "vi8742bf90ba8745b19cea5c90e55badeb-13",
+          "action": "attend",
+          "target": "ball",
+          "source": "astra_choice",
+          "deliberate_model_choice": true,
+          "requested_at": 1788904839.8540123,
+          "reason": "Astra selected the native world tool in this turn.",
+          "movement_completed": false,
+          "outcome": null,
+          "completion_status": "pending"
+        },
+        "body_feedback": {
+          "status": "observed",
+          "changes": {
+            "skeletal": {
+              "load": {
+                "effort": -0.104,
+                "effortRaw": -0.06,
+                "tone": -0.057,
+                "comSpeed": 0.005
+              },
+              "fatigue": {
+                "rightHip": 0.0359,
+                "neck": -0.0317
+              }
+            },
+            "internal": {
+              "levels": {
+                "heart": -0.012,
+                "heartInstant": 0.04,
+                "hrv": 0.034,
+                "breathRate": 0.007,
+                "breathDepth": -0.067,
+                "gut": -0.001,
+                "muscle": -0.045,
+                "skin": -0.001,
+                "vestibular": -0.008,
+                "pleasure": -0.005
+              },
+              "regulation": {
+                "thermalComfort": 0.001
+              }
+            }
+          },
+          "sample_times": {
+            "skeletal": {
+              "before": 1788904838.227,
+              "after": 1788904846.841
+            },
+            "internal": {
+              "before": 1788904838.208,
+              "after": 1788904846.84
+            }
+          },
+          "cause_established": false,
+          "interpretation": "Changes observed during the command interval. They do not prove that the command caused them."
+        },
+        "actions": [],
+        "action_history_limit": 4,
+        "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+      },
+      "success": true
+    }
+  ],
+  "source": "Astra live tool turn",
+  "origin": "human turn",
+  "completed": true,
+  "process_id": 26844,
+  "updated_at": 1788904872.8147292,
+  "speech_completion": "done"
+}

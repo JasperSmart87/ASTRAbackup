@@ -1,0 +1,11 @@
+{
+  "question": "Use read_watch_source to read the exact title of the window you are watching. What title does it report?",
+  "started": 1788898573.9370947,
+  "elapsed_s": 38.64915490150452,
+  "result": {
+    "reply_complete": true,
+    "response": "The window reports: \"Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo\"",
+    "speech_completion": "done",
+    "status": "success"
+  }
+}

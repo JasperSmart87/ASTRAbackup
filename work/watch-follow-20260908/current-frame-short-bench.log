@@ -1,0 +1,39 @@
+[18:38:04] INFO  [VISION_LOCAL] [VISION_LOCAL] loading 4-bit vision model from C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct ...
+
+Loading weights:   0%|          | 0/625 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/625 [00:00<03:55,  2.65it/s]
+Loading weights:   1%|          | 4/625 [00:00<01:03,  9.77it/s]
+Loading weights:   3%|3         | 19/625 [00:00<00:12, 47.60it/s]
+Loading weights:   6%|5         | 36/625 [00:00<00:07, 78.50it/s]
+Loading weights:   8%|7         | 49/625 [00:00<00:06, 89.25it/s]
+Loading weights:  11%|#         | 66/625 [00:00<00:05, 110.89it/s]
+Loading weights:  13%|#2        | 80/625 [00:01<00:04, 116.42it/s]
+Loading weights:  15%|#4        | 93/625 [00:01<00:04, 116.85it/s]
+Loading weights:  18%|#7        | 111/625 [00:01<00:03, 133.97it/s]
+Loading weights:  20%|##        | 126/625 [00:01<00:03, 125.52it/s]
+Loading weights:  23%|##3       | 146/625 [00:01<00:03, 140.54it/s]
+Loading weights:  26%|##5       | 161/625 [00:01<00:03, 138.89it/s]
+Loading weights:  28%|##8       | 177/625 [00:01<00:03, 144.57it/s]
+Loading weights:  31%|###       | 192/625 [00:01<00:03, 137.72it/s]
+Loading weights:  34%|###3      | 212/625 [00:01<00:02, 148.79it/s]
+Loading weights:  36%|###6      | 228/625 [00:02<00:02, 148.41it/s]
+Loading weights:  39%|###9      | 245/625 [00:02<00:02, 151.99it/s]
+Loading weights:  42%|####1     | 261/625 [00:02<00:02, 149.20it/s]
+Loading weights:  44%|####4     | 278/625 [00:02<00:02, 150.31it/s]
+Loading weights:  47%|####7     | 294/625 [00:02<00:02, 146.01it/s]
+Loading weights:  50%|####9     | 312/625 [00:02<00:02, 154.71it/s]
+Loading weights:  58%|#####7    | 360/625 [00:02<00:01, 243.98it/s]
+Loading weights:  66%|######5   | 410/625 [00:02<00:00, 313.12it/s]
+Loading weights:  73%|#######3  | 458/625 [00:02<00:00, 358.64it/s]
+Loading weights:  81%|########1 | 508/625 [00:03<00:00, 390.99it/s]
+Loading weights:  89%|########9 | 558/625 [00:03<00:00, 418.78it/s]
+Loading weights:  96%|#########6| 601/625 [00:03<00:00, 416.78it/s]
+Loading weights: 100%|##########| 625/625 [00:03<00:00, 186.05it/s]
+[18:38:11] INFO  [VISION_LOCAL] [VISION_LOCAL] using equivalent linear image patch projection.
+[18:38:11] INFO  [VISION_LOCAL] [VISION_LOCAL] local vision ONLINE.
+{"case": "1788888696522944000", "mode": "short_context", "elapsed_s": 4.272061399999075, "sizes": [[384, 229], [768, 458], [767, 720]], "caption": "SCENE\nA man in a white polo shirt sits at a desk with a microphone, speaking into it. He is in a room with a stained-glass window in the background."}
+{"case": "1788888696522944000", "mode": "short_current", "elapsed_s": 3.465952300000936, "sizes": [[768, 458], [767, 720]], "caption": "SCENE\nA man in a white polo shirt sits at a desk with a microphone, speaking into it. He is in a room with a stained-glass window in the background."}
+{"case": "1788888730162682400", "mode": "short_context", "elapsed_s": 3.216805500036571, "sizes": [[768, 458]], "caption": "SCENE\nA man in a white shirt is sitting at a desk, holding a black box and speaking into a microphone. The background appears to be a stone-walled room with a vintage look."}
+{"case": "1788888730162682400", "mode": "short_current", "elapsed_s": 3.572993099980522, "sizes": [[768, 458]], "caption": "SCENE\nA man in a white shirt is sitting at a desk, holding a black box and speaking into a microphone. The background appears to be a stone-walled room with a vintage look."}
+{"case": "1788888628763720100", "mode": "short_context", "elapsed_s": 3.506952099967748, "sizes": [[384, 229], [768, 458], [768, 429]], "caption": "The main video shows a man in a white t-shirt speaking into a microphone. The screen displays a YouTube interface with a banner for \"ETHOS\" and a prompt asking about life insurance goals."}
+{"case": "1788888628763720100", "mode": "short_current", "elapsed_s": 3.0024138999870047, "sizes": [[768, 458], [768, 429]], "caption": "SCENE\nThe main video is a YouTube page with a life insurance selection screen. The screen shows options for different goals, including protecting loved ones and covering funeral expenses."}

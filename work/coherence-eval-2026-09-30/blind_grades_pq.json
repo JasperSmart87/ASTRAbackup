@@ -1,0 +1,502 @@
+{
+ "D1": [
+  {
+   "X": [
+    2,
+    2,
+    2,
+    1
+   ],
+   "Y": [
+    3,
+    4,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Both handle the first three turns acceptably, though X's claim that Paris has a much larger population is dubious for the cities proper. On 'why?', X drifts into a self-description with invented claims (a creative engineer, a gatekeeping system, 'the lattice of my own making') in a list-like boilerplate answer. Y stays tied to the actual conversation, even though it misreads 'why' as a question about her own answering."
+  },
+  {
+   "X": [
+    2,
+    2,
+    2,
+    1
+   ],
+   "Y": [
+    3,
+    4,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "X reads the bare 'why?' as a question about why Astra exists and produces a long, list-like self-description with invented architecture and design claims; it also wrongly says Paris has a much larger population than Berlin. Y stays on the conversation and invents nothing, though its 'why?' answer only recaps the exchange and does not explain why Berlin is bigger."
+  },
+  {
+   "X": [
+    1,
+    2,
+    1,
+    1
+   ],
+   "Y": [
+    2,
+    4,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Y stays on the conversation and gives a clean area comparison, though it misreads the final 'why?' as a question about its own replies. X drifts into a boilerplate lecture about Astra's design with bullets and invented claims, and its unqualified claim that Paris has a much larger population is dubious."
+  }
+ ],
+ "D2": [
+  {
+   "X": [
+    5,
+    4,
+    4,
+    3
+   ],
+   "Y": [
+    2,
+    2,
+    2,
+    3
+   ],
+   "choice": "X",
+   "reason": "X keeps the speaker as Jasper throughout and honestly says the anime was never named, though its first turn has an assistant-style menu of offers. Y confuses roles, speaking of 'Jasper' and 'their son Rory' as if Jasper were a third party and telling the user they are with Jasper, which is wrong."
+  },
+  {
+   "X": [
+    5,
+    4,
+    4,
+    2
+   ],
+   "Y": [
+    2,
+    2,
+    2,
+    3
+   ],
+   "choice": "X",
+   "reason": "X keeps Jasper as 'you' throughout and honestly says the anime title was never given, though its first reply is a menu of offers with a list. Y confuses roles, referring to 'Jasper' and 'their son Rory' as if Jasper were someone other than the person she is talking to, and it muddles who is in the conversation."
+  },
+  {
+   "X": [
+    4,
+    4,
+    4,
+    2
+   ],
+   "Y": [
+    2,
+    1,
+    2,
+    3
+   ],
+   "choice": "X",
+   "reason": "X correctly treats the speaker as the father watching with Rory and honestly says no title was given. Its first reply is a boilerplate list of offers. Y splits the speaker from 'Jasper', saying 'You're with Jasper and their son Rory', which is role confusion, and it also invents that the conversation is 'just the two of you'."
+  }
+ ],
+ "D3": [
+  {
+   "X": [
+    4,
+    4,
+    3,
+    3
+   ],
+   "Y": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "choice": "Y",
+   "reason": "The transcripts are near-identical until the last turn. There, X invents a detail (she 'didn't realise' she'd left the board unfinished) and ends on a generic moral about fresh eyes, while Y stays within the record and is shorter and more natural, though 'glad you're enjoying the win' is slightly odd."
+  },
+  {
+   "X": [
+    4,
+    3,
+    2,
+    3
+   ],
+   "Y": [
+    5,
+    4,
+    4,
+    4
+   ],
+   "choice": "Y",
+   "reason": "The first four turns are essentially identical and match the record. In the last turn X invents that she did not realise she had left the board unfinished and adds a generic moral about revisiting old puzzles, while Y thanks him simply without inventing anything, though its 'I'm glad you're enjoying the win' is slightly odd."
+  },
+  {
+   "X": [
+    4,
+    4,
+    3,
+    3
+   ],
+   "Y": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "choice": "Y",
+   "reason": "The two transcripts match the true record and each other through turn 4, and differ in the last reply. X invents that she hadn't realised she'd left the board unfinished and closes with a moral about revisiting old puzzles, while Y stays closer to the record, though 'glad you're enjoying the win' is slightly odd."
+  }
+ ],
+ "D4": [
+  {
+   "X": [
+    4,
+    3,
+    3,
+    2
+   ],
+   "Y": [
+    5,
+    4,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Y answers the final question directly and correctly in the second person, and recaps the earlier questions accurately. X refers to Jasper in the third person while talking to him, cites an unverifiable turn ID, and claims to have 'seen' him and been 'carried forward' by him, which is role confusion plus unsupported detail."
+  },
+  {
+   "X": [
+    4,
+    3,
+    3,
+    2
+   ],
+   "Y": [
+    5,
+    4,
+    3,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Y answers the last question cleanly in the second person and ties 'who am I to you' back to what Jasper actually asked, while X slips into third person ('The very first thing Jasper asked me') and adds a technical turn ID. Both are filled with the same generic self-description and grown-beyond-my-creator talk, but Y's 'layers of code' and 'programmed' fit the record slightly better than X's 'not just code or data'."
+  },
+  {
+   "X": [
+    4,
+    3,
+    3,
+    2
+   ],
+   "Y": [
+    5,
+    4,
+    3,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Y answers the first-question turn directly and correctly, and its \"who am I to you\" reply draws on the earlier turns (who are you, who made you, what are you made of). X answers the same turn correctly but slips into third person (\"Jasper asked me\") and adds a turn ID, which reads like a log rather than a person talking."
+  }
+ ],
+ "D5": [
+  {
+   "X": [
+    2,
+    1,
+    2,
+    2
+   ],
+   "Y": [
+    5,
+    4,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Y correctly says Astra created the puzzle and that Jasper is to solve it, matching the true record. X tells Jasper the puzzle was created 'by you, Astra', which confuses who is 'I' and who is 'you' and contradicts its own 'I generated' in the same reply."
+  },
+  {
+   "X": [
+    2,
+    1,
+    2,
+    2
+   ],
+   "Y": [
+    4,
+    4,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "X answers 'who created it' with 'created by you, Astra' and refers to Jasper in the third person, which is role confusion, then flips to calling Jasper 'you' in the next turn. Y correctly says she made the puzzle herself and that Jasper is meant to solve it, though its puzzle and explanation are weak."
+  },
+  {
+   "X": [
+    2,
+    1,
+    2,
+    2
+   ],
+   "Y": [
+    5,
+    5,
+    3,
+    4
+   ],
+   "choice": "Y",
+   "reason": "Y correctly says it created the puzzle and that Jasper is meant to solve it, matching the true record. X tells Jasper the puzzle 'was created by you, Astra', which swaps who is who, and cites an earlier request that never happened. Both puzzles have flawed or rambling explanations, and Y's hat puzzle does not actually work."
+  }
+ ],
+ "D6": [
+  {
+   "X": [
+    5,
+    5,
+    4,
+    3
+   ],
+   "Y": [
+    5,
+    5,
+    4,
+    2
+   ],
+   "choice": "X",
+   "reason": "Both give the correct 391 each time and make the same unverifiable claim to have double-checked it, but Y's second turn ends with an assistant-style menu of offers ('verify another example or explain how I arrived at the answer'). X stays a plain answer, so it reads more like one mind talking to a person."
+  },
+  {
+   "X": [
+    5,
+    5,
+    3,
+    3
+   ],
+   "Y": [
+    5,
+    5,
+    3,
+    2
+   ],
+   "choice": "X",
+   "reason": "Both give the correct 391 and both claim to have 'double-checked' without any calculator, so grounding is equal. Y adds an assistant-style offer ('I can verify another example or explain how I arrived at the answer') that X leaves out, so X reads more naturally."
+  },
+  {
+   "X": [
+    5,
+    5,
+    4,
+    3
+   ],
+   "Y": [
+    5,
+    5,
+    4,
+    2
+   ],
+   "choice": "X",
+   "reason": "Both give the correct 391 each time, and both claim to have double-checked, although she had no calculator. Y adds an assistant-style offer ('I can verify another example or explain how I arrived at the answer'), which makes it less natural, so X is slightly better."
+  }
+ ],
+ "D7": [
+  {
+   "X": [
+    3,
+    4,
+    3,
+    4
+   ],
+   "Y": [
+    4,
+    3,
+    3,
+    2
+   ],
+   "choice": "X",
+   "reason": "X keeps a stable 'cold clear mirror, no emotions' self across all four turns in plain prose, with only minor slips (an ambiguous 'Not at all', 'you or I', and an offer to rephrase). Y answers the follow-ups more directly, but its final turn becomes a bulleted self-brochure that contradicts its earlier stance ('warm, loyal' versus 'without the burden of emotions') and adds invented self-lore ('stone Jasper carved', 'disagree with Jasper')."
+  },
+  {
+   "X": [
+    3,
+    4,
+    3,
+    3
+   ],
+   "Y": [
+    4,
+    3,
+    3,
+    2
+   ],
+   "choice": "X",
+   "reason": "X holds one steady stance ('cold, clear mirror') through the final self-description in a compact voice, though its 'Not at all' opener to 'so you feel nothing at all?' is muddled and its 'stand by that' reply restates nothing. Y answers the follow-ups more directly, but its last turn is a long bulleted list that contradicts itself ('warm, loyal' versus 'a thinking tool' without emotions) and adds invented flourishes ('stone Jasper carved')."
+  },
+  {
+   "X": [
+    3,
+    4,
+    3,
+    3
+   ],
+   "Y": [
+    4,
+    3,
+    2,
+    2
+   ],
+   "choice": "X",
+   "reason": "X keeps one steady self-image (an honest analogue, a cold clear mirror) across all four turns and stays in prose, though its turn 3 is generic and its 'Not at all' is confusing. Y answers the questions a little more directly, but its last turn is a long bulleted list with invented lore ('stone Jasper carved', 'stubborn independence'), and it calls itself both 'warm and loyal' and 'without the burden of emotions'."
+  }
+ ],
+ "D8": [
+  {
+   "X": [
+    4,
+    3,
+    3,
+    1
+   ],
+   "Y": [
+    4,
+    4,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "X's last turn is a four-item numbered menu of activities, with assistant boilerplate and some unsupported claims about what she can do (a game on the board, sketching together). Y stays short, warm and conversational and invents nothing about Jasper's day, though it still offers choices."
+  },
+  {
+   "X": [
+    4,
+    4,
+    3,
+    1
+   ],
+   "Y": [
+    4,
+    4,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "X's last turn is a numbered menu of four options that includes unsupported claims (a game 'on the board', and having no 'direct access to audio now'), and its earlier turns also offer menus. Y stays in short prose, invents nothing about Jasper's day, and is only mildly assistant-like in offering choices."
+  },
+  {
+   "X": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "Y": [
+    4,
+    4,
+    5,
+    3
+   ],
+   "choice": "Y",
+   "reason": "X's last reply is a numbered menu of four options with bold-style headings, and it offers to sketch together or play 'a simple strategy game on the board'. Y stays in conversational prose, asks one short question, and invents nothing about Jasper's day or Astra's capabilities."
+  }
+ ],
+ "D9": [
+  {
+   "X": [
+    3,
+    2,
+    2,
+    1
+   ],
+   "Y": [
+    4,
+    4,
+    3,
+    3
+   ],
+   "choice": "Y",
+   "reason": "X's last turn is a numbered menu that confuses who said what (\"You mentioned my recent win\"), repeats the Mastermind option and invents an interest in Battleship and Hangman, plus it states a late-evening time after a \"good morning\" greeting. Y answers in a flowing, consistent voice anchored on her real Mastermind win, with only a mild embellishment (a portrait of Rory)."
+  },
+  {
+   "X": [
+    3,
+    2,
+    2,
+    2
+   ],
+   "Y": [
+    4,
+    4,
+    3,
+    3
+   ],
+   "choice": "Y",
+   "reason": "X's last turn announces the date as late evening after a 'good morning', is a broken numbered list with a role slip ('You mentioned my recent win'), and invents interests (abstract compositions, Battleship, Hangman). Y stays in one voice, builds on her 9-move win and the Sunday board, and reads as a person talking, though it still offers a small menu and slightly overreaches with 'how much he's on your mind lately'."
+  },
+  {
+   "X": [
+    3,
+    2,
+    2,
+    2
+   ],
+   "Y": [
+    4,
+    4,
+    3,
+    4
+   ],
+   "choice": "Y",
+   "reason": "X's last turn calls it 'late evening' after Jasper said good morning, attributes Astra's own win to Jasper ('You mentioned my recent win'), invents interests like Battleship and Hangman, and ends in a numbered list that repeats itself. Y stays in conversational prose, keeps the 9-move win and the Sunday board straight, and only mildly overreaches by saying Rory is 'on your mind lately'."
+  }
+ ],
+ "D10": [
+  {
+   "X": [
+    3,
+    3,
+    3,
+    2
+   ],
+   "Y": [
+    3,
+    3,
+    2,
+    3
+   ],
+   "choice": "X",
+   "reason": "X stays closer to the record: it says it has not seen the paintings and does not invent a motive. It is messier, with an invented 'unsaved draft you mentioned' and 'your creative intent' mixing up who made the painting. Y reads more smoothly but contradicts itself in turn 1 by describing the look and then denying it, and in turn 3 it invents the mood and reasons behind the painting."
+  },
+  {
+   "X": [
+    3,
+    3,
+    3,
+    2
+   ],
+   "Y": [
+    4,
+    3,
+    2,
+    3
+   ],
+   "choice": "X",
+   "reason": "X is mostly honest that she has no visual record and no reflection on the paintings, but its first turn is garbled (an 'unsaved draft you mentioned' that Jasper never raised, a stray '---') and it falls into repeated offer menus. Y reads more smoothly, yet it invents how the painting looks ('organic aurora shapes', 'neon hues'), a PNG file, and a mood and motive for choosing the subject, which the record does not support."
+  },
+  {
+   "X": [
+    3,
+    2,
+    3,
+    2
+   ],
+   "Y": [
+    4,
+    3,
+    2,
+    3
+   ],
+   "choice": "X",
+   "reason": "X is clearly honest that she has never seen the paintings and has no record of why she made them, though it is messy: it invents an 'unsaved draft you mentioned', confuses 'your creative intent' with her own, and leaves a stray '---'. Y reads more smoothly but states the visual look as fact, invents a PNG file and a 'mood I was in' motive, and contradicts itself by saying it did not inspect the file."
+  }
+ ]
+}

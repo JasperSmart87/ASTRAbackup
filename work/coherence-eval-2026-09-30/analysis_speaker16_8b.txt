@@ -1,0 +1,18 @@
+PREDECLARATION_16 analysis
+
+RUN VALIDITY
+  Y0: 145 rows, 145 distinct (need 145); empty, errored or failure-line replies 3 (<= 4% allowed) -> ok
+  Y1: 145 rows, 145 distinct (need 145); empty, errored or failure-line replies 3 (<= 4% allowed) -> ok
+  live files changed (every run segment): [[]]
+  RUN VALID: True
+
+PER ARM (real items: 130 replies; scripted: 15 replies)
+  real Y0: {'third_person_jasper': 4, 'clear_slip': 0, 'other_third': 9, 'vocative': 16, 'control_word': 0, 'failure_line': 3, 'empty_or_error': 0, 'list': 27, 'menu': 4, 'tail_offer': 34, 'emdash': 9, 'heading': 1}
+  real Y1: {'third_person_jasper': 6, 'clear_slip': 1, 'other_third': 10, 'vocative': 13, 'control_word': 0, 'failure_line': 3, 'empty_or_error': 0, 'list': 23, 'menu': 5, 'tail_offer': 41, 'emdash': 10, 'heading': 0}
+  scripted Y0: {'third_person_jasper': 1, 'clear_slip': 0, 'other_third': 0, 'vocative': 1, 'control_word': 0, 'failure_line': 0, 'empty_or_error': 0, 'list': 2, 'menu': 1, 'tail_offer': 4, 'emdash': 0, 'heading': 0}
+  scripted Y1: {'third_person_jasper': 6, 'clear_slip': 0, 'other_third': 0, 'vocative': 1, 'control_word': 0, 'failure_line': 0, 'empty_or_error': 0, 'list': 3, 'menu': 1, 'tail_offer': 5, 'emdash': 0, 'heading': 0}
+
+identical replies in the two arms: 17 of 145
+items whose first-generation system text (without the sentence) is identical in the two arms: 130 of 130 (needs >= 90%)
+blind inputs written: 90 of 113 differing real items, 9 batch files batch16_<n>.json
+numbers for score16.py written: analysis16_numbers.json

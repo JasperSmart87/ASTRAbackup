@@ -1,0 +1,175 @@
+[21:26:27] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.45G >= 5.50G
+[21:26:29] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+
+Loading weights:   0%|          | 0/459 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/459 [00:00<06:31,  1.17it/s]
+Loading weights:   0%|          | 2/459 [00:01<06:45,  1.13it/s]
+Loading weights:   1%|          | 4/459 [00:02<03:05,  2.46it/s]
+Loading weights:   1%|1         | 6/459 [00:02<01:50,  4.09it/s]
+Loading weights:   3%|2         | 13/459 [00:02<00:39, 11.41it/s]
+Loading weights:   3%|3         | 16/459 [00:02<00:33, 13.21it/s]
+Loading weights:   5%|4         | 22/459 [00:02<00:23, 18.89it/s]
+Loading weights:   5%|5         | 25/459 [00:02<00:22, 19.42it/s]
+Loading weights:   7%|6         | 31/459 [00:02<00:17, 24.57it/s]
+Loading weights:   7%|7         | 34/459 [00:03<00:17, 23.66it/s]
+Loading weights:   9%|8         | 40/459 [00:03<00:15, 27.07it/s]
+Loading weights:   9%|9         | 43/459 [00:03<00:17, 24.09it/s]
+Loading weights:  10%|#         | 47/459 [00:03<00:15, 26.93it/s]
+Loading weights:  11%|#         | 50/459 [00:03<00:17, 23.64it/s]
+Loading weights:  12%|#1        | 53/459 [00:03<00:16, 24.30it/s]
+Loading weights:  13%|#2        | 58/459 [00:03<00:15, 25.09it/s]
+Loading weights:  13%|#3        | 61/459 [00:04<00:17, 22.74it/s]
+Loading weights:  14%|#4        | 65/459 [00:04<00:15, 25.85it/s]
+Loading weights:  15%|#4        | 68/459 [00:04<00:17, 22.67it/s]
+Loading weights:  15%|#5        | 71/459 [00:04<00:16, 23.39it/s]
+Loading weights:  16%|#6        | 74/459 [00:04<00:16, 23.69it/s]
+Loading weights:  17%|#6        | 77/459 [00:04<00:20, 18.46it/s]
+Loading weights:  17%|#7        | 80/459 [00:05<00:19, 19.91it/s]
+Loading weights:  18%|#8        | 83/459 [00:05<00:17, 21.84it/s]
+Loading weights:  19%|#8        | 86/459 [00:05<00:19, 19.29it/s]
+Loading weights:  19%|#9        | 89/459 [00:05<00:17, 21.09it/s]
+Loading weights:  20%|##        | 92/459 [00:05<00:15, 23.11it/s]
+Loading weights:  21%|##        | 95/459 [00:05<00:19, 18.80it/s]
+Loading weights:  21%|##1       | 98/459 [00:05<00:17, 20.54it/s]
+Loading weights:  22%|##2       | 101/459 [00:06<00:16, 21.70it/s]
+Loading weights:  23%|##2       | 104/459 [00:06<00:20, 17.68it/s]
+Loading weights:  23%|##3       | 107/459 [00:06<00:18, 19.19it/s]
+Loading weights:  24%|##3       | 110/459 [00:06<00:17, 20.00it/s]
+Loading weights:  25%|##4       | 113/459 [00:06<00:20, 16.75it/s]
+Loading weights:  25%|##5       | 115/459 [00:06<00:20, 16.82it/s]
+Loading weights:  26%|##5       | 118/459 [00:07<00:18, 18.41it/s]
+Loading weights:  26%|##6       | 121/459 [00:07<00:16, 20.18it/s]
+Loading weights:  27%|##7       | 124/459 [00:07<00:19, 17.05it/s]
+Loading weights:  28%|##7       | 127/459 [00:07<00:17, 19.23it/s]
+Loading weights:  28%|##8       | 130/459 [00:07<00:15, 20.90it/s]
+Loading weights:  29%|##8       | 133/459 [00:07<00:16, 19.20it/s]
+Loading weights:  30%|##9       | 137/459 [00:07<00:13, 23.04it/s]
+Loading weights:  31%|###       | 140/459 [00:08<00:15, 20.68it/s]
+Loading weights:  31%|###1      | 144/459 [00:08<00:13, 23.22it/s]
+Loading weights:  32%|###2      | 148/459 [00:08<00:12, 24.97it/s]
+Loading weights:  33%|###2      | 151/459 [00:08<00:13, 22.63it/s]
+Loading weights:  34%|###3      | 155/459 [00:08<00:11, 25.57it/s]
+Loading weights:  34%|###4      | 158/459 [00:08<00:13, 22.04it/s]
+Loading weights:  35%|###5      | 162/459 [00:08<00:12, 23.95it/s]
+Loading weights:  36%|###6      | 166/459 [00:09<00:11, 25.17it/s]
+Loading weights:  37%|###6      | 169/459 [00:09<00:12, 23.03it/s]
+Loading weights:  38%|###7      | 173/459 [00:09<00:10, 26.40it/s]
+Loading weights:  38%|###8      | 176/459 [00:09<00:12, 23.31it/s]
+Loading weights:  39%|###8      | 179/459 [00:09<00:11, 24.17it/s]
+Loading weights:  40%|###9      | 183/459 [00:09<00:09, 27.84it/s]
+Loading weights:  41%|####      | 186/459 [00:10<00:14, 19.05it/s]
+Loading weights:  42%|####1     | 191/459 [00:10<00:10, 24.89it/s]
+Loading weights:  42%|####2     | 195/459 [00:10<00:12, 21.11it/s]
+Loading weights:  44%|####3     | 200/459 [00:10<00:09, 26.35it/s]
+Loading weights:  44%|####4     | 204/459 [00:10<00:11, 22.10it/s]
+Loading weights:  46%|####5     | 209/459 [00:10<00:09, 26.86it/s]
+Loading weights:  46%|####6     | 213/459 [00:11<00:10, 23.63it/s]
+Loading weights:  48%|####7     | 220/459 [00:11<00:08, 27.96it/s]
+Loading weights:  49%|####8     | 224/459 [00:11<00:09, 25.69it/s]
+Loading weights:  50%|####9     | 229/459 [00:11<00:08, 26.59it/s]
+Loading weights:  51%|#####     | 232/459 [00:11<00:09, 24.26it/s]
+Loading weights:  51%|#####1    | 236/459 [00:11<00:08, 26.98it/s]
+Loading weights:  53%|#####3    | 245/459 [00:12<00:05, 40.15it/s]
+Loading weights:  56%|#####6    | 259/459 [00:12<00:03, 61.83it/s]
+Loading weights:  59%|#####9    | 271/459 [00:12<00:02, 75.07it/s]
+Loading weights:  62%|######2   | 285/459 [00:12<00:01, 89.03it/s]
+Loading weights:  64%|######4   | 296/459 [00:12<00:01, 91.98it/s]
+Loading weights:  67%|######7   | 309/459 [00:12<00:01, 100.62it/s]
+Loading weights:  70%|#######   | 322/459 [00:12<00:01, 105.14it/s]
+Loading weights:  73%|#######2  | 334/459 [00:12<00:01, 108.70it/s]
+Loading weights:  75%|#######5  | 346/459 [00:12<00:01, 110.49it/s]
+Loading weights:  78%|#######7  | 358/459 [00:12<00:00, 108.29it/s]
+Loading weights:  81%|########  | 370/459 [00:13<00:00, 111.24it/s]
+Loading weights:  83%|########3 | 382/459 [00:13<00:00, 112.02it/s]
+Loading weights:  86%|########5 | 394/459 [00:13<00:00, 111.74it/s]
+Loading weights:  88%|########8 | 406/459 [00:13<00:00, 111.20it/s]
+Loading weights:  91%|#########1| 418/459 [00:13<00:00, 111.29it/s]
+Loading weights:  94%|#########3| 430/459 [00:13<00:00, 104.30it/s]
+Loading weights:  96%|#########6| 441/459 [00:13<00:00, 103.31it/s]
+Loading weights:  98%|#########8| 452/459 [00:13<00:00, 104.68it/s]
+Loading weights: 100%|##########| 459/459 [00:13<00:00, 32.93it/s] 
+[21:26:47] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[21:26:47] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[21:26:47] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.02G total=8.59G
+[21:26:48] INFO  [VISION_LOCAL] [VISION_LOCAL] loading 4-bit vision model from C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct ...
+
+Loading weights:   0%|          | 0/625 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/625 [00:00<08:55,  1.17it/s]
+Loading weights:   1%|          | 5/625 [00:00<01:33,  6.61it/s]
+Loading weights:   2%|2         | 15/625 [00:01<00:28, 21.65it/s]
+Loading weights:   4%|4         | 25/625 [00:01<00:16, 35.60it/s]
+Loading weights:   5%|5         | 32/625 [00:01<00:14, 41.38it/s]
+Loading weights:   6%|6         | 39/625 [00:01<00:15, 37.51it/s]
+Loading weights:   8%|7         | 47/625 [00:01<00:12, 45.89it/s]
+Loading weights:   9%|8         | 54/625 [00:01<00:11, 50.73it/s]
+Loading weights:  10%|9         | 61/625 [00:01<00:10, 51.54it/s]
+Loading weights:  11%|#1        | 70/625 [00:01<00:09, 57.43it/s]
+Loading weights:  13%|#2        | 80/625 [00:02<00:08, 64.31it/s]
+Loading weights:  14%|#3        | 87/625 [00:02<00:08, 65.73it/s]
+Loading weights:  15%|#5        | 94/625 [00:02<00:08, 62.85it/s]
+Loading weights:  16%|#6        | 103/625 [00:02<00:07, 66.97it/s]
+Loading weights:  18%|#8        | 113/625 [00:02<00:07, 72.02it/s]
+Loading weights:  19%|#9        | 121/625 [00:02<00:07, 71.32it/s]
+Loading weights:  21%|##        | 129/625 [00:02<00:07, 67.21it/s]
+Loading weights:  22%|##1       | 136/625 [00:02<00:07, 65.23it/s]
+Loading weights:  23%|##3       | 146/625 [00:03<00:06, 70.61it/s]
+Loading weights:  25%|##4       | 154/625 [00:03<00:06, 71.73it/s]
+Loading weights:  26%|##5       | 162/625 [00:03<00:06, 71.16it/s]
+Loading weights:  27%|##7       | 170/625 [00:03<00:06, 67.83it/s]
+Loading weights:  29%|##8       | 180/625 [00:03<00:06, 72.96it/s]
+Loading weights:  30%|###       | 190/625 [00:03<00:05, 77.35it/s]
+Loading weights:  32%|###1      | 198/625 [00:03<00:05, 76.18it/s]
+Loading weights:  33%|###2      | 206/625 [00:03<00:05, 73.40it/s]
+Loading weights:  34%|###4      | 214/625 [00:04<00:06, 67.81it/s]
+Loading weights:  36%|###5      | 224/625 [00:04<00:05, 70.47it/s]
+Loading weights:  37%|###7      | 234/625 [00:04<00:05, 73.47it/s]
+Loading weights:  39%|###8      | 242/625 [00:04<00:05, 74.93it/s]
+Loading weights:  40%|####      | 250/625 [00:04<00:05, 70.56it/s]
+Loading weights:  41%|####1     | 258/625 [00:04<00:05, 65.82it/s]
+Loading weights:  43%|####2     | 268/625 [00:04<00:04, 71.93it/s]
+Loading weights:  44%|####4     | 278/625 [00:04<00:04, 76.60it/s]
+Loading weights:  46%|####5     | 287/625 [00:04<00:04, 78.93it/s]
+Loading weights:  47%|####7     | 295/625 [00:05<00:04, 74.05it/s]
+Loading weights:  48%|####8     | 303/625 [00:05<00:04, 69.92it/s]
+Loading weights:  52%|#####2    | 326/625 [00:05<00:02, 109.73it/s]
+Loading weights:  56%|#####6    | 352/625 [00:05<00:01, 145.24it/s]
+Loading weights:  60%|######    | 378/625 [00:05<00:01, 175.24it/s]
+Loading weights:  66%|######5   | 410/625 [00:05<00:01, 212.00it/s]
+Loading weights:  70%|######9   | 436/625 [00:05<00:00, 221.44it/s]
+Loading weights:  74%|#######3  | 462/625 [00:05<00:00, 226.82it/s]
+Loading weights:  79%|#######8  | 492/625 [00:05<00:00, 245.72it/s]
+Loading weights:  83%|########2 | 517/625 [00:06<00:00, 223.74it/s]
+Loading weights:  86%|########6 | 540/625 [00:06<00:00, 224.77it/s]
+Loading weights:  91%|######### | 566/625 [00:06<00:00, 229.15it/s]
+Loading weights:  94%|#########4| 590/625 [00:06<00:00, 224.06it/s]
+Loading weights:  98%|#########8| 613/625 [00:06<00:00, 161.59it/s]
+Loading weights: 100%|##########| 625/625 [00:06<00:00, 91.98it/s] 
+[21:26:56] INFO  [VISION_LOCAL] [VISION_LOCAL] using equivalent linear image patch projection.
+[21:26:56] INFO  [VISION_LOCAL] [VISION_LOCAL] local vision ONLINE.
+[21:26:57] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:27:09] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+{"case": "playing13", "split": "saved", "mode": "baseline", "question": "What is the speaker explaining now? Describe only what you can support from the latest video and audio.", "acceptance": "Review against the saved evidence.", "elapsed_s": 11.870278899965342, "first_sentence_s": 4.853274900000542, "answer": "The speaker is currently describing a beverage, likely referring to a modern or updated version of a traditional drink. The audio transcripts show phrases like:\n\n- *\"It's a more modern formula. Hmm, it's it's more...\"*\n- *\"They couldn't quite wrap it in the 80s\"*\n- *\"Like it's got that sugar thickness.\"*\n\nThis suggests they are comparing the drink to older versions, possibly emphasizing its contemporary design or ingredients. The audio quality is automatic and may contain errors, but the key focus is on the drink\u2019s modern characteristics.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:27:20] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+{"case": "playing13", "split": "saved", "mode": "examples", "question": "What is the speaker explaining now? Describe only what you can support from the latest video and audio.", "acceptance": "Review against the saved evidence.", "elapsed_s": 11.293875400035176, "first_sentence_s": 3.447992500034161, "answer": "The speaker is describing a beverage they are tasting, focusing on its modern formula and texture. From the audio, they mention:\n\n- A more modern formula compared to traditional versions. - The drink has a \"sugar thickness\" or distinct texture. - They are asking how to make a free drink, possibly referencing a promotional context. The transcript does not clarify if they are comparing to an 80s formula or making a direct claim about the drink\u2019s sugar content. The audio is partially automatic and may contain errors or unclear phrasing.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:27:34] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "playing14", "split": "saved", "mode": "examples", "question": "What is the speaker explaining now? Describe only what you can support from the latest video and audio.", "acceptance": "Review against the saved evidence.", "elapsed_s": 20.451243399991654, "first_sentence_s": 4.775938800012227, "answer": "The speaker is describing a mechanism involving a fountain or beverage dispenser, where beverages mix and create a light band or effect. The audio transcript shows phrases like:\n\n- *\"the beverages come out and you've got like a... [light band] both of them mixing and mixing.\"*\n- *\"Push your cup on the cheap scoot to the side.\"*\n\nThis suggests they are explaining how the device operates, possibly involving a mechanism to control flow or light effects. The scene in the video shows two men engaged in conversation, but the audio evidence does not directly link the speaker to the visible individuals. The description is supported by the audio transcript alone. The current audio transcript does not clarify whether the speaker is describing a real-world device or an abstract concept. The words *\"light band\"* and *\"mixing\"* could relate to a physical process, but the lack of context or visible demonstration means the explanation remains speculative in the video.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:27:50] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "playing14", "split": "saved", "mode": "baseline", "question": "What is the speaker explaining now? Describe only what you can support from the latest video and audio.", "acceptance": "Review against the saved evidence.", "elapsed_s": 14.448894100030884, "first_sentence_s": 4.89107100002002, "answer": "The speaker is currently describing a visual effect involving a light band or glow, likely related to a fountain or beverage dispenser. The audio transcript suggests they are explaining how the light interacts with the mixing of beverages, possibly describing a decorative or functional feature like a glowing band or mist. The context appears to be a demonstration of a specific visual or mechanical detail, possibly tied to a product or artistic installation. The latest audio sample focuses on the \"light band\" and its role in the mixing process\u2014likely illustrating how the light is integrated into the beverage flow or display.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:28:16] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+{"case": "playing11", "split": "saved", "mode": "baseline", "question": "What is the speaker explaining now? Describe only what you can support from the latest video and audio.", "acceptance": "Review against the saved evidence.", "elapsed_s": 20.78735779999988, "first_sentence_s": 6.50439479999477, "answer": "The speaker is currently explaining or questioning the presence of others in a communication context, specifically addressing whether there is someone they can talk to. The audio transcript shows:\n\n- *\"Do. There's nobody out there.\"*\n- *\"Anybody out there you can talk to?\"*\n- *\"No, I don't know and I know there's nobody out there that's...\"*\n\nThis suggests they are discussing isolation or the lack of available interlocutors in a virtual or abstract setting. The audio quality is automatic and may contain errors, but the intent appears to be about communication or presence in a theoretical or technical context (possibly referencing quantum perturbation theory or error-correcting codes, as hinted by the later phrase). The speaker seems to be emphasizing the absence of a direct conversational partner.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:28:52] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+{"case": "playing11", "split": "saved", "mode": "examples", "question": "What is the speaker explaining now? Describe only what you can support from the latest video and audio.", "acceptance": "Review against the saved evidence.", "elapsed_s": 35.95713649998652, "first_sentence_s": 16.44842410000274, "answer": "The speaker is currently explaining that there is noone out there\u2014specifically, they state there is \"nobody out there\" and later clarify that they don\u2019t know if they can \"talk to the next, the next five or ten guys.\" The audio captures a mix of uncertainty and repetition, with phrases like \"if I talk to the next\" and \"I know the next five or ten guys\" indicating a possible attempt to clarify or seek connection. The key supported statement is:\n*\"There's nobody out there.\"* (with a strong emphasis on the lack of presence or interaction). The rest of the audio is unclear or speculative, so it is not supported as fact. The transcript quality is limited by automatic speech recognition, so no further interpretation is justified.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:29:10] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+{"case": "image1", "split": "saved", "mode": "examples", "question": "What can you see in the newest image? Describe the visible scene without inferring intent.", "acceptance": "Review against the saved evidence.", "elapsed_s": 18.51183420000598, "first_sentence_s": 11.612371199997142, "answer": "The newest image shows a man in a white shirt sitting at a desk, speaking into a microphone. He is gesturing with his right hand. The background consists of a stone wall. The scene is focused on him and the immediate surroundings.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:29:24] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+{"case": "image1", "split": "saved", "mode": "baseline", "question": "What can you see in the newest image? Describe the visible scene without inferring intent.", "acceptance": "Review against the saved evidence.", "elapsed_s": 14.290937999961898, "first_sentence_s": 7.706220899999607, "answer": "In the newest image, I see a man in a white shirt seated at a desk. He is speaking into a microphone and gesturing with his right hand. The background consists of a stone wall. The scene appears to be a recording of a live presentation or discussion.", "completion": ["done"]}

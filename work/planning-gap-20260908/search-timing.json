@@ -1,0 +1,40 @@
+{
+  "scope": "Rule-based tool only, not model response latency",
+  "results": [
+    {
+      "seed": 0,
+      "milliseconds": 0.133,
+      "moves": 2,
+      "searched": 3,
+      "found": true
+    },
+    {
+      "seed": 1,
+      "milliseconds": 0.094,
+      "moves": 3,
+      "searched": 7,
+      "found": true
+    },
+    {
+      "seed": 2,
+      "milliseconds": 0.197,
+      "moves": 3,
+      "searched": 16,
+      "found": true
+    },
+    {
+      "seed": 3,
+      "milliseconds": 1.756,
+      "moves": 7,
+      "searched": 172,
+      "found": true
+    },
+    {
+      "seed": 4,
+      "milliseconds": 0.309,
+      "moves": 5,
+      "searched": 39,
+      "found": true
+    }
+  ]
+}

@@ -1,0 +1,275 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[14:51:14] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[14:51:14] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[14:51:14] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[14:51:14] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[14:51:14] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[14:51:15] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[14:51:15] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[14:51:15] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[14:51:15] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[14:51:15] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[14:51:15] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[14:51:15] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x0000021BCD16F5D0> loom=<loom.Loom object at 0x0000021BC81B4850> counterfactual=<counterfactual.CounterfactualDreamer object at 0x0000021BC6F31050>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[14:51:15] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[14:51:15] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[14:51:15] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[14:51:15] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[14:51:15] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=dce24fd2...)
+[14:51:17] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[14:51:17] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[14:51:17] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[14:51:17] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[14:51:17] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=89a0f43d...)
+[14:51:19] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[14:51:19] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[14:51:20] INFO  [APP] [SSE] dashboard connected (1 listening).
+[14:51:20] INFO  [APP] [SSE] dashboard connected (2 listening).
+[14:51:20] INFO  [APP] [SSE] dashboard connected (3 listening).
+[14:51:22] INFO  [APP] [SSE] dashboard connected (4 listening).
+[14:51:22] INFO  [APP] [SSE] dashboard connected (5 listening).
+[body_log] 20 row(s) folded into 1 day(s) of digest before trimming
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[14:51:25] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[14:51:26] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[14:51:26] INFO  [FACES] [FACES] camera presence: no face identified
+[14:51:26] INFO  [WAKE] [SLEEP] cam mean=105.3 peak=255 lit
+[14:51:30] INFO  [APP] [BODY] automatic status (not spoken): I need to be touched. I need to be touched.
+[14:51:34] INFO  [WAKE] [SLEEP] cam mean=115.9 peak=255 lit
+[14:51:35] INFO  [WATCH] [WATCH] grab hwnd=724572 2304x1375 YouTube player 2 Bed, 2 Bath (and a Ghost) (Official Animated Music Video) - YouTube - DuckDuck
+[14:51:35] INFO  [APP] [WATCH] on: 2 Bed, 2 Bath (and a Ghost) (Official Animated Music Video) - YouTube - DuckDuckGo
+[14:51:35] INFO  [WATCHHEAR] [WATCH HEAR] on device Speakers (Realtek(R) Audio Codec with THX Spatial Audio) [Loopback] rate=48000 ch=2
+[14:51:35] INFO  [WATCH] [WATCH] pixels=selected-window hwnd=724572
+[14:51:38] INFO  [GPU_SLOT] [GPU_SLOT] architect took slot (was vision)
+[14:51:42] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[14:51:42] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[14:51:43] INFO  [WAKE] [SLEEP] cam mean=115.7 peak=255 lit
+[14:51:43] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.321 voiced
+[14:51:43] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[14:51:44] INFO  [APP] [APP] embedder warmed at boot
+[voices] speaker encoder online (cpu).
+[14:51:47] INFO  [WATCHHEAR] [WATCH HEAR] base I'm part of the Ghost of Christmas, New Year present or past [mid strong]
+[14:51:47] INFO  [APP] [WATCH] heard: I'm part of the Ghost of Christmas, New Year present or past
+[14:51:50] INFO  [WATCHHEAR] [WATCH HEAR] base It wasn't the guy from the mess I bet the zoo [low strong]
+[14:51:50] INFO  [APP] [WATCH] heard: It wasn't the guy from the mess I bet the zoo
+[14:51:51] INFO  [WAKE] [SLEEP] cam mean=115.7 peak=255 lit
+[14:51:51] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3361 voiced
+[14:51:54] INFO  [WATCHHEAR] [WATCH HEAR] base or that other guy from the other mishap about the zoo [mid strong]
+[14:51:54] INFO  [APP] [WATCH] heard: or that other guy from the other mishap about the zoo
+[14:51:58] INFO  [WATCHHEAR] [WATCH HEAR] base Zood out of all the spooky specters, Robert Rondin has a li- [low strong]
+[14:51:58] INFO  [APP] [WATCH] heard: Zood out of all the spooky specters, Robert Rondin has a li-
+[14:52:00] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3697 voiced
+[14:52:00] INFO  [WAKE] [SLEEP] cam mean=115.6 peak=255 lit
+[14:52:00] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[14:52:00] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[14:52:00] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=1.04G total=8.59G
+[14:52:00] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[14:52:03] INFO  [WATCHHEAR] [WATCH HEAR] base life, the coast floating but sweet, darling dead white. [mid strong]
+[14:52:03] INFO  [APP] [WATCH] heard: life, the coast floating but sweet, darling dead white.
+[14:52:07] INFO  [WATCHHEAR] [WATCH HEAR] base And she said Robert, I'm so sorry [low strong]
+[14:52:07] INFO  [APP] [WATCH] heard: And she said Robert, I'm so sorry
+[14:52:08] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3224 voiced
+[14:52:09] INFO  [WAKE] [SLEEP] cam mean=115.6 peak=255 lit
+[14:52:10] INFO  [WATCHHEAR] [WATCH HEAR] base Sorry, didn't mean to scare ya, I'm just not a u [mid strong]
+[14:52:10] INFO  [APP] [WATCH] heard: Sorry, didn't mean to scare ya, I'm just not a u
+[14:52:13] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:52:13] INFO  [APP] [WATCH] picture: The video frame shows two cartoon figures in black-and-white and sepia tones, both wearing helmets and holding what appear to be musical instruments.
+[WATCH picture]: The video frame shows two cartoon figures in black-and-white and sepia tones, both wearing helmets and holding what appear to be musical instruments.
+[14:52:13] INFO  [SKILL] [SKILL] domain=stream
+[14:52:13] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[14:52:16] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3945 voiced
+[14:52:16] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[14:52:17] INFO  [WAKE] [SLEEP] cam mean=115.7 peak=255 lit
+[14:52:18] INFO  [WATCHHEAR] [WATCH HEAR] base Used to be in a low  Dazzle on, find my wa- [mid strong]
+[14:52:18] INFO  [APP] [WATCH] heard: Used to be in a low  Dazzle on, find my wa-
+[14:52:23] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:52:23] INFO  [APP] [WATCH] picture: The video frame shows a stylized animated head with a neutral expression, white hair, and a white face, centered against a plain background.
+[WATCH picture]: The video frame shows a stylized animated head with a neutral expression, white hair, and a white face, centered against a plain background.
+[14:52:23] INFO  [SKILL] [SKILL] domain=stream
+[14:52:23] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[14:52:23] INFO  [APP] [WATCH] folded: Watch test: Describe the main subject in the latest video image you observed. Th
+
+[TEXT IN]: Watch test: Describe the main subject in the latest video image you observed. Then say whether you have a recent audio transcript. Keep visual evidence separate from audio, and state what is uncertain.
+[14:52:24] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3633 voiced
+[14:52:26] INFO  [WAKE] [SLEEP] cam mean=115.7 peak=255 lit
+[14:52:26] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[14:52:26] INFO  [WATCHHEAR] [WATCH HEAR] base I'm fake here, I just... [high slow strong]
+[14:52:26] INFO  [APP] [WATCH] heard: I'm fake here, I just...
+[14:52:29] INFO  [WATCHHEAR] [WATCH HEAR] base I just can't get ya, I, uh, I'm sick, I'm sorry [mid strong]
+[14:52:29] INFO  [APP] [WATCH] heard: I just can't get ya, I, uh, I'm sick, I'm sorry
+[14:52:32] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3871 voiced
+[14:52:32] INFO  [WATCHHEAR] [WATCH HEAR] base I thought it'd be easy  I don't remember you [mid strong]
+[14:52:32] INFO  [APP] [WATCH] heard: I thought it'd be easy  I don't remember you
+[14:52:35] INFO  [WAKE] [SLEEP] cam mean=115.7 peak=255 lit
+[14:52:36] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:52:36] INFO  [APP] [WATCH] picture: The video frame shows a cartoon-style scene with a white-haired woman in a blue dress holding a microphone, positioned left-center, and an older man in a suit and glasses, seated right-center, facing forward.
+[WATCH picture]: The video frame shows a cartoon-style scene with a white-haired woman in a blue dress holding a microphone, positioned left-center, and an older man in a suit and glasses, seated right-center, facing forward.
+[14:52:36] INFO  [SKILL] [SKILL] domain=stream
+[14:52:36] INFO  [WATCHHEAR] [WATCH HEAR] Whisper tiny.en int8 (Watch only)
+[14:52:36] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[14:52:36] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [mid slow strong laughter]
+[14:52:40] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [low slow strong laughter]
+[14:52:40] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3961 voiced
+[14:52:42] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Codex', known=True
+[14:52:42] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The latest image I observed appears to be a blank canvas or a static visual reco'
+[14:52:42] INFO  [BRAIN] [BRAIN] speaking while thinking: 'There is no recent audio transcript associated with this observation.'
+[TEXT OUT]: The latest image I observed appears to be a blank canvas or a static visual record without distinct subjects or identifiable content. There is no recent audio transcript associated with this observation.
+[14:52:42] INFO  [APP] [SPEECH] stream covered 203 chars; tail 0
+[14:52:42] INFO  [APP] [TIMING] in=0ms delivered=18983ms
+[14:52:45] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[14:52:45] INFO  [WAKE] [SLEEP] cam mean=115.6 peak=255 lit
+[14:52:47] INFO  [WATCHHEAR] [WATCH HEAR] base The old house next door's gotta sign up [low strong]
+[14:52:47] INFO  [APP] [WATCH] heard: The old house next door's gotta sign up
+[14:52:48] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3854 voiced
+[14:52:50] INFO  [WATCHHEAR] [WATCH HEAR] base I'll sign title of post  Make attention shopper'sy kid [mid strong]
+[14:52:50] INFO  [APP] [WATCH] heard: I'll sign title of post  Make attention shopper'sy kid
+[14:52:51] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:52:51] INFO  [APP] [WATCH] picture: The video frame shows a stylized animated scene of a small house with a cross on its roof, surrounded by green foliage and chimneys emitting smoke.
+[WATCH picture]: The video frame shows a stylized animated scene of a small house with a cross on its roof, surrounded by green foliage and chimneys emitting smoke.
+[14:52:51] INFO  [SKILL] [SKILL] domain=stream
+[14:52:51] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[14:52:54] INFO  [WAKE] [SLEEP] cam mean=115.5 peak=255 lit
+[14:52:54] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[14:52:56] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4031 voiced
+[MOUTH]: wav 14569.7 ms played
+[14:52:58] INFO  [WATCHHEAR] [WATCH HEAR] base You can make it back in for a signature record about the state of this or identi [mid fast strong]
+[14:52:58] INFO  [APP] [WATCH] heard: You can make it back in for a signature record about the state of this or identi
+[14:53:00] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: identifiable content.
+[14:53:02] INFO  [WAKE] [SLEEP] cam mean=115.5 peak=255 lit
+[14:53:05] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5771 voiced
+[14:53:05] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:53:05] INFO  [APP] [WATCH] picture: The video frame shows a stylized, cartoon-style house with two chimneys, white cross symbols on the roof, and brown trim.
+[WATCH picture]: The video frame shows a stylized, cartoon-style house with two chimneys, white cross symbols on the roof, and brown trim.
+[14:53:05] INFO  [SKILL] [SKILL] domain=stream
+[14:53:05] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[14:53:08] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[MOUTH]: wav 11782.4 ms played
+[14:53:11] INFO  [WATCHHEAR] [WATCH HEAR] base There is no recent audio transcript associated observation. [high strong]
+[14:53:11] INFO  [APP] [WATCH] heard: There is no recent audio transcript associated observation.
+[14:53:11] INFO  [WAKE] [SLEEP] cam mean=115.4 peak=255 lit
+[14:53:13] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3331 voiced
+[14:53:14] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [high slow laughter]
+[14:53:15] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:53:15] INFO  [APP] [WATCH] picture: The video frame shows an animated animated music video with a central figure wearing a dark top and light pants, positioned against a gradient background transitioning from dark to light.
+[WATCH picture]: The video frame shows an animated animated music video with a central figure wearing a dark top and light pants, positioned against a gradient background transitioning from dark to light.
+[14:53:15] INFO  [SKILL] [SKILL] domain=cooking missing=kitchen
+[14:53:15] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[14:53:18] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[14:53:19] INFO  [WAKE] [SLEEP] cam mean=115.3 peak=255 lit
+[14:53:21] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.1209 voiced
+[14:53:24] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:53:24] INFO  [APP] [WATCH] picture: The video frame shows two men in a dimly lit room with a guitar, one standing and holding a guitar case, the other seated near a lamp.
+[WATCH picture]: The video frame shows two men in a dimly lit room with a guitar, one standing and holding a guitar case, the other seated near a lamp.
+[14:53:24] INFO  [SKILL] [SKILL] domain=stream
+[14:53:24] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[14:53:26] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[14:53:28] INFO  [WAKE] [SLEEP] cam mean=115.2 peak=255 lit
+[14:53:29] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4539 voiced
+[14:53:29] INFO  [WATCHHEAR] [WATCH HEAR] [noise] [low slow strong]
+[14:53:32] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [high slow strong laughter]
+[14:53:33] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:53:33] INFO  [APP] [WATCH] picture: A dimly lit indoor scene shows two figures playing music; one person is seated on a chair holding a guitar, the other stands beside them with a draped garment in muted tones, both facing a lit lamp.
+[WATCH picture]: A dimly lit indoor scene shows two figures playing music; one person is seated on a chair holding a guitar, the other stands beside them with a draped garment in muted tones, both facing a lit lamp.
+[14:53:33] INFO  [SKILL] [SKILL] domain=stream
+[14:53:33] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[14:53:36] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[14:53:36] INFO  [WAKE] [SLEEP] cam mean=115.1 peak=255 lit
+[14:53:37] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4842 voiced
+[14:53:38] INFO  [WATCHHEAR] [WATCH HEAR] [noise] [high slow strong]
+[14:53:42] INFO  [WATCHHEAR] [WATCH HEAR] [noise] [high slow strong]
+[14:53:43] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:53:43] INFO  [APP] [WATCH] picture: A person wearing a white garment and dark headwear sits cross-legged on a dimly lit floor, playing a guitar in a dark interior with a single overhead light source.
+[WATCH picture]: A person wearing a white garment and dark headwear sits cross-legged on a dimly lit floor, playing a guitar in a dark interior with a single overhead light source.
+[14:53:43] INFO  [SKILL] [SKILL] domain=stream
+[14:53:43] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[14:53:46] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4685 voiced
+[14:53:46] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[14:53:46] INFO  [WAKE] [SLEEP] cam mean=114.9 peak=255 lit
+[14:53:48] INFO  [WATCHHEAR] [WATCH HEAR] [noise] [low slow strong]
+[14:53:51] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:53:51] INFO  [APP] [WATCH] picture: A man in a light blue checkered shirt sits playing a light brown acoustic guitar on a chair, with a globe map and lamp in the background.
+[WATCH picture]: A man in a light blue checkered shirt sits playing a light brown acoustic guitar on a chair, with a globe map and lamp in the background.
+[14:53:51] INFO  [SKILL] [SKILL] domain=stream
+[14:53:51] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[14:53:54] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[14:53:54] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.549 voiced
+[14:53:55] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [high slow strong laughter]
+[14:53:55] INFO  [WAKE] [SLEEP] cam mean=114.8 peak=255 lit
+[14:53:58] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:53:58] INFO  [APP] [WATCH] picture: A man sits on a chair playing a red electric guitar, wearing a light blue checkered shirt and dark pants.
+[WATCH picture]: A man sits on a chair playing a red electric guitar, wearing a light blue checkered shirt and dark pants.
+[14:53:58] INFO  [SKILL] [SKILL] domain=cooking missing=kitchen
+[14:53:58] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[14:53:59] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [low slow strong laughter]
+[14:54:02] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3514 voiced
+[14:54:02] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[14:54:02] INFO  [APP] [WATCH] off
+[14:54:02] INFO  [WATCHHEAR] [WATCH HEAR] off
+[14:54:02] INFO  [WATCHMEM] [WATCHMEM] kept event ec2fe768 looks=11
+[14:54:03] INFO  [WAKE] [SLEEP] cam mean=114.7 peak=255 lit
+[14:54:04] INFO  [APP] [WATCH] remembered 11 looks as one event
+[14:54:04] INFO  [SKILL] [SKILL] stop_watch ok n=13/22 stage=associative
+[14:54:04] INFO  [SKILL] [SKILL] watch_window ok n=13/22 stage=associative
+
+[SHUTDOWN] asked to stop (asked by Codex: connect live Watch evidence to native conversation)
+[14:54:05] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: connect live Watch evidence to native conversation
+[14:54:09] INFO  [VISION_LOCAL] [VISION_LOCAL] vision model freed (VRAM returned to the architect).
+[14:54:09] INFO  [APP] [WATCH] vision finished after off; dropped
+[MOUTH]: wav 7887.2 ms played
+[14:54:12] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[14:54:12] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[14:54:14] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

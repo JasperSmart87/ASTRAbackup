@@ -1,0 +1,27 @@
+{
+  "at": 1788895165.7852664,
+  "audio": {
+    "created": 1788690458.169547,
+    "excludes_astra": true,
+    "label": "selected application audio; other tabs in the same application may be included",
+    "mode": "selected_application",
+    "pid": 14432,
+    "process_name": "DuckDuckGo.WebView.exe",
+    "root_pid": 19388,
+    "status": "listening"
+  },
+  "desc": "A man in a yellow t-shirt sits at a table with a microphone, speaking into it. The background features a wall with vertical bars.",
+  "diff": 1.847900390625,
+  "error": "",
+  "fps": 3.0,
+  "generation": 3,
+  "heard": "setting up shop within 120.",
+  "hwnd": 724572,
+  "ok": true,
+  "on": true,
+  "pending_change": false,
+  "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+  "view_kind": "scene",
+  "vision_at": 1788895143.5511386,
+  "where": "left"
+}

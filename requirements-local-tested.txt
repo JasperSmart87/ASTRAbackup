@@ -1,0 +1,15 @@
+# Supplemental record for the tested Windows CUDA 12.4 local runtime.
+# Install Torch/torchvision from https://download.pytorch.org/whl/cu124.
+# Install Resemblyzer with --no-deps: Astra loads its encoder weights directly.
+# Do not install this file over another Torch stack without checking compatibility.
+torch==2.6.0+cu124
+torchvision==0.21.0+cu124
+transformers==5.16.1
+resemblyzer==0.1.4
+# Vendored face_recognition-master dependencies (Windows CPython 3.11).
+# dlib-bin supplies the dlib import; no separate source-build dlib install needed.
+dlib-bin==20.0.1
+face-recognition-models==0.3.0
+# Legacy model loader imports pkg_resources, removed from newer setuptools.
+setuptools==80.9.0
+PyAudioWPatch==0.2.12.8; sys_platform == "win32"

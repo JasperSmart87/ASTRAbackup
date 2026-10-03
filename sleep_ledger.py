@@ -129,6 +129,44 @@ def read_tail(root: str, n: int = 10) -> list:
     return out
 
 
+def correct(root: str, *, corrects_ts: float, corrects_pid: int, reason: str, evidence: str) -> dict:
+    """Append-only correction (2026-09-15, Jasper's rule): the original row
+    stays exactly as recorded; this row says it was not hers and why, with the
+    evidence. Readers that classify her sleep skip corrected rows."""
+    if not reason or not evidence:
+        raise ValueError("a correction needs a reason and an evidence reference")
+    return append_event(root, "correction", corrects_ts=float(corrects_ts), corrects_pid=int(corrects_pid),
+                        reason=str(reason)[:300], evidence=str(evidence)[:300])
+
+
+def qualify(root: str, *, qualifies_ts: float, qualifies_pid: int, field: str, recorded, supported: str,
+            reason: str, evidence: str, by: str) -> dict:
+    """Append-only qualification (2026-09-16, Jasper): the row stays exactly as recorded AND stays hers and in
+    effect (unlike a correction, which marks a row as not hers). It says that one field's recorded value should
+    not be read the way it reads, and what the evidence supports instead. Readers list it beside the row."""
+    if not (field and reason and evidence and by):
+        raise ValueError("a qualification needs a field, a reason, an evidence reference and an author")
+    return append_event(root, "qualification", qualifies_ts=float(qualifies_ts), qualifies_pid=int(qualifies_pid),
+                        field=str(field)[:40], recorded=recorded, supported=str(supported)[:400],
+                        reason=str(reason)[:400], evidence=str(evidence)[:400], by=str(by)[:80])
+
+
+def qualifications_for(rows: list, ts: float, pid: int) -> list:
+    return [r for r in rows if r.get("event") == "qualification"
+            and round(float(r.get("qualifies_ts") or 0), 3) == round(float(ts), 3) and int(r.get("qualifies_pid") or 0) == int(pid)]
+
+
+def effective_tail(root: str, n: int = 10) -> list:
+    """The last n entries with corrected rows removed and corrections themselves
+    not counted as events. read_tail() still returns everything, as recorded."""
+    rows = read_tail(root, max(50, n * 5))
+    corrected = {(round(float(r.get("corrects_ts") or 0), 3), int(r.get("corrects_pid") or 0))
+                 for r in rows if r.get("event") == "correction"}
+    keep = [r for r in rows if r.get("event") not in ("correction", "qualification")
+            and (round(float(r.get("ts") or 0), 3), int(r.get("pid") or 0)) not in corrected]
+    return keep[-n:]
+
+
 def last_sleep_ts(root: str):
     """Timestamp of the most recent self-initiated sleep, or None."""
     for e in reversed(read_tail(root, 50)):
@@ -145,7 +183,7 @@ def wake(root: str) -> dict:
     self-diagnosis note is left so the first thing I read on waking
     explains what happened and how to roll back a misbehaving self-mod.
     """
-    tail = read_tail(root, 1)
+    tail = effective_tail(root, 1)
     if not tail:
         prev_end = "first_boot"
     elif tail[-1].get("event") == "sleep":
@@ -250,7 +288,7 @@ def install_clean_exit_handlers(
     def _atexit_hook() -> None:
         # Skip if SLEEP verb already wrote a self-initiated sleep this process.
         try:
-            tail = read_tail(_HANDLER_ROOT, 1)
+            tail = effective_tail(_HANDLER_ROOT, 1)
             if tail and tail[-1].get("event") == "sleep":
                 return
         except Exception:

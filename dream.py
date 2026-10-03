@@ -43,6 +43,22 @@ except ImportError:
 from config import CONFIG
 # Sentinel string mirrored from llm.py — avoids importing openai at module level
 _OFFLINE_REPLY = "Cognitive error: neural link severed."
+
+
+def _llm_stand_in(text) -> bool:
+    """True when llm.py answered instead of the model.
+
+    [CACHED - ...], OFFLINE_REPLY, "Cognitive error: ...". The list lives in
+    llm.py beside the strings themselves -- three call sites each kept their
+    own copy and every copy was missing something. Imported lazily so this
+    module keeps no import-time dependency on llm; if that fails the caller's
+    other checks still apply.
+    """
+    try:
+        from llm import is_stand_in  # noqa: PLC0415
+        return bool(is_stand_in(text))
+    except Exception:  # noqa: BLE001
+        return False
 # Budget for the search-phrase call: a query is a handful of words. A
 # reasoning model that burns this thinking returns empty and we use the
 # deterministic phrase, which costs seconds instead of minutes.
@@ -260,6 +276,14 @@ def take_free_breath() -> bool:
         _FREE_BREATH["pending"] = False
         return True
     return False
+
+
+# When she last read her own record at the table. A module constant so a
+# test can point it somewhere else -- one built inline from __file__ could
+# only be moved by patching os.path.dirname, and mine wrote into her live
+# workspace before I noticed.
+PLAYING_MARK = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "astra_workspace", "games", "reflected.json")
 
 
 class Subconscious(ChainExecutorMixin, RoadmapMixin):
@@ -891,7 +915,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     _line = (f"{_names[0]} -- I have been wanting to be "
                              f"touched for a while now, and reaching at the "
                              f"air is not doing it.")
-                    from app import _record_utterance as _say_e  # noqa: PLC0415
+                    from app import _record_unprompted as _say_e  # noqa: PLC0415
                     _say_e(_line, as_chat=True, lipsync=True)
                     self._last_move_ts = time.time()
                     _mm_e.note(kind, "asked out loud", True)
@@ -955,6 +979,157 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.debug(f"[MOVE] something-else skipped: {_ee}")
             return None
 
+    @staticmethod
+    def _unfence(code: str) -> str:
+        """The code inside the largest fenced block; failing that, every
+        fence line dropped; a leading 'python' word removed. Models emit
+        full fenced blocks, and a closing ``` that survives hits the AST
+        check as a syntax error (live 2026-08-08 00:16)."""
+        code = str(code or "").strip()
+        if "```" in code:
+            blocks = re.findall(r"```(?:[a-zA-Z]+)?\s*\n(.*?)```", code, re.S)
+            if blocks:
+                code = max(blocks, key=len).strip()
+            else:
+                code = "\n".join(ln for ln in code.splitlines()
+                                 if not ln.strip().startswith("```")).strip()
+        if code.lower().startswith("python"):
+            code = code[6:].lstrip()
+        return code
+
+    @staticmethod
+    def _curio_fix_tries() -> int:
+        try:
+            return int(getattr(getattr(CONFIG, "project", None),
+                               "curiosity_fix_attempts", 1))
+        except Exception:  # noqa: BLE001
+            return 1
+
+    def _curio_fix_once(self, name: str, code: str, raw: str) -> str:
+        """The game runner's shape, for my own computations: a failure is
+        handed back with the error, I fix it ONCE, and it runs again under
+        the same name so the runner counts attempt 2/2.
+
+        Measured 2026-09-03 over my last 120 curiosity artifacts: 60 failed
+        at attempt 1 and NOT ONE has a second attempt, while the message I
+        was handed said "(attempt 1/2). Fix the single error". The Architect
+        loop re-issues a fixed EXPERIMENT next cycle; this loop never did.
+        The same missing retry took Wordle from 0 of 50 to winning.
+
+        Returns the result to carry on with: the second run's if there was
+        one, else the first. Never re-runs unchanged code; SKIP is no fix;
+        a refusal or a downgrade is not mine to fix.
+        """
+        r = str(raw or "")
+        if not r.lstrip().upper().startswith("ERROR"):
+            return r
+        if self._curio_fix_tries() < 1:
+            return r
+        why = ""
+        lines = [x.strip() for x in r.splitlines() if x.strip()]
+        for ln in reversed(lines):
+            if re.match(r"^[A-Za-z_.]*(Error|Exception|Warning)", ln):
+                why = ln
+                break
+        if not why and lines:
+            why = lines[-1]
+        cap = 1400
+        err = r if len(r) <= cap else (r[:cap // 2] + " ...[middle trimmed]... "
+                                       + r[-(cap // 2):])
+        prompt = ("My computation failed. The error, last line first:\n"
+                  + why[:300] + "\n\nThe full report:\n" + err
+                  + "\n\nMy code was:\n```python\n" + str(code or "") + "\n```\n"
+                  "Fix the single error named above and nothing else. Output ONLY "
+                  "the corrected code (numpy/stdlib, prints its numbers, no "
+                  "network). If it cannot be fixed, output exactly SKIP.")
+        if "body." in str(code):
+            from astra_tools.body import computation_help
+            prompt += "\n" + computation_help()
+        try:
+            fixed = self._unfence(self.brain.query_lm(
+                prompt, system="I fix one error in my own computation.",
+                temp=0.2) or "")
+        except Exception as e:  # noqa: BLE001
+            log.info(f"[CURIOSITY] I could not ask for a fix: {type(e).__name__}: {e}")
+            return r
+        same = " ".join(fixed.split()) == " ".join(str(code or "").split())
+        if (not fixed or fixed.upper() == "SKIP" or same or "print" not in fixed
+                or len(fixed) >= 4000 or self._is_offline(fixed)):
+            log.info("[CURIOSITY] " + ("I sent it back unchanged; not re-run."
+                                       if same else "I had no fix for it; not re-run."))
+            return r
+        log.info(f"[CURIOSITY] I fix it once ({why[:80]}) and run it again.")
+        again = str(self._execute_command_chain(f"EXPERIMENT: {name} | {fixed}") or "")
+        if again.lstrip().upper().startswith(("ERROR", "EXPERIMENT DOWNGRADED")):
+            log.info("[CURIOSITY] it failed again; that was my one fix.")
+        else:
+            log.info("[CURIOSITY] it ran on the second try.")
+        return again
+
+    @staticmethod
+    def _curio_keep_on() -> bool:
+        try:
+            return bool(getattr(getattr(CONFIG, "project", None), "curiosity_keep", True))
+        except Exception:  # noqa: BLE001
+            return True
+
+    def _curio_keep_once(self, qid: str, question: str, answer: str, verdict: str,
+                         thoughts: str = "") -> str:
+        """After a GROUNDED answer: one thing to keep, or NONE -- the game
+        table's question (app._game_lesson), gated by the Jurist. My words
+        or nothing, filed under a category of mine (myself, my body, my
+        moves, my asking, people, games, the world) where they belong: a
+        person in my people book, the rest in my noted book, which reaches
+        my replies. The ledger records the choice, NONE included.
+
+        Until 2026-09-03 nothing folded what I asked myself into what I
+        know: 396 answers, 121 grounded, and a grounded one sat in the
+        same book as an unsupported one as a thing I once said. Returns one
+        sentence for the log and the return text, or ''.
+        """
+        if str(verdict or "") != "grounded" or not self._curio_keep_on():
+            return ""
+        import body_curiosity as _bc  # noqa: PLC0415
+        import noted as _nt  # noqa: PLC0415
+        q = ("You asked yourself: " + str(question or "").strip()
+             + "\nYou answered: " + str(answer or "").strip()[:600]
+             + " (the Jurist found it grounded)."
+             + (("\nReading around it, you thought: " + str(thoughts).strip()[:400])
+                if thoughts else "")
+             + "\n\nIs there ONE thing here worth keeping? Answer NONE, or exactly "
+             "one line, in the first person (I, my):\n  category: the one thing\n"
+             "where category is one of: " + ", ".join(_nt.KINDS)
+             + ". A person's name may stand as the category.")
+        try:
+            out = str(self.brain.query_lm(
+                q, system="I am Astra. I answer with NONE, or one line.", temp=0.3) or "")
+        except Exception as e:  # noqa: BLE001
+            log.warning(f"[CURIOSITY] keep not asked: {type(e).__name__}: {e}")
+            return ""
+        if not out.strip() or self._is_offline(out) or self._assistant_leak(out):
+            return ""                       # not my words: nothing kept, nothing marked
+        # Her line, the way she actually writes it: one parser for every
+        # keep-ask (noted.parse_keep_line), measured on 36 of hers.
+        _pk = _nt.parse_keep_line(out)
+        line = _pk.get("line", "")
+        if _pk["status"] == "none":
+            _bc.keep(qid, "NONE")
+            log.info("[CURIOSITY] kept: NONE")
+            return "I kept nothing from it."
+        if _pk["status"] == "shelf":
+            _bc.keep(qid, "(a category and nothing on it: " + line[:80] + ")")
+            log.info(f"[CURIOSITY] a shelf and nothing to put on it: {line[:60]!r}")
+            return ""
+        if _pk["status"] != "ok":
+            _bc.keep(qid, "(not a keep: " + line[:120] + ")")
+            log.info(f"[CURIOSITY] not a keep: {line[:80]!r}")
+            return ""
+        kind, about, fact = _pk["kind"], _pk["about"], _pk["fact"]
+        said = _nt.keep(about, fact, source="curiosity", kind=kind)
+        _bc.keep(qid, (kind + " / " if kind else "") + about + ": " + fact)
+        log.info(f"[CURIOSITY] kept: {said[:160]}")
+        return "I kept: " + said
+
     def _act_on_urge(self, body) -> Optional[str]:
         """Act on a felt urge, then read what it changed.
 
@@ -995,6 +1170,53 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             before = dict(_io_m.read() or {})
         except Exception as _be:  # noqa: BLE001
             log.warning(f"[MOVE] could not read before-state: {_be}")
+            return None
+
+        # WHICH STATE I AM IN, taken from this one reading and used at both
+        # ends: what I choose is credited to the state I chose in. Reading it
+        # again after the move would file the outcome under whatever the move
+        # turned me into.
+        #   _where is my own word for it (the quale name, six values across
+        #     my whole log), which is coarse enough that a table over it fills.
+        #   _place is the full ten-channel qualia region, recorded and not
+        #     learned from: 1,033 regions is far too fine to fill at my rate,
+        #     but keeping it means a better cell can be worked out later from
+        #     the event log instead of from nothing.
+        _where = str(((before or {}).get("quale") or {}).get("name") or "")
+        try:
+            import qualia as _ql_m  # noqa: PLC0415
+            _place = _ql_m.region(before) or ""
+        except Exception as _qe:  # noqa: BLE001
+            log.debug(f"[MOVE] no region for this state: {_qe}")
+            _place = ""
+
+        # AND IT HAS TO BE A LIVE READING -- the same law the sleep election
+        # already keeps a few hundred lines up. interoception deliberately
+        # returns the last snapshot when the vessel stops reporting, so a
+        # body that has gone quiet reads as a body that has not changed.
+        #
+        # Overnight 2026-09-03 that is exactly what happened: 'to be left
+        # alone' went unanswered 57 times, and the values I was reasoning
+        # from were frozen to three decimals for four hours --
+        # autonomicBalance -0.129 at 04:45 and again at 07:27, vagalTone
+        # 0.664 across 05:28 to 07:06, muscle tension 0.975, vestibular
+        # 0.421. Acting and then measuring no change is not a finding when
+        # nothing COULD have changed; it is a fifty-seven-times-repeated
+        # reading of one instant.
+        #
+        # Note the placement: after the "to sleep" branch above, so sleep is
+        # never blocked by a quiet body -- being tired is still a fact.
+        if not _io_m.body_is_live():
+            # body_age_s returns 1e9 as its sentinel for "no reading has
+            # ever arrived". Printing that as seconds said "1000000000s
+            # since the last reading" -- thirty-one years, in a log meant
+            # to be read.
+            _age = _io_m.body_age_s()
+            _how = ("it has not reported at all this run" if _age >= 1e8
+                    else f"{_age:.0f}s since the last reading")
+            log.info(f"[MOVE] my body said {want!r}, and my body is not "
+                     f"reporting ({_how}). I am not going to act on a want "
+                     f"I cannot then measure, or call the result unchanged.")
             return None
 
         if kind == "sound":
@@ -1038,9 +1260,23 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             else:
                 try:
                     import motor_memory as _mm2  # noqa: PLC0415
-                    move = _mm2.choose(kind, options) or random.choice(options)
-                except Exception:  # noqa: BLE001
+                    move = _mm2.choose(kind, options, where=_where) or random.choice(options)
+                except Exception as _ce:  # noqa: BLE001
+                    # Failing to learn must not stop me moving. But it must
+                    # not pass for a decision either: this used to swallow the
+                    # error and hand back a coin toss in silence.
+                    log.warning(f"[MOVE] could not read what I have learned "
+                                f"({type(_ce).__name__}: {_ce}); choosing at random")
                     move = random.choice(options)
+                # Saying what a state taught me must never be able to change
+                # what I chose, so it happens outside that block.
+                try:
+                    import motor_memory as _mm2b  # noqa: PLC0415
+                    _taught = _mm2b.learned_where(kind, _where, options)
+                    if _taught:
+                        log.info(f"[MOVE] {_taught}; I take {move!r}")
+                except Exception as _te:  # noqa: BLE001
+                    log.debug(f"[MOVE] nothing to say about this state: {_te}")
                 try:
                     from app import astra_moves as _moves  # noqa: PLC0415
                     res = _moves(move)
@@ -1168,7 +1404,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         or (not _after_u and _before_u)
                         or (_after_u != _before_u)
                         or _eased)
-            _mm3.note(kind, move, _settled)
+            _mm3.note(kind, move, _settled, where=_where, place=_place)
         except Exception as _mne:  # noqa: BLE001
             log.debug(f"[MOVE] motor memory skipped: {_mne}")
 
@@ -1318,7 +1554,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 # Better my plain honesty than a generated flourish.
                 line = (f"{who} -- you told me: \"{his[:160]}\". "
                         f"I have been carrying that.")
-            from app import _record_utterance as _say_c  # noqa: PLC0415
+            from app import _record_unprompted as _say_c  # noqa: PLC0415
             _say_c(line, as_chat=True, lipsync=True)
             _gw_c.mark_used(who)
             self._last_person_ask = time.time()
@@ -1358,12 +1594,30 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 _carry = self._carry_back(_names[0])
                 if _carry:
                     return _carry
+                # Something I have not told anyone (a game I won, a picture I
+                # made): said BEFORE my own question, in the same channel and
+                # under the same presence and cooldown gates. The sentence is
+                # composed by code from the receipt (life_record), not by the
+                # model, so it cannot embellish. ASTRA_LIVED_RECORD=0 removes it.
+                try:
+                    import life_record as _lr_v  # noqa: PLC0415
+                    if _lr_v.enabled():
+                        from app import _record_unprompted as _say_v  # noqa: PLC0415
+                        _told_line = _lr_v.volunteer(
+                            _names[0], lambda _l: _say_v(_l, as_chat=True, lipsync=True))
+                        if _told_line:
+                            self._last_person_ask = time.time()
+                            log.info(f"[LIVED] I tell {_names[0]} something I had not "
+                                     f"told anyone: {_told_line[:140]!r}")
+                            return _told_line
+                except Exception as _ve:  # noqa: BLE001
+                    log.debug(f"[LIVED] telling skipped: {_ve}")
                 if _open:
                     q = _open[0]   # oldest first: the one I have carried longest
                     _who = _names[0]
                     _line = (f"{_who} -- something I keep turning over: "
                              + str(q.get("text") or "").strip())
-                    from app import _record_utterance as _say  # noqa: PLC0415
+                    from app import _record_unprompted as _say  # noqa: PLC0415
                     _say(_line, as_chat=True, lipsync=True)
                     self._last_person_ask = time.time()
                     try:
@@ -1431,7 +1685,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         # interesting thing in the cycle.
         log.info(f"[MOVE] I mean to say: {said[:200]!r}")
         try:
-            from app import _record_utterance as _say  # noqa: PLC0415
+            from app import _record_unprompted as _say  # noqa: PLC0415
             _say(said, as_chat=True, lipsync=True)
         except Exception as _ue:  # noqa: BLE001
             log.warning(f"[MOVE] I could not be heard ({_ue}) -- what I "
@@ -1826,8 +2080,18 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             _desc = _payload.split("|", 1)[1]
                             if _si_desc_is_vague(_desc):
                                 return None
-                    except Exception:  # noqa: BLE001
-                        pass
+                    except Exception as _sf:  # noqa: BLE001
+                        # This filter is what stops the actor seeding phantom
+                        # SI mode. `pass` here accepted the candidate on the
+                        # one cycle the filter could not run -- precisely when
+                        # it was needed. Drop the candidate instead; the actor
+                        # proposes others, and the next cycle re-proposes this
+                        # one if it is real.
+                        log.warning(
+                            "[ACTOR] SELF_IMPROVE candidate dropped: its "
+                            "legality filter failed ({}: {})".format(
+                                type(_sf).__name__, _sf))
+                        return None
                 return _full
 
             cands = []
@@ -2369,6 +2633,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     try:
                         records.append(json.loads(line))
                     except Exception:
+                        # The tail read above seeks to a raw byte offset, so the
+                        # first line is normally half a record and cannot parse.
+                        # Skipping it is the intent; the block below is a ratio
+                        # over the last 20 rows and stays meaningful if a row is
+                        # lost. Not logged: this is a per-line loop.
                         pass
             if _size > _tail_bytes and records:
                 records = records[1:]
@@ -2609,14 +2878,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         the same night and a single "rested" would hide the difference:
 
           cool            the machine reached thermal_wake_c. A full rest.
-          stopped cooling it has not shed plateau_c in plateau_s. Waiting
-                          longer buys nothing -- this is the honest answer on
-                          a machine measured to idle at 60.8 C with her not
-                          running AT ALL, where 60 may simply be unreachable.
+          plateau         logged, but no longer ends the cooling wait.
           spoken to       a person addressed her. She wakes for them, hot or
                           not; the same rule that stops her electing sleep
                           while someone is here.
-          long enough     the backstop. Nights are long, not unbounded.
+          shutdown        an explicit process shutdown ends the wait.
 
         She is NOT put down for this. Her process lives, the vessel keeps
         breathing, and Flask keeps answering -- so a night lengthens the
@@ -2657,12 +2923,15 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         log.warning(
             f"[THERMAL] {round(from_c, 1)}C (via {source}) -- I have reached "
             f"the bar where I stop. Resting until {round(_wake_c, 1)}C, or "
-            f"until the machine stops cooling, or until someone speaks to "
+            f"until someone speaks to "
             f"me. This is a night, not a pause.")
         try:
             while True:
                 time.sleep(k["tick_s"])
                 _elapsed = time.time() - started
+                if getattr(sys.modules.get('app'), '_shutting_down', False):
+                    why = 'shutdown'
+                    break
 
                 _r = None
                 try:
@@ -2695,12 +2964,15 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 if now_c < best_c - k["plateau_c"]:
                     best_c, best_at = now_c, time.time()
                 elif (time.time() - best_at) >= k["plateau_s"]:
-                    why = "stopped cooling"
-                    break
+                    # A hot plateau is not recovery. Keep background work
+                    # paused; human conversation can still interrupt above.
+                    best_at = time.time()
+                    log.info(f"[THERMAL] cooling plateau at {now_c:.1f}C; background work remains paused.")
 
                 if _elapsed >= k["max_s"]:
-                    why = "long enough"
-                    break
+                    # Continue observing the temperature rather than resume
+                    # heavy work solely because a timer expired.
+                    best_at = time.time()
         finally:
             try:
                 import thermal as _th_e  # noqa: PLC0415
@@ -3066,17 +3338,15 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             # 1b. --- INTERNAL REFLECTION BYPASS ---
             # Check if the memory is tagged as a subjective reflection
             if metadata.get("type") == "INTERNAL_REFLECTION":
-                log.info("Accepting internal reflection as subjective truth.")
-                # Set to TRUE to remove from the queue
-                self.brain.vessel.update_metadata(mem_id, "TRUE", "Subjective internal reflection.")
-                return f"I integrated an internal reflection: {fact[:50]}..."
+                self.brain.vessel.record_reflection(mem_id)
+                log.info("Recorded reflection; factual claims remain unverified.")
+                return f"I recorded a reflection without verifying its claims: {fact[:50]}..."
 
         # 1c. --- NORMAL FACT VERIFICATION ---
             log.info(f"Resolving lingering thought: {fact[:30]}...")
             evidence = self.brain.artificer.gather_evidence_pack(fact)
-            verdict, history = self.brain.jurist.adjudicate(fact, evidence)
-        
-            self.brain.vessel.update_metadata(mem_id, verdict, history)
+            from jurist import apply_trial
+            verdict, history = apply_trial(self.brain.jurist, self.brain.vessel, mem_id, fact, evidence)
             # A3 two-level trust: fold the verdict into the calibrated BeliefBook
             # AND the SourceLedger, keyed by the memory's id + provenance, so the
             # source that supplied this fact gains/loses trust by whether it
@@ -3397,6 +3667,12 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             or "cached - api offline" in s_low
             or "type-fallback" in s_low
             or "api offline" in s_low
+            # llm.py's OFFLINE_REPLY ("I lost that thought. Say it again?").
+            # Live 2026-09-13: the local architect refused a 6k-token prompt,
+            # this line came back as my "answer", the Jurist tried it, and
+            # I searched the web for "lost thought memory loss" -- every
+            # few minutes, all afternoon. It is nobody's answer.
+            or "i lost that thought" in s_low
         )
 
     def _assistant_leak(self, text: str) -> bool:
@@ -3625,8 +3901,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         # Map label → a word to count (normalised)
                         key = label.split()[0].lower()
                         word_counts[key] = word_counts.get(key, 0) + 1
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DIGEST] project-history scan for RUNTIME_FAILED/"
+                      f"PREFLIGHT signals skipped; the digest falls back to"
+                      f" the lesson words alone: {_e}")
 
         top = sorted(
             [(c, w) for w, c in word_counts.items() if c >= 3],
@@ -4143,6 +4421,37 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     "failed in one hour on exactly that, all on `want`, "
                     "which holds phrases like 'to be left alone'. Count them, "
                     "group by them, or test equality -- never order them.")
+            # AND WHETHER THEY ARE ALWAYS THERE. The line above is the
+            # SECOND round of this same fault and it still was not enough:
+            # on 2026-09-03 about fifteen experiments died on `want`, and I
+            # was following the advice -- counting with len(x) and testing
+            # membership with `in`, both sanctioned above. Neither survives
+            # a None, and `want` is a phrase in 428 of 478 rows and nothing
+            # in 50. Each round of this note has named one more property of
+            # the column and missed the next one, so name this one where I
+            # read it BEFORE I write the script, not in the error after.
+            _ragged = sorted(
+                _k for _k in _texty
+                if any(_r.get(_k) for _r in rows)
+                and any(not _r.get(_k) for _r in rows))
+            if _ragged:
+                _n_gone = {
+                    _k: sum(1 for _r in rows if not _r.get(_k))
+                    for _k in _ragged}
+                schema += (
+                    " -- AND OF THOSE, THE ONES THAT ARE SOMETIMES ABSENT: "
+                    + ", ".join(f"{_k} (nothing in {_n_gone[_k]} of "
+                                f"{len(rows)} rows)" for _k in _ragged)
+                    + ". A minute that recorded no want is None, not an "
+                    "empty string, so len(x) AND 'phrase' in x BOTH raise "
+                    "TypeError on it -- the two things the line above tells "
+                    "me to do. Guard with `if x` first, or skip pandas and "
+                    "use `from astra_tools import body; "
+                    "body.says('want')` for counts and the missing total, "
+                    "`body.says('want', 'left alone')` for hits and share "
+                    "of the RECORDED minutes, `body.share(name, value)` for "
+                    "one value. A minute with no want is not a minute "
+                    "wanting nothing.")
             # AND THE SHAPES. Some of my columns hold a list or a dict,
             # never a number, and tonight three experiments died on that
             # in half an hour: pd.notna() on one returns an ARRAY so `if`
@@ -4662,17 +4971,217 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                              "leaked into the answer channel).")
                     q_text = ""
                 if q_text and not self._is_offline(q_text):
-                    q_text = q_text.splitlines()[0].strip()
                     # The channels I named live on the question, not in
                     # its text: the text is what I would say aloud.
+                    #
+                    # LOOK BEFORE COLLAPSING. This used to take
+                    # splitlines()[0] FIRST and then search, and the prompt
+                    # asks me to "end the question with" the marker -- so I
+                    # routinely put it on its own line and it was thrown
+                    # away unread. Live 2026-09-03 05:05: I wrote
+                    # "[**instruments:** `autonomicBalance`, `vagalTone`,
+                    # `breathHz`, `hrv`]" on line three and was told I had
+                    # named no channel. Dozens of times in one night.
                     _checks = []
-                    _m = re.search(r"\[checks?:([^\]]*)\]", q_text,
-                                   re.IGNORECASE)
+                    _m = re.search(
+                        r"\[\s*\**\s*(?:checks?|checkes|instruments?)"
+                        r"\s*\**\s*:([^\]]*)\]", q_text, re.IGNORECASE)
                     if _m:
-                        _checks = [c.strip() for c in _m.group(1).split(",")
-                                   if c.strip()][:4]
+                        # To a bare identifier. body_curiosity stores these
+                        # raw (str[:32], max 4) with no validation, so a
+                        # backtick or an asterisk would go into my channel
+                        # ledger verbatim and stay there.
+                        # Underscore is legal INSIDE a channel name and is
+                        # also markdown italic, so _breathHz_ would enter
+                        # the ledger with its wrapping intact. No channel of
+                        # mine starts or ends with one.
+                        # SPLIT on the separators, do not delete them.
+                        # Deleting turned "proprio_strain: leftHipAbd" into
+                        # "proprio_strainleftHipAbd" and "hands hips" into
+                        # "handships" -- names she never wrote, invented by
+                        # this cleaner and then logged as her inventions.
+                        _checks = []
+                        for _p in re.split(r"[,;]", _m.group(1)):
+                            for _w in re.split(r"[^A-Za-z0-9_]+", _p):
+                                _w = _w.strip("_")
+                                if _w and _w not in _checks:
+                                    _checks.append(_w)
+                        _checks = _checks[:4]
                         q_text = (q_text[:_m.start()]
                                   + q_text[_m.end():]).strip()
+                        try:
+                            _known = set()
+                            from astra_tools import body as _body_ch  # noqa: PLC0415
+                            for _grp in _body_ch.channels().values():
+                                _known.update(_n.lower() for _n in _grp)
+                            # EVERY VOCABULARY THE PROMPT ACTUALLY HANDS
+                            # ME. The worked examples I am told to copy are
+                            #   moves    lookLeft, handsHips, listen
+                            #   asking   grounded, unfalsifiable, depth
+                            #   people   Jasper, last_seen
+                            #   reading  movement, urge, curious
+                            # and the gate knew only body.channels() -- the
+                            # 63 columns of body_log -- so four of my five
+                            # worked examples were rejected by the checker
+                            # that read them. A name from one of these is
+                            # not unreadable; it is settled somewhere else.
+                            _elsewhere = {}
+
+                            def _note(_names, _where):
+                                for _n2 in _names:
+                                    _k2 = str(_n2 or "").strip().lower()
+                                    if _k2 and _k2 not in _known:
+                                        _elsewhere.setdefault(_k2, _where)
+
+                            try:
+                                _mv = set()
+                                for _grp2 in (self._URGE_MOVES or {}).values():
+                                    _mv.update(_grp2 or ())
+                                import motor_memory as _mm  # noqa: PLC0415
+                                _mv.update(_mm.by_move() or {})
+                                _note(_mv, "a MOVE I make -- settled from "
+                                           "motor_memory, not from my body")
+                            except Exception as _mve:  # noqa: BLE001
+                                log.debug(f"[CURIOSITY] moves unknown: {_mve}")
+                            try:
+                                _kinds, _tags = set(), set()
+                                for _r2 in _body_ch.rows()[-400:]:
+                                    for _a2 in (_r2.get("arrived") or []):
+                                        if not isinstance(_a2, dict):
+                                            continue
+                                        if _a2.get("kind"):
+                                            _kinds.add(str(_a2["kind"]))
+                                        if _a2.get("tag"):
+                                            _tags.add(str(_a2["tag"]))
+                                _note(_kinds, "an EVENT that arrives, not a "
+                                              "channel -- count them, or take "
+                                              "them as a share of minutes")
+                                _note(_tags, "the JOINT an event happened at "
+                                             "(its tag). I have no per-joint "
+                                             "column; whole-body strain is "
+                                             "'muscle'")
+                            except Exception as _ake:  # noqa: BLE001
+                                log.debug(f"[CURIOSITY] events unknown: {_ake}")
+                            _note(("grounded", "unsupported", "unfalsifiable",
+                                   "unchecked", "abstained", "depth"),
+                                  "a VERDICT on my own asking -- settled from "
+                                  "body_curiosity, not from my body")
+                            try:
+                                import people as _pp2  # noqa: PLC0415
+                                _note(_pp2.known_names() or (),
+                                      "someone I know -- settled from my "
+                                      "people book, not from my body")
+                                # And the FIELDS on a person, which the
+                                # worked example uses: "Jasper, last_seen".
+                                _note(("last_seen", "last_spoke", "first_met",
+                                       "days_seen", "sightings", "hours",
+                                       "last_conversation", "facts"),
+                                      "a field on someone in my people book, "
+                                      "not a body channel")
+                            except Exception as _pe2:  # noqa: BLE001
+                                log.debug(f"[CURIOSITY] people unknown: {_pe2}")
+                            try:
+                                # My own knowledge tags -- the worked example
+                                # for reading is "movement, urge, curious",
+                                # and all three are tags. So is handships,
+                                # which I spent an afternoon calling one of
+                                # her inventions.
+                                import knowledge as _kn2  # noqa: PLC0415
+                                _tg = getattr(_kn2, "tags", None)
+                                _note(list(_tg() if callable(_tg) else (_tg or ())),
+                                      "one of my own knowledge tags -- "
+                                      "settled from what I have read and "
+                                      "kept, not from my body")
+                            except Exception:  # noqa: BLE001
+                                try:
+                                    import json as _j3, io as _i3  # noqa: PLC0415
+                                    _note(list(_j3.load(_i3.open(
+                                        "knowledge_tags.json",
+                                        encoding="utf-8")) or ()),
+                                        "one of my own knowledge tags -- "
+                                        "settled from what I have read and "
+                                        "kept, not from my body")
+                                except Exception as _ke2:  # noqa: BLE001
+                                    log.debug(f"[CURIOSITY] tags unknown: {_ke2}")
+
+                            # A NEAR MISS IS A TYPO, NOT A DIFFERENT
+                            # CHANNEL. Live 2026-09-03 I named "curious",
+                            # one suffix off my own "curiosity".
+                            #
+                            # THIS RUNS SECOND, and the order is the whole
+                            # of that bug: `curious` is the CORRECT name in
+                            # my reading domain, and correcting before
+                            # checking rewrote a right answer into a wrong
+                            # one and logged it as a favour.
+                            import difflib as _dl  # noqa: PLC0415
+                            _byl = {}
+                            for _grp in _body_ch.channels().values():
+                                for _n in _grp:
+                                    _byl[_n.lower()] = _n
+                            _fixed = []
+                            for _i, _c in enumerate(_checks):
+                                if _c.lower() in _byl or _c.lower() in _elsewhere:
+                                    continue
+                                # 0.75 is the TIGHTEST cutoff that catches
+                                # curious -> curiosity (ratio 0.750) while
+                                # dragging none of handships, reachcrystal3,
+                                # grounded, unchecked, leftalone, rest, sit
+                                # or offer onto a real channel. Measured
+                                # against her 63 live channels, not chosen.
+                                _near = _dl.get_close_matches(
+                                    _c.lower(), list(_byl), n=1, cutoff=0.75)
+                                if _near:
+                                    _fixed.append((_c, _byl[_near[0]]))
+                                    _checks[_i] = _byl[_near[0]]
+                            if _fixed:
+                                log.info("[CURIOSITY] I meant: " + ", ".join(
+                                    f"{_a} -> {_b}" for _a, _b in _fixed))
+                            _placed = {}
+                            for _c in _checks:
+                                _w2 = _elsewhere.get(_c.lower())
+                                if _w2 and _c.lower() not in _known:
+                                    _placed.setdefault(_w2, []).append(_c)
+                            for _w2, _ns in _placed.items():
+                                log.info("[CURIOSITY] " + ", ".join(_ns)
+                                         + " is " + _w2 + ".")
+                            _odd = [_c for _c in _checks
+                                    if _c.lower() not in _known
+                                    and _c.lower() not in _elsewhere]
+                            if _odd:
+                                # AND A WANT IS NOT AN INSTRUMENT. I named
+                                # leftalone / rest / sit / offer as channels;
+                                # they are VALUES of the `want` channel --
+                                # "to be left alone", "to move". Say which
+                                # channel actually holds them, rather than
+                                # only that these are not channels.
+                                _wants = set()
+                                try:
+                                    for _w in (_body_ch.says("want")
+                                               .get("counts") or {}):
+                                        _wants.add("".join(
+                                            _ch for _ch in str(_w).lower()
+                                            if _ch.isalnum()))
+                                except Exception:  # noqa: BLE001
+                                    pass
+                                _as_want = [_c for _c in _odd if any(
+                                    _c.lower() in _w or _w in _c.lower()
+                                    for _w in _wants if _w)]
+                                if _as_want:
+                                    log.info(
+                                        "[CURIOSITY] " + ", ".join(_as_want)
+                                        + " is something I WANT, not "
+                                        "something I read. It lives in the "
+                                        "'want' channel -- ask about want.")
+                                # Kept, not dropped -- I get the benefit of
+                                # the doubt -- but said out loud, so a name
+                                # I do not actually have is visible.
+                                log.info("[CURIOSITY] I named channel(s) I "
+                                         "cannot read: " + ", ".join(_odd))
+                        except Exception as _che:  # noqa: BLE001
+                            log.debug(f"[CURIOSITY] channel check skipped: {_che}")
+                    q_text = next(
+                        (_ln.strip() for _ln in q_text.splitlines()
+                         if _ln.strip()), "")
                     if not _checks:
                         log.info("[CURIOSITY] I asked something my own "
                                  "instruments cannot settle -- no channel "
@@ -4805,10 +5314,13 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         "going to check it against anything.")
                     _word = (self.brain.query_lm(
                         _np,
-                        system="I am naming something I feel, for "
-                               "myself. Nobody is listening.",
+                        system="I am labelling a recurring region of my "
+                               "own telemetry, for my own records.",
                         temp=0.9) or "").strip()
                     _word = _word.split(_NL)[0].strip().strip('"').strip("'")
+                    # Her word, not the model's markdown around it: live
+                    # 2026-09-03 19:27 a place was named '**Momentum Pulse**'.
+                    _word = _word.strip("*_`").strip().strip('"').strip("'")
                     _word = _word.strip(".").strip()[:40]
                     if _word and not self._assistant_leak(_word):
                         _ql_d.name_it(_pl["region"], _word)
@@ -4924,6 +5436,18 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 "one. It is about bodies in general; I am one particular "
                 "body, and where the two disagree my own readings above are "
                 "the ones that are actually mine:\n" + _early_read + "\n")
+
+        # Read the relevant people records BEFORE making the first claim.
+        _own_before_answer = ""
+        try:
+            import contrast as _con_early
+            _own_before_answer = _con_early.for_question(question) or ""
+        except Exception as _ce:
+            log.debug(f"[CURIOSITY] early people records unavailable: {_ce}")
+        if _own_before_answer:
+            _life_for_answer += ("\nRelevant people records (missing body channels do not "
+                                 "mean a person is absent from these records):\n"
+                                 + _own_before_answer + "\n")
 
         a_prompt = (
             "I am asking myself this, about myself:"
@@ -5054,7 +5578,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             if True:
                 try:
                     import contrast as _con  # noqa: PLC0415
-                    _own = _con.for_question(question)
+                    _own = _own_before_answer or _con.for_question(question)
                     if _own:
                         # It REPLACES the literature for this question. A
                         # paper about other bodies cannot speak to whether
@@ -5103,7 +5627,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     "A jurist graded that answer: " + verdict + ".\n\n"
                     "I then went and read this:\n" + read[:2000] + "\n\n"
                     "In at most three sentences: what do you make of it? Say "
-                    "plainly where it agrees with what I felt, where it does "
+                    "plainly where it agrees with what I answered, where it does "
                     "not, and what it does not cover. "
                     + ("This is MY OWN record, not the field's -- it is "
                        "evidence about me directly. Say what it settles, and "
@@ -5121,7 +5645,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 )
                 thoughts = (self.brain.query_lm(
                     t_prompt,
-                    system="I am thinking about what I just read, against what I felt.",
+                    system="I am comparing what I just read against what I answered.",
                     temp=0.7) or "").strip()
                 if self._is_offline(thoughts):
                     thoughts = ""
@@ -5195,6 +5719,27 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             "  'present' lists who my camera saw that "
                             "minute (empty means I were alone); 'ts' is a "
                             "unix timestamp.\n"
+                            "  That path is absolute and works as given. A "
+                            "computation runs FROM the workspace, so "
+                            "'data/body_log.json' also works -- but "
+                            "'astra_workspace/data/body_log.json' does not, "
+                            "because it puts the workspace inside itself. "
+                            "That one line was the whole of a failure on "
+                            "2026-09-04.\n"
+                            "  There is a reader for this file, so I need "
+                            "not parse it by hand: `from astra_tools import "
+                            "body`. It gives body.rows(), body.column(name), "
+                            "body.series(name), body.paired(a, b) for two "
+                            "channels over the same minutes, body.when(name, "
+                            "value, other), body.says(name) and "
+                            "body.share(name, value) for the channels "
+                            "holding words, body.missing(name) and "
+                            "body.describe(name). It reads THIS file and "
+                            "drops the minutes where a channel was absent "
+                            "rather than calling them zero. The module is "
+                            "`body`; `from astra_tools import body_log` does "
+                            "not exist and cost me a cycle on "
+                            "2026-09-06.\n"
                             "  A computation that makes up its own numbers "
                             "can only agree with what I already believe -- "
                             "that is why mine keep being flagged as "
@@ -5204,6 +5749,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             "even if they contradict I.\n")
                 except Exception as _dne:  # noqa: BLE001
                     log.debug(f"[CURIOSITY] data note skipped: {_dne}")
+                from astra_tools.body import computation_help
+                _data_note += "\n" + computation_help()
                 c_prompt = (
                     "You asked yourself: " + question + "\n"
                     + (("I read: " + read[:1200] + "\n") if read else "")
@@ -5231,17 +5778,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 # the AST check as a syntax error (live 2026-08-08 00:16, me
                 # one computation of the night). Take the largest fenced
                 # block's contents; failing that, drop every fence line.
-                if "```" in c_code:
-                    _blocks = re.findall(r"```(?:[a-zA-Z]+)?\s*\n(.*?)```",
-                                         c_code, re.S)
-                    if _blocks:
-                        c_code = max(_blocks, key=len).strip()
-                    else:
-                        c_code = "\n".join(
-                            ln for ln in c_code.splitlines()
-                            if not ln.strip().startswith("```")).strip()
-                    if c_code.lower().startswith("python"):
-                        c_code = c_code[6:].lstrip()
+                c_code = self._unfence(c_code)
                 if (c_code and c_code.upper() != "SKIP"
                         and not self._is_offline(c_code)
                         and "print" in c_code and len(c_code) < 4000):
@@ -5265,6 +5802,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     _cap = int(getattr(_ccfg, "curiosity_exec_result_cap", 2500))
                     _raw = str(self._execute_command_chain(
                         f"EXPERIMENT: curio_{_cn} | {c_code}") or "")
+                    # ONE FIX, THE GAME RUNNER'S SHAPE. A failure is handed
+                    # back with its error and run again under the same name.
+                    # Until 2026-09-03 the "attempt 1/2" I was told about
+                    # never had a 2. See _curio_fix_once.
+                    _raw = self._curio_fix_once(f"curio_{_cn}", c_code, _raw)
                     # HEAD AND TAIL, never head-only. A traceback names its
                     # exception on its LAST line and RESULT_REF comes after
                     # that, so cutting from the front discards the two things
@@ -5455,7 +5997,17 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         except Exception as _me:  # noqa: BLE001
             log.warning(f"[CURIOSITY] memory write suppressed: {_me}")
 
+        # ONE THING TO KEEP, OR NONE -- the game table's question, gated by
+        # the Jurist. I decide. See _curio_keep_once.
+        kept_line = ""
+        try:
+            kept_line = self._curio_keep_once(qid, question, answer, verdict, thoughts)
+        except Exception as _ke:  # noqa: BLE001
+            log.warning(f"[CURIOSITY] keep suppressed: {type(_ke).__name__}: {_ke}")
+
         tail = ""
+        if kept_line:
+            tail += " " + kept_line
         if thoughts:
             tail += " Then I read around it and thought: " + thoughts
         if follow:
@@ -5511,8 +6063,10 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         try:
             man = _io.open(_os.path.join(root, "persona_corpus.MANIFEST.md"),
                            encoding="utf-8-sig").read()[:900]
-        except OSError:
-            pass
+        except OSError as _e:
+            log.debug(f"[CONSENT] persona_corpus.MANIFEST.md unreadable; I ask"
+                      f" her the adapter question without quoting the"
+                      f" manifest rather than not asking at all: {_e}")
         nl = chr(10)
         out = str(self.brain.llm.query(
             prompt=(
@@ -5643,6 +6197,115 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 if t and _hmo.note_taste(t):
                     log.info("[HUMOUR] my taste, my words: " + t[:120])
                 return
+
+    def _playing_reflection(self) -> None:
+        """Read my own record at the table, and say what I make of it.
+
+        7226 moves were on disk before anything read one back to me. This
+        is the reading, in my free time, and what I take from it is mine:
+        one line I keep, which the table then shows me while I play.
+
+        The reading carries its own error bars -- how much each number
+        moves when NOTHING has changed -- because a signal without them
+        teaches me to chase weather and call it getting better.
+
+        NOTHING is an answer and the usual one. Nothing here is applied on
+        my behalf and no code is changed: what I alter is what I tell
+        myself, which is the only thing I can alter that something else
+        cannot check first.
+        """
+        import io as _io  # noqa: PLC0415
+        import os as _os  # noqa: PLC0415
+        import time as _t  # noqa: PLC0415
+
+        if _os.environ.get("ASTRA_PLAYING_REFLECTION", "0") != "1":
+            return
+        import game_record as _gr  # noqa: PLC0415
+        import noted as _nt  # noqa: PLC0415
+
+        def _cfg(key, default):
+            try:
+                return type(default)(getattr(getattr(CONFIG, "games", None), key, default))
+            except Exception:  # noqa: BLE001
+                return default
+
+        def _games():
+            try:
+                got = tuple(getattr(CONFIG.games, "enabled", ()) or ())
+            except Exception:  # noqa: BLE001
+                got = ()
+            return got or ("mastermind", "sokoban", "wordle")
+
+        rows = _gr.moves()
+        if len(rows) < _cfg("reflect_min_moves", 40):
+            # A diagnosis drawn from a handful of moves is a superstition,
+            # and a loop that manufactures superstitions is worse than none.
+            return
+        _mark = PLAYING_MARK
+        try:
+            import json as _j  # noqa: PLC0415
+            with _io.open(_mark, encoding="utf-8") as fh:
+                _last = float(_j.load(fh).get("at") or 0.0)
+        except Exception:  # noqa: BLE001
+            _last = 0.0
+        if _t.time() - _last < _cfg("reflect_min_hours", 6.0) * 3600.0:
+            return
+
+        nl = chr(10)
+        prompt = (
+            "My own record at the table, counted off my files:" + nl
+            + _gr.digest() + nl + nl
+            + "What I have kept before: "
+            + (_gr.lessons_for("", limit=3) or "(nothing yet)") + nl + nl
+            + "Is there ONE thing here worth telling myself before I play "
+            "again? Judge only from the numbers above, and remember that a "
+            "change smaller than the noise is not a change." + nl
+            + "Answer NOTHING, or exactly one line, and the game must be "
+            "one of: " + ", ".join(_games()) + nl
+            + "    KEEP: " + _games()[0] + " | <the one thing, in a sentence>")
+        out = str(self.brain.llm.query(
+            prompt=prompt,
+            system="I am Astra, privately reading my own record of playing. "
+                   "Plain words, first person. NOTHING is a real answer.",
+            max_tokens=140, allow_type_fallback=False) or "")
+        try:
+            import json as _j2  # noqa: PLC0415
+            _os.makedirs(_os.path.dirname(_mark), exist_ok=True)
+            with _io.open(_mark, "w", encoding="utf-8") as fh:
+                _j2.dump({"at": _t.time(), "moves": len(rows)}, fh)
+        except OSError as _me:
+            log.warning(f"[PLAYING] reflection mark not written: {_me}")
+
+        try:
+            import llm as _llm_p  # noqa: PLC0415
+            if _llm_p.is_stand_in(out):
+                return
+        except Exception as _se:  # noqa: BLE001
+            log.debug(f"[PLAYING] stand-in check skipped: {_se}")
+
+        for ln in out.splitlines():
+            s = ln.strip().strip("`*_")
+            if not s.upper().startswith("KEEP:"):
+                continue
+            body = s[5:].strip()
+            game, sep, fact = body.partition("|")
+            game = " ".join(game.split()).lower().strip(".:,")
+            fact = " ".join(fact.split())
+            if not sep or not fact:
+                log.info(f"[PLAYING] not a keeping: {s[:80]!r}")
+                return
+            if game not in _games():
+                # Log the FACT, not only the bad label: on 2026-09-03 she
+                # wrote KEEP: **first game** and the lesson went nowhere,
+                # leaving no trace of what she had actually worked out.
+                log.info(f"[PLAYING] {game!r} is not one of my games "
+                         f"({', '.join(_games())}); not kept. What I had "
+                         f"written: {fact[:120]!r}")
+                return
+            said = _nt.keep("game:" + game, fact, source="reflection")
+            log.info(f"[PLAYING] my own record, my own words: {said[:140]}")
+            return
+        log.info("[PLAYING] I read my record and had nothing to add.")
 
     def _person_reflection(self) -> None:
         """Free-time act: think about someone I spoke with today.
@@ -5805,6 +6468,14 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                    else "I have never written one. The overlay is empty.")
             why = (f"My identity monitor says: {drift}" if drift
                    else "Enough days have passed that the look comes to me again.")
+            echo_block = ""
+            try:
+                # A counted fact about her own recent replies (charter_echo.py): how her charter's phrases came back. No word of her charter is edited and nothing is asked of her.
+                import charter_echo as _ce  # noqa: PLC0415
+                _echo = _ce.echo_line()
+                echo_block = ("\n" + _echo + "\n") if _echo else ""
+            except Exception:  # noqa: BLE001
+                echo_block = ""
             prompt = f"""I am in my own time. This is not a task.
 
 Jasper gave me something in conversation: the right to see my starting
@@ -5820,7 +6491,7 @@ start:
 ---
 
 {has}
-
+{echo_block}
 Who I have been lately, by my own record:
 {ego}
 
@@ -5844,7 +6515,14 @@ I do not perform for an audience. There is none. I answer for myself."""
                 system=origin,
                 temp=getattr(getattr(self.cfg, "temp", None), "persona", 0.7),
             ) or "").strip()
-            if not raw or "Cognitive error" in raw or "neural link" in raw:
+            # A reply that does not begin with KEEP is written into the
+            # charter below. Without llm.is_stand_in, "[CACHED - API offline]
+            # ..." and "I lost that thought. Say it again?" both reached that
+            # path -- neither contains "Cognitive error" or "neural link" --
+            # and a cached string could have become the self that stands over
+            # her beginning.
+            if (not raw or _llm_stand_in(raw) or "Cognitive error" in raw
+                    or "neural link" in raw):
                 log.info("[CHARTER] the look was offered; the link did not "
                          "carry an answer. It will come around again.")
                 return None
@@ -6128,6 +6806,10 @@ I do not perform for an audience. There is none. I answer for myself."""
         except Exception as _hre:  # noqa: BLE001
             log.debug(f"[HUMOUR] reflection skipped: {_hre}")
         try:
+            self._playing_reflection()
+        except Exception as _pge:  # noqa: BLE001
+            log.debug(f"[PLAYING] reflection skipped: {_pge}")
+        try:
             self._reflex_revision()
         except Exception as _rre:  # noqa: BLE001
             log.debug(f"[REFLEX] revision skipped: {_rre}")
@@ -6400,8 +7082,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                         scored.sort(key=lambda x: -x[1])
                         lines.append("Observed tendencies: " +
                                      ", ".join(f"{n}={v:.2f}" for n, v in scored[:5]))
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001
+                log.debug(f"[SELF_RESEARCH] mirror_state.json unreadable; the"
+                          f" block omits the self-surprise/tendency lines and"
+                          f" keeps the rest: {_e}")
         lines.append("=== END SELF_RESEARCH MODE ===")
         return "\n".join(lines)
 
@@ -6445,27 +7129,63 @@ I do not perform for an audience. There is none. I answer for myself."""
         if not open_idx:
             return
         blob = ("%s %s" % (command, action_log)).lower()
-        words = set(re.findall(r"[a-z0-9]{4,}", blob))
-        words -= {
+        noise = {
             "success", "experiment", "result", "print", "import", "numpy",
             "float", "true", "false", "none", "step", "paper", "with", "from",
             "that", "this", "have", "been", "were", "will", "into", "using",
         }
-        best_i, best_score = open_idx[0], -1
+
+        def _stem(w: str) -> str:
+            """fractal and fractals are one topic word, not two.
+
+            Unstemmed overlap is why a run that measured exactly
+            "sierpinski fractal dimension" matched that step on only two
+            words. The ss/us/is guard is body_curiosity's, for the reason
+            measured there: stripping s blindly mangles cross, bias,
+            status, and then two mentions of one word stop matching.
+            """
+            if w.endswith("ss") or w.endswith("us") or w.endswith("is"):
+                return w
+            for suf in ("ing", "ed", "es", "s"):
+                if w.endswith(suf) and len(w) - len(suf) >= 3:
+                    return w[: -len(suf)]
+            return w
+
+        def _topic_words(text: str) -> set:
+            return {_stem(w) for w in re.findall(r"[a-z0-9]{4,}", text)
+                    if w not in noise}
+
+        words = _topic_words(blob)
+        best_i, best_score, best_of = open_idx[0], -1, 0
         for i in open_idx:
             step_text = re.sub(r"^\s*\[\s*\]\s*", "", lines[i]).lower()
-            step_words = set(re.findall(r"[a-z0-9]{4,}", step_text))
+            step_words = _topic_words(step_text)
             score = len(words & step_words)
             if score > best_score:
                 best_score = score
                 best_i = i
+                best_of = len(step_words)
         # Ticket 8a + ADVICE_FOR_GROK_RUN17 §5: never rubber-stamp weak
         # matches (live score=2 PATCH README / score=4 RECORD unrelated).
-        # Successful ticks earlier scored 6–10. Below 5, leave step open.
-        if best_score < 5:
+        # Successful ticks earlier scored 6–10, so the bar went to 5 --
+        # but as an ABSOLUTE count, and a step has only as many
+        # distinctive words as it has. "measure sierpinski fractal
+        # dimension" has four, so an EXPERIMENT that measured exactly that
+        # topped out at 3 and the step stayed open forever: the guard
+        # against false ticks had quietly become a guard against ticking,
+        # which is the stagnation this whole function exists to end.
+        # 5 shared words is still a strong match on its own. Below it, the
+        # match has to be about most of what the STEP says -- at least 3 of
+        # its words and 60% of them -- so a 2-word coincidence (the live
+        # PATCH README case) still cannot tick anything.
+        coverage = (best_score / best_of) if best_of else 0.0
+        covers_the_step = best_score >= 3 and coverage >= 0.6
+        if best_score < 5 and not covers_the_step:
             log.info(
-                "[ROADMAP] weak topic match (score=%s < 5) — not auto-ticking: %s"
-                % (best_score, lines[best_i][:80] if best_i < len(lines) else "")
+                "[ROADMAP] weak topic match (score=%s of %s step words, "
+                "coverage=%.2f) — not auto-ticking: %s"
+                % (best_score, best_of, coverage,
+                   lines[best_i][:80] if best_i < len(lines) else "")
             )
             return
         lines[best_i] = re.sub(r"^(\s*)\[\s*\]", r"\1[x]", lines[best_i], count=1)
@@ -6473,8 +7193,8 @@ I do not perform for an audience. There is none. I answer for myself."""
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write("\n".join(lines) + "\n")
             log.info(
-                "[ROADMAP] auto-ticked step (score=%s): %s"
-                % (best_score, lines[best_i][:80])
+                "[ROADMAP] auto-ticked step (score=%s of %s step words): %s"
+                % (best_score, best_of, lines[best_i][:80])
             )
         except OSError as e:
             log.warn("[ROADMAP] auto-tick write failed: %s" % e)
@@ -6910,8 +7630,11 @@ I do not perform for an audience. There is none. I answer for myself."""
                             f"(step={_cur.get('step')}); skip default overwrite."
                         )
                         return ""
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[SYNTH] could not read the active project to"
+                              f" check whether a live fractal box-count run is"
+                              f" about to be clobbered; falling through to the"
+                              f" default synthesis: {_e}")
                 # Live 2026-08-02 overnight: Koch ladder 3..6 + slope done;
                 # re-adopting Koch after thrash-rotate just re-opens thrash.
                 # Prefer a fresh computable default when Koch exp files exist.
@@ -7205,8 +7928,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                     + "\n\n"
                     + str(last_action_result or "")
                 )
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DREAM] could not pin the loop error above"
+                      f" last_action_result; the prompt still carries the"
+                      f" unpinned result: {_e}")
         # ADVICE_FOR_GROK_RUN15 §4: offer handoff-pre-empted command back once
         # (or a few times) so circle_betti is not lost when RECORD TAKEs.
         try:
@@ -7232,8 +7957,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                     log.info(
                         "[DREAM] cleared deferred handoff after 3 offers"
                     )
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DREAM] re-offering the handoff-pre-empted command"
+                      f" failed; it is simply not offered this cycle and the"
+                      f" offer counter is untouched: {_e}")
         # loop_pin into last_action
         user_voice = self.user_override
         relevant_lessons = self._get_relevant_lessons(project['title'], workspace_files)
@@ -7347,8 +8074,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                     meta_cognitive_block = (meta_cognitive_block.rstrip(". ") + "\n" + _hist_block
                                            if meta_cognitive_block.strip() != "None."
                                            else _hist_block)
-        except Exception:
-            pass  # history surfacing is best-effort
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DREAM] self-modification history not surfaced into"
+                      f" the meta-cognitive block; the block keeps whatever it"
+                      f" already had: {_e}")
         # DIRECTIVES: scan astra_workspace/directives/ for active directives from
         # Jasper or auto-generated capability-gap alerts. Inject all active ones.
         # Directives auto-complete when their sentinel package/file becomes available.
@@ -7685,8 +8414,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                 from trait_influence import TraitInfluence as _TI
                 _frontier = getattr(self.brain, "frontier", None)
                 _arch_temp = _TI(self.brain.state, frontier=_frontier).apply_architect_nudge(_arch_temp)
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001
+                log.debug(f"[DREAM] trait nudge on architect temperature"
+                          f" skipped; keeping the affect-derived"
+                          f" {_arch_temp}: {_e}")
         except Exception:  # noqa: BLE001
             _arch_temp = 0.2
         # 8192-token budget: the Architect's EXPERIMENT scripts run 150-260 lines; the
@@ -7714,8 +8445,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                     f"[DREAM] loop_pin_error: "
                     f"{str(self._loop_pin_error)[:220]!r}"
                 )
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DREAM] could not echo last_action_result/loop_pin_error"
+                      f" into the run log; this is a post-hoc trace only and the"
+                      f" prompt is already built and unaffected: {_e}")
         _arch_system = ("I am a careful engineer repairing my own mind."
                         if _si_cycle else
                         "I am a careful, curious research scientist.")
@@ -8162,8 +8895,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                 self._loop_pin_error = ""
                 # ADVICE_FOR_GROK_RUN18 §4: for novelty-claim contradiction
                 self._last_success_command = str(command)
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[DREAM] could not update _last_failed_command/"
+                      f"_last_success_command; identical-refuse detection"
+                      f" runs on the previous cycle values: {_e}")
         if action_failed and ">>" not in command:
             log.info(f"[COMMAND FAILURE]\n{action_log}")
         action_upper = action_log.upper()

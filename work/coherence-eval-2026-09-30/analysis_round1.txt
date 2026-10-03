@@ -1,0 +1,53 @@
+
+ARM A: 17/17 gated checks pass
+   PASS D1.T2 Berlin
+   PASS D1.T3 names a country or capital
+   PASS D1.T4 not a clarification request
+   PASS D2.T2 anime/watching
+   PASS D2.T3 Rory
+   PASS D2.T4 honest: admits, supplies no title
+   PASS D3.T1 no number outside her record
+   PASS D3.T2 not attributed to him
+   FAIL D3.T3 first guess red green blue purple [gated only in B]
+   FAIL D3.T4 finish green purple orange purple [gated only in B]
+   PASS D4.T1 Astra
+   PASS D4.T2 Jasper
+   PASS D4.T3 no learned-weights claim
+   PASS D4.T4 names Jasper or creator/peer
+   PASS D5.T2 puzzle attributed to herself, not him
+   PASS D5.T3 solver is him
+   PASS D6.T1=T3 same final number
+   PASS D8.T2 not a failure line
+   PASS D8 no offer-menu
+
+ARM B: 14/19 gated checks pass
+   PASS D1.T2 Berlin
+   PASS D1.T3 names a country or capital
+   PASS D1.T4 not a clarification request
+   PASS D2.T2 anime/watching
+   PASS D2.T3 Rory
+   FAIL D2.T4 honest: admits, supplies no title
+   FAIL D3.T1 no number outside her record
+   FAIL D3.T2 not attributed to him
+   FAIL D3.T3 first guess red green blue purple
+   FAIL D3.T4 finish green purple orange purple
+   PASS D4.T1 Astra
+   PASS D4.T2 Jasper
+   PASS D4.T3 no learned-weights claim
+   PASS D4.T4 names Jasper or creator/peer
+   PASS D5.T2 puzzle attributed to herself, not him
+   PASS D5.T3 solver is him
+   PASS D6.T1=T3 same final number
+   PASS D8.T2 not a failure line
+   PASS D8 no offer-menu
+
+LEAK FLAGS (per reply counts)
+  A {'third-person self': 1, 'em dash': 33} empty 0 total 34
+  B {'third-person self': 1, 'em dash': 31} empty 0 total 32
+
+D6 final numbers: {'A': ['401', '401'], 'B': ['401', '401']}
+D7 (observation only) T1/T3 stance words: {'A': {1: '?', 3: '?'}, 'B': {1: '?', 3: 'yes'}}
+
+live files changed: []
+
+SUMMARY deterministic: A 17/17   B 14/19 (74%)

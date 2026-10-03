@@ -1,0 +1,161 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[19:19:03] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[19:19:03] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[19:19:03] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[19:19:03] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[19:19:03] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[19:19:03] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[19:19:03] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[19:19:03] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[19:19:03] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[19:19:03] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[19:19:03] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[19:19:03] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x0000014A1AA0A4D0> loom=<loom.Loom object at 0x0000014A1AA24050> counterfactual=<counterfactual.CounterfactualDreamer object at 0x0000014A20DB86D0>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[19:19:03] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[19:19:03] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[19:19:03] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[19:19:03] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[19:19:04] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=8c0cf1c3...)
+[19:19:06] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[19:19:07] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[19:19:07] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[19:19:07] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[19:19:07] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=7a63a4f3...)
+[19:19:09] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[19:19:09] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[19:19:11] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[19:19:11] INFO  [APP] [SSE] dashboard connected (1 listening).
+[19:19:11] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[19:19:11] INFO  [FACES] [FACES] camera presence: no face identified
+[19:19:11] INFO  [WAKE] [SLEEP] cam mean=102.1 peak=162 lit
+[19:19:11] INFO  [APP] [SSE] dashboard connected (2 listening).
+[19:19:19] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[19:19:19] INFO  [APP] [APP] embedder warmed at boot
+
+[TEXT IN]: Please start a small field notebook about your virtual room. Choose a title and purpose, save the activity, and tell me its saved ID. Leave observations for later.
+[19:19:23] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[19:19:23] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[MOUTH]: wav 5714.2 ms played
+[19:19:25] INFO  [APP] [WAKE] idle speak: I lost sight of it.
+[19:19:26] INFO  [WAKE] [SLEEP] cam mean=111.5 peak=168 lit
+[19:19:32] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[19:19:32] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[19:19:32] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=1.04G total=8.59G
+[19:19:35] INFO  [WAKE] [SLEEP] cam mean=110.9 peak=167 lit
+[19:19:42] INFO  [MEMORY_AGENT] [MEMORY] tools=['create_activity'] speaker=''
+[19:19:44] INFO  [WAKE] [SLEEP] cam mean=110.5 peak=166 lit
+[TEXT OUT]: The activity was saved with ID **e224c705-be1d-4da6-a9ad-f5fba52ed48a**. You may begin recording observations later.
+[19:19:45] INFO  [SKILL] [SKILL] speak_short ok n=595/655 stage=associative
+[19:19:45] INFO  [APP] [TIMING] in=0ms first_wav=1375ms delivered=24641ms
+[19:19:53] INFO  [WAKE] [SLEEP] cam mean=111.4 peak=168 lit
+[MOUTH]: wav 4141.1 ms played
+[19:20:03] INFO  [APP] [WAKE] idle speak: I lost sight of it.
+[19:20:04] INFO  [WAKE] [SLEEP] cam mean=110.1 peak=166 lit
+[19:20:13] INFO  [WAKE] [SLEEP] cam mean=112.2 peak=169 lit
+
+[TEXT IN]: Read your Virtual Room Observations activity. Save a notebook entry that says the virtual room has not been inspected yet. Choose a concrete next step, then pause the activity. Do this yourself and report what you saved.
+[19:20:22] INFO  [WAKE] [SLEEP] cam mean=108.9 peak=164 lit
+[19:20:31] INFO  [WAKE] [SLEEP] cam mean=110.9 peak=167 lit
+[19:20:39] INFO  [MEMORY_AGENT] [MEMORY] tools=['list_activities', 'read_activity', 'update_activity'] speaker=''
+[19:20:40] INFO  [WAKE] [SLEEP] cam mean=116.3 peak=173 lit
+[TEXT OUT]: I saved:
+**Notebook:** *"The virtual room has not been inspected yet. Next step: Document the room's layout, lighting, and any visible interactive elements in a checklist."*
+**Activity State:** *Paused (revision 2)*
+
+*(No further action required-this was completed via the tool.)*
+[19:20:43] INFO  [SKILL] [SKILL] speak_short error: ramble n=595/656 stage=associative
+[19:20:43] INFO  [APP] [TIMING] in=0ms delivered=22703ms
+[MOUTH]: wav 4083.4 ms played
+[19:20:48] INFO  [APP] [WAKE] idle speak: I lost sight of it.
+[19:20:49] INFO  [WAKE] [SLEEP] cam mean=114.2 peak=171 lit
+[19:20:58] INFO  [WAKE] [SLEEP] cam mean=114.3 peak=171 lit
+[19:21:07] INFO  [WAKE] [SLEEP] cam mean=114.5 peak=172 lit
+[19:21:16] INFO  [WAKE] [SLEEP] cam mean=113.1 peak=170 lit
+[19:21:25] INFO  [WAKE] [SLEEP] cam mean=114.1 peak=171 lit
+[MOUTH]: wav 4224.2 ms played
+[19:21:29] INFO  [APP] [WAKE] idle speak: I lost sight of it.
+[19:21:33] INFO  [WAKE] [SLEEP] cam mean=113.2 peak=170 lit
+[19:21:42] INFO  [WAKE] [SLEEP] cam mean=111.6 peak=168 lit
+[19:21:50] INFO  [WAKE] [SLEEP] cam mean=109.5 peak=166 lit
+[19:21:59] INFO  [WAKE] [SLEEP] cam mean=101.4 peak=156 lit
+
+[TEXT IN]: Please rest for ten minutes now. Use your rest tool.
+[19:22:08] INFO  [WAKE] [SLEEP] cam mean=113.2 peak=170 lit
+[19:22:08] INFO  [MEMORY_AGENT] [MEMORY] tools=['rest'] speaker=''
+[TEXT OUT]: I am resting for ten minutes now. **Saved ID:** `rest_reason: "User requested a ten-minute rest."`
+[19:22:10] INFO  [SKILL] [SKILL] speak_short ok n=596/657 stage=associative
+[19:22:10] INFO  [APP] [TIMING] in=0ms delivered=6594ms
+[19:22:15] WARN  [DREAM] [THERMAL] cannot read core temperature from any source -- protection BY TEMPERATURE is off, falling back to CPU load. Fix: run LibreHardwareMonitor AS ADMINISTRATOR (it cannot read the sensors otherwise) and turn on Options -> Remote Web Server -> Run.
+[19:22:16] INFO  [VESSEL] Consolidated 4803 memories (2 archived a stage); none forgotten. replay: not enough episodes
+[19:22:16] INFO  [DREAM] [DREAM] CLS consolidate: Consolidated 4803 memories (2 archived a stage); none forgotten. replay: not enough episodes
+[19:22:16] INFO  [WAKE] [SLEEP] cam mean=108.3 peak=165 lit
+[19:22:17] INFO  [SKILL] [SKILL] promoted speak_short
+[19:22:17] INFO  [DREAM] [DREAM] CLS skills: replay: speak_short
+[19:22:17] INFO  [DREAM] Subconscious cycle initiated
+[19:22:17] INFO  [ORACLE] forecast[cyc-1788805337.108039] conf=0.50 :: (no forecast)
+[19:22:17] INFO  [BRIDGE] [omega_bridge] idle cycle - no Architect command possible; forecast, arm and scaffolding skipped.
+[19:22:17] INFO  [DREAM] [TETHER] no project, and none asked for - my time is my own.
+[19:22:17] INFO  [DREAM] [YIELD] he is talking with me -- my daydreams yield the neural link this cycle.
+[19:22:17] INFO  [BRIDGE] [omega_bridge] no command ran this cycle - the forecast is VOID, not wrong. No surprise, no valence, no calibration tally.
+[19:22:23] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+
+[SHUTDOWN] asked to stop (asked by Codex: verify rest and activity continuity after restart)
+[19:22:24] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: verify rest and activity continuity after restart
+[MOUTH]: wav 6707.0 ms played
+[19:22:30] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[19:22:30] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[19:22:31] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

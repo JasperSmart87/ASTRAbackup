@@ -1,0 +1,69 @@
+{
+  "passed": false,
+  "failed": [
+    "suite"
+  ],
+  "gates": {
+    "suite": {
+      "passed": false,
+      "detail": {
+        "found": true,
+        "completed": false,
+        "errors": false,
+        "log": "C:\\Astra\\ASTRA-main\\work\\w16-continuity\\pytest_full.log",
+        "failed": 0,
+        "passed": null,
+        "failed_names": [],
+        "log_mtime": 1790267576.1862397
+      },
+      "new_failures_vs_baseline": []
+    },
+    "ledger_replay": {
+      "passed": true,
+      "detail": {
+        "revision": 39749
+      }
+    },
+    "isolation": {
+      "passed": true,
+      "detail": []
+    },
+    "drives": {
+      "passed": true,
+      "detail": []
+    },
+    "backup": {
+      "passed": true,
+      "detail": "C:\\Astra\\ASTRA-main\\memory_backups\\w00-20260914-181437"
+    },
+    "permissions": {
+      "passed": true,
+      "detail": {
+        "movement": true,
+        "proactive_speech": true,
+        "sensing": true,
+        "retained_recording": true,
+        "watch": false,
+        "bounded_autonomy": false,
+        "sensing_camera": true,
+        "sensing_microphone": true,
+        "sensing_sight": true
+      }
+    },
+    "storage": {
+      "passed": true,
+      "detail": {
+        "mode": "normal",
+        "free_bytes": 596649304064,
+        "checked_at": 1790267591.6268723,
+        "thresholds": {
+          "reduce_diagnostics_below_bytes": 2147483648,
+          "pause_mutations_below_bytes": 536870912
+        },
+        "order": "diagnostics are reduced first; critical history is never trimmed; unsafe storage pauses new mutations"
+      }
+    }
+  },
+  "checked_at": 1790267591.6268723,
+  "configuration_id": "cfg-4b1e2de"
+}

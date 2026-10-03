@@ -1,0 +1,27 @@
+{
+  "at": 1788888551.7060823,
+  "audio": {
+    "created": 1788690458.169547,
+    "excludes_astra": true,
+    "label": "selected application audio; other tabs in the same application may be included",
+    "mode": "selected_application",
+    "pid": 14432,
+    "process_name": "DuckDuckGo.WebView.exe",
+    "root_pid": 19388,
+    "status": "listening"
+  },
+  "desc": "The main video shows a person speaking in a small room, and a machine with a complex structure is visible in the background.",
+  "diff": 0.231689453125,
+  "error": "",
+  "fps": 2.0,
+  "generation": 1,
+  "heard": "Well that whole thing only made about two millenutons of thrust.  Mm-hmm.",
+  "hwnd": 724572,
+  "ok": true,
+  "on": true,
+  "pending_change": false,
+  "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+  "view_kind": "scene",
+  "vision_at": 1788888543.831283,
+  "where": "centre"
+}

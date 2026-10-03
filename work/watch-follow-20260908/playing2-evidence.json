@@ -1,0 +1,295 @@
+{
+  "at": 1788885637.8873074,
+  "status": {
+    "at": 1788885637.8531852,
+    "desc": "A man in a white polo shirt is speaking into a microphone. He is sitting in front of a laptop and appears to be in a studio or talk show environment.",
+    "diff": 1.883544921875,
+    "error": "",
+    "fps": 2.0,
+    "generation": 1,
+    "heard": "do these imaginary strings, these lines of",
+    "hwnd": 724572,
+    "ok": true,
+    "on": true,
+    "pending_change": true,
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "view_kind": "scene",
+    "vision_at": 1788885632.4492567,
+    "where": "centre"
+  },
+  "session": {
+    "id": "ab1092f1-e197-44f8-ba7d-c77e65341aae",
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "hwnd": 724572,
+    "started": 1788885538.091566,
+    "ended": null,
+    "looks": [
+      {
+        "at": 1788885580.217,
+        "text": "A man in a white polo shirt is speaking into a microphone. He is positioned in the center of the frame, with a laptop partially visible in front of him.",
+        "processed_at": 1788885584.0333667,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885596.35,
+        "text": "A man in a white polo shirt sits in front of a microphone, speaking. The background features a colorful, circular design.",
+        "processed_at": 1788885600.0870357,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885606.198,
+        "text": "A man in a white polo shirt is speaking into a microphone. He is positioned in the center of the frame, with a laptop partially visible in front of him.",
+        "processed_at": 1788885611.3945696,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885616.221,
+        "text": "A man in a white shirt is speaking into a microphone, with his fists raised in a gesture of emphasis. He is seated in front of a laptop, and the background features a colorful, abstract design.",
+        "processed_at": 1788885620.499736,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885624.269,
+        "text": "A man in a white polo shirt is speaking into a microphone. He is sitting in front of a laptop.",
+        "processed_at": 1788885626.8769593,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      }
+    ],
+    "where": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "who": "viewer",
+    "sense": "watch",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "cues": {
+      "when": 1788885538.091566,
+      "where": "crystal4",
+      "who": "viewer",
+      "title": "",
+      "sense": "see",
+      "felt": {
+        "valence": 0.0,
+        "arousal": 0.0
+      },
+      "hear": "",
+      "tokens": [
+        "crystal4",
+        "see",
+        "viewer"
+      ]
+    },
+    "qa": [
+      {
+        "q": "",
+        "a": "Watch test: Briefly describe the current view and whether a speech transcript is available."
+      }
+    ],
+    "last_said": "",
+    "picture": "A man in a white polo shirt is speaking into a microphone. He is sitting in front of a laptop and appears to be in a studio or talk show environment.",
+    "heard": [
+      {
+        "text": "It was never needed, it was never necessary, because no one's ever discovered.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 129.0,
+        "wps": 3.51,
+        "at": 1788885544.3693306,
+        "processed_at": 1788885548.5157237,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "known electricity itself or pelvic, just electrostatics, it's either attracting or.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 126.0,
+        "wps": 2.76,
+        "at": 1788885551.5081468,
+        "processed_at": 1788885552.8101451,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "we're repelling.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 111.9,
+        "wps": 3.26,
+        "at": 1788885556.2399635,
+        "processed_at": 1788885557.4866676,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "in unison. So I just went back to the physics",
+        "voice": "",
+        "label": "low strong",
+        "hz": 108.8,
+        "wps": 2.51,
+        "at": 1788885559.9973648,
+        "processed_at": 1788885560.9757257,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "physics books and say well.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 101.3,
+        "wps": 3.17,
+        "at": 1788885561.2312372,
+        "processed_at": 1788885561.9847772,
+        "duration_s": 1.5786666666666667,
+        "kind": "transcript"
+      },
+      {
+        "text": "What is the interaction physics for that? How it works in the second.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 113.5,
+        "wps": 3.26,
+        "at": 1788885566.2989058,
+        "processed_at": 1788885567.3000586,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "second order which is Coulomb's Law, and then apply that to the third order.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 129.0,
+        "wps": 4.01,
+        "at": 1788885570.023653,
+        "processed_at": 1788885571.0665705,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "just go further deeper down.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 113.5,
+        "wps": 3.02,
+        "at": 1788885574.1031582,
+        "processed_at": 1788885575.740018,
+        "duration_s": 3.3066666666666666,
+        "kind": "transcript"
+      },
+      {
+        "text": "use Andrew's.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 101.3,
+        "wps": 4.26,
+        "at": 1788885578.9075763,
+        "processed_at": 1788885579.8438144,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "enables and how it manifests and why it's there.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 112.7,
+        "wps": 3.37,
+        "at": 1788885581.25121,
+        "processed_at": 1788885581.9688659,
+        "duration_s": 2.6666666666666665,
+        "kind": "transcript"
+      },
+      {
+        "text": "It's pretty cool and it fits our experiments too and I did the math over my vacation.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 111.1,
+        "wps": 4.26,
+        "at": 1788885585.6586065,
+        "processed_at": 1788885586.610713,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "occasion last couple of weeks to kind of show that we can.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 87.9,
+        "wps": 4.17,
+        "at": 1788885588.2436776,
+        "processed_at": 1788885588.9558065,
+        "duration_s": 2.88,
+        "kind": "transcript"
+      },
+      {
+        "text": "we could actually verify that with our experiments, which is really outstanding.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 93.6,
+        "wps": 3.51,
+        "at": 1788885592.3495157,
+        "processed_at": 1788885593.4747643,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "excited and giddy about it.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 122.1,
+        "wps": 4.26,
+        "at": 1788885596.1840477,
+        "processed_at": 1788885597.5764568,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "But that's what it is.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 136.8,
+        "wps": 3.26,
+        "at": 1788885600.674945,
+        "processed_at": 1788885601.5709255,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "But we know the exists in nature and we've come out and they fall out of the math and it's very well known to us.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 111.1,
+        "wps": 6.27,
+        "at": 1788885628.0512104,
+        "processed_at": 1788885629.0319057,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "known to science, and they have a lot of effects on their own.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 104.6,
+        "wps": 4.01,
+        "at": 1788885631.6932025,
+        "processed_at": 1788885632.5813422,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "do these imaginary strings, these lines of",
+        "voice": "",
+        "label": "low strong",
+        "hz": 95.8,
+        "wps": 1.75,
+        "at": 1788885635.4144027,
+        "processed_at": 1788885636.2796216,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      }
+    ],
+    "n_heard": 18,
+    "picture_at": 1788885632.4492567,
+    "view_kind": "scene",
+    "picture_title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+  }
+}

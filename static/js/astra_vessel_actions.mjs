@@ -156,16 +156,26 @@ function profileFromMood(mood, cognitive) {
  * arrangement to whatever room they actually have without the shape changing.
  */
 const WAYPOINT_RADIUS = 1.8;
+/* Her places, in metres of her actual home (astra_room.mjs, ROOM = 6):
+ * the bed's head is on the -X wall, the desk and wardrobe on +X, the doors
+ * to the garden on -Z. The garden runs on past the doors. With a shaped
+ * ground under her these are used unscaled. */
 const ROOM_WAYPOINTS = [
-  { at: [0, 0], name: "the middle of the room" },
-  { at: [1.6, 1.1], name: "the near-right corner" },
-  { at: [-1.4, 1.3], name: "the near-left corner" },
-  { at: [1.8, -1], name: "the far-right corner" },
-  { at: [-1.6, -1.2], name: "the far-left corner" },
-  { at: [0.2, 1.7], name: "the front of the room" },
-  { at: [-0.3, -1.6], name: "the back of the room" },
-  { at: [1.2, 0.2], name: "over by the right wall" },
-  { at: [-1.1, 0.4], name: "over by the left wall" }
+  { at: [0.3, -0.4], name: "the middle of the room" },
+  { at: [-0.2, 1.2], name: "beside the bed" },
+  { at: [1.35, 0.9], name: "at the desk" },
+  { at: [2.1, -1.3], name: "in front of the bookshelf" },
+  { at: [1.3, 2.3], name: "in front of the wardrobe" },
+  { at: [0, -2.2], name: "at the garden doors" },
+  { at: [-2.0, -2.3], name: "by the left window" },
+  { at: [2.0, -2.3], name: "by the right window" },
+  { at: [0, -3.9], name: "on the doorstep" },
+  { at: [0.3, -6.0], name: "on the garden path" },
+  { at: [-1.6, -5.6], name: "among the flowers" },
+  { at: [-3.8, -8.2], name: "under the near tree" },
+  { at: [1.5, -9.5], name: "in the middle of the lawn" },
+  { at: [-0.5, -13.5], name: "at the far end of the lawn" },
+  { at: [4.5, -12.5], name: "over by the hedge" }
 ];
 
 /** Nearest named place to a point, with how far off it she actually is. */

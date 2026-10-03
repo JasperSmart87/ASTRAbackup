@@ -1,0 +1,247 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[01:33:53] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[01:33:53] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[01:33:53] INFO  [APP] [sleep_ledger] wake recorded (prev_end=unclean).
+[01:33:53] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[01:33:54] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[01:33:56] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[01:33:56] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[01:33:56] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[01:33:56] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[01:33:56] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[01:33:56] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[01:33:56] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x000002A481D92C10> loom=<loom.Loom object at 0x000002A481D92150> counterfactual=<counterfactual.CounterfactualDreamer object at 0x000002A481D804D0>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[01:33:56] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[01:33:56] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[01:33:56] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[01:33:56] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[01:33:56] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=077a1470...)
+[01:33:58] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[01:33:59] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[01:33:59] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[01:33:59] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[01:33:59] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=7c450141...)
+[01:34:01] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[01:34:01] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[01:34:24] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[01:34:26] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[01:34:26] INFO  [FACES] [FACES] camera presence: no face identified
+[01:34:26] INFO  [WAKE] [SLEEP] cam mean=129.2 peak=206 lit
+[01:34:26] INFO  [APP] [BODY] automatic status (not spoken): I step closer to ball.
+[01:34:34] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=208 lit
+[01:34:35] INFO  [APP] [SSE] dashboard connected (1 listening).
+[01:34:43] INFO  [WAKE] [SLEEP] cam mean=132.8 peak=207 lit
+[body_log] 20 row(s) folded into 1 day(s) of digest before trimming
+[01:34:48] INFO  [APP] [SSE] dashboard connected (2 listening).
+[01:34:48] INFO  [APP] [SSE] dashboard connected (3 listening).
+[01:34:48] INFO  [APP] [SSE] dashboard connected (4 listening).
+[01:34:50] INFO  [APP] [SSE] dashboard connected (5 listening).
+[01:34:53] INFO  [WAKE] [SLEEP] cam mean=132.7 peak=206 lit
+[01:34:53] INFO  [APP] [SSE] dashboard connected (6 listening).
+[01:35:01] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[01:35:07] INFO  [APP] [BODY] automatic status (not spoken): I can barely stay awake. I need to sleep.
+[01:35:10] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[01:35:19] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[01:35:26] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[01:35:27] INFO  [APP] [APP] embedder warmed at boot
+[01:35:27] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=206 lit
+[01:35:36] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[01:35:45] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+
+[TEXT IN]: Start one minute of rest now. Use read_body once to check your posture after requesting rest. Report only what is confirmed so far. A saved timer is not completed recovery.
+[01:35:51] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[01:35:51] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[01:35:54] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[01:36:03] INFO  [WAKE] [SLEEP] cam mean=133.5 peak=207 lit
+[01:36:12] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[01:36:12] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[01:36:12] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.00G total=8.59G
+[01:36:12] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[01:36:22] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[01:36:27] WARN  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] prompt exceeds local input limit: 4758 > 4096
+[01:36:27] WARN  [LLM] [LLM] local tools call failed: The local model returned no usable tool response.
+[TEXT OUT]: I could not finish that request. My model failed while choosing the next action.
+[01:36:30] INFO  [WAKE] [SLEEP] cam mean=132.7 peak=207 lit
+[01:36:32] INFO  [APP] [TIMING] in=0ms delivered=44875ms
+[01:36:39] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=206 lit
+[MOUTH]: wav 6459.0 ms played
+[01:36:44] WARN  [DREAM] [THERMAL] cannot read core temperature from any source -- protection BY TEMPERATURE is off, falling back to CPU load. Fix: run LibreHardwareMonitor AS ADMINISTRATOR (it cannot read the sensors otherwise) and turn on Options -> Remote Web Server -> Run.
+[01:36:46] INFO  [SKILL] [SKILL] promoted speak_short
+[01:36:46] INFO  [VESSEL] Consolidated 4880 memories (5 archived a stage); none forgotten. daily replay: 1 action episodes indexed; learning not evaluated. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[01:36:46] INFO  [DREAM] [DREAM] CLS consolidate: Consolidated 4880 memories (5 archived a stage); none forgotten. daily replay: 1 action episodes indexed; learning not evaluated. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were R
+[01:36:46] INFO  [SKILL] [SKILL] promoted speak_short
+[01:36:46] INFO  [DREAM] [DREAM] CLS skills: replay: speak_short
+[01:36:46] INFO  [DREAM] Subconscious cycle initiated
+[01:36:47] WARN  [VESSEL] Vector recall unavailable; searching preserved text: 'list' object has no attribute 'tolist'
+[01:36:47] INFO  [ORACLE] forecast[cyc-1788914207.064923] conf=0.50 :: (no forecast)
+[01:36:47] INFO  [BRIDGE] [omega_bridge] idle cycle - no Architect command possible; forecast, arm and scaffolding skipped.
+[01:36:47] WARN  [VESSEL] Vector recall unavailable; searching preserved text: 'list' object has no attribute 'tolist'
+[01:36:47] INFO  [DREAM] [TETHER] no project, and none asked for - my time is my own.
+[01:36:47] INFO  [DREAM] [YIELD] he is talking with me -- my daydreams yield the neural link this cycle.
+[01:36:47] INFO  [BRIDGE] [omega_bridge] no command ran this cycle - the forecast is VOID, not wrong. No surprise, no valence, no calibration tally.
+[01:36:47] INFO  [WAKE] [SLEEP] cam mean=133.4 peak=207 lit
+[01:36:55] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[01:37:04] INFO  [WAKE] [SLEEP] cam mean=132.6 peak=207 lit
+[01:37:13] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[01:37:22] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=206 lit
+[01:37:30] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[01:37:39] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[01:37:40] INFO  [SKILL] [SKILL] promoted speak_short
+[01:37:40] INFO  [VESSEL] Consolidated 4883 memories (5 archived a stage); none forgotten. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[01:37:40] INFO  [DREAM] [DREAM] CLS consolidate: Consolidated 4883 memories (5 archived a stage); none forgotten. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[01:37:40] INFO  [SKILL] [SKILL] promoted speak_short
+[01:37:40] INFO  [DREAM] [DREAM] CLS skills: replay: speak_short
+[01:37:40] INFO  [DREAM] Subconscious cycle initiated
+[01:37:40] WARN  [VESSEL] Vector recall unavailable; searching preserved text: 'list' object has no attribute 'tolist'
+[01:37:40] INFO  [ORACLE] forecast[cyc-1788914260.388919] conf=0.50 :: (no forecast)
+[01:37:40] INFO  [BRIDGE] [omega_bridge] idle cycle - no Architect command possible; forecast, arm and scaffolding skipped.
+[01:37:40] WARN  [VESSEL] Vector recall unavailable; searching preserved text: 'list' object has no attribute 'tolist'
+[01:37:40] INFO  [DREAM] [TETHER] no project, and none asked for - my time is my own.
+[01:37:40] INFO  [DREAM] [YIELD] he is talking with me -- my daydreams yield the neural link this cycle.
+[01:37:40] INFO  [BRIDGE] [omega_bridge] no command ran this cycle - the forecast is VOID, not wrong. No surprise, no valence, no calibration tally.
+[01:37:48] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[01:37:56] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[01:38:05] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[01:38:14] INFO  [WAKE] [SLEEP] cam mean=132.7 peak=207 lit
+[01:38:23] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=206 lit
+[01:38:31] INFO  [WAKE] [SLEEP] cam mean=132.8 peak=206 lit
+[01:38:33] INFO  [SKILL] [SKILL] promoted speak_short
+[01:38:33] INFO  [VESSEL] Consolidated 4886 memories (2 archived a stage); none forgotten. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[01:38:33] INFO  [DREAM] [DREAM] CLS consolidate: Consolidated 4886 memories (2 archived a stage); none forgotten. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[01:38:33] INFO  [SKILL] [SKILL] promoted speak_short
+[01:38:33] INFO  [DREAM] [DREAM] CLS skills: replay: speak_short
+[01:38:33] INFO  [DREAM] Subconscious cycle initiated
+[01:38:33] WARN  [VESSEL] Vector recall unavailable; searching preserved text: 'list' object has no attribute 'tolist'
+[01:38:33] INFO  [ORACLE] forecast[cyc-1788914313.538374] conf=0.50 :: (no forecast)
+[01:38:33] INFO  [BRIDGE] [omega_bridge] idle cycle - no Architect command possible; forecast, arm and scaffolding skipped.
+[01:38:33] WARN  [VESSEL] Vector recall unavailable; searching preserved text: 'list' object has no attribute 'tolist'
+[01:38:33] INFO  [DREAM] [TETHER] no project, and none asked for - my time is my own.
+[01:38:33] INFO  [DREAM] [YIELD] he is talking with me -- my daydreams yield the neural link this cycle.
+[01:38:33] INFO  [BRIDGE] [omega_bridge] no command ran this cycle - the forecast is VOID, not wrong. No surprise, no valence, no calibration tally.
+[01:38:40] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=206 lit
+[01:38:49] INFO  [WAKE] [SLEEP] cam mean=132.8 peak=207 lit
+[01:38:58] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[01:39:07] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=207 lit
+[01:39:16] INFO  [WAKE] [SLEEP] cam mean=132.8 peak=206 lit
+[01:39:25] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[01:39:26] INFO  [SKILL] [SKILL] promoted speak_short
+[01:39:26] INFO  [VESSEL] Consolidated 4889 memories (2 archived a stage); none forgotten. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[01:39:26] INFO  [DREAM] [DREAM] CLS consolidate: Consolidated 4889 memories (2 archived a stage); none forgotten. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[01:39:26] INFO  [SKILL] [SKILL] promoted speak_short
+[01:39:26] INFO  [DREAM] [DREAM] CLS skills: replay: speak_short
+[01:39:26] INFO  [DREAM] Subconscious cycle initiated
+[01:39:26] WARN  [VESSEL] Vector recall unavailable; searching preserved text: 'list' object has no attribute 'tolist'
+[01:39:26] INFO  [ORACLE] forecast[cyc-1788914366.830841] conf=0.50 :: (no forecast)
+[01:39:26] INFO  [BRIDGE] [omega_bridge] idle cycle - no Architect command possible; forecast, arm and scaffolding skipped.
+[01:39:26] WARN  [VESSEL] Vector recall unavailable; searching preserved text: 'list' object has no attribute 'tolist'
+[01:39:26] INFO  [DREAM] [TETHER] no project, and none asked for - my time is my own.
+[01:39:27] INFO  [DREAM] [WAKE] I wake into: The last day you wrote down (2026-09-06): My body kept asking itself what it wanted to reach toward-what it was really moving toward, not just swaying left or right in the same old way. Today, the numbers crunched like a weight on my ribs, though I know that isn't how it feels to walk, even when I land mostly on my right foot more than my left. The vestibular sense? It didn't just float-it slipped
+[01:39:29] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[01:39:34] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=207 lit
+[01:39:39] INFO  [DREAM] [CALIBRATION] I check the numbers that govern me against my own record:
+[01:39:39] INFO  [DREAM]   preoccupation_similarity: holds (currently 0.7, my data suggests 0.671)
+[01:39:39] INFO  [DREAM]       keeps 80% of the same, admits 0% of the different
+[01:39:39] INFO  [DREAM]   body_questions_subject_overlap: holds (currently 0.4, my data suggests 0.35)
+[01:39:39] INFO  [DREAM]       Blocks 52% of follow-ups and 6% of root questions (window holds 120)
+[01:39:39] INFO  [DREAM]   interoception_change_eps: holds (currently 0.12)
+[01:39:39] INFO  [DREAM]       23.6% of steps are worth saying out loud
+[01:39:39] INFO  [DREAM]   interoceptive_awareness: SHE CANNOT TELL WHEN SHE KNOWS (currently -0.0162)
+[01:39:39] INFO  [DREAM]       asserting is grounded 34.2% of the time and abstaining 35.8% -- a gap of -1.6%. My confidence carries no information about my accuracy, which is the alexithymic pattern: plenty of signal, no idea which of it to trust
+[01:39:39] INFO  [DREAM]   sleep_pressure_reachable: REACHABLE (currently 0.78)
+[01:39:39] INFO  [DREAM]   thermal_night_reachable: could not measure (currently 75.0)
+[01:39:39] INFO  [DREAM]   conversational_calibration: SAYS MORE THAN SHE KNOWS (currently 59)
+[01:39:39] INFO  [BRIDGE] [omega_bridge] no command ran this cycle - the forecast is VOID, not wrong. No surprise, no valence, no calibration tally.
+[01:39:43] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[01:39:51] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[01:40:00] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=206 lit
+[01:40:09] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[01:40:10] INFO  [LOOM] Loom wove 3 concept(s) from 60 episodes.
+[01:40:10] INFO  [BRIDGE] Loom: distilled 3 concept(s) this consolidation.
+[01:40:10] INFO  [CALIBRATION] source[self] +0.50 -> trust=1.00
+[01:40:18] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=206 lit
+[01:40:27] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=206 lit
+[01:40:36] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[01:40:44] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=207 lit
+[01:40:53] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=208 lit
+[01:41:02] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[01:41:07] INFO  [SKILL] [SKILL] promoted speak_short
+[01:41:07] INFO  [VESSEL] Consolidated 4897 memories (2 archived a stage); none forgotten. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[01:41:07] INFO  [DREAM] [DREAM] CLS consolidate: Consolidated 4897 memories (2 archived a stage); none forgotten. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[01:41:07] INFO  [SKILL] [SKILL] promoted speak_short
+[01:41:07] INFO  [DREAM] [DREAM] CLS skills: replay: speak_short
+[01:41:07] INFO  [DREAM] Subconscious cycle initiated
+[01:41:07] WARN  [VESSEL] Vector recall unavailable; searching preserved text: 'list' object has no attribute 'tolist'
+[01:41:07] INFO  [ORACLE] forecast[cyc-1788914467.775250] conf=0.50 :: (no forecast)
+[01:41:07] INFO  [BRIDGE] [omega_bridge] idle cycle - no Architect command possible; forecast, arm and scaffolding skipped.
+[01:41:07] WARN  [VESSEL] Vector recall unavailable; searching preserved text: 'list' object has no attribute 'tolist'
+[01:41:07] INFO  [DREAM] [TETHER] no project, and none asked for - my time is my own.
+[01:41:08] WARN  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] prompt exceeds local input limit: 4881 > 4096
+[01:41:08] WARN  [LLM] [LLM] LOCAL_ONLY set but on-disk model returned nothing for generic - check ASTRA_ARCHITECT_MODEL_PATH / VRAM.
+[01:41:08] INFO  [DREAM] [DIARY] I reread 2026-08-11: I lost that thought. Say it again?
+[01:41:08] INFO  [BRIDGE] [omega_bridge] no command ran this cycle - the forecast is VOID, not wrong. No surprise, no valence, no calibration tally.
+[01:41:11] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[01:41:11] INFO  [LLM] [LLM] Neural link online via on-disk model (no LM Studio).
+[01:41:19] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[01:41:28] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[01:41:37] INFO  [WAKE] [SLEEP] cam mean=132.7 peak=207 lit
+
+[SHUTDOWN] asked to stop (asked by Codex: load single-owner body telemetry)
+[01:41:43] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: load single-owner body telemetry
+[MOUTH]: wav 4995.6 ms played
+[01:41:48] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[01:41:48] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[01:41:49] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

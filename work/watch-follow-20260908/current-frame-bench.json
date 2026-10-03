@@ -1,0 +1,42 @@
+[
+  {
+    "case": "1788888696522944000",
+    "mode": "before",
+    "elapsed_s": 4.322076000040397,
+    "sizes": [
+      [
+        384,
+        229
+      ],
+      [
+        384,
+        229
+      ],
+      [
+        767,
+        720
+      ]
+    ],
+    "caption": "SCENE\nA man in a white polo shirt sits in front of a microphone, with a laptop and various items on a table. The background features a stained-glass window."
+  },
+  {
+    "case": "1788888696522944000",
+    "mode": "after",
+    "elapsed_s": 5.378210900002159,
+    "sizes": [
+      [
+        384,
+        229
+      ],
+      [
+        768,
+        458
+      ],
+      [
+        767,
+        720
+      ]
+    ],
+    "caption": "SCENE\nA man in a white polo shirt sits at a desk with a microphone, in front of a stained-glass window. The video player shows a YouTube video with the title \"We Cracked Antigravity\" and the channel name Danny Jones."
+  }
+]

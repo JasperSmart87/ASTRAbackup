@@ -1,0 +1,78 @@
+[16:25:51] INFO  [GPU_SLOT] [GPU_SLOT] architect took slot (was vision)
+[16:25:54] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.45G >= 5.50G
+[16:25:55] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+
+Loading weights:   0%|          | 0/459 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/459 [00:00<05:22,  1.42it/s]
+Loading weights:   0%|          | 2/459 [00:01<05:22,  1.42it/s]
+Loading weights:   1%|          | 4/459 [00:01<02:16,  3.33it/s]
+Loading weights:   2%|1         | 8/459 [00:01<00:55,  8.07it/s]
+Loading weights:   3%|2         | 13/459 [00:01<00:30, 14.45it/s]
+Loading weights:   3%|3         | 16/459 [00:01<00:26, 16.56it/s]
+Loading weights:   5%|4         | 22/459 [00:01<00:18, 24.10it/s]
+Loading weights:   6%|5         | 26/459 [00:02<00:16, 26.65it/s]
+Loading weights:   7%|6         | 31/459 [00:02<00:13, 31.39it/s]
+Loading weights:   8%|7         | 36/459 [00:02<00:12, 34.18it/s]
+Loading weights:   9%|9         | 42/459 [00:02<00:10, 38.75it/s]
+Loading weights:  11%|#1        | 51/459 [00:02<00:08, 50.29it/s]
+Loading weights:  13%|#3        | 60/459 [00:02<00:06, 57.47it/s]
+Loading weights:  15%|#5        | 69/459 [00:02<00:06, 63.55it/s]
+Loading weights:  17%|#6        | 78/459 [00:02<00:05, 68.17it/s]
+Loading weights:  19%|#8        | 87/459 [00:03<00:05, 71.96it/s]
+Loading weights:  21%|##        | 95/459 [00:03<00:05, 64.74it/s]
+Loading weights:  22%|##2       | 102/459 [00:03<00:05, 63.19it/s]
+Loading weights:  24%|##3       | 109/459 [00:03<00:07, 49.56it/s]
+Loading weights:  25%|##5       | 115/459 [00:03<00:07, 44.11it/s]
+Loading weights:  26%|##6       | 121/459 [00:03<00:07, 46.10it/s]
+Loading weights:  27%|##7       | 126/459 [00:03<00:07, 43.56it/s]
+Loading weights:  29%|##8       | 131/459 [00:04<00:07, 41.52it/s]
+Loading weights:  30%|##9       | 136/459 [00:04<00:07, 42.55it/s]
+Loading weights:  31%|###       | 141/459 [00:04<00:08, 37.72it/s]
+Loading weights:  32%|###2      | 148/459 [00:04<00:07, 42.13it/s]
+Loading weights:  33%|###3      | 153/459 [00:04<00:07, 39.54it/s]
+Loading weights:  34%|###4      | 158/459 [00:04<00:08, 36.87it/s]
+Loading weights:  36%|###5      | 163/459 [00:04<00:07, 38.26it/s]
+Loading weights:  36%|###6      | 167/459 [00:05<00:08, 35.24it/s]
+Loading weights:  37%|###7      | 171/459 [00:05<00:08, 33.18it/s]
+Loading weights:  38%|###8      | 175/459 [00:05<00:08, 32.02it/s]
+Loading weights:  39%|###8      | 179/459 [00:05<00:09, 30.13it/s]
+Loading weights:  40%|####      | 184/459 [00:05<00:08, 30.73it/s]
+Loading weights:  41%|####      | 188/459 [00:05<00:09, 29.23it/s]
+Loading weights:  42%|####2     | 193/459 [00:05<00:08, 31.62it/s]
+Loading weights:  43%|####2     | 197/459 [00:06<00:08, 29.98it/s]
+Loading weights:  44%|####4     | 202/459 [00:06<00:08, 31.51it/s]
+Loading weights:  45%|####4     | 206/459 [00:07<00:19, 12.93it/s]
+Loading weights:  46%|####5     | 211/459 [00:07<00:14, 16.79it/s]
+Loading weights:  47%|####6     | 214/459 [00:07<00:13, 17.83it/s]
+Loading weights:  48%|####7     | 220/459 [00:07<00:10, 23.01it/s]
+Loading weights:  49%|####8     | 224/459 [00:07<00:09, 24.09it/s]
+Loading weights:  50%|####9     | 229/459 [00:07<00:08, 27.15it/s]
+Loading weights:  51%|#####     | 233/459 [00:07<00:08, 27.93it/s]
+Loading weights:  52%|#####2    | 239/459 [00:07<00:06, 33.47it/s]
+Loading weights:  56%|#####6    | 258/459 [00:08<00:02, 68.07it/s]
+Loading weights:  59%|#####9    | 273/459 [00:08<00:02, 87.24it/s]
+Loading weights:  63%|######2   | 289/459 [00:08<00:01, 104.91it/s]
+Loading weights:  66%|######6   | 305/459 [00:08<00:01, 116.41it/s]
+Loading weights:  71%|#######   | 325/459 [00:08<00:00, 138.78it/s]
+Loading weights:  75%|#######4  | 343/459 [00:08<00:00, 149.48it/s]
+Loading weights:  79%|#######8  | 362/459 [00:08<00:00, 160.40it/s]
+Loading weights:  83%|########2 | 379/459 [00:08<00:00, 162.36it/s]
+Loading weights:  86%|########6 | 397/459 [00:08<00:00, 166.38it/s]
+Loading weights:  90%|######### | 415/459 [00:08<00:00, 168.26it/s]
+Loading weights:  94%|#########4| 433/459 [00:09<00:00, 166.09it/s]
+Loading weights:  98%|#########8| 450/459 [00:09<00:00, 161.71it/s]
+Loading weights: 100%|##########| 459/459 [00:09<00:00, 49.58it/s] 
+[16:26:06] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[16:26:06] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[16:26:06] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=3.62G total=8.59G
+[16:26:06] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[transformers] Both `max_new_tokens` (=128) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "back_single", "elapsed_s": 34.3210711479187, "result": "The last image shows a close-up of a person sitting in a dimly lit room, holding what appears to be a microphone while looking intently forward.\n\nSince the earlier images, the scene in the first image appears to depict a different setting or angle, likely featuring the same person but in a more relaxed posture, possibly holding a cloth or towel. The earlier image does not provide a clear view of the person holding a microphone, so it is unclear if the same scene is being shown from a different perspective."}
+[transformers] Both `max_new_tokens` (=128) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "wide_back", "elapsed_s": 4.433319091796875, "result": "The last image shows a close-up of a person singing into a microphone while seated indoors, with a lamp casting light on their face.\n\nSince the earlier images, the earlier video appears to feature the same artist playing a guitar outdoors at night, which has been replaced by a different scene showing the artist singing into a microphone indoors."}
+[transformers] Both `max_new_tokens` (=128) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "wide_back_lift", "elapsed_s": 5.728852987289429, "result": "In the last image, the video shows a close-up of a person singing into a microphone while seated, with part of their face and upper body visible.\n\nSince the earlier images, the earlier video appears to have switched from a front-facing shot of the person playing guitar to a back-facing shot with the person singing into a microphone. The earlier image also shows the person holding a guitar, which is not visible in the last image."}
+[transformers] Both `max_new_tokens` (=128) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "sequence", "elapsed_s": 5.753451824188232, "result": "In the last image, the person is shown sitting in a dimly lit room with a close-up view, focusing on their face while holding what appears to be a guitar near their lap.\n\nSince the earlier images, the scene transitions from an outdoor setting with the person playing the guitar under what looks like a night sky to an indoor setting with a lit lamp and a more intimate, close-up view of the individual."}
+[transformers] Both `max_new_tokens` (=128) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "sequence_lift", "elapsed_s": 5.6071977615356445, "result": "In the last image, the musician is shown from a close-up view, focusing on their face with a dimly lit lamp in the background and a partial view of their hand holding a guitar.\n\nSince the earlier images, the perspective shifted from a wider shot showing the musician playing the guitar to a more intimate, frontal close-up. The earlier images also display the musician from the side or back."}

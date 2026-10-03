@@ -1,0 +1,322 @@
+{
+  "id": "9fccb89f-4b15-466b-850a-c5db7e876dd8",
+  "title": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo",
+  "hwnd": 724572,
+  "started": 1788882159.7875319,
+  "ended": null,
+  "looks": [
+    {
+      "at": 1788882217.494,
+      "text": "The main video shows a man in a white shirt with a microphone in front of him, speaking. The background is a wall with some writing on it. The man is looking down and speaking into the microphone. The text on the screen says \"The $1 Warp Drive That Can Reach Mars in 3 Days\" and the channel name is \"Danny Jones Clips\". The man is wearing a white shirt with a logo on the left side of the chest. The\u2026",
+      "processed_at": 1788882231.8009746,
+      "title": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo"
+    },
+    {
+      "at": 1788882231.888,
+      "text": "The main video in the newest frame shows a man in a white shirt with a microphone in front of him. He is gesturing with his right hand. The video title is \"The $1 Warp Drive That Can Reach Mars in 3 Days\" and the channel is \"Danny Jones Clips.\" The background is a wall with a large whiteboard that has writing on it.",
+      "processed_at": 1788882246.9580438,
+      "title": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo"
+    },
+    {
+      "at": 1788882247.093,
+      "text": "The main video shows a man in a yellow t-shirt sitting at a desk with a microphone, appearing to be speaking. The background is a wall with vertical slats. The man is holding a piece of paper and has a can of drink on the table. The video is from a YouTube page, and the title of the video is \"The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema.\" The man is the central figure in the\u2026",
+      "processed_at": 1788882263.0923452,
+      "title": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo"
+    }
+  ],
+  "where": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo",
+  "who": "viewer",
+  "sense": "watch",
+  "felt": {
+    "valence": 0.0,
+    "arousal": 0.0
+  },
+  "cues": {
+    "when": 1788882159.7875319,
+    "where": "crystal2",
+    "who": "viewer",
+    "title": "",
+    "sense": "see",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "hear": "",
+    "tokens": [
+      "crystal2",
+      "see",
+      "viewer"
+    ]
+  },
+  "qa": [],
+  "last_said": "",
+  "picture": "The main video shows a man in a yellow t-shirt sitting at a desk with a microphone, appearing to be speaking. The background is a wall with vertical slats. The man is holding a piece of paper and has a can of drink on the table. The video is from a YouTube page, and the title of the video is \"The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema.\" The man is the central figure in the\u2026",
+  "heard": [
+    {
+      "text": "Battery in your car could easily slide the energy.",
+      "voice": "",
+      "label": "low strong",
+      "hz": 119.4,
+      "wps": 2.85,
+      "at": 1788882163.9411619,
+      "processed_at": 1788882166.0673947,
+      "duration_s": 3.1573333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "to keep the engine running for the half days, they last ridiculous.",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 124.0,
+      "wps": 3.51,
+      "at": 1788882170.0480258,
+      "processed_at": 1788882171.0605361,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "Remember her electrostatic.",
+      "voice": "",
+      "label": "mid strong",
+      "hz": 186.0,
+      "wps": 2.26,
+      "at": 1788882176.6617546,
+      "processed_at": 1788882178.0765455,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "Charlton and B field but we're neither of those two things so once",
+      "voice": "",
+      "label": "mid fast strong",
+      "hz": 179.8,
+      "wps": 3.26,
+      "at": 1788882181.0532784,
+      "processed_at": 1788882182.593865,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "So once we have our static field formed, the.",
+      "voice": "",
+      "label": "mid strong",
+      "hz": 173.9,
+      "wps": 2.26,
+      "at": 1788882185.230099,
+      "processed_at": 1788882187.2222388,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "the unit, you can literally we can turn the power off.",
+      "voice": "",
+      "label": "mid strong",
+      "hz": 164.9,
+      "wps": 2.76,
+      "at": 1788882188.955608,
+      "processed_at": 1788882190.1271904,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "Yeah, I know.",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 121.2,
+      "wps": 3.76,
+      "at": 1788882194.7056081,
+      "processed_at": 1788882196.9250414,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "literally turn the power on and stays on.",
+      "voice": "",
+      "label": "mid strong",
+      "hz": 163.3,
+      "wps": 2.8,
+      "at": 1788882198.1456509,
+      "processed_at": 1788882199.2835236,
+      "duration_s": 2.8586666666666667,
+      "kind": "transcript"
+    },
+    {
+      "text": "And if you really want to hear the explanation of that, you know, get yourself some exedrin and",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 129.0,
+      "wps": 4.51,
+      "at": 1788882202.5296,
+      "processed_at": 1788882204.5339475,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "and coffee and he can explain it to you.",
+      "voice": "",
+      "label": "low strong",
+      "hz": 130.1,
+      "wps": 2.76,
+      "at": 1788882207.2014248,
+      "processed_at": 1788882208.3583643,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "Moving on. This is a typical day from anywhere in the land",
+      "voice": "",
+      "label": "high strong",
+      "hz": 242.4,
+      "wps": 3.01,
+      "at": 1788882210.8861697,
+      "processed_at": 1788882211.9415922,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "in the last 10 years.",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 72.4,
+      "wps": 4.01,
+      "at": 1788882214.5768216,
+      "processed_at": 1788882215.7066083,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "very last theory ever and they're old stuff in the name.",
+      "voice": "",
+      "label": "mid strong",
+      "hz": 160.0,
+      "wps": 2.76,
+      "at": 1788882218.4431973,
+      "processed_at": 1788882219.7727818,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "Many, many of these.",
+      "voice": "",
+      "label": "mid strong",
+      "hz": 153.8,
+      "wps": 3.01,
+      "at": 1788882222.0962675,
+      "processed_at": 1788882223.3768735,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "wrong. Now we have them right. This is very typical",
+      "voice": "",
+      "label": "low strong",
+      "hz": 146.8,
+      "wps": 2.51,
+      "at": 1788882225.8680894,
+      "processed_at": 1788882226.9183805,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "We're getting ready to, we just built the thing, we're getting ready to test something.",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 90.9,
+      "wps": 3.76,
+      "at": 1788882229.5614307,
+      "processed_at": 1788882230.5936012,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "You know, this is the team.",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 145.5,
+      "wps": 3.26,
+      "at": 1788882233.2859614,
+      "processed_at": 1788882234.6900854,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "have out on the web.",
+      "voice": "",
+      "label": "low strong",
+      "hz": 146.8,
+      "wps": 2.76,
+      "at": 1788882237.2445276,
+      "processed_at": 1788882238.3077729,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "And look at our web page.",
+      "voice": "",
+      "label": "mid fast strong",
+      "hz": 163.3,
+      "wps": 3.76,
+      "at": 1788882241.797848,
+      "processed_at": 1788882242.8804433,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "to build that little piece of foam thing.",
+      "voice": "",
+      "label": "low strong",
+      "hz": 84.2,
+      "wps": 2.01,
+      "at": 1788882245.6240466,
+      "processed_at": 1788882246.7091467,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "I don't wear the camera.",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 128.0,
+      "wps": 3.76,
+      "at": 1788882249.3584085,
+      "processed_at": 1788882250.4998863,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "That's a thruster.",
+      "voice": "",
+      "label": "mid fast strong",
+      "hz": 213.3,
+      "wps": 4.51,
+      "at": 1788882253.498872,
+      "processed_at": 1788882254.7383177,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "to build this and the couple of hours and it by the",
+      "voice": "",
+      "label": "low strong",
+      "hz": 139.1,
+      "wps": 3.01,
+      "at": 1788882257.168397,
+      "processed_at": 1788882258.2598226,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    },
+    {
+      "text": "By the way, the video is free.",
+      "voice": "",
+      "label": "mid fast strong",
+      "hz": 152.4,
+      "wps": 3.51,
+      "at": 1788882260.8067613,
+      "processed_at": 1788882261.9182413,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript"
+    }
+  ],
+  "n_heard": 24,
+  "picture_at": 1788882247.0927937
+}

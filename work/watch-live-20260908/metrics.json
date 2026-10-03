@@ -1,0 +1,9 @@
+{
+  "reply_seconds": 18.51506280899048,
+  "first_audio_seconds": 22.111638069152832,
+  "first_image_seconds": 38.584319829940796,
+  "first_transcript_seconds": 11.970508337020874,
+  "warm_image_median_seconds": 9.070724606513977,
+  "speech_chunks_finished": 1,
+  "trace": "d877cc3595e74d778813fdee44eeb395"
+}

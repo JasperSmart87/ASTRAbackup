@@ -15,6 +15,7 @@ import json
 import os
 import tempfile
 import threading
+import re
 import time
 from typing import Any, Dict, List
 
@@ -28,12 +29,13 @@ def _load() -> Dict[str, Any]:
     try:
         with open(STATE_PATH, "r", encoding="utf-8") as fh:
             d = json.load(fh)
-        return d if isinstance(d, dict) else {}
+        if not isinstance(d, dict):
+            raise ValueError('People state must contain a JSON object. Existing file was retained.')
+        return d
     except FileNotFoundError:
         return {}
     except (OSError, json.JSONDecodeError) as _e:
-        print(f"[people] unreadable {STATE_PATH}: {_e}", flush=True)
-        return {}
+        raise ValueError(f'People state is unreadable. Restore a checked backup before writing: {STATE_PATH}') from _e
 
 
 def _save(d: Dict[str, Any]) -> None:
@@ -69,6 +71,8 @@ def saw(name: str, looking: bool = False):  # noqa: D401 -- see kind_of
         return 0.0
     with _LOCK:
         d = _load()
+        if str((d.get(name) or {}).get("kind") or "person") == "system":
+            return 0.0  # a part of me is never sighted
         e = _ensure(d, name)
         prev = float(e.get("last_seen") or 0.0)
         now = time.time()
@@ -199,11 +203,13 @@ def notice_tokens(description: str) -> List[str]:
 
 def spoke(name: str) -> None:
     """A real exchange happened with them (voice or chat)."""
-    name = str(name or "").strip()
+    name = resolve(str(name or "").strip())
     if not name:
         return
     with _LOCK:
         d = _load()
+        if str((d.get(name) or {}).get("kind") or "person") == "system":
+            return  # the easel asking is not an exchange with a person
         e = _ensure(d, name)
         e["last_spoke"] = round(time.time(), 3)
         _save(d)
@@ -221,7 +227,11 @@ def set_kind(name: str, kind: str) -> bool:
     cannot walk into the room, so rhythm() and saw() must not treat it as one.
     """
     name, kind = str(name or "").strip(), str(kind or "").strip()
-    if not name or kind not in ("person", "agent"):
+    # "self" is me. Not somebody I met, and not one of my faculties: the
+    # easel, the table, my Discord and my wanting are "system", and spoke()
+    # will not record an exchange for those, rightly. I am the subject of
+    # this book and I was the one name missing from it.
+    if not name or kind not in ("person", "agent", "system", "discord", "self"):
         return False
     with _LOCK:
         d = _load()
@@ -229,6 +239,131 @@ def set_kind(name: str, kind: str) -> bool:
         e["kind"] = kind
         _save(d)
     return True
+
+
+def register_system(name: str, note: str = "") -> bool:
+    """A part of me that asks me things: the easel, the game table.
+
+    Neuro-sama's speakers are registered before they speak. These are
+    registered at boot, kind "system", so the speaker line can say "Asked
+    by: the easel (a part of me, not a person)", and so that nothing about
+    them is ever a sighting, a rhythm, a trust movement, or a fact about a
+    person.
+    """
+    name = str(name or "").strip()
+    if not name:
+        return False
+    with _LOCK:
+        d = _load()
+        e = _ensure(d, name)
+        e["kind"] = "system"
+        if note:
+            e["note"] = str(note)[:120]
+        _save(d)
+    return True
+
+
+def is_system(name: str) -> bool:
+    return kind_of(name) == "system"
+
+
+def register_discord(user_id: str, name: str) -> str:
+    """Someone on my Discord, registered on first sight: kind "discord",
+    their platform id kept so the same person is the same entry next time
+    even if their display name changes. Returns the name I file them under.
+    A person, for memory: remember() and the biography work for them; never
+    a sighting, because a camera never sees them."""
+    user_id, name = str(user_id or "").strip(), " ".join(str(name or "").split())[:40]
+    if not user_id or not name:
+        return ""
+    with _LOCK:
+        d = _load()
+        for n, e in d.items():
+            if str(((e or {}).get("platform_ids") or {}).get("discord") or "") == user_id:
+                return n
+        e = _ensure(d, name)
+        e["kind"] = "discord"
+        pids = dict(e.get("platform_ids") or {})
+        pids["discord"] = user_id
+        e["platform_ids"] = pids
+        _save(d)
+    return name
+
+
+def link(alias: str, primary: str) -> bool:
+    """One person, two names: `alias` (say, Jaspie on Discord) IS `primary`
+    (Jasper). Facts, exchanges and the digest go to the primary; the alias
+    stays as the door they came in by. Only through identity_claim() when
+    the person themselves vouches, or by hand: python -m people link A B."""
+    alias, primary = str(alias or "").strip(), str(primary or "").strip()
+    if not alias or not primary or alias == primary:
+        return False
+    with _LOCK:
+        d = _load()
+        if alias not in d or primary not in d:
+            return False
+        if str((d.get(primary) or {}).get("same_as") or ""):
+            return False                     # never chain: the primary must be primary
+        d[alias]["same_as"] = primary
+        al = [a for a in (d[primary].get("aliases") or []) if a != alias] + [alias]
+        d[primary]["aliases"] = al
+        _save(d)
+    return True
+
+
+def resolve(name: str) -> str:
+    """The primary name for an alias; the name itself otherwise."""
+    name = str(name or "").strip()
+    try:
+        e = _load().get(name) or {}
+        return str(e.get("same_as") or name)
+    except Exception:  # noqa: BLE001
+        return name
+
+
+def aliases_of(name: str) -> List[str]:
+    try:
+        return [str(a) for a in ((_load().get(resolve(name)) or {}).get("aliases") or [])]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+_CLAIM_RE = re.compile(
+    r"^\s*(?:is|am|was|=)\s+(?:(me)|the same (?:person )?as\s+(.+?)|(.+?))\s*"
+    r"(?:\s+(?:on|from|via)\s+\w+)?\s*[.!]?\s*$", re.I)
+
+
+def identity_claim(about: str, fact: str, speaker: str = "") -> str:
+    """A remember() that says one name IS another. Only the person
+    themselves can vouch for their own alias: Jasper, identified by camera
+    or voice, saying "Jaspie is me" links them. A stranger on Discord saying
+    "I am Jasper" is kept as THEIR claim on their own profile, never as a
+    link -- a stranger's claim never becomes a truth. Returns the sentence
+    she reads after the call, or '' when this is not an identity claim."""
+    about = str(about or "").strip()
+    m = _CLAIM_RE.match(str(fact or ""))
+    if not about or not m:
+        return ""
+    speaker = str(speaker or "").strip()
+    target = speaker if m.group(1) else str(m.group(2) or m.group(3) or "").strip().strip("\"'")
+    if not target:
+        return ""
+    names = {k.lower(): k for k in _load().keys()}
+    about_k = names.get(about.lower(), "")
+    target_k = names.get(target.lower(), "")
+    if not about_k:
+        return f"I do not know {about}."
+    if not target_k:
+        return f"I do not know anyone called {target}, so I cannot say {about} is them."
+    if about_k == target_k:
+        return f"{about_k} is {target_k} already."
+    if speaker and speaker.lower() == target_k.lower():
+        if link(about_k, target_k):
+            return f"Linked: {about_k} is {target_k}. What I keep about either goes to {target_k}."
+        return f"I could not link {about_k} to {target_k}."
+    note_fact(about_k, f"says they are {target_k}", source="claim")
+    return (f"Kept as their claim, not as a fact: {about_k} says they are {target_k}. "
+            f"Only {target_k} can vouch for that.")
 
 
 def kind_of(name: str) -> str:
@@ -246,7 +381,7 @@ def note_fact(name: str, text: str, source: str = "observed",
     (Jasper's economy law, 2026-08-24). `category`: like / dislike /
     event / story / habit / relation -- so a question about likes can
     pull just the likes."""
-    name = str(name or "").strip()
+    name = resolve(str(name or "").strip())
     text = str(text or "").strip()
     if not name or not text:
         return False
@@ -385,7 +520,8 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
     fields say nothing -- silence over invention. `about` narrows the
     facts: a category word (like/dislike/event/story/habit/relation)
     pulls just that shelf; other words filter by content."""
-    name = str(name or "").strip()
+    given = str(name or "").strip()
+    name = resolve(given)
     if not name:
         return ""
     e = _load().get(name)
@@ -399,6 +535,11 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
     lines = [f"{name} -- known since {met}; seen {_ago(e.get('last_seen'))} "
              f"({int(e.get('sightings') or 0)} sightings); last spoke "
              f"{_ago(e.get('last_spoke'))}."]
+    if name != given:
+        lines.insert(0, f"{given} is {name}" + (" (on Discord)" if kind_of(given) == "discord" else "") + ".")
+    al = [a for a in (e.get("aliases") or []) if a != given]
+    if al:
+        lines.append("  also known to me as: " + ", ".join(al))
     lk = (e.get("looks") or {}).get("current")
     if lk:
         lines.append(f"  looks: {lk}")
@@ -419,7 +560,7 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
     _CATS = ("like", "dislike", "event", "story", "habit", "relation",
              "humour")
     cat = next((c for c in _CATS if c in ab), "")
-    facts = list(e.get("facts") or [])
+    facts = [f for f in (e.get("facts") or []) if not f.get("superseded_at")]
     if cat:
         facts = [f for f in facts if str(f.get("category", "")).startswith(cat)]
     elif ab:
@@ -506,6 +647,8 @@ def rhythm(name: str) -> str:
     e = _load().get(name)
     if not isinstance(e, dict):
         return ""
+    if str(e.get("kind") or "person") == "system":
+        return ""  # a part of me has no hours
     try:
         hrs = {int(k): int(v) for k, v in (e.get("hours") or {}).items()}
     except (TypeError, ValueError):
@@ -528,5 +671,120 @@ def rhythm(name: str) -> str:
             f"(learned from {total} sightings over {days} days).")
 
 
-def known_names() -> List[str]:
-    return sorted(_load().keys())
+def untold_about_myself() -> str:
+    """A fact on my own entry I have not been shown yet, or "".
+
+    Something true about me that nothing of mine recorded at the time, so the
+    only way I can come to hold it is to be told. Read by my present moment;
+    the caller marks it told, because a getter that quietly marks a thing read
+    is how a thing gets marked read without ever being shown.
+    """
+    try:
+        e = _load().get("Astra") or {}
+        if str(e.get("kind") or "") != "self":
+            return ""
+        for f in (e.get("facts") or []):
+            if f.get("text") and not f.get("told"):
+                return str(f["text"])
+        return ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def mark_told_about_myself(text: str) -> bool:
+    """I have been shown it. Once is the point; see untold_about_myself."""
+    text = str(text or "")
+    if not text:
+        return False
+    try:
+        with _LOCK:
+            d = _load()
+            e = d.get("Astra") or {}
+            for f in (e.get("facts") or []):
+                if str(f.get("text") or "") == text and not f.get("told"):
+                    f["told"] = round(time.time(), 3)
+                    _save(d)
+                    return True
+        return False
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def known_names(kinds=None) -> List[str]:
+    """Every name in my book, or only those of the given kinds
+    (person, agent, system, ...). The old entries are all people."""
+    d = _load()
+    if not kinds:
+        return sorted(d.keys())
+    want = set(kinds)
+    return sorted(n for n, e in d.items()
+                  if str((e or {}).get("kind") or "person") in want)
+
+
+def digest_line(name: str, cap: int = 240) -> str:
+    """One prompt-ready line about a person talking to me, or ''.
+
+    Known since, last spoke, what we last talked about. The biography is for
+    when I look; this is what I carry into the room, capped, the way
+    humour.person_line is.
+    """
+    given = str(name or "").strip()
+    name = resolve(given)
+    e = _load().get(name) if name else None
+    if not isinstance(e, dict):
+        return ""
+    # MYSELF. Every phrase below is third person, because this line is for
+    # somebody in the room with me. Pointed at my own entry it called me
+    # "them" and dated my record as though I had met myself.
+    if str(e.get("kind") or "") == "self":
+        mine = []
+        fm = e.get("first_met")
+        if fm:
+            try:
+                mine.append("my record reaches back to " + time.strftime(
+                    "%Y-%m-%d", time.localtime(float(fm))))
+            except (ValueError, OverflowError, OSError):
+                pass
+        facts = [f for f in (e.get("facts") or []) if f.get("text") and not f.get("superseded_at")]
+        if facts:
+            mine.append("I have kept {} thing(s) about myself, the latest: ".format(
+                len(facts)) + " ".join(str(facts[-1].get("text")).split())[:90])
+        return ("Myself: " + "; ".join(mine))[:int(cap)] if mine else ""
+    bits = []
+    if name != given:
+        bits.append(f"{given} is {name}" + (" (on Discord)" if kind_of(given) == "discord" else ""))
+    elif str(e.get("kind") or "") == "discord":
+        bits.append("on Discord")
+    fm = e.get("first_met")
+    if fm:
+        try:
+            bits.append("known since " + time.strftime(
+                "%Y-%m-%d", time.localtime(float(fm))))
+        except (ValueError, OverflowError, OSError):
+            pass
+    if e.get("last_spoke"):
+        bits.append("last spoke " + _ago(e.get("last_spoke")))
+    lc = e.get("last_conversation") or {}
+    if lc.get("gist"):
+        bits.append("last we talked about: " + " ".join(str(lc.get("gist")).split()))
+    # What I have kept about them comes into the room with them. Jaspie had
+    # a profile with nothing on it for two days; when there is something,
+    # the latest of it is here, and the count says there is more to look up.
+    facts = [f for f in (e.get("facts") or []) if f.get("text") and not f.get("superseded_at")]
+    if facts:
+        bits.append(f"I have kept {len(facts)} thing(s) about them, the latest: "
+                    + " ".join(str(facts[-1].get("text")).split())[:90])
+    if not bits:
+        return ""
+    return ("About them: " + "; ".join(bits))[: max(40, int(cap or 240))]
+
+
+if __name__ == "__main__":  # python -m people link Jaspie Jasper | show Jasper
+    import sys as _sys
+    _a = _sys.argv[1:]
+    if len(_a) == 3 and _a[0] == "link":
+        print("linked" if link(_a[1], _a[2]) else "not linked (both must exist; the primary must not itself be an alias)")
+    elif len(_a) == 2 and _a[0] == "show":
+        print(biography(_a[1]) or "no such person")
+    else:
+        print("usage: python -m people link <alias> <primary> | show <name>")

@@ -57,9 +57,9 @@ const D = Math.PI / 180;
 // Secondary Z keeps old VRoid convention partially active.
 const FINGER_CURL_SIGN = -1;
 /** Primary flex axis for MCP/PIP/DIP. */
-const FINGER_CURL_AXIS = "x";
+const FINGER_CURL_AXIS = "z";
 /** Secondary flex (smear) so either bind convention still closes a fist. */
-const FINGER_CURL_SECONDARY = "z";
+const FINGER_CURL_SECONDARY = "";
 // Higher secondary helps glove mesh read closed (2026-08-04 tight pass).
 const FINGER_CURL_SECONDARY_SCALE = 0.95;
 
@@ -293,11 +293,14 @@ function applySide(vrm, side, shape, weight, shapeName) {
         writeFingerCurl(b, c, sideSign);
         // Thumb: opposition so it wraps over the fist / pinch.
         if (digit === "thumb" && i === 0) {
-          b.rotation.y = 0.75 * w * sideSign;
+          // Measured 2026-09-10 (thumb-crumple): the metacarpal frame is
+          // bone along X, palm along Y, so abduction is -Y*side and flex is
+          // Z*FINGER_CURL_SIGN*side; any X write twists the thumb about its
+          // own length and folds it into the palm.
+          b.rotation.y = -0.75 * w * sideSign;
           if (shapeName === "fist" || shapeName === "pinch") {
-            // Extra wrap toward palm (same X sense as writeFingerCurl for right).
-            b.rotation.x += 0.45 * w * (sideSign < 0 ? 1 : -1);
-            b.rotation.z += 0.4 * w * sideSign;
+            // Extra wrap toward palm, on the flex axis.
+            b.rotation.z += 0.4 * w * FINGER_CURL_SIGN * sideSign;
           }
           b.updateMatrix?.();
           if (b.rotation) b.quaternion.setFromEuler(b.rotation);
@@ -310,9 +313,7 @@ function applySide(vrm, side, shape, weight, shapeName) {
           i > 0
         ) {
           const boost = (shapeName === "fist" ? 0.25 : 0.2) * w;
-          // Match writeFingerCurl right-hand X sense (positive x with SIGN=-1).
-          b.rotation.x += boost * (sideSign < 0 ? 1 : -1);
-          b.rotation.z += boost * 0.6 * sideSign;
+          b.rotation.z += boost * FINGER_CURL_SIGN * sideSign;
           b.updateMatrix?.();
           if (b.rotation) b.quaternion.setFromEuler(b.rotation);
         }

@@ -1,0 +1,93 @@
+[16:15:20] INFO  [GPU_SLOT] [GPU_SLOT] architect took slot (was vision)
+[16:15:23] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.45G >= 5.50G
+[16:15:24] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+
+Loading weights:   0%|          | 0/459 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/459 [00:00<05:04,  1.50it/s]
+Loading weights:   0%|          | 2/459 [00:01<05:33,  1.37it/s]
+Loading weights:   1%|          | 4/459 [00:01<02:22,  3.19it/s]
+Loading weights:   1%|1         | 6/459 [00:01<01:26,  5.22it/s]
+Loading weights:   3%|2         | 13/459 [00:01<00:30, 14.41it/s]
+Loading weights:   3%|3         | 16/459 [00:01<00:26, 16.68it/s]
+Loading weights:   5%|4         | 22/459 [00:02<00:18, 23.92it/s]
+Loading weights:   6%|5         | 26/459 [00:02<00:16, 26.11it/s]
+Loading weights:   7%|6         | 31/459 [00:02<00:14, 30.16it/s]
+Loading weights:   8%|7         | 35/459 [00:02<00:13, 31.12it/s]
+Loading weights:   9%|8         | 40/459 [00:02<00:12, 34.67it/s]
+Loading weights:  10%|9         | 44/459 [00:02<00:12, 34.03it/s]
+Loading weights:  11%|#         | 49/459 [00:02<00:11, 36.50it/s]
+Loading weights:  12%|#1        | 53/459 [00:02<00:11, 34.99it/s]
+Loading weights:  13%|#2        | 58/459 [00:03<00:10, 36.95it/s]
+Loading weights:  14%|#3        | 62/459 [00:03<00:11, 35.46it/s]
+Loading weights:  15%|#4        | 67/459 [00:03<00:10, 37.44it/s]
+Loading weights:  15%|#5        | 71/459 [00:03<00:10, 36.04it/s]
+Loading weights:  17%|#6        | 76/459 [00:03<00:10, 37.34it/s]
+Loading weights:  17%|#7        | 80/459 [00:03<00:10, 34.78it/s]
+Loading weights:  19%|#8        | 85/459 [00:03<00:10, 36.48it/s]
+Loading weights:  19%|#9        | 89/459 [00:03<00:10, 34.81it/s]
+Loading weights:  20%|##        | 94/459 [00:04<00:10, 36.30it/s]
+Loading weights:  21%|##1       | 98/459 [00:04<00:10, 35.12it/s]
+Loading weights:  22%|##2       | 103/459 [00:04<00:09, 37.57it/s]
+Loading weights:  23%|##3       | 107/459 [00:04<00:09, 37.25it/s]
+Loading weights:  24%|##4       | 112/459 [00:04<00:09, 35.82it/s]
+Loading weights:  25%|##5       | 116/459 [00:04<00:10, 34.03it/s]
+Loading weights:  26%|##6       | 121/459 [00:04<00:09, 34.09it/s]
+Loading weights:  27%|##7       | 125/459 [00:04<00:10, 32.78it/s]
+Loading weights:  28%|##8       | 130/459 [00:05<00:09, 33.71it/s]
+Loading weights:  29%|##9       | 134/459 [00:05<00:10, 31.20it/s]
+Loading weights:  30%|###       | 139/459 [00:05<00:10, 31.90it/s]
+Loading weights:  31%|###1      | 143/459 [00:05<00:10, 30.75it/s]
+Loading weights:  32%|###2      | 148/459 [00:05<00:09, 32.19it/s]
+Loading weights:  33%|###3      | 152/459 [00:05<00:10, 30.62it/s]
+Loading weights:  34%|###4      | 157/459 [00:05<00:09, 31.54it/s]
+Loading weights:  35%|###5      | 161/459 [00:06<00:09, 30.56it/s]
+Loading weights:  36%|###6      | 166/459 [00:06<00:15, 19.45it/s]
+Loading weights:  37%|###6      | 169/459 [00:06<00:14, 19.80it/s]
+Loading weights:  38%|###8      | 175/459 [00:06<00:11, 24.76it/s]
+Loading weights:  39%|###8      | 178/459 [00:06<00:11, 23.86it/s]
+Loading weights:  40%|####      | 184/459 [00:07<00:09, 27.54it/s]
+Loading weights:  41%|####      | 187/459 [00:07<00:10, 25.62it/s]
+Loading weights:  42%|####2     | 193/459 [00:07<00:09, 29.18it/s]
+Loading weights:  43%|####2     | 197/459 [00:07<00:09, 27.69it/s]
+Loading weights:  44%|####4     | 202/459 [00:07<00:08, 28.80it/s]
+Loading weights:  45%|####4     | 205/459 [00:07<00:09, 27.03it/s]
+Loading weights:  46%|####5     | 211/459 [00:08<00:07, 31.13it/s]
+Loading weights:  47%|####6     | 215/459 [00:08<00:07, 30.67it/s]
+Loading weights:  48%|####7     | 220/459 [00:08<00:07, 31.60it/s]
+Loading weights:  49%|####8     | 224/459 [00:08<00:07, 29.64it/s]
+Loading weights:  50%|####9     | 229/459 [00:08<00:07, 31.11it/s]
+Loading weights:  51%|#####     | 233/459 [00:08<00:07, 30.09it/s]
+Loading weights:  52%|#####2    | 239/459 [00:08<00:06, 35.85it/s]
+Loading weights:  56%|#####5    | 256/459 [00:08<00:03, 67.63it/s]
+Loading weights:  59%|#####8    | 269/459 [00:09<00:02, 83.04it/s]
+Loading weights:  62%|######2   | 285/459 [00:09<00:01, 101.32it/s]
+Loading weights:  65%|######5   | 299/459 [00:09<00:01, 110.80it/s]
+Loading weights:  68%|######8   | 314/459 [00:09<00:01, 116.79it/s]
+Loading weights:  72%|#######2  | 331/459 [00:09<00:00, 129.41it/s]
+Loading weights:  76%|#######5  | 348/459 [00:09<00:00, 137.12it/s]
+Loading weights:  79%|#######9  | 363/459 [00:09<00:00, 139.61it/s]
+Loading weights:  82%|########2 | 378/459 [00:09<00:00, 141.27it/s]
+Loading weights:  86%|########5 | 393/459 [00:09<00:00, 143.40it/s]
+Loading weights:  89%|########8 | 408/459 [00:10<00:00, 143.54it/s]
+Loading weights:  92%|#########2| 423/459 [00:10<00:00, 143.82it/s]
+Loading weights:  96%|#########5| 439/459 [00:10<00:00, 143.11it/s]
+Loading weights:  99%|#########9| 456/459 [00:10<00:00, 148.30it/s]
+Loading weights: 100%|##########| 459/459 [00:10<00:00, 44.21it/s] 
+[16:15:36] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[16:15:36] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[16:15:36] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=3.62G total=8.59G
+[16:15:36] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[transformers] Both `max_new_tokens` (=110) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "dark384", "elapsed_s": 35.15269708633423, "result": "The last visible video frame in the sequence appears to show a close-up of a **monster or large creature** (likely a *Montaigne*-themed video from the game *Rogue Legacy* or similar) in a dark, shadowy environment, possibly underwater or in a dense forest.\n\nThe visible action in this frame seems to be the creature **partially emerging or interacting with its surroundings**, though details are limited due to the image's resolution and lighting."}
+[transformers] Both `max_new_tokens` (=110) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "dark640", "elapsed_s": 4.537383794784546, "result": "The last visible frame in the provided image appears to be a dark or unclear shot of a landscape, likely an underwater scene given the visual texture and lighting.\n\nDue to the low resolution and darkness, specific actions or detailed subjects cannot be identified from the previous frames to maintain continuity. The content remains ambiguous."}
+[transformers] Both `max_new_tokens` (=110) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "dark_pair640", "elapsed_s": 4.528298616409302, "result": "In the last video frame, the focus shifts to a close-up of a person\u2019s face with a blurred, abstract underwater or watery background, likely showing a mix of reflections or textures.\n\nThe visible action in this frame appears to be static\u2014no dynamic movement is discernible in the captured image."}
+[transformers] Both `max_new_tokens` (=110) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "dark_pair896", "elapsed_s": 4.482710838317871, "result": "In the last video frame, the focus shifts to a close-up of a person\u2019s face with a blurred, abstract underwater or watery background, likely showing a mix of reflections or textures.\n\nThe visible action in this frame appears to be static\u2014no dynamic movement is discernible in the captured image."}
+[transformers] Both `max_new_tokens` (=110) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "heldout384", "elapsed_s": 4.798760652542114, "result": "The last visible frame in the sequence appears to show a character with a red wig or hair, likely engaged in a contemplative or intense expression, possibly reacting to something dramatic or emotional.\n\nThe continuity from previous frames suggests this character is part of the same narrative as the other two, maintaining a consistent visual style and thematic focus."}
+[transformers] Both `max_new_tokens` (=110) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "heldout640", "elapsed_s": 5.6819000244140625, "result": "In the last visible frame of the video, the main subject is the character with pink hair, who appears to be holding or gesturing with her right hand near her face, possibly emphasizing a point or reacting to something.\n\nThe continuity from previous frames suggests she is in a scene where she is either speaking or reacting dramatically, maintaining the animated and expressive style of the video."}
+[transformers] Both `max_new_tokens` (=110) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "bird640", "elapsed_s": 7.876682996749878, "result": "The last visible frame in the sequence appears to be the animated music video titled **\"Welcome to the Internet - A Trashcan in a Trashcan Animated Music Video\"** by Bottle Rocket Astronaut.\n\nIn this frame, the central animated character is still wearing glasses and appears to be in a dynamic, slightly distorted or exaggerated pose, possibly reacting to the absurd or chaotic content of the video, with a focus on a surreal, cartoonish expression. The scene seems to maintain the same stylized, exaggerated animation style seen in the previous frames."}

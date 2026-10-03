@@ -1,0 +1,35 @@
+{
+  "id": "bb62d8b9-efeb-493b-bec6-f149f2fc9127",
+  "title": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo",
+  "hwnd": 724572,
+  "started": 1788882762.7814581,
+  "ended": null,
+  "looks": [],
+  "where": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo",
+  "who": "",
+  "sense": "watch",
+  "felt": {
+    "valence": 0.0,
+    "arousal": 0.0
+  },
+  "cues": {
+    "when": 1788882762.7814581,
+    "where": "crystal4",
+    "who": "",
+    "title": "",
+    "sense": "see",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "hear": "",
+    "tokens": [
+      "crystal4",
+      "see"
+    ]
+  },
+  "qa": [],
+  "last_said": "",
+  "picture": "",
+  "heard": []
+}

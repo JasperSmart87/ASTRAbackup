@@ -51,7 +51,7 @@ import { VRMLoaderPlugin, VRMUtils } from "/static/js/vendor/three-vrm.module.mi
 import {
   createVrmGaitState, applyVrmGait, finalizeVrmFrame, VRM_FOOT_OFFSET_Y,
 } from "/static/js/astra_vrm_gait.mjs";
-import { setupVrmSprings, applySpringFeel, springFeelFromSoftness, pulseSpringsFromGait, impulseSprings, attachPointerCollider } from "/static/js/astra_vrm_springs.mjs";
+import { setupVrmSprings, applySpringFeel, springFeelFromSoftness, pulseSpringsFromGait, impulseSprings, attachPointerCollider, rebaseGravity } from "/static/js/astra_vrm_springs.mjs";
 import { createFootstepState } from "/static/js/astra_footstep_gait.mjs";
 import { POSES, poseFromAction } from "/static/js/astra_vrm_poses.mjs";
 import { AstraFace } from "/static/js/astra_face.mjs";
@@ -85,6 +85,8 @@ export function setStanceTilt(x) {
   return STANCE_TILT;
 }
 const _SEP_AXV = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+const _sepAnch = new THREE.Matrix4();
+const _blClamped = new THREE.Quaternion();
 const _sepP0 = new THREE.Vector3();
 const _sepP1 = new THREE.Vector3();
 const _sepP2 = new THREE.Vector3();
@@ -92,13 +94,63 @@ const _sepP3 = new THREE.Vector3();
 /** A region's capsule from its bone's CURRENT matrix -- the soft-tissue
  * module's own capsules are captured before this solver's corrections are
  * applied, so measuring from them can never see a correction land. */
+/* the rigid core of a spring region (the bust) stops short of the dome */
+function sepTrimTip(p0, p1, cut) {
+  if (!(cut > 0)) return;
+  const len = p0.distanceTo(p1);
+  if (len <= cut + 0.005) { p1.lerp(p0, 1 - 0.005 / Math.max(len, 1e-6)); return; }
+  p1.lerp(p0, cut / len);
+}
+/* a forearm's radius at the contact: measured at the elbow end, a wrist at
+ * the far end; every other region keeps its one radius */
+function sepRadiusAt(r, contact, p0, p1, S) {
+  if (!/^loarm/.test(r.key)) return r.radius;
+  const l2 = p0.distanceToSquared(p1);
+  if (l2 < 1e-10) return r.radius;
+  let t = ((contact.x - p0.x) * (p1.x - p0.x) + (contact.y - p0.y) * (p1.y - p0.y) + (contact.z - p0.z) * (p1.z - p0.z)) / l2;
+  t = t < 0 ? 0 : (t > 1 ? 1 : t);
+  return r.radius + (S.wristRadius - r.radius) * t;
+}
 function sepCapsule(r, outP0, outP1) {
   r.bone.updateWorldMatrix(true, false);
-  const ax = _SEP_AXV[r.axis] || _SEP_AXV.y;
-  outP0.set(ax[0] * r.a0, ax[1] * r.a0, ax[2] * r.a0)
-    .applyMatrix4(r.bone.matrixWorld);
-  outP1.set(ax[0] * r.a1, ax[1] * r.a1, ax[2] * r.a1)
-    .applyMatrix4(r.bone.matrixWorld);
+  /* THE AXIS CARRIES A SIGN. astra_soft_tissue derives `axisVec` from the
+   * child bone's offset -- (-1,0,0) for the right arm, (0,-1,0) for both
+   * legs -- and keeps only the dominant LETTER in `axis`. Rebuilding the
+   * capsule here from the letter aimed the right arm's capsules away from
+   * the arm (the upper one reached above her head in idle) and stood both
+   * thigh capsules up through her torso, so this solver corrected a
+   * phantom right forearm buried in her chest and collided forearms with
+   * phantom thighs at belly height: every symmetric arm pose needed 30-50
+   * deg of correction on the right and none on the left. Measured
+   * 2026-09-09, capsule direction against the real limb: soft-tissue's own
+   * p0/p1 cos +0.98..+1.00; this function's cos -1.00 on uparm-R, loarm-R
+   * and all four legs. The soft-tissue module says all of this in its own
+   * comment; it was not read here. Outlines are sovereign, and they have
+   * to be where the body is. */
+  const av = r.axisVec;
+  const ax = av ? [av.x, av.y, av.z] : (_SEP_AXV[r.axis] || _SEP_AXV.y);
+  /* A SPRING REGION'S CAPSULE IS ANCHORED TO ITS REST, not to the swung
+   * bone (2026-09-09). The bust spring is shoved aside by whatever touches
+   * it -- 117 mm chest-relative at shy's hold, measured -- the capsule rode
+   * the bone, and the surface, weighted 0.2-0.5 to that bone, stayed where
+   * it was: this solver read 0 with 45 mm of arm inside the breast outline.
+   * The outline lives near the rest, so the solver looks there too. The
+   * rest is the spring's own settled orientation (soft-tissue restQuat),
+   * i.e. the breast hanging under gravity, scale included so the squash
+   * still counts. */
+  let m = r.bone.matrixWorld;
+  if (r.extra) {   // a solver-only capsule with explicit endpoints in its bone's frame
+    r.bone.updateWorldMatrix(true, false);
+    outP0.copy(r.p0).applyMatrix4(m);
+    outP1.copy(r.p1).applyMatrix4(m);
+    return;
+  }
+  if (r.spring && r.restQuat && r.bone.parent) {
+    m = _sepAnch.compose(r.bone.position, r.restQuat, r.bone.scale)
+      .premultiply(r.bone.parent.matrixWorld);
+  }
+  outP0.set(ax[0] * r.a0, ax[1] * r.a0, ax[2] * r.a0).applyMatrix4(m);
+  outP1.set(ax[0] * r.a1, ax[1] * r.a1, ax[2] * r.a1).applyMatrix4(m);
 }
 /** Closest points between two segments (a0-a1, b0-b1); writes into outA/outB. */
 function closestSegSeg(a0, a1, b0, b1, outA, outB) {
@@ -137,7 +189,7 @@ import { NervousSystem } from "/static/js/astra_nervous_system.mjs";
 import { Proprioception } from "/static/js/astra_proprioception.mjs";
 import { Efference } from "/static/js/astra_efference.mjs";
 import { BodySchema } from "/static/js/astra_body_schema.mjs";
-import { applyHairStrandProfiles } from "/static/js/astra_hair_strands.mjs";
+import { applyHairStrandProfiles, attachHairSelfColliders } from "/static/js/astra_hair_strands.mjs";
 
 const TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
@@ -335,6 +387,12 @@ export class VrmDriver {
   constructor(vrm, root, opts = {}) {
     this.vrm = vrm;
     this.root = root;
+    /* Yaw first, then the pose's pitch in the yawed frame (YXZ). With the
+     * default XYZ a lying pose pitched the root and THEN yawed about the
+     * pitched axis, so she always lay along the world's +Z whatever way she
+     * faced -- measured 2026-09-12: head to +Z on a bed whose pillows are at
+     * -X. Walking poses carry no pitch and are unaffected. */
+    this.root.rotation.order = "YXZ";
     this.kind = "vrm";
     /** Uniform scale already applied to vrm.scene by the caller. */
     this.scale = opts.scale || 1;
@@ -512,6 +570,10 @@ export class VrmDriver {
     // than taken from the package's 1.14 constant, which was tuned for a
     // different rig and leaves this model 5.6 cm into the floor once scaled.
     this.footOffsetY = VRM_FOOT_OFFSET_Y * this.scale;
+    /** Height of whatever she is sitting or lying ON (a chair seat, the bed);
+     *  0 on the floor. Added to the root, so a pose authored for the floor
+     *  lands on the furniture. */
+    this.surfaceY = 0;
 
     /* One scratch vector per ROLE, not one shared by four.
      *
@@ -604,8 +666,20 @@ export class VrmDriver {
   setSpringFeel(feel) {
     this.springFeel = feel;
     this.springAuto = false;
-    try { return applySpringFeel(this.vrm, feel); }
+    try { const n = applySpringFeel(this.vrm, feel); this._reapplyHair(); return n; }
     catch (e) { console.warn("[VRM] spring feel failed:", e.message); return 0; }
+  }
+
+  /** The per-strand hair profiles sit on top of the base feel and compose
+   *  from a cached base; a new feel clears that cache, so they go back on.
+   *  Until 2026-09-04 they were applied once at load and the next softness
+   *  change from her body silently flattened them. */
+  _reapplyHair() {
+    if (!this.hairStrands) return;
+    try {
+      this.hairStrands = applyHairStrandProfiles(this.vrm, this.bones && this.bones.head);
+      rebaseGravity(this.vrm, "hair");     // the walk pulse relaxes to the profiled value now
+    } catch (e) { console.warn("[VRM] hair strands failed:", e.message); }
   }
 
   /** Hand the springs back to her body (or take them away without changing
@@ -613,7 +687,7 @@ export class VrmDriver {
   setSpringAuto(on) {
     this.springAuto = !!on;
     this._softApplied = -1;        // re-apply on the next tick either way
-    if (!on) { try { applySpringFeel(this.vrm, this.springFeel); } catch { } }
+    if (!on) { try { applySpringFeel(this.vrm, this.springFeel); this._reapplyHair(); } catch { } }
     return this.springAuto;
   }
 
@@ -638,6 +712,7 @@ export class VrmDriver {
     try {
       applySpringFeel(this.vrm, springFeelFromSoftness(soft));
       this._softApplied = soft;
+      this._reapplyHair();
     } catch (e) {
       console.warn("[VRM] spring softness failed:", e.message);
       this.springAuto = false;      // do not retry a broken path every 1.5 s
@@ -714,7 +789,15 @@ export class VrmDriver {
       this._hairPending = false;
       try {
         this.hairStrands = applyHairStrandProfiles(vrm, this.bones && this.bones.head);
+        rebaseGravity(vrm, "hair");
       } catch (e) { console.warn("[VRM] hair strands failed:", e.message); }
+      // Long and side locks push one another aside; the fringe overlaps as it should.
+      try {
+        this.hairSelf = attachHairSelfColliders(vrm, this.bones && this.bones.head);
+        if (this.hairSelf && this.hairSelf.strands) {
+          console.info(`[VRM] hair self-collision: ${this.hairSelf.strands} strands, ${this.hairSelf.colliders} colliders`);
+        }
+      } catch (e) { console.warn("[VRM] hair self colliders failed:", e.message); }
     }
 
     // --- body plane -------------------------------------------------
@@ -1119,7 +1202,9 @@ export class VrmDriver {
         footPlantR: this.footPlantR,
         bodyMode: this.bodyMode,
         grounded: this.grounded,
-        floorY: 0,
+        // Furniture raises the support plane as well as the rendered body.
+        // Use the admitted furniture height, not the room floor beneath it.
+        floorY: Number.isFinite(this.surfaceY) ? this.surfaceY : 0,
       });
       /* ...and what her face actually did, for the comparison. `expr` is the
        * smoothed persistent expression -- the same numbers her face afferent
@@ -1131,8 +1216,8 @@ export class VrmDriver {
         yaw: F.yaw,
         face: this.face ? this.face.expr : null,
       });
-      this.schema.observe(clamped, this.proprio, ef);
       this._trackSchemaPose();
+      this.schema.observe(clamped, this.proprio, ef);
       this._noteArmSpan();
     }
   }
@@ -1151,15 +1236,20 @@ export class VrmDriver {
     const now = this.bodyMode === "walk"
       ? (this.forcePose === "stroll" ? "stroll" : "walk")
       : (this.gait.poseId || null);
-    if (now === this._schemaPose) return;
+    const settled = this.bodyMode === "walk"
+      || (this.gait.poseBlend == null ? 1 : this.gait.poseBlend) > 0.9;
+    if (now === this._schemaPose) {
+      this._schemaSettled = this._schemaSettled || settled;
+      return;
+    }
     if (this._schemaPose) {
-      // Completed means it ran to its own end rather than being cut off. A
-      // pose that is still blending in when the next one arrives did not
-      // finish, and that is exactly what `failed` is counting.
-      const settled = (this.gait.poseBlend == null ? 1 : this.gait.poseBlend) > 0.9;
-      this.schema.end(settled);
+      // The current blend belongs to the NEW pose. Retain whether the old
+      // episode reached its pose; otherwise every normal transition looks
+      // interrupted. Record the new frame only after closing the old episode.
+      this.schema.end(this._schemaSettled === true);
     }
     this._schemaPose = now;
+    this._schemaSettled = settled;
     if (now) this.schema.begin(now, this.proprio, null);
   }
 
@@ -1338,7 +1428,7 @@ export class VrmDriver {
       // it belongs well below any legitimate bob. The decaying pose offset is
       // added OUTSIDE it: the rail bounds the gait, not a posture being
       // handed back.
-      Math.max(-0.14, off.y - GAIT.walkCrouch * F.blend) + this.gait.rootY,
+      Math.max(-0.14, off.y - GAIT.walkCrouch * F.blend) + this.gait.rootY + (this.surfaceY || 0),
       ctx.loco.pos.z - Math.sin(F.yaw) * off.x + Math.cos(F.yaw) * wrz
     );
     this.root.rotation.set(0, F.yaw, 0);
@@ -1812,7 +1902,7 @@ export class VrmDriver {
     const rz = this.gait.rootZ;
     this.root.position.set(
       ctx.loco.pos.x + Math.sin(F.yaw) * rz,
-      this.footOffsetY + this.gait.rootY,
+      this.footOffsetY + this.gait.rootY + (this.surfaceY || 0),
       ctx.loco.pos.z + Math.cos(F.yaw) * rz
     );
     this.root.rotation.set(0, F.yaw, 0);
@@ -1862,7 +1952,7 @@ export class VrmDriver {
     const rz = this.gait.rootZ || 0;
     this.root.position.set(
       ctx.loco.pos.x + Math.sin(F.yaw) * rz,
-      this.footOffsetY + this.gait.rootY,
+      this.footOffsetY + this.gait.rootY + (this.surfaceY || 0),
       ctx.loco.pos.z + Math.cos(F.yaw) * rz
     );
     this.root.rotation.set(this.gait.rootPitch, F.yaw, 0);
@@ -1885,6 +1975,8 @@ export class VrmDriver {
       yaw: F.yaw,
       floorY: 0.02,
       forcePose: this.forcePose,
+      // gait ramps the entry only for poses with a separation seed
+      rampPoses: this.constructor.ENTRY_FADE_POSES,
       phaseAdvance: 0,
       suppressFace: true,
       rig: this.rig,
@@ -1897,7 +1989,7 @@ export class VrmDriver {
       efferent: this.nsEnabled ? this.eff : null,
     });
     // Root extras are smoothed inside the gait, so re-read them after.
-    this.root.position.y = this.footOffsetY + this.gait.rootY;
+    this.root.position.y = this.footOffsetY + this.gait.rootY + (this.surfaceY || 0);
     this.root.rotation.x = this.gait.rootPitch;
     this._finalize(dt, 0);
   }
@@ -2510,6 +2602,7 @@ export class VrmDriver {
    * components). Hands are NOT here: their twist measured wrap-ambiguous
    * (lives near +-180), and the wrist euler rows already bound their fold.
    */
+  static BALL_STEP_RAD = 0.12;   // ~7 deg per frame: the most a ball-joint clamp may move a bone in one frame
   static BALL_LIMITS = {
     /* Shoulders (glenohumeral): TWIST (roll) as a signed range, SWING
      * (pitch/yaw) as a cone with one maximum per direction quadrant.
@@ -2612,10 +2705,68 @@ export class VrmDriver {
    * clipping: arms through each other, arms through the chest, hands and
    * forearms through the thighs, thigh through thigh.
    */
+  /* ENTRY FADE (2026-09-09). Poses whose entry the gait module cross-fades
+   * from the previous pose instead of writing the target in one frame.
+   *
+   * A first version SEEDED the separation solver with shy's measured
+   * equilibrium and froze it for the pose, which made the landing
+   * deterministic -- and permanent-clipping. Measured with the solver's own
+   * capsules: the left upper arm sat 24.6 mm inside the right bust capsule
+   * (the unmodified pose: 23.8 mm; its runaway guard caps the correction at
+   * ~34.5 deg before it can clear). Jasper's rule is that outlines are
+   * sovereign: they may squash, never intersect. A frozen seed cannot obey
+   * that, so it is gone; the recipe must be non-clipping on its own and the
+   * solver runs live. The fade is what fixes the one-frame arrival. */
+  static ENTRY_FADE_POSES = new Set(["shy", "guard", "highFive", "fistBump", "curious", "lookLeft"]);
   static SEPARATION = {
     gap: 0.004,
     compressCap: 0.55,
+    /* THE BREAST IS TISSUE; THE WALL BEHIND IT IS NOT (2026-09-09). For a
+     * pair with a bust capsule the allowance is `bustSink` of the BREAST's
+     * radius, not compressCap of the summed radii: that cap let an arm sink
+     * to within 5 mm of the bust axis -- measured on the skinned mesh,
+     * 45-53 mm of arm inside the breast outline at shy's hold while this
+     * solver read 0-3 mm. The arm may now sink half a breast; the surface
+     * pass (astra_soft_tissue bustTissue) dents the outline around it. */
+    /* 0.75, not 0.5: these radii are CLOTH-INCLUSIVE medians -- an 8.7 cm
+     * blob for a breast whose skin is 7 cm out, a 6.9 cm arm for a 5.5-6 cm
+     * sleeve -- so three quarters of the blob is about 4 cm of real breast,
+     * which is what a forearm resting on one takes. */
+    bustSink: 0.75,
+    /* ARM ON ARM is sleeve on sleeve (2026-09-09): compressCap 0.55 of two
+     * forearms is 7.5 cm of permitted overlap, and shy's crossed forearms
+     * read 2 mm here with 27-30 mm of one inside the other on the mesh.
+     * Cloth over muscle gives about a centimetre. */
+    armCap: 0.12,
+    /* A DOME AND A WRIST (2026-09-09). The bust capsule runs 2 cm past the
+     * tip bone at full radius; the real breast tapers to a dome there, so
+     * the rigid core stops `bustTipCut` short of the capsule's end. The
+     * forearm capsule is one radius to the wrist; a real forearm is ~3.5 cm
+     * there, so its radius tapers to `wristRadius` and a pair is judged
+     * with the radii at the contact. Measured frozen: a forearm 7-9 cm in
+     * front of the tips read 20-25 mm of excess; clasped hands read 68 mm
+     * of forearm-on-forearm. Neither is a clip. */
+    bustTipCut: 0.035,
+    wristRadius: 0.035,
+    torsoCap: 0.3,        // a belly gives, a little
+    relaxRate: 0.6,       // per second: a correction still in contact relaxes toward the least that keeps the pair clear
+    handCap: 0.7,         // a hand is flat: its 4 cm capsule is a hand's WIDTH; stacked palms sit ~2.5 cm axis to axis
+    /* solver-only capsules, world metres in the named bone's frame: the
+     * front of the torso, belly to under-bust, measured on the mesh at idle
+     * (chest-local front z 0.01 at y -0.35 rising to 0.12 at y -0.15) */
+    extra: [
+      { key: "torso-front", bone: "J_Bip_C_Chest", p0: [0, -0.20, 0.03], p1: [0, -0.02, 0.09], radius: 0.04 },
+      /* THE SKIRT AT THE HIPS (2026-09-12): the hands hung 1-2 cm inside the
+       * skirt's sides at idle and swung through it walking; there was no
+       * capsule for the skirt at all. Measured on the skirt mesh at idle in
+       * the hips frame: half-width 0.173 m, half-depth 0.139 m at hand
+       * height, centre 1.5 cm forward. A capsule across the hips with the
+       * skirt's depth as its radius; `cap` is its own overlap allowance
+       * (fabric over a hip gives a centimetre, not 70% of a hand). */
+      { key: "skirt-hips", bone: "J_Bip_C_Hips", p0: [-0.034, -0.03, 0.015], p1: [0.034, -0.03, 0.015], radius: 0.139, cap: 0.06 },
+    ],
     maxStepRad: 0.035,
+    maxCorrW: 0.8776,   // cos(1.0 rad / 2): a correction may reach ~57 deg before the guard pulls
     /* entries marked g:1 stand down in GROUND poses: a lying body drapes
      * its forearm onto its own thigh and a sitting one folds leg to leg --
      * legitimate flesh-press the fold exemption already covers, and a
@@ -2627,6 +2778,20 @@ export class VrmDriver {
       ["bust-L", "loarm-L"], ["bust-L", "loarm-R"],
       ["bust-R", "uparm-L"], ["bust-R", "uparm-R"],
       ["bust-R", "loarm-L"], ["bust-R", "loarm-R"],
+      /* the hand (2026-09-09): a clasped hand sank into the inner breast
+       * with no capsule to stop it; the tissue pass dug a 68 mm pit around
+       * eight vertices. The hand presser is a capsule along the hand now. */
+      ["bust-L", "hand-L"], ["bust-L", "hand-R"],
+      ["bust-R", "hand-L"], ["bust-R", "hand-R"],
+      /* the torso (2026-09-09): there was none, and a clasped hand went
+       * through the belly. A solver-only capsule down the front, see
+       * `extra` below. */
+      ["torso-front", "loarm-L"], ["torso-front", "loarm-R"],
+      ["torso-front", "hand-L"], ["torso-front", "hand-R"],
+      /* clasped hands: one lay 21 mm inside the other, measured, with no
+       * pair to say otherwise */
+      ["hand-L", "hand-R"], ["hand-L", "loarm-R"], ["hand-R", "loarm-L"],
+      ["skirt-hips", "hand-L"], ["skirt-hips", "hand-R"],
       ["upleg-L", "upleg-R", 1], ["loleg-L", "loleg-R", 1],
       ["loarm-L", "upleg-L", 1], ["loarm-L", "upleg-R", 1],
       ["loarm-R", "upleg-L", 1], ["loarm-R", "upleg-R", 1],
@@ -2636,6 +2801,7 @@ export class VrmDriver {
     ctrl: {
       "uparm-L": "leftArm", "uparm-R": "rightArm",
       "loarm-L": "leftArm", "loarm-R": "rightArm",
+      "hand-L": "leftArm", "hand-R": "rightArm",
       "upleg-L": "leftUpLeg", "upleg-R": "rightUpLeg",
       "loleg-L": "leftUpLeg", "loleg-R": "rightUpLeg",
     },
@@ -2645,9 +2811,19 @@ export class VrmDriver {
     const st = (typeof window !== "undefined") && window.__astraSoftTissue;
     if (!st || !st.regions || !st.restPen) return;
     const S = this.constructor.SEPARATION;
-    if (!this._sepRegions || this._sepRegions._n !== st.regions.length) {
-      this._sepRegions = { _n: st.regions.length };
-      for (const r of st.regions) this._sepRegions[r.key] = r;
+    if (!this._sepRegions || this._sepRegions._n !== st.all.length) {
+      this._sepRegions = { _n: st.all.length };
+      for (const r of st.all) this._sepRegions[r.key] = r;   // regions AND pressers: the hands live in the latter
+      const sc = (this.vrm && this.vrm.scene && this.vrm.scene.scale.x) || 1;
+      for (const x of (S.extra || [])) {
+        const bone = this.vrm.scene.getObjectByName(x.bone);
+        if (!bone) continue;
+        this._sepRegions[x.key] = {
+          key: x.key, bone, radius: x.radius, extra: true, cap: x.cap,
+          p0: new THREE.Vector3(x.p0[0] / sc, x.p0[1] / sc, x.p0[2] / sc),
+          p1: new THREE.Vector3(x.p1[0] / sc, x.p1[1] / sc, x.p1[2] / sc),
+        };
+      }
     }
     /* Pose writers are ABSOLUTE: they re-assert the crossing pose every
      * frame, so a per-frame nudge can never win (measured: 47 mm of excess
@@ -2678,12 +2854,21 @@ export class VrmDriver {
       if (!a || !b || !a.p0 || !b.p0) continue;
       sepCapsule(a, _sepP0, _sepP1);
       sepCapsule(b, _sepP2, _sepP3);
+      if (a.spring) sepTrimTip(_sepP0, _sepP1, S.bustTipCut);
+      if (b.spring) sepTrimTip(_sepP2, _sepP3, S.bustTipCut);
       closestSegSeg(_sepP0, _sepP1, _sepP2, _sepP3, _sepA, _sepB);
       const d = _sepA.distanceTo(_sepB);
       const rest = st.restPen.get(ka + "|" + kb)
         || st.restPen.get(kb + "|" + ka) || 0;
-      const sumR = a.radius + b.radius;
-      const minD = sumR - rest - S.compressCap * sumR + S.gap;
+      const sumR = sepRadiusAt(a, _sepA, _sepP0, _sepP1, S) + sepRadiusAt(b, _sepB, _sepP2, _sepP3, S);
+      const bustR = a.spring ? a.radius : (b.spring ? b.radius : 0);
+      const armOnArm = /arm/.test(ka) && /arm/.test(kb);
+      const torso = a.extra || b.extra;
+      const hand = /^hand/.test(ka) || /^hand/.test(kb);
+      const capX = (a.extra && a.cap != null) ? a.cap : ((b.extra && b.cap != null) ? b.cap : null);
+      const minD = bustR > 0
+        ? sumR - rest - S.bustSink * bustR + S.gap
+        : sumR - rest - (capX != null ? capX : (torso ? S.torsoCap : (hand ? S.handCap : (armOnArm ? S.armCap : S.compressCap)))) * sumR + S.gap;
       const excess = minD - d;
       if (excess <= 0.001) continue;
       _sepDir.copy(_sepB).sub(_sepA);
@@ -2712,15 +2897,26 @@ export class VrmDriver {
         let corr = this._sepCorr[jointName];
         if (!corr) corr = this._sepCorr[jointName] = new THREE.Quaternion();
         corr.premultiply(_sepQ);
-        /* runaway guard: a correction may never exceed ~0.6 rad */
-        if (corr.w < 0.955) corr.slerp(_SEP_IDENT, 0.05);
+        /* runaway guard, now a named cap (SEPARATION.maxCorrW). It used to sit at
+         * w < 0.955 (~0.6 rad / 34.5 deg), which is exactly where shy's arms
+         * were pinned with the left upper arm still 24 mm inside the right
+         * bust capsule -- a cap that permits permanent interpenetration is a
+         * rule violation, not a safety. Outlines are sovereign: they may
+         * squash, never intersect. The cap stays only as runaway insurance. */
+        if (corr.w < S.maxCorrW) corr.slerp(_SEP_IDENT, 0.05);
         wanted[jointName] = true;
         this._sepHits = (this._sepHits || 0) + 1;
       }
     }
-    // 3: corrections for joints with no remaining contact fade home
+    // 3: corrections for joints with no remaining contact fade home; a joint
+    // still in contact relaxes SLOWLY too (2026-09-10), so the correction
+    // settles at the smallest angle that keeps the pair clear instead of
+    // latching the entry's transient: curious held 40 deg on the right arm
+    // over a 2 mm residual, its hand pushed to the hip, because a
+    // correction only ever grew while anything touched.
+    const relax = Math.min(1, dt * S.relaxRate);
     for (const [name, corr] of Object.entries(this._sepCorr)) {
-      if (!wanted[name]) corr.slerp(_SEP_IDENT, decay);
+      corr.slerp(_SEP_IDENT, wanted[name] ? relax : decay);
     }
   }
 
@@ -2860,6 +3056,21 @@ export class VrmDriver {
       else if (tw < -Math.PI) tw += 2 * Math.PI;
       _blSwing.copy(_blTwist).invert().premultiply(q);
       const sa = 2 * Math.acos(Math.min(1, Math.abs(_blSwing.w)));
+      /* AT THE POLE THE DECOMPOSITION IS SINGULAR (2026-09-10). Within ~11
+       * deg of a full swing the swing axis is ill-defined and the twist
+       * reading flips by ~pi between frames; the clamp then rebuilt the
+       * joint on a different axis and an arm raised straight overhead
+       * (highFive, sa 3.08) snapped 14 m/s at the hand on some entries and
+       * not others. Nothing needs clamping there: only an authored pose
+       * reaches it. */
+      if (sa > 2.95) continue;
+      /* The four caps switch on the sign of the swing axis. A blend across
+       * the seams was tried (2026-09-10) and lowered the cap on pure forward
+       * flexion -- which sits ON the z = 0 seam between pn (3.05) and pp
+       * (2.18) -- so an overhead reach was clamped 0.35 rad at its hold.
+       * The seam is a step; poses and their entry routes must not straddle
+       * it (highFive's via and target both carry a small abduction so they
+       * stay in pn). */
       const key = (_blSwing.y >= 0 ? "p" : "n") + (_blSwing.z >= 0 ? "p" : "n");
       const saMax = L.quad ? L.quad[key] : Math.PI;
       /* Twist lives on a CIRCLE (review 2026-08-17): rightArm's ceiling
@@ -2868,7 +3079,16 @@ export class VrmDriver {
        * 14 deg violation amplified into a 97 deg snap. Out-of-range twist
        * clamps to whichever bound is nearer measured around the circle. */
       let twC = tw;
-      if (tw < L.twist[0] || tw > L.twist[1]) {
+      /* TWIST MEANS NOTHING ON A RAISED ARM (2026-09-10). Twist is measured
+       * about the REST axis; once the swing passes ~115 deg the humerus's
+       * own axis is far from it and the reading sweeps the whole circle as
+       * the arm goes overhead. A high five's route ran through the
+       * forbidden arc (3.05 round to -1.29): the clamp held 3.05 for four
+       * frames, then jumped to -1.29 when the raw twist crossed the arc's
+       * middle -- a 4.3 rad flip, 55 deg at the joint, 16 m/s at the hand,
+       * and which bound it landed on depended on the route. The swing cone
+       * still applies; the twist clamp only below that swing. */
+      if (sa <= 2.0 && (tw < L.twist[0] || tw > L.twist[1])) {
         const dLo = Math.abs(_wrapPi(tw - L.twist[0]));
         const dHi = Math.abs(_wrapPi(tw - L.twist[1]));
         twC = dLo < dHi ? L.twist[0] : L.twist[1];
@@ -2886,7 +3106,19 @@ export class VrmDriver {
       const th = twC / 2;
       _blTwist.set(_blAxis.x * Math.sin(th), _blAxis.y * Math.sin(th),
                    _blAxis.z * Math.sin(th), Math.cos(th));
-      b.quaternion.copy(_blSwing).multiply(_blTwist);
+      /* A LIMITER MAY NOT SNAP (2026-09-10). Where the clamp lands can
+       * change by 50 deg between one frame and the next -- the swing axis
+       * crossing a quadrant seam mid-raise, the solver nudging it across --
+       * and applying that in one frame was 12-15 m/s at the hand on some
+       * left-hand touches and not others. The clamp's pull is now spread:
+       * at most ballStepRad per frame toward the clamped orientation. A
+       * held violation still reaches its clamp within a handful of frames;
+       * only the jump is gone. */
+      _blClamped.copy(_blSwing).multiply(_blTwist);
+      const pull = b.quaternion.angleTo(_blClamped);
+      const cap = this.constructor.BALL_STEP_RAD;
+      if (pull > cap) b.quaternion.slerp(_blClamped, cap / pull);
+      else b.quaternion.copy(_blClamped);
       b.updateMatrix();
       this._jlBallHits = (this._jlBallHits || 0) + 1;
     }

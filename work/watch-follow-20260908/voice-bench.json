@@ -1,0 +1,56 @@
+[
+  {
+    "mode": "cli",
+    "index": 0,
+    "synthesis_s": 5.968627399997786,
+    "rate": 22050,
+    "width": 2,
+    "channels": 1,
+    "duration_s": 3.7151927437641725
+  },
+  {
+    "mode": "cli",
+    "index": 1,
+    "synthesis_s": 6.136851499963086,
+    "rate": 22050,
+    "width": 2,
+    "channels": 1,
+    "duration_s": 3.1927437641723357
+  },
+  {
+    "mode": "cli",
+    "index": 2,
+    "synthesis_s": 5.773434099974111,
+    "rate": 22050,
+    "width": 2,
+    "channels": 1,
+    "duration_s": 3.215963718820862
+  },
+  {
+    "mode": "resident",
+    "index": 0,
+    "synthesis_s": 5.661740300012752,
+    "rate": 22050,
+    "width": 2,
+    "channels": 1,
+    "duration_s": 3.7268027210884354
+  },
+  {
+    "mode": "resident",
+    "index": 1,
+    "synthesis_s": 0.4895344999968074,
+    "rate": 22050,
+    "width": 2,
+    "channels": 1,
+    "duration_s": 3.308843537414966
+  },
+  {
+    "mode": "resident",
+    "index": 2,
+    "synthesis_s": 0.48730779998004436,
+    "rate": 22050,
+    "width": 2,
+    "channels": 1,
+    "duration_s": 3.250793650793651
+  }
+]

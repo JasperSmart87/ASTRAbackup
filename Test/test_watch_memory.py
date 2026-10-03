@@ -108,6 +108,22 @@ class WatchEvents(unittest.TestCase):
         self.assertTrue(wm.is_weak_heard("Tunk."))
         self.assertFalse(wm.is_weak_heard(
             "They are now pursued by the AI known as Evil"))
+
+    def test_conversation_echo_fragments_expire_and_do_not_cross_sessions(self):
+        from unittest.mock import patch
+        wm.start('YouTube')
+        with patch.object(wm.time, 'time', return_value=1000):
+            wm.note_spoken('The image is static and does not include real-time interaction or audio capture.')
+            wm.note_spoken('I can describe the visible thumbnails on the page.')
+        self.assertTrue(wm.is_own_line(
+            'The image is static and does not include real time interaction.', captured_at=1005))
+        self.assertTrue(wm.is_own_line('visible thumbnails on the page', captured_at=1005))
+        self.assertFalse(wm.is_own_line('The image shows a person playing a guitar.', captured_at=1005))
+        self.assertFalse(wm.is_own_line('on the page', captured_at=1005))
+        self.assertFalse(wm.is_own_line('visible thumbnails on the page', captured_at=999))
+        self.assertFalse(wm.is_own_line('visible thumbnails on the page', captured_at=1121))
+        wm.start('Another video')
+        self.assertFalse(wm.is_own_line('visible thumbnails on the page', captured_at=1005))
         self.assertTrue(wm.is_worth_speaking(
             "They are now pursued by the AI known as Evil"))
         self.assertFalse(wm.is_worth_speaking("Yeah okay wow dude"))
@@ -122,6 +138,43 @@ class WatchEvents(unittest.TestCase):
         self.assertIn("SOUNDTRACK", live)
         self.assertIn("fuel", live.lower())
         wm.stop()
+
+    def test_audio_gap_is_saved_as_uncertain_timeline_evidence(self):
+        wm.start("YouTube")
+        sid = wm.session_id()
+        self.assertTrue(wm.note_audio_gap(
+            10, 14,
+            "The soundtrack segment was dropped before transcription.",
+            expected_session=sid))
+        rows = __import__('watch_timeline').all_events(sid)
+        self.assertEqual(rows[0]['kind'], 'audio_gap')
+        self.assertEqual(rows[0]['duration_s'], 4.0)
+        self.assertIn('dropped', rows[0]['reason'])
+        ev = wm.stop()
+        self.assertEqual(ev['audio_gap_count'], 1)
+        self.assertEqual(ev['audio_gap_seconds'], 4.0)
+
+    def test_repeated_video_updates_one_grouped_entry_and_recall(self):
+        wm.start("River Lanterns - YouTube")
+        wm.note("A woman walks toward the river after the storm.")
+        first = wm.stop()
+        wm.start("River Lanterns - YouTube")
+        wm.note("The woman returns and opens the lantern case.")
+        second = wm.stop()
+
+        self.assertEqual(first['video_key'], 'river lanterns')
+        self.assertEqual(second['video_key'], 'river lanterns')
+        self.assertEqual(second['watch_count'], 2)
+        entry = wm.video_entries()[0]
+        self.assertEqual(entry['watch_count'], 2)
+        self.assertEqual(entry['session_ids'], [first['id'], second['id']])
+        self.assertEqual(len(entry['viewings']), 2)
+
+        history = wm.read_history(question='Tell me about the River Lanterns video')
+        self.assertEqual(history['viewing_count'], 2)
+        text = ' '.join(row.get('text', '') for row in history['narrative']['timeline'])
+        self.assertIn('walks toward the river', text)
+        self.assertIn('opens the lantern case', text)
 
 
 class WatchRecall(unittest.TestCase):
@@ -144,8 +197,8 @@ class WatchRecall(unittest.TestCase):
         self.assertIn("I do not deny a sitting", brain)
         with open(os.path.join(_ROOT, "app.py"), encoding="utf-8") as fh:
             app = fh.read()
-        self.assertIn("remember_in_vessel", app)
-        self.assertIn("_wm.set_picture(nxt)", app)
+        self.assertIn("ev = _wm.stop()", app)
+        self.assertIn("_wm.set_picture(nxt, expected_session=session_id,", app)
         self.assertIn("_wm.start(", app)
         self.assertIn("parse_watch_out", app)
         self.assertIn("[WATCH] folded:", app)

@@ -1,0 +1,273 @@
+{
+  "at": 1788885920.605729,
+  "status": {
+    "at": 1788885920.2208302,
+    "desc": "A man in a white shirt sits at a desk with a microphone, speaking into it. The scene is set in a room with stone walls and a wooden table.",
+    "diff": 0.994873046875,
+    "error": "",
+    "fps": 1.8,
+    "generation": 1,
+    "heard": "Well, we all want every engineer that's ever worked on a chemical rocket.  One.",
+    "hwnd": 724572,
+    "ok": true,
+    "on": true,
+    "pending_change": false,
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "view_kind": "scene",
+    "vision_at": 1788885915.2829742,
+    "where": "centre"
+  },
+  "session": {
+    "id": "5232d4d8-d88b-4895-95e5-5cb350330d43",
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "hwnd": 724572,
+    "started": 1788885839.4518213,
+    "ended": null,
+    "looks": [
+      {
+        "at": 1788885885.954,
+        "text": "A man in a white shirt is speaking into a microphone. He is standing in front of a microphone and appears to be talking to the camera.",
+        "processed_at": 1788885889.4921165,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885893.977,
+        "text": "A man in a white shirt with a logo on the left side of the chest is speaking into a microphone. He is positioned in the center of the frame, and the background is a textured wall.",
+        "processed_at": 1788885898.407061,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885906.025,
+        "text": "A man in a yellow t-shirt is speaking into a microphone in a room with barred windows. The man is standing in front of a table with various items, including cans and a spray bottle.",
+        "processed_at": 1788885914.3671536,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885915.283,
+        "text": "A man in a white shirt sits at a desk with a microphone, speaking into it. The scene is set in a room with stone walls and a wooden table.",
+        "processed_at": 1788885919.3674643,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      }
+    ],
+    "where": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "who": "viewer",
+    "sense": "watch",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "cues": {
+      "when": 1788885839.4518213,
+      "where": "crystal5",
+      "who": "viewer",
+      "title": "",
+      "sense": "see",
+      "felt": {
+        "valence": 0.0,
+        "arousal": 0.0
+      },
+      "hear": "",
+      "tokens": [
+        "crystal5",
+        "see",
+        "viewer"
+      ]
+    },
+    "qa": [],
+    "last_said": "",
+    "picture": "A man in a white shirt sits at a desk with a microphone, speaking into it. The scene is set in a room with stone walls and a wooden table.",
+    "heard": [
+      {
+        "text": "I have talked to people who were his, by all accounts, he was a brilliant, brilliant man.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 134.5,
+        "wps": 4.26,
+        "at": 1788885846.001434,
+        "processed_at": 1788885847.1436625,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "I understand action reaction rocketry we burn fuel",
+        "voice": "",
+        "label": "low strong",
+        "hz": 142.9,
+        "wps": 2.01,
+        "at": 1788885855.98079,
+        "processed_at": 1788885856.8943698,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "and you create super hot gas and suck squish bang blow and out.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 131.1,
+        "wps": 3.26,
+        "at": 1788885859.7417614,
+        "processed_at": 1788885860.906385,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "out one end goes the hot gas and out the other end goes the rocket.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 144.1,
+        "wps": 3.76,
+        "at": 1788885863.6694083,
+        "processed_at": 1788885865.051494,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "This is wonderful.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 155.3,
+        "wps": 2.76,
+        "at": 1788885867.5729547,
+        "processed_at": 1788885868.6754084,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "you can buy chemical fuels.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 135.6,
+        "wps": 1.75,
+        "at": 1788885872.1819658,
+        "processed_at": 1788885873.4014337,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "The economics of kettle rocketry are very well known.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 140.4,
+        "wps": 2.26,
+        "at": 1788885875.9924192,
+        "processed_at": 1788885876.9502177,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "You can do all the things you want to do in orbit.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 144.1,
+        "wps": 3.01,
+        "at": 1788885879.6662586,
+        "processed_at": 1788885881.5519435,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "I know some people say they're going to do it.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 135.6,
+        "wps": 2.51,
+        "at": 1788885884.0464303,
+        "processed_at": 1788885885.0878105,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "but it's, you know, for your 50 launches to get enough fuel on your on board your ship.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 122.1,
+        "wps": 4.51,
+        "at": 1788885887.798732,
+        "processed_at": 1788885888.8533835,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "your ship to make the run to Mars every 22 months or something silly thing like that.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 123.1,
+        "wps": 4.26,
+        "at": 1788885891.4572256,
+        "processed_at": 1788885892.33436,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "Really, it's seven years to Jupiter.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 133.3,
+        "wps": 2.51,
+        "at": 1788885896.6046603,
+        "processed_at": 1788885897.539329,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "their 10 or 11 years to Saturn.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 136.8,
+        "wps": 3.01,
+        "at": 1788885900.2843614,
+        "processed_at": 1788885901.162671,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "of chemical rocketry is not the realm of a space-faring civilization.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 130.1,
+        "wps": 2.76,
+        "at": 1788885903.965217,
+        "processed_at": 1788885904.7863529,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "I want to get out there.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 231.9,
+        "wps": 2.76,
+        "at": 1788885907.6531303,
+        "processed_at": 1788885908.6740835,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "You're the f***, aero space person, I've ever heard say that.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 231.9,
+        "wps": 2.76,
+        "at": 1788885914.3395097,
+        "processed_at": 1788885915.2678235,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "Well, we all want every engineer that's ever worked on a chemical rocket.",
+        "voice": "",
+        "label": "high fast strong",
+        "hz": 246.2,
+        "wps": 3.51,
+        "at": 1788885918.8988292,
+        "processed_at": 1788885919.8081203,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      }
+    ],
+    "n_heard": 17,
+    "picture_at": 1788885915.2829742,
+    "view_kind": "scene",
+    "picture_title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+  }
+}

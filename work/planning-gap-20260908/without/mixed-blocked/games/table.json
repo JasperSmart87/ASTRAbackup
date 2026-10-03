@@ -1,0 +1,23 @@
+{
+ "game": "sokoban",
+ "seed": 0,
+ "opened_ts": 1788829365.904,
+ "state": {
+  "level": 1,
+  "grid": [
+   "######",
+   "#@ $.#",
+   "######"
+  ],
+  "start": [
+   "######",
+   "#@ $.#",
+   "######"
+  ],
+  "history": []
+ },
+ "moves": [],
+ "outcome": null,
+ "refused": {},
+ "prompt_version": 1
+}

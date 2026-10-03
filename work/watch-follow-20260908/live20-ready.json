@@ -1,0 +1,27 @@
+{
+  "at": 1788897531.614643,
+  "audio": {
+    "created": 1788690458.169547,
+    "excludes_astra": true,
+    "label": "selected application audio; other tabs in the same application may be included",
+    "mode": "selected_application",
+    "pid": 14432,
+    "process_name": "DuckDuckGo.WebView.exe",
+    "root_pid": 19388,
+    "status": "listening"
+  },
+  "desc": "A man in a suit sits in a leather armchair, facing to the right, with a microphone in front of him. The setting appears to be a cozy room with a lamp and bookshelves in the background.",
+  "diff": 0.63330078125,
+  "error": "",
+  "fps": 2.0,
+  "generation": 1,
+  "heard": "feel satisfying. I just want to watch a video I was doing where someone suggested.",
+  "hwnd": 724572,
+  "ok": true,
+  "on": true,
+  "pending_change": false,
+  "title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo",
+  "view_kind": "scene",
+  "vision_at": 1788897523.8983035,
+  "where": "centre"
+}

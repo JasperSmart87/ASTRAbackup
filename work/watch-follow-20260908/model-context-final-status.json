@@ -1,0 +1,27 @@
+{
+  "at": 1788897628.5342345,
+  "audio": {
+    "created": 1788690458.169547,
+    "excludes_astra": true,
+    "label": "selected application audio; other tabs in the same application may be included",
+    "mode": "selected_application",
+    "pid": 14432,
+    "process_name": "DuckDuckGo.WebView.exe",
+    "root_pid": 19388,
+    "status": "listening"
+  },
+  "desc": "A man with a beard and glasses is sitting in a leather armchair, speaking into a microphone. He is wearing a brown long-sleeved shirt and grey pants, and is gesturing with his hands as he speaks.",
+  "diff": 4.644287109375,
+  "error": "",
+  "fps": 1.8,
+  "generation": 1,
+  "heard": "Remember that you did it or you did it but you're actually a",
+  "hwnd": 724572,
+  "ok": true,
+  "on": true,
+  "pending_change": true,
+  "title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo",
+  "view_kind": "scene",
+  "vision_at": 1788897617.0129416,
+  "where": "centre"
+}

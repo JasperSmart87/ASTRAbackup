@@ -1,0 +1,11 @@
+{
+  "started": 1788896019.028208,
+  "source": {
+    "root_pid": 19388,
+    "pid": 14432,
+    "process_name": "DuckDuckGo.WebView.exe",
+    "created": 1788690458.169547,
+    "excludes_astra": true
+  },
+  "duration_s": 24.0
+}

@@ -1,0 +1,448 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[19:37:22] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[19:37:22] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[19:37:22] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[19:37:22] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[19:37:22] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[19:37:23] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[19:37:23] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[19:37:23] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[19:37:23] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[19:37:23] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[19:37:23] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[19:37:23] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x00000250566AB8D0> loom=<loom.Loom object at 0x0000025052E1F450> counterfactual=<counterfactual.CounterfactualDreamer object at 0x00000250566D6B50>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[19:37:23] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[19:37:23] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[19:37:23] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[19:37:23] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[19:37:23] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=fd96141a...)
+[19:37:25] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[19:37:26] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[19:37:26] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[19:37:26] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[19:37:26] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=0d5a25ab...)
+[19:37:28] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[19:37:28] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[19:37:31] INFO  [WATCH] [WATCH] grab hwnd=724572 2304x1375 YouTube player "We Cracked Antigravity" NASA Physicist Shows Proof of Secret Tech - YouTube - D
+[19:37:31] INFO  [APP] [WATCH] on: "We Cracked Antigravity" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo
+[19:37:31] INFO  [APP] [SSE] dashboard connected (1 listening).
+[19:37:31] INFO  [WATCH] [WATCH] pixels=selected-window hwnd=724572
+[19:37:31] INFO  [APP] [SSE] dashboard connected (2 listening).
+[19:37:32] INFO  [APP] [SSE] dashboard connected (3 listening).
+[19:37:32] INFO  [APP] [SSE] dashboard connected (4 listening).
+[19:37:33] INFO  [APP] [SSE] dashboard connected (5 listening).
+[19:37:41] INFO  [WATCHHEAR] [WATCH HEAR] selected application pid=14432
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[19:37:46] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[19:37:47] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[19:37:47] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[19:37:47] INFO  [WAKE] [SLEEP] cam mean=77.1 peak=189 lit
+[19:37:49] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3067 voiced
+[voices] speaker encoder online (cpu).
+[19:37:50] INFO  [WATCHHEAR] [WATCH HEAR] base We're working with electrostatic fields that are so [mid strong]
+[19:37:50] INFO  [APP] [WATCH] heard: We're working with electrostatic fields that are so
+[19:37:53] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: so
+[19:37:55] INFO  [WATCHHEAR] [WATCH HEAR] base we can drive large into materials. [mid strong]
+[19:37:55] INFO  [APP] [WATCH] heard: we can drive large into materials.
+[19:37:56] INFO  [WAKE] [SLEEP] cam mean=85.2 peak=193 lit
+[19:37:56] INFO  [WATCHHEAR] [WATCH HEAR] base just don't expect them to take it. [low strong]
+[19:37:56] INFO  [APP] [WATCH] heard: just don't expect them to take it.
+[19:37:57] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Charge
+[19:37:57] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3368 voiced
+[19:38:00] INFO  [WATCHHEAR] [WATCH HEAR] base to drive the charge down into them.  Wow.  Okay, and when... [low strong]
+[19:38:00] INFO  [APP] [WATCH] heard: to drive the charge down into them.  Wow.  Okay, and when...
+[19:38:02] INFO  [GPU_SLOT] [GPU_SLOT] architect took slot (was vision)
+[19:38:03] INFO  [WATCHHEAR] [WATCH HEAR] base and once you have the charge [mid strong]
+[19:38:03] INFO  [APP] [WATCH] heard: and once you have the charge
+[19:38:05] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Drill and immaterial.
+[19:38:06] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2808 voiced
+[19:38:08] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[19:38:08] INFO  [WAKE] [SLEEP] cam mean=85.2 peak=193 lit
+[19:38:12] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: we know.
+[19:38:14] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3168 voiced
+[19:38:17] INFO  [WATCHHEAR] [WATCH HEAR] base charge and you've driven down into the [low strong]
+[19:38:17] INFO  [APP] [WATCH] heard: charge and you've driven down into the
+[19:38:17] INFO  [WAKE] [SLEEP] cam mean=79.4 peak=192 lit
+[19:38:17] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[19:38:19] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: .  .  .  .
+[19:38:22] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: that
+[19:38:22] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2732 voiced
+[19:38:24] INFO  [WATCHHEAR] [WATCH HEAR] base I have the zone field. [low strong]
+[19:38:24] INFO  [APP] [WATCH] heard: I have the zone field.
+[19:38:26] INFO  [WAKE] [SLEEP] cam mean=78.9 peak=190 lit
+[19:38:26] INFO  [WATCHHEAR] [WATCH HEAR] base because the charge has failed. [low strong]
+[19:38:26] INFO  [APP] [WATCH] heard: because the charge has failed.
+[19:38:28] INFO  [WATCHHEAR] [WATCH HEAR] base This is a field driven phenomenon. [low strong]
+[19:38:28] INFO  [APP] [WATCH] heard: This is a field driven phenomenon.
+[19:38:29] INFO  [WATCHHEAR] [WATCH HEAR] base It doesn't care where the field comes from.  If it comes from live, [low fast strong]
+[19:38:29] INFO  [APP] [WATCH] heard: It doesn't care where the field comes from.  If it comes from live,
+[19:38:30] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2601 voiced
+[19:38:34] INFO  [WATCHHEAR] [WATCH HEAR] base Energy or if it comes from frozen charm, it doesn't care.  Run. [mid strong]
+[19:38:34] INFO  [APP] [WATCH] heard: Energy or if it comes from frozen charm, it doesn't care.  Run.
+[19:38:35] INFO  [WAKE] [SLEEP] cam mean=77.9 peak=187 lit
+[19:38:38] INFO  [WATCHHEAR] [WATCH HEAR] base As long as the, I like to say, as long as the geometry. [mid fast strong]
+[19:38:38] INFO  [APP] [WATCH] heard: As long as the, I like to say, as long as the geometry.
+[19:38:38] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2482 voiced
+[19:38:39] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: is fixed.
+[19:38:43] INFO  [WATCHHEAR] [WATCH HEAR] base you know the magic however we set this thing up  appropriately  and the [mid fast strong]
+[19:38:43] INFO  [APP] [WATCH] heard: you know the magic however we set this thing up  appropriately  and the
+[19:38:44] INFO  [WAKE] [SLEEP] cam mean=87.1 peak=198 lit
+[19:38:47] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3515 voiced
+[19:38:47] INFO  [WATCHHEAR] [WATCH HEAR] base and the charges for the  continue to make thrust [mid strong]
+[19:38:47] INFO  [APP] [WATCH] heard: and the charges for the  continue to make thrust
+[19:38:50] INFO  [WATCHHEAR] [WATCH HEAR] base So we'll put together a really really heavy art truster. [low strong]
+[19:38:50] INFO  [APP] [WATCH] heard: So we'll put together a really really heavy art truster.
+[19:38:50] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[19:38:50] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[19:38:50] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.00G total=8.59G
+[19:38:50] INFO  [VISION_LOCAL] [VISION_LOCAL] loading 4-bit vision model from C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct ...
+[19:38:51] INFO  [WATCHHEAR] [WATCH HEAR] base and I'll try to [low strong]
+[19:38:51] INFO  [APP] [WATCH] heard: and I'll try to
+[19:38:54] INFO  [WAKE] [SLEEP] cam mean=89.8 peak=198 lit
+[19:38:55] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3871 voiced
+[19:38:56] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[19:38:56] INFO  [WATCHHEAR] [WATCH HEAR] base 30,000 seconds. That's a normal test. [low slow strong]
+[19:38:56] INFO  [APP] [WATCH] heard: 30,000 seconds. That's a normal test.
+[19:38:58] INFO  [APP] [APP] embedder warmed at boot
+[19:38:59] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: and off.
+[19:39:01] INFO  [WATCHHEAR] [WATCH HEAR] base Well, it's in high vacuum. [low fast strong]
+[19:39:01] INFO  [APP] [WATCH] heard: Well, it's in high vacuum.
+[19:39:02] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: and it's
+[19:39:03] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2809 voiced
+[19:39:05] INFO  [WAKE] [SLEEP] cam mean=97.2 peak=194 lit
+[19:39:06] INFO  [WATCHHEAR] [WATCH HEAR] base It's got nowhere to go because it's isolated, luckily.  Mm-hmm.  You know, I'll  [mid fast strong]
+[19:39:06] INFO  [APP] [WATCH] heard: It's got nowhere to go because it's isolated, luckily.  Mm-hmm.  You know, I'll 
+[19:39:07] INFO  [WATCHHEAR] [WATCH HEAR] Whisper tiny.en int8 (Watch only)
+[19:39:07] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [mid slow strong laughter]
+[19:39:10] INFO  [WATCHHEAR] [WATCH HEAR] base which is making a fuss. [mid strong]
+[19:39:10] INFO  [APP] [WATCH] heard: which is making a fuss.
+[19:39:11] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.367 voiced
+[19:39:14] INFO  [WAKE] [SLEEP] cam mean=84.2 peak=186 lit
+[19:39:16] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah, maybe I'm making two, three, four million  and throw it in. [low strong]
+[19:39:16] INFO  [APP] [WATCH] heard: Yeah, maybe I'm making two, three, four million  and throw it in.
+[19:39:19] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4352 voiced
+[19:39:20] INFO  [VISION_LOCAL] [VISION_LOCAL] using equivalent linear image patch projection.
+[19:39:20] INFO  [VISION_LOCAL] [VISION_LOCAL] local vision ONLINE.
+[19:39:21] INFO  [WATCHHEAR] [WATCH HEAR] base I'm going to come back to next day. [low strong]
+[19:39:21] INFO  [APP] [WATCH] heard: I'm going to come back to next day.
+[19:39:23] INFO  [WAKE] [SLEEP] cam mean=87.9 peak=186 lit
+[19:39:24] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: First.
+[19:39:25] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: But some point
+[19:39:27] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2884 voiced
+[19:39:27] INFO  [WATCHHEAR] [WATCH HEAR] base This is Dr. Charles, we'll tell you. [low strong]
+[19:39:27] INFO  [APP] [WATCH] heard: This is Dr. Charles, we'll tell you.
+[19:39:28] INFO  [WATCHHEAR] [WATCH HEAR] base Perfect. There are no perfect conductors.  Perfect. [low strong]
+[19:39:28] INFO  [APP] [WATCH] heard: Perfect. There are no perfect conductors.  Perfect.
+[19:39:29] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Installator
+[19:39:31] INFO  [WATCHHEAR] [WATCH HEAR] base point that charge will lead off to somewhere. [low strong]
+[19:39:31] INFO  [APP] [WATCH] heard: point that charge will lead off to somewhere.
+[19:39:31] INFO  [WAKE] [SLEEP] cam mean=91.8 peak=189 lit
+[19:39:34] INFO  [WATCHHEAR] [WATCH HEAR] base it will continue to migrate through the material, it will migrate back. [low strong]
+[19:39:34] INFO  [APP] [WATCH] heard: it will continue to migrate through the material, it will migrate back.
+[19:39:35] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3748 voiced
+[19:39:36] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: backwards.
+[19:39:39] INFO  [WATCHHEAR] [WATCH HEAR] base Because there are no perfect materials.  Well once the char... [mid strong]
+[19:39:39] INFO  [APP] [WATCH] heard: Because there are no perfect materials.  Well once the char...
+[19:39:40] INFO  [WAKE] [SLEEP] cam mean=96.8 peak=195 lit
+[19:39:43] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.35 voiced
+[19:39:46] INFO  [WATCHHEAR] [WATCH HEAR] base Charging Bluff, the Thrust Bluff. [low slow strong]
+[19:39:46] INFO  [APP] [WATCH] heard: Charging Bluff, the Thrust Bluff.
+[19:39:47] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: So...
+[19:39:48] INFO  [WATCHHEAR] [WATCH HEAR] base We really want to make a  S***er of a thrust [mid strong]
+[19:39:48] INFO  [APP] [WATCH] heard: We really want to make a  S***er of a thrust
+[19:39:49] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: thruster.
+[19:39:50] INFO  [WAKE] [SLEEP] cam mean=94.7 peak=192 lit
+[19:39:51] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2883 voiced
+[19:39:52] INFO  [WATCHHEAR] [WATCH HEAR] base What the fuck is that thing up for? [low strong]
+[19:39:52] INFO  [APP] [WATCH] heard: What the fuck is that thing up for?
+[19:39:52] INFO  [APP] [WATCH] picture: A man in a white shirt with a logo on the left chest is speaking into a microphone. He is sitting in a room with a wooden wall in the background.
+[WATCH picture]: A man in a white shirt with a logo on the left chest is speaking into a microphone. He is sitting in a room with a wooden wall in the background.
+[19:39:53] INFO  [SKILL] [SKILL] domain=stream
+[19:39:53] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[19:39:54] INFO  [APP] [WATCH] folded: What is the speaker explaining now? Describe only what you can support from the 
+
+[TEXT IN]: What is the speaker explaining now? Describe only what you can support from the latest video and audio.
+[19:39:56] INFO  [WATCHHEAR] [WATCH HEAR] base you know, 100,000 seconds.  200,000 seconds. [low slow strong]
+[19:39:56] INFO  [APP] [WATCH] heard: you know, 100,000 seconds.  200,000 seconds.
+[19:39:56] INFO  [APP] [WATCH] background image yielded; refresh after the reply
+[19:39:58] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [low slow laughter]
+[19:39:58] INFO  [WAKE] [SLEEP] cam mean=100.3 peak=193 lit
+[19:39:59] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: in seconds.
+[19:39:59] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3364 voiced
+[19:40:03] INFO  [WATCHHEAR] [WATCH HEAR] base That's a long time, that's a week.  And then... [mid strong]
+[19:40:03] INFO  [APP] [WATCH] heard: That's a long time, that's a week.  And then...
+[19:40:05] INFO  [WATCHHEAR] [WATCH HEAR] base We'll just leave it be [low strong]
+[19:40:05] INFO  [APP] [WATCH] heard: We'll just leave it be
+[19:40:06] INFO  [WAKE] [SLEEP] cam mean=102.2 peak=190 lit
+[19:40:07] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The speaker in the video appears to be discussing a concept related to "antigrav'
+[19:40:07] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2986 voiced
+[19:40:09] INFO  [WATCHHEAR] [WATCH HEAR] base a while and it'll just stay on.  Really. [mid strong]
+[19:40:09] INFO  [APP] [WATCH] heard: a while and it'll just stay on.  Really.
+[19:40:14] INFO  [WATCHHEAR] [WATCH HEAR] base Oh, some cut from there. Yeah, some customers what [low strong]
+[19:40:15] INFO  [APP] [WATCH] heard: Oh, some cut from there. Yeah, some customers what
+[19:40:15] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3353 voiced
+[19:40:17] INFO  [WAKE] [SLEEP] cam mean=107.1 peak=194 lit
+[19:40:17] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: It's a stage.
+[19:40:19] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Thank you.
+[19:40:19] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [low slow laughter]
+[19:40:20] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The audio suggests they are describing an experimental setup or a scientific dem'
+[MOUTH]: wav 14694.8 ms played
+[19:40:22] INFO  [WATCHHEAR] [WATCH HEAR] base It's been a little bit of the needle I told you about.  That was the...  His bra [low fast strong]
+[19:40:22] INFO  [APP] [WATCH] heard: It's been a little bit of the needle I told you about.  That was the...  His bra
+[19:40:23] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2785 voiced
+[19:40:25] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The visible person is speaking into a microphone in what seems like a controlled'
+[19:40:26] INFO  [WATCHHEAR] [WATCH HEAR] base That was a really bad idea. [low slow strong]
+[19:40:26] INFO  [APP] [WATCH] heard: That was a really bad idea.
+[19:40:26] INFO  [WAKE] [SLEEP] cam mean=111.3 peak=197 lit
+[19:40:28] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: All right.
+[19:40:29] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Codex', known=True
+[19:40:29] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The focus seems technical and scientific, likely related to physics or engineeri'
+[19:40:31] INFO  [WATCHHEAR] [WATCH HEAR] base And it's just what is that thing on the bottom?  It's a plastic tube. [low fast strong]
+[19:40:31] INFO  [APP] [WATCH] heard: And it's just what is that thing on the bottom?  It's a plastic tube.
+[19:40:31] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3454 voiced
+[19:40:35] INFO  [WATCHHEAR] [WATCH HEAR] base I used the white stuff.  The white stuff.  And a plastic tube. [low strong]
+[19:40:35] INFO  [APP] [WATCH] heard: I used the white stuff.  The white stuff.  And a plastic tube.
+[19:40:35] INFO  [WAKE] [SLEEP] cam mean=109.5 peak=193 lit
+[MOUTH]: wav 13702.1 ms played
+[19:40:38] INFO  [WATCHHEAR] [WATCH HEAR] base two. Okay. And a piece of tape on the end of it. [low strong]
+[19:40:38] INFO  [APP] [WATCH] heard: two. Okay. And a piece of tape on the end of it.
+[19:40:39] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.335 voiced
+[19:40:39] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The latest audio snippet includes a strong emphasis on a "thrust" mechanism, wit'
+[19:40:42] INFO  [WATCHHEAR] [WATCH HEAR] base I think on the ground though.  That's a block, a styrofoam.  Oh, I have a tape u [low fast strong]
+[19:40:42] INFO  [APP] [WATCH] heard: I think on the ground though.  That's a block, a styrofoam.  Oh, I have a tape u
+[MOUTH]: wav 7038.7 ms played
+[19:40:43] INFO  [FACES] [FACES] camera presence: no face identified
+[19:40:43] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The visible person's attire and setting suggest this is a demonstration of a pro'
+[19:40:45] INFO  [WAKE] [SLEEP] cam mean=111.4 peak=194 lit
+[19:40:45] INFO  [WATCHHEAR] [WATCH HEAR] base and they were trying to measure how far it moved.  But then... [low strong]
+[19:40:45] INFO  [APP] [WATCH] heard: and they were trying to measure how far it moved.  But then...
+[19:40:47] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[19:40:47] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4058 voiced
+[19:40:48] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The claim about "antigravity" is being framed as a proof-of-concept, but no veri'
+[19:40:49] INFO  [WATCHHEAR] [WATCH HEAR] base but then you make sure you do the math and you do the weight.  That thing makes  [mid fast strong]
+[19:40:49] INFO  [APP] [WATCH] heard: but then you make sure you do the math and you do the weight.  That thing makes 
+[MOUTH]: wav 6644.7 ms played
+[19:40:51] INFO  [WATCHHEAR] [WATCH HEAR] base six millenutens of thrust. [low strong]
+[19:40:51] INFO  [APP] [WATCH] heard: six millenutens of thrust.
+[19:40:53] INFO  [WAKE] [SLEEP] cam mean=112.1 peak=194 lit
+[19:40:55] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.412 voiced
+[19:40:56] INFO  [WATCHHEAR] [WATCH HEAR] base was 140,000 volts.  It was making like 6 million... [low strong]
+[19:40:56] INFO  [APP] [WATCH] heard: was 140,000 volts.  It was making like 6 million...
+[19:40:59] INFO  [WATCHHEAR] [WATCH HEAR] base Millenutens are thrust. Well, that's insane. That's insane. [low strong]
+[19:40:59] INFO  [APP] [WATCH] heard: Millenutens are thrust. Well, that's insane. That's insane.
+[19:41:02] INFO  [WAKE] [SLEEP] cam mean=112.5 peak=195 lit
+[19:41:02] INFO  [WATCHHEAR] [WATCH HEAR] base saying a lot of right it's insane voltage test [low strong]
+[19:41:02] INFO  [APP] [WATCH] heard: saying a lot of right it's insane voltage test
+[19:41:03] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The audio transcript also includes a question-like phrase: *"What the fuck is th'
+[19:41:03] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: to me.
+[19:41:03] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3563 voiced
+[MOUTH]: wav 14777.8 ms played
+[19:41:07] INFO  [WATCHHEAR] [WATCH HEAR] base I can see him in April after I went to the dentist after I saw his... [low fast strong]
+[19:41:07] INFO  [APP] [WATCH] heard: I can see him in April after I went to the dentist after I saw his...
+[19:41:09] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The speaker's tone and phrasing suggest they are either explaining a complex tec'
+[TEXT OUT]: The speaker in the video appears to be discussing a concept related to "antigravity" or propulsion technology, specifically mentioning terms like "migration through material" and "thrust bluff." The audio suggests they are describing an experimental setup or a scientific demonstration involving some form of thrust or propulsion mechanism, possibly tied to materials or energy transfer. The visible person is speaking into a microphone in what seems like a controlled lab or studio environment. The focus seems technical and scientific, likely related to physics or engineering. The latest audio snippet includes a strong emphasis on a "thrust" mechanism, with the phrase *"We really want to make a S***er of a thrust"* indicating a focus on achieving significant or breakthrough thrust capabilities. The visible person's attire and setting suggest this is a demonstration of a propulsion concept, possibly tied to a material or energy system. The claim about "antigravity" is being framed as a proof-of-concept, but no verification of its validity is provided. The audio transcript also includes a question-like phrase: *"What the fuck is that thing up for?"*-likely questioning the purpose or nature of the demonstration. The speaker's tone and phrasing suggest they are either explaining a complex technical process or reacting to an unclear or experimental setup.
+[19:41:10] INFO  [APP] [SPEECH] stream covered 1368 chars; tail 0
+[19:41:10] INFO  [APP] [TIMING] in=0ms first_wav=14625ms delivered=75328ms
+[19:41:10] INFO  [WATCHHEAR] [WATCH HEAR] base lab. His task to me was to get a pack. [low strong]
+[19:41:10] INFO  [APP] [WATCH] heard: lab. His task to me was to get a pack.
+[19:41:12] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: the package that.
+[19:41:12] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3149 voiced
+[19:41:12] INFO  [WAKE] [SLEEP] cam mean=112.6 peak=194 lit
+[MOUTH]: wav 10734.3 ms played
+[19:41:16] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: in this.
+[19:41:20] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4329 voiced
+[19:41:20] INFO  [WATCHHEAR] [WATCH HEAR] base gotta put that in that way. [low slow strong]
+[19:41:20] INFO  [APP] [WATCH] heard: gotta put that in that way.
+[19:41:22] INFO  [WAKE] [SLEEP] cam mean=113.0 peak=193 lit
+[19:41:24] INFO  [WATCHHEAR] [WATCH HEAR] base 140,000 volts with no ground around it. [low strong]
+[19:41:24] INFO  [APP] [WATCH] heard: 140,000 volts with no ground around it.
+[MOUTH]: wav 9564.1 ms played
+[19:41:25] INFO  [APP] [WATCH] picture: Three men are seated at a table in a room with stained-glass windows. They are using microphones and laptops, appearing to be in a podcast or interview setting.
+[WATCH picture]: Three men are seated at a table in a room with stained-glass windows. They are using microphones and laptops, appearing to be in a podcast or interview setting.
+[19:41:25] INFO  [SKILL] [SKILL] domain=stream
+[19:41:25] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[19:41:27] INFO  [WATCHHEAR] [WATCH HEAR] base That's what they had no ground around.  Our supply for that thing was a... [low fast strong]
+[19:41:27] INFO  [APP] [WATCH] heard: That's what they had no ground around.  Our supply for that thing was a...
+[19:41:28] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4063 voiced
+[19:41:31] INFO  [WATCHHEAR] [WATCH HEAR] base I saw this room.  So just to get it was ridiculous.  Just to get the grounds aro [low fast strong]
+[19:41:31] INFO  [APP] [WATCH] heard: I saw this room.  So just to get it was ridiculous.  Just to get the grounds aro
+[19:41:31] INFO  [WAKE] [SLEEP] cam mean=112.5 peak=192 lit
+[MOUTH]: wav 8893.4 ms played
+[19:41:36] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4013 voiced
+[19:41:36] INFO  [WATCHHEAR] [WATCH HEAR] base heck, a lot of people. [low strong]
+[19:41:36] INFO  [APP] [WATCH] heard: heck, a lot of people.
+[19:41:37] INFO  [WATCHHEAR] [WATCH HEAR] base of development and understand because [low slow strong]
+[19:41:37] INFO  [APP] [WATCH] heard: of development and understand because
+[19:41:38] INFO  [APP] [WATCH] picture: A man in a white shirt is speaking into a microphone in a room with stone walls. He is sitting at a table with various items, including a can and a box.
+[WATCH picture]: A man in a white shirt is speaking into a microphone in a room with stone walls. He is sitting at a table with various items, including a can and a box.
+[19:41:38] INFO  [SKILL] [SKILL] domain=stream
+[19:41:38] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[19:41:40] INFO  [WAKE] [SLEEP] cam mean=112.3 peak=192 lit
+[19:41:40] INFO  [WATCHHEAR] [WATCH HEAR] base You put hundreds, two thousand volts inside of a metal can, so it's gonna spark  [low fast strong]
+[19:41:40] INFO  [APP] [WATCH] heard: You put hundreds, two thousand volts inside of a metal can, so it's gonna spark 
+[19:41:44] INFO  [WATCHHEAR] [WATCH HEAR] base and break, you know, just spark to it.  So we got a lot of [low fast strong]
+[19:41:44] INFO  [APP] [WATCH] heard: and break, you know, just spark to it.  So we got a lot of
+[19:41:44] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3323 voiced
+[MOUTH]: wav 10923.5 ms played
+[19:41:45] INFO  [WATCHHEAR] [WATCH HEAR] base I don't know how long it will work to go from that. [low fast strong]
+[19:41:45] INFO  [APP] [WATCH] heard: I don't know how long it will work to go from that.
+[19:41:46] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: to
+[19:41:48] INFO  [APP] [WATCH] picture: A man in a white polo shirt sits at a desk with a microphone, speaking into it. He is in a room with a stained-glass window in the background.
+[WATCH picture]: A man in a white polo shirt sits at a desk with a microphone, speaking into it. He is in a room with a stained-glass window in the background.
+[19:41:48] INFO  [SKILL] [SKILL] domain=stream
+[19:41:48] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[19:41:49] INFO  [WAKE] [SLEEP] cam mean=112.0 peak=192 lit
+[19:41:52] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3795 voiced
+[19:41:52] INFO  [WATCHHEAR] [WATCH HEAR] base you know, to other disciplines.  Mm-hmm.  That's kind of where we started. [low strong]
+[19:41:52] INFO  [APP] [WATCH] heard: you know, to other disciplines.  Mm-hmm.  That's kind of where we started.
+[19:41:55] INFO  [WATCHHEAR] [WATCH HEAR] base So the idea is to do the same thing. [low strong]
+[19:41:55] INFO  [APP] [WATCH] heard: So the idea is to do the same thing.
+[19:41:57] INFO  [WAKE] [SLEEP] cam mean=113.1 peak=193 lit
+[19:41:59] INFO  [WATCHHEAR] [WATCH HEAR] base and lower voltage.  Lower voltage smaller, higher. [low strong]
+[19:42:00] INFO  [APP] [WATCH] heard: and lower voltage.  Lower voltage smaller, higher.
+[19:42:00] INFO  [APP] [WATCH] picture: A man in a yellow shirt sits at a desk with a microphone, speaking into it. The background features vertical bars and a concrete wall.
+[WATCH picture]: A man in a yellow shirt sits at a desk with a microphone, speaking into it. The background features vertical bars and a concrete wall.
+[19:42:00] INFO  [SKILL] [SKILL] domain=stream
+[19:42:00] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[19:42:00] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3962 voiced
+[19:42:03] INFO  [WATCHHEAR] [WATCH HEAR] base There's a lot of parameters to optimize.  Drop the voltage. [low strong]
+[19:42:03] INFO  [APP] [WATCH] heard: There's a lot of parameters to optimize.  Drop the voltage.
+[19:42:05] INFO  [APP] [SSE] dashboard disconnected (4 still listening).
+[19:42:05] INFO  [APP] [SSE] dashboard disconnected (3 still listening).
+[19:42:05] INFO  [APP] [SSE] dashboard disconnected (2 still listening).
+[19:42:05] INFO  [APP] [SSE] dashboard connected (3 listening).
+[19:42:06] INFO  [WAKE] [SLEEP] cam mean=115.7 peak=198 lit
+[19:42:06] INFO  [WATCHHEAR] [WATCH HEAR] base all did increase the force.  If you... [low strong]
+[19:42:06] INFO  [APP] [WATCH] heard: all did increase the force.  If you...
+[19:42:06] INFO  [APP] [SSE] dashboard connected (4 listening).
+[19:42:07] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Increase the field.
+[19:42:08] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3307 voiced
+[19:42:10] INFO  [WATCHHEAR] [WATCH HEAR] base but the revolt is just there to make people. [low fast strong]
+[19:42:10] INFO  [APP] [WATCH] heard: but the revolt is just there to make people.
+[19:42:10] INFO  [APP] [SSE] dashboard connected (5 listening).
+[19:42:14] INFO  [WAKE] [SLEEP] cam mean=116.1 peak=198 lit
+[19:42:16] INFO  [WATCHHEAR] [WATCH HEAR] base Yes.  So you increase the field.  So if you drop the vault, you've got to do som [low fast strong]
+[19:42:16] INFO  [APP] [WATCH] heard: Yes.  So you increase the field.  So if you drop the vault, you've got to do som
+[19:42:16] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2463 voiced
+[19:42:17] INFO  [APP] [WATCH] picture: A man in a white shirt sits at a desk with a microphone, in front of a laptop, in a room with a large stained-glass window. The man is speaking into the microphone.
+[WATCH picture]: A man in a white shirt sits at a desk with a microphone, in front of a laptop, in a room with a large stained-glass window. The man is speaking into the microphone.
+[19:42:18] INFO  [SKILL] [SKILL] domain=stream
+[19:42:18] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[19:42:19] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: you something.
+[19:42:21] INFO  [WATCHHEAR] [WATCH HEAR] base the stuff closer together so you can keep the same field. [low strong]
+[19:42:21] INFO  [APP] [WATCH] heard: the stuff closer together so you can keep the same field.
+[19:42:22] INFO  [WATCHHEAR] [WATCH HEAR] base Exactly.  And we play at the edge of the envelope for material. [low strong]
+[19:42:22] INFO  [APP] [WATCH] heard: Exactly.  And we play at the edge of the envelope for material.
+[19:42:23] INFO  [WAKE] [SLEEP] cam mean=116.1 peak=197 lit
+[19:42:24] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2795 voiced
+[19:42:26] INFO  [WATCHHEAR] [WATCH HEAR] base materials. We play at 10 to the eighth volts per meter. That's [low strong]
+[19:42:26] INFO  [APP] [WATCH] heard: materials. We play at 10 to the eighth volts per meter. That's
+[19:42:27] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: That's...
+[19:42:29] INFO  [APP] [WATCH] picture: A man in a white shirt sits at a desk with a microphone, speaking in a room with stone walls. The video is titled "We Cracked Antigravity" and is from the channel Danny Jones.
+[WATCH picture]: A man in a white shirt sits at a desk with a microphone, speaking in a room with stone walls. The video is titled "We Cracked Antigravity" and is from the channel Danny Jones.
+[19:42:29] INFO  [SKILL] [SKILL] domain=stream
+[19:42:29] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[19:42:31] INFO  [WATCHHEAR] [WATCH HEAR] base two orders of magnitude greater than it takes to  down here as the far [low fast strong]
+[19:42:31] INFO  [APP] [WATCH] heard: two orders of magnitude greater than it takes to  down here as the far
+[19:42:31] INFO  [WAKE] [SLEEP] cam mean=115.4 peak=197 lit
+[19:42:32] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.423 voiced
+[19:42:32] INFO  [WATCHHEAR] [WATCH HEAR] base far view of it.  Oh wow. [low strong]
+[19:42:33] INFO  [APP] [WATCH] heard: far view of it.  Oh wow.
+[19:42:35] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: So.
+[19:42:38] INFO  [WATCHHEAR] [WATCH HEAR] base I'm not sure you're that thing but it was lethal it was lethal [low fast strong]
+[19:42:38] INFO  [APP] [WATCH] heard: I'm not sure you're that thing but it was lethal it was lethal
+[19:42:40] INFO  [WAKE] [SLEEP] cam mean=116.3 peak=197 lit
+[19:42:40] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4784 voiced
+[19:42:42] INFO  [WATCHHEAR] [WATCH HEAR] base It was lethal at every, it was lethal at every possible instance.  But we had to [low fast strong]
+[19:42:42] INFO  [APP] [WATCH] heard: It was lethal at every, it was lethal at every possible instance.  But we had to
+[19:42:43] INFO  [APP] [WATCH] picture: The main video shows a man speaking into a microphone in a room with various equipment and a small white box on the floor. The man is wearing a white shirt and appears to be in a lab or workshop setting.
+[WATCH picture]: The main video shows a man speaking into a microphone in a room with various equipment and a small white box on the floor. The man is wearing a white shirt and appears to be in a lab or workshop setting.
+[19:42:43] INFO  [SKILL] [SKILL] domain=stream
+[19:42:43] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[19:42:46] INFO  [WATCHHEAR] [WATCH HEAR] base We had to make something that was non-wee.  That's what we only did at our inter [low fast strong]
+[19:42:46] INFO  [APP] [WATCH] heard: We had to make something that was non-wee.  That's what we only did at our inter
+[19:42:48] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3909 voiced
+[19:42:48] INFO  [WAKE] [SLEEP] cam mean=116.3 peak=197 lit
+[19:42:49] INFO  [WATCHHEAR] [WATCH HEAR] base and any other stuff.  Now, how is the different from the... [low strong]
+[19:42:49] INFO  [APP] [WATCH] heard: and any other stuff.  Now, how is the different from the...
+[19:42:52] INFO  [APP] [WATCH] picture: The main video shows a man in a white shirt speaking into a microphone, with a small device on the floor in a lab-like setting.
+[WATCH picture]: The main video shows a man in a white shirt speaking into a microphone, with a small device on the floor in a lab-like setting.
+[19:42:52] INFO  [SKILL] [SKILL] domain=stream
+[19:42:52] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[19:42:53] INFO  [WATCHHEAR] [WATCH HEAR] base the biofuel effect.  There are some of them there for sure. [low strong]
+[19:42:53] INFO  [APP] [WATCH] heard: the biofuel effect.  There are some of them there for sure.
+[19:42:56] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3908 voiced
+[19:42:57] INFO  [WAKE] [SLEEP] cam mean=116.7 peak=197 lit
+[19:42:57] INFO  [WATCHHEAR] [WATCH HEAR] base for sure is overlap and he's a lot of lots of lots of [low fast strong]
+[19:42:57] INFO  [APP] [WATCH] heard: for sure is overlap and he's a lot of lots of lots of
+[19:43:00] INFO  [WATCHHEAR] [WATCH HEAR] base He was yeah, he was million dollars hundreds of thousands of volts [low strong]
+[19:43:00] INFO  [APP] [WATCH] heard: He was yeah, he was million dollars hundreds of thousands of volts
+[19:43:04] INFO  [APP] [WATCH] picture: A man in a yellow t-shirt sits at a desk with a microphone, speaking into it. The background features a grid-like wall and various items on the desk, including a spray can and a can of soda.
+[WATCH picture]: A man in a yellow t-shirt sits at a desk with a microphone, speaking into it. The background features a grid-like wall and various items on the desk, including a spray can and a can of soda.
+[19:43:04] INFO  [SKILL] [SKILL] domain=stream
+[19:43:04] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[19:43:04] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah, in air there's a lot of iron wind, I'm sure in some of those. [low fast strong]
+[19:43:04] INFO  [APP] [WATCH] heard: Yeah, in air there's a lot of iron wind, I'm sure in some of those.
+[19:43:04] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3366 voiced
+[19:43:06] INFO  [WAKE] [SLEEP] cam mean=112.7 peak=194 lit
+[19:43:08] INFO  [WATCHHEAR] [WATCH HEAR] base There was a lot of ion wind in some of this.  But I don't think all of it was.   [low fast strong]
+[19:43:08] INFO  [APP] [WATCH] heard: There was a lot of ion wind in some of this.  But I don't think all of it was.  
+[19:43:11] INFO  [WATCHHEAR] [WATCH HEAR] base I think some of it might have been this effect, because those these two effects. [low fast strong]
+[19:43:11] INFO  [APP] [WATCH] heard: I think some of it might have been this effect, because those these two effects.
+[19:43:13] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3584 voiced
+[19:43:15] INFO  [APP] [WATCH] off
+[19:43:15] INFO  [WAKE] [SLEEP] cam mean=119.8 peak=200 lit
+[19:43:15] INFO  [WATCHHEAR] [WATCH HEAR] base each other based on the geometry. [low slow strong]
+[19:43:16] INFO  [WATCHMEM] [WATCHMEM] kept event 5a29d6cb looks=10

@@ -1,0 +1,98 @@
+[
+  {
+    "case": "1788888696522944000",
+    "mode": "short_context",
+    "elapsed_s": 4.272061399999075,
+    "sizes": [
+      [
+        384,
+        229
+      ],
+      [
+        768,
+        458
+      ],
+      [
+        767,
+        720
+      ]
+    ],
+    "caption": "SCENE\nA man in a white polo shirt sits at a desk with a microphone, speaking into it. He is in a room with a stained-glass window in the background."
+  },
+  {
+    "case": "1788888696522944000",
+    "mode": "short_current",
+    "elapsed_s": 3.465952300000936,
+    "sizes": [
+      [
+        768,
+        458
+      ],
+      [
+        767,
+        720
+      ]
+    ],
+    "caption": "SCENE\nA man in a white polo shirt sits at a desk with a microphone, speaking into it. He is in a room with a stained-glass window in the background."
+  },
+  {
+    "case": "1788888730162682400",
+    "mode": "short_context",
+    "elapsed_s": 3.216805500036571,
+    "sizes": [
+      [
+        768,
+        458
+      ]
+    ],
+    "caption": "SCENE\nA man in a white shirt is sitting at a desk, holding a black box and speaking into a microphone. The background appears to be a stone-walled room with a vintage look."
+  },
+  {
+    "case": "1788888730162682400",
+    "mode": "short_current",
+    "elapsed_s": 3.572993099980522,
+    "sizes": [
+      [
+        768,
+        458
+      ]
+    ],
+    "caption": "SCENE\nA man in a white shirt is sitting at a desk, holding a black box and speaking into a microphone. The background appears to be a stone-walled room with a vintage look."
+  },
+  {
+    "case": "1788888628763720100",
+    "mode": "short_context",
+    "elapsed_s": 3.506952099967748,
+    "sizes": [
+      [
+        384,
+        229
+      ],
+      [
+        768,
+        458
+      ],
+      [
+        768,
+        429
+      ]
+    ],
+    "caption": "The main video shows a man in a white t-shirt speaking into a microphone. The screen displays a YouTube interface with a banner for \"ETHOS\" and a prompt asking about life insurance goals."
+  },
+  {
+    "case": "1788888628763720100",
+    "mode": "short_current",
+    "elapsed_s": 3.0024138999870047,
+    "sizes": [
+      [
+        768,
+        458
+      ],
+      [
+        768,
+        429
+      ]
+    ],
+    "caption": "SCENE\nThe main video is a YouTube page with a life insurance selection screen. The screen shows options for different goals, including protecting loved ones and covering funeral expenses."
+  }
+]

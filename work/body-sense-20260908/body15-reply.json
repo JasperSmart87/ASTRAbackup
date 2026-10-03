@@ -1,0 +1,274 @@
+{
+  "question": "Read your body learning data. Which measurement version is your active body sending? Do the records establish that the new calibration is active? Explain only what the returned data supports.",
+  "started": 1788909578.7504516,
+  "elapsed_s": 36.39676785469055,
+  "result": {
+    "reply_complete": true,
+    "response": "The active body is not currently sending a measurement version through its learning records. The `measurement_version` field in the learning data is explicitly `null`, indicating no active calibration or version tag is reported. The records do not establish that a new calibration is active because:\n- No `measurement_version` is present. - Retired estimates (older rules) remain unused. - The learning system tracks prediction errors and action costs but does not confirm active calibration status.",
+    "speech_completion": "done",
+    "status": "success"
+  },
+  "after": {
+    "skeletal": {
+      "available": true,
+      "sampled_at": 1788909614.382,
+      "age_s": 0.77,
+      "posture": {
+        "name": "standing",
+        "height": 1.469,
+        "lean": -0.03,
+        "twist": 0,
+        "side": 0
+      },
+      "load": {
+        "effort": 0,
+        "effortRaw": 0.461,
+        "effortUnclamped": 0.461,
+        "tone": 0.35,
+        "comSpeed": 0.001,
+        "reachMiss": 0.01
+      },
+      "fatigue": {
+        "leftShoulder": 1,
+        "rightShoulder": 1,
+        "leftElbow": 1,
+        "rightElbow": 1,
+        "leftHip": 0.772,
+        "leftKnee": 0.5089,
+        "rightKnee": 0.5102,
+        "neck": 0.8455
+      },
+      "support": {
+        "left": 0.5,
+        "right": 0.5,
+        "margin": 0.623,
+        "xcomMargin": 0.62,
+        "contactCount": 2,
+        "stable": true,
+        "on": "her feet"
+      },
+      "joints": {},
+      "prediction": {
+        "predictedness": 1,
+        "confidence": 1,
+        "unanswered": 0,
+        "prediction_accuracy": 0.196
+      },
+      "recent_change": {
+        "over_s": 4.16,
+        "delta": {
+          "comSpeed": -0.005,
+          "margin": -0.048
+        }
+      },
+      "self_contact": [],
+      "learning": {
+        "measurement_version": null,
+        "retired_estimate_count": 0,
+        "pooled_estimates": [
+          {
+            "action": "walk",
+            "effort": 1,
+            "risk": 1,
+            "times": 10544,
+            "prediction_error": {
+              "samples": 72,
+              "effort_error_ema": 0,
+              "risk_error_ema": 0
+            }
+          },
+          {
+            "action": "speak",
+            "effort": 0.756,
+            "risk": 1,
+            "times": 2680,
+            "prediction_error": {
+              "samples": 1,
+              "effort_error_ema": 0.146,
+              "risk_error_ema": 0
+            }
+          },
+          {
+            "action": "celebrate",
+            "effort": 0.935,
+            "risk": 1,
+            "times": 2414,
+            "prediction_error": {
+              "samples": 0
+            }
+          },
+          {
+            "action": "idle",
+            "effort": 0.997,
+            "risk": 1,
+            "times": 2349,
+            "prediction_error": {
+              "samples": 27,
+              "effort_error_ema": 0.01,
+              "risk_error_ema": 0
+            }
+          },
+          {
+            "action": "wave",
+            "effort": 0.488,
+            "risk": 0.957,
+            "times": 279,
+            "prediction_error": {
+              "samples": 0
+            }
+          },
+          {
+            "action": "sleep",
+            "effort": 1,
+            "risk": 0.989,
+            "times": 240,
+            "prediction_error": {
+              "samples": 0
+            }
+          },
+          {
+            "action": "think",
+            "effort": 0.833,
+            "risk": 1,
+            "times": 163,
+            "prediction_error": {
+              "samples": 0
+            }
+          },
+          {
+            "action": "nod",
+            "effort": 0.953,
+            "risk": 0.892,
+            "times": 41,
+            "prediction_error": {
+              "samples": 0
+            }
+          },
+          {
+            "action": "shy",
+            "effort": 0.763,
+            "risk": 0.978,
+            "times": 13,
+            "prediction_error": {
+              "samples": 0
+            }
+          },
+          {
+            "action": "reach",
+            "effort": 0.49,
+            "risk": 0.516,
+            "times": 2,
+            "prediction_error": {
+              "samples": 0
+            }
+          }
+        ],
+        "current_posture_estimates": [
+          {
+            "action": "idle",
+            "effort": 0.996,
+            "risk": 1,
+            "times": 25,
+            "prediction_error": {
+              "samples": 25,
+              "effort_error_ema": 0.012,
+              "risk_error_ema": 0
+            },
+            "starting_posture": "standing"
+          },
+          {
+            "action": "speak",
+            "effort": 0.756,
+            "risk": 1,
+            "times": 1,
+            "prediction_error": {
+              "samples": 1,
+              "effort_error_ema": 0.146,
+              "risk_error_ema": 0
+            },
+            "starting_posture": "standing"
+          }
+        ],
+        "last_episode": {
+          "action": "wave",
+          "starting_posture": "standing",
+          "seconds": 19.09,
+          "coverage": 1,
+          "age_s": 7.96,
+          "updated": false,
+          "completed": false,
+          "predicted": {
+            "effort": 0.488,
+            "risk": 0.957
+          },
+          "observed": {
+            "effort": 0.516,
+            "risk": 1
+          },
+          "error": {
+            "effort": 0.028,
+            "risk": 0.043
+          }
+        },
+        "meaning": "Effort is estimated peak effort during a pose, not current effort. Risk comes from older or unrecognized measurement rules. Do not compare it with the current mean balance-margin measure. Retired estimates use older measurement rules and are not current predictions. Errors are measured before updating the estimate. Practice counts alone do not establish accuracy. These observations are not isolated causal effects."
+      },
+      "joint_loads": {
+        "raw_geometry": {
+          "leftShoulder": 0.845,
+          "rightShoulder": 0.438,
+          "leftElbow": 0.94,
+          "rightElbow": 0.658,
+          "leftHip": 0.061,
+          "rightHip": 0.061,
+          "leftKnee": 0.078,
+          "rightKnee": 0.078,
+          "neck": 0.133
+        },
+        "after_estimated_support": {}
+      }
+    },
+    "internal": {
+      "available": true,
+      "sampled_at": 1788909614.359,
+      "age_s": 0.79,
+      "levels": {
+        "heart": 0.435,
+        "heartInstant": 0.509,
+        "hrv": 0.339,
+        "breathRate": 0.301,
+        "breathDepth": 0.428,
+        "gut": 0.629,
+        "muscle": 0.545,
+        "skin": 0.535,
+        "vestibular": 0.099,
+        "energy": 0.007,
+        "pain": 0,
+        "pleasure": 0.098
+      },
+      "regulation": {
+        "sleepPressure": 0.7187,
+        "alertness": 0.499,
+        "worn": 0.722,
+        "thermalComfort": -0.075
+      },
+      "recent_change": {
+        "over_s": 4.14,
+        "delta": {
+          "energy": 0.007,
+          "muscle": -0.159
+        }
+      },
+      "recent_contact": [],
+      "thermal_source": "load-proxy"
+    },
+    "scales": {
+      "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+      "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+    },
+    "provenance": {
+      "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+      "internal": "Internal body simulation; values are not human medical measurements.",
+      "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+    }
+  }
+}

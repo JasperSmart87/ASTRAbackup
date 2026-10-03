@@ -24,7 +24,9 @@ import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(_HERE)
-VENV_PY = r"C:\Astra\ASTRA_virgin_start_FINAL\astra_virgin\.venv\Scripts\python.exe"
+# This tree's venv (was pinned to the dead ASTRA_virgin_start_FINAL path).
+VENV_PY = os.environ.get("ASTRA_VENV_PY", "").strip() or os.path.join(
+    ROOT, ".venv", "Scripts", "python.exe")
 LMS = os.path.expanduser(r"~\.lmstudio\bin\lms.exe")
 LOG = os.path.join(ROOT, "logs", "night_train.log")
 RESULT = os.path.join(ROOT, "NIGHT_TRAIN_RESULT.md")
@@ -45,6 +47,10 @@ def log(msg: str) -> None:
         with io.open(LOG, "a", encoding="utf-8") as fh:
             fh.write(line + "\n")
     except OSError:
+        # We are inside log() itself, so this cannot be reported by logging.
+        # `line` already reached stdout on the print above; the file copy in
+        # logs/night_train.log is the redundant one. An unwritable logs/ dir
+        # must not kill an unattended overnight watcher mid-window.
         pass
 
 

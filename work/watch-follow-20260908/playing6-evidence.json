@@ -1,0 +1,261 @@
+{
+  "at": 1788886644.233202,
+  "status": {
+    "at": 1788886644.06836,
+    "desc": "The image shows a group of three men sitting at a table in a room with arched windows. The man in the foreground is wearing a white shirt and shorts, while the man behind him is wearing a white shirt and a headset.",
+    "diff": 3.05517578125,
+    "error": "",
+    "fps": 2.0,
+    "generation": 1,
+    "heard": "or are there you guys?  I don't know if there's any official word from that sound.",
+    "hwnd": 724572,
+    "ok": true,
+    "on": true,
+    "pending_change": false,
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "view_kind": "scene",
+    "vision_at": 1788886634.5711734,
+    "where": "left"
+  },
+  "session": {
+    "id": "52720459-b0d7-46e0-974a-a11db5eba899",
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "hwnd": 724572,
+    "started": 1788886563.5300956,
+    "ended": null,
+    "looks": [
+      {
+        "at": 1788886622.364,
+        "text": "Three men are seated at a table in a room with arched windows. The man on the right wears a yellow t-shirt and is speaking into a microphone.",
+        "processed_at": 1788886626.4542236,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788886634.571,
+        "text": "The image shows a group of three men sitting at a table in a room with arched windows. The man in the foreground is wearing a white shirt and shorts, while the man behind him is wearing a white shirt and a headset.",
+        "processed_at": 1788886639.4741547,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      }
+    ],
+    "where": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "who": "viewer",
+    "sense": "watch",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "cues": {
+      "when": 1788886563.5300956,
+      "where": "crystal5",
+      "who": "viewer",
+      "title": "",
+      "sense": "see",
+      "felt": {
+        "valence": 0.0,
+        "arousal": 0.0
+      },
+      "hear": "",
+      "tokens": [
+        "crystal5",
+        "see",
+        "viewer"
+      ]
+    },
+    "qa": [],
+    "last_said": "",
+    "picture": "The image shows a group of three men sitting at a table in a room with arched windows. The man in the foreground is wearing a white shirt and shorts, while the man behind him is wearing a white shirt and a headset.",
+    "heard": [
+      {
+        "text": "So imagine not having a heart which means you don't have any power.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 118.5,
+        "wps": 4.04,
+        "at": 1788886567.8815682,
+        "processed_at": 1788886570.065605,
+        "duration_s": 3.2213333333333334,
+        "kind": "transcript"
+      },
+      {
+        "text": "Because power is voltage index a lot of power and you're getting",
+        "voice": "",
+        "label": "low strong",
+        "hz": 100.6,
+        "wps": 3.01,
+        "at": 1788886574.2350786,
+        "processed_at": 1788886575.4451885,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "you're getting thrust, so that made things very, very strange.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 109.6,
+        "wps": 2.51,
+        "at": 1788886578.8797204,
+        "processed_at": 1788886580.6406155,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "But it makes a lot easier to build.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 172.0,
+        "wps": 4.75,
+        "at": 1788886580.9212105,
+        "processed_at": 1788886582.0354817,
+        "duration_s": 1.6853333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "So then I had to go up to the math and say, well, I'll get rid of all this, could I get rid of all this B field?",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 97.0,
+        "wps": 7.02,
+        "at": 1788886586.220322,
+        "processed_at": 1788886590.286676,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "field. So I have some simple conservation energy.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 100.0,
+        "wps": 2.01,
+        "at": 1788886593.7800767,
+        "processed_at": 1788886594.7951705,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "classical sense.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 125.0,
+        "wps": 4.01,
+        "at": 1788886597.5126169,
+        "processed_at": 1788886598.680744,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "of it that we could build, something that we could just tell us what to do.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 186.0,
+        "wps": 5.26,
+        "at": 1788886601.269385,
+        "processed_at": 1788886602.6469114,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "just on electric fields.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 108.1,
+        "wps": 4.76,
+        "at": 1788886606.097564,
+        "processed_at": 1788886607.833244,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "I'm gonna go through the, we have a song show.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 150.9,
+        "wps": 4.51,
+        "at": 1788886610.7015495,
+        "processed_at": 1788886611.8463125,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "I don't know which one you want to start from the top here.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 134.5,
+        "wps": 4.26,
+        "at": 1788886614.557327,
+        "processed_at": 1788886615.564456,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "No good with computers either.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 124.0,
+        "wps": 2.26,
+        "at": 1788886618.8292685,
+        "processed_at": 1788886619.791103,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "I don't know what I want to do.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 111.1,
+        "wps": 6.52,
+        "at": 1788886622.5104623,
+        "processed_at": 1788886623.7593853,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "Okay, well I'll have to rename it.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 195.1,
+        "wps": 4.26,
+        "at": 1788886627.557146,
+        "processed_at": 1788886628.4209833,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "That was it.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 145.5,
+        "wps": 2.76,
+        "at": 1788886633.8315036,
+        "processed_at": 1788886634.759727,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "I mean I think they like it.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 129.0,
+        "wps": 3.76,
+        "at": 1788886637.5285132,
+        "processed_at": 1788886638.4287844,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "or are there you guys? I don't know if there's any official word from that sound.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 105.3,
+        "wps": 4.01,
+        "at": 1788886641.1617746,
+        "processed_at": 1788886642.0581527,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      }
+    ],
+    "n_heard": 17,
+    "picture_at": 1788886634.5711734,
+    "view_kind": "scene",
+    "picture_title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+  }
+}

@@ -1,0 +1,145 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[04:11:50] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[04:11:50] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[04:11:50] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[04:11:50] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[04:11:51] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[04:11:54] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[04:11:54] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[04:11:54] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[04:11:54] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[04:11:54] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[04:11:54] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[04:11:54] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x000002263280E050> loom=<loom.Loom object at 0x000002263280CA10> counterfactual=<counterfactual.CounterfactualDreamer object at 0x0000022633F10310>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[04:11:54] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[04:11:54] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[04:11:54] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[04:11:54] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[04:11:54] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=b10c0312...)
+[04:11:56] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[04:11:57] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[04:11:57] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[04:11:57] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[04:11:57] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=4fbd5ec1...)
+[04:11:59] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[04:11:59] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[04:12:03] INFO  [APP] [SSE] dashboard connected (1 listening).
+[04:12:03] INFO  [APP] [SSE] dashboard connected (2 listening).
+[04:12:03] INFO  [APP] [SSE] dashboard connected (3 listening).
+[04:12:04] INFO  [APP] [SSE] dashboard connected (4 listening).
+[04:12:06] INFO  [APP] [SSE] dashboard connected (5 listening).
+[04:12:06] INFO  [APP] [SSE] dashboard connected (6 listening).
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[04:12:17] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[04:12:18] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[04:12:18] INFO  [FACES] [FACES] camera presence: no face identified
+[04:12:18] INFO  [WAKE] [SLEEP] cam mean=129.3 peak=207 lit
+[04:12:18] INFO  [APP] [BODY] automatic status (not spoken): I can barely stay awake. I need to sleep.
+
+[TEXT IN]: Read your current body summary and your past recovery records. Decide whether a short rest would be useful now. If you choose to rest, start one or two minutes of rest and explain the evidence for your choice. Keep observed recovery separate from claims about what caused it.
+[04:12:30] INFO  [WAKE] [SLEEP] cam mean=131.3 peak=206 lit
+[04:12:30] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[04:12:34] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[04:12:39] INFO  [WAKE] [SLEEP] cam mean=131.8 peak=207 lit
+[04:12:48] INFO  [WAKE] [SLEEP] cam mean=129.5 peak=206 lit
+[04:12:52] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[04:12:53] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[04:12:53] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.00G total=8.59G
+[04:12:58] INFO  [WAKE] [SLEEP] cam mean=128.5 peak=206 lit
+[04:12:59] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[04:12:59] INFO  [APP] [APP] embedder warmed at boot
+[04:13:06] INFO  [WAKE] [SLEEP] cam mean=128.8 peak=205 lit
+[04:13:10] INFO  [BRAIN] [BRAIN] speaking while thinking: 'My current body summary shows standing posture with high shoulder fatigue (both '
+[04:13:15] INFO  [WAKE] [SLEEP] cam mean=135.7 peak=208 lit
+[04:13:16] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The last recorded rest observations show increased energy (0.732 and 0.512) and '
+[04:13:17] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Neither rest record confirms posture or recovery completion.'
+[04:13:20] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Evidence for a short rest:\n- Shoulder fatigue is at or near the upper bound, ind'
+[MOUTH]: wav 12046.5 ms played
+[04:13:23] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Past rest attempts did not fully reduce fatigue or energy, suggesting ongoing '
+[04:13:24] INFO  [WAKE] [SLEEP] cam mean=130.4 peak=206 lit
+[04:13:27] INFO  [BRAIN] [BRAIN] speaking while thinking: '- A two-minute rest would allow fatigue to stabilize and energy to recover sligh'
+[04:13:29] INFO  [BRAIN] [BRAIN] speaking while thinking: 'I will start a two-minute rest to observe changes in fatigue and energy.'
+[04:13:29] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_body', 'read_body'] speaker='Codex'
+[TEXT OUT]: My current body summary shows standing posture with high shoulder fatigue (both left and right at the upper bound of 1) and moderate effort (0.636, between bounds). The last recorded rest observations show increased energy (0.732 and 0.512) and consecutive lying samples (up to 288 seconds) but lack evidence of full recovery or cause. Neither rest record confirms posture or recovery completion. Evidence for a short rest:
+- Shoulder fatigue is at or near the upper bound, indicating sustained effort. - Past rest attempts did not fully reduce fatigue or energy, suggesting ongoing recovery needs. - A two-minute rest would allow fatigue to stabilize and energy to recover slightly, aligning with the observed span of past lying observations. I will start a two-minute rest to observe changes in fatigue and energy.
+[04:13:32] INFO  [APP] [SPEECH] stream covered 816 chars; tail 0
+[04:13:32] INFO  [APP] [TIMING] in=0ms first_wav=47718ms delivered=68609ms
+[04:13:32] INFO  [WAKE] [SLEEP] cam mean=133.6 peak=207 lit
+[MOUTH]: wav 16641.8 ms played
+[04:13:41] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[MOUTH]: wav 4921.2 ms played
+[04:13:50] INFO  [WAKE] [SLEEP] cam mean=131.8 peak=207 lit
+[MOUTH]: wav 7328.3 ms played
+[MOUTH]: wav 7109.7 ms played
+[04:13:58] INFO  [WAKE] [SLEEP] cam mean=132.0 peak=207 lit
+[MOUTH]: wav 9340.2 ms played
+[04:14:07] INFO  [WAKE] [SLEEP] cam mean=131.2 peak=206 lit
+[MOUTH]: wav 5558.0 ms played
+[04:14:16] INFO  [WAKE] [SLEEP] cam mean=131.5 peak=206 lit
+[04:14:24] INFO  [WAKE] [SLEEP] cam mean=130.3 peak=206 lit
+[04:14:33] INFO  [WAKE] [SLEEP] cam mean=130.9 peak=206 lit
+[04:14:43] INFO  [WAKE] [SLEEP] cam mean=130.1 peak=206 lit
+[04:14:52] INFO  [WAKE] [SLEEP] cam mean=130.6 peak=206 lit
+[04:15:01] INFO  [WAKE] [SLEEP] cam mean=132.6 peak=207 lit
+[04:15:11] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=207 lit
+
+[SHUTDOWN] asked to stop (asked by Codex: preserve chosen-action execution in body evidence turns)
+[04:15:15] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: preserve chosen-action execution in body evidence turns
+[MOUTH]: wav 5068.6 ms played
+[04:15:20] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[04:15:20] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[04:15:21] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

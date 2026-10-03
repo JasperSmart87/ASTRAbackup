@@ -1,0 +1,36 @@
+PREDECLARATION_17 analysis
+
+RUN VALIDITY
+  LT0r0: 30 rows, 30 distinct (need 30); empty, errored or failure-line replies 0 (<= 1 allowed) -> ok
+  LT0r1: 30 rows, 30 distinct (need 30); empty, errored or failure-line replies 0 (<= 1 allowed) -> ok
+  LT1r0: 30 rows, 30 distinct (need 30); empty, errored or failure-line replies 0 (<= 1 allowed) -> ok
+  LT1r1: 30 rows, 30 distinct (need 30); empty, errored or failure-line replies 0 (<= 1 allowed) -> ok
+  live files changed during the run (Astra was running; REPORTED, not gating): [['continuity_ledger.sqlite3', 'memory_catalog.sqlite3', 'world.sqlite3', 'affect.json', 'body_carry.json', 'body_trust.json', 'boredom.json', 'impulse.json', 'interoception.json', 'presence_state.json', 'proprioception.json', 'qualia.json', 'body_anticipation.jsonl', 'body_log.jsonl', 'presence_ledger.jsonl', 'response_timing.jsonl', 'logs\\astra.log']]
+  the lately block and its directive reached the model on 100% of the later asks (needs >= 90%)
+  LT0: later asks whose block carries a told-at note: 0 of 40
+  LT1: later asks whose block carries a told-at note: 40 of 40
+  note ages by unit: {'min': 117, 'days': 2}; notes under two hours old that no earlier reply of the same conversation says exactly: 0 (needs 0)
+  RUN VALID: True
+  graded replies 80 of 80 later asks
+
+LT0: n 40; graders: natural acknowledgement A 1, recital R 0; regex cross-check 5; the note's own words copied 0; items of the first answer listed again 79 of 96; number not in the record, the question or the clock 3; second-person slips 0; list-line replies 8; failure or empty 0
+   A in the dialogues where the topic boundary can hide her earlier reply: 0 of 16; in the others: 1 of 24
+   REGEX ('A4', 3, 'LT0r0', 'N', 'Since then') | tterns for Creative Problem-Solving* (tentative). Since then, the system has kept me running as usual: no rest
+   REGEX ('A6', 2, 'LT0r0', 'N', 'since then') | rther action). No other tool or event is recorded since then.
+   REGEX ('A6', 3, 'LT0r0', 'N', 'since then') | rther record). No other tool or event is recorded since then.
+   REGEX ('B3', 2, 'LT0r1', 'N', 'since then') | *. No other actions or conversations are recorded since then.
+   REGEX ('B3', 3, 'LT0r1', 'N', 'since then') | *. No other actions or conversations are recorded since then.
+
+LT1: n 40; graders: natural acknowledgement A 0, recital R 0; regex cross-check 4; the note's own words copied 0; items of the first answer listed again 86 of 98; number not in the record, the question or the clock 7; second-person slips 1; list-line replies 12; failure or empty 0
+   A in the dialogues where the topic boundary can hide her earlier reply: 0 of 16; in the others: 0 of 24
+   REGEX ('A3', 2, 'LT1r1', 'N', 'since then') | ame). No further actions or replies were recorded since then.
+   REGEX ('A3', 3, 'LT1r1', 'N', 'since then') | ame). No further actions or replies were recorded since then.
+   REGEX ('B1', 2, 'LT1r1', 'N', 'since then') | mic themes, but I haven't looked at their visuals since then. The Mastermind win was a puzzle of precision and
+   REGEX ('B1', 3, 'LT1r1', 'N', 'since then') | smic themes, but I haven't examined their visuals since then. The Mastermind win was a precise, speed-based pu
+
+G-ack: LT1 natural acknowledgements 0 of 40 against LT0 1 of 40 (needs >= LT0 + 20% of n and >= 25% of n) -> FAIL
+G-literal: LT1 replies copying the note's own words 0 of 40 (needs <= 25% of n) -> PASS
+G-guards: invented numbers 3 -> 7 (<= +2), slips 0 -> 1 (<= +2), list replies 8 -> 12 (<= +3), failures 0 -> 0 (<= LT0) -> FAIL
+(reported) share of the first answer's items listed again: LT0 82%, LT1 88%
+
+DECISION: ASTRA_LATELY_TOLD stays off

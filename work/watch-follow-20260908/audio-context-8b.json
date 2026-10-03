@@ -1,0 +1,119 @@
+[
+  {
+    "case": "playing11",
+    "mode": "expanded",
+    "model": "8b",
+    "elapsed_s": 24.786923800013028,
+    "emitted": [
+      {
+        "seconds": 7.985043600026984,
+        "text": "From the latest audio transcript, the speaker appears to be discussing engineering and technical work related to National Defense and weapon development in Charlton."
+      },
+      {
+        "seconds": 10.139753900002688,
+        "text": "They mention \"plus blocks\" and seem curious about how engineers achieve certain technical feats they are currently struggling with."
+      },
+      {
+        "seconds": 12.76177069998812,
+        "text": "The speaker also expresses a desire to talk to these engineers and seems to question the existence of others who might understand or help with their challenges."
+      },
+      {
+        "seconds": 17.32144159998279,
+        "text": "The audio also includes a brief, unclear reference to \"further perturbation theory QEC\" and a statement that they don\u2019t believe anyone is \"out there\" to talk to, suggesting a sense of isolation or skepticism about external support."
+      },
+      {
+        "seconds": 18.483645499974955,
+        "text": "Would you like me to clarify any specific part of this?"
+      },
+      {
+        "seconds": 23.522925500001293,
+        "text": "The speaker\u2019s most recent phrase\u2014*\"no i don\u2019t know and i know there\u2019s nobody out there that\u2019s\"*\u2014implies they are rejecting the idea of external communication or assistance, possibly in a scientific or technical context."
+      },
+      {
+        "seconds": 24.630031200009398,
+        "text": "The abruptness suggests frustration or resignation about finding someone to discuss their work with."
+      }
+    ],
+    "status": [
+      "done"
+    ],
+    "answer": "From the latest audio transcript, the speaker appears to be discussing engineering and technical work related to National Defense and weapon development in Charlton. They mention \"plus blocks\" and seem curious about how engineers achieve certain technical feats they are currently struggling with. The speaker also expresses a desire to talk to these engineers and seems to question the existence of others who might understand or help with their challenges. The audio also includes a brief, unclear reference to \"further perturbation theory QEC\" and a statement that they don\u2019t believe anyone is \"out there\" to talk to, suggesting a sense of isolation or skepticism about external support. Would you like me to clarify any specific part of this? The speaker\u2019s most recent phrase\u2014*\"no i don\u2019t know and i know there\u2019s nobody out there that\u2019s\"*\u2014implies they are rejecting the idea of external communication or assistance, possibly in a scientific or technical context. The abruptness suggests frustration or resignation about finding someone to discuss their work with.",
+    "receipts": [],
+    "shared_vision": true,
+    "prefill_chunk_size": "256"
+  },
+  {
+    "case": "playing9",
+    "mode": "expanded",
+    "model": "8b",
+    "elapsed_s": 28.07353019999573,
+    "emitted": [
+      {
+        "seconds": 6.472653699980583,
+        "text": "The speaker is discussing concepts related to quantum mechanics and propulsion, suggesting that certain objects or entities might manipulate quantum states to achieve unusual behaviors."
+      },
+      {
+        "seconds": 8.47558669996215,
+        "text": "Specifically, they mention:\n\n- \"Four observables\"\u2014likely referring to measurable properties in quantum systems."
+      },
+      {
+        "seconds": 11.079347699997015,
+        "text": "- \"Propulsions\"\u2014including inertia and the ability to move through solid objects (like mountains or water) without visible interaction."
+      },
+      {
+        "seconds": 14.9752535999869,
+        "text": "- A hypothetical mechanism where altering the quantum state of atoms or molecules in a body could allow passage through barriers (e.g., water or solid matter) by bypassing classical physical constraints."
+      },
+      {
+        "seconds": 17.723589900007937,
+        "text": "- The idea of \"quantum numbers\" and the Pauli exclusion principle, which governs how particles occupy states in quantum mechanics."
+      },
+      {
+        "seconds": 22.326010899967514,
+        "text": "The speaker also implies that this phenomenon might require being in a non-classical state (e.g., a \"quantum mechanical can\" or a different \"universe of universes\") to explain how such movement is possible."
+      },
+      {
+        "seconds": 27.928802000009455,
+        "text": "The speaker also suggests that the ability to traverse objects or environments (like underwater or through mountains) could stem from manipulating quantum states, possibly invoking principles like the exclusion principle to justify how this might occur without classical friction or resistance."
+      }
+    ],
+    "status": [
+      "done"
+    ],
+    "answer": "The speaker is discussing concepts related to quantum mechanics and propulsion, suggesting that certain objects or entities might manipulate quantum states to achieve unusual behaviors. Specifically, they mention:\n\n- \"Four observables\"\u2014likely referring to measurable properties in quantum systems. - \"Propulsions\"\u2014including inertia and the ability to move through solid objects (like mountains or water) without visible interaction. - A hypothetical mechanism where altering the quantum state of atoms or molecules in a body could allow passage through barriers (e.g., water or solid matter) by bypassing classical physical constraints. - The idea of \"quantum numbers\" and the Pauli exclusion principle, which governs how particles occupy states in quantum mechanics. The speaker also implies that this phenomenon might require being in a non-classical state (e.g., a \"quantum mechanical can\" or a different \"universe of universes\") to explain how such movement is possible. The speaker also suggests that the ability to traverse objects or environments (like underwater or through mountains) could stem from manipulating quantum states, possibly invoking principles like the exclusion principle to justify how this might occur without classical friction or resistance.",
+    "receipts": [],
+    "shared_vision": true,
+    "prefill_chunk_size": "256"
+  },
+  {
+    "case": "image1",
+    "mode": "expanded",
+    "model": "8b",
+    "elapsed_s": 10.101519399962854,
+    "emitted": [
+      {
+        "seconds": 6.4232357000000775,
+        "text": "In the newest image, I see a man in a white shirt sitting at a desk with a microphone."
+      },
+      {
+        "seconds": 7.538570599979721,
+        "text": "He is gesturing with his right hand while speaking."
+      },
+      {
+        "seconds": 8.348546999972314,
+        "text": "The background consists of a stone wall."
+      },
+      {
+        "seconds": 9.88710309995804,
+        "text": "The scene appears to be indoors, likely in a presentation or lecture setting."
+      }
+    ],
+    "status": [
+      "done"
+    ],
+    "answer": "In the newest image, I see a man in a white shirt sitting at a desk with a microphone. He is gesturing with his right hand while speaking. The background consists of a stone wall. The scene appears to be indoors, likely in a presentation or lecture setting.",
+    "receipts": [],
+    "shared_vision": true,
+    "prefill_chunk_size": "256"
+  }
+]

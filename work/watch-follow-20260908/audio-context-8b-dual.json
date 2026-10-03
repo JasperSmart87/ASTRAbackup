@@ -1,0 +1,33 @@
+[
+  {
+    "case": "playing11",
+    "mode": "baseline",
+    "model": "8b",
+    "elapsed_s": 17.118561699986458,
+    "emitted": [
+      {
+        "seconds": 7.823271000001114,
+        "text": "From the latest audio transcript, the speaker appears to be discussing quantum error correction (QEC) and perturbation theory, specifically returning to a topic about further developments in that area."
+      },
+      {
+        "seconds": 10.966752399981488,
+        "text": "The phrase *\"back to a further perturbation theory QEC\"* suggests they are explaining a technical concept related to quantum computing or quantum physics, likely about correcting errors in quantum systems using theoretical models."
+      },
+      {
+        "seconds": 14.050048899953254,
+        "text": "The audio does not provide enough context to determine the speaker\u2019s exact intent or audience, but the focus seems to be on quantum error correction techniques and their theoretical refinements."
+      },
+      {
+        "seconds": 16.933968400000595,
+        "text": "If you\u2019d like, I can clarify whether this is a lecture, research discussion, or another context\u2014but I\u2019ll need more specific details from the speaker or additional context."
+      }
+    ],
+    "status": [
+      "done"
+    ],
+    "answer": "From the latest audio transcript, the speaker appears to be discussing quantum error correction (QEC) and perturbation theory, specifically returning to a topic about further developments in that area. The phrase *\"back to a further perturbation theory QEC\"* suggests they are explaining a technical concept related to quantum computing or quantum physics, likely about correcting errors in quantum systems using theoretical models. The audio does not provide enough context to determine the speaker\u2019s exact intent or audience, but the focus seems to be on quantum error correction techniques and their theoretical refinements. If you\u2019d like, I can clarify whether this is a lecture, research discussion, or another context\u2014but I\u2019ll need more specific details from the speaker or additional context.",
+    "receipts": [],
+    "shared_vision": true,
+    "prefill_chunk_size": "256"
+  }
+]

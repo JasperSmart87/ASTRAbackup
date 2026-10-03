@@ -1,6 +1,0 @@
-[milestone] starting 01/08/2026 15:27:58.54 
-[run_astra] using virgin .venv Python (no local .venv in this folder
-[run_astra] using virgin models under C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models
-[run_astra] cwd=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra
-[run_astra] python=C:\Astra\ASTRA_virgin_start_FINAL\astra_virgin\.venv\Scripts\python.exe
-[run_astra] architect=C:\Astra\ASTRA_virgin_start_FINAL\astra_virgin\models\qwen2.5-coder-7b

@@ -1,0 +1,220 @@
+{
+  "playback_windows": [
+    [
+      1788888730.962155,
+      1788888738.255305
+    ],
+    [
+      1788888738.480201,
+      1788888739.087821
+    ],
+    [
+      1788888745.5490975,
+      1788888756.8211775
+    ],
+    [
+      1788888756.8364565,
+      1788888757.5266864
+    ],
+    [
+      1788888763.7125146,
+      1788888768.6854346
+    ],
+    [
+      1788888768.6996138,
+      1788888769.2943938
+    ]
+  ],
+  "overlapping_audio": [
+    {
+      "text": "years now. They put these up in great big boxes and they shoot them out one of the",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 137.9,
+      "wps": 4.51,
+      "at": 1788888734.2607157,
+      "processed_at": 1788888735.492179,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript",
+      "source": {
+        "root_pid": 19388,
+        "pid": 14432,
+        "process_name": "DuckDuckGo.WebView.exe",
+        "created": 1788690458.169547,
+        "excludes_astra": true,
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included"
+      }
+    },
+    {
+      "text": "at a time and sometimes they have little tiny propulsion systems in them.",
+      "voice": "",
+      "label": "mid fast strong",
+      "hz": 160.0,
+      "wps": 3.26,
+      "at": 1788888737.860775,
+      "processed_at": 1788888739.4218051,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript",
+      "source": {
+        "root_pid": 19388,
+        "pid": 14432,
+        "process_name": "DuckDuckGo.WebView.exe",
+        "created": 1788690458.169547,
+        "excludes_astra": true,
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included"
+      }
+    },
+    {
+      "text": "them and sometimes they don't. And they're little tiny, tiny.",
+      "voice": "",
+      "label": "low strong",
+      "hz": 149.5,
+      "wps": 2.51,
+      "at": 1788888741.511573,
+      "processed_at": 1788888743.1789453,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript",
+      "source": {
+        "root_pid": 19388,
+        "pid": 14432,
+        "process_name": "DuckDuckGo.WebView.exe",
+        "created": 1788690458.169547,
+        "excludes_astra": true,
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included"
+      }
+    },
+    {
+      "text": "90 satellites. Again, this is a cartoon. This is not",
+      "voice": "",
+      "label": "low strong",
+      "hz": 139.1,
+      "wps": 2.51,
+      "at": 1788888745.5640442,
+      "processed_at": 1788888747.0587626,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript",
+      "source": {
+        "root_pid": 19388,
+        "pid": 14432,
+        "process_name": "DuckDuckGo.WebView.exe",
+        "created": 1788690458.169547,
+        "excludes_astra": true,
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included"
+      }
+    },
+    {
+      "text": "[laughter]",
+      "voice": "",
+      "label": "low slow strong laughter",
+      "hz": 127.0,
+      "wps": 1.27,
+      "at": 1788888745.611286,
+      "processed_at": 1788888748.215771,
+      "duration_s": 0.7893333333333333,
+      "kind": "sound_event",
+      "source": {
+        "root_pid": 19388,
+        "pid": 14432,
+        "process_name": "DuckDuckGo.WebView.exe",
+        "created": 1788690458.169547,
+        "excludes_astra": true,
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included"
+      }
+    },
+    {
+      "text": "Okay, our dream is to build something like this or",
+      "voice": "",
+      "label": "mid strong",
+      "hz": 160.0,
+      "wps": 2.51,
+      "at": 1788888749.7206335,
+      "processed_at": 1788888751.304522,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript",
+      "source": {
+        "root_pid": 19388,
+        "pid": 14432,
+        "process_name": "DuckDuckGo.WebView.exe",
+        "created": 1788690458.169547,
+        "excludes_astra": true,
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included"
+      }
+    },
+    {
+      "text": "Yet with a vendor who builds things like this, and is it a roughly the same size? It would be the...",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 139.1,
+      "wps": 5.26,
+      "at": 1788888754.3709671,
+      "processed_at": 1788888755.8597887,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript",
+      "source": {
+        "root_pid": 19388,
+        "pid": 14432,
+        "process_name": "DuckDuckGo.WebView.exe",
+        "created": 1788690458.169547,
+        "excludes_astra": true,
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included"
+      }
+    },
+    {
+      "text": "It would be the exact same size. This is an exact copy of a U3 CubeSat.",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 135.6,
+      "wps": 4.01,
+      "at": 1788888758.0206478,
+      "processed_at": 1788888759.8384514,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript",
+      "source": {
+        "root_pid": 19388,
+        "pid": 14432,
+        "process_name": "DuckDuckGo.WebView.exe",
+        "created": 1788690458.169547,
+        "excludes_astra": true,
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included"
+      }
+    },
+    {
+      "text": "to have this be the propulsion module. And the propulsion module would look",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 142.9,
+      "wps": 3.26,
+      "at": 1788888766.2409272,
+      "processed_at": 1788888767.8269155,
+      "duration_s": 3.989333333333333,
+      "kind": "transcript",
+      "source": {
+        "root_pid": 19388,
+        "pid": 14432,
+        "process_name": "DuckDuckGo.WebView.exe",
+        "created": 1788690458.169547,
+        "excludes_astra": true,
+        "mode": "selected_application",
+        "status": "listening",
+        "label": "selected application audio; other tabs in the same application may be included"
+      }
+    }
+  ],
+  "reply": "From the latest video and audio, the speaker appears to be discussing a shift in their professional focus. The audio transcript shows them mentioning leaving their NASA job to dedicate full time to a new project, emphasizing that this is their first full-time commitment to this work in 12 years. They also mention that time and resources will be critical for scaling up efforts. The visual observation shows a man in a white polo shirt, likely the speaker, sitting in front of a microphone, laptop, and various items on a table. The background includes a stained-glass window, suggesting a formal or semi-formal setting."
+}

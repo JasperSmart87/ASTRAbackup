@@ -1,7 +1,12 @@
-"""Token account. Working context is 2048 (prompt + answer).
+"""Token account. One budget for prompt + answer, set by WORKING.
 
-Cause: callers asked for 8560 output, 8192 architect, 4096 input.
-The box can actually hold ~2048. Over-ask truncates or 400s.
+Cause: callers asked for 8560 output, 8192 architect, 4096 input, against
+a budget far smaller than any of them. Over-ask truncates or 400s.
+
+The size is per-model and env-driven (ASTRA_WORKING_CONTEXT), retuned
+alongside config.py:114 -- the two read the same variable and must agree.
+The old "~2048" here was measured against the previous architect and
+outlived it.
 
 Law: one budget. Prompt + max_tokens <= WORKING. Every call is logged.
 """
@@ -13,13 +18,20 @@ import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-WORKING = int(os.environ.get("ASTRA_WORKING_CONTEXT", "2048"))
+# Matches config.py:114. These two read the SAME env var and disagreed on
+# the fallback (8192 there, 2048 here), so with nothing set the trimmer ran
+# at a quarter of the configured context and cut history that did not need
+# cutting. Per-model by design -- retune both together, never one alone.
+WORKING = int(os.environ.get("ASTRA_WORKING_CONTEXT", "8192"))
 RESERVE_MIN = 192
 LEDGER = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                       "token_ledger.jsonl")
+# Derived, never written out. This is what SHE is told her limit is; a
+# hardcoded number here becomes a false statement about her own context
+# the moment the budget is retuned.
 NOTICE = (
-    "Working context is 2048 tokens (prompt + answer). "
-    "Stay inside it. Short answers."
+    "Working context is {} tokens (prompt + answer). "
+    "Stay inside it. Short answers.".format(WORKING)
 )
 
 
@@ -106,7 +118,7 @@ def _trim_system(msgs: List[Dict[str, Any]], budget: int) -> List[Dict[str, Any]
     tail = keep - head
     sys["content"] = (
         body[:head]
-        + "\n[middle trimmed to 2048-token working context]\n"
+        + "\n[middle trimmed to {}-token working context]\n".format(WORKING)
         + body[-tail:]
     )
     out = list(msgs)
@@ -128,7 +140,32 @@ def fit_messages(
     msgs = _trim_system(msgs, budget)
     est = estimate_messages(msgs)
     keep_n = 1 + KEEP_TURNS
+    # Drop whole user+assistant turns. Deleting a single message leaves an
+    # assistant sitting directly after the system message, and a chat template
+    # that requires alternating roles (ministral) refuses the whole request --
+    # the caller then serves a cached reply, which reads as the model answering
+    # when it never did. Step down to 1 only when a pair would cut past keep_n.
+    has_tools = any(m.get('role') == 'tool' or m.get('tool_calls') for m in msgs)
     while est > budget and len(msgs) > keep_n:
+        if has_tools:
+            # Keep the user's request and remove an entire old tool exchange.
+            # A result cannot survive without the assistant call that owns it.
+            calls = [i for i, m in enumerate(msgs) if m.get('role') == 'assistant' and m.get('tool_calls')]
+            if len(calls) < 2:
+                break
+            start = calls[0]
+            end = start + 1
+            while end < len(msgs) and msgs[end].get('role') == 'tool':
+                end += 1
+            del msgs[start:end]
+        else:
+            step = 2 if (len(msgs) - 2) >= keep_n else 1
+            del msgs[1:1 + step]
+        est = estimate_messages(msgs)
+    # A list that was already mid-turn cannot be fixed by pair-deletion alone,
+    # so make the invariant explicit: the first turn after the system message
+    # is a user turn.
+    if not has_tools and len(msgs) > 1 and str(msgs[1].get("role") or "") == "assistant":
         del msgs[1]
         est = estimate_messages(msgs)
     if est > budget:
@@ -139,7 +176,8 @@ def fit_messages(
         body = str(last.get("content") or "")
         keep = max(80, (budget - estimate_messages(msgs[:-1]) - 8) * 3)
         if len(body) > keep:
-            last["content"] = body[:keep] + "\n[trimmed to 2048-token working context]"
+            last["content"] = body[:keep] + (
+                "\n[trimmed to {}-token working context]".format(WORKING))
             msgs[-1] = last
             est = estimate_messages(msgs)
     return msgs, est

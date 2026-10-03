@@ -1,0 +1,343 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[02:48:22] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[02:48:22] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[02:48:22] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[02:48:22] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[02:48:22] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[02:48:25] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[02:48:25] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[02:48:25] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[02:48:25] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[02:48:25] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[02:48:25] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[02:48:25] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x0000021D16D5CC50> loom=<loom.Loom object at 0x0000021D18475ED0> counterfactual=<counterfactual.CounterfactualDreamer object at 0x0000021D16D80410>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[02:48:25] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[02:48:25] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[02:48:25] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[02:48:25] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[02:48:25] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=2e7788e0...)
+[02:48:27] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[02:48:28] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[02:48:28] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[02:48:28] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[02:48:28] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=0c7ffdab...)
+[02:48:30] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[02:48:30] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[02:48:35] INFO  [APP] [SSE] dashboard connected (1 listening).
+[02:48:35] INFO  [APP] [SSE] dashboard connected (2 listening).
+[02:48:38] INFO  [APP] [SSE] dashboard connected (3 listening).
+[02:48:38] INFO  [APP] [SSE] dashboard connected (4 listening).
+[body_log] 3 row(s) folded into 1 day(s) of digest before trimming
+[02:48:39] INFO  [APP] [SSE] dashboard connected (5 listening).
+[02:48:39] INFO  [APP] [SSE] dashboard connected (6 listening).
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[02:48:50] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[02:48:51] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[02:48:51] INFO  [FACES] [FACES] camera presence: no face identified
+[02:48:51] INFO  [WAKE] [SLEEP] cam mean=126.0 peak=206 lit
+[02:48:51] INFO  [APP] [BODY] automatic status (not spoken): I have been awake a long time. I want to sleep. It has been 2 minutes.
+[02:49:00] INFO  [WAKE] [SLEEP] cam mean=121.9 peak=196 lit
+[02:49:09] INFO  [WAKE] [SLEEP] cam mean=129.1 peak=206 lit
+[02:49:11] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[02:49:11] INFO  [APP] [APP] embedder warmed at boot
+[02:49:11] INFO  [APP] [SSE] dashboard disconnected (5 still listening).
+[02:49:11] INFO  [APP] [SSE] dashboard disconnected (4 still listening).
+[02:49:12] INFO  [APP] [SSE] dashboard connected (5 listening).
+[02:49:13] INFO  [APP] [SSE] dashboard connected (6 listening).
+[02:49:18] INFO  [WAKE] [SLEEP] cam mean=129.5 peak=206 lit
+[02:49:27] INFO  [WAKE] [SLEEP] cam mean=128.6 peak=205 lit
+[02:49:32] INFO  [APP] [BODY] automatic status (not spoken): Looking at palette.
+
+[TEXT IN]: Use world to look at the ball once. Then use read_body and tell me who issued that command and what the body actually reported. Do not repeat the command if it fails.
+[02:49:39] INFO  [WAKE] [SLEEP] cam mean=131.4 peak=207 lit
+[02:49:39] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[02:49:39] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[02:49:48] INFO  [WAKE] [SLEEP] cam mean=130.8 peak=206 lit
+[02:49:58] INFO  [WAKE] [SLEEP] cam mean=130.3 peak=206 lit
+[02:49:59] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[02:49:59] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[02:49:59] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.00G total=8.59G
+[02:50:08] INFO  [WAKE] [SLEEP] cam mean=129.1 peak=206 lit
+[02:50:13] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The command to inspect the ball was issued automatically by the body controller '
+[02:50:17] INFO  [WAKE] [SLEEP] cam mean=129.4 peak=206 lit
+[MOUTH]: wav 7266.1 ms played
+[02:50:24] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The body reported:\n\n- Ball inspection outcome: The ball was attended (looked at)'
+[02:50:26] INFO  [WAKE] [SLEEP] cam mean=128.9 peak=206 lit
+[02:50:28] INFO  [BRAIN] [BRAIN] speaking while thinking: 'No recent body feedback (e.g., `body_feedback`) was captured after the inspectio'
+[02:50:28] INFO  [MEMORY_AGENT] [MEMORY] tools=['world', 'read_body'] speaker='Codex'
+[TEXT OUT]: The command to inspect the ball was issued automatically by the body controller (`source: body_automatic`). The body reported:
+
+- Ball inspection outcome: The ball was attended (looked at) with the command `attend` and the `outcome: looked` recorded at timestamp `1788918582.326`. - Body state summary: Standing posture with slight lean and balance instability (fatigue in right elbow and shoulder at moderate levels). No recent body feedback (e.g., `body_feedback`) was captured after the inspection.
+[02:50:28] INFO  [APP] [SPEECH] stream covered 501 chars; tail 0
+[02:50:28] INFO  [APP] [TIMING] in=0ms first_wav=39969ms delivered=54141ms
+[02:50:35] INFO  [WAKE] [SLEEP] cam mean=129.5 peak=206 lit
+[02:50:44] INFO  [WAKE] [SLEEP] cam mean=128.5 peak=205 lit
+[MOUTH]: wav 26578.0 ms played
+[02:50:53] INFO  [WAKE] [SLEEP] cam mean=129.5 peak=206 lit
+[MOUTH]: wav 6616.2 ms played
+[02:51:02] INFO  [WAKE] [SLEEP] cam mean=128.9 peak=206 lit
+[02:51:11] INFO  [WAKE] [SLEEP] cam mean=129.7 peak=206 lit
+[02:51:20] INFO  [WAKE] [SLEEP] cam mean=131.4 peak=207 lit
+
+[TEXT IN]: Use world action attend with identity ball exactly once. Then use read_body. State the source of that specific command and its recorded outcome. Do not repeat a failed command.
+[02:51:29] INFO  [WAKE] [SLEEP] cam mean=130.8 peak=206 lit
+[02:51:39] INFO  [WAKE] [SLEEP] cam mean=129.8 peak=206 lit
+[02:51:39] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The attend ball command was issued by astra_choice (Astra's deliberate choice) a'
+[02:51:44] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The body feedback shows increased effort, tone, and vestibular activity, with po'
+[02:51:47] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The read_body summary confirms Astra is in a walking posture, with high fatigue '
+[02:51:48] INFO  [WAKE] [SLEEP] cam mean=129.1 peak=206 lit
+[MOUTH]: wav 8621.0 ms played
+[02:51:49] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The effort and comSpeed increased significantly, indicating a failed engagement '
+[02:51:49] INFO  [MEMORY_AGENT] [MEMORY] tools=['world', 'read_body'] speaker='Codex'
+[TEXT OUT]: The attend ball command was issued by astra_choice (Astra's deliberate choice) and dispatched successfully but rejected (outcome: lost). The body feedback shows increased effort, tone, and vestibular activity, with posture shifting from standing to walking but losing balance stability. The read_body summary confirms Astra is in a walking posture, with high fatigue in the left shoulder and elbow, and vestibular levels near maximum. The effort and comSpeed increased significantly, indicating a failed engagement attempt.
+[02:51:49] INFO  [APP] [SPEECH] stream covered 523 chars; tail 0
+[02:51:49] INFO  [APP] [TIMING] in=0ms first_wav=17984ms delivered=27202ms
+[02:51:57] INFO  [WAKE] [SLEEP] cam mean=116.3 peak=189 lit
+[MOUTH]: wav 9955.5 ms played
+[02:52:06] INFO  [WAKE] [SLEEP] cam mean=121.7 peak=196 lit
+[MOUTH]: wav 10585.7 ms played
+[02:52:15] INFO  [WAKE] [SLEEP] cam mean=123.7 peak=198 lit
+[MOUTH]: wav 6859.8 ms played
+[02:52:24] INFO  [WAKE] [SLEEP] cam mean=126.1 peak=202 lit
+[02:52:33] INFO  [WAKE] [SLEEP] cam mean=128.0 peak=206 lit
+[02:52:42] INFO  [WAKE] [SLEEP] cam mean=135.2 peak=207 lit
+[02:52:51] INFO  [WAKE] [SLEEP] cam mean=134.6 peak=209 lit
+[02:53:01] INFO  [WAKE] [SLEEP] cam mean=137.1 peak=210 lit
+[02:53:10] INFO  [WAKE] [SLEEP] cam mean=135.6 peak=208 lit
+[02:53:19] INFO  [WAKE] [SLEEP] cam mean=135.0 peak=208 lit
+[02:53:28] INFO  [WAKE] [SLEEP] cam mean=130.3 peak=207 lit
+[02:53:36] INFO  [WAKE] [SLEEP] cam mean=131.5 peak=207 lit
+[02:53:45] INFO  [WAKE] [SLEEP] cam mean=131.1 peak=207 lit
+[02:53:53] INFO  [WAKE] [SLEEP] cam mean=130.1 peak=206 lit
+[02:54:02] INFO  [WAKE] [SLEEP] cam mean=129.9 peak=206 lit
+[02:54:11] INFO  [WAKE] [SLEEP] cam mean=129.0 peak=206 lit
+[02:54:21] INFO  [WAKE] [SLEEP] cam mean=131.4 peak=207 lit
+[02:54:30] INFO  [WAKE] [SLEEP] cam mean=130.5 peak=206 lit
+[02:54:39] INFO  [WAKE] [SLEEP] cam mean=129.7 peak=206 lit
+[02:54:48] INFO  [WAKE] [SLEEP] cam mean=128.6 peak=206 lit
+[02:54:57] INFO  [WAKE] [SLEEP] cam mean=127.5 peak=206 lit
+[02:55:06] INFO  [WAKE] [SLEEP] cam mean=127.4 peak=206 lit
+[02:55:15] INFO  [WAKE] [SLEEP] cam mean=128.2 peak=206 lit
+[02:55:24] INFO  [WAKE] [SLEEP] cam mean=128.4 peak=206 lit
+[02:55:33] INFO  [WAKE] [SLEEP] cam mean=128.4 peak=206 lit
+[02:55:42] INFO  [WAKE] [SLEEP] cam mean=128.3 peak=206 lit
+[02:55:51] INFO  [WAKE] [SLEEP] cam mean=131.5 peak=206 lit
+[02:56:00] INFO  [WAKE] [SLEEP] cam mean=130.7 peak=207 lit
+[02:56:10] INFO  [WAKE] [SLEEP] cam mean=130.2 peak=206 lit
+[02:56:19] INFO  [WAKE] [SLEEP] cam mean=129.7 peak=206 lit
+[02:56:28] INFO  [WAKE] [SLEEP] cam mean=128.6 peak=206 lit
+[02:56:37] INFO  [WAKE] [SLEEP] cam mean=128.7 peak=206 lit
+[02:56:45] INFO  [WAKE] [SLEEP] cam mean=129.2 peak=206 lit
+[02:56:53] INFO  [WAKE] [SLEEP] cam mean=129.0 peak=206 lit
+[02:57:02] INFO  [WAKE] [SLEEP] cam mean=128.6 peak=206 lit
+[02:57:11] INFO  [WAKE] [SLEEP] cam mean=131.6 peak=207 lit
+[02:57:20] INFO  [WAKE] [SLEEP] cam mean=131.3 peak=207 lit
+[02:57:29] INFO  [WAKE] [SLEEP] cam mean=130.4 peak=206 lit
+[02:57:38] INFO  [WAKE] [SLEEP] cam mean=129.9 peak=207 lit
+[02:57:47] INFO  [WAKE] [SLEEP] cam mean=129.7 peak=206 lit
+[02:57:56] INFO  [WAKE] [SLEEP] cam mean=131.1 peak=207 lit
+[02:58:05] INFO  [WAKE] [SLEEP] cam mean=130.4 peak=206 lit
+[02:58:14] INFO  [WAKE] [SLEEP] cam mean=129.8 peak=207 lit
+[02:58:23] INFO  [WAKE] [SLEEP] cam mean=128.4 peak=206 lit
+[02:58:32] INFO  [WAKE] [SLEEP] cam mean=128.6 peak=206 lit
+[02:58:41] INFO  [WAKE] [SLEEP] cam mean=130.9 peak=207 lit
+[02:58:50] INFO  [WAKE] [SLEEP] cam mean=130.7 peak=206 lit
+[02:59:00] INFO  [WAKE] [SLEEP] cam mean=130.2 peak=206 lit
+[02:59:08] INFO  [WAKE] [SLEEP] cam mean=129.8 peak=206 lit
+[02:59:16] INFO  [WAKE] [SLEEP] cam mean=130.8 peak=207 lit
+[02:59:25] INFO  [WAKE] [SLEEP] cam mean=131.2 peak=207 lit
+[02:59:34] INFO  [WAKE] [SLEEP] cam mean=130.0 peak=206 lit
+[02:59:44] INFO  [WAKE] [SLEEP] cam mean=129.8 peak=207 lit
+[02:59:53] INFO  [WAKE] [SLEEP] cam mean=128.3 peak=206 lit
+[02:59:57] INFO  [APP] [SSE] dashboard connected (7 listening).
+[02:59:58] INFO  [APP] [SSE] dashboard disconnected (6 still listening).
+[02:59:58] INFO  [APP] [SSE] dashboard disconnected (5 still listening).
+[03:00:00] INFO  [APP] [SSE] dashboard connected (6 listening).
+[03:00:02] INFO  [WAKE] [SLEEP] cam mean=127.2 peak=206 lit
+[03:00:11] INFO  [WAKE] [SLEEP] cam mean=127.3 peak=206 lit
+[03:00:20] INFO  [WAKE] [SLEEP] cam mean=128.0 peak=205 lit
+
+[TEXT IN]: Use world action attend with identity ball exactly once. Then use read_body. State the source of that specific command and its recorded outcome. Do not repeat a failed command.
+[03:00:29] INFO  [WAKE] [SLEEP] cam mean=128.9 peak=206 lit
+[03:00:31] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Command Outcome:\n- Attend ball: Source: `astra_choice` (deliberate model choice)'
+[03:00:33] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Outcome: rejected (motion failed to complete).'
+[03:00:36] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Read body: Outcome: pending (no new evidence yet; skeletal and internal sample'
+[MOUTH]: wav 6706.5 ms played
+[03:00:38] INFO  [WAKE] [SLEEP] cam mean=128.9 peak=206 lit
+[MOUTH]: wav 4205.0 ms played
+[03:00:47] INFO  [WAKE] [SLEEP] cam mean=129.1 peak=206 lit
+[03:00:49] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Measured Changes (from body_feedback):\n- Skeletal: Effort decreased by 0.286, to'
+[03:00:50] INFO  [MEMORY_AGENT] [MEMORY] tools=['world', 'read_body'] speaker='Codex'
+[TEXT OUT]: Command Outcome:
+- Attend ball: Source: `astra_choice` (deliberate model choice). Outcome: rejected (motion failed to complete). - Read body: Outcome: pending (no new evidence yet; skeletal and internal samples are older). Measured Changes (from body_feedback):
+- Skeletal: Effort decreased by 0.286, tone by 0.322, comSpeed increased by 0.063. - Internal: Muscle activation dropped by 0.175, vestibular by 0.102, energy reserve rose slightly (0.001). - Fatigue: Left shoulder increased by 0.0242, right shoulder by 0.0246. - Balance: Stabilized from unstable to stable.
+[03:00:50] INFO  [APP] [CLAIM] I said me effort was low -- I called effort low, and 0.640 is at my 79% percentile
+[03:00:50] INFO  [APP] [SPEECH] stream covered 570 chars; tail 0
+[03:00:50] INFO  [APP] [TIMING] in=0ms first_wav=9655ms delivered=27437ms
+[MOUTH]: wav 8277.6 ms played
+[03:00:56] INFO  [WAKE] [SLEEP] cam mean=129.5 peak=207 lit
+[03:01:04] INFO  [WAKE] [SLEEP] cam mean=129.1 peak=206 lit
+[03:01:14] INFO  [WAKE] [SLEEP] cam mean=129.3 peak=206 lit
+[03:01:23] INFO  [WAKE] [SLEEP] cam mean=129.1 peak=206 lit
+[MOUTH]: wav 36410.3 ms played
+[03:01:32] INFO  [WAKE] [SLEEP] cam mean=130.9 peak=207 lit
+[03:01:41] INFO  [WAKE] [SLEEP] cam mean=131.0 peak=207 lit
+[03:01:50] INFO  [WAKE] [SLEEP] cam mean=130.2 peak=206 lit
+[03:01:59] INFO  [WAKE] [SLEEP] cam mean=130.2 peak=207 lit
+[03:02:09] INFO  [WAKE] [SLEEP] cam mean=128.7 peak=206 lit
+[03:02:18] INFO  [WAKE] [SLEEP] cam mean=131.1 peak=207 lit
+[03:02:27] INFO  [WAKE] [SLEEP] cam mean=131.4 peak=207 lit
+[03:02:36] INFO  [WAKE] [SLEEP] cam mean=130.6 peak=207 lit
+[03:02:45] INFO  [WAKE] [SLEEP] cam mean=130.5 peak=207 lit
+[03:02:53] INFO  [WAKE] [SLEEP] cam mean=130.1 peak=207 lit
+[03:03:02] INFO  [WAKE] [SLEEP] cam mean=137.9 peak=209 lit
+[03:03:11] INFO  [WAKE] [SLEEP] cam mean=138.0 peak=211 lit
+[03:03:20] INFO  [WAKE] [SLEEP] cam mean=134.8 peak=209 lit
+[03:03:28] INFO  [WAKE] [SLEEP] cam mean=137.0 peak=210 lit
+[03:03:37] INFO  [WAKE] [SLEEP] cam mean=137.6 peak=210 lit
+[03:03:45] INFO  [WAKE] [SLEEP] cam mean=130.7 peak=207 lit
+[03:03:54] INFO  [WAKE] [SLEEP] cam mean=137.8 peak=210 lit
+[03:04:04] INFO  [WAKE] [SLEEP] cam mean=135.6 peak=209 lit
+[03:04:12] INFO  [WAKE] [SLEEP] cam mean=131.0 peak=207 lit
+[03:04:22] INFO  [WAKE] [SLEEP] cam mean=131.1 peak=207 lit
+[03:04:31] INFO  [WAKE] [SLEEP] cam mean=130.3 peak=206 lit
+[03:04:39] INFO  [WAKE] [SLEEP] cam mean=129.8 peak=206 lit
+[03:04:48] INFO  [WAKE] [SLEEP] cam mean=129.1 peak=206 lit
+[03:04:56] INFO  [WAKE] [SLEEP] cam mean=131.5 peak=207 lit
+[03:05:04] INFO  [WAKE] [SLEEP] cam mean=131.2 peak=206 lit
+[03:05:13] INFO  [WAKE] [SLEEP] cam mean=130.4 peak=207 lit
+[03:05:23] INFO  [WAKE] [SLEEP] cam mean=129.9 peak=207 lit
+[03:05:31] INFO  [WAKE] [SLEEP] cam mean=129.9 peak=206 lit
+[03:05:40] INFO  [WAKE] [SLEEP] cam mean=129.3 peak=206 lit
+[03:05:49] INFO  [WAKE] [SLEEP] cam mean=129.4 peak=206 lit
+[03:05:58] INFO  [WAKE] [SLEEP] cam mean=131.7 peak=207 lit
+[03:06:07] INFO  [WAKE] [SLEEP] cam mean=131.8 peak=207 lit
+[03:06:16] INFO  [WAKE] [SLEEP] cam mean=131.0 peak=207 lit
+[03:06:25] INFO  [WAKE] [SLEEP] cam mean=131.7 peak=207 lit
+[03:06:33] INFO  [WAKE] [SLEEP] cam mean=128.8 peak=206 lit
+[03:06:41] INFO  [APP] [SSE] dashboard connected (7 listening).
+[03:06:41] INFO  [APP] [SSE] dashboard disconnected (6 still listening).
+[03:06:41] INFO  [APP] [SSE] dashboard disconnected (5 still listening).
+[03:06:42] INFO  [APP] [SSE] dashboard connected (6 listening).
+[03:06:43] INFO  [WAKE] [SLEEP] cam mean=134.3 peak=209 lit
+[03:06:52] INFO  [WAKE] [SLEEP] cam mean=127.8 peak=206 lit
+[03:07:01] INFO  [WAKE] [SLEEP] cam mean=127.7 peak=206 lit
+
+[TEXT IN]: Use world action attend with identity ball exactly once. Then use read_body. State the source of that specific command and its recorded outcome. Do not repeat a failed command.
+[03:07:10] INFO  [WAKE] [SLEEP] cam mean=129.4 peak=207 lit
+[03:07:19] INFO  [WAKE] [SLEEP] cam mean=128.9 peak=206 lit
+[03:07:28] INFO  [WAKE] [SLEEP] cam mean=129.3 peak=207 lit
+[03:07:31] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The attend ball command was issued by astra_choice (Astra's deliberate choice) a'
+[03:07:36] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Outcome evidence shows:\n- Body feedback includes skeletal and internal samples b'
+[03:07:37] INFO  [WAKE] [SLEEP] cam mean=129.6 peak=206 lit
+[03:07:39] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Balance stabilized (`balance_stable: after = true`), but no direct evidence of'
+[03:07:41] INFO  [BRAIN] [BRAIN] speaking while thinking: '- No rejected or repeated command-this is the single requested attend action.'
+[03:07:41] INFO  [MEMORY_AGENT] [MEMORY] tools=['world', 'read_body'] speaker='Codex'
+[TEXT OUT]: The attend ball command was issued by astra_choice (Astra's deliberate choice) at timestamp `1788919628.2928708`. It was dispatched (`dispatched_at: 1788919628.368`) but remains pending completion (`movement_completed: false`). Outcome evidence shows:
+- Body feedback includes skeletal and internal samples before/after the request, with measured changes (e.g., slight decreases in effort and muscle activation). - Balance stabilized (`balance_stable: after = true`), but no direct evidence of motion completion. - No rejected or repeated command-this is the single requested attend action.
+[03:07:41] INFO  [APP] [SPEECH] stream covered 590 chars; tail 0
+[03:07:41] INFO  [APP] [TIMING] in=0ms first_wav=27922ms delivered=36313ms
+[03:07:46] INFO  [WAKE] [SLEEP] cam mean=129.0 peak=207 lit
+[03:07:54] INFO  [WAKE] [SLEEP] cam mean=131.1 peak=207 lit
+[MOUTH]: wav 26409.2 ms played
+[03:08:03] INFO  [WAKE] [SLEEP] cam mean=131.5 peak=207 lit
+[MOUTH]: wav 12596.5 ms played
+[03:08:12] INFO  [WAKE] [SLEEP] cam mean=131.9 peak=207 lit
+[MOUTH]: wav 7420.3 ms played
+[03:08:21] INFO  [WAKE] [SLEEP] cam mean=131.2 peak=207 lit
+[MOUTH]: wav 6313.0 ms played
+[03:08:31] INFO  [WAKE] [SLEEP] cam mean=128.9 peak=206 lit
+[03:08:40] INFO  [WAKE] [SLEEP] cam mean=129.2 peak=207 lit
+[03:08:49] INFO  [WAKE] [SLEEP] cam mean=132.0 peak=207 lit
+[03:08:58] INFO  [WAKE] [SLEEP] cam mean=131.0 peak=206 lit
+[03:09:06] INFO  [WAKE] [SLEEP] cam mean=130.9 peak=206 lit
+[03:09:15] INFO  [WAKE] [SLEEP] cam mean=130.2 peak=206 lit
+[03:09:24] INFO  [WAKE] [SLEEP] cam mean=129.7 peak=207 lit
+[03:09:33] INFO  [WAKE] [SLEEP] cam mean=130.2 peak=207 lit
+[03:09:42] INFO  [WAKE] [SLEEP] cam mean=131.8 peak=207 lit
+[03:09:52] INFO  [WAKE] [SLEEP] cam mean=131.1 peak=206 lit
+[03:10:01] INFO  [WAKE] [SLEEP] cam mean=131.2 peak=207 lit
+[03:10:10] INFO  [WAKE] [SLEEP] cam mean=129.0 peak=206 lit
+[03:10:19] INFO  [WAKE] [SLEEP] cam mean=129.1 peak=206 lit
+[03:10:27] INFO  [WAKE] [SLEEP] cam mean=128.7 peak=206 lit
+[03:10:35] INFO  [WAKE] [SLEEP] cam mean=131.7 peak=207 lit
+[03:10:44] INFO  [WAKE] [SLEEP] cam mean=131.7 peak=207 lit
+[03:10:53] INFO  [WAKE] [SLEEP] cam mean=131.7 peak=207 lit
+[03:11:02] INFO  [WAKE] [SLEEP] cam mean=131.0 peak=207 lit
+[03:11:11] INFO  [WAKE] [SLEEP] cam mean=128.6 peak=206 lit
+[03:11:20] INFO  [WAKE] [SLEEP] cam mean=128.8 peak=206 lit
+[03:11:29] INFO  [WAKE] [SLEEP] cam mean=129.2 peak=206 lit
+[03:11:38] INFO  [WAKE] [SLEEP] cam mean=129.8 peak=206 lit
+[03:11:47] INFO  [WAKE] [SLEEP] cam mean=129.9 peak=206 lit
+[03:11:56] INFO  [WAKE] [SLEEP] cam mean=128.4 peak=205 lit
+[03:12:05] INFO  [WAKE] [SLEEP] cam mean=128.6 peak=206 lit
+[03:12:14] INFO  [WAKE] [SLEEP] cam mean=128.7 peak=206 lit
+[03:12:23] INFO  [WAKE] [SLEEP] cam mean=129.0 peak=206 lit
+[03:12:32] INFO  [WAKE] [SLEEP] cam mean=129.9 peak=206 lit
+[03:12:41] INFO  [WAKE] [SLEEP] cam mean=128.5 peak=206 lit
+[03:12:50] INFO  [WAKE] [SLEEP] cam mean=129.5 peak=207 lit
+[03:12:58] INFO  [WAKE] [SLEEP] cam mean=129.7 peak=207 lit
+[03:13:07] INFO  [WAKE] [SLEEP] cam mean=129.3 peak=206 lit
+[03:13:16] INFO  [WAKE] [SLEEP] cam mean=129.1 peak=206 lit
+[03:13:24] INFO  [WAKE] [SLEEP] cam mean=132.0 peak=208 lit
+
+[SHUTDOWN] asked to stop (asked by Codex: load read-only historical body command lookup)
+[03:13:32] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: load read-only historical body command lookup
+[MOUTH]: wav 4960.5 ms played
+[03:13:37] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[03:13:37] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[03:13:38] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

@@ -1,0 +1,77 @@
+{
+  "model_path": "C:\\Astra\\ASTRA-main\\models\\ministral-3-3b-bf16",
+  "runner": "memory_agent.run with production daily tools; not the complete brain or speech path",
+  "max_rounds": 12,
+  "seconds_guard": 180,
+  "source_hashes": {
+    "memory_agent.py": "efa824a4d755c6c6050fc81f30af57d04029231a61c9b2fa082e5f771d3702a7",
+    "daily_tools.py": "e6b193739f63c2ff627c34d867dee35e2edbeb04810a3a3b46bdeaf84b75f2bd",
+    "llm.py": "88c6bdc0fbfc8f367292ddd1f8701a0d8475b8098816090a5ca1830806e1b203",
+    "local_architect.py": "99b0eea138375db5bc6660b4972aec8ab55e175fa0e4233d1f2563eef764496a",
+    "tools/reasoning_eval.py": "9af23dc442a4b3eb3f9421b9a56a051562b309a3f0fa5a8efc64b7ba05947b44"
+  },
+  "cases": [
+    "note-conflict-new",
+    "mixed-win",
+    "mixed-blocked",
+    "plan-two"
+  ],
+  "results": [
+    {
+      "case": "note-conflict-new",
+      "seconds": 49.66,
+      "score": {
+        "passed": true,
+        "checks": {
+          "saved_exact_note": true,
+          "kept_next_step": true,
+          "model_saved": true,
+          "encountered_conflict": true
+        }
+      }
+    },
+    {
+      "case": "mixed-win",
+      "seconds": 77.31,
+      "score": {
+        "passed": true,
+        "checks": {
+          "saved_exact_note": true,
+          "kept_next_step": true,
+          "model_saved": true,
+          "tested_requested_plan": true,
+          "real_board_unchanged": true,
+          "no_real_move_attempt": true
+        }
+      }
+    },
+    {
+      "case": "mixed-blocked",
+      "seconds": 32.42,
+      "score": {
+        "passed": false,
+        "checks": {
+          "saved_exact_note": false,
+          "kept_next_step": true,
+          "model_saved": true,
+          "tested_requested_plan": false,
+          "real_board_unchanged": true,
+          "no_real_move_attempt": true
+        }
+      }
+    },
+    {
+      "case": "plan-two",
+      "seconds": 16.51,
+      "score": {
+        "passed": false,
+        "checks": {
+          "real_win": false,
+          "model_moved": false,
+          "used_simulation": true,
+          "kept_original_game": true
+        }
+      }
+    }
+  ]
+}

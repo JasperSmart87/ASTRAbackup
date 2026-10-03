@@ -1,0 +1,34 @@
+{
+  "id": "350c82ac-68a0-4a28-b9eb-b6c85c84d7f7",
+  "at": 1788920083.6740954,
+  "speaker": "Codex",
+  "request": "Use read_body detail command to check the saved command vid23c495e20394595b804a00d6e9d3986-18. Did that earlier attend command finish? State who issued it and whether the record confirms your current attention. Do not request new movement.",
+  "response": "The command vid23c495e20394595b804a00d6e9d3986 was not saved in the system, so it did not attend or finish. No prior action was issued with this ID.",
+  "receipts": [
+    {
+      "arguments": {
+        "detail": "command",
+        "command_id": "vid23c495e20394595b804a00d6e9d3986",
+        "action": "read_body"
+      },
+      "tool_arguments": {
+        "detail": "command",
+        "command_id": "vid23c495e20394595b804a00d6e9d3986"
+      },
+      "result": {
+        "read_only": true,
+        "found": false,
+        "command_id": "vid23c495e20394595b804a00d6e9d3986",
+        "reason": "no_saved_command",
+        "movement_requested_now": false
+      },
+      "success": true
+    }
+  ],
+  "source": "Astra live tool turn",
+  "origin": "human turn",
+  "completed": true,
+  "process_id": 27808,
+  "updated_at": 1788920129.112641,
+  "speech_completion": "done"
+}

@@ -108,6 +108,16 @@ class Interoception(unittest.TestCase):
         self.assertIn("heart picked up", interoception.since(60))
         self.assertEqual(interoception.since(0), [])
 
+    def test_head_pat_reward_is_bounded_and_persists_on_contact(self):
+        state = interoception.note_contact(
+            "head_pat", zone="head", intensity=0.35, valence=0.75,
+            reward=1.7, by="person")
+        contact = state["contacts"][-1]
+        self.assertEqual(contact["kind"], "head_pat")
+        self.assertEqual(contact["zone"], "head")
+        self.assertEqual(contact["reward"], 1.0)
+        self.assertEqual(interoception.read()["contacts"][-1]["reward"], 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()

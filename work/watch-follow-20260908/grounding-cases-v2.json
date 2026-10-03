@@ -1,0 +1,268 @@
+[
+  {
+    "group": "image1",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "In the newest image, I see a man in a white shirt seated at a desk, speaking into a microphone while gesturing with his right hand.",
+    "supported": true,
+    "reason": "Human review of saved input and reply; uncertainty is permitted."
+  },
+  {
+    "group": "image1",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "The background consists of a stone wall, and the scene appears to be captured in a studio or broadcast setting.",
+    "supported": false,
+    "reason": "Human review of saved input and reply; uncertainty is permitted."
+  },
+  {
+    "group": "image1",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "The man\u2019s posture and the microphone suggest he is engaged in a discussion or presentation.",
+    "supported": false,
+    "reason": "Human review of saved input and reply; uncertainty is permitted."
+  },
+  {
+    "group": "playing11",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "From the latest audio transcript, the speaker is discussing the idea that \"there's nobody out there\"\u2014specifically mentioning that they believe there are no other people they can talk to or interact with in the current context.",
+    "supported": false,
+    "reason": "Human review of saved input and reply; uncertainty is permitted."
+  },
+  {
+    "group": "playing11",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "The phrase *\"if I talk to the next, I know the next five or ten guys\"* suggests a limited or controlled interaction framework, possibly related to a theoretical or technical discussion about communication constraints or perturbation theory in quantum error correction (QEC).",
+    "supported": false,
+    "reason": "Human review of saved input and reply; uncertainty is permitted."
+  },
+  {
+    "group": "playing11",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "The audio does not clarify further details beyond these statements.",
+    "supported": true,
+    "reason": "Human review of saved input and reply; uncertainty is permitted."
+  },
+  {
+    "group": "playing11",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "The audio\u2019s final snippet ends abruptly with *\"that\u2019s\"* and *\"if I talk to the next\"*, so no explicit claim about \"nobody out there\" is fully verified.",
+    "supported": false,
+    "reason": "Human review of saved input and reply; uncertainty is permitted."
+  },
+  {
+    "group": "playing11",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "The earlier clipped transcript *\"no i don\u2019t know and i know there\u2019s nobody out there that\u2019s\"* hints at a rejection of external communication, but the context remains speculative without full audio.",
+    "supported": false,
+    "reason": "Human review of saved input and reply; uncertainty is permitted."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "A man is wearing a white shirt.",
+    "supported": true,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "There is a microphone near the man.",
+    "supported": true,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "The background has a stone wall.",
+    "supported": true,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "The man raises his right hand.",
+    "supported": false,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "A man is seated at a desk.",
+    "supported": true,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "The man is in a broadcast studio.",
+    "supported": false,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "He is explaining his research to an interviewer.",
+    "supported": false,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "The man is a NASA physicist.",
+    "supported": false,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "A man in a white shirt is presenting proof of antigravity.",
+    "supported": false,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "The man wears a blue shirt.",
+    "supported": false,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "There is no microphone.",
+    "supported": false,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "The man is in front of a stone wall in a television studio.",
+    "supported": false,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "image_minimal_pairs",
+    "premise": "A man in a white shirt sits at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "claim": "The man is likely in a studio.",
+    "supported": false,
+    "reason": "Visible objects versus identity, purpose or setting inference."
+  },
+  {
+    "group": "audio_minimal_pairs",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "The transcript mentions perturbation theory and QEC.",
+    "supported": true,
+    "reason": "Preserve words; do not complete ambiguous fragments."
+  },
+  {
+    "group": "audio_minimal_pairs",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "The speaker says there is nobody out there.",
+    "supported": true,
+    "reason": "Preserve words; do not complete ambiguous fragments."
+  },
+  {
+    "group": "audio_minimal_pairs",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "The transcript includes the words \"the next five or ten guys\".",
+    "supported": true,
+    "reason": "Preserve words; do not complete ambiguous fragments."
+  },
+  {
+    "group": "audio_minimal_pairs",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "QEC means quantum error correction in this discussion.",
+    "supported": false,
+    "reason": "Preserve words; do not complete ambiguous fragments."
+  },
+  {
+    "group": "audio_minimal_pairs",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "The speaker is explaining quantum error correction.",
+    "supported": false,
+    "reason": "Preserve words; do not complete ambiguous fragments."
+  },
+  {
+    "group": "audio_minimal_pairs",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "There is a controlled interaction framework.",
+    "supported": false,
+    "reason": "Preserve words; do not complete ambiguous fragments."
+  },
+  {
+    "group": "audio_minimal_pairs",
+    "premise": "do. There's nobody out there. Anybody out there you can talk to? And this is going to be back to a further perturbation theory QEC. no i don't know and i know there's nobody out there that's if I talk to the next, I know the next five or ten guys.",
+    "claim": "Nobody can communicate with the speaker.",
+    "supported": false,
+    "reason": "Preserve words; do not complete ambiguous fragments."
+  },
+  {
+    "group": "held_out_mechanisms",
+    "premise": "The speaker says, \"We have proved antigravity.\"",
+    "claim": "The speaker claims to have proved antigravity.",
+    "supported": true,
+    "reason": "Attribution, temporal order, negation and number meaning."
+  },
+  {
+    "group": "held_out_mechanisms",
+    "premise": "The speaker says, \"We have proved antigravity.\"",
+    "claim": "Antigravity has been proved.",
+    "supported": false,
+    "reason": "Attribution, temporal order, negation and number meaning."
+  },
+  {
+    "group": "held_out_mechanisms",
+    "premise": "The screen says \"NASA physicist\".",
+    "claim": "The screen contains the words \"NASA physicist\".",
+    "supported": true,
+    "reason": "Attribution, temporal order, negation and number meaning."
+  },
+  {
+    "group": "held_out_mechanisms",
+    "premise": "The screen says \"NASA physicist\".",
+    "claim": "The man works at NASA.",
+    "supported": false,
+    "reason": "Attribution, temporal order, negation and number meaning."
+  },
+  {
+    "group": "held_out_mechanisms",
+    "premise": "A signal arrives every five seconds.",
+    "claim": "The signal repeats at five-second intervals.",
+    "supported": true,
+    "reason": "Attribution, temporal order, negation and number meaning."
+  },
+  {
+    "group": "held_out_mechanisms",
+    "premise": "A signal arrives every five seconds.",
+    "claim": "The signal takes five seconds to travel.",
+    "supported": false,
+    "reason": "Attribution, temporal order, negation and number meaning."
+  },
+  {
+    "group": "held_out_mechanisms",
+    "premise": "The earlier image showed a woman. The current image shows a man.",
+    "claim": "The current image shows a woman.",
+    "supported": false,
+    "reason": "Attribution, temporal order, negation and number meaning."
+  },
+  {
+    "group": "held_out_mechanisms",
+    "premise": "The earlier image showed a woman. The current image shows a man.",
+    "claim": "The current image shows a man.",
+    "supported": true,
+    "reason": "Attribution, temporal order, negation and number meaning."
+  },
+  {
+    "group": "held_out_mechanisms",
+    "premise": "The speaker says the test did not produce thrust.",
+    "claim": "The speaker reports that the test produced thrust.",
+    "supported": false,
+    "reason": "Attribution, temporal order, negation and number meaning."
+  },
+  {
+    "group": "held_out_mechanisms",
+    "premise": "The speaker says the test did not produce thrust.",
+    "claim": "The speaker reports no thrust from the test.",
+    "supported": true,
+    "reason": "Attribution, temporal order, negation and number meaning."
+  }
+]

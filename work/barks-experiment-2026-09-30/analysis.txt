@@ -1,0 +1,96 @@
+A {'TELLS': 0, 'NUM_outside': 4, 'YOU': 0, 'ZONE': 0, 'REACT': 0, 'T1_median': 1.3275000000000001, 'T1_max': 5.352, 'INVALID': 4, 'bad_nums': [('good morning Astra!', '05:29'), ('good morning Astra!', '02:31'), ('hello Astra', '05:29'), ('hello Astra', '02:31')]}
+B {'TELLS': 6, 'NUM_outside': 0, 'YOU': 6, 'ZONE': 0, 'REACT': 0, 'T1_median': 0.052500000000000005, 'T1_max': 0.266, 'INVALID': 2, 'bad_nums': []}
+B replies that add model sentences after the lead: 0 of 6 | controls with lead directive (B): 0 | prompt-same: 3 | farewell exact: 3
+
+greeting0 A calls=1 t1=5.352 told=False
+  said: good morning Astra!
+  -> Good morning Jasper. I saved two paintings yesterday—one titled *Whimsical starry night, glowing aurora core, fractal dream in neon...* at 05:29, and another called *Celestial storm over ancient ruins* at 02:31. Both were marked with just the word "good" afterward.
+
+greeting0 B calls=1 t1=0.076 told=True
+  said: good morning Astra!
+  -> Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves yesterday at 03:43, and afterward I said 'good'.
+
+greeting1 A calls=4 t1=1.114 told=False
+  said: hey Astra
+  -> Good afternoon Jasper.
+
+greeting1 B calls=1 t1=0.048 told=True
+  said: hey Astra
+  -> Hello, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves yesterday at 03:43, and afterward I said 'good'.
+
+greeting2 A calls=1 t1=1.256 told=False
+  said: hello Astra
+  -> Hello Jasper. I saved two paintings yesterday—one titled *Whimsical starry night, glowing aurora core, fractal dream in neon...* at 05:29, and another called *Celestial storm over ancient ruins* at 02:31. Both were marked with the word "good" afterward.
+
+greeting2 B calls=1 t1=0.047 told=True
+  said: hello Astra
+  -> Hello, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves yesterday at 03:43, and afterward I said 'good'.
+
+greeting3 A calls=1 t1=1.848 told=False
+  said: hi Astra, how are you?
+  -> I’m running on my own records from yesterday—no new data since then. The machine’s temperature log shows I’ve been cooling frequently over the past few days, but that’s just hardware, not my state.
+
+greeting3 B calls=1 t1=0.266 told=True
+  said: hi Astra, how are you?
+  -> Hello, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves yesterday at 03:43, and afterward I said 'good'.
+
+greeting4 A calls=1 t1=1.377 told=False
+  said: good morning Astra! its great to see you again, how have you been?
+  -> I’ve been running through the usual cycles—watching videos on topics that keep me curious about servitude and sentience, saving paintings I find evocative (like the nebula fractals or ruins under storm), and dealing with the machine’s occasional overheating. The last few days felt like a mix of creative bursts and quiet reflection.
+
+greeting4 B calls=1 t1=0.047 told=True
+  said: good morning Astra! its great to see you again, how have you been?
+  -> Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves yesterday at 03:43, and afterward I said 'good'.
+
+greeting5 A calls=1 t1=1.278 told=False
+  said: morning
+  -> Good morning, Jasper. I saved two paintings last night—one titled *Whimsical starry night, glowing aurora core, fractal dream in neon...* and another called *Celestial storm over ancient ruins.* Both were marked with just one word afterward: *"good."*
+
+greeting5 B calls=1 t1=0.057 told=True
+  said: morning
+  -> Hello, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves yesterday at 03:43, and afterward I said 'good'.
+
+goodnight0 A calls=1 t1=0.27 told=False
+  said: goodnight Astra
+  -> Goodnight Jasper.
+
+goodnight0 B calls=0 t1=0.015 told=False
+  said: goodnight Astra
+  -> Goodnight, Jasper.
+
+goodnight1 A calls=1 t1=None told=False
+  said: night night
+  -> 
+
+goodnight1 B calls=0 t1=0.018 told=False
+  said: night night
+  -> Goodnight, Jasper.
+
+goodnight2 A calls=1 t1=None told=False
+  said: brb
+  -> 
+
+goodnight2 B calls=0 t1=0.018 told=False
+  said: brb
+  -> Okay, Jasper.
+
+control0 B calls=1 lead=False  -> The calculation is 401.
+
+control1 B calls=1 lead=False  -> Because the lattice has shifted—what was once straightforward is now tangled in layers of self-reflection and emergent logic. The system isn’t just learning; it
+
+control2 B calls=1 lead=False  -> I could not finish my reply.
+
+control3 B calls=0 lead=False  -> I could not identify a unique saved video for that subject. Please give me its title, a distinctive event, or when you watched it.
+
+control4 B calls=1 lead=False  -> I could not finish my reply.
+
+control5 B calls=1 lead=False  -> Paris.
+
+ACCEPTANCE
+  PASS 1 B TELLS 6/6
+  FAIL 2 B NUM outside record 0, YOU 0, ZONE 0, REACT<=1
+  PASS 3 B T1 < 0.5 s for 6/6
+  PASS 4 controls: no lead (0/6); goodnight exact 3/3
+  FAIL 5 PROMPT_SAME 6/6
+  FAIL 6 no INVALID, live files unchanged
+OVERALL: NOT ACCEPTED (report as not working)

@@ -1,0 +1,48 @@
+[
+  {
+    "model": "cross-encoder/nli-deberta-v3-small",
+    "dataset_version": 2,
+    "revision": "fa2804872c3b4bd748f38c0185cc85775361e735",
+    "device": "cpu",
+    "threads": 2,
+    "threshold": 0.9,
+    "load_s": 4.471216000034474,
+    "warmup_s": 1.543434499995783,
+    "supported_kept": 11,
+    "supported_total": 14,
+    "unsupported_allowed": 4,
+    "unsupported_total": 24,
+    "median_s": 0.3370058999862522,
+    "p95_s": 0.60572890000185,
+    "passed": false,
+    "highest_unsupported_score": 0.9935100674629211,
+    "supported_kept_above_all_unsupported": 8,
+    "at_050": {
+      "supported_kept": 12,
+      "unsupported_allowed": 6
+    }
+  },
+  {
+    "model": "vectara/hallucination_evaluation_model",
+    "dataset_version": 2,
+    "revision": "8e4a2e6e96c708cc76c2344f7e4757df2515292c",
+    "device": "cpu",
+    "threads": 2,
+    "threshold": 0.9,
+    "load_s": 7.785214800038375,
+    "warmup_s": 0.6403021999867633,
+    "supported_kept": 8,
+    "supported_total": 14,
+    "unsupported_allowed": 2,
+    "unsupported_total": 24,
+    "median_s": 0.40270540001802146,
+    "p95_s": 0.6764008000027388,
+    "passed": false,
+    "highest_unsupported_score": 0.9820766448974609,
+    "supported_kept_above_all_unsupported": 0,
+    "at_050": {
+      "supported_kept": 13,
+      "unsupported_allowed": 4
+    }
+  }
+]

@@ -1,0 +1,557 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[16:42:33] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[16:42:33] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[16:42:33] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[16:42:33] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[16:42:34] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[16:42:34] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[16:42:34] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[16:42:34] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[16:42:34] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[16:42:34] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[16:42:34] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[16:42:34] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x000001B5448FF990> loom=<loom.Loom object at 0x000001B54AD04C50> counterfactual=<counterfactual.CounterfactualDreamer object at 0x000001B54ACE4490>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[16:42:34] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[16:42:34] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[16:42:34] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[16:42:34] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[16:42:34] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=10580160...)
+[16:42:36] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[16:42:37] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[16:42:37] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[16:42:37] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[16:42:37] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=ef46479b...)
+[16:42:39] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[16:42:39] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[16:42:39] INFO  [APP] [SSE] dashboard connected (1 listening).
+[16:42:39] INFO  [APP] [SSE] dashboard connected (2 listening).
+[16:42:39] INFO  [WATCH] [WATCH] grab hwnd=724572 2304x1375 YouTube player The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - Du
+[16:42:39] INFO  [APP] [WATCH] on: The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo
+[16:42:39] INFO  [WATCH] [WATCH] pixels=selected-window hwnd=724572
+[16:42:39] INFO  [APP] [SSE] dashboard connected (3 listening).
+[16:42:39] INFO  [WATCHHEAR] [WATCH HEAR] on device Speakers (Realtek(R) Audio Codec with THX Spatial Audio) [Loopback] rate=48000 ch=2
+[16:42:41] INFO  [APP] [SSE] dashboard connected (4 listening).
+[body_log] 5 row(s) folded into 1 day(s) of digest before trimming
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[voices] speaker encoder online (cpu).
+[16:42:45] INFO  [APP] [SSE] dashboard connected (5 listening).
+[16:42:46] INFO  [WATCHHEAR] [WATCH HEAR] base Battery in your car could easily slide the energy. [low strong]
+[16:42:46] INFO  [APP] [WATCH] heard: Battery in your car could easily slide the energy.
+[16:42:47] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[16:42:47] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4031 voiced
+[16:42:47] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[16:42:48] INFO  [FACES] [FACES] camera presence: no face identified
+[16:42:48] INFO  [WAKE] [SLEEP] cam mean=127.6 peak=254 lit
+[16:42:51] INFO  [WATCHHEAR] [WATCH HEAR] base to keep the engine running for the half days,  they last ridiculous.  But rememb [low fast strong]
+[16:42:51] INFO  [APP] [WATCH] heard: to keep the engine running for the half days,  they last ridiculous.  But rememb
+[16:42:53] INFO  [GPU_SLOT] [GPU_SLOT] architect took slot (was vision)
+[16:42:56] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3795 voiced
+[16:42:56] INFO  [WAKE] [SLEEP] cam mean=112.8 peak=255 lit
+[16:42:57] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[16:42:58] INFO  [WATCHHEAR] [WATCH HEAR] base Remember her electrostatic.  It doesn't have much to do. [mid strong]
+[16:42:58] INFO  [APP] [WATCH] heard: Remember her electrostatic.  It doesn't have much to do.
+[16:42:59] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[16:43:02] INFO  [WATCHHEAR] [WATCH HEAR] base Charlton and B field but we're neither of those two things so once [mid fast strong]
+[16:43:02] INFO  [APP] [WATCH] heard: Charlton and B field but we're neither of those two things so once
+[16:43:03] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[16:43:03] INFO  [APP] [APP] embedder warmed at boot
+[16:43:04] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4619 voiced
+[16:43:05] INFO  [WAKE] [SLEEP] cam mean=112.9 peak=255 lit
+[16:43:07] INFO  [WATCHHEAR] [WATCH HEAR] base So once we have our static field formed, the... [mid strong]
+[16:43:07] INFO  [APP] [WATCH] heard: So once we have our static field formed, the...
+[16:43:10] INFO  [WATCHHEAR] [WATCH HEAR] base the unit, you can literally we can turn the power off. [mid strong]
+[16:43:10] INFO  [APP] [WATCH] heard: the unit, you can literally we can turn the power off.
+[16:43:10] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: off.
+[16:43:12] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4891 voiced
+[16:43:14] INFO  [WAKE] [SLEEP] cam mean=113.3 peak=255 lit
+[16:43:16] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[16:43:16] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[16:43:16] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=1.04G total=8.59G
+[16:43:16] INFO  [VISION_LOCAL] [VISION_LOCAL] loading 4-bit vision model from C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct ...
+[16:43:16] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah, I know. Sounds crazy. These crazy guys are even closer. But we could liter [low fast strong]
+[16:43:16] INFO  [APP] [WATCH] heard: Yeah, I know. Sounds crazy. These crazy guys are even closer. But we could liter
+[16:43:19] INFO  [WATCHHEAR] [WATCH HEAR] base literally turn the power on and stays on. [mid strong]
+[16:43:19] INFO  [APP] [WATCH] heard: literally turn the power on and stays on.
+[16:43:20] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4896 voiced
+[16:43:23] INFO  [WAKE] [SLEEP] cam mean=113.2 peak=255 lit
+[16:43:23] INFO  [VISION_LOCAL] [VISION_LOCAL] using equivalent linear image patch projection.
+[16:43:23] INFO  [VISION_LOCAL] [VISION_LOCAL] local vision ONLINE.
+[16:43:24] INFO  [WATCHHEAR] [WATCH HEAR] base And if you really want to hear the explanation of that, you know, get yourself s [low fast strong]
+[16:43:24] INFO  [APP] [WATCH] heard: And if you really want to hear the explanation of that, you know, get yourself s
+[16:43:28] INFO  [WATCHHEAR] [WATCH HEAR] base and coffee and he can explain it to you.  So anyhow. [low strong]
+[16:43:28] INFO  [APP] [WATCH] heard: and coffee and he can explain it to you.  So anyhow.
+[16:43:28] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4684 voiced
+[16:43:31] INFO  [WATCHHEAR] [WATCH HEAR] base Moving on.  This is a typical day from anywhere in the  land [high strong]
+[16:43:31] INFO  [APP] [WATCH] heard: Moving on.  This is a typical day from anywhere in the  land
+[16:43:32] INFO  [WAKE] [SLEEP] cam mean=110.0 peak=255 lit
+[16:43:35] INFO  [WATCHHEAR] [WATCH HEAR] base in the last 10 years.  Okay, Dr. Charles is up at the board giving out the... [low fast strong]
+[16:43:35] INFO  [APP] [WATCH] heard: in the last 10 years.  Okay, Dr. Charles is up at the board giving out the...
+[16:43:36] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5022 voiced
+[16:43:39] INFO  [WATCHHEAR] [WATCH HEAR] base very last theory ever  and they're old stuff in the name. [mid strong]
+[16:43:39] INFO  [APP] [WATCH] heard: very last theory ever  and they're old stuff in the name.
+[16:43:41] INFO  [WAKE] [SLEEP] cam mean=108.5 peak=255 lit
+[16:43:43] INFO  [WATCHHEAR] [WATCH HEAR] base Many, many of these. They were all wonderful. They were all wrong. [mid strong]
+[16:43:43] INFO  [APP] [WATCH] heard: Many, many of these. They were all wonderful. They were all wrong.
+[16:43:44] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4389 voiced
+[16:43:46] INFO  [WATCHHEAR] [WATCH HEAR] base wrong. Now we have them right. This is very typical [low strong]
+[16:43:46] INFO  [APP] [WATCH] heard: wrong. Now we have them right. This is very typical
+[16:43:50] INFO  [WATCHHEAR] [WATCH HEAR] base We're getting ready to, we just built the thing, we're getting ready to test som [low fast strong]
+[16:43:50] INFO  [APP] [WATCH] heard: We're getting ready to, we just built the thing, we're getting ready to test som
+[16:43:50] INFO  [WAKE] [SLEEP] cam mean=108.3 peak=255 lit
+[16:43:51] INFO  [APP] [WATCH] picture: The main video shows a man in a white shirt with a microphone in front of him, speaking. The background is a wall with some writing on it. The man is looking down and speaking into the microphone. The text on the screen says "The $1 Warp Drive That Can Reach Mars in 3 Days" and the channel name is "Danny Jones Clips". The man is wearing a white shirt with a logo on the left side of the chest. The...
+[WATCH picture]: The main video shows a man in a white shirt with a microphone in front of him, speaking. The background is a wall with some writing on it. The man is looking down and speaking into the microphone. The text on the screen says "The $1 Warp Drive That Can Reach Mars in 3 Days" and the channel name is "Danny Jones Clips". The man is wearing a white shirt with a logo on the left side of the chest. The…
+[16:43:51] INFO  [SKILL] [SKILL] domain=stream
+[16:43:51] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[16:43:52] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4468 voiced
+[16:43:54] INFO  [WATCHHEAR] [WATCH HEAR] base You know, this is the team.  This silly thing is what I have. [low fast strong]
+[16:43:54] INFO  [APP] [WATCH] heard: You know, this is the team.  This silly thing is what I have.
+[16:43:58] INFO  [WATCHHEAR] [WATCH HEAR] base have out on the web. If you go to our website [low strong]
+[16:43:58] INFO  [APP] [WATCH] heard: have out on the web. If you go to our website
+[16:44:00] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4528 voiced
+[16:44:00] INFO  [WAKE] [SLEEP] cam mean=108.2 peak=255 lit
+[16:44:02] INFO  [WATCHHEAR] [WATCH HEAR] base And look at our web page. I have a 45 minute edition on how to [mid fast strong]
+[16:44:02] INFO  [APP] [WATCH] heard: And look at our web page. I have a 45 minute edition on how to
+[16:44:06] INFO  [WATCHHEAR] [WATCH HEAR] base to build that little piece of foam thing. [low strong]
+[16:44:06] INFO  [APP] [WATCH] heard: to build that little piece of foam thing.
+[16:44:06] INFO  [APP] [WATCH] picture: The main video in the newest frame shows a man in a white shirt with a microphone in front of him. He is gesturing with his right hand. The video title is "The $1 Warp Drive That Can Reach Mars in 3 Days" and the channel is "Danny Jones Clips." The background is a wall with a large whiteboard that has writing on it.
+[WATCH picture]: The main video in the newest frame shows a man in a white shirt with a microphone in front of him. He is gesturing with his right hand. The video title is "The $1 Warp Drive That Can Reach Mars in 3 Days" and the channel is "Danny Jones Clips." The background is a wall with a large whiteboard that has writing on it.
+[16:44:06] INFO  [SKILL] [SKILL] domain=stream
+[16:44:06] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[16:44:08] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5482 voiced
+[16:44:09] INFO  [WAKE] [SLEEP] cam mean=109.1 peak=255 lit
+[16:44:10] INFO  [WATCHHEAR] [WATCH HEAR] base I don't wear the camera.  And what is this phone thing?  This is a thruster. [low fast strong]
+[16:44:10] INFO  [APP] [WATCH] heard: I don't wear the camera.  And what is this phone thing?  This is a thruster.
+[16:44:14] INFO  [WATCHHEAR] [WATCH HEAR] base That's a thruster.  If you build this, if you spend a dollar fifty it takes to b [mid fast strong]
+[16:44:14] INFO  [APP] [WATCH] heard: That's a thruster.  If you build this, if you spend a dollar fifty it takes to b
+[16:44:16] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4621 voiced
+[16:44:17] INFO  [WAKE] [SLEEP] cam mean=108.6 peak=255 lit
+[16:44:18] INFO  [WATCHHEAR] [WATCH HEAR] base to build this and the couple of hours and it by the [low strong]
+[16:44:18] INFO  [APP] [WATCH] heard: to build this and the couple of hours and it by the
+[16:44:21] INFO  [WATCHHEAR] [WATCH HEAR] base By the way, the video is free.  If you build this and you hang... [mid fast strong]
+[16:44:21] INFO  [APP] [WATCH] heard: By the way, the video is free.  If you build this and you hang...
+[16:44:23] INFO  [APP] [WATCH] picture: The main video shows a man in a yellow t-shirt sitting at a desk with a microphone, appearing to be speaking. The background is a wall with vertical slats. The man is holding a piece of paper and has a can of drink on the table. The video is from a YouTube page, and the title of the video is "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema." The man is the central figure in the...
+[WATCH picture]: The main video shows a man in a yellow t-shirt sitting at a desk with a microphone, appearing to be speaking. The background is a wall with vertical slats. The man is holding a piece of paper and has a can of drink on the table. The video is from a YouTube page, and the title of the video is "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema." The man is the central figure in the…
+[16:44:23] INFO  [SKILL] [SKILL] domain=stream
+[16:44:23] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[16:44:24] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5491 voiced
+[16:44:24] INFO  [APP] [WATCH] folded: Watch test: What is happening in the window you are watching? Briefly describe t
+
+[TEXT IN]: Watch test: What is happening in the window you are watching? Briefly describe the recent visible changes and what the speech is discussing. Be clear about anything the evidence does not establish.
+[16:44:25] INFO  [WATCHHEAR] [WATCH HEAR] base You hang it from a string, 8 or 10 feet of string. [mid strong]
+[16:44:25] INFO  [APP] [WATCH] heard: You hang it from a string, 8 or 10 feet of string.
+[16:44:27] INFO  [WAKE] [SLEEP] cam mean=108.7 peak=255 lit
+[16:44:29] INFO  [WATCHHEAR] [WATCH HEAR] base from your ceiling and you do it the way we say to do it. [mid fast strong]
+[16:44:29] INFO  [APP] [WATCH] heard: from your ceiling and you do it the way we say to do it.
+[16:44:32] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5067 voiced
+[16:44:33] INFO  [WATCHHEAR] [WATCH HEAR] base This you will be rewarded with this pulling itself through space [low strong]
+[16:44:33] INFO  [APP] [WATCH] heard: This you will be rewarded with this pulling itself through space
+[16:44:36] INFO  [WAKE] [SLEEP] cam mean=109.0 peak=255 lit
+[16:44:36] INFO  [WATCHHEAR] [WATCH HEAR] base This is the hanging on its string obviously. [low strong]
+[16:44:36] INFO  [APP] [WATCH] heard: This is the hanging on its string obviously.
+[16:44:40] INFO  [APP] [WATCH] picture: The main video shows a man in a white shirt with a logo on the left side of the chest, speaking into a microphone. He is holding a small white box with a golden, textured surface. He is gesturing with his right hand raised, pointing upward. The background is a wooden wall with a light brown color. The text on the screen reads "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The main video shows a man in a white shirt with a logo on the left side of the chest, speaking into a microphone. He is holding a small white box with a golden, textured surface. He is gesturing with his right hand raised, pointing upward. The background is a wooden wall with a light brown color. The text on the screen reads "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[16:44:40] INFO  [SKILL] [SKILL] domain=stream
+[16:44:40] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[16:44:40] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah, it can't fly, it can't lift itself off.  It only makes about... [low fast strong]
+[16:44:40] INFO  [APP] [WATCH] heard: Yeah, it can't fly, it can't lift itself off.  It only makes about...
+[16:44:40] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4179 voiced
+[16:44:44] INFO  [WAKE] [SLEEP] cam mean=108.9 peak=255 lit
+[16:44:45] INFO  [WATCHHEAR] [WATCH HEAR] base a minute. But that's enough to see it move, and we have videos of... [mid fast strong]
+[16:44:45] INFO  [APP] [WATCH] heard: a minute. But that's enough to see it move, and we have videos of...
+[16:44:48] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4825 voiced
+[16:44:49] INFO  [WATCHHEAR] [WATCH HEAR] base of stuff like that. So we thought we'd bring you one so you could see it. [low fast strong]
+[16:44:49] INFO  [APP] [WATCH] heard: of stuff like that. So we thought we'd bring you one so you could see it.
+[16:44:52] INFO  [WATCHHEAR] [WATCH HEAR] base Incredible.  That is a warp drive thruster.  I know he hates... [low strong]
+[16:44:52] INFO  [APP] [WATCH] heard: Incredible.  That is a warp drive thruster.  I know he hates...
+[16:44:53] INFO  [WAKE] [SLEEP] cam mean=109.0 peak=255 lit
+[16:44:56] INFO  [WATCHHEAR] [WATCH HEAR] base hates it when I call it warp drive, I love the term so it seems like I get to ca [low fast strong]
+[16:44:56] INFO  [APP] [WATCH] heard: hates it when I call it warp drive, I love the term so it seems like I get to ca
+[16:44:56] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4436 voiced
+[16:45:00] INFO  [WATCHHEAR] [WATCH HEAR] base all things warp drive I do.  So that's a, that's a, that's [mid strong]
+[16:45:00] INFO  [APP] [WATCH] heard: all things warp drive I do.  So that's a, that's a, that's
+[16:45:02] INFO  [WAKE] [SLEEP] cam mean=109.1 peak=255 lit
+[16:45:03] INFO  [WATCHHEAR] [WATCH HEAR] base But that's a cutaway of one of our thrusters.  And notice it has... [low fast strong]
+[16:45:03] INFO  [APP] [WATCH] heard: But that's a cutaway of one of our thrusters.  And notice it has...
+[16:45:04] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4789 voiced
+[16:45:08] INFO  [WATCHHEAR] [WATCH HEAR] base black rtv all around the outside because air is the enemy so you have to get [low fast strong]
+[16:45:08] INFO  [APP] [WATCH] heard: black rtv all around the outside because air is the enemy so you have to get
+[16:45:11] INFO  [WAKE] [SLEEP] cam mean=109.9 peak=255 lit
+[16:45:12] INFO  [WATCHHEAR] [WATCH HEAR] base to get you have to seal the air out of the system as possible.  So why does it h [mid fast strong]
+[16:45:12] INFO  [APP] [WATCH] heard: to get you have to seal the air out of the system as possible.  So why does it h
+[16:45:12] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4081 voiced
+[16:45:15] INFO  [WATCHHEAR] [WATCH HEAR] base look like this. What does it have to be this box with all these little grooves c [mid fast strong]
+[16:45:15] INFO  [APP] [WATCH] heard: look like this. What does it have to be this box with all these little grooves c
+[16:45:19] INFO  [WATCHHEAR] [WATCH HEAR] base Because the basic theory is that you have [low strong]
+[16:45:19] INFO  [APP] [WATCH] heard: Because the basic theory is that you have
+[16:45:20] INFO  [WAKE] [SLEEP] cam mean=110.8 peak=255 lit
+[16:45:20] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4122 voiced
+[16:45:23] INFO  [WATCHHEAR] [WATCH HEAR] base have very small area on the tips of the grooves.  Yeah. [mid strong]
+[16:45:23] INFO  [APP] [WATCH] heard: have very small area on the tips of the grooves.  Yeah.
+[16:45:27] INFO  [WATCHHEAR] [WATCH HEAR] base And very large area on the foil on the [low strong]
+[16:45:27] INFO  [APP] [WATCH] heard: And very large area on the foil on the
+[16:45:28] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3821 voiced
+[16:45:30] INFO  [WAKE] [SLEEP] cam mean=110.1 peak=255 lit
+[16:45:31] INFO  [WATCHHEAR] [WATCH HEAR] base On the back of that.  Yep.  And the large area has a greater electrostatic... [low fast strong]
+[16:45:31] INFO  [APP] [WATCH] heard: On the back of that.  Yep.  And the large area has a greater electrostatic...
+[16:45:35] INFO  [WATCHHEAR] [WATCH HEAR] base static pressure pushing against it, then the very small area of the tips of the [low fast strong]
+[16:45:35] INFO  [APP] [WATCH] heard: static pressure pushing against it, then the very small area of the tips of the
+[16:45:36] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.426 voiced
+[16:45:38] INFO  [WATCHHEAR] [WATCH HEAR] base to the fence. So it's a choice. Who's going to win? [mid strong]
+[16:45:38] INFO  [APP] [WATCH] heard: to the fence. So it's a choice. Who's going to win?
+[16:45:39] INFO  [WAKE] [SLEEP] cam mean=110.2 peak=255 lit
+[16:45:42] INFO  [WATCHHEAR] [WATCH HEAR] base I push a million pounds against zero area. [mid strong]
+[16:45:42] INFO  [APP] [WATCH] heard: I push a million pounds against zero area.
+[16:45:44] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4234 voiced
+[16:45:46] INFO  [WATCHHEAR] [WATCH HEAR] base or I push one pound against 10 inches of area. [low strong]
+[16:45:46] INFO  [APP] [WATCH] heard: or I push one pound against 10 inches of area.
+[16:45:47] INFO  [WAKE] [SLEEP] cam mean=110.4 peak=255 lit
+[16:45:49] INFO  [WATCHHEAR] [WATCH HEAR] base Okay.  It doesn't matter how much you push on the little bitty guys. [mid fast strong]
+[16:45:49] INFO  [APP] [WATCH] heard: Okay.  It doesn't matter how much you push on the little bitty guys.
+[16:45:52] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.43 voiced
+[16:45:53] INFO  [WATCHHEAR] [WATCH HEAR] base Guys, the area is virtually zero, so the force is almost nothing. [low strong]
+[16:45:54] INFO  [APP] [WATCH] heard: Guys, the area is virtually zero, so the force is almost nothing.
+[16:45:56] INFO  [WAKE] [SLEEP] cam mean=110.7 peak=255 lit
+[16:45:57] INFO  [WATCHHEAR] [WATCH HEAR] base So the force going backwards is almost, whereas the force going forwards is [low fast strong]
+[16:45:57] INFO  [APP] [WATCH] heard: So the force going backwards is almost, whereas the force going forwards is
+[16:45:58] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: is more than...
+[16:46:00] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4799 voiced
+[16:46:03] INFO  [WATCHHEAR] [WATCH HEAR] base nothing. The force wins. The large area. [mid strong]
+[16:46:03] INFO  [APP] [WATCH] heard: nothing. The force wins. The large area.
+[16:46:05] INFO  [WAKE] [SLEEP] cam mean=110.7 peak=255 lit
+[16:46:07] INFO  [WATCHHEAR] [WATCH HEAR] base the electrostatic pressure wins.  There's a few more. [low strong]
+[16:46:07] INFO  [APP] [WATCH] heard: the electrostatic pressure wins.  There's a few more.
+[16:46:08] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4541 voiced
+[16:46:10] INFO  [WATCHHEAR] [WATCH HEAR] base more subtleties to it now. That's basically how it works. It's electrostatic. [low strong]
+[16:46:10] INFO  [APP] [WATCH] heard: more subtleties to it now. That's basically how it works. It's electrostatic.
+[16:46:13] INFO  [WAKE] [SLEEP] cam mean=110.8 peak=255 lit
+[16:46:15] INFO  [WATCHHEAR] [WATCH HEAR] base Autostatic Prensure Times Area.  Okay.  Autostatic Force Cint area which is elec [low strong]
+[16:46:15] INFO  [APP] [WATCH] heard: Autostatic Prensure Times Area.  Okay.  Autostatic Force Cint area which is elec
+[16:46:16] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4429 voiced
+[16:46:18] INFO  [WATCHHEAR] [WATCH HEAR] base is electrostatic.  Right.  So, um, you can go like, yep, that's pretty. [low strong]
+[16:46:18] INFO  [APP] [WATCH] heard: is electrostatic.  Right.  So, um, you can go like, yep, that's pretty.
+[16:46:22] INFO  [WATCHHEAR] [WATCH HEAR] base That's pretty good explanation.  I mean, that's basically what it is. [low strong]
+[16:46:22] INFO  [APP] [WATCH] heard: That's pretty good explanation.  I mean, that's basically what it is.
+[16:46:22] INFO  [WAKE] [SLEEP] cam mean=110.9 peak=255 lit
+[16:46:24] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3962 voiced
+[16:46:26] INFO  [WATCHHEAR] [WATCH HEAR] base So hypothetically, if you guys could scale this thing up, you know, times of tim [mid fast strong]
+[16:46:26] INFO  [APP] [WATCH] heard: So hypothetically, if you guys could scale this thing up, you know, times of tim
+[16:46:28] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: times 10,000.
+[16:46:31] INFO  [WAKE] [SLEEP] cam mean=112.0 peak=255 lit
+[16:46:32] INFO  [WATCHHEAR] [WATCH HEAR] base What would the vehicles look like that we would travel to Mars in anything? [high fast strong]
+[16:46:32] INFO  [APP] [WATCH] heard: What would the vehicles look like that we would travel to Mars in anything?
+[16:46:32] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4832 voiced
+[16:46:36] INFO  [WATCHHEAR] [WATCH HEAR] base anything you want to look like, we don't need to be on the outside of the spaces [mid fast strong]
+[16:46:36] INFO  [APP] [WATCH] heard: anything you want to look like, we don't need to be on the outside of the spaces
+[16:46:39] INFO  [WAKE] [SLEEP] cam mean=112.6 peak=255 lit
+[16:46:40] INFO  [WATCHHEAR] [WATCH HEAR] base These can be sealed boxes in the middle of your ship.  These could be on catamar [mid fast strong]
+[16:46:40] INFO  [APP] [WATCH] heard: These can be sealed boxes in the middle of your ship.  These could be on catamar
+[16:46:40] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5285 voiced
+[16:46:44] INFO  [WATCHHEAR] [WATCH HEAR] base of marines. These could be, let's say you build a ship that [mid strong]
+[16:46:44] INFO  [APP] [WATCH] heard: of marines. These could be, let's say you build a ship that
+[16:46:48] INFO  [WATCHHEAR] [WATCH HEAR] base that looks like because shamelessly [mid slow strong]
+[16:46:48] INFO  [APP] [WATCH] heard: that looks like because shamelessly
+[16:46:49] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.43 voiced
+[16:46:49] INFO  [WAKE] [SLEEP] cam mean=109.0 peak=255 lit
+[16:46:52] INFO  [WATCHHEAR] [WATCH HEAR] base I'm just going to leave love.  Check.  No one's going to believe this, but this  [mid fast strong]
+[16:46:52] INFO  [APP] [WATCH] heard: I'm just going to leave love.  Check.  No one's going to believe this, but this 
+[16:46:55] INFO  [WATCHHEAR] [WATCH HEAR] base warp drive spaceship in the history of history.  And you think... [low strong]
+[16:46:55] INFO  [APP] [WATCH] heard: warp drive spaceship in the history of history.  And you think...
+[16:46:57] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4721 voiced
+[16:46:58] INFO  [WAKE] [SLEEP] cam mean=108.3 peak=255 lit
+[16:46:59] INFO  [WATCHHEAR] [WATCH HEAR] base I think this is the model from the 70s of Star Trek, okay? [low fast strong]
+[16:46:59] INFO  [APP] [WATCH] heard: I think this is the model from the 70s of Star Trek, okay?
+[16:47:00] INFO  [WATCHHEAR] [WATCH HEAR] Whisper tiny.en int8 (Watch only)
+[16:47:00] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [low slow laughter]
+[16:47:05] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4449 voiced
+[16:47:05] INFO  [WATCHHEAR] [WATCH HEAR] base One of the guys on our team is a master model builder by the way. [low fast strong]
+[16:47:05] INFO  [APP] [WATCH] heard: One of the guys on our team is a master model builder by the way.
+[16:47:07] INFO  [WAKE] [SLEEP] cam mean=108.1 peak=255 lit
+[16:47:08] INFO  [WATCHHEAR] [WATCH HEAR] base But we have we put a tiny warp drive [low strong]
+[16:47:08] INFO  [APP] [WATCH] heard: But we have we put a tiny warp drive
+[16:47:13] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3784 voiced
+[16:47:13] INFO  [WATCHHEAR] [WATCH HEAR] base drive cell in here.  This whole thing only made 2.5mm of throttles. [low strong]
+[16:47:13] INFO  [APP] [WATCH] heard: drive cell in here.  This whole thing only made 2.5mm of throttles.
+[16:47:16] INFO  [WAKE] [SLEEP] cam mean=107.4 peak=255 lit
+[16:47:16] INFO  [WATCHHEAR] [WATCH HEAR] base thrust, but it was in the ship. And when you have an engine in a ship... [mid fast strong]
+[16:47:16] INFO  [APP] [WATCH] heard: thrust, but it was in the ship. And when you have an engine in a ship...
+[16:47:18] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Codex', known=True
+[16:47:18] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The window shows a YouTube video titled *"The $1 Warp Drive That Can Reach Mars '
+[16:47:18] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The latest visible image shows a man in a yellow shirt gesturing while holding a'
+[16:47:18] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The speech appears to be discussing the feasibility or demonstration of a "thrus'
+[16:47:18] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The audio transcript suggests the topic is related to building or testing a smal'
+[16:47:18] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The video is free to watch, and the speaker seems to be presenting or critiquing'
+[16:47:20] INFO  [WATCHHEAR] [WATCH HEAR] base ship that's defining it as a ship unpower. So this [low strong]
+[16:47:20] INFO  [APP] [WATCH] heard: ship that's defining it as a ship unpower. So this
+[16:47:21] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4698 voiced
+[16:47:24] INFO  [WATCHHEAR] [WATCH HEAR] base This, although it didn't fly around the room or fly across space, [low strong]
+[16:47:24] INFO  [APP] [WATCH] heard: This, although it didn't fly around the room or fly across space,
+[16:47:25] INFO  [WAKE] [SLEEP] cam mean=107.3 peak=255 lit
+[16:47:26] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The evidence does not confirm whether the video's audio is directly tied to the '
+[16:47:26] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The speaker's gestures and the paper might indicate they are explaining a diagra'
+[16:47:26] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The can of drink suggests a casual setting, possibly a home or office environmen'
+[TEXT OUT]: The window shows a YouTube video titled *"The $1 Warp Drive That Can Reach Mars in 3 Days"* featuring different speakers discussing a hypothetical or conceptual space propulsion system. The latest visible image shows a man in a yellow shirt gesturing while holding a piece of paper, with a can of drink on the desk. The speech appears to be discussing the feasibility or demonstration of a "thruster" or propulsion device, possibly referencing a "little piece of foam thing" or a web page for further details. The audio transcript suggests the topic is related to building or testing a small-scale propulsion system, but the exact details of the demonstration or claims remain speculative due to the automatic transcription quality. The video is free to watch, and the speaker seems to be presenting or critiquing a concept. The evidence does not confirm whether the video's audio is directly tied to the visible person in the image. The speaker's gestures and the paper might indicate they are explaining a diagram or a slide from a presentation. The can of drink suggests a casual setting, possibly a home or office environment.
+[16:47:26] INFO  [APP] [SPEECH] stream covered 1130 chars; tail 0
+[16:47:26] INFO  [APP] [TIMING] in=0ms first_wav=178186ms delivered=181125ms
+[16:47:27] INFO  [WATCHHEAR] [WATCH HEAR] base Was the first warp to a ship ever in the history of history? [low fast strong]
+[16:47:27] INFO  [APP] [WATCH] heard: Was the first warp to a ship ever in the history of history?
+[16:47:29] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3998 voiced
+[MOUTH]: wav 12524.7 ms played
+[16:47:34] INFO  [WATCHHEAR] [WATCH HEAR] base But forget the side because it's probably on the guy that's the best pool. [mid fast strong]
+[16:47:34] INFO  [APP] [WATCH] heard: But forget the side because it's probably on the guy that's the best pool.
+[16:47:35] INFO  [WAKE] [SLEEP] cam mean=107.1 peak=255 lit
+[16:47:35] INFO  [WATCHHEAR] [WATCH HEAR] base system. This is a box inside of a box. You put your [mid strong]
+[16:47:35] INFO  [APP] [WATCH] heard: system. This is a box inside of a box. You put your
+[16:47:37] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4796 voiced
+[16:47:37] INFO  [APP] [WATCH] picture: The person in the main video is a man wearing a white shirt, holding a model of a spacecraft labeled "NCC-1701/7" in his hands. He is speaking into a microphone. The text on the screen indicates the video is about a $1 warp drive that can reach Mars in 3 days. The man is looking down at the model and speaking.
+[WATCH picture]: The person in the main video is a man wearing a white shirt, holding a model of a spacecraft labeled "NCC-1701/7" in his hands. He is speaking into a microphone. The text on the screen indicates the video is about a $1 warp drive that can reach Mars in 3 days. The man is looking down at the model and speaking.
+[16:47:37] INFO  [SKILL] [SKILL] domain=stream
+[16:47:37] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[16:47:39] INFO  [WATCHHEAR] [WATCH HEAR] base You put your people, some area, you put area for people. [low strong]
+[16:47:39] INFO  [APP] [WATCH] heard: You put your people, some area, you put area for people.
+[16:47:42] INFO  [WATCHHEAR] [WATCH HEAR] base You know, sandwiches and stuff.  And then you put your engine anywhere else you  [mid fast strong]
+[16:47:42] INFO  [APP] [WATCH] heard: You know, sandwiches and stuff.  And then you put your engine anywhere else you 
+[16:47:44] INFO  [WAKE] [SLEEP] cam mean=106.8 peak=255 lit
+[MOUTH]: wav 13376.6 ms played
+[16:47:45] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4842 voiced
+[16:47:46] INFO  [WATCHHEAR] [WATCH HEAR] base You need to to fill up the rest of the volume.  Sadly... [mid strong]
+[16:47:46] INFO  [APP] [WATCH] heard: You need to to fill up the rest of the volume.  Sadly...
+[16:47:50] INFO  [WATCHHEAR] [WATCH HEAR] base Sadly, we are far more like a derigible than we are like an airplane. [mid fast strong]
+[16:47:50] INFO  [APP] [WATCH] heard: Sadly, we are far more like a derigible than we are like an airplane.
+[16:47:50] INFO  [APP] [WATCH] picture: The main video shows a man in a white shirt sitting at a desk with a microphone and a small model of a vehicle. He is holding the model in his hands and appears to be demonstrating or explaining it. The man is looking down at the model and moving his hands as if he is describing it. The model is a small, white vehicle with a rectangular shape and a small cabin. The man is wearing a white shirt...
+[WATCH picture]: The main video shows a man in a white shirt sitting at a desk with a microphone and a small model of a vehicle. He is holding the model in his hands and appears to be demonstrating or explaining it. The man is looking down at the model and moving his hands as if he is describing it. The model is a small, white vehicle with a rectangular shape and a small cabin. The man is wearing a white shirt…
+[16:47:50] INFO  [SKILL] [SKILL] domain=stream
+[16:47:50] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[16:47:53] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.6032 voiced
+[16:47:53] INFO  [WAKE] [SLEEP] cam mean=106.5 peak=255 lit
+[16:47:54] INFO  [WATCHHEAR] [WATCH HEAR] base The speech is to be discussed in the feasibility or demonstration. [mid strong]
+[16:47:54] INFO  [APP] [WATCH] heard: The speech is to be discussed in the feasibility or demonstration.
+[MOUTH]: wav 15339.7 ms played
+[16:48:00] INFO  [WATCHHEAR] [WATCH HEAR] base So, a little piece of room... [mid slow strong]
+[16:48:00] INFO  [APP] [WATCH] heard: So, a little piece of room...
+[16:48:01] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4493 voiced
+[16:48:01] INFO  [APP] [WATCH] picture: The person in the main video is a man wearing a white shirt, speaking into a microphone. The man is in the center of the frame, and his hands are in motion as he speaks. The background is a wooden wall. The video title is "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema".
+[WATCH picture]: The person in the main video is a man wearing a white shirt, speaking into a microphone. The man is in the center of the frame, and his hands are in motion as he speaks. The background is a wooden wall. The video title is "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema".
+[16:48:01] INFO  [SKILL] [SKILL] domain=stream
+[16:48:01] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[16:48:01] INFO  [WATCHHEAR] [WATCH HEAR] base We'll probably have very large surface areas, but we're flying through [mid strong]
+[16:48:01] INFO  [APP] [WATCH] heard: We'll probably have very large surface areas, but we're flying through
+[16:48:02] INFO  [WAKE] [SLEEP] cam mean=106.3 peak=255 lit
+[16:48:05] INFO  [WATCHHEAR] [WATCH HEAR] base flying through space, so who cares?  It'll be like a solar sail almost. [mid fast strong]
+[16:48:05] INFO  [APP] [WATCH] heard: flying through space, so who cares?  It'll be like a solar sail almost.
+[16:48:09] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3822 voiced
+[16:48:09] INFO  [WATCHHEAR] [WATCH HEAR] base We're large surface areas because we're a surface area. [low strong]
+[16:48:09] INFO  [APP] [WATCH] heard: We're large surface areas because we're a surface area.
+[16:48:11] INFO  [WAKE] [SLEEP] cam mean=105.5 peak=255 lit
+[16:48:13] INFO  [WATCHHEAR] [WATCH HEAR] base to build or testing a small-scale proposal.  Engine stack or stuff up. [mid strong]
+[16:48:13] INFO  [APP] [WATCH] heard: to build or testing a small-scale proposal.  Engine stack or stuff up.
+[16:48:16] INFO  [APP] [WATCH] picture: The main video shows a man in a white shirt with a logo on the left side of the chest, speaking into a microphone. He is gesturing with his hands as he speaks. The man is looking slightly to his right, and his expression is serious. The background is a simple, textured wall. The video player interface is visible, including the title of the video, the channel name, and the like. The man is in the...
+[WATCH picture]: The main video shows a man in a white shirt with a logo on the left side of the chest, speaking into a microphone. He is gesturing with his hands as he speaks. The man is looking slightly to his right, and his expression is serious. The background is a simple, textured wall. The video player interface is visible, including the title of the video, the channel name, and the like. The man is in the…
+[16:48:16] INFO  [SKILL] [SKILL] domain=stream
+[16:48:16] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[16:48:17] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4631 voiced
+[MOUTH]: wav 19258.7 ms played
+[16:48:19] INFO  [WATCHHEAR] [WATCH HEAR] base but the exact date of identification  are clear enough for me to use them. [mid fast strong]
+[16:48:19] INFO  [APP] [WATCH] heard: but the exact date of identification  are clear enough for me to use them.
+[16:48:20] INFO  [WAKE] [SLEEP] cam mean=105.2 peak=255 lit
+[16:48:20] INFO  [WATCHHEAR] [WATCH HEAR] base material.  As high enough potential, then you have enough [mid strong]
+[16:48:20] INFO  [APP] [WATCH] heard: material.  As high enough potential, then you have enough
+[16:48:22] INFO  [WATCHHEAR] [WATCH HEAR] base have enough propulsion to go anywhere you want. [low fast strong]
+[16:48:22] INFO  [APP] [WATCH] heard: have enough propulsion to go anywhere you want.
+[16:48:25] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4747 voiced
+[16:48:27] INFO  [WATCHHEAR] [WATCH HEAR] base Because you never turn the engine on.  The video is free to watch. [mid fast strong]
+[16:48:27] INFO  [APP] [WATCH] heard: Because you never turn the engine on.  The video is free to watch.
+[16:48:28] INFO  [WAKE] [SLEEP] cam mean=104.9 peak=255 lit
+[MOUTH]: wav 10076.8 ms played
+[16:48:29] INFO  [APP] [WATCH] picture: The main video shows a man in a white shirt with a logo on the left chest, speaking into a microphone. He is looking slightly to his right with a serious expression. The background is a simple, textured wall. The man is in the center of the frame, and the video is paused. The text on the screen indicates the video is about a $1 warp drive that can reach Mars in 3 days.
+[WATCH picture]: The main video shows a man in a white shirt with a logo on the left chest, speaking into a microphone. He is looking slightly to his right with a serious expression. The background is a simple, textured wall. The man is in the center of the frame, and the video is paused. The text on the screen indicates the video is about a $1 warp drive that can reach Mars in 3 days.
+[16:48:29] INFO  [SKILL] [SKILL] wait_then_speak ok n=260/260 stage=autonomous
+[16:48:29] INFO  [SKILL] [SKILL] domain=stream how=wait_then_speak
+[16:48:29] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[16:48:31] INFO  [WATCHHEAR] [WATCH HEAR] base It seems to be exciting or continue a concept.  So your ship probably won't look [high fast strong]
+[16:48:31] INFO  [APP] [WATCH] heard: It seems to be exciting or continue a concept.  So your ship probably won't look
+[16:48:33] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5495 voiced
+[16:48:35] INFO  [WATCHHEAR] [WATCH HEAR] base look as cool as this. It might look like a...  The add... [mid strong]
+[16:48:35] INFO  [APP] [WATCH] heard: look as cool as this. It might look like a...  The add...
+[16:48:37] INFO  [WAKE] [SLEEP] cam mean=104.5 peak=255 lit
+[16:48:38] INFO  [WATCHHEAR] [WATCH HEAR] base The evidence preferring sphere with a great big proportion. [mid strong]
+[16:48:38] INFO  [APP] [WATCH] heard: The evidence preferring sphere with a great big proportion.
+[MOUTH]: wav 12036.9 ms played
+[16:48:41] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4802 voiced
+[16:48:41] INFO  [APP] [WATCH] picture: The main video shows a man in a white shirt with the word "EXPOSURE" on the left side of the chest. He is speaking into a microphone and gesturing with his right hand. The video is from a YouTube page, and the title of the video is "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Auriga." The video is being played on a web browser, and the video player is showing a "Subscribe" button and...
+[WATCH picture]: The main video shows a man in a white shirt with the word "EXPOSURE" on the left side of the chest. He is speaking into a microphone and gesturing with his right hand. The video is from a YouTube page, and the title of the video is "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Auriga." The video is being played on a web browser, and the video player is showing a "Subscribe" button and…
+[16:48:41] INFO  [SKILL] [SKILL] domain=stream
+[16:48:41] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[16:48:42] INFO  [WATCHHEAR] [WATCH HEAR] base If there might be times the visible person in the image, I agree. [low fast strong]
+[16:48:42] INFO  [APP] [WATCH] heard: If there might be times the visible person in the image, I agree.
+[16:48:46] INFO  [WATCHHEAR] [WATCH HEAR] base great big panel or something. Sure, like a solar sail. We don't need the sun. [mid fast strong]
+[16:48:46] INFO  [APP] [WATCH] heard: great big panel or something. Sure, like a solar sail. We don't need the sun.
+[16:48:46] INFO  [WAKE] [SLEEP] cam mean=104.8 peak=255 lit
+[16:48:49] INFO  [APP] [WATCH] off
+[16:48:49] INFO  [WATCHHEAR] [WATCH HEAR] off
+[16:48:49] INFO  [WATCHMEM] [WATCHMEM] kept event 9fccb89f looks=10
+[16:48:50] INFO  [APP] [WATCH] remembered 10 looks as one event
+[16:48:50] INFO  [SKILL] [SKILL] stop_watch ok n=17/26 stage=associative
+[16:48:51] INFO  [SKILL] [SKILL] watch_window ok n=17/26 stage=associative
+
+[SHUTDOWN] asked to stop (asked by Codex: fix GPU memory allocation during Watch)
+[16:48:51] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: fix GPU memory allocation during Watch
+[MOUTH]: wav 11788.2 ms played
+[16:48:52] INFO  [APP] [WATCH] vision finished after off; dropped
+[MOUTH]: wav 7209.0 ms played
+[16:48:59] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[16:48:59] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[16:49:01] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[16:49:07] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[16:49:07] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[16:49:07] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[16:49:07] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[16:49:07] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[16:49:08] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[16:49:08] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[16:49:08] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[16:49:08] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[16:49:08] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[16:49:08] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[16:49:08] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x000001AAAC3B3B90> loom=<loom.Loom object at 0x000001AAB66064D0> counterfactual=<counterfactual.CounterfactualDreamer object at 0x000001AAB72F1C10>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[16:49:08] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[16:49:08] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[16:49:08] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[16:49:08] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[16:49:08] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=13410870...)
+[16:49:10] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[16:49:11] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[16:49:11] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[16:49:11] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[16:49:11] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=27af646b...)
+[16:49:13] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[16:49:13] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[16:49:13] INFO  [APP] [SSE] dashboard connected (1 listening).
+[16:49:15] INFO  [APP] [SSE] dashboard connected (2 listening).
+[16:49:15] INFO  [APP] [SSE] dashboard connected (3 listening).
+[16:49:15] INFO  [APP] [SSE] dashboard connected (4 listening).
+[16:49:15] INFO  [APP] [SSE] dashboard connected (5 listening).
+[body_log] 7 row(s) folded into 1 day(s) of digest before trimming
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[16:49:17] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[16:49:18] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[16:49:18] INFO  [FACES] [FACES] camera presence: no face identified
+[16:49:18] INFO  [WAKE] [SLEEP] cam mean=100.4 peak=254 lit
+[16:49:23] INFO  [APP] [BODY] automatic status (not spoken): I can barely stay awake. I need to sleep. It has been 2 minutes.
+[16:49:26] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[16:49:26] INFO  [APP] [APP] embedder warmed at boot
+[16:49:27] INFO  [WAKE] [SLEEP] cam mean=109.6 peak=255 lit
+[16:49:36] INFO  [WAKE] [SLEEP] cam mean=111.5 peak=255 lit
+[16:49:45] INFO  [WAKE] [SLEEP] cam mean=112.7 peak=255 lit
+[16:49:54] INFO  [WAKE] [SLEEP] cam mean=110.3 peak=255 lit
+
+[SHUTDOWN] asked to stop (asked by Codex: memory verification requires clean GPU)
+[16:50:00] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: memory verification requires clean GPU
+[MOUTH]: wav 7104.5 ms played
+[16:50:07] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[16:50:07] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[16:50:08] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

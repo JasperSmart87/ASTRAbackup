@@ -1,0 +1,277 @@
+{
+  "at": 1788886157.4987252,
+  "status": {
+    "at": 1788886157.3905983,
+    "desc": "A man in a white shirt sits in front of a microphone, speaking into it. He is in a room with a wooden wall and a stained glass window in the background.",
+    "diff": 0.73681640625,
+    "error": "",
+    "fps": 2.0,
+    "generation": 1,
+    "heard": "We do this week, we make do with what we now I love my brother so, love it you do.",
+    "hwnd": 724572,
+    "ok": true,
+    "on": true,
+    "pending_change": true,
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "view_kind": "scene",
+    "vision_at": 1788886145.0826018,
+    "where": "centre"
+  },
+  "session": {
+    "id": "bfeb21b3-9641-480f-ab12-4bad4119ab65",
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "hwnd": 724572,
+    "started": 1788886078.0003595,
+    "ended": null,
+    "looks": [
+      {
+        "at": 1788886124.541,
+        "text": "A man in a white shirt sits at a table with a microphone, speaking. The background is a stone wall.",
+        "processed_at": 1788886127.3114753,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788886137.055,
+        "text": "A man in a white shirt sits at a desk with a microphone, speaking. The background is a wooden wall with a stone-like texture.",
+        "processed_at": 1788886140.7819872,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788886145.083,
+        "text": "A man in a white shirt sits in front of a microphone, speaking into it. He is in a room with a wooden wall and a stained glass window in the background.",
+        "processed_at": 1788886150.0705311,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      }
+    ],
+    "where": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "who": "",
+    "sense": "watch",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "cues": {
+      "when": 1788886078.0003595,
+      "where": "crystal4",
+      "who": "",
+      "title": "",
+      "sense": "see",
+      "felt": {
+        "valence": 0.0,
+        "arousal": 0.0
+      },
+      "hear": "",
+      "tokens": [
+        "crystal4",
+        "see"
+      ]
+    },
+    "qa": [],
+    "last_said": "",
+    "picture": "A man in a white shirt sits in front of a microphone, speaking into it. He is in a room with a wooden wall and a stained glass window in the background.",
+    "heard": [
+      {
+        "text": "When I started I didn't have the slightest clue.",
+        "voice": "",
+        "label": "high strong",
+        "hz": 246.2,
+        "wps": 3.01,
+        "at": 1788886084.7638016,
+        "processed_at": 1788886085.9253607,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "Okay, I agree.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 86.5,
+        "wps": 3.01,
+        "at": 1788886088.7468095,
+        "processed_at": 1788886091.9922037,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "high-physically, I've got the slightest clue how it works.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 149.5,
+        "wps": 3.01,
+        "at": 1788886096.3143113,
+        "processed_at": 1788886097.354392,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "I have to know how it works.",
+        "voice": "",
+        "label": "high fast strong",
+        "hz": 285.7,
+        "wps": 6.02,
+        "at": 1788886100.073387,
+        "processed_at": 1788886101.1621044,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "and then not believe him because his hands are light.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 179.8,
+        "wps": 2.51,
+        "at": 1788886103.931863,
+        "processed_at": 1788886105.1062129,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "So I spent the first 10 years",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 190.5,
+        "wps": 1.75,
+        "at": 1788886107.6591115,
+        "processed_at": 1788886109.4492607,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "Chase it thinking about all the different ways that people were you know eye on",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 166.7,
+        "wps": 3.76,
+        "at": 1788886112.3820539,
+        "processed_at": 1788886113.4412389,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "on, on engines, and I fully understand ion engines.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 144.1,
+        "wps": 3.01,
+        "at": 1788886116.1126068,
+        "processed_at": 1788886117.1921065,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "chemical engines with a little electrostatic punch, ISP up around",
+        "voice": "",
+        "label": "low strong",
+        "hz": 125.0,
+        "wps": 2.51,
+        "at": 1788886120.35203,
+        "processed_at": 1788886121.2871158,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "around three or four thousand, even that's not worthy of it.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 121.2,
+        "wps": 2.76,
+        "at": 1788886124.0370421,
+        "processed_at": 1788886125.1447701,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "Then I found somebody who actually understood.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 163.3,
+        "wps": 1.75,
+        "at": 1788886127.7250037,
+        "processed_at": 1788886128.511287,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "what is the only viable solution, and that is.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 148.1,
+        "wps": 2.26,
+        "at": 1788886131.3800564,
+        "processed_at": 1788886132.2413998,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "the fields that make up space.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 83.8,
+        "wps": 1.94,
+        "at": 1788886134.2526178,
+        "processed_at": 1788886134.9768083,
+        "duration_s": 3.0933333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "That's what we want to do, okay? I watched a lot of Star Trek.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 197.5,
+        "wps": 5.01,
+        "at": 1788886138.2656558,
+        "processed_at": 1788886139.2389746,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "stuff. It's great. It's the greatest thing ever. So I had to find somebody.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 222.2,
+        "wps": 3.51,
+        "at": 1788886141.9301248,
+        "processed_at": 1788886142.8291829,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "somebody that understood fields and I did.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 111.9,
+        "wps": 1.75,
+        "at": 1788886145.6655023,
+        "processed_at": 1788886146.551941,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "Sadly, it was Charles, but you know, we do",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 181.8,
+        "wps": 2.26,
+        "at": 1788886150.588681,
+        "processed_at": 1788886151.4235656,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "We do this week, we make do with what we now I love my brother so, love it you do.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 192.8,
+        "wps": 5.01,
+        "at": 1788886155.8071764,
+        "processed_at": 1788886156.8055096,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      }
+    ],
+    "n_heard": 18,
+    "picture_at": 1788886145.0826018,
+    "view_kind": "scene",
+    "picture_title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+  }
+}

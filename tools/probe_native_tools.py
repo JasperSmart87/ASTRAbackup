@@ -22,7 +22,7 @@ def main() -> int:
 
     base = os.environ.get("ASTRA_LLM_URL", "http://localhost:1234/v1")
     model = os.environ.get("ASTRA_MODEL",
-                           "meta-llama-3.1-8b-instruct-abliterated")
+                           "mistralai/ministral-3-3b")
     client = OpenAI(base_url=base, api_key="lm-studio", timeout=120)
     tools = command_tools.schemas(["WRITE", "READ", "HYPOTHESIZE"])
     print(f"probing {model} at {base} with {len(tools)} tool schemas...")

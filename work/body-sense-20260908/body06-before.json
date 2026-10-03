@@ -1,0 +1,96 @@
+{
+  "skeletal": {
+    "available": true,
+    "sampled_at": 1788903043.117,
+    "age_s": 1.14,
+    "posture": {
+      "name": "standing",
+      "height": 1.469,
+      "lean": 0.027,
+      "twist": 0,
+      "side": -0.021
+    },
+    "load": {
+      "effort": 0.061,
+      "effortRaw": 0.494,
+      "tone": 0.384,
+      "comSpeed": 0.01,
+      "reachMiss": 0.01
+    },
+    "fatigue": {
+      "leftShoulder": 1,
+      "rightShoulder": 1,
+      "leftElbow": 1,
+      "rightElbow": 1,
+      "neck": 0.5267
+    },
+    "support": {
+      "left": 0.505,
+      "right": 0.495,
+      "margin": 0.722,
+      "xcomMargin": 0.737,
+      "contactCount": 2,
+      "stable": true
+    },
+    "joints": {},
+    "prediction": {
+      "predictedness": 0.706,
+      "confidence": 1,
+      "unanswered": 0,
+      "prediction_accuracy": 0.101
+    },
+    "recent_change": {
+      "over_s": 4.48,
+      "delta": {
+        "effort": -0.143,
+        "tone": -0.078,
+        "comSpeed": -0.001,
+        "margin": 0.032
+      }
+    },
+    "self_contact": []
+  },
+  "internal": {
+    "available": true,
+    "sampled_at": 1788903043.117,
+    "age_s": 1.14,
+    "levels": {
+      "heart": 0.422,
+      "heartInstant": 0.364,
+      "hrv": 0.279,
+      "breathRate": 0.277,
+      "breathDepth": 0.396,
+      "gut": 0.625,
+      "muscle": 0.614,
+      "skin": 0.526,
+      "vestibular": 0.11,
+      "energy": 0.001,
+      "pain": 0,
+      "pleasure": 0.089
+    },
+    "regulation": {
+      "sleepPressure": 0.7758,
+      "alertness": 0.392,
+      "worn": 0.784,
+      "thermalComfort": -0.046
+    },
+    "recent_change": {
+      "over_s": 4.49,
+      "delta": {
+        "energy": 0.001,
+        "muscle": -0.069
+      }
+    },
+    "recent_contact": [],
+    "thermal_source": "load-proxy"
+  },
+  "scales": {
+    "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+    "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+  },
+  "provenance": {
+    "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+    "internal": "Internal body simulation; values are not human medical measurements.",
+    "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+  }
+}

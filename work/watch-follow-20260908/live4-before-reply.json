@@ -1,0 +1,56 @@
+{
+  "id": "1bb1a653-3642-4e74-844b-b1881746fb29",
+  "title": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo",
+  "hwnd": 724572,
+  "started": 1788883173.1217303,
+  "ended": null,
+  "looks": [
+    {
+      "at": 1788883229.449,
+      "text": "The image shows a person in a blue shirt and another in a black shirt, both seated and engaged in an activity involving a device. The person in the blue shirt is holding a device, possibly a tablet or a small screen, and appears to be focused on it.",
+      "processed_at": 1788883234.5380652,
+      "title": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo"
+    },
+    {
+      "at": 1788883241.991,
+      "text": "The main video in the newest frame shows a man in a blue shirt and a man in a black shirt, both seated and working on a device. The man in the blue shirt is holding a small object and appears to be focused on it.",
+      "processed_at": 1788883246.8416133,
+      "title": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo"
+    },
+    {
+      "at": 1788883254.407,
+      "text": "The main video in the newest frame shows a man in a blue shirt and a black cap, sitting in a chair and looking at the camera. The man is wearing a black cap and a blue shirt.",
+      "processed_at": 1788883258.465709,
+      "title": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo"
+    }
+  ],
+  "where": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo",
+  "who": "viewer",
+  "sense": "watch",
+  "felt": {
+    "valence": 0.0,
+    "arousal": 0.0
+  },
+  "cues": {
+    "when": 1788883173.1217303,
+    "where": "crystal4",
+    "who": "viewer",
+    "title": "",
+    "sense": "see",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "hear": "",
+    "tokens": [
+      "crystal4",
+      "see",
+      "viewer"
+    ]
+  },
+  "qa": [],
+  "last_said": "",
+  "picture": "The main video in the newest frame shows a man in a blue shirt and a black cap, sitting in a chair and looking at the camera. The man is wearing a black cap and a blue shirt.",
+  "heard": [],
+  "picture_at": 1788883315.7240703
+}

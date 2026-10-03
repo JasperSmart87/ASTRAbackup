@@ -1,0 +1,36 @@
+[
+  {
+    "arguments": {
+      "identity": "Evaluation note-conflict-new",
+      "action": "read_activity"
+    },
+    "tool_arguments": {
+      "identity": "Evaluation note-conflict-new"
+    },
+    "result": {
+      "id": "f2042f86-2fb8-4d47-8967-13135959f3a3",
+      "title": "Evaluation note-conflict-new",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "colour: blue\ncount: 21\ninspection: pending",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 2,
+      "created_at": 1788834475.6798346,
+      "updated_at": 1788834475.6968336,
+      "current_revision": 2,
+      "previous_revision": 1,
+      "snapshot_kind": "current",
+      "editing": "Current snapshot. Use this revision for an edit. Preserve fields the user did not ask to change."
+    },
+    "success": true
+  },
+  {
+    "call": {
+      "name": "model_generation"
+    },
+    "error": "The local model returned no usable tool response.",
+    "success": false
+  }
+]

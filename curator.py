@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import os
 import re
+import math
 import tempfile
 import time
 from typing import Any, Iterable, List, Optional, Tuple
@@ -155,23 +156,38 @@ class Curator:
         # coping gate correctly blocked ONE LINE LATER -- an ungated side
         # door into the same superstition vector Phase 3 closed. Same rule
         # as coping/Loom: surprise is the precondition of learning.
+        # Automatic lessons are policy changes, so an absent outcome signal
+        # cannot be treated as evidence that a recent history pattern worked.
         _prov = getattr(self, "advantage_provider", None)
-        if _prov is not None:
-            try:
-                _adv = _prov()
-            except Exception as _ape:  # noqa: BLE001
-                _adv = None
-                log.warn(f"[CURATOR] advantage provider raised ({_ape}) -- "
-                         "lesson gate inert this tick.")
-            try:
-                _thr = float(os.environ.get("ASTRA_LESSON_ADV_MIN", "0.15"))
-            except ValueError:
-                _thr = 0.15
-            if _adv is not None and abs(float(_adv)) < _thr:
-                log.info(f"[CURATOR] lesson GATED: |advantage|="
-                         f"{abs(float(_adv)):.2f} < {_thr:.2f} -- an expected "
-                         "outcome teaches nothing (Phase 3 gate).")
+        if not callable(_prov):
+            log.info("[CURATOR] lesson GATED: no outcome advantage provider.")
+            return None
+        try:
+            _raw_adv = _prov()
+            if _raw_adv is None:
+                # A cycle with no completed outcome is expected while the
+                # bridge is idle or cooling.  Treat it as unavailable and
+                # close the learning gate without turning normal operation
+                # into a warning storm.
+                log.info("[CURATOR] lesson GATED: outcome advantage unavailable (no outcome yet).")
                 return None
+            _adv = float(_raw_adv)
+        except Exception as _ape:  # noqa: BLE001
+            log.warn(f"[CURATOR] lesson GATED: outcome advantage unavailable ({_ape}).")
+            return None
+        if not math.isfinite(_adv):
+            log.info("[CURATOR] lesson GATED: outcome advantage is not finite.")
+            return None
+        try:
+            _thr = float(os.environ.get("ASTRA_LESSON_ADV_MIN", "0.15"))
+            if not math.isfinite(_thr) or _thr < 0:
+                _thr = 0.15
+        except ValueError:
+            _thr = 0.15
+        if abs(_adv) < _thr:
+            log.info(f"[CURATOR] lesson GATED: |advantage|={abs(_adv):.2f} < {_thr:.2f} -- "
+                     "an expected outcome teaches nothing (Phase 3 gate).")
+            return None
         try:
             candidate = self._pick_candidate()
             if not candidate:

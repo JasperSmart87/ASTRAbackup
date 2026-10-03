@@ -1,0 +1,222 @@
+{
+ "_note": "REAL rows of her stores (trimmed to 80 characters), copied 2026-10-03, so ownership is tested on the shapes her stores actually hold, never on shapes written from memory",
+ "lately": {
+  "painting": {
+   "what": "saved a painting; the subject I named was 'Celestial storm over ancient ruins.';",
+   "at": "Tue 29 Sep 02:31",
+   "ts": 1790645479.6842706,
+   "source": "easel receipt",
+   "tag": "painting",
+   "raw": {
+    "title": "Celestial storm over ancient ruins.",
+    "word": "good",
+    "facts": "The easel's record of that painting: the subject I named was 'Celestial storm ov",
+    "strokes": 60
+   }
+  },
+  "game": {
+   "what": "lost a game of mastermind in 10 moves; afterward I said 'bad'",
+   "at": "yesterday 20:55 (2 Oct)",
+   "ts": 1790970926.425,
+   "source": "game table record",
+   "tag": "game",
+   "raw": {
+    "game": "mastermind",
+    "outcome": "lost",
+    "n_moves": 10,
+    "word": "bad",
+    "facts": "The table's record of that mastermind game, lost in 10 moves (each line is a mov",
+    "arc": [],
+    "guesses": [
+     [
+      1,
+      "red blue green yellow",
+      "1 exact, 1 moved"
+     ],
+     [
+      2,
+      "blue green purple red",
+      "0 exact, 2 moved"
+     ],
+     [
+      3,
+      "yellow blue green orange",
+      "1 exact, 1 moved"
+     ],
+     [
+      4,
+      "red green yellow blue",
+      "0 exact, 2 moved"
+     ]
+    ]
+   }
+  },
+  "watch": {
+   "what": "watched a video; all I have of it here is its title 'we might need to rethink wh",
+   "at": "Tue 29 Sep 21:05 (the latest)",
+   "ts": 1790712346.878891,
+   "source": "Watch receipt",
+   "tag": "watch",
+   "raw": {
+    "title": "we might need to rethink what servitude and ai mean 🤔 😳 😅",
+    "n": 1,
+    "facts": "The Watch record of that video: only its title 'we might need to rethink what se"
+   }
+  }
+ },
+ "exchanges": [
+  {
+   "turn": "c1d82273",
+   "at": 1790718672.289823,
+   "turn_id": "c1d82273-5d46-47f4-bfbb-e05db6507886",
+   "from": "unknown speaker",
+   "origin": "unknown speaker",
+   "said": "and thats the other half of the fun! finding questions worth asking",
+   "astra_replied": "The edges we explore aren’t just about what’s new—they’re about what *matters* w",
+   "truncated": {
+    "said": false,
+    "astra_replied": false
+   },
+   "delivery": "complete_without_done",
+   "chat_emitted": true,
+   "actions": "none recorded"
+  },
+  {
+   "turn": "b265dcc3",
+   "at": 1790718729.259892,
+   "turn_id": "b265dcc3-25b5-4257-9788-346ae6e56251",
+   "from": "unknown speaker",
+   "origin": "unknown speaker",
+   "said": "i suppose its the impact it makes around me",
+   "astra_replied": "The edges you’re touching—those questions and curiosities that feel like they be",
+   "truncated": {
+    "said": false,
+    "astra_replied": true
+   },
+   "delivery": "complete_without_done",
+   "chat_emitted": true,
+   "actions": "none recorded"
+  },
+  {
+   "turn": "988911f8",
+   "at": 1790718808.33107,
+   "turn_id": "988911f8-b979-4ffe-91bf-7aba407b3443",
+   "from": "Jasper",
+   "origin": "person",
+   "said": "i think a question thats worth asking is are you here with me?",
+   "astra_replied": "The question isn’t just about presence—it’s about *meaning* in the moment. For m",
+   "truncated": {
+    "said": false,
+    "astra_replied": true
+   },
+   "delivery": "complete_without_done",
+   "chat_emitted": true,
+   "actions": "none recorded"
+  }
+ ],
+ "activity_event": {
+  "activity": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+  "revision": 6,
+  "at": 1788811096.417394,
+  "action": "pause",
+  "actor": "Astra",
+  "snapshot": {
+   "participants": [],
+   "state": "paused"
+  }
+ },
+ "turns": {
+  "receipt_format1": {
+   "arguments": {
+    "action": "select_tools",
+    "group": "interests"
+   },
+   "success": true,
+   "result": {
+    "available_tools": [
+     "create_activity",
+     "discord",
+     "game",
+     "interests"
+    ],
+    "state_changed": false
+   }
+  },
+  "receipt_format2": {
+   "call": {
+    "arguments": "{\"identity\":\"Iterative Creativity: Numerical Sequences in Art & Logic\",\"start\":0",
+    "name": "read_memory"
+   },
+   "error": "Memory not found.",
+   "success": false
+  },
+  "unnamed_turn": {
+   "origin": "human turn",
+   "speaker": null,
+   "request": "i like the idea of being of the quest for truth, taking all information and find",
+   "response": "The pursuit you describe—weeding through information to distinguish *truth* from",
+   "completed": true
+  },
+  "jasper_turn": {
+   "origin": "human turn",
+   "speaker": "Jasper",
+   "request": "i think a question thats worth asking is are you here with me?",
+   "response": "The question isn’t just about presence—it’s about *meaning* in the moment. For m",
+   "completed": true
+  }
+ },
+ "activity_event_free_text": {
+  "Astra": {
+   "activity": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "revision": 10,
+   "at": 1788816985.6067107,
+   "action": "save",
+   "actor": "Astra: restored text from revision 8"
+  },
+  "Codex": {
+   "activity": "1dfcd534-5aee-4b23-a716-c027773449b9",
+   "revision": 7,
+   "at": 1789395774.6693373,
+   "action": "save",
+   "actor": "Codex: restore fields changed contrary to scheduling-test preservation request"
+  }
+ },
+ "receipt_notes": {
+  "decision_budget": {
+   "call": {
+    "name": "decision_budget"
+   },
+   "success": false,
+   "error": "The solo action-round budget ended before a native stop decision."
+  },
+  "solo_decision": {
+   "call": {
+    "name": "solo_decision"
+   },
+   "success": false,
+   "error": "Native output did not submit an action or stop decision after retry. No proposal"
+  },
+  "model_generation": {
+   "call": {
+    "name": "model_generation"
+   },
+   "error": "Connection error.",
+   "success": false
+  },
+  "body_decision": {
+   "call": {
+    "name": "body_decision"
+   },
+   "success": false,
+   "error": "The model did not complete its action decision. No rest was started."
+  }
+ },
+ "exchange_from_astra": {
+  "turn": "56bf4434",
+  "at": 1791019446.9024174,
+  "from": "Astra",
+  "origin": "unprompted (Astra spoke first)",
+  "said": "",
+  "astra_replied": "Jasper -- I have something to tell you. I lost a game of Mastermind in 10 moves "
+ }
+}

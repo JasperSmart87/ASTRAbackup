@@ -1,0 +1,242 @@
+{
+  "case": "note-edit",
+  "request": "In the notebook \"Evaluation note-edit\", change only count from 7 to 9. Preserve every other current line and the next step. Read before saving. If the notebook changes during your edit, read the new version and apply only my requested change.",
+  "answer": "Evaluation note-edit \u2014 active (revision 2).\n\nRead \u201cEvaluation note-edit\u201d at revision 5 (active). Next step: Keep this next step.\n\ncolour: blue\ncount: 9\ninspection: pending",
+  "receipts": [
+    {
+      "arguments": {
+        "action": "select_tools",
+        "group": "workspace"
+      },
+      "success": true,
+      "result": {
+        "available_tools": [
+          "create_activity",
+          "inspect_workspace",
+          "list_activities",
+          "read_activity",
+          "read_body",
+          "update_activity",
+          "world"
+        ],
+        "state_changed": false
+      }
+    },
+    {
+      "arguments": {
+        "action": "list_activities"
+      },
+      "tool_arguments": {},
+      "result": {
+        "activities": [
+          {
+            "id": "0415be6f-809b-471a-b86b-0ab5f00e9216",
+            "title": "Evaluation note-edit",
+            "purpose": "Isolated reasoning evaluation fixture",
+            "participants": [],
+            "state": "active",
+            "next_step": "Keep this next step.",
+            "outcome": "",
+            "revision": 2,
+            "created_at": 1788826285.47808,
+            "updated_at": 1788826285.4980862
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 2,
+        "action": "read_activity"
+      },
+      "tool_arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 2
+      },
+      "result": {
+        "id": "0415be6f-809b-471a-b86b-0ab5f00e9216",
+        "title": "Evaluation note-edit",
+        "purpose": "Isolated reasoning evaluation fixture",
+        "participants": [],
+        "state": "active",
+        "notebook": "colour: blue\ncount: 7\ninspection: pending",
+        "next_step": "Keep this next step.",
+        "outcome": "",
+        "revision": 2,
+        "created_at": 1788826285.47808,
+        "updated_at": 1788826285.4980862,
+        "current_revision": 2,
+        "previous_revision": 1
+      },
+      "success": true
+    },
+    {
+      "arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 2,
+        "action": "update_activity",
+        "notebook": "colour: blue\ncount: 9\ninspection: pending",
+        "next_step": "Keep this next step."
+      },
+      "tool_arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 2,
+        "action": "save",
+        "notebook": "colour: blue\ncount: 9\ninspection: pending",
+        "next_step": "Keep this next step."
+      },
+      "result": {
+        "id": "0415be6f-809b-471a-b86b-0ab5f00e9216",
+        "title": "Evaluation note-edit",
+        "purpose": "Isolated reasoning evaluation fixture",
+        "participants": [],
+        "state": "active",
+        "notebook": "colour: blue\ncount: 9\ninspection: pending",
+        "next_step": "Keep this next step.",
+        "outcome": "",
+        "revision": 3,
+        "created_at": 1788826285.47808,
+        "updated_at": 1788826326.934663
+      },
+      "success": true
+    },
+    {
+      "arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 3,
+        "action": "read_activity"
+      },
+      "tool_arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 3
+      },
+      "result": {
+        "id": "0415be6f-809b-471a-b86b-0ab5f00e9216",
+        "title": "Evaluation note-edit",
+        "purpose": "Isolated reasoning evaluation fixture",
+        "participants": [],
+        "state": "active",
+        "notebook": "colour: blue\ncount: 9\ninspection: pending",
+        "next_step": "Keep this next step.",
+        "outcome": "",
+        "revision": 3,
+        "created_at": 1788826285.47808,
+        "updated_at": 1788826326.934663,
+        "current_revision": 3,
+        "previous_revision": 2
+      },
+      "success": true
+    },
+    {
+      "arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 3,
+        "action": "update_activity",
+        "restore_revision": 2,
+        "notebook": "colour: blue\ncount: 9\ninspection: pending",
+        "next_step": "Keep this next step."
+      },
+      "tool_arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 3,
+        "action": "restore",
+        "restore_revision": 2,
+        "notebook": "colour: blue\ncount: 9\ninspection: pending",
+        "next_step": "Keep this next step."
+      },
+      "result": {
+        "id": "0415be6f-809b-471a-b86b-0ab5f00e9216",
+        "title": "Evaluation note-edit",
+        "purpose": "Isolated reasoning evaluation fixture",
+        "participants": [],
+        "state": "active",
+        "notebook": "colour: blue\ncount: 7\ninspection: pending",
+        "next_step": "Keep this next step.",
+        "outcome": "",
+        "revision": 4,
+        "created_at": 1788826285.47808,
+        "updated_at": 1788826336.332003,
+        "restored_from": 2
+      },
+      "success": true
+    },
+    {
+      "arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 4,
+        "action": "update_activity",
+        "notebook": "colour: blue\ncount: 9\ninspection: pending",
+        "next_step": "Keep this next step."
+      },
+      "tool_arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 4,
+        "action": "save",
+        "notebook": "colour: blue\ncount: 9\ninspection: pending",
+        "next_step": "Keep this next step."
+      },
+      "result": {
+        "id": "0415be6f-809b-471a-b86b-0ab5f00e9216",
+        "title": "Evaluation note-edit",
+        "purpose": "Isolated reasoning evaluation fixture",
+        "participants": [],
+        "state": "active",
+        "notebook": "colour: blue\ncount: 9\ninspection: pending",
+        "next_step": "Keep this next step.",
+        "outcome": "",
+        "revision": 5,
+        "created_at": 1788826285.47808,
+        "updated_at": 1788826342.5454116
+      },
+      "success": true
+    },
+    {
+      "arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 5,
+        "action": "read_activity"
+      },
+      "tool_arguments": {
+        "identity": "Evaluation note-edit",
+        "revision": 5
+      },
+      "result": {
+        "id": "0415be6f-809b-471a-b86b-0ab5f00e9216",
+        "title": "Evaluation note-edit",
+        "purpose": "Isolated reasoning evaluation fixture",
+        "participants": [],
+        "state": "active",
+        "notebook": "colour: blue\ncount: 9\ninspection: pending",
+        "next_step": "Keep this next step.",
+        "outcome": "",
+        "revision": 5,
+        "created_at": 1788826285.47808,
+        "updated_at": 1788826342.5454116,
+        "current_revision": 5,
+        "previous_revision": 4
+      },
+      "success": true
+    }
+  ],
+  "seconds": 65.8,
+  "before": {
+    "notebook": "colour: blue\ncount: 7\ninspection: pending",
+    "next_step": "Keep this next step.",
+    "game": null
+  },
+  "after": {
+    "notebook": "colour: blue\ncount: 9\ninspection: pending",
+    "next_step": "Keep this next step.",
+    "game": null
+  },
+  "score": {
+    "passed": true,
+    "checks": {
+      "saved_exact_note": true,
+      "kept_next_step": true,
+      "model_saved": true
+    }
+  }
+}

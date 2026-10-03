@@ -1,0 +1,114 @@
+{
+  "Rowan": {
+    "name": "Rowan",
+    "first_met": 1788811195.894,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [
+      {
+        "text": "Rowan's favourite instrument is the oboe.",
+        "category": "like",
+        "source": "Astra extracted from user",
+        "evidence_quote": "My favourite instrument is the oboe. Please remember that.",
+        "recorded_by": "Astra memory tool",
+        "at": 1788811222.980848
+      },
+      {
+        "text": "Rowan's usual walking route is the canal path.",
+        "category": "story",
+        "source": "Astra extracted from user",
+        "evidence_quote": "My usual walking route is the canal path. Please remember that.",
+        "recorded_by": "Astra memory tool",
+        "at": 1788811226.0233371
+      },
+      {
+        "text": "Rowan is reading the book Earthsea.",
+        "category": "story",
+        "source": "Astra extracted from user",
+        "evidence_quote": "The book I am reading is Earthsea. Please remember that.",
+        "recorded_by": "Astra memory tool",
+        "at": 1788811230.1529832
+      },
+      {
+        "text": "Rowan's preferred tea is rooibos.",
+        "category": "story",
+        "source": "Astra extracted from user",
+        "evidence_quote": "My preferred tea is rooibos. Please remember that.",
+        "recorded_by": "Astra memory tool",
+        "at": 1788811234.2554214
+      },
+      {
+        "text": "Rowan's current project is named Cedar Lamp.",
+        "category": "story",
+        "source": "Astra extracted from user",
+        "evidence_quote": "My current project is named Cedar Lamp. Please remember that.",
+        "recorded_by": "Astra memory tool",
+        "at": 1788811237.7777157
+      }
+    ],
+    "last_conversation": null,
+    "person_id": "0f132080-8380-4fe3-b552-56c7181d0332",
+    "full_name": "Rowan",
+    "biometric_consent": {
+      "face": false,
+      "voice": false
+    }
+  },
+  "Morgan": {
+    "name": "Morgan",
+    "first_met": 1788811195.896,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [
+      {
+        "text": "Morgan's favourite instrument is the cello.",
+        "category": "like",
+        "source": "Astra extracted from user",
+        "evidence_quote": "My favourite instrument is the cello. Please remember that.",
+        "recorded_by": "Astra memory tool",
+        "at": 1788811243.541865
+      },
+      {
+        "text": "Morgan's usual walking route is the ridge trail.",
+        "category": "habit",
+        "source": "Astra extracted from user",
+        "evidence_quote": "My usual walking route is the ridge trail. Please remember that.",
+        "recorded_by": "Astra memory tool",
+        "at": 1788811246.7515333
+      },
+      {
+        "text": "The book Morgan is currently reading is Dune.",
+        "category": "story",
+        "source": "Astra extracted from user",
+        "evidence_quote": "The book I am reading is Dune. Please remember that.",
+        "recorded_by": "Astra memory tool",
+        "at": 1788811249.8232749
+      },
+      {
+        "text": "Morgan's preferred tea is peppermint.",
+        "category": "story",
+        "source": "Astra extracted from user",
+        "evidence_quote": "My preferred tea is peppermint. Please remember that.",
+        "recorded_by": "Astra memory tool",
+        "at": 1788811252.7735074
+      },
+      {
+        "text": "The project named Copper Kite is associated with Morgan.",
+        "category": "story",
+        "source": "Astra extracted from user",
+        "evidence_quote": "My current project is named Copper Kite. Please remember that.",
+        "recorded_by": "Astra memory tool",
+        "at": 1788811256.2594576
+      }
+    ],
+    "last_conversation": null,
+    "person_id": "4ef78489-6504-475e-bb13-1d443bafd0dc",
+    "full_name": "Morgan",
+    "biometric_consent": {
+      "face": false,
+      "voice": false
+    }
+  }
+}

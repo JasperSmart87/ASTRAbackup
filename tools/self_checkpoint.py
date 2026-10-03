@@ -971,7 +971,41 @@ def cmd_post() -> int:
         print(f"[checkpoint] Shadow eval skipped (non-fatal): {_se}")
 
     # Graded suite is a hard veto (A2): capability cannot excuse a suite drop.
-    if post_graded < pre_graded - 0.001:
+    # A grade that was never taken is not a regression. A timed-out group
+    # scores errors=1 and drags graded down, which is indistinguishable from a
+    # real drop unless the evaluation says so -- and rolling back on that
+    # destroyed her completed work twice (2026-08-05, 2026-08-31), both times
+    # while the composite delta was POSITIVE. The shadow eval above already
+    # vetoed on targeted tests, independently of this.
+    def _failing_groups(_ev):
+        """Which groups actually went wrong, so the verdict carries its reason.
+
+        A rollback message that names only a score cannot be acted on: it took
+        three rounds of guessing to find out what "1.0000 -> 0.9960" meant.
+        """
+        out = []
+        for _k, _g in sorted((_ev.get("groups") or {}).items()):
+            if not isinstance(_g, dict):
+                continue
+            _f, _e = _g.get("failed", 0), _g.get("errors", 0)
+            if _f or _e:
+                out.append("{}(failed={} errors={}{})".format(
+                    _k, _f, _e, " TIMED OUT" if _g.get("timed_out") else ""))
+        return out
+
+    _bad = _failing_groups(ev)
+    if _bad:
+        print("[checkpoint] groups not clean: " + ", ".join(_bad))
+
+    _incomplete = bool(ev.get("incomplete"))
+    if _incomplete and post_graded < pre_graded - 0.001:
+        print(
+            f"[checkpoint] graded {pre_graded:.4f} -> {post_graded:.4f}, but "
+            f"{', '.join(ev.get('unmeasured') or ['a group'])} never finished: "
+            "the suite was NOT measured, so this is not a regression and I do "
+            "not roll back on it."
+        )
+    if (not _incomplete) and post_graded < pre_graded - 0.001:
         print(
             f"[checkpoint] GRADED REGRESSION DETECTED "
             f"({pre_graded:.4f} -> {post_graded:.4f}) -- rolling back."

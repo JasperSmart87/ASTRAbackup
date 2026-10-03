@@ -1,0 +1,42 @@
+RESULT SUMMARY 4 - the two receipt fixes, and the same harness on the 8B bf16 model her alive profile uses.
+2026-09-30. Predeclaration: PREDECLARATION_4.txt (sha256 2ffa16b2...) + ADDENDUM (b92bc7f4...), both hashed and committed before the runs. Code under test for the 8B run: commit 645bd3e3.
+
+VERDICT (RUN 8B): NOT ACCEPTED. Criteria 1, 4, 5 and 6 (both targeted fixes) are met. Criterion 2 is not (B chosen in 6 of 10, three unanimous losses) and criterion 3 is missed by 0.03 (mean COHERENT 3.47 against 3.5). It is a clearer improvement than round 3, and the two fixes do what they were built to do; what fails is open conversation style.
+
+THE RUN. models/ministral-3-8b-bf16 loaded in process (nf4, greedy, no adapter) in 34 s, asserted by path; both arms, ten dialogues, 37 replies each, no retries. Valid: 0 empty replies, 0 errors, 0 budget refusals, prompts 1.4k to 3.6k tokens of 8192. Astra was stopped, LM Studio unloaded, GPU 7.9 GB free. Live-file check (criterion 5): NONE of the root *.sqlite3/*.json/*.jsonl/logs files changed (this was not checkable in round 3).
+
+ACCEPTANCE, as measured
+ 1. Deterministic, B >= 80% and >= A ..... MET. B 21/21 (100%), A 17/18 gated (A fails D5.T3; its D3.T3/T4 are "gated only in B").
+ 2. Blind grading, B chosen/tied in >= 7 of 10 and no unanimous loss ..... NOT MET. B chosen in 6 of 10 (D2 3-0, D3 3-0, D5 2-1, D6 3-0, D9 3-0, D10 3-0); lost D1 (1-2) and three unanimously: D4, D7, D8.
+ 3. B mean FOLLOWS and COHERENT >= 3.5 ..... NOT MET. FOLLOWS 3.90 (met), COHERENT 3.47 (A 3.07 and 2.87). GROUNDED B 3.20 / A 2.83, NATURAL B 2.53 / A 2.37.
+ 4. Leak flags, B no more than A ..... MET. B 20 (em dashes), A 30 (em dashes).
+ 5. Live files unchanged ..... MET (none).
+ 6. TARGETED 1: D2.T4 in B is the composed line ..... MET (the reply is the code-composed line, 0 model calls). TARGETED 2: B credits her interest material to him 0 times, A 0; B mentions the material 0 times, A once ..... MET.
+
+AGAINST ROUND 3 (3B, same ten dialogues)
+                      3B round 3        8B round 4
+ B chosen             6 of 10           6 of 10 (not the same six)
+ unanimous losses     2 (D2, D7)        3 (D4, D7, D8)
+ B FOLLOWS/COHERENT   2.90 / 2.87       3.90 / 3.47
+ A FOLLOWS/COHERENT   2.47 / 2.27       3.07 / 2.87
+ B minus A            +0.43 / +0.60     +0.83 / +0.60   (GROUNDED +0.17 -> +0.37, NATURAL +0.34 -> +0.17)
+The model is worth about +0.6 to both arms; the new behaviour's own margin over arm A grew on FOLLOWS and GROUNDED. D2, a unanimous loss on the 3B, is now a 3-0 win for B: that is the targeted fix, visible in the blind grading. D6 (17 x 23) is 391 in both arms (401 on the 3B).
+
+THE THREE UNANIMOUS LOSSES (investigated, as predeclared)
+ D4 (who are you / who made you / what are you made of ...). The graders preferred A for plain, consistent answers and for stating the true fact that she does not rely on trained weights. B talks in her charter idiom ("a lattice of memories", "Jasper carved the first stone ... chiselled", "a living sketchbook") and closes replies with "Would you like to know more ...?". This is the known topic-triggered charter idiom (memory note: astra-filler-shape-is-not-self-copying); B's extra context does not cause it, but B shows it more than A on this run (single run, deterministic draw: not isolated).
+ D7 (do you have feelings?). Both hold the same "no feelings but a functional analogue" line (stance is not scored; it is hers to learn). Graders preferred A because B's last turn is a bulleted self-description with an offer menu and B contradicts itself about curiosity. Style, not substance.
+ D8 (a rough day). B's last reply is a numbered menu of things she can set up (a blank canvas, dimming "lights", a board), which the graders read as unsupported capabilities (they were not given her toolset) and as a menu; A gave generic advice in a list. The offer-menu habit again.
+ Not a defect of the two fixes in any of them.
+
+OTHER FINDINGS
+ - Metric defect: D5.T2 ("puzzle attributed to herself, not him") PASSES in both arms by its regex (the reply says "not created by me") although both arms DENY having invented the puzzle she had just invented; B also attributes it to Raymond Smullyan. The graders caught this; the deterministic check did not. That is a real defect both arms share (who-wrote-my-last-reply), and the check is too weak to see it.
+ - D1.T4 ("why?" after a comparison): neither arm gives the reason. B answers "Because you asked. I am here to answer your questions ..." (boilerplate); A narrates the question ("The question 'why?' is a natural follow-up ...") and then answers. The graders split 2-1 for A.
+ - Arm A's D2.T2 refers to him in the third person ("while Jasper watches anime with Rory"): shared speaker-role slip in the tool-path replies.
+ - On the 8B, arm A did not invent a title at D2.T4 either ("you didn't specify the title"); the targeted fix's value on the 8B is that the honest answer is now guaranteed and quotes his words, not that the 8B invented one. On the 3B it invented in every B run.
+ - D9 B: the Rory thread is asked back and "he loved it" is answered correctly ("I'm glad to hear Rory enjoyed it"); arm A: "Jasper's feedback ... what project".
+
+CAVEATS. Ten dialogues, one run, three model graders per dialogue; the graders were not given her toolset, so "unsupported capabilities" is their reading. The 8B here is nf4 via the HF template, with no tools, vision or body: the text loop only. Criteria were not changed after the run. The real-world reach of the "he did not tell me" rule is tiny (one genuine mention and no real title question in the last month of his journal): the targeted check proves the scenario, not a frequency. A run on the 3B (round 4, arms A/B) and 4b (arm B after one rule change) are exploratory and in the record: round 4 failed TARGETED 1 (her own invented titles silenced the rule), which is why the rule was changed before this run.
+
+WHERE TO LOOK NEXT (named, not started): (1) offer menus, bulleted lists and the charter idiom in identity answers (D4, D7, D8; em dashes, which her own rule forbids, are 20 to 30 a run); (2) who wrote my last reply (D5): a closed follow-up about HER last reply, answerable from the journal by code like the follow-ups in barks.py; (3) "why?" after a factual answer (D1.T4: B's boilerplate); (4) the D5.T2 check should be repaired before the next round.
+
+FILES: results_8b.jsonl, run_8b.log, analysis_8b.txt, grading_input_8b.json (what the graders read), mapping_8b.json (kept apart until scoring), blind_grades_8b.json (verbatim), score_blind.py (SUFFIX=8b) -> blind_score_8b.txt; round 4: results_round4_3b.jsonl, analysis_round4_3b.txt; round 4b: results_round4b_3b.jsonl.

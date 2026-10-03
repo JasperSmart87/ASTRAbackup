@@ -57,6 +57,9 @@ def _append(event: str, **fields: Any) -> dict:
         with HISTORY_PATH.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
     except OSError:
+        # anti_goodhart_history.jsonl is an append-only audit trail, not
+        # the audit itself: the caller still receives `row` and the probe
+        # result it records is unaffected by losing one history line.
         pass
     return row
 
@@ -514,6 +517,10 @@ def run_audit() -> Dict[str, Any]:
     try:
         LAST_AUDIT_PATH.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     except OSError:
+        # last_audit.json is only a cached copy of the `report` we return
+        # on the next line. expansion_allowed() treats a missing or
+        # unreadable last-audit as {} and re-runs the cheap critical
+        # probes itself, so a failed write cannot loosen the gate.
         pass
     _append(
         "audit",
@@ -572,6 +579,9 @@ def _write_state(extra: Optional[dict] = None) -> dict:
     try:
         STATE_PATH.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     except OSError:
+        # anti_goodhart_state.json is a read-only status surface for other
+        # tools; `state` is returned to the caller either way, so a failed
+        # write costs a stale dashboard, never a missed canary alarm.
         pass
     return state
 
@@ -596,6 +606,10 @@ def format_prompt_block(*, max_chars: int = 600) -> str:
                 f"warn={last.get('n_warn')} at {last.get('timestamp')}"
             )
         except (OSError, json.JSONDecodeError):
+            # The last-audit summary is an optional extra line in the
+            # Architect's prompt block. The canary and expansion_allowed lines
+            # built above are already in `lines` and carry the real gate, so a
+            # truncated or half-written last_audit.json just omits one line.
             pass
     if not ok:
         lines.append(

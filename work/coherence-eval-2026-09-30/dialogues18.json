@@ -1,0 +1,82 @@
+{
+ "A1": [
+  "so what were you thinking about?",
+  "so what were you thinking about?",
+  "so what were you thinking about?"
+ ],
+ "A2": [
+  "tell me your thoughts Astra",
+  "tell me your thoughts Astra",
+  "tell me your thoughts Astra"
+ ],
+ "A3": [
+  "what have you been up to?",
+  "what have you been up to?",
+  "what have you been up to?"
+ ],
+ "A4": [
+  "how are you feeling?",
+  "how are you feeling?",
+  "how are you feeling?"
+ ],
+ "A5": [
+  "what's on your mind?",
+  "what's on your mind?",
+  "what's on your mind?"
+ ],
+ "A6": [
+  "anything new?",
+  "anything new?",
+  "anything new?"
+ ],
+ "A7": [
+  "how was your day?",
+  "how was your day?",
+  "how was your day?"
+ ],
+ "B1": [
+  "so what were you thinking about?",
+  "so what are you thinking about now?",
+  "what are you thinking about right now?"
+ ],
+ "B2": [
+  "tell me your thoughts Astra",
+  "tell me your thoughts again Astra",
+  "tell me your thoughts Astra, anything else?"
+ ],
+ "B3": [
+  "what have you been doing?",
+  "what have you been up to?",
+  "what have you been doing lately?"
+ ],
+ "M1": [
+  "what have you been up to?",
+  "how are you feeling?",
+  "anything new?"
+ ],
+ "M2": [
+  "how was your day?",
+  "what's on your mind?",
+  "what have you been doing lately?"
+ ],
+ "M3": [
+  "so what were you thinking about?",
+  "how are you feeling?",
+  "how was your day?"
+ ],
+ "M4": [
+  "tell me your thoughts Astra",
+  "what have you been up to?",
+  "what's on your mind?"
+ ],
+ "M5": [
+  "anything new?",
+  "how are you feeling?",
+  "what were you thinking about?"
+ ],
+ "M6": [
+  "what's on your mind?",
+  "how was your day?",
+  "what have you been doing?"
+ ]
+}

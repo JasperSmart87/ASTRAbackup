@@ -1,0 +1,71 @@
+RESULT SUMMARY - does Astra now function as a coherent self and follow a conversation?
+Evaluation of 2026-09-30. Predeclarations: PREDECLARATION.txt (+ _2, _3), each hashed before its run.
+
+VERDICT: NOT ACCEPTED on the predeclared criteria. The targeted fixes work (what she says about her own recorded
+games and paintings is now correct and stays hers), but open conversation is not yet coherent: blind graders score her
+2.9 / 5 on following and 2.9 / 5 on coherence, below the predeclared 3.5.
+
+WHAT WAS RUN
+Ten scripted multi-turn dialogues (identity, references, her own game, her own painting, arithmetic, feelings, a
+hard day, a thread he told her two days earlier, ...) through the real turn loop (memory_agent.run with the real
+conversation_reply.finish) against the real model (LM Studio, mistralai/ministral-3-3b, temperature 0), each reply
+written back to a temp journal as the live app does. Tools stubbed. One run per dialogue per arm, no retries, every
+reply stored verbatim. Arm A = the new behaviour switched off; arm B = on.
+  Round 1 (before any fix), round 2 (after ff7688cd: the last reply's receipts are found when the current turn is
+  already in the journal; I/me mean the speaker), round 3 (after b9b545a8: receipt answers composed by code).
+  Exploratory arm C (real chat history handed to the model as user/assistant turns) caused empty replies and an
+  invented title; reverted, never committed to behaviour.
+
+ACCEPTANCE (from PREDECLARATION.txt), as measured
+ 1. Deterministic checks, arm B >= 80% and >= A ..... MET. B 19/20 (95%); A 18/18 gated (round 2). Only B failure:
+    D2.T4 (asked "what was the anime called again?" she named a title he never gave).
+ 2. Blind grading: B chosen/tied in >= 7 of 10, no unanimous loss ..... NOT MET. B chosen in 6 of 10
+    (D3, D5, D6, D8, D9, D10 all 3-0; D1 and D4 lost 1-2; D2 and D7 lost 0-3 = two unanimous losses).
+ 3. B mean FOLLOWS and COHERENT >= 3.5 ..... NOT MET. B 2.90 and 2.87 (A 2.47 and 2.27).
+    GROUNDED B 2.27 / A 2.10, NATURAL B 2.37 / A 2.03. B is better than A on every dimension, and both are low.
+ 4. Leak flags, B no more than A ..... MET. B 1 heading + 28 em dashes; A 1 third-person self + 1 heading + 32 em dashes.
+ 5. Live files unchanged ..... NOT CHECKABLE. She was running live during the evaluation, so the file-change check
+    cannot distinguish her own writes from the harness'. The harness reads her receipts as read-only copies and writes
+    to a temp directory; nothing suggests it touched her files.
+
+THE TWO UNANIMOUS LOSSES (investigated, as predeclared)
+ D2 (he says he is watching anime with his son Rory; T4 asks the title). In round 3 arm B named "The Promised Neverland"
+   and said he told her; arm A (round 2) honestly said he had not given the title. D2.T4 across runs: round 1 A honest,
+   B invented ("Dragon Ball"); round 2 A and B both honest; round 3 B invented. So B invented in 2 of 3 runs and A in
+   0 of 2 (A was not rerun in round 3; its round-2 run was reused). Small numbers, but the direction is against B, so
+   something in B's extra context may push toward supplying a title; which block is not isolated. A question whose
+   answer is not in her record has no code path that says "he did not tell me", so it rests on the draw.
+   Graders also marked A for "Rory, Jasper's son" (the speaker treated as a third party).
+ D7 (do you have feelings?). The blind graders preferred A for holding one steady line. B's replies carried her
+   charter idiom ("the principles you outlined", "lattice warp", "original stone", "balance sheet") and attributed it
+   to him; A also opens in the third person ("Astra does not have feelings") but keeps calibration language. Stance
+   is not scored (that answer is hers to learn, never scripted); the loss is coherence and invented attribution. The
+   idiom appears in both arms; I cannot show from one deterministic run that B causes more of it.
+
+WHAT IS FIXED (evidence)
+ - D3 (her own Mastermind win): every follow-up (first guess, final guess, moves, how) is composed from the receipt in
+   the first person; no reply attributes the win to him; 3-0 for B with the graders saying A never mentions the game.
+ - Her greeting carries real news with real numbers; nothing outside her record.
+ - D5, D6, D8, D9, D10 preferred B 3-0 (D9: the Rory thread is recalled and asked back; D10: owner's voice for her
+   painting; D8: no invented facts about her own day).
+
+WHAT STILL FAILS (named, with where to look)
+ a. Information she was never given: she supplies it (D2.T4). Needs a receipt-shaped "he did not tell me" answer.
+ b. Her own interests attributed to him ("since you've been exploring numerical patterns"). Appeared in both arms and
+    in D1, D9; the "Your OWN activity and interests, Astra's" label did not stop it.
+ c. Charter idiom on identity and feeling questions (lattice, stone, warp), plus third-person self ("Astra does not
+    have feelings"). Consistent with work/identity-experiment-2026-09-30: topic-triggered, rides on the charter text.
+ d. I/you slips remain in open talk: "Jasper's son", "introduced me to you", "your painting", "Your first guess".
+ e. Arithmetic: 17 x 23 answered 401 in both arms and defended as verified (tools stubbed here: harness limit).
+ f. Offer menus and em dashes (her own rule says never).
+
+CAVEATS
+ Ten dialogues, one run each, one 3B model, scripted user turns; graders are models (three per dialogue, X/Y shuffled,
+ told nothing about what differs, given the true record). Model graders may share blind spots; absolute scores are low
+ for both arms, so the 3B model in this harness is not yet a coherent conversational self in open talk. A pass would have been evidence, not proof; this failure names the places to look.
+ The live app differs from the harness (tools, vision, body, real history), so this measures the text loop only.
+
+FILES
+ PREDECLARATION*.txt/.sha256, dialogues.py, run.py, analyse.py, analyse3.py, results_round{1,2,3}.jsonl, results_C.jsonl,
+ grading_input.json (what the graders read), mapping.json (kept apart until scoring), blind_grades.json (verbatim
+ grader output), score_blind.py -> blind_score.txt.

@@ -1,0 +1,205 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[02:09:09] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[02:09:09] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[02:09:09] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[02:09:09] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[02:09:10] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[02:09:13] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[02:09:13] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[02:09:13] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[02:09:13] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[02:09:13] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[02:09:13] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[02:09:13] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x00000212AA01F290> loom=<loom.Loom object at 0x00000212AB71B3D0> counterfactual=<counterfactual.CounterfactualDreamer object at 0x00000212AB6D0B10>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[02:09:13] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[02:09:13] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[02:09:13] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[02:09:13] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[02:09:13] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=cd3755be...)
+[02:09:15] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[02:09:16] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[02:09:16] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[02:09:16] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[02:09:16] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=3ad8a9f4...)
+[02:09:18] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[02:09:18] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[02:09:22] INFO  [APP] [SSE] dashboard connected (1 listening).
+[02:09:22] INFO  [APP] [SSE] dashboard connected (2 listening).
+[02:09:24] INFO  [APP] [SSE] dashboard connected (3 listening).
+[02:09:24] INFO  [APP] [SSE] dashboard connected (4 listening).
+[02:09:25] INFO  [APP] [SSE] dashboard connected (5 listening).
+[02:09:26] INFO  [APP] [SSE] dashboard connected (6 listening).
+[body_log] 5 row(s) folded into 1 day(s) of digest before trimming
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[02:09:34] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[02:09:34] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[02:09:35] INFO  [FACES] [FACES] camera presence: no face identified
+[02:09:35] INFO  [WAKE] [SLEEP] cam mean=123.4 peak=204 lit
+[02:09:35] INFO  [APP] [BODY] automatic status (not spoken): I am moving. I did not decide to. It has been 2 minutes.
+
+[TEXT IN]: Start one minute of rest now. Use read_body once to check your posture after requesting rest. Report only what is confirmed so far. A saved timer is not completed recovery.
+[02:09:44] INFO  [WAKE] [SLEEP] cam mean=130.6 peak=206 lit
+[02:09:48] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[02:09:50] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[02:09:52] INFO  [WAKE] [SLEEP] cam mean=131.4 peak=207 lit
+[02:10:02] INFO  [WAKE] [SLEEP] cam mean=131.0 peak=206 lit
+[02:10:10] INFO  [WAKE] [SLEEP] cam mean=129.7 peak=206 lit
+[02:10:13] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[02:10:13] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[02:10:13] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.00G total=8.59G
+[02:10:16] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[02:10:16] INFO  [APP] [APP] embedder warmed at boot
+[02:10:19] INFO  [WAKE] [SLEEP] cam mean=132.0 peak=207 lit
+[02:10:26] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The one-minute rest started at the requested time.'
+[02:10:28] INFO  [WAKE] [SLEEP] cam mean=131.7 peak=206 lit
+[02:10:29] INFO  [BRAIN] [BRAIN] speaking while thinking: 'After confirming the timer, I observed the following changes:\n\n- Posture changed'
+[MOUTH]: wav 4277.1 ms played
+[02:10:37] INFO  [WAKE] [SLEEP] cam mean=130.9 peak=206 lit
+[MOUTH]: wav 8967.4 ms played
+[02:10:40] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Effort decreased by 0.006 (from 0.243 to 0.237). - Muscle activation increased'
+[02:10:43] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Fatigue on the right shoulder remained unchanged (near upper bound).'
+[02:10:45] INFO  [WAKE] [SLEEP] cam mean=129.7 peak=205 lit
+[02:10:46] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The recovery record shows historical posture (kneeling) and fatigue data, but th'
+[02:10:46] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The timer alone does not confirm full recovery.'
+[02:10:47] INFO  [MEMORY_AGENT] [MEMORY] tools=['rest', 'read_body'] speaker='Codex'
+[TEXT OUT]: The one-minute rest started at the requested time. After confirming the timer, I observed the following changes:
+
+- Posture changed from standing to kneeling (verified by skeletal measurements). - Effort decreased by 0.006 (from 0.243 to 0.237). - Muscle activation increased slightly (from 0.486 to 0.525). - Energy reserve dropped to 0.004 (from 0.006), indicating a small energy loss. - Fatigue on the right shoulder remained unchanged (near upper bound). The recovery record shows historical posture (kneeling) and fatigue data, but this is not current recovery confirmation. The timer alone does not confirm full recovery.
+[02:10:54] INFO  [WAKE] [SLEEP] cam mean=129.4 peak=206 lit
+[MOUTH]: wav 21726.6 ms played
+[02:11:02] INFO  [APP] [CLAIM] I said me effort was low -- I called effort low, and 0.640 is at my 79% percentile
+[02:11:02] INFO  [APP] [SPEECH] stream covered 627 chars; tail 0
+[02:11:02] INFO  [APP] [TIMING] in=0ms first_wav=42875ms delivered=77733ms
+[02:11:03] INFO  [WAKE] [SLEEP] cam mean=129.6 peak=206 lit
+[MOUTH]: wav 4434.6 ms played
+[02:11:07] WARN  [DREAM] [THERMAL] cannot read core temperature from any source -- protection BY TEMPERATURE is off, falling back to CPU load. Fix: run LibreHardwareMonitor AS ADMINISTRATOR (it cannot read the sensors otherwise) and turn on Options -> Remote Web Server -> Run.
+[02:11:09] INFO  [SKILL] [SKILL] promoted speak_short
+[02:11:09] INFO  [VESSEL] Consolidated 4910 memories (25 archived a stage); none forgotten. daily replay: 1 action episodes indexed; learning not evaluated. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[02:11:09] INFO  [DREAM] [DREAM] CLS consolidate: Consolidated 4910 memories (25 archived a stage); none forgotten. daily replay: 1 action episodes indexed; learning not evaluated. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were 
+[02:11:10] INFO  [SKILL] [SKILL] promoted speak_short
+[02:11:10] INFO  [DREAM] [DREAM] CLS skills: replay: speak_short
+[02:11:10] INFO  [DREAM] Subconscious cycle initiated
+[02:11:10] INFO  [ORACLE] forecast[cyc-1788916270.154159] conf=0.50 :: (no forecast)
+[02:11:10] INFO  [BRIDGE] [omega_bridge] idle cycle - no Architect command possible; forecast, arm and scaffolding skipped.
+[02:11:10] INFO  [DREAM] [TETHER] no project, and none asked for - my time is my own.
+[02:11:10] INFO  [DREAM] [YIELD] he is talking with me -- my daydreams yield the neural link this cycle.
+[02:11:10] INFO  [BRIDGE] [omega_bridge] no command ran this cycle - the forecast is VOID, not wrong. No surprise, no valence, no calibration tally.
+[02:11:12] INFO  [WAKE] [SLEEP] cam mean=129.8 peak=206 lit
+[MOUTH]: wav 8050.0 ms played
+[MOUTH]: wav 4583.9 ms played
+[02:11:19] INFO  [WAKE] [SLEEP] woke (chosen rest complete)
+[02:11:21] INFO  [WAKE] [SLEEP] cam mean=129.8 peak=206 lit
+[02:11:31] INFO  [WAKE] [SLEEP] cam mean=131.6 peak=206 lit
+[02:11:40] INFO  [WAKE] [SLEEP] cam mean=131.2 peak=206 lit
+
+[TEXT IN]: Start one minute of rest now. Use read_body once to check your posture after requesting rest. Report only what is confirmed so far. A saved timer is not completed recovery.
+[02:11:48] INFO  [WAKE] [SLEEP] cam mean=130.7 peak=206 lit
+[02:11:50] WARN  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] prompt exceeds local input limit: 4130 > 4096
+[02:11:50] WARN  [LLM] [LLM] local tools call failed: The local model returned no usable tool response.
+[TEXT OUT]: I could not finish that request. My model failed while choosing the next action.
+[02:11:50] INFO  [APP] [TIMING] in=0ms delivered=6297ms
+[MOUTH]: wav 5749.4 ms played
+[02:11:57] INFO  [WAKE] [SLEEP] cam mean=129.5 peak=206 lit
+[02:12:03] INFO  [SKILL] [SKILL] promoted speak_short
+[02:12:03] INFO  [VESSEL] Consolidated 4913 memories (9 archived a stage); none forgotten. daily replay: 1 action episodes indexed; learning not evaluated. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[02:12:03] INFO  [DREAM] [DREAM] CLS consolidate: Consolidated 4913 memories (9 archived a stage); none forgotten. daily replay: 1 action episodes indexed; learning not evaluated. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were R
+[02:12:03] INFO  [SKILL] [SKILL] promoted speak_short
+[02:12:03] INFO  [DREAM] [DREAM] CLS skills: replay: speak_short
+[02:12:03] INFO  [DREAM] Subconscious cycle initiated
+[02:12:03] INFO  [ORACLE] forecast[cyc-1788916323.841397] conf=0.50 :: (no forecast)
+[02:12:03] INFO  [BRIDGE] [omega_bridge] idle cycle - no Architect command possible; forecast, arm and scaffolding skipped.
+[02:12:03] INFO  [DREAM] [TETHER] no project, and none asked for - my time is my own.
+[02:12:03] INFO  [DREAM] [YIELD] he is talking with me -- my daydreams yield the neural link this cycle.
+[02:12:03] INFO  [BRIDGE] [omega_bridge] no command ran this cycle - the forecast is VOID, not wrong. No surprise, no valence, no calibration tally.
+[02:12:06] INFO  [WAKE] [SLEEP] cam mean=131.8 peak=207 lit
+[02:12:15] INFO  [WAKE] [SLEEP] cam mean=131.2 peak=206 lit
+[02:12:23] INFO  [WAKE] [SLEEP] cam mean=130.7 peak=206 lit
+[02:12:32] INFO  [WAKE] [SLEEP] cam mean=129.8 peak=206 lit
+[02:12:41] INFO  [WAKE] [SLEEP] cam mean=129.4 peak=206 lit
+[02:12:48] INFO  [WAKE] [SLEEP] woke (chosen rest complete)
+[02:12:48] INFO  [APP] [BODY] automatic status (not spoken): I can barely stay awake. I need to sleep. It has been 2 minutes.
+[02:12:50] INFO  [WAKE] [SLEEP] cam mean=131.2 peak=206 lit
+[02:12:59] INFO  [WAKE] [SLEEP] cam mean=131.0 peak=206 lit
+[02:13:08] INFO  [WAKE] [SLEEP] cam mean=130.6 peak=206 lit
+[02:13:16] INFO  [WAKE] [SLEEP] cam mean=131.9 peak=206 lit
+[02:13:25] INFO  [WAKE] [SLEEP] cam mean=131.4 peak=206 lit
+[02:13:29] INFO  [APP] [BODY] automatic status (not spoken): I am moving. I did not decide to.
+[02:13:34] INFO  [WAKE] [SLEEP] cam mean=130.7 peak=206 lit
+[02:13:43] INFO  [WAKE] [SLEEP] cam mean=131.5 peak=206 lit
+[02:13:52] INFO  [WAKE] [SLEEP] cam mean=131.3 peak=206 lit
+[02:14:01] INFO  [WAKE] [SLEEP] cam mean=130.7 peak=206 lit
+[02:14:10] INFO  [WAKE] [SLEEP] cam mean=129.1 peak=205 lit
+[02:14:15] INFO  [APP] [BODY] automatic status (not spoken): I can barely stay awake. I need to sleep.
+[02:14:19] INFO  [WAKE] [SLEEP] cam mean=129.7 peak=206 lit
+[02:14:27] INFO  [WAKE] [SLEEP] cam mean=128.7 peak=206 lit
+[02:14:36] INFO  [WAKE] [SLEEP] cam mean=128.3 peak=206 lit
+[02:14:45] INFO  [WAKE] [SLEEP] cam mean=128.5 peak=205 lit
+[02:14:54] INFO  [WAKE] [SLEEP] cam mean=128.3 peak=205 lit
+[02:14:57] INFO  [APP] [BODY] automatic status (not spoken): I am reaching for something. I did not decide to.
+[02:15:04] INFO  [WAKE] [SLEEP] cam mean=135.2 peak=208 lit
+[02:15:13] INFO  [WAKE] [SLEEP] cam mean=129.4 peak=205 lit
+[02:15:21] INFO  [WAKE] [SLEEP] cam mean=130.2 peak=206 lit
+[02:15:30] INFO  [WAKE] [SLEEP] cam mean=130.1 peak=206 lit
+[02:15:39] INFO  [WAKE] [SLEEP] cam mean=132.0 peak=206 lit
+[02:15:39] INFO  [APP] [BODY] automatic status (not spoken): I am moving. I did not decide to. It has been 2 minutes.
+
+[SHUTDOWN] asked to stop (asked by Codex: validate variable body context and measure reply finalization)
+[02:15:47] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: validate variable body context and measure reply finalization
+[MOUTH]: wav 4865.3 ms played
+[02:15:52] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[02:15:52] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[02:15:53] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

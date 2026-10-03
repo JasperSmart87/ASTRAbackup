@@ -1,0 +1,159 @@
+{
+  "trace": "038469aa9cd442c5a23e2a5801a05a4b",
+  "text_elapsed_s": 65.91769313812256,
+  "response": "I could not finish that request. My model failed while choosing the next action.",
+  "speech_completion": null,
+  "actions": [
+    {
+      "tool": {
+        "minutes": 1,
+        "reason": "User requested one minute of rest to recover from high joint fatigue.",
+        "action": "rest"
+      },
+      "success": true,
+      "error": null
+    },
+    {
+      "tool": {
+        "detail": "recovery",
+        "recovery_limit": 1,
+        "action": "read_body"
+      },
+      "success": true,
+      "error": null
+    },
+    {
+      "tool": {
+        "name": "model_generation"
+      },
+      "success": false,
+      "error": "The local model returned no usable tool response."
+    }
+  ],
+  "timing": {
+    "cognition.queue_wait": {
+      "count": 1,
+      "total_ms": 0.01,
+      "first_since_start_ms": 16212.77,
+      "last_since_start_ms": 16212.77
+    },
+    "gpu.queue_wait": {
+      "count": 4,
+      "total_ms": 0.08,
+      "first_since_start_ms": 16386.37,
+      "last_since_start_ms": 58980.2
+    },
+    "model.ensure_loaded": {
+      "count": 3,
+      "total_ms": 29630.69,
+      "first_since_start_ms": 46019.46,
+      "last_since_start_ms": 58980.67
+    },
+    "gpu.memory": {
+      "count": 5,
+      "total_ms": 0,
+      "first_since_start_ms": 46026.12,
+      "last_since_start_ms": 58981.57
+    },
+    "model.tokenize": {
+      "count": 2,
+      "total_ms": 289.26,
+      "first_since_start_ms": 46298.73,
+      "last_since_start_ms": 55840.32
+    },
+    "model.first_token": {
+      "count": 2,
+      "total_ms": 3293.54,
+      "first_since_start_ms": 48975.49,
+      "last_since_start_ms": 56462.59
+    },
+    "model.generate": {
+      "count": 2,
+      "total_ms": 12064.57,
+      "first_since_start_ms": 55789.18,
+      "last_since_start_ms": 58419.95
+    },
+    "model.call": {
+      "count": 3,
+      "total_ms": 42120.77,
+      "first_since_start_ms": 55791.44,
+      "last_since_start_ms": 59085.77
+    },
+    "tool.execute": {
+      "count": 2,
+      "total_ms": 563.1,
+      "first_since_start_ms": 55808.97,
+      "last_since_start_ms": 58970.21
+    },
+    "tools.turn": {
+      "count": 1,
+      "total_ms": 42852.13,
+      "first_since_start_ms": 59199.15,
+      "last_since_start_ms": 59199.15
+    },
+    "brain.turn": {
+      "count": 1,
+      "total_ms": 42882.63,
+      "first_since_start_ms": 59211.14,
+      "last_since_start_ms": 59211.14
+    },
+    "speech.delivery": {
+      "count": 1,
+      "total_ms": 0,
+      "first_since_start_ms": 59476.4,
+      "last_since_start_ms": 59476.4
+    },
+    "speech.synthesis": {
+      "count": 1,
+      "total_ms": 707.91,
+      "first_since_start_ms": 60193.73,
+      "last_since_start_ms": 60193.73
+    },
+    "speech.playback_started": {
+      "count": 1,
+      "total_ms": 0,
+      "first_since_start_ms": 60712.79,
+      "last_since_start_ms": 60712.79
+    },
+    "speech.audio_playback": {
+      "count": 1,
+      "total_ms": 5134.57,
+      "first_since_start_ms": 65328.95,
+      "last_since_start_ms": 65328.95
+    },
+    "http.chat": {
+      "count": 1,
+      "total_ms": 65332.01,
+      "first_since_start_ms": 65332.04,
+      "last_since_start_ms": 65332.04
+    }
+  },
+  "model_calls": [
+    {
+      "at": 1788915907.3973966,
+      "trace": "038469aa9cd442c5a23e2a5801a05a4b",
+      "stage": "model.generate",
+      "elapsed_ms": 9485.76,
+      "input_tokens": 2874,
+      "output_tokens": 27,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 55789.18
+    },
+    {
+      "at": 1788915910.0282397,
+      "trace": "038469aa9cd442c5a23e2a5801a05a4b",
+      "stage": "model.generate",
+      "elapsed_ms": 2578.81,
+      "input_tokens": 1787,
+      "output_tokens": 19,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 58419.95
+    }
+  ],
+  "observed_publishers": [
+    "acf1d23c-4e2f-4253-b760-dcd30d8b243f"
+  ],
+  "skeletal_unavailable_samples": 5
+}

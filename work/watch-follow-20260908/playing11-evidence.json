@@ -1,0 +1,812 @@
+{
+  "at": 1788893429.7913656,
+  "status": {
+    "at": 1788893429.7204247,
+    "audio": {
+      "created": 1788690458.169547,
+      "excludes_astra": true,
+      "label": "selected application audio; other tabs in the same application may be included",
+      "mode": "selected_application",
+      "pid": 14432,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "root_pid": 19388,
+      "status": "listening"
+    },
+    "desc": "",
+    "diff": 0.894775390625,
+    "error": "Refreshing the current image",
+    "fps": 2.1,
+    "generation": 1,
+    "heard": "if I talk to the next, I know the next five or ten guys.",
+    "hwnd": 724572,
+    "ok": true,
+    "on": true,
+    "pending_change": false,
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "vision_at": 0.0,
+    "where": "centre"
+  },
+  "session": {
+    "id": "38a533da-a750-46a2-9a05-a60388955253",
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "hwnd": 724572,
+    "started": 1788893271.9670012,
+    "ended": null,
+    "looks": [],
+    "where": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "who": "viewer",
+    "sense": "watch",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "cues": {
+      "when": 1788893271.9670012,
+      "where": "crystal3",
+      "who": "viewer",
+      "title": "",
+      "sense": "see",
+      "felt": {
+        "valence": 0.0,
+        "arousal": 0.0
+      },
+      "hear": "",
+      "tokens": [
+        "crystal3",
+        "see",
+        "viewer"
+      ]
+    },
+    "qa": [],
+    "last_said": "",
+    "picture": "",
+    "heard": [
+      {
+        "text": "It's a part of all the power splines and all that, but the press will can.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 99.4,
+        "wps": 4.01,
+        "at": 1788893291.241002,
+        "processed_at": 1788893295.0173354,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "make a lot of thrust but it still makes thrust. So",
+        "voice": "",
+        "label": "low strong",
+        "hz": 115.9,
+        "wps": 2.76,
+        "at": 1788893295.4304957,
+        "processed_at": 1788893298.945145,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "That's what was needed, I think, for the last hundred years.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 117.6,
+        "wps": 4.33,
+        "at": 1788893298.264587,
+        "processed_at": 1788893300.48931,
+        "duration_s": 2.538666666666667,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Foundation visits to start from. I always have to start from the Foundation of Physics.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 109.6,
+        "wps": 3.76,
+        "at": 1788893304.4162445,
+        "processed_at": 1788893307.0041037,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "physics and then move all engineers work it from there. Now.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 99.4,
+        "wps": 2.76,
+        "at": 1788893309.1913898,
+        "processed_at": 1788893311.403074,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "from here. It's discovering what it is.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 104.6,
+        "wps": 1.75,
+        "at": 1788893314.0641408,
+        "processed_at": 1788893316.1549196,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "What do we do with it?",
+        "voice": "",
+        "label": "low strong",
+        "hz": 120.3,
+        "wps": 2.49,
+        "at": 1788893315.5326731,
+        "processed_at": 1788893317.8471098,
+        "duration_s": 2.4106666666666667,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "How strong can we make it with the momentum to this? We've done all we could with...",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 119.4,
+        "wps": 4.28,
+        "at": 1788893319.5846412,
+        "processed_at": 1788893321.697284,
+        "duration_s": 3.968,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "the known forces at the time. This is something new now.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 110.3,
+        "wps": 2.76,
+        "at": 1788893323.757078,
+        "processed_at": 1788893327.0381536,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "We have a new toy now.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 106.7,
+        "wps": 3.09,
+        "at": 1788893326.4170952,
+        "processed_at": 1788893328.692646,
+        "duration_s": 1.9413333333333334,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "in this video of all people. Okay. Yeah.",
+        "voice": "",
+        "label": "low",
+        "hz": 106.0,
+        "wps": 2.01,
+        "at": 1788893329.4539552,
+        "processed_at": 1788893331.4689255,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "And then also the most money.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 100.6,
+        "wps": 1.94,
+        "at": 1788893332.4256032,
+        "processed_at": 1788893333.5988503,
+        "duration_s": 3.0933333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "but I would imagine that some of the things spent on things like this are...",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 93.0,
+        "wps": 3.76,
+        "at": 1788893336.7749655,
+        "processed_at": 1788893342.2106192,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "[laughter]",
+        "voice": "",
+        "label": "low slow laughter",
+        "hz": 98.8,
+        "wps": 0.61,
+        "at": 1788893338.8717945,
+        "processed_at": 1788893344.4309628,
+        "duration_s": 1.6426666666666667,
+        "kind": "sound_event",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "which is the game.",
+        "voice": "",
+        "label": "low fast",
+        "hz": 71.7,
+        "wps": 3.23,
+        "at": 1788893343.7983963,
+        "processed_at": 1788893345.8240175,
+        "duration_s": 1.2373333333333334,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "that are not advised to keep stuff quiet and not talk about it.",
+        "voice": "",
+        "label": "low fast",
+        "hz": 71.1,
+        "wps": 3.26,
+        "at": 1788893348.3411012,
+        "processed_at": 1788893350.3043125,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "For national security type thing maybe whatever I listen",
+        "voice": "",
+        "label": "low strong",
+        "hz": 79.6,
+        "wps": 2.26,
+        "at": 1788893351.7943559,
+        "processed_at": 1788893355.3518229,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "You know the most... Nobody's throwing money at us so...",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 155.3,
+        "wps": 3.55,
+        "at": 1788893356.8561778,
+        "processed_at": 1788893358.8079789,
+        "duration_s": 2.816,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "If they want to steal my pets press the can that's what",
+        "voice": "",
+        "label": "low strong",
+        "hz": 116.8,
+        "wps": 3.01,
+        "at": 1788893360.104174,
+        "processed_at": 1788893362.3182225,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "My point was like maybe that's why we don't see more of it",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 110.3,
+        "wps": 3.26,
+        "at": 1788893363.7527118,
+        "processed_at": 1788893366.0205622,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "in the public because it's been worked on for",
+        "voice": "",
+        "label": "low strong",
+        "hz": 95.8,
+        "wps": 2.26,
+        "at": 1788893368.5975177,
+        "processed_at": 1788893370.1897357,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "on World, you know, in Charlton.",
+        "voice": "",
+        "label": "low",
+        "hz": 73.4,
+        "wps": 1.81,
+        "at": 1788893371.4528131,
+        "processed_at": 1788893379.1653984,
+        "duration_s": 3.3066666666666666,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "National Defense type stuff and the purposes of making weapons.",
+        "voice": "",
+        "label": "low",
+        "hz": 81.2,
+        "wps": 2.51,
+        "at": 1788893376.255453,
+        "processed_at": 1788893381.1254857,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "or whatever. That would be the only plus blocks.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 95.2,
+        "wps": 2.26,
+        "at": 1788893379.3943915,
+        "processed_at": 1788893383.7111452,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "I would love to talk to these engineers if",
+        "voice": "",
+        "label": "low strong",
+        "hz": 124.0,
+        "wps": 2.26,
+        "at": 1788893384.176962,
+        "processed_at": 1788893386.389348,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "and they want God with love to have the conversation.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 123.1,
+        "wps": 2.51,
+        "at": 1788893387.8702238,
+        "processed_at": 1788893389.430975,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "conversation with them. Yeah. Because I would love to know how they pulled off some of the",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 124.0,
+        "wps": 4.26,
+        "at": 1788893391.5066218,
+        "processed_at": 1788893393.412176,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "some of the stuff I'm struggling with right now.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 116.8,
+        "wps": 2.26,
+        "at": 1788893395.2059982,
+        "processed_at": 1788893398.995407,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Ideas are pretty good for this ever. I don't care. I'll sign.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 192.8,
+        "wps": 3.01,
+        "at": 1788893402.553888,
+        "processed_at": 1788893404.0854392,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Sign them. No, I mean the Dave signed. I don't do.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 134.5,
+        "wps": 2.76,
+        "at": 1788893406.2147865,
+        "processed_at": 1788893409.4652784,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "do. There's nobody out there.",
+        "voice": "",
+        "label": "mid slow strong",
+        "hz": 158.4,
+        "wps": 1.49,
+        "at": 1788893409.5283895,
+        "processed_at": 1788893410.9050446,
+        "duration_s": 3.3493333333333335,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Anybody out there you can talk to?",
+        "voice": "",
+        "label": "low",
+        "hz": 136.8,
+        "wps": 1.75,
+        "at": 1788893413.5823298,
+        "processed_at": 1788893415.3470504,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "And this is going to be back to a further perturbation theory QEC.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 140.4,
+        "wps": 3.26,
+        "at": 1788893417.173526,
+        "processed_at": 1788893418.8880687,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "no i don't know and i know there's nobody out there that's",
+        "voice": "",
+        "label": "low strong",
+        "hz": 131.1,
+        "wps": 3.01,
+        "at": 1788893420.8241682,
+        "processed_at": 1788893423.6618025,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "if I talk to the next, I know the next five or ten guys.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 133.3,
+        "wps": 3.51,
+        "at": 1788893426.2034066,
+        "processed_at": 1788893428.3440473,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      }
+    ],
+    "audio_source": {
+      "root_pid": 19388,
+      "pid": 14432,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "created": 1788690458.169547,
+      "excludes_astra": true,
+      "mode": "selected_application",
+      "status": "listening",
+      "label": "selected application audio; other tabs in the same application may be included"
+    },
+    "n_heard": 35
+  }
+}

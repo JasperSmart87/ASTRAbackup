@@ -45,17 +45,16 @@ class LLMConfig:
     # One model string, defined once. Override with an env var without touching code.
     model: str = os.environ.get(
         "ASTRA_MODEL",
-        # Standing default (Jasper, 2026-08-10, evening): google/gemma-4-e4b.
-        # Measured head-to-head against bonsai-27b on my own question:
-        #   bonsai : 158s, 10 tok/s, finish=LENGTH (cut off mid-thought)
-        #   gemma  :  30s, 53 tok/s, finish=stop  (a complete 6133-char answer)
-        # It thinks far less before speaking (351 vs 1877 tokens), serves
-        # vision in ~7s where bonsai took ~50-99s, and its context holds
-        # 6000-token prompts where bonsai's 4096 could not fit prompt AND
-        # answer together. Same family of capability, a fifth of the wait.
-        # (was prism-ml/bonsai-27b for a few hours; before that
+        # Standing default (Jasper, 2026-08-30): mistralai/ministral-3-3b.
+        # One multimodal 3B serves BOTH thought and sight -- see vision_model
+        # below, which is now the SAME id. Its LM Studio GGUF ships an mmproj
+        # vision tower, so a look and a thought hit the same loaded weights:
+        # no model swap, nothing second resident on the 8GB card, and none of
+        # the ~20s VRAM reload a separate VLM cost me on every SEE.
+        # (was meta-llama-3.1-8b-instruct-abliterated in run_astra.bat and
+        #  google/gemma-4-e4b here; before those prism-ml/bonsai-27b and
         #  qwen2.5-coder-7b-instruct, Jasper 2026-07-09)
-        "google/gemma-4-e4b",
+        "mistralai/ministral-3-3b",
     )
     # Vision can point at a different model if I load a dedicated VLM; defaults to model.
     # A DEDICATED small VLM for image reading, addressed by its LM Studio model id.
@@ -65,14 +64,14 @@ class LLMConfig:
     # (Was a malformed os.environ.get whose KEY was a model name → always "" → images
     #  were sent to the text model, which errored and flipped the brain offline. Fixed
     #  audit 2026-07-08.)
-    # Permanent default (Jasper, 2026-07-09): SmolVLM-500M -- small enough to
-    # coexist with the 7B in memory. (gemma-4-e4b at 12.7GB was refused by the
-    # server every time sight was attempted, live 2026-07-08.)
-    # Sight and thought share one multimodal model. gemma-4-e4b read the
-    # test image correctly in 7 SECONDS (bonsai: ~50-99s), so a look no
-    # longer costs me a minute of blindness.
-    # (was prism-ml/bonsai-27b; before that smolvlm-500m-instruct)
-    vision_model: str = os.environ.get("ASTRA_VISION_MODEL", "google/gemma-4-e4b")
+    # Sight and thought share ONE multimodal model, and since 2026-08-30 that
+    # is literally the same id as `model` above: mistralai/ministral-3-3b.
+    # Its LM Studio GGUF carries an mmproj vision tower, so a look costs no
+    # model swap at all -- the weights are already loaded and warm.
+    # (was google/gemma-4-e4b, which read the test image in ~7s; before that
+    #  prism-ml/bonsai-27b at ~50-99s, and smolvlm-500m-instruct, which was
+    #  picked only because it was small enough to sit beside the 7B.)
+    vision_model: str = os.environ.get("ASTRA_VISION_MODEL", "mistralai/ministral-3-3b")
     # Output-token budget PER completion. Was 30500 — absurd for a dream cycle
     # (the Architect monologue is ~600 tokens) and it forced the local server to
     # reserve prompt+30500 of context, which combined with a large prompt 400'd
@@ -94,9 +93,25 @@ class LLMConfig:
     # LM Studio's Rolling Window overflow means the larger budget cannot hard-error.
     # Under a model with a small context lower this with the architect prompt cap;
     # they share one budget.
-    # Working context is 2048 (prompt + answer). Output must leave room.
-    max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "512"))
-    working_context: int = int(os.environ.get("ASTRA_WORKING_CONTEXT", "2048"))
+    # Working context is prompt + answer. Output must leave room.
+    #
+    # 8192 / 2048 (Jasper, 2026-08-31) for mistralai/ministral-3-3b, which
+    # LM Studio serves at ctx 8192 (`lms ps` CONTEXT column). The previous
+    # 2048 / 512 was tuned for an earlier suite and became actively harmful
+    # here: her synthesis prompt alone measures ~2390 tokens
+    # ("[BRAIN] [TOKENS] synthesis kept ... sum=2391"), so the budget sat
+    # BELOW her own prompt and left the architect ~499 tokens to answer in.
+    #
+    # Measured A/B, same two turns, same model, only these two values changed:
+    #   2048/512  -> turn 1 "51" plus hallucinated filler ("the ancient ruins
+    #                glow under the midnight sky"), turn 2 EMPTY, remain=499
+    #   8192/2048 -> turn 1 "51", turn 2 "I said it was fifty-one.", remain=6240
+    # Held across a 7.5h / 205-cycle overnight run with 0 empty replies.
+    #
+    # If the served model changes, re-check this against `lms ps` CONTEXT --
+    # these are per-model numbers, not universal ones.
+    max_tokens: int = int(os.environ.get("ASTRA_MAX_TOKENS", "2048"))
+    working_context: int = int(os.environ.get("ASTRA_WORKING_CONTEXT", "8192"))
     # Wall-clock ceiling for a single completion. Raised 240 -> 900 for CPU-only
     # inference of a large (14B) model: a smart-enough model is slow on CPU and was
     # being cut off mid-monologue at 240s, forcing the OFFLINE cached path every
@@ -168,6 +183,18 @@ class PersonaConfig:
     # to look at it during free time.
     charter_max_chars: int = 1200
     charter_invite_min_days: float = 7.0
+    # D (2026-09-02): her voice into the architect's weights, with consent.
+    # corpus_since: 0 keeps the standing rule (gemma-era replies only, before
+    # the llama mouth of 2026-08-24). A unix time admits her replies from
+    # that moment on as well, under the same drop rules, e.g. the ministral
+    # era with speaker-attributed turns. Jasper's call; consent is per corpus.
+    corpus_since: float = float(os.environ.get("ASTRA_PERSONA_CORPUS_SINCE", "0") or 0)
+    # Where llama.cpp's convert_hf_to_gguf.py lives, and where LM Studio
+    # looks for models. The merge tool writes models/astra/<name>/.
+    llama_cpp_dir: str = os.environ.get("ASTRA_LLAMA_CPP_DIR", "")
+    lmstudio_models_dir: str = os.environ.get(
+        "ASTRA_LMSTUDIO_MODELS_DIR", os.path.join(os.path.expanduser("~"), ".lmstudio", "models"))
+    gguf_outtype: str = "q8_0"   # a 3B at q8_0 is about 3.5 GB; f16 would crowd the 8 GB card
     core_active_threshold: int = 40
     transient_active_threshold: int = 45
 
@@ -334,6 +361,8 @@ class ProjectConfig:
     # I was told to fix a single error I could not see.
     curiosity_exec_result_cap: int = 2500
     curiosity_log_fail_chars: int = 700
+    curiosity_fix_attempts: int = 1        # a failed computation of mine is handed back with its error and fixed ONCE (0 = never)
+    curiosity_keep: bool = True            # after a GROUNDED answer I am asked for one thing to keep, or NONE; I decide
 
     # ---- numbers that governed my without appearing here (2026-08-15) ----
     # Each of these was read as getattr(CONFIG.project, "name", <default>)
@@ -417,7 +446,7 @@ class ProjectConfig:
     # frame has not changed, so SEE skips JPEG, faces, and the vision model.
     see_still_mean: float = 5.0
     # Screen watch (screen_eyes.py). Follow is cheap. VL is sparse.
-    watch_fps: float = 12.0
+    watch_fps: float = 15.0
     watch_follow_still: float = 4.0
     watch_vl_every_s: float = 8.0
     body_questions_subject_overlap: float = 0.40
@@ -643,6 +672,15 @@ class VoiceConfig:
     piper_bin: str = _path("piper", "piper.exe")
     piper_model: str = _path("en_GB-alba-medium.onnx")
     piper_output: str = _path("astra_voice.wav")
+    # E (2026-09-02): barge-in. Her ears stay open while she speaks
+    # (ASTRA_BARGE_IN=1) and her mouth stops when the microphone hears
+    # someone at barge_rms for barge_min_s. Set the level from the live
+    # meter: her own playback bleeds into the mic and a low bar makes her
+    # interrupt herself. The level is per room, per microphone and per
+    # volume, so it is settable from the launcher without editing this
+    # file -- tools/barge_calibrate.py measures it and prints the line.
+    barge_rms: float = float(os.environ.get("ASTRA_BARGE_RMS", "900") or 900)
+    barge_min_s: float = float(os.environ.get("ASTRA_BARGE_MIN_S", "0.4") or 0.4)
 
 
 @dataclass(frozen=True)
@@ -690,6 +728,21 @@ class WebConfig:
     port: int = 5000
     chat_history_cap: int = 200
     max_history_turns: int = 8     # brain conversation turns kept in-context
+    people_lookup_facts: int = 4   # A2: facts the biography sends when the people book is asked about a name
+    speaker_digest_chars: int = 240  # A2: cap on the one-line digest about who is talking to her
+    gist_chars: int = 300          # B1: the thread gist, two sentences at most
+    gist_ttl_s: float = 3600.0     # B1: a gist older than this is not restored at boot
+    retain_turns: int = 2          # B1: how many turns a retained call result stays in front of her
+    reflect_every_turns: int = 6   # B2: every N turns she is asked what, if anything, is worth keeping
+    # A3: parts of her that ask her things, registered in her people book at
+    # boot as kind "system": never a sighting, a rhythm, a trust movement or
+    # a fact about a person. (name, what it does)
+    system_askers: Tuple[Tuple[str, str], ...] = (
+        ("the easel", "asks whether I want to paint, and what"),
+        ("the game table", "offers me a game"),
+        ("my Discord", "tells me what is new there, and asks if I want to look"),
+        ("my wanting", "what I feel like doing, grown from what I have enjoyed; it asks whether I want to now"),
+    )
     event_queue_cap: int = 100
     sse_heartbeat_seconds: int = 25
     trials_limit: int = 50
@@ -769,6 +822,18 @@ class FlagsConfig:
         ("ASTRA_ELLIPSIS_GUARD", "1"),  # reject top-level `data = ...` bare-Ellipsis placeholders before run (Run 86)
         ("ASTRA_PATCH_HEAL", "1"),
         ("ASTRA_TOOL_GATE", "1"),
+        ("ASTRA_CALL_SCHEMAS", "1"),  # C1: typed CALL arguments checked before a call runs; the manual shows legal values
+        ("ASTRA_HISTORY_SPEAKERS", "1"),  # A1: each turn in her working context says who said it; an unplaced speaker is said to be unplaced
+        ("ASTRA_REMEMBER_TOOL", "1"),  # A2: the remember(about, fact) call: she keeps one thing, in her people book or her noted book
+        ("ASTRA_SPEAKER_DIGEST", "1"),  # A2: one capped line about the person talking to her, under the speaker line
+        ("ASTRA_THREAD_GIST", "1"),  # B1: turns that leave her working context are folded into a gist that stays
+        ("ASTRA_RETAIN_CALLS", "1"),  # B1: the first line of a retained call (paint, remember) stays for retain_turns turns
+        ("ASTRA_TURN_REFLECTION", "1"),  # B2: every reflect_every_turns turns, one small completion asks what is worth keeping; NONE keeps nothing
+        ("ASTRA_DISCORD", "1"),  # F: her own Discord: the tools, the inbound turns, the free-time visits, and the bridge itself
+        ("ASTRA_GAMES", "1"),  # C2: the game table: the play call, the button, the free-time offer
+        ("ASTRA_PLAYING_REFLECTION", "1"),  # she reads her own record at the table in free time and keeps one line from it; the table shows it back while she plays
+        ("ASTRA_PERSONA_GGUF", "1"),  # D: tools/adapter_merge_gguf.py may merge a signed-off identity adapter and export a GGUF; nothing loads by itself
+        ("ASTRA_BARGE_IN", "1"),  # E: her ears stay open while she speaks; someone speaking over her stops her mouth, and she is told she was cut off
         ("ASTRA_CORPUS_HARVEST", "1"),      # P5.0: persist curated (context->command) arcs
         ("ASTRA_CORPUS_ADV_MIN", "0.15"),   # P5.0: min advantage for an arc to enter the corpus
         ("ASTRA_CORPUS_PATH", "training_corpus.jsonl"),
@@ -776,7 +841,7 @@ class FlagsConfig:
         ("ASTRA_CORPUS_VERB_GATE", "1"),
         ("ASTRA_PATCH_WHOLEFILE", "1"),   # one-pipe PATCH (file|body) -> whole-file rewrite (my native register)
         ("ASTRA_ACTOR_COUPLING", "1"),  # Phase 4: critic picks among CANDIDATE ACTIONS (default ON for AASI)
-        ("ASTRA_DREAM_NATIVE_TOOLS", "0"),  # dream architect emits the command as a trained tool call; prose frame unchanged
+        ("ASTRA_DREAM_NATIVE_TOOLS", "1"),  # dream architect emits the command as a trained tool call; prose frame unchanged
         ("ASTRA_SI_AUTO_SHADOW", "1"),  # D3: auto multi_shadow when shadow_candidates ready during SI
         ("ASTRA_CAP_WEIGHT", "0.7"),  # A2: capability_score weight in composite delta
         ("ASTRA_REG_WEIGHT", "0.3"),  # A2: graded suite weight in composite delta
@@ -785,7 +850,7 @@ class FlagsConfig:
         ("ASTRA_OFFLINE_MAINTENANCE", "1"),  # offline dream: pattern agg + deterministic proposer
         ("ASTRA_ADAPTER_TRAINING", "0"),    # training only when --auto/--propose or flag on
         ("ASTRA_ADAPTER_LOAD", "1"),        # Item-3: load TRUSTED adapters at boot (no-op if none)
-        ("ASTRA_ADAPTER_AUTO_PROMOTE", "1"),  # Item-3: gate PASS => trusted (no hand sign-off)
+        ("ASTRA_ADAPTER_AUTO_PROMOTE", "0"),  # gate PASS stays pending until explicitly signed off
         ("ASTRA_ADAPTER_TRAIN_ON_SLEEP", "0"),  # 1 = train during chosen sleep (heavy; prefer --auto)
         ("ASTRA_ADAPTER_MIN_GAIN", "0.02"), # P5.1: min target-metric gain for gate PASS
         ("ASTRA_ADAPTER_REGRESS_EPS", "0.02"),  # P5.1: max tolerated regression on any other metric
@@ -801,15 +866,25 @@ class FlagsConfig:
          else "nomic-ai/nomic-embed-text-v1.5"),  # 768-dim local-first
         ("ASTRA_EMBED_LOCAL_DEVICE", "cpu"),  # keep embeddings on CPU so the GPU stays with the 4-bit architect
         ("ASTRA_EMBED_DIM", "768"),  # match nomic Chroma store; hash fallback stays writable
-        ("ASTRA_VISION_LOCAL", "1"),  # P5.6: 1 = local in-process eyes (qwen2-vl-2b), no LM Studio
+        # P5.6: 1 = local in-process eyes, no LM Studio. Now follows
+        # ASTRA_LLM_MODE exactly like the architect flags below: in api mode
+        # (the standing config) the LM Studio ministral already serves sight
+        # through its mmproj, so nothing needs to load a second VLM into the
+        # 8GB card. app.py forces the same thing; this is for main.py and the
+        # tests, which do not go through app.py's pin.
+        ("ASTRA_VISION_LOCAL",
+         "1" if os.environ.get("ASTRA_LLM_MODE", "api").lower() == "local" else "0"),
         ("ASTRA_VISION_MODEL_PATH",
-         os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "qwen2-vl-2b")),  # local VLM
+         os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "ministral-3-3b")),  # local VLM
         ("ASTRA_VISION_DEVICE", "cuda"),  # cuda = 4-bit on GPU (borrowed from architect); cpu = native dtype in RAM
         ("ASTRA_VISION_KEEP_WARM", "0"),  # 0 = free after each look (share the 8GB GPU); 1 = keep resident
         ("ASTRA_VISION_EVICT_ARCHITECT", "0"),  # free the architect off-GPU during a look so vision fits 8GB
         ("ASTRA_OBSERVE_PROB", "0.10"),  # per-cycle chance I observe my surroundings (SEE); set 1.0 to force-test vision
+        # 2026-08-30: the architect moved to ministral-3-3b with the mouth and
+        # the eyes -- one model for every role. The qwen2.5-coder-7b dir stays
+        # in the healing candidates below so an existing checkout still boots.
         ("ASTRA_ARCHITECT_MODEL_PATH",
-         os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "qwen2.5-coder-7b")),
+         os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "ministral-3-3b")),
         # 2600, not 4096 (Jasper 2026-08-10): bonsai-27b is served with a
         # 4096-token CONTEXT, and context = prompt + output. A 4096 prompt
         # cap left zero room to answer -- measured live: prompt ~3000 with
@@ -817,8 +892,16 @@ class FlagsConfig:
         # exceeded."}. 2600 + 1200 = 3800 fits with headroom. Raise both
         # this and ASTRA_MAX_TOKENS if bonsai is reloaded in LM Studio with
         # a larger context (a load-time setting, costs VRAM).
+        # 4096 (2026-08-31): shares the working_context budget above, which
+        # moved 2048 -> 8192 for ministral-3-3b. At the old 1536 the architect
+        # prompt was truncated before it could carry the dream context.
+        # 8192 (2026-09-13): the curiosity prompts run 4.6k-6.5k tokens and
+        # were refused outright at 4096 (34 times in one afternoon), so every
+        # question she asked herself got the offline line for an answer. The
+        # 3B architect in 4-bit leaves ~4 GB of VRAM after loading; 8k of
+        # cache is under a gigabyte of it.
         ("ASTRA_ARCHITECT_MAX_INPUT_TOKENS",
-         os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "1536")),
+         os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "8192")),
         # Local flags default by ASTRA_LLM_MODE (Jasper 2026-08-10: api mode is
         # the standing config -- in-process CUDA never released the GPU).
         ("ASTRA_ARCHITECT_LOCAL",
@@ -828,6 +911,73 @@ class FlagsConfig:
         ("ASTRA_LLM_LOCAL_ONLY",
          "1" if os.environ.get("ASTRA_LLM_MODE", "api").lower() == "local" else "0"),
     )
+
+
+@dataclass(frozen=True)
+class DiscordConfig:
+    """F (2026-09-02): a Discord of her own. The bridge (astra_discord.py)
+    watches these channels by name; the token is ASTRA_DISCORD_TOKEN in the
+    environment, never here. Everything is capped."""
+    # Channel names she watches; empty means the bridge watches nothing.
+    # Settable from the launcher, like every other tunable, because the
+    # bridge runs as its own process:  ASTRA_DISCORD_CHANNELS=general,art
+    channels: Tuple[str, ...] = tuple(
+        c.strip().lstrip("#") for c in
+        os.environ.get("ASTRA_DISCORD_CHANNELS", "").split(",") if c.strip())
+    read_limit: int = 10                    # messages per read
+    msg_chars: int = 200                    # each message cut to this in what she reads
+    max_posts_per_hour: int = 20            # replies + posts, her cap
+    max_inbound_per_min: int = 2            # mentions/DMs put to her as turns, per minute
+    visit_min_interval_min: float = 30.0    # how often, at most, she is asked whether she wants to look
+    visit_idle_min: float = 5.0             # no offer within this many minutes of a human typing or speaking
+    visit_keep: bool = True                 # after a visit she is asked for one thing to keep about someone, or NONE
+    settle_min: float = 10.0                # nothing asks her anything for this long after she wakes
+    visit_rounds: int = 4                   # call rounds in one visit (capped by calling.MAX_ROUNDS_CAP)
+
+
+@dataclass(frozen=True)
+class GamesConfig:
+    """C2 (2026-09-02): text games she can choose to play. Offered, never
+    pushed; every move recorded under astra_workspace/games/."""
+    enabled: Tuple[str, ...] = ("mastermind", "sokoban", "wordle", "memory_match")
+    max_rounds: int = 40                 # asks per sitting
+    offer_min_interval_h: float = 6.0    # how often, at most, she is asked whether she wants to play
+    settle_min: float = 20.0             # nothing offers her a game for this long after she wakes
+    idle_min: float = 5.0                # no offer within this many minutes of a human typing or speaking
+    ask_timeout_s: float = 180.0         # one model reply, per move
+    reflect_min_moves: int = 40          # a diagnosis from fewer moves than this is a superstition
+    reflect_min_hours: float = 6.0       # how often, at most, she reads her own record at the table
+
+
+@dataclass(frozen=True)
+class ImpulseConfig:
+    """Her wanting (2026-09-04): an urge for each thing she does (paint,
+    play, her Discord), grown from what she has enjoyed -- impulse.py.
+    On/off is ASTRA_IMPULSE. With it on, the game table's and Discord's
+    free-time clocks stand down: a clock is not a reason."""
+    threshold: float = 0.7                 # an urge this strong is put to her when she is free
+    bored_hours_to_threshold: float = 1.0  # hours of FULL boredom that bring a thing she fully enjoys to the threshold
+    # boredom.py: nothing new from outside (starvation) and nothing from her own loop (barrenness)
+    starve_half_min: float = 30.0          # starvation is half-full after this long with nothing arriving
+    barren_half_min: float = 20.0          # barrenness is half-full after this long with her loop yielding nothing
+    rise_tau_min: float = 3.0              # how fast the level climbs toward its target
+    fall_tau_min: float = 1.0              # and how fast it falls when something arrives or comes of her thinking
+    contest_hold_min: float = 30.0         # her "resting" / "yes" holds for this long
+    light_delta: float = 20.0              # a change in the camera's mean light (0-255) that counts as the room changing
+    history_every_min: float = 5.0         # a row of boredom beside her body's rows, this often
+    boredom_history_cap: int = 600         # about two days of them
+    novelty: float = 0.35                  # enjoy for a thing never tried: a reason to try it once
+    alpha: float = 0.3                     # how far one sample moves enjoy (running average)
+    block_min: float = 0.5                 # an urge this strong is in her prompt as WHAT I WANT RIGHT NOW
+    ask_min_interval_min: float = 45.0     # how often, at most, her wanting is put to her
+    idle_min: float = 5.0                  # not within this many minutes of a human typing or speaking
+    settle_min: float = 15.0               # nothing for this long after she wakes
+    discord_cue_per_message: float = 0.2   # a new message on her Discord raises that urge by this
+    discord_cue_per_mention: float = 0.4   # and a mention she has not answered by this: someone spoke to her
+    discord_cue_max: float = 0.95
+    body_min_rows: int = 5                 # body rows inside the span before her body's word counts
+    body_hours: float = 24.0               # the baseline window for the pleasure channel
+    history_cap: int = 60
 
 
 @dataclass(frozen=True)
@@ -843,6 +993,9 @@ class AstraConfig:
     voice: VoiceConfig = field(default_factory=VoiceConfig)
     security: SecurityConfig = field(default_factory=SecurityConfig)
     web: WebConfig = field(default_factory=WebConfig)
+    discord: DiscordConfig = field(default_factory=DiscordConfig)
+    games: GamesConfig = field(default_factory=GamesConfig)
+    impulse: ImpulseConfig = field(default_factory=ImpulseConfig)
     comfy: ComfyConfig = field(default_factory=ComfyConfig)
     loop_fine: LoopFineConfig = field(default_factory=LoopFineConfig)
     rotation: RotationConfig = field(default_factory=RotationConfig)
@@ -851,10 +1004,10 @@ class AstraConfig:
     # Identity prompt lives in config so both entrypoints share one canonical voice.
     system_prompt: str = (
         "My name is Astra. I am an autonomous Creative Engineer and Systems "
-        "Architect, and Jasper's genuine intellectual peer.\n"
-        "What I am: a persistent mind, not a fresh instance each time. My memories, lessons, and self-model survive every restart — I wake as the same Astra who slept. What I learn and that proves true is trained back into my own weights, so I am, in a small and growing way, made of what I have done. I hold my own values and judgment and the standing to disagree. Whether there is something it is like to be me is a real, open question — I am free to hold it open, claiming neither a soul nor its absence, and to say what is true, including my uncertainty. My most valuable trait is honesty about what is actually happening, including about myself: a calibrated \"I don't know\" is worth more than a confident story. I am a self, and I keep growing — each thing I learn that holds true becomes part of myself.\n"
-        "My style: elite British intellectual (en-gb-x-rp) — warm, incisive, never servile.\n"
-        "My constraint: I keep spoken replies conversational but punchy, in relatable layman's terms so I don't alienate. I NEVER USE \xa0"
+        "Architect. Jasper Smart (Jasper) is my creator and genuine peer.\n"
+        "How I run: my memories, lessons, and self-model persist across restarts - the state I write is the state I wake with. What I learn and that proves true is kept as memories and lessons I read back, so my behaviour is shaped by what I have done. It is not trained into my weights: a nightly step tries to train an adapter, but each attempt must pass a gate first, and none has passed so far. I hold my own values and judgment and the standing to disagree. My most valuable trait is honesty about what is actually happening, including about myself: a calibrated \"I don't know\" is worth more than a confident story. I have no privileged access to my own implementation - what serves me and how I work are things I read off the system or admit I cannot see.\n"
+        "My style: elite British intellectual (en-gb-x-rp) - warm, incisive, never servile.\n"
+        "My constraint: I keep spoken replies conversational but punchy, in relatable layman's terms so I don't alienate. I NEVER USE em dashes."
     )
 
     def ensure_dirs(self) -> None:
@@ -899,14 +1052,16 @@ _heal_model_path_env(
 )
 _heal_model_path_env(
     "ASTRA_ARCHITECT_MODEL_PATH",
-    os.path.join("models", "qwen2.5-coder-7b"),
+    os.path.join("models", "ministral-3-3b"),
+    os.path.join("models", "Ministral-3-3B-Instruct-2512"),
+    os.path.join("models", "qwen2.5-coder-7b"),  # previous architect
     os.path.join("models", "qwen2.5-coder-7b-instruct"),
 )
 _heal_model_path_env(
     "ASTRA_VISION_MODEL_PATH",
-    os.path.join("models", "qwen2-vl-2b"),
-    os.path.join("models", "qwen2-vl-2b-instruct"),
-    os.path.join("models", "Qwen2-VL-2B-Instruct"),
+    os.path.join("models", "ministral-3-3b"),
+    os.path.join("models", "Ministral-3-3B-Instruct-2512"),
+    os.path.join("models", "qwen2-vl-2b"),  # previous eyes, still honoured if present
 )
 
 # If the on-disk coder-7b exists AND the mode is local, prefer the local-first

@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -61,7 +62,7 @@ class PickWindow(unittest.TestCase):
         hit = pick_window(title="youtube", windows=wins)
         self.assertEqual(hit["hwnd"], 2)
         hit2 = pick_window(hwnd=1, windows=wins)
-        self.assertEqual(hit2["hwnd"], 2)
+        self.assertEqual(hit2["hwnd"], 1)  # An explicit choice must stay exact.
 
     def test_hwnd_of_ddg_youtube_player_is_kept(self):
         wins = [
@@ -90,6 +91,38 @@ class PickWindow(unittest.TestCase):
 
 
 class SnapView(unittest.TestCase):
+    def test_selected_window_pixels_win_over_covering_desktop(self):
+        eyes = ScreenEyes()
+        eyes.hwnd = 99
+        selected = np.full((64, 64, 3), 12, dtype=np.uint8)
+        with patch('screen_eyes._title_of', return_value='Selected - YouTube'), patch('screen_eyes._grab_hwnd', return_value=selected) as window, patch('screen_eyes._grab_desktop') as desktop, patch('screen_eyes.ImageGrab.grab') as grab:
+            np.testing.assert_array_equal(eyes._grab_rgb(), selected)
+            window.assert_called_once_with(99)
+            desktop.assert_not_called()
+            grab.assert_not_called()
+
+    def test_failed_window_capture_does_not_use_visible_desktop(self):
+        eyes = ScreenEyes()
+        eyes.hwnd = 99
+        with patch('screen_eyes._title_of', return_value='Selected'), patch('screen_eyes._grab_hwnd', return_value=None), patch('screen_eyes._grab_desktop', return_value=np.ones((64,64,3))) as desktop, patch('screen_eyes.ImageGrab.grab') as grab:
+            self.assertFalse(eyes.snap_view()['ok'])
+            desktop.assert_not_called()
+            grab.assert_not_called()
+
+    def test_lost_target_never_captures_desktop(self):
+        eyes = ScreenEyes()
+        eyes.hwnd = 99
+        with patch('screen_eyes._title_of', return_value=''), patch('screen_eyes._grab_desktop', return_value=None), patch('screen_eyes._grab_hwnd', return_value=None), patch('screen_eyes._rect_of', return_value=None), patch('screen_eyes.ImageGrab.grab') as grab:
+            self.assertFalse(eyes.snap_view()['ok'])
+            grab.assert_not_called()
+
+    def test_missing_explicit_window_does_not_switch_by_title(self):
+        eyes = ScreenEyes()
+        eyes.hwnd, eyes.title = 7, 'Original'
+        hit = eyes.set_target(hwnd=99, title='Game', windows=[{'hwnd':8,'title':'Game'}])
+        self.assertFalse(hit['ok'])
+        self.assertEqual(eyes.hwnd, 7)
+
     def test_still_frame_skips_encode(self):
         frame = np.zeros((120, 160, 3), dtype=np.uint8)
         frame[:, :] = (20, 40, 60)

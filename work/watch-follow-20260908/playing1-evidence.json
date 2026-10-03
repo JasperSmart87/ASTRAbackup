@@ -1,0 +1,318 @@
+{
+  "at": 1788885219.0269885,
+  "status": {
+    "at": 1788885218.6618419,
+    "desc": "A man in a white polo shirt is speaking into a microphone. The video title is \"We Cracked Anagram: NASA Physicist Shows Proof of Secret Tech.\"",
+    "diff": 1.145263671875,
+    "error": "",
+    "fps": 2.0,
+    "generation": 1,
+    "heard": "have a research lab about 10 of us in the lab that I run there.",
+    "hwnd": 724572,
+    "ok": true,
+    "on": true,
+    "pending_change": false,
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "view_kind": "scene",
+    "vision_at": 1788885209.1954987,
+    "where": "left"
+  },
+  "session": {
+    "id": "ad03ac0c-addf-415b-afc8-fb87ef07f0ad",
+    "title": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo",
+    "hwnd": 724572,
+    "started": 1788884677.5673244,
+    "ended": null,
+    "looks": [
+      {
+        "at": 1788884723.955,
+        "text": "The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled \"The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema.\"",
+        "processed_at": 1788884724.0402632,
+        "title": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885146.898,
+        "text": "The image shows a YouTube video playing with a black circular logo on a white background. The video title is \"We Cracked Antigravity NASA Physicist Shows Proof of Secret Tech.\"",
+        "processed_at": 1788885155.0567212,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885155.223,
+        "text": "The image shows a YouTube video with three people seated at a table in a room with arched windows. The video is titled \"We Cracked Antigravity: NASA Physicist Shows Proof of Secret Tech.\"",
+        "processed_at": 1788885161.1988828,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885163.89,
+        "text": "The image shows a man in a yellow t-shirt speaking into a microphone on a table. The screen displays a YouTube video with the title \"We Cracked Antigravity\" and the channel \"Danny Jones Podcast.\"",
+        "processed_at": 1788885168.9216938,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885172.351,
+        "text": "The image shows a YouTube video featuring a podcast with three individuals seated at a table. The setting has a distinctive architectural style with stained-glass windows in the background.",
+        "processed_at": 1788885177.0519319,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885180.537,
+        "text": "The image shows a YouTube video playing, featuring a man in a white shirt speaking into a microphone. The video is from the \"Danny Jones Podcast\" and the title is \"We Cracked Antigravity\" with a subtitle about a NASA physicist.",
+        "processed_at": 1788885185.8021202,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885188.593,
+        "text": "The image shows a man in a yellow t-shirt sitting at a table with a microphone, in a podcast setting. The screen displays a YouTube video with the title \"We Cracked Antigravity\" and the channel \"Danny Jones Podcast.\"",
+        "processed_at": 1788885195.7182462,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885196.674,
+        "text": "The image shows a man in a white shirt speaking into a microphone, with a laptop and various items on a table in front of him. The video is from the \"Danny Jones Podcast\" and the title is \"We Cracked Antigravity: NASA Physicist Shows Proof of Secret Tech.\"",
+        "processed_at": 1788885203.123978,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788885209.195,
+        "text": "A man in a white polo shirt is speaking into a microphone. The video title is \"We Cracked Anagram: NASA Physicist Shows Proof of Secret Tech.\"",
+        "processed_at": 1788885213.1279967,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      }
+    ],
+    "where": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo",
+    "who": "viewer",
+    "sense": "watch",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "cues": {
+      "when": 1788884677.5673244,
+      "where": "crystal1",
+      "who": "viewer",
+      "title": "",
+      "sense": "see",
+      "felt": {
+        "valence": 0.0,
+        "arousal": 0.0
+      },
+      "hear": "",
+      "tokens": [
+        "crystal1",
+        "see",
+        "viewer"
+      ]
+    },
+    "qa": [
+      {
+        "q": "",
+        "a": "Watch test: Briefly describe the current view and whether a speech transcript is available."
+      }
+    ],
+    "last_said": "",
+    "picture": "A man in a white polo shirt is speaking into a microphone. The video title is \"We Cracked Anagram: NASA Physicist Shows Proof of Secret Tech.\"",
+    "heard": [
+      {
+        "text": "Alright gentlemen, thank you for coming.",
+        "voice": "",
+        "label": "low slow strong",
+        "hz": 135.6,
+        "wps": 1.5,
+        "at": 1788885153.9637687,
+        "processed_at": 1788885157.7565749,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "Some real deal scientists making it over here to the West Coast.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 126.0,
+        "wps": 3.26,
+        "at": 1788885158.2349765,
+        "processed_at": 1788885159.234059,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "He's a scientist.",
+        "voice": "",
+        "label": "high strong",
+        "hz": 246.2,
+        "wps": 2.51,
+        "at": 1788885162.1032758,
+        "processed_at": 1788885163.0855908,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "Okay, you guys are out of new kind of propulsion.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 124.0,
+        "wps": 2.51,
+        "at": 1788885166.0754187,
+        "processed_at": 1788885166.9536004,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "That doesn't use fuel.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 108.1,
+        "wps": 2.26,
+        "at": 1788885167.522569,
+        "processed_at": 1788885168.1674857,
+        "duration_s": 1.7706666666666666,
+        "kind": "transcript"
+      },
+      {
+        "text": "Is that correct? That is correct.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 127.0,
+        "wps": 4.01,
+        "at": 1788885171.5564904,
+        "processed_at": 1788885172.5402558,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "on the East Coast of Florida in Cocoa, Thailand.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 195.1,
+        "wps": 3.26,
+        "at": 1788885175.6865497,
+        "processed_at": 1788885176.6043944,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "came from the space program, the Kennedy Space Center.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 122.1,
+        "wps": 2.26,
+        "at": 1788885179.3332496,
+        "processed_at": 1788885180.1919117,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "He was on the NASA side, the dark side.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 125.0,
+        "wps": 2.26,
+        "at": 1788885183.0199907,
+        "processed_at": 1788885183.9030266,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "And I was on the contractor side.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 125.0,
+        "wps": 2.76,
+        "at": 1788885186.8221817,
+        "processed_at": 1788885187.7371361,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "for folks that are listening, breakdown, you know.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 231.9,
+        "wps": 2.01,
+        "at": 1788885190.5606477,
+        "processed_at": 1788885191.5096703,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "you know who you guys are and what your backgrounds are.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 207.8,
+        "wps": 4.76,
+        "at": 1788885194.5136027,
+        "processed_at": 1788885195.4675584,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "Dr. Charles Bueller, the lead scientist of the...",
+        "voice": "",
+        "label": "low strong",
+        "hz": 111.9,
+        "wps": 2.01,
+        "at": 1788885198.2171946,
+        "processed_at": 1788885199.1216338,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "of the Electrostatics and Service Physics Laboratory, the Security Space Center.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 96.4,
+        "wps": 2.76,
+        "at": 1788885201.9040768,
+        "processed_at": 1788885202.8089075,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "I've been at the Space Center since 2000 on an off-site.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 132.2,
+        "wps": 2.76,
+        "at": 1788885205.6459713,
+        "processed_at": 1788885206.4546938,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "I did a tenure-stint as a consultant for ExxonMobil.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 101.3,
+        "wps": 2.26,
+        "at": 1788885209.2848577,
+        "processed_at": 1788885210.238224,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "on mobile and then came back to NASA about seven years ago.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 98.2,
+        "wps": 4.26,
+        "at": 1788885213.0050256,
+        "processed_at": 1788885213.9214828,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      },
+      {
+        "text": "have a research lab about 10 of us in the lab that I run there.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 111.1,
+        "wps": 3.76,
+        "at": 1788885216.7294145,
+        "processed_at": 1788885217.6316102,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript"
+      }
+    ],
+    "picture_at": 1788885209.1954987,
+    "view_kind": "scene",
+    "n_heard": 18
+  }
+}

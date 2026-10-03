@@ -8,6 +8,7 @@ finally feeding back into whether a chain deepens.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -107,13 +108,38 @@ class VoidForecast(unittest.TestCase):
         cls.src = open(os.path.join(_ROOT, "omega_bridge.py"),
                        encoding="utf-8").read()
 
+    # Pinned by shape and ORDER, not by spelling. The literal this used to
+    # match, `_idle_baseline = str(_pre_hist[-1]) ...`, lost its str() when
+    # _pre_hist grew the scaffolding filter that stringifies every entry on
+    # the way in (the filter itself is pinned by test_void_forecast). What
+    # must hold is that the baseline IS the last real pre-batch entry and
+    # that it is taken before the batch can move history under it.
+    _BASELINE_RE = re.compile(
+        r'_idle_baseline\s*=\s*[^\n]*_pre_hist\[-1\][^\n]*if _pre_hist else ""')
+
     def test_idle_baseline_captured_before_batch(self):
-        self.assertIn("_idle_baseline = str(_pre_hist[-1]) if _pre_hist else \"\"",
-                      self.src)
+        m = self._BASELINE_RE.search(self.src)
+        self.assertIsNotNone(
+            m, "no `_idle_baseline = <last real pre-batch entry>` assignment")
+        self.assertLess(
+            m.start(), self.src.index("result = original_batch("),
+            "the baseline must be captured BEFORE the batch runs, or it is "
+            "not a baseline")
 
     def test_end_cycle_gated_on_fresh_outcome(self):
         self.assertIn("if handle is not None and _fresh_outcome:", self.src)
-        self.assertIn("forecast void", self.src)
+        # ...and the cycle that did NOT produce one releases the forecast
+        # instead of grading it, out loud. This used to pin the string
+        # "forecast void" -- the wording of a log.debug that a later fix
+        # deleted on purpose (test_void_forecast::test_the_void_is_visible
+        # asserts it is gone: a void nobody printed ran for hours). Pin the
+        # branch, the release, and the fact that it is announced.
+        i = self.src.index("elif handle is not None:")
+        branch = self.src[i:i + 900]
+        self.assertRegex(branch, r"forecast is VOID",
+                         "the void is not announced in the branch that voids")
+        self.assertIn("self.omega.oracle.void(handle.prediction)", branch,
+                      "the pending forecast slot is never released")
 
     def test_idle_cycles_write_no_introspection(self):
         i = self.src.index("_write_introspection_log(handle, action_log")

@@ -1,0 +1,11 @@
+{
+  "question": "What is he explaining now, and what do you see him doing? Keep the answer brief and use what you just heard and saw.",
+  "started": 1788886644.233202,
+  "elapsed_s": 11.28114652633667,
+  "result": {
+    "reply_complete": true,
+    "response": "The speaker is explaining something vague, saying *\"I don't know what I want to do\"* and *\"That was it. \"* Visually, the man in the foreground is wearing a white shirt and shorts, gesturing or speaking into a microphone.",
+    "speech_completion": "done",
+    "status": "success"
+  }
+}

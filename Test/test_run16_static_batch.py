@@ -2,6 +2,8 @@
 """ADVICE_FOR_GROK_RUN16: batch static EXPERIMENT diagnostics."""
 from __future__ import annotations
 
+import re
+
 from dream_exec import (
     collect_experiment_static_issues,
     format_experiment_static_batch,
@@ -46,7 +48,15 @@ def test_batch_format_shape():
     msg = format_experiment_static_batch(issues)
     assert "Fix them together" in msg
     assert "1." in msg and "2." in msg
-    assert msg.startswith("Your EXPERIMENT has")
+    # Her refusal copy is first-person now (dream_exec.py:496, and
+    # Test/test_dream_cycle_lifecycle.py:278 pins the same wording), so
+    # the second-person literal rotted. The invariant is the SHAPE: the
+    # batch leads with the problem count and the single 'fix them
+    # together' instruction on the very first line, instead of dribbling
+    # one bug per cycle. Anchor on that, not on the pronoun.
+    assert re.match(
+        r"^\S+ EXPERIMENT has \d+ problems?\. Fix them together:\n", msg
+    )
 
 
 def test_legal_listcomp_clean():

@@ -236,7 +236,7 @@ def novel_tail(spoken: str, clause: str, min_overlap: int = 12) -> str:
     if len(rest) < 3:
         return ""
     # advance to a word boundary so no clause starts mid-word
-    if i > 0 and i < len(raw) and not raw[i - 1].isspace():
+    if i > 0 and i < len(raw) and raw[i - 1].isalnum() and raw[i].isalnum():
         sp_i = rest.find(" ")
         if 0 <= sp_i < 20:
             rest = rest[sp_i + 1:]
@@ -254,6 +254,16 @@ def _walk(full: str, head: str):
     h = " ".join(str(head or "").split())
     i = j = 0
     while i < len(text) and j < len(h):
+        # Early speech can contain an unfinished bold marker that the final
+        # reply removes once the closing marker arrives. Match the words, not
+        # this display-only markup, while keeping i as an index into the
+        # original final text for the unspoken tail.
+        if text.startswith("**", i):
+            i += 2
+            continue
+        if h.startswith("**", j):
+            j += 2
+            continue
         a, b = text[i], h[j]
         if a.isspace():
             while i < len(text) and text[i].isspace():
@@ -268,6 +278,8 @@ def _walk(full: str, head: str):
             return "diverged", i, j
         i += 1
         j += 1
+    while h.startswith("**", j):
+        j += 2
     if j >= len(h):
         return "head_exhausted", i, j
     return "full_exhausted", i, j

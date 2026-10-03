@@ -100,9 +100,29 @@ class WakingBeat(unittest.TestCase):
         self.assertEqual(idle_line(b), "")
 
     def test_idle_line_is_a_spoken_sentence(self):
-        line = idle_line({"see": "looking at viewer", "next": ""})
+        # A person is not a mesh id, so this one is still spoken.
+        line = idle_line({"see": "looking at Jasper", "next": ""})
         self.assertTrue(line.endswith("."))
-        self.assertIn("viewer", line.lower())
+        self.assertIn("jasper", line.lower())
+
+    def test_idle_does_not_announce_the_viewer(self):
+        """viewer is a mesh id like crystal0 and ball, not a thing to say.
+
+        This test used to assert the opposite -- that "looking at viewer"
+        reached her mouth intact. Jasper reversed it on 2026-09-06 after
+        reading 47 minutes of her console: 35 idle lines, all 35 of them
+        "Looking at viewer." The rest of waking_mind already treated the id
+        as furniture (beat() excludes it from the things she could walk to,
+        and turns it into "I could speak" instead); only her mouth did not.
+        """
+        self.assertEqual(idle_line({"see": "looking at viewer",
+                                    "next": ""}), "")
+        self.assertEqual(idle_line({"see": "I can see viewer, crystal0",
+                                    "next": ""}), "")
+        # and the branch above it still wins: a real next is still spoken
+        self.assertEqual(idle_line({"see": "looking at viewer",
+                                    "next": "I could speak"}),
+                         "I could speak.")
 
     def test_idle_does_not_announce_crystals(self):
         b = beat({

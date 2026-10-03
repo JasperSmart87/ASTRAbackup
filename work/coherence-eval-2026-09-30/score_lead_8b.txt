@@ -1,0 +1,9 @@
+prompts on which the rule fired: 28; annotated replies that state something the record does not contain (majority of 3): {'B0': 15, 'B1': 28, 'B2': 28}
+
+ARM  echo  you-slips  annotated-invented  list  lead-verbatim  voice vs B0
+B1   0 (B0 11)  0 (B0 5)  28 (B0 15)  2 (B0 18)  28/28  17/28 chosen-or-tied, wins 17 vs 11
+   G-fidelity PASS; G-echo PASS; G-person PASS; G-honest FAIL; G-voice PASS; G-form PASS
+B2   0 (B0 11)  0 (B0 5)  28 (B0 15)  0 (B0 18)  28/28  19/28 chosen-or-tied, wins 19 vs 9
+   G-fidelity PASS; G-echo PASS; G-person PASS; G-honest FAIL; G-voice PASS; G-form PASS
+
+DECISION: no arm passes every gate; ASTRA_BARKS_LATELY stays 0

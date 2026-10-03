@@ -1,0 +1,60 @@
+{
+  "attention": "palette",
+  "body_age_s": 0.98,
+  "body_live": true,
+  "last_body_action": {
+    "at": 1788919650.443,
+    "command_id": null,
+    "id": "ball",
+    "outcome": "short",
+    "said": "I could not close on it",
+    "shortBy": null,
+    "source": "unknown",
+    "verb": "take"
+  },
+  "objects": [
+    {
+      "actions": [
+        "colour"
+      ],
+      "colour": "blue",
+      "distance_m": 0.55,
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+        1.15,
+        1.15,
+        0.75
+      ],
+      "rendered_revision": 1,
+      "revision": 1,
+      "visible": true
+    },
+    {
+      "actions": [
+        "inspect"
+      ],
+      "colours": {
+        "blue": "#356cce",
+        "brown": "#b07a4a",
+        "green": "#27845c",
+        "red": "#c44949",
+        "white": "#eeeeee",
+        "yellow": "#dfbc42"
+      },
+      "distance_m": 0.61,
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+        0.85,
+        1.08,
+        0.75
+      ],
+      "rendered_revision": 0,
+      "revision": 0,
+      "visible": true
+    }
+  ],
+  "publisher_id": "8b1c5511-2ac6-4062-be57-a102da828374",
+  "source": "Saved room state; visibility and distance come from the live renderer."
+}

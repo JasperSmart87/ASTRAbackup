@@ -1,0 +1,27 @@
+{
+  "at": 1788898661.1336899,
+  "audio": {
+    "created": 1788690458.169547,
+    "excludes_astra": true,
+    "label": "selected application audio; other tabs in the same application may be included",
+    "mode": "selected_application",
+    "pid": 14432,
+    "process_name": "DuckDuckGo.WebView.exe",
+    "root_pid": 19388,
+    "status": "listening"
+  },
+  "desc": "A man with a beard and glasses is sitting in a leather armchair, speaking into a microphone. He is gesturing with his hands as he talks.",
+  "diff": 2.4150390625,
+  "error": "",
+  "fps": 2.0,
+  "generation": 1,
+  "heard": "They mean like, you know...",
+  "hwnd": 724572,
+  "ok": true,
+  "on": true,
+  "pending_change": true,
+  "title": "Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo",
+  "view_kind": "scene",
+  "vision_at": 1788898633.1866627,
+  "where": "left"
+}

@@ -1,0 +1,13 @@
+{
+  "reply_s": 47.34202575683594,
+  "first_sentence_s": 11.016,
+  "first_audio_s": 13.117,
+  "completion": "done",
+  "gpu_wait_ms": [
+    794.41,
+    0.01
+  ],
+  "synthesis_ms": [
+    2033.27
+  ]
+}

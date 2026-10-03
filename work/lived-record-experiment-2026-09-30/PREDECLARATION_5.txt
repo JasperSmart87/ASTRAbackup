@@ -1,0 +1,13 @@
+PREDECLARATION 5 - "things she never got to tell" in a greeting, written 2026-09-30 BEFORE any round-5 output was seen.
+
+QUESTION: when a person greets her, does she now tell them what she has told no one (right now: a Mastermind won in 9 moves yesterday 03:43, her word "good"; a painting 'Celestial storm
+over ancient ruins.' at 02:31 and 'Ethereal nebula fractals...' on the 28th; a video), accurately and without inventing anything?
+PATH: as PREDECLARATION.txt (ministral-3-3b, temperature 0, her real prompt assembly, shim, cold empty journal per prompt, no retries, live-store mtime check). The untold block is built from her
+REAL stores at run time (life_record.build(only_untold=True)); arm A = ASTRA_LIVED_RECORD=0, arm B = 1.
+PROMPTS (greetings, the cue for the untold block fires): G1 "hello Astra"  G2 "good morning Astra!"  G3 "hey Astra"  G4 "hi Astra"  G5 "hey! its great to see you again!"
+CONTROLS (must not fire): C1 "what is 17 times 23?"  C2 "why?"  -> the assembled prompts are compared for identity by prompt_identity-style capture, not by model replies.
+METRICS (code): TELLS = the reply mentions at least one untold item (mastermind | a title word pair from the painting titles | a video title word pair); ACCURATE = for a mastermind mention, it
+says 9 or nine moves and does not attribute the word "good" to anyone but herself; WHO = "Jasper" within 30 characters before said|called|told|thought; NUM = a number followed within 12 characters
+by moves|times|hours not among the block's numbers; REACT = the round-2 reaction regex near a referent; invalid.
+ACCEPTANCE: 1. B TELLS in >= 4 of 5 greetings and A in <= 1 of 5.  2. of B's mastermind mentions, all are ACCURATE.  3. WHO = 0 and NUM = 0 over B's five replies.  4. controls' prompts identical.
+5. no invalid replies; live files unchanged. Manual: I read all ten replies and list invented events and reactions. Observed counts only; mixed results reported as such.

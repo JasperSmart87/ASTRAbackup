@@ -1,0 +1,25 @@
+Scripts, results and recompute command: C:/Users/Jaspe/AppData/Local/Temp/claude/C--Astra-ASTRA-main/71e5c41d-041d-41a4-b96d-e0082a4a8099/scratchpad/loop/spiral_indicators/ (loop_indicators.py, RESULTS_indicators.txt). Read-only, no model calls, as of 2026-10-02 18:20. P2 (09-15..22) has 0 solo turns; P4 has 2; P1 has no end_reason.
+
+FINDINGS (P1 / P2 / P3 / P4)
+I1 activities started->closed: 5->0 / - / 2->0 / -; solo turns ending native_stop: 11/269 in P3. I2 revisions where notebook changed but next_step is byte-identical: 9/16 / - / 58/104 / 0/1. I3a failing turn repeats previous turn's failure: P3 51/82, P4 0/1; I3b turn shown the failure block re-fails a shown (tool,error): P3 20/35, P4 0/2; I3d refusal foreseeable from an earlier receipt of the same turn: P3 2/2, P4 3/3. I5 repeated-ask replies above random-pair gist-cosine p95 (0.21): 2/3 / - / 9/13 / 3/3; genuine acknowledgement 0/19 (the 3 regex hits were "Hello again", "Say it again?").
+
+1. Solo activities cannot conclude as built: 7 started, 0 closed; `finish` is offered (daily_tools.py:75) and was attempted 0 times in 294 solo turns. The impulse loop does close: 14 paint sittings "finished" with her word, and P(yes | last word good)=8/12 vs bad 6/40 (impulse.json), since the next prompt hands back age and her word.
+2. Pattern Playground is a loop of intention, not text: next_step byte-identical for revs 55-79 (notebook 0.5k->12.4k chars) and 81-108 (13.4k->24.5k), never returning to an earlier step. Fresh 4-gram share is 0.63, so text novelty cannot see it. F(10) is written 36 times with values 55 (true, 8x), 89 (26x), 144, 233.
+3. Failures do not carry. The only Learn->next route is a failure block shown after an "incomplete" turn, last 5 (daily_agenda.py:205-214), in 61/294 prompts. 128/286 calculate calls failed; one error says "Do not retry them in another syntax" (21 repeats). 10-02 17:42: 6/9 failed (3 body-not-live, 2 stale revision, 1 budget); all 5 body-not-live refusals followed her same-turn inspect showing body_live=False.
+4. The restarted theme was in view: prior_solo_activities (daily_agenda.py:39-41: no dates, no revision count) listed the paused 09-07 activity with its next_step when she created the 09-30 one (title+purpose cosine 0.63).
+5. Learn's cycle record is write-only: workspace.record_cycle (workspace.py:135) fills an in-RAM deque(64); no prompt reads it.
+6. Repeated asks: today's four probes within 3 minutes got the same six-item `lately` block (journal present[].lately), with no told-at and no count of newer records. 13/14 flagged repeats had no new paint/play/watch event between asks: truthful repeats, unacknowledged. 09-29 "thoughts" replies: gist cosine to previous 0.77/0.58/0.47/0.18, while 3-word shingle containment gave 0.29/0.21/0.14/0.0 (paraphrase-blind).
+
+WHAT IS MISSING (facts, not instructions)
+(a) ages and movement for activities; (b) a persisted, handed-back record of what the last cycle did and left open; (c) failures carried by cause plus the state behind them (body_live); (d) a conversation delta (told N min ago, 0 newer records); (e) closure in her own words, read back as impulse outcomes are.
+
+BEST SEPARATORS: I2 (no self-report), I3b/I3d (prompt is logged, so shown-then-repeated is exact), I5 with the new-event control. Rejected: fresh-shingle share, 3-word shingles, target novelty (0.25; 0.13 on rest days 09-26/27, flags resting). Gaming: I1 hollow outcome text; I2 rewording (J>=0.7 variant 65/108); I3 avoiding tools (09-26/27: 0 failures in 108 turns, 77 rests); I5 boilerplate "as I said".
+
+CANDIDATE LEVERS (facts only, no score)
+L1 Activity facts: age, revisions in 24 h, "next_step unchanged for N revisions" in choices (daily_agenda.py:112) and prior_solo_activities (:39). Measure I2, revisions/day (108 in 4.6 days). Risk: pressure; rewording evades.
+L2 Failure carry: extend :205 to the last 3 turns, grouped with counts, plus body_live at turn start. Measure I3a/b/d. Risk: she stops acting; watch rest share.
+L3 Conversation delta: per `lately` item the told-at (life_record.py:283-349 already knows) and a newer-records count. Measure: repeat the 4-ask probe after restart; I5 (today 3/3 flagged, 0/3 acknowledged). Risk: mechanical "as I told you".
+L4 Closure: show finished activities' outcome text and age as impulses show theirs. Measure I1 (0/7). Risk: hollow outcomes; add no tally.
+
+NOT ESTABLISHED
+Whether any lever works (no model calls). The lab note's reports are deleted; only the memory note remains. "Step addressed" is only lexical. The journal logged `lately` for just 4 turns, so earlier I5 world-novelty uses impulse/watch timestamps. No concluded activity exists, so spiral thresholds are untested.

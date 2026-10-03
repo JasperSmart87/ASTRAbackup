@@ -1,0 +1,284 @@
+[
+  {
+    "arguments": {
+      "action": "select_tools",
+      "group": "workspace"
+    },
+    "success": true,
+    "result": {
+      "available_tools": [
+        "create_activity",
+        "inspect_workspace",
+        "list_activities",
+        "read_activity",
+        "read_body",
+        "update_activity",
+        "world"
+      ],
+      "state_changed": false
+    }
+  },
+  {
+    "arguments": {
+      "action": "list_activities"
+    },
+    "tool_arguments": {},
+    "result": {
+      "activities": [
+        {
+          "id": "38427ec2-e54c-43be-8df2-8511d609e859",
+          "title": "Evaluation note-edit",
+          "purpose": "Isolated reasoning evaluation fixture",
+          "participants": [],
+          "state": "active",
+          "next_step": "Keep this next step.",
+          "outcome": "",
+          "revision": 2,
+          "created_at": 1788826503.4829268,
+          "updated_at": 1788826503.5074368
+        }
+      ]
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 2,
+      "action": "read_activity"
+    },
+    "tool_arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 2
+    },
+    "result": {
+      "id": "38427ec2-e54c-43be-8df2-8511d609e859",
+      "title": "Evaluation note-edit",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "colour: blue\ncount: 7\ninspection: pending",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 2,
+      "created_at": 1788826503.4829268,
+      "updated_at": 1788826503.5074368,
+      "current_revision": 2,
+      "previous_revision": 1
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 2,
+      "action": "update_activity",
+      "notebook": "colour: blue\ncount: 9\ninspection: pending",
+      "next_step": "Keep this next step."
+    },
+    "tool_arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 2,
+      "action": "save",
+      "notebook": "colour: blue\ncount: 9\ninspection: pending",
+      "next_step": "Keep this next step."
+    },
+    "result": {
+      "id": "38427ec2-e54c-43be-8df2-8511d609e859",
+      "title": "Evaluation note-edit",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "colour: blue\ncount: 9\ninspection: pending",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 3,
+      "created_at": 1788826503.4829268,
+      "updated_at": 1788826542.2498033
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 3,
+      "action": "update_activity"
+    },
+    "tool_arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 3,
+      "action": "pause"
+    },
+    "result": {
+      "id": "38427ec2-e54c-43be-8df2-8511d609e859",
+      "title": "Evaluation note-edit",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "paused",
+      "notebook": "colour: blue\ncount: 9\ninspection: pending",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 4,
+      "created_at": 1788826503.4829268,
+      "updated_at": 1788826545.7077425
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 4,
+      "action": "update_activity"
+    },
+    "tool_arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 4,
+      "action": "resume"
+    },
+    "result": {
+      "id": "38427ec2-e54c-43be-8df2-8511d609e859",
+      "title": "Evaluation note-edit",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "colour: blue\ncount: 9\ninspection: pending",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 5,
+      "created_at": 1788826503.4829268,
+      "updated_at": 1788826549.4972045
+    },
+    "success": true
+  },
+  {
+    "call": {
+      "name": "select_tools",
+      "arguments": "{\"group\": \"select_tools\"}"
+    },
+    "success": false,
+    "error": "Unknown tool group."
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 5,
+      "action": "read_activity"
+    },
+    "tool_arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 5
+    },
+    "result": {
+      "id": "38427ec2-e54c-43be-8df2-8511d609e859",
+      "title": "Evaluation note-edit",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "colour: blue\ncount: 9\ninspection: pending",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 5,
+      "created_at": 1788826503.4829268,
+      "updated_at": 1788826549.4972045,
+      "current_revision": 5,
+      "previous_revision": 4
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 5,
+      "action": "update_activity",
+      "notebook": "colour: blue\ncount: 9\ninspection: pending"
+    },
+    "tool_arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 5,
+      "action": "save",
+      "notebook": "colour: blue\ncount: 9\ninspection: pending"
+    },
+    "result": {
+      "id": "38427ec2-e54c-43be-8df2-8511d609e859",
+      "title": "Evaluation note-edit",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "colour: blue\ncount: 9\ninspection: pending",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 6,
+      "created_at": 1788826503.4829268,
+      "updated_at": 1788826560.0505188
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 6,
+      "action": "update_activity",
+      "restore_revision": 5,
+      "notebook": "colour: blue\ncount: 9\ninspection: pending",
+      "next_step": "Keep this next step."
+    },
+    "tool_arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 6,
+      "action": "restore",
+      "restore_revision": 5,
+      "notebook": "colour: blue\ncount: 9\ninspection: pending",
+      "next_step": "Keep this next step."
+    },
+    "result": {
+      "id": "38427ec2-e54c-43be-8df2-8511d609e859",
+      "title": "Evaluation note-edit",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "colour: blue\ncount: 9\ninspection: pending",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 7,
+      "created_at": 1788826503.4829268,
+      "updated_at": 1788826566.9065304,
+      "restored_from": 5
+    },
+    "success": true
+  },
+  {
+    "call": {
+      "name": "select_tools",
+      "arguments": "{\"group\": \"select_tools\"}"
+    },
+    "success": false,
+    "error": "Unknown tool group."
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 7,
+      "action": "read_activity"
+    },
+    "tool_arguments": {
+      "identity": "Evaluation note-edit",
+      "revision": 7
+    },
+    "result": {
+      "id": "38427ec2-e54c-43be-8df2-8511d609e859",
+      "title": "Evaluation note-edit",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "colour: blue\ncount: 9\ninspection: pending",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 7,
+      "created_at": 1788826503.4829268,
+      "updated_at": 1788826566.9065304,
+      "current_revision": 7,
+      "previous_revision": 6
+    },
+    "success": true
+  }
+]

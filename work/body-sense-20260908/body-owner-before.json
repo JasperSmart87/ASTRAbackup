@@ -1,0 +1,126 @@
+{
+  "body_publisher": "37df2b15-474b-40cb-bbba-f642d0a94a51",
+  "body_at": 1788918395.271,
+  "actions": [
+    {
+      "event_id": "b37d49f7-c897-4ee8-b751-8810c7b2ddc4:3232",
+      "publisher_id": null,
+      "at": 1788918395.665,
+      "action": "take"
+    },
+    {
+      "event_id": "37df2b15-474b-40cb-bbba-f642d0a94a51:187",
+      "publisher_id": null,
+      "at": 1788918394.267,
+      "action": "goTo"
+    },
+    {
+      "event_id": "37df2b15-474b-40cb-bbba-f642d0a94a51:186",
+      "publisher_id": null,
+      "at": 1788918394.267,
+      "action": "take"
+    },
+    {
+      "event_id": "b37d49f7-c897-4ee8-b751-8810c7b2ddc4:3231",
+      "publisher_id": null,
+      "at": 1788918390.972,
+      "action": "take"
+    },
+    {
+      "event_id": "37df2b15-474b-40cb-bbba-f642d0a94a51:185",
+      "publisher_id": null,
+      "at": 1788918389.689,
+      "action": "goTo"
+    },
+    {
+      "event_id": "37df2b15-474b-40cb-bbba-f642d0a94a51:184",
+      "publisher_id": null,
+      "at": 1788918389.567,
+      "action": "take"
+    },
+    {
+      "event_id": "b37d49f7-c897-4ee8-b751-8810c7b2ddc4:3230",
+      "publisher_id": null,
+      "at": 1788918386.268,
+      "action": "take"
+    },
+    {
+      "event_id": "37df2b15-474b-40cb-bbba-f642d0a94a51:183",
+      "publisher_id": null,
+      "at": 1788918384.864,
+      "action": "take"
+    },
+    {
+      "event_id": "b37d49f7-c897-4ee8-b751-8810c7b2ddc4:3229",
+      "publisher_id": null,
+      "at": 1788918381.572,
+      "action": "take"
+    },
+    {
+      "event_id": "37df2b15-474b-40cb-bbba-f642d0a94a51:182",
+      "publisher_id": null,
+      "at": 1788918380.169,
+      "action": "take"
+    },
+    {
+      "event_id": "b37d49f7-c897-4ee8-b751-8810c7b2ddc4:3228",
+      "publisher_id": null,
+      "at": 1788918376.869,
+      "action": "take"
+    },
+    {
+      "event_id": "37df2b15-474b-40cb-bbba-f642d0a94a51:181",
+      "publisher_id": null,
+      "at": 1788918375.469,
+      "action": "take"
+    },
+    {
+      "event_id": "37df2b15-474b-40cb-bbba-f642d0a94a51:180",
+      "publisher_id": null,
+      "at": 1788918370.779,
+      "action": "take"
+    },
+    {
+      "event_id": "b37d49f7-c897-4ee8-b751-8810c7b2ddc4:3227",
+      "publisher_id": null,
+      "at": 1788918368.332,
+      "action": "goTo"
+    },
+    {
+      "event_id": "b37d49f7-c897-4ee8-b751-8810c7b2ddc4:3226",
+      "publisher_id": null,
+      "at": 1788918368.332,
+      "action": "take"
+    },
+    {
+      "event_id": "37df2b15-474b-40cb-bbba-f642d0a94a51:179",
+      "publisher_id": null,
+      "at": 1788918366.079,
+      "action": "take"
+    },
+    {
+      "event_id": "b37d49f7-c897-4ee8-b751-8810c7b2ddc4:3225",
+      "publisher_id": null,
+      "at": 1788918363.667,
+      "action": "goTo"
+    },
+    {
+      "event_id": "b37d49f7-c897-4ee8-b751-8810c7b2ddc4:3224",
+      "publisher_id": null,
+      "at": 1788918363.632,
+      "action": "take"
+    },
+    {
+      "event_id": "37df2b15-474b-40cb-bbba-f642d0a94a51:178",
+      "publisher_id": null,
+      "at": 1788918361.372,
+      "action": "take"
+    },
+    {
+      "event_id": "b37d49f7-c897-4ee8-b751-8810c7b2ddc4:3223",
+      "publisher_id": null,
+      "at": 1788918358.929,
+      "action": "take"
+    }
+  ]
+}

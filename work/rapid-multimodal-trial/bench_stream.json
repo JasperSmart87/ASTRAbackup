@@ -1,0 +1,434 @@
+[
+  {
+    "case": "heldout_change",
+    "audio_s": 8.115375,
+    "first_nonempty_audio_end_s": 1.0,
+    "first_nonempty_text": "First,",
+    "total_add_compute_s": 5.703029200085439,
+    "max_chunk_compute_s": 0.6029992999974638,
+    "stop_flush_s": 0.011251799995079637,
+    "final_text": "First the red block was beside the cup. In the next image the block was on the shelf. We cannot see who moved it between the two images.",
+    "word_errors": 0,
+    "reference_words": 28,
+    "events": [
+      {
+        "audio_end_s": 1.0,
+        "kind": "LineStarted",
+        "text": "First,"
+      },
+      {
+        "audio_end_s": 1.0,
+        "kind": "LineTextChanged",
+        "text": "First,"
+      },
+      {
+        "audio_end_s": 1.5,
+        "kind": "LineUpdated",
+        "text": "First, the red glue"
+      },
+      {
+        "audio_end_s": 1.5,
+        "kind": "LineTextChanged",
+        "text": "First, the red glue"
+      },
+      {
+        "audio_end_s": 2.0,
+        "kind": "LineUpdated",
+        "text": "First the red block was"
+      },
+      {
+        "audio_end_s": 2.0,
+        "kind": "LineTextChanged",
+        "text": "First the red block was"
+      },
+      {
+        "audio_end_s": 2.5,
+        "kind": "LineUpdated",
+        "text": "First the red block was beside the curtain."
+      },
+      {
+        "audio_end_s": 2.5,
+        "kind": "LineTextChanged",
+        "text": "First the red block was beside the curtain."
+      },
+      {
+        "audio_end_s": 3.0,
+        "kind": "LineUpdated",
+        "text": "First the red block was beside the cup."
+      },
+      {
+        "audio_end_s": 3.0,
+        "kind": "LineTextChanged",
+        "text": "First the red block was beside the cup."
+      },
+      {
+        "audio_end_s": 3.5,
+        "kind": "LineUpdated",
+        "text": "First the red block was beside the cup. In the next step,"
+      },
+      {
+        "audio_end_s": 3.5,
+        "kind": "LineTextChanged",
+        "text": "First the red block was beside the cup. In the next step,"
+      },
+      {
+        "audio_end_s": 4.0,
+        "kind": "LineUpdated",
+        "text": "First the red block was beside the cup. In the next image the"
+      },
+      {
+        "audio_end_s": 4.0,
+        "kind": "LineTextChanged",
+        "text": "First the red block was beside the cup. In the next image the"
+      },
+      {
+        "audio_end_s": 5.0,
+        "kind": "LineUpdated",
+        "text": "First the red block was beside the cup. In the next image the block was on the shelf."
+      },
+      {
+        "audio_end_s": 5.0,
+        "kind": "LineTextChanged",
+        "text": "First the red block was beside the cup. In the next image the block was on the shelf."
+      },
+      {
+        "audio_end_s": 5.5,
+        "kind": "LineUpdated",
+        "text": "First the red block was beside the cup. In the next image the block was on the shelf. We can see the red block."
+      },
+      {
+        "audio_end_s": 5.5,
+        "kind": "LineTextChanged",
+        "text": "First the red block was beside the cup. In the next image the block was on the shelf. We can see the red block."
+      },
+      {
+        "audio_end_s": 6.5,
+        "kind": "LineUpdated",
+        "text": "First the red block was beside the cup. In the next image the block was on the shelf. We cannot see who moved it."
+      },
+      {
+        "audio_end_s": 6.5,
+        "kind": "LineTextChanged",
+        "text": "First the red block was beside the cup. In the next image the block was on the shelf. We cannot see who moved it."
+      },
+      {
+        "audio_end_s": 7.5,
+        "kind": "LineUpdated",
+        "text": "First the red block was beside the cup. In the next image the block was on the shelf. We cannot see who moved it, between the two."
+      },
+      {
+        "audio_end_s": 7.5,
+        "kind": "LineTextChanged",
+        "text": "First the red block was beside the cup. In the next image the block was on the shelf. We cannot see who moved it, between the two."
+      },
+      {
+        "audio_end_s": 8.115375,
+        "kind": "LineUpdated",
+        "text": "First the red block was beside the cup. In the next image the block was on the shelf. We cannot see who moved it between the two images."
+      },
+      {
+        "audio_end_s": 8.115375,
+        "kind": "LineTextChanged",
+        "text": "First the red block was beside the cup. In the next image the block was on the shelf. We cannot see who moved it between the two images."
+      },
+      {
+        "audio_end_s": 8.115375,
+        "kind": "LineCompleted",
+        "text": "First the red block was beside the cup. In the next image the block was on the shelf. We cannot see who moved it between the two images."
+      }
+    ]
+  },
+  {
+    "case": "heldout_claim",
+    "audio_s": 8.486875,
+    "first_nonempty_audio_end_s": 0.5,
+    "first_nonempty_text": "The.",
+    "total_add_compute_s": 6.029415099998005,
+    "max_chunk_compute_s": 0.7680299000348896,
+    "stop_flush_s": 0.01869080006144941,
+    "final_text": "The company claims that the filter removes every contaminant. Independent tests have not happened. A claim is not the same as a measured result.",
+    "word_errors": 0,
+    "reference_words": 24,
+    "events": [
+      {
+        "audio_end_s": 0.5,
+        "kind": "LineStarted",
+        "text": "The."
+      },
+      {
+        "audio_end_s": 0.5,
+        "kind": "LineTextChanged",
+        "text": "The."
+      },
+      {
+        "audio_end_s": 1.0,
+        "kind": "LineUpdated",
+        "text": "The company called"
+      },
+      {
+        "audio_end_s": 1.0,
+        "kind": "LineTextChanged",
+        "text": "The company called"
+      },
+      {
+        "audio_end_s": 1.5,
+        "kind": "LineUpdated",
+        "text": "The company claims that"
+      },
+      {
+        "audio_end_s": 1.5,
+        "kind": "LineTextChanged",
+        "text": "The company claims that"
+      },
+      {
+        "audio_end_s": 2.0,
+        "kind": "LineUpdated",
+        "text": "The company claims that the filter"
+      },
+      {
+        "audio_end_s": 2.0,
+        "kind": "LineTextChanged",
+        "text": "The company claims that the filter"
+      },
+      {
+        "audio_end_s": 2.5,
+        "kind": "LineUpdated",
+        "text": "The company claims that the filter removes every"
+      },
+      {
+        "audio_end_s": 2.5,
+        "kind": "LineTextChanged",
+        "text": "The company claims that the filter removes every"
+      },
+      {
+        "audio_end_s": 3.0,
+        "kind": "LineUpdated",
+        "text": "The company claims that the filter removes every contaminant"
+      },
+      {
+        "audio_end_s": 3.0,
+        "kind": "LineTextChanged",
+        "text": "The company claims that the filter removes every contaminant"
+      },
+      {
+        "audio_end_s": 3.5,
+        "kind": "LineUpdated",
+        "text": "The company claims that the filter removes every contaminant,"
+      },
+      {
+        "audio_end_s": 3.5,
+        "kind": "LineTextChanged",
+        "text": "The company claims that the filter removes every contaminant,"
+      },
+      {
+        "audio_end_s": 4.0,
+        "kind": "LineUpdated",
+        "text": "The company claims that the filter removes every contaminant, independent"
+      },
+      {
+        "audio_end_s": 4.0,
+        "kind": "LineTextChanged",
+        "text": "The company claims that the filter removes every contaminant, independent"
+      },
+      {
+        "audio_end_s": 4.5,
+        "kind": "LineUpdated",
+        "text": "The company claims that the filter removes every contaminant. Independent tests"
+      },
+      {
+        "audio_end_s": 4.5,
+        "kind": "LineTextChanged",
+        "text": "The company claims that the filter removes every contaminant. Independent tests"
+      },
+      {
+        "audio_end_s": 5.0,
+        "kind": "LineUpdated",
+        "text": "The company claims that the filter removes every contaminant. Independent tests have no"
+      },
+      {
+        "audio_end_s": 5.0,
+        "kind": "LineTextChanged",
+        "text": "The company claims that the filter removes every contaminant. Independent tests have no"
+      },
+      {
+        "audio_end_s": 5.5,
+        "kind": "LineUpdated",
+        "text": "The company claims that the filter removes every contaminant. Independent tests have not happened."
+      },
+      {
+        "audio_end_s": 5.5,
+        "kind": "LineTextChanged",
+        "text": "The company claims that the filter removes every contaminant. Independent tests have not happened."
+      },
+      {
+        "audio_end_s": 6.5,
+        "kind": "LineCompleted",
+        "text": "The company claims that the filter removes every contaminant. Independent tests have not happened."
+      },
+      {
+        "audio_end_s": 6.5,
+        "kind": "LineStarted",
+        "text": "A clean."
+      },
+      {
+        "audio_end_s": 6.5,
+        "kind": "LineTextChanged",
+        "text": "A clean."
+      },
+      {
+        "audio_end_s": 7.5,
+        "kind": "LineUpdated",
+        "text": "A claim is not the same"
+      },
+      {
+        "audio_end_s": 7.5,
+        "kind": "LineTextChanged",
+        "text": "A claim is not the same"
+      },
+      {
+        "audio_end_s": 8.486875,
+        "kind": "LineUpdated",
+        "text": "A claim is not the same as a measured result."
+      },
+      {
+        "audio_end_s": 8.486875,
+        "kind": "LineTextChanged",
+        "text": "A claim is not the same as a measured result."
+      },
+      {
+        "audio_end_s": 8.486875,
+        "kind": "LineCompleted",
+        "text": "A claim is not the same as a measured result."
+      }
+    ]
+  },
+  {
+    "case": "heldout_frequency",
+    "audio_s": 7.0705,
+    "first_nonempty_audio_end_s": 0.5,
+    "first_nonempty_text": "Okay.",
+    "total_add_compute_s": 5.756334099918604,
+    "max_chunk_compute_s": 0.9685360000003129,
+    "stop_flush_s": 0.011092500062659383,
+    "final_text": "A train arrived every 12 seconds. That number is the interval between arrivals. We did not measure how long the journey is.",
+    "word_errors": 2,
+    "reference_words": 22,
+    "events": [
+      {
+        "audio_end_s": 0.5,
+        "kind": "LineStarted",
+        "text": "Okay."
+      },
+      {
+        "audio_end_s": 0.5,
+        "kind": "LineTextChanged",
+        "text": "Okay."
+      },
+      {
+        "audio_end_s": 1.0,
+        "kind": "LineUpdated",
+        "text": "A train that works."
+      },
+      {
+        "audio_end_s": 1.0,
+        "kind": "LineTextChanged",
+        "text": "A train that works."
+      },
+      {
+        "audio_end_s": 2.0,
+        "kind": "LineUpdated",
+        "text": "A train arrived every 12th of July."
+      },
+      {
+        "audio_end_s": 2.0,
+        "kind": "LineTextChanged",
+        "text": "A train arrived every 12th of July."
+      },
+      {
+        "audio_end_s": 3.0,
+        "kind": "LineUpdated",
+        "text": "A train arrived every 12 seconds."
+      },
+      {
+        "audio_end_s": 3.0,
+        "kind": "LineTextChanged",
+        "text": "A train arrived every 12 seconds."
+      },
+      {
+        "audio_end_s": 3.5,
+        "kind": "LineUpdated",
+        "text": "A train arrived every 12 seconds. That number is 1000."
+      },
+      {
+        "audio_end_s": 3.5,
+        "kind": "LineTextChanged",
+        "text": "A train arrived every 12 seconds. That number is 1000."
+      },
+      {
+        "audio_end_s": 4.5,
+        "kind": "LineUpdated",
+        "text": "A train arrived every 12 seconds. That number is the interval between us"
+      },
+      {
+        "audio_end_s": 4.5,
+        "kind": "LineTextChanged",
+        "text": "A train arrived every 12 seconds. That number is the interval between us"
+      },
+      {
+        "audio_end_s": 5.0,
+        "kind": "LineUpdated",
+        "text": "A train arrived every 12 seconds. That number is the interval between arrivals."
+      },
+      {
+        "audio_end_s": 5.0,
+        "kind": "LineTextChanged",
+        "text": "A train arrived every 12 seconds. That number is the interval between arrivals."
+      },
+      {
+        "audio_end_s": 5.5,
+        "kind": "LineUpdated",
+        "text": "A train arrived every 12 seconds. That number is the interval between arrivals. We can"
+      },
+      {
+        "audio_end_s": 5.5,
+        "kind": "LineTextChanged",
+        "text": "A train arrived every 12 seconds. That number is the interval between arrivals. We can"
+      },
+      {
+        "audio_end_s": 6.0,
+        "kind": "LineUpdated",
+        "text": "A train arrived every 12 seconds. That number is the interval between arrivals. We did not measure the time."
+      },
+      {
+        "audio_end_s": 6.0,
+        "kind": "LineTextChanged",
+        "text": "A train arrived every 12 seconds. That number is the interval between arrivals. We did not measure the time."
+      },
+      {
+        "audio_end_s": 6.5,
+        "kind": "LineUpdated",
+        "text": "A train arrived every 12 seconds. That number is the interval between arrivals. We did not measure how long it would take."
+      },
+      {
+        "audio_end_s": 6.5,
+        "kind": "LineTextChanged",
+        "text": "A train arrived every 12 seconds. That number is the interval between arrivals. We did not measure how long it would take."
+      },
+      {
+        "audio_end_s": 7.0705,
+        "kind": "LineUpdated",
+        "text": "A train arrived every 12 seconds. That number is the interval between arrivals. We did not measure how long the journey is."
+      },
+      {
+        "audio_end_s": 7.0705,
+        "kind": "LineTextChanged",
+        "text": "A train arrived every 12 seconds. That number is the interval between arrivals. We did not measure how long the journey is."
+      },
+      {
+        "audio_end_s": 7.0705,
+        "kind": "LineCompleted",
+        "text": "A train arrived every 12 seconds. That number is the interval between arrivals. We did not measure how long the journey is."
+      }
+    ]
+  }
+]

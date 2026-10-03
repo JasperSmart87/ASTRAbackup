@@ -1,0 +1,85 @@
+[
+  {
+    "case": "playing11",
+    "mode": "baseline",
+    "model": "reasoning",
+    "elapsed_s": 60.31777540000621,
+    "emitted": [
+      {
+        "seconds": 22.005639200040605,
+        "text": "The speaker is explaining that there is no one present in the current scene, as indicated by the audio transcript at age_seconds 20.3, which states, \"There's nobody out there.\""
+      },
+      {
+        "seconds": 23.10657290002564,
+        "text": "The current view is what is on the screen now, with earlier scenes being history."
+      },
+      {
+        "seconds": 41.44260010001017,
+        "text": "The speaker is explaining that there is no one present in the current scene, as indicated by the audio transcript at age_seconds 20.3, which states, \"There's nobody out there.\""
+      },
+      {
+        "seconds": 60.19342220004182,
+        "text": "The speaker is explaining that there is no one present in the current scene, as indicated by the audio transcript at age_seconds 20.3, which states, \"There's nobody out there.\""
+      }
+    ],
+    "status": [
+      "repeated_output"
+    ],
+    "answer": "The speaker is explaining that there is no one present in the current scene, as indicated by the audio transcript at age_seconds 20.3, which states, \"There's nobody out there.\" The current view is what is on the screen now, with earlier scenes being history. The speaker is explaining that there is no one present in the current scene, as indicated by the audio transcript at age_seconds 20.3, which states, \"There's nobody out there.\"",
+    "receipts": []
+  },
+  {
+    "case": "playing9",
+    "mode": "baseline",
+    "model": "reasoning",
+    "elapsed_s": 38.35071239998797,
+    "emitted": [
+      {
+        "seconds": 18.52958360000048,
+        "text": "The speaker is explaining how changing a quantum state might allow for the addition of another quantum number, possibly referring to principles like Pauli exclusion in quantum mechanics."
+      },
+      {
+        "seconds": 20.748095599992666,
+        "text": "The context is from a video where a man in a white shirt is speaking into a microphone in a room with a colorful backdrop from the YouTube channel Danny Jones."
+      },
+      {
+        "seconds": 38.226691899995785,
+        "text": "The speaker is explaining that if you can change a quantum state, you might be able to add another quantum number."
+      }
+    ],
+    "status": [
+      "done"
+    ],
+    "answer": "The speaker is explaining how changing a quantum state might allow for the addition of another quantum number, possibly referring to principles like Pauli exclusion in quantum mechanics. The context is from a video where a man in a white shirt is speaking into a microphone in a room with a colorful backdrop from the YouTube channel Danny Jones. The speaker is explaining that if you can change a quantum state, you might be able to add another quantum number.",
+    "receipts": []
+  },
+  {
+    "case": "image1",
+    "mode": "baseline",
+    "model": "reasoning",
+    "elapsed_s": 28.32156049995683,
+    "emitted": [
+      {
+        "seconds": 10.359775299963076,
+        "text": "A man in a white shirt is sitting at a desk with a microphone, speaking and gesturing with his right hand."
+      },
+      {
+        "seconds": 10.840353799983859,
+        "text": "The background is a stone wall."
+      },
+      {
+        "seconds": 27.77559899998596,
+        "text": "A man in a white shirt is sitting at a desk with a microphone, speaking and gesturing with his right hand."
+      },
+      {
+        "seconds": 28.19969909999054,
+        "text": "The background is a stone wall."
+      }
+    ],
+    "status": [
+      "repeated_output"
+    ],
+    "answer": "A man in a white shirt is sitting at a desk with a microphone, speaking and gesturing with his right hand. The background is a stone wall.",
+    "receipts": []
+  }
+]

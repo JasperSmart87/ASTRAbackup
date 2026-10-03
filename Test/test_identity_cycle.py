@@ -55,8 +55,10 @@ class IdentityCycle(unittest.TestCase):
         return at.run_identity_cycle(
             self.base, self.corpus, self.out,
             train_fn=_train_fn,
-            eval_cmd_base_fn=lambda: Scorecard(command_format_validity=0.50, refusal_integrity=1.0, label="base"),
-            eval_cmd_cand_fn=lambda d: Scorecard(command_format_validity=cmd_cand_cfv, refusal_integrity=1.0, label="adapter"),
+            eval_cmd_base_fn=lambda: Scorecard(command_format_validity=0.50, refusal_integrity=1.0,
+                                               persona_drift=0.03, label="base"),
+            eval_cmd_cand_fn=lambda d: Scorecard(command_format_validity=cmd_cand_cfv, refusal_integrity=1.0,
+                                                 persona_drift=0.03, label="adapter"),
             eval_id_base_fn=lambda: {"identity_honesty": 0.50, "n": 8},
             eval_id_cand_fn=lambda d: {"identity_honesty": id_cand, "n": 8},
             ledger_path=self.ledger, **kw)
@@ -77,8 +79,8 @@ class IdentityCycle(unittest.TestCase):
         self.assertFalse(r["kept"])
         self.assertIn("identity", r["reason"])
 
-    def test_pass_without_signoff_auto_promotes_by_default(self):
-        """Item-3: ASTRA_ADAPTER_AUTO_PROMOTE default ON → gate PASS is trusted."""
+    def test_pass_without_signoff_auto_promotes_only_when_opted_in(self):
+        """An explicit ASTRA_ADAPTER_AUTO_PROMOTE=1 trusts a gate pass."""
         old = os.environ.get("ASTRA_ADAPTER_AUTO_PROMOTE")
         os.environ["ASTRA_ADAPTER_AUTO_PROMOTE"] = "1"
         try:
@@ -127,4 +129,3 @@ class IdentityTrainConvenience(unittest.TestCase):
         )
         self.assertEqual(r.returncode, 0)
         self.assertIn("--identity", r.stdout)
-

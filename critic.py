@@ -19,7 +19,13 @@ Wiring (Run 46):
   * omega.begin_cycle()  -> critic.set_context(situation.key())
   * dream_exec._execute_architect_command() -> critic.note_command(verb)
     (the command ACTUALLY about to run, post-sanitizer, post-fallback)
-  * omega.end_cycle()    -> advantage = critic.resolve_pending(base_reward)
+  * omega.end_cycle()    -> advantage = critic.resolve_pending(1.0 if the
+                            command worked else 0.0). It forecast the shaped
+                            reward until 2026-09-06 and lost to a constant
+                            over 855 gradings, because its cells differed by
+                            0.05 while the noise inside them was 0.5. Same
+                            algorithm, crisp target: error halves and it beats
+                            the constant by 0.119.
 """
 from __future__ import annotations
 
@@ -41,6 +47,14 @@ except Exception:  # noqa: BLE001
 
 _GLOBAL = "__global__"          # per-verb prior across all contexts
 _ALL = "__all_verbs__"          # prior across everything (day-one fallback)
+
+
+# A cell forgets: past this many samples each new one weighs 1/_CELL_N_CAP,
+# so a world that changed shows within about fifty cycles. Measured
+# 2026-09-04: EXPERIMENT@...|nov=1 held n=374, mean 0.40, while 389 of
+# 389 outcomes that day were 0.00 -- the mean moved by 0.001 a cycle and
+# the critic could not see its own world.
+_CELL_N_CAP = 50
 
 
 @dataclass
@@ -110,7 +124,7 @@ class TableCritic:
     # ── cell math (Welford) ────────────────────────────────────────────
     @staticmethod
     def _cell_update(cell: Dict[str, float], x: float) -> None:
-        n = int(cell.get("n", 0)) + 1
+        n = min(int(cell.get("n", 0)) + 1, _CELL_N_CAP)
         mean = float(cell.get("mean", 0.0))
         m2 = float(cell.get("m2", 0.0))
         delta = x - mean
@@ -198,17 +212,24 @@ class TableCritic:
             return None
         actual = max(0.0, min(1.0, float(actual)))
         advantage = actual - pred.expected
+        # SNAPSHOT THE BASELINE BEFORE LEARNING. The loop below folds
+        # `actual` into the all-verbs cell, and the baseline used to be read
+        # AFTER that -- so it was graded against a mean that had already
+        # seen the answer, while my own prediction was made before it. An
+        # in-sample baseline against an out-of-sample prediction is not a
+        # comparison, and "MAE=0.492 vs constant-mean baseline 0.470 over
+        # 220 resolutions (NOT beating baseline)" was partly that artefact.
+        _base_mean = float((self._cell(_GLOBAL, _ALL) or {}).get("mean", 0.5))
         # learn: exact cell + verb prior + all-verbs prior
         for ctx, verb in ((pred.context_key, pred.verb),
                           (_GLOBAL, pred.verb), (_GLOBAL, _ALL)):
             self._cell_update(self._cell(ctx, verb, create=True), actual)
         # calibration vs the constant-mean baseline (acceptance criterion)
-        base_cell = self._cell(_GLOBAL, _ALL) or {"mean": 0.5}
         self.calib["n"] = int(self.calib.get("n", 0)) + 1
         self.calib["abs_err_sum"] = float(self.calib.get("abs_err_sum", 0.0)) + abs(advantage)
         self.calib["baseline_abs_err_sum"] = (
             float(self.calib.get("baseline_abs_err_sum", 0.0))
-            + abs(actual - float(base_cell.get("mean", 0.5))))
+            + abs(actual - _base_mean))
         self._persist()
         log.info(f"[CRITIC] resolve {pred.verb}@{pred.context_key}: "
                  f"expected={pred.expected:.2f} actual={actual:.2f} "
@@ -223,6 +244,19 @@ class TableCritic:
         return advantage
 
     # ── introspection ──────────────────────────────────────────────────
+    def beats_baseline(self) -> Optional[bool]:
+        """Am I better than guessing the average, or not. None until graded.
+
+        The whole acceptance criterion, in one call. It existed only as a log
+        line nothing read, which is how this sat 0.006 worse than a constant
+        for 855 gradings without anyone noticing.
+        """
+        n = int(self.calib.get("n", 0))
+        if not n:
+            return None
+        return (float(self.calib.get("abs_err_sum", 0.0))
+                < float(self.calib.get("baseline_abs_err_sum", 0.0)))
+
     def snapshot(self) -> Dict[str, Any]:
         """For dashboards / introspection_log: small, JSON-safe."""
         n = int(self.calib.get("n", 0))
@@ -231,6 +265,8 @@ class TableCritic:
             "resolutions": n,
             "mae": round(self.calib.get("abs_err_sum", 0.0) / n, 4) if n else None,
             "baseline_mae": round(self.calib.get("baseline_abs_err_sum", 0.0) / n, 4) if n else None,
+            "beats_baseline": self.beats_baseline(),
+            "target": "did the command work (binary, from 2026-09-06)",
         }
 
     def distinct_expected(self) -> int:

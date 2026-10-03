@@ -1,0 +1,111 @@
+[
+  {
+    "case": "playing11",
+    "mode": "baseline",
+    "model": "8b",
+    "elapsed_s": 17.118561699986458,
+    "emitted": [
+      {
+        "seconds": 7.823271000001114,
+        "text": "From the latest audio transcript, the speaker appears to be discussing quantum error correction (QEC) and perturbation theory, specifically returning to a topic about further developments in that area."
+      },
+      {
+        "seconds": 10.966752399981488,
+        "text": "The phrase *\"back to a further perturbation theory QEC\"* suggests they are explaining a technical concept related to quantum computing or quantum physics, likely about correcting errors in quantum systems using theoretical models."
+      },
+      {
+        "seconds": 14.050048899953254,
+        "text": "The audio does not provide enough context to determine the speaker\u2019s exact intent or audience, but the focus seems to be on quantum error correction techniques and their theoretical refinements."
+      },
+      {
+        "seconds": 16.933968400000595,
+        "text": "If you\u2019d like, I can clarify whether this is a lecture, research discussion, or another context\u2014but I\u2019ll need more specific details from the speaker or additional context."
+      }
+    ],
+    "status": [
+      "done"
+    ],
+    "answer": "From the latest audio transcript, the speaker appears to be discussing quantum error correction (QEC) and perturbation theory, specifically returning to a topic about further developments in that area. The phrase *\"back to a further perturbation theory QEC\"* suggests they are explaining a technical concept related to quantum computing or quantum physics, likely about correcting errors in quantum systems using theoretical models. The audio does not provide enough context to determine the speaker\u2019s exact intent or audience, but the focus seems to be on quantum error correction techniques and their theoretical refinements. If you\u2019d like, I can clarify whether this is a lecture, research discussion, or another context\u2014but I\u2019ll need more specific details from the speaker or additional context.",
+    "receipts": [],
+    "shared_vision": true,
+    "prefill_chunk_size": "256"
+  },
+  {
+    "case": "playing9",
+    "mode": "baseline",
+    "model": "8b",
+    "elapsed_s": 18.460776899999473,
+    "emitted": [
+      {
+        "seconds": 5.711347299977206,
+        "text": "From the latest video and audio, the speaker appears to be discussing concepts related to quantum mechanics, specifically quantum states and the Pauli exclusion principle."
+      },
+      {
+        "seconds": 8.888866699999198,
+        "text": "They mention changing a quantum state and how this could allow an entity to \"pass right through\" another quantum state, suggesting a discussion of quantum tunneling or exclusionary effects in quantum physics."
+      },
+      {
+        "seconds": 11.374895599961746,
+        "text": "The speaker also references a hypothetical scenario involving \"the University of Universes,\" which may be a creative or speculative explanation rather than a literal claim."
+      },
+      {
+        "seconds": 12.409959099953994,
+        "text": "Would you like me to clarify any part of this interpretation?"
+      },
+      {
+        "seconds": 16.393900599970948,
+        "text": "The speaker is describing how altering a quantum state might enable an object to bypass restrictions imposed by the Pauli exclusion principle, implying a theoretical pathway for quantum tunneling or interaction between states."
+      },
+      {
+        "seconds": 18.291123199975118,
+        "text": "The phrase *\"pass right through it\"* suggests they are explaining a mechanism where particles could evade typical quantum barriers under certain conditions."
+      }
+    ],
+    "status": [
+      "done"
+    ],
+    "answer": "From the latest video and audio, the speaker appears to be discussing concepts related to quantum mechanics, specifically quantum states and the Pauli exclusion principle. They mention changing a quantum state and how this could allow an entity to \"pass right through\" another quantum state, suggesting a discussion of quantum tunneling or exclusionary effects in quantum physics. The speaker also references a hypothetical scenario involving \"the University of Universes,\" which may be a creative or speculative explanation rather than a literal claim. Would you like me to clarify any part of this interpretation? The speaker is describing how altering a quantum state might enable an object to bypass restrictions imposed by the Pauli exclusion principle, implying a theoretical pathway for quantum tunneling or interaction between states. The phrase *\"pass right through it\"* suggests they are explaining a mechanism where particles could evade typical quantum barriers under certain conditions.",
+    "receipts": [],
+    "shared_vision": true,
+    "prefill_chunk_size": "256"
+  },
+  {
+    "case": "image1",
+    "mode": "baseline",
+    "model": "8b",
+    "elapsed_s": 12.526363099983428,
+    "emitted": [
+      {
+        "seconds": 4.7531712999916635,
+        "text": "In the newest image, I see a man sitting at a desk with a microphone."
+      },
+      {
+        "seconds": 6.146592899982352,
+        "text": "He is wearing a white shirt and gesturing with his right hand while speaking."
+      },
+      {
+        "seconds": 6.846198200015351,
+        "text": "The background consists of a stone wall."
+      },
+      {
+        "seconds": 8.426044299965724,
+        "text": "The scene appears to be indoors, likely in a setting where presentations or lectures are given."
+      },
+      {
+        "seconds": 11.3134013999952,
+        "text": "The man\u2019s posture suggests he is actively engaged in speaking, possibly addressing an audience or recording."
+      },
+      {
+        "seconds": 12.369815599988215,
+        "text": "The desk setup and microphone indicate this could be a formal or technical presentation."
+      }
+    ],
+    "status": [
+      "done"
+    ],
+    "answer": "In the newest image, I see a man sitting at a desk with a microphone. He is wearing a white shirt and gesturing with his right hand while speaking. The background consists of a stone wall. The scene appears to be indoors, likely in a setting where presentations or lectures are given. The man\u2019s posture suggests he is actively engaged in speaking, possibly addressing an audience or recording. The desk setup and microphone indicate this could be a formal or technical presentation.",
+    "receipts": [],
+    "shared_vision": true,
+    "prefill_chunk_size": "256"
+  }
+]

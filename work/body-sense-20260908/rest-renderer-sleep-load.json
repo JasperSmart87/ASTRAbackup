@@ -1,0 +1,6612 @@
+{
+  "passed": true,
+  "before": {
+    "body": {
+      "present": true,
+      "t": 20,
+      "posture": {
+        "name": "standing",
+        "height": 1.468,
+        "lean": -0.017,
+        "twist": 0.457,
+        "side": -0.132,
+        "said": "Standing — right arm raised, my left hand on my left thigh, turned at the waist.",
+        "parts": [
+          "right arm raised",
+          "my left hand on my left thigh",
+          "turned at the waist"
+        ]
+      },
+      "joints": {
+        "neckTwist": {
+          "at": 92,
+          "rate": 0,
+          "strain": 1
+        }
+      },
+      "fatigue": {
+        "rightShoulder": 0.4762,
+        "leftElbow": 0.12,
+        "rightElbow": 0.4767,
+        "neck": 0.0696
+      },
+      "hold": {
+        "leftShoulder": 0.247,
+        "rightShoulder": 0.999,
+        "leftElbow": 0.442,
+        "rightElbow": 0.995,
+        "leftHip": 0.083,
+        "rightHip": 0.061,
+        "leftKnee": 0.1,
+        "rightKnee": 0.078,
+        "neck": 0.128,
+        "trunk": 0.077
+      },
+      "holdLoad": {
+        "leftShoulder": 0.247,
+        "rightShoulder": 0.999,
+        "leftElbow": 0.442,
+        "rightElbow": 0.995,
+        "leftWrist": 0,
+        "rightWrist": 0,
+        "leftHip": 0.083,
+        "rightHip": 0.061,
+        "leftKnee": 0.1,
+        "rightKnee": 0.078,
+        "neck": 0.128,
+        "trunk": 0.077
+      },
+      "effort": 0.337,
+      "effortRaw": 0.502,
+      "effortEma": 0.229,
+      "trunkUpright": 1,
+      "effortUnclamped": 0.502,
+      "work": 5.01,
+      "tone": 0.352,
+      "fatigueMean": 0.285,
+      "com": {
+        "x": 1.8209,
+        "y": 1.0102,
+        "z": 2.5699
+      },
+      "comSpeed": 0.016,
+      "support": {
+        "left": 0.496,
+        "right": 0.504,
+        "base": 0.075,
+        "margin": 0.656,
+        "xcomMargin": 0.64,
+        "stable": true,
+        "width": 0.169,
+        "contactCount": 2,
+        "on": "her feet"
+      },
+      "vestibular": {
+        "linear": 0.003,
+        "angular": 0.003,
+        "tilt": 0.025,
+        "level": 0.003
+      },
+      "selfTouch": [
+        {
+          "hand": "left",
+          "region": "leftThigh",
+          "press": 0.353
+        }
+      ],
+      "reachMiss": 0
+    },
+    "energy": 0.5091729194277765
+  },
+  "after": {
+    "rows": [
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 21,
+          "posture": {
+            "name": "kneeling",
+            "height": 0.802,
+            "lean": 0.01,
+            "twist": 0,
+            "side": 0,
+            "said": "Kneeling — bent forward, this is work.",
+            "parts": [
+              "bent forward",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftArmElev": {
+              "at": 4.1,
+              "rate": -0.32,
+              "strain": 0
+            },
+            "leftElbow": {
+              "at": 21.9,
+              "rate": -0.7,
+              "strain": 0
+            },
+            "leftHipFlex": {
+              "at": 1.3,
+              "rate": -1.04,
+              "strain": 0
+            },
+            "leftHipAbd": {
+              "at": -28.3,
+              "rate": 1.11,
+              "strain": 0.448
+            },
+            "leftKnee": {
+              "at": 89.5,
+              "rate": -2.55,
+              "strain": 0
+            },
+            "leftAnkle": {
+              "at": -54,
+              "rate": 1.17,
+              "strain": 1
+            },
+            "rightArmElev": {
+              "at": 1.1,
+              "rate": -0.45,
+              "strain": 0
+            },
+            "rightElbow": {
+              "at": 27.5,
+              "rate": -0.7,
+              "strain": 0
+            },
+            "rightHipFlex": {
+              "at": -9.8,
+              "rate": -1.15,
+              "strain": 0
+            },
+            "rightHipAbd": {
+              "at": 22.5,
+              "rate": -0.93,
+              "strain": 0
+            },
+            "rightKnee": {
+              "at": 80.7,
+              "rate": -2.58,
+              "strain": 0
+            },
+            "rightAnkle": {
+              "at": -50.3,
+              "rate": 0.87,
+              "strain": 1
+            },
+            "trunkUpright": {
+              "at": 49.8,
+              "rate": 1.35,
+              "strain": 0
+            }
+          },
+          "fatigue": {
+            "rightShoulder": 0.4835,
+            "leftElbow": 0.1329,
+            "rightElbow": 0.4915,
+            "leftKnee": 0.021,
+            "rightKnee": 0.0212,
+            "neck": 0.0701
+          },
+          "hold": {
+            "leftShoulder": 0.729,
+            "rightShoulder": 0.659,
+            "leftElbow": 0.754,
+            "rightElbow": 0.735,
+            "leftHip": 0.946,
+            "rightHip": 0.867,
+            "leftKnee": 0.927,
+            "rightKnee": 0.987,
+            "neck": 0.749,
+            "trunk": 0.684
+          },
+          "holdLoad": {
+            "leftShoulder": 0.729,
+            "rightShoulder": 0.659,
+            "leftElbow": 0.754,
+            "rightElbow": 0.735,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.946,
+            "rightHip": 0.867,
+            "leftKnee": 0.927,
+            "rightKnee": 0.987,
+            "neck": 0.749,
+            "trunk": 0.684
+          },
+          "effort": 1,
+          "effortRaw": 1,
+          "effortEma": 0.2746,
+          "trunkUpright": 0.724,
+          "effortUnclamped": 2.492,
+          "work": 5.82,
+          "tone": 0.722,
+          "fatigueMean": 0.123,
+          "com": {
+            "x": 1.8317,
+            "y": 0.4784,
+            "z": 2.6158
+          },
+          "comSpeed": 0.395,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.754,
+            "angular": 0.198,
+            "tilt": 0.249,
+            "level": 0.504
+          },
+          "selfTouch": [],
+          "reachMiss": 0
+        },
+        "energy": 0.40787577435582634
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 22,
+          "posture": {
+            "name": "lying",
+            "height": 0.226,
+            "lean": -0.005,
+            "twist": 0,
+            "side": 0,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {},
+          "fatigue": {
+            "rightShoulder": 0.4691,
+            "leftElbow": 0.1335,
+            "rightElbow": 0.4771,
+            "neck": 0.0545
+          },
+          "hold": {
+            "leftShoulder": 0.948,
+            "rightShoulder": 0.984,
+            "leftElbow": 0.767,
+            "rightElbow": 0.989,
+            "leftHip": 0.999,
+            "rightHip": 0.994,
+            "leftKnee": 1,
+            "rightKnee": 0.995,
+            "neck": 0.997,
+            "trunk": 0.998
+          },
+          "holdLoad": {
+            "leftShoulder": 0.948,
+            "rightShoulder": 0.07872,
+            "leftElbow": 0.767,
+            "rightElbow": 0.07912,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.07992,
+            "rightHip": 0.07952000000000001,
+            "leftKnee": 0.08,
+            "rightKnee": 0.0796,
+            "neck": 0.07976,
+            "trunk": 0.07984000000000001
+          },
+          "effort": 0.151,
+          "effortRaw": 0.363,
+          "effortEma": 0.2679,
+          "trunkUpright": 0.033,
+          "effortUnclamped": 0.363,
+          "work": 6.02,
+          "tone": 0.25,
+          "fatigueMean": 0.166,
+          "com": {
+            "x": 1.803,
+            "y": 0.2048,
+            "z": 2.6154
+          },
+          "comSpeed": 0.007,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.051,
+            "angular": 0.017,
+            "tilt": 0.505,
+            "level": 0.036
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.642
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.38124328431801957
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 23,
+          "posture": {
+            "name": "lying",
+            "height": 0.226,
+            "lean": -0.001,
+            "twist": 0,
+            "side": 0,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "neckTwist": {
+              "at": 6.9,
+              "rate": -0.49,
+              "strain": 0
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.034,
+            "rightShoulder": 0.4511,
+            "leftElbow": 0.1515,
+            "rightElbow": 0.4591,
+            "neck": 0.0365
+          },
+          "hold": {
+            "leftShoulder": 0.952,
+            "rightShoulder": 0.979,
+            "leftElbow": 0.795,
+            "rightElbow": 0.986,
+            "leftHip": 0.999,
+            "rightHip": 0.993,
+            "leftKnee": 1,
+            "rightKnee": 0.994,
+            "neck": 0.997,
+            "trunk": 0.999
+          },
+          "holdLoad": {
+            "leftShoulder": 0.952,
+            "rightShoulder": 0.07832,
+            "leftElbow": 0.795,
+            "rightElbow": 0.07888,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.07992,
+            "rightHip": 0.07944,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07952000000000001,
+            "neck": 0.07976,
+            "trunk": 0.07992
+          },
+          "effort": 0.169,
+          "effortRaw": 0.377,
+          "effortEma": 0.2595,
+          "trunkUpright": 0.033,
+          "effortUnclamped": 0.377,
+          "work": 6.18,
+          "tone": 0.254,
+          "fatigueMean": 0.226,
+          "com": {
+            "x": 1.8012,
+            "y": 0.2042,
+            "z": 2.6159
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.084,
+            "tilt": 0.511,
+            "level": 0.04
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.653
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.37167536803526674
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 24,
+          "posture": {
+            "name": "lying",
+            "height": 0.226,
+            "lean": -0.008,
+            "twist": 0,
+            "side": 0,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {},
+          "fatigue": {
+            "leftShoulder": 0.058,
+            "rightShoulder": 0.4331,
+            "leftElbow": 0.1695,
+            "rightElbow": 0.4411
+          },
+          "hold": {
+            "leftShoulder": 0.953,
+            "rightShoulder": 0.976,
+            "leftElbow": 0.806,
+            "rightElbow": 0.984,
+            "leftHip": 0.999,
+            "rightHip": 0.993,
+            "leftKnee": 1,
+            "rightKnee": 0.993,
+            "neck": 0.997,
+            "trunk": 0.999
+          },
+          "holdLoad": {
+            "leftShoulder": 0.953,
+            "rightShoulder": 0.07808,
+            "leftElbow": 0.806,
+            "rightElbow": 0.07872,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.07992,
+            "rightHip": 0.07944,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07944,
+            "neck": 0.07976,
+            "trunk": 0.07992
+          },
+          "effort": 0.169,
+          "effortRaw": 0.377,
+          "effortEma": 0.2535,
+          "trunkUpright": 0.034,
+          "effortUnclamped": 0.377,
+          "work": 6.35,
+          "tone": 0.247,
+          "fatigueMean": 0.224,
+          "com": {
+            "x": 1.8022,
+            "y": 0.2042,
+            "z": 2.6159
+          },
+          "comSpeed": 0.002,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.006,
+            "tilt": 0.512,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.664
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.3660198625678818
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 25,
+          "posture": {
+            "name": "lying",
+            "height": 0.227,
+            "lean": -0.022,
+            "twist": 0,
+            "side": 0,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {},
+          "fatigue": {
+            "leftShoulder": 0.082,
+            "rightShoulder": 0.4151,
+            "leftElbow": 0.1875,
+            "rightElbow": 0.4231
+          },
+          "hold": {
+            "leftShoulder": 0.952,
+            "rightShoulder": 0.974,
+            "leftElbow": 0.812,
+            "rightElbow": 0.983,
+            "leftHip": 1,
+            "rightHip": 0.993,
+            "leftKnee": 1,
+            "rightKnee": 0.993,
+            "neck": 0.997,
+            "trunk": 0.998
+          },
+          "holdLoad": {
+            "leftShoulder": 0.952,
+            "rightShoulder": 0.07792,
+            "leftElbow": 0.812,
+            "rightElbow": 0.07864,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07944,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07944,
+            "neck": 0.07976,
+            "trunk": 0.07984000000000001
+          },
+          "effort": 0.168,
+          "effortRaw": 0.376,
+          "effortEma": 0.2475,
+          "trunkUpright": 0.035,
+          "effortUnclamped": 0.376,
+          "work": 6.52,
+          "tone": 0.24,
+          "fatigueMean": 0.222,
+          "com": {
+            "x": 1.8046,
+            "y": 0.2044,
+            "z": 2.6158
+          },
+          "comSpeed": 0.002,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.005,
+            "tilt": 0.513,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.671
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.3638582555483492
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 26,
+          "posture": {
+            "name": "lying",
+            "height": 0.227,
+            "lean": -0.035,
+            "twist": 0,
+            "side": 0,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {},
+          "fatigue": {
+            "leftShoulder": 0.106,
+            "rightShoulder": 0.3971,
+            "leftElbow": 0.2055,
+            "rightElbow": 0.4051
+          },
+          "hold": {
+            "leftShoulder": 0.952,
+            "rightShoulder": 0.973,
+            "leftElbow": 0.815,
+            "rightElbow": 0.983,
+            "leftHip": 1,
+            "rightHip": 0.993,
+            "leftKnee": 1,
+            "rightKnee": 0.993,
+            "neck": 0.997,
+            "trunk": 0.998
+          },
+          "holdLoad": {
+            "leftShoulder": 0.952,
+            "rightShoulder": 0.07784,
+            "leftElbow": 0.815,
+            "rightElbow": 0.07864,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07944,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07944,
+            "neck": 0.07976,
+            "trunk": 0.07984000000000001
+          },
+          "effort": 0.183,
+          "effortRaw": 0.388,
+          "effortEma": 0.2415,
+          "trunkUpright": 0.036,
+          "effortUnclamped": 0.388,
+          "work": 6.7,
+          "tone": 0.242,
+          "fatigueMean": 0.278,
+          "com": {
+            "x": 1.8055,
+            "y": 0.2045,
+            "z": 2.6158
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.003,
+            "tilt": 0.513,
+            "level": 0.003
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.657
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.35998973573553417
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 27,
+          "posture": {
+            "name": "lying",
+            "height": 0.221,
+            "lean": -0.032,
+            "twist": -0.026,
+            "side": 0.026,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {},
+          "fatigue": {
+            "leftShoulder": 0.13,
+            "rightShoulder": 0.3791,
+            "leftElbow": 0.2249,
+            "rightElbow": 0.3871
+          },
+          "hold": {
+            "leftShoulder": 0.958,
+            "rightShoulder": 0.972,
+            "leftElbow": 1,
+            "rightElbow": 0.985,
+            "leftHip": 1,
+            "rightHip": 0.994,
+            "leftKnee": 1,
+            "rightKnee": 0.994,
+            "neck": 0.998,
+            "trunk": 0.999
+          },
+          "holdLoad": {
+            "leftShoulder": 0.958,
+            "rightShoulder": 0.07776,
+            "leftElbow": 1,
+            "rightElbow": 0.0788,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07952000000000001,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07952000000000001,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07992
+          },
+          "effort": 0.193,
+          "effortRaw": 0.396,
+          "effortEma": 0.2357,
+          "trunkUpright": 0.023,
+          "effortUnclamped": 0.396,
+          "work": 6.89,
+          "tone": 0.242,
+          "fatigueMean": 0.28,
+          "com": {
+            "x": 1.809,
+            "y": 0.2014,
+            "z": 2.6149
+          },
+          "comSpeed": 0.008,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.006,
+            "angular": 0.019,
+            "tilt": 0.513,
+            "level": 0.012
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.667
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.3388481459090135
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 28,
+          "posture": {
+            "name": "lying",
+            "height": 0.197,
+            "lean": 0.024,
+            "twist": -0.13,
+            "side": 0.116,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -0.8,
+              "rate": -0.29,
+              "strain": 0
+            },
+            "rightArmCross": {
+              "at": -54.3,
+              "rate": -0.74,
+              "strain": 0.404
+            },
+            "rightArmPlane": {
+              "at": -37.7,
+              "rate": -0.4,
+              "strain": 0
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.154,
+            "rightShoulder": 0.3643,
+            "leftElbow": 0.2489,
+            "rightElbow": 0.3691
+          },
+          "hold": {
+            "leftShoulder": 0.995,
+            "rightShoulder": 0.967,
+            "leftElbow": 0.982,
+            "rightElbow": 0.993,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.998,
+            "rightKnee": 0.998,
+            "neck": 0.999,
+            "trunk": 1
+          },
+          "holdLoad": {
+            "leftShoulder": 0.995,
+            "rightShoulder": 0.13367488786348813,
+            "leftElbow": 0.982,
+            "rightElbow": 0.13726904203561915,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07984000000000001,
+            "rightKnee": 0.07984000000000001,
+            "neck": 0.07992,
+            "trunk": 0.08
+          },
+          "effort": 0.26,
+          "effortRaw": 0.446,
+          "effortEma": 0.2337,
+          "trunkUpright": -0.026,
+          "effortUnclamped": 0.446,
+          "work": 7.09,
+          "tone": 0.272,
+          "fatigueMean": 0.284,
+          "com": {
+            "x": 1.8218,
+            "y": 0.1973,
+            "z": 2.6153
+          },
+          "comSpeed": 0.02,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.005,
+            "angular": 0.028,
+            "tilt": 0.516,
+            "level": 0.015
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.674
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.3329384610697088
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 29,
+          "posture": {
+            "name": "lying",
+            "height": 0.181,
+            "lean": 0.105,
+            "twist": -0.236,
+            "side": 0.184,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -13.8,
+              "rate": 0,
+              "strain": 0.909
+            },
+            "rightArmCross": {
+              "at": -72.9,
+              "rate": -0.15,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.178,
+            "rightShoulder": 0.3872,
+            "leftElbow": 0.2729,
+            "rightElbow": 0.3676
+          },
+          "hold": {
+            "leftShoulder": 0.995,
+            "rightShoulder": 0.974,
+            "leftElbow": 0.923,
+            "rightElbow": 0.999,
+            "leftHip": 1,
+            "rightHip": 0.999,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 1,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.995,
+            "rightShoulder": 0.19851971228680765,
+            "leftElbow": 0.923,
+            "rightElbow": 0.20361518744817333,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07992,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.08,
+            "trunk": 0.07976
+          },
+          "effort": 0.435,
+          "effortRaw": 0.577,
+          "effortEma": 0.2444,
+          "trunkUpright": -0.059,
+          "effortUnclamped": 0.577,
+          "work": 7.46,
+          "tone": 0.375,
+          "fatigueMean": 0.241,
+          "com": {
+            "x": 1.8354,
+            "y": 0.19,
+            "z": 2.6193
+          },
+          "comSpeed": 0.007,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.005,
+            "angular": 0.024,
+            "tilt": 0.507,
+            "level": 0.014
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.65
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.30889723560021876
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 30,
+          "posture": {
+            "name": "lying",
+            "height": 0.179,
+            "lean": 0.14,
+            "twist": -0.265,
+            "side": 0.192,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -14.1,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -73.9,
+              "rate": 0.05,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.202,
+            "rightShoulder": 0.4112,
+            "leftElbow": 0.2969,
+            "rightElbow": 0.3676
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.976,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20525285341738822,
+            "leftElbow": 0.9,
+            "rightElbow": 0.21030005473093055,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07976
+          },
+          "effort": 0.432,
+          "effortRaw": 0.575,
+          "effortEma": 0.2589,
+          "trunkUpright": -0.062,
+          "effortUnclamped": 0.575,
+          "work": 7.89,
+          "tone": 0.381,
+          "fatigueMean": 0.257,
+          "com": {
+            "x": 1.8333,
+            "y": 0.1885,
+            "z": 2.6196
+          },
+          "comSpeed": 0.003,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.01,
+            "tilt": 0.502,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.646
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.27209388315199673
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 31,
+          "posture": {
+            "name": "lying",
+            "height": 0.181,
+            "lean": 0.153,
+            "twist": -0.264,
+            "side": 0.184,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -14.6,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -71.7,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.226,
+            "rightShoulder": 0.4352,
+            "leftElbow": 0.3209,
+            "rightElbow": 0.3676
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.975,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2010441302479612,
+            "leftElbow": 0.9,
+            "rightElbow": 0.20619910794662688,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.435,
+          "effortRaw": 0.577,
+          "effortEma": 0.2709,
+          "trunkUpright": -0.057,
+          "effortUnclamped": 0.577,
+          "work": 8.33,
+          "tone": 0.392,
+          "fatigueMean": 0.272,
+          "com": {
+            "x": 1.8313,
+            "y": 0.1892,
+            "z": 2.6196
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.499,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.646
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.22251217174651677
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 32,
+          "posture": {
+            "name": "lying",
+            "height": 0.183,
+            "lean": 0.16,
+            "twist": -0.264,
+            "side": 0.18,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -15.2,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -72.8,
+              "rate": -0.04,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.25,
+            "rightShoulder": 0.4592,
+            "leftElbow": 0.3449,
+            "rightElbow": 0.3676
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.974,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2078874416720986,
+            "leftElbow": 0.9,
+            "rightElbow": 0.21343679843131275,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.441,
+          "effortRaw": 0.582,
+          "effortEma": 0.2829,
+          "trunkUpright": -0.054,
+          "effortUnclamped": 0.582,
+          "work": 8.76,
+          "tone": 0.403,
+          "fatigueMean": 0.288,
+          "com": {
+            "x": 1.8311,
+            "y": 0.1895,
+            "z": 2.6195
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.007,
+            "tilt": 0.498,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.654
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.18320768909960186
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 33,
+          "posture": {
+            "name": "lying",
+            "height": 0.183,
+            "lean": 0.161,
+            "twist": -0.264,
+            "side": 0.179,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -15.7,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -72.8,
+              "rate": 0.03,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.274,
+            "rightShoulder": 0.4832,
+            "leftElbow": 0.3689,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0258
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.973,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20957575591528238,
+            "leftElbow": 0.9,
+            "rightElbow": 0.21539132159844027,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.445,
+          "effortRaw": 0.585,
+          "effortEma": 0.2949,
+          "trunkUpright": -0.054,
+          "effortUnclamped": 0.585,
+          "work": 9.21,
+          "tone": 0.414,
+          "fatigueMean": 0.304,
+          "com": {
+            "x": 1.8311,
+            "y": 0.1896,
+            "z": 2.6195
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.007,
+            "tilt": 0.498,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.656
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.12175826908728571
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 34,
+          "posture": {
+            "name": "lying",
+            "height": 0.182,
+            "lean": 0.156,
+            "twist": -0.264,
+            "side": 0.182,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -16.3,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -70.2,
+              "rate": 0.02,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.298,
+            "rightShoulder": 0.5072,
+            "leftElbow": 0.3929,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0318
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.975,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20183478511238637,
+            "leftElbow": 0.9,
+            "rightElbow": 0.20701003601270396,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.448,
+          "effortRaw": 0.587,
+          "effortEma": 0.3069,
+          "trunkUpright": -0.057,
+          "effortUnclamped": 0.587,
+          "work": 9.65,
+          "tone": 0.424,
+          "fatigueMean": 0.319,
+          "com": {
+            "x": 1.831,
+            "y": 0.1893,
+            "z": 2.6196
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.008,
+            "tilt": 0.499,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.648
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.08087129613122183
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 35,
+          "posture": {
+            "name": "lying",
+            "height": 0.18,
+            "lean": 0.145,
+            "twist": -0.265,
+            "side": 0.189,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -16.8,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -71,
+              "rate": -0.05,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.322,
+            "rightShoulder": 0.5312,
+            "leftElbow": 0.4169,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0378
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.975,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2042790849778201,
+            "leftElbow": 0.9,
+            "rightElbow": 0.20951701023366165,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.452,
+          "effortRaw": 0.591,
+          "effortEma": 0.3189,
+          "trunkUpright": -0.06,
+          "effortUnclamped": 0.591,
+          "work": 10.1,
+          "tone": 0.435,
+          "fatigueMean": 0.335,
+          "com": {
+            "x": 1.8327,
+            "y": 0.1888,
+            "z": 2.6196
+          },
+          "comSpeed": 0.003,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.5,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.646
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.040619460272804206
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 36,
+          "posture": {
+            "name": "lying",
+            "height": 0.178,
+            "lean": 0.131,
+            "twist": -0.265,
+            "side": 0.197,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -17.4,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -73,
+              "rate": -0.02,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.346,
+            "rightShoulder": 0.5552,
+            "leftElbow": 0.4409,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0438
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.976,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.996
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.21119190030340282,
+            "leftElbow": 0.9,
+            "rightElbow": 0.2163851437534865,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07968
+          },
+          "effort": 0.457,
+          "effortRaw": 0.595,
+          "effortEma": 0.3309,
+          "trunkUpright": -0.063,
+          "effortUnclamped": 0.595,
+          "work": 10.56,
+          "tone": 0.446,
+          "fatigueMean": 0.35,
+          "com": {
+            "x": 1.835,
+            "y": 0.1881,
+            "z": 2.6196
+          },
+          "comSpeed": 0.002,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.502,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.648
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0.001149182000246529
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 37,
+          "posture": {
+            "name": "lying",
+            "height": 0.176,
+            "lean": 0.124,
+            "twist": -0.266,
+            "side": 0.202,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -18,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -71.2,
+              "rate": 0.04,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.37,
+            "rightShoulder": 0.5792,
+            "leftElbow": 0.4649,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0498
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.977,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.996
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2052385627925267,
+            "leftElbow": 0.9,
+            "rightElbow": 0.21007017686031393,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07968
+          },
+          "effort": 0.46,
+          "effortRaw": 0.597,
+          "effortEma": 0.3429,
+          "trunkUpright": -0.067,
+          "effortUnclamped": 0.597,
+          "work": 11.02,
+          "tone": 0.456,
+          "fatigueMean": 0.366,
+          "com": {
+            "x": 1.8354,
+            "y": 0.1877,
+            "z": 2.6197
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.01,
+            "tilt": 0.504,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.64
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 38,
+          "posture": {
+            "name": "lying",
+            "height": 0.176,
+            "lean": 0.122,
+            "twist": -0.266,
+            "side": 0.202,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -18.5,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -70,
+              "rate": -0.02,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.394,
+            "rightShoulder": 0.6032,
+            "leftElbow": 0.4889,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0558
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.978,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.996
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20221254824853316,
+            "leftElbow": 0.9,
+            "rightElbow": 0.20676129677764127,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07968
+          },
+          "effort": 0.464,
+          "effortRaw": 0.6,
+          "effortEma": 0.3549,
+          "trunkUpright": -0.067,
+          "effortUnclamped": 0.6,
+          "work": 11.48,
+          "tone": 0.466,
+          "fatigueMean": 0.382,
+          "com": {
+            "x": 1.8353,
+            "y": 0.1877,
+            "z": 2.6197
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.503,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.636
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 39,
+          "posture": {
+            "name": "lying",
+            "height": 0.177,
+            "lean": 0.127,
+            "twist": -0.266,
+            "side": 0.199,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -19,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -71.7,
+              "rate": -0.03,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.418,
+            "rightShoulder": 0.6272,
+            "leftElbow": 0.5129,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0618
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.977,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.996
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.21017121451067156,
+            "leftElbow": 0.9,
+            "rightElbow": 0.2151189503691623,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07968
+          },
+          "effort": 0.469,
+          "effortRaw": 0.605,
+          "effortEma": 0.3616,
+          "trunkUpright": -0.065,
+          "effortUnclamped": 0.605,
+          "work": 11.94,
+          "tone": 0.478,
+          "fatigueMean": 0.397,
+          "com": {
+            "x": 1.8355,
+            "y": 0.1879,
+            "z": 2.6197
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.006,
+            "tilt": 0.502,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.645
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 40,
+          "posture": {
+            "name": "lying",
+            "height": 0.179,
+            "lean": 0.138,
+            "twist": -0.265,
+            "side": 0.193,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -19.5,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -70.2,
+              "rate": 0.06,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.442,
+            "rightShoulder": 0.6512,
+            "leftElbow": 0.5369,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0678
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.976,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20805888127217986,
+            "leftElbow": 0.9,
+            "rightElbow": 0.21317508327067608,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07976
+          },
+          "effort": 0.474,
+          "effortRaw": 0.608,
+          "effortEma": 0.3676,
+          "trunkUpright": -0.062,
+          "effortUnclamped": 0.608,
+          "work": 12.42,
+          "tone": 0.488,
+          "fatigueMean": 0.413,
+          "com": {
+            "x": 1.8338,
+            "y": 0.1884,
+            "z": 2.6196
+          },
+          "comSpeed": 0.003,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.007,
+            "tilt": 0.502,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.647
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 41,
+          "posture": {
+            "name": "lying",
+            "height": 0.181,
+            "lean": 0.151,
+            "twist": -0.264,
+            "side": 0.185,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -20,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -67.3,
+              "rate": 0.02,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.466,
+            "rightShoulder": 0.6752,
+            "leftElbow": 0.5609,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0738
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.975,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2009248840627743,
+            "leftElbow": 0.9,
+            "rightElbow": 0.206076804166948,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.476,
+          "effortRaw": 0.61,
+          "effortEma": 0.3736,
+          "trunkUpright": -0.058,
+          "effortUnclamped": 0.61,
+          "work": 12.89,
+          "tone": 0.498,
+          "fatigueMean": 0.428,
+          "com": {
+            "x": 1.8315,
+            "y": 0.1891,
+            "z": 2.6196
+          },
+          "comSpeed": 0.002,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.007,
+            "tilt": 0.5,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.646
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 42,
+          "posture": {
+            "name": "lying",
+            "height": 0.183,
+            "lean": 0.159,
+            "twist": -0.264,
+            "side": 0.18,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -20.4,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -68.4,
+              "rate": -0.04,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.49,
+            "rightShoulder": 0.6992,
+            "leftElbow": 0.5849,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0798
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.974,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2070555937209353,
+            "leftElbow": 0.9,
+            "rightElbow": 0.21258274509336272,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.482,
+          "effortRaw": 0.615,
+          "effortEma": 0.3796,
+          "trunkUpright": -0.054,
+          "effortUnclamped": 0.615,
+          "work": 13.37,
+          "tone": 0.51,
+          "fatigueMean": 0.444,
+          "com": {
+            "x": 1.8311,
+            "y": 0.1895,
+            "z": 2.6195
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.498,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.653
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 43,
+          "posture": {
+            "name": "lying",
+            "height": 0.183,
+            "lean": 0.161,
+            "twist": -0.264,
+            "side": 0.179,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -20.8,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -68.9,
+              "rate": 0.02,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.514,
+            "rightShoulder": 0.7232,
+            "leftElbow": 0.6089,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0858
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.973,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20975410325875832,
+            "leftElbow": 0.9,
+            "rightElbow": 0.2155746179432254,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.486,
+          "effortRaw": 0.618,
+          "effortEma": 0.3856,
+          "trunkUpright": -0.054,
+          "effortUnclamped": 0.618,
+          "work": 13.85,
+          "tone": 0.521,
+          "fatigueMean": 0.46,
+          "com": {
+            "x": 1.8311,
+            "y": 0.1896,
+            "z": 2.6195
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.498,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.656
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 44,
+          "posture": {
+            "name": "lying",
+            "height": 0.182,
+            "lean": 0.157,
+            "twist": -0.264,
+            "side": 0.182,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -21.1,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -66.7,
+              "rate": 0.03,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.538,
+            "rightShoulder": 0.7472,
+            "leftElbow": 0.6329,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0918
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.975,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20216406354847913,
+            "leftElbow": 0.9,
+            "rightElbow": 0.20734775748561962,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.489,
+          "effortRaw": 0.62,
+          "effortEma": 0.3916,
+          "trunkUpright": -0.056,
+          "effortUnclamped": 0.62,
+          "work": 14.34,
+          "tone": 0.531,
+          "fatigueMean": 0.475,
+          "com": {
+            "x": 1.8309,
+            "y": 0.1894,
+            "z": 2.6195
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.01,
+            "tilt": 0.499,
+            "level": 0.007
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.649
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 45,
+          "posture": {
+            "name": "lying",
+            "height": 0.18,
+            "lean": 0.146,
+            "twist": -0.265,
+            "side": 0.188,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -21.4,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -67.5,
+              "rate": -0.06,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.562,
+            "rightShoulder": 0.7712,
+            "leftElbow": 0.6569,
+            "rightElbow": 0.3676,
+            "leftHip": 0.0978
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.975,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20392999333144493,
+            "leftElbow": 0.9,
+            "rightElbow": 0.2091589675194307,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.494,
+          "effortRaw": 0.624,
+          "effortEma": 0.3976,
+          "trunkUpright": -0.059,
+          "effortUnclamped": 0.624,
+          "work": 14.83,
+          "tone": 0.541,
+          "fatigueMean": 0.491,
+          "com": {
+            "x": 1.8324,
+            "y": 0.1889,
+            "z": 2.6196
+          },
+          "comSpeed": 0.003,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.008,
+            "tilt": 0.5,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.647
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 46,
+          "posture": {
+            "name": "lying",
+            "height": 0.178,
+            "lean": 0.133,
+            "twist": -0.265,
+            "side": 0.196,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -21.6,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -70.2,
+              "rate": -0.01,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.586,
+            "rightShoulder": 0.7952,
+            "leftElbow": 0.6809,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1038
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.976,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2112558673515781,
+            "leftElbow": 0.9,
+            "rightElbow": 0.21645068376186283,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07976
+          },
+          "effort": 0.499,
+          "effortRaw": 0.628,
+          "effortEma": 0.4036,
+          "trunkUpright": -0.063,
+          "effortUnclamped": 0.628,
+          "work": 15.33,
+          "tone": 0.553,
+          "fatigueMean": 0.506,
+          "com": {
+            "x": 1.8348,
+            "y": 0.1882,
+            "z": 2.6196
+          },
+          "comSpeed": 0.002,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.502,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.648
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 47,
+          "posture": {
+            "name": "lying",
+            "height": 0.176,
+            "lean": 0.125,
+            "twist": -0.266,
+            "side": 0.201,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -21.8,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -68.6,
+              "rate": 0.04,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.61,
+            "rightShoulder": 0.8192,
+            "leftElbow": 0.7049,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1098
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.977,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.996
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20472224141615192,
+            "leftElbow": 0.9,
+            "rightElbow": 0.2095417005283029,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07968
+          },
+          "effort": 0.502,
+          "effortRaw": 0.63,
+          "effortEma": 0.4096,
+          "trunkUpright": -0.067,
+          "effortUnclamped": 0.63,
+          "work": 15.83,
+          "tone": 0.563,
+          "fatigueMean": 0.522,
+          "com": {
+            "x": 1.8353,
+            "y": 0.1878,
+            "z": 2.6197
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.008,
+            "tilt": 0.504,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.64
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 48,
+          "posture": {
+            "name": "lying",
+            "height": 0.176,
+            "lean": 0.122,
+            "twist": -0.266,
+            "side": 0.203,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -21.9,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -68.1,
+              "rate": -0.03,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.634,
+            "rightShoulder": 0.8432,
+            "leftElbow": 0.7289,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1158
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.978,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.996
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20259645073319202,
+            "leftElbow": 0.9,
+            "rightElbow": 0.20715383510551333,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07968
+          },
+          "effort": 0.505,
+          "effortRaw": 0.633,
+          "effortEma": 0.4156,
+          "trunkUpright": -0.067,
+          "effortUnclamped": 0.633,
+          "work": 16.33,
+          "tone": 0.573,
+          "fatigueMean": 0.538,
+          "com": {
+            "x": 1.8354,
+            "y": 0.1876,
+            "z": 2.6197
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.504,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.637
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 49,
+          "posture": {
+            "name": "lying",
+            "height": 0.177,
+            "lean": 0.125,
+            "twist": -0.266,
+            "side": 0.2,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -22,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -70.4,
+              "rate": -0.02,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.658,
+            "rightShoulder": 0.8672,
+            "leftElbow": 0.7529,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1218
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.977,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.996
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.21047532482128276,
+            "leftElbow": 0.9,
+            "rightElbow": 0.21543021987848798,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07968
+          },
+          "effort": 0.511,
+          "effortRaw": 0.638,
+          "effortEma": 0.4216,
+          "trunkUpright": -0.065,
+          "effortUnclamped": 0.638,
+          "work": 16.84,
+          "tone": 0.585,
+          "fatigueMean": 0.553,
+          "com": {
+            "x": 1.8356,
+            "y": 0.1878,
+            "z": 2.6197
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.503,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.645
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 50,
+          "posture": {
+            "name": "lying",
+            "height": 0.178,
+            "lean": 0.136,
+            "twist": -0.265,
+            "side": 0.194,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -22,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -69.2,
+              "rate": 0.05,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.682,
+            "rightShoulder": 0.8912,
+            "leftElbow": 0.7769,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1278
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.976,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20772972636508452,
+            "leftElbow": 0.9,
+            "rightElbow": 0.21283783439045545,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07976
+          },
+          "effort": 0.515,
+          "effortRaw": 0.641,
+          "effortEma": 0.4276,
+          "trunkUpright": -0.063,
+          "effortUnclamped": 0.641,
+          "work": 17.36,
+          "tone": 0.595,
+          "fatigueMean": 0.569,
+          "com": {
+            "x": 1.834,
+            "y": 0.1883,
+            "z": 2.6196
+          },
+          "comSpeed": 0.003,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.503,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.646
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 51,
+          "posture": {
+            "name": "lying",
+            "height": 0.18,
+            "lean": 0.15,
+            "twist": -0.264,
+            "side": 0.186,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -21.9,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -66.8,
+              "rate": 0.01,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.706,
+            "rightShoulder": 0.9152,
+            "leftElbow": 0.8009,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1338
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.975,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2007283737797219,
+            "leftElbow": 0.9,
+            "rightElbow": 0.20587525515868915,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.518,
+          "effortRaw": 0.643,
+          "effortEma": 0.4336,
+          "trunkUpright": -0.059,
+          "effortUnclamped": 0.643,
+          "work": 17.87,
+          "tone": 0.605,
+          "fatigueMean": 0.584,
+          "com": {
+            "x": 1.8317,
+            "y": 0.189,
+            "z": 2.6196
+          },
+          "comSpeed": 0.002,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.006,
+            "tilt": 0.5,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.645
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 52,
+          "posture": {
+            "name": "lying",
+            "height": 0.182,
+            "lean": 0.158,
+            "twist": -0.264,
+            "side": 0.181,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -21.8,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -68.7,
+              "rate": -0.04,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.73,
+            "rightShoulder": 0.9392,
+            "leftElbow": 0.8249,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1398
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.974,
+            "leftElbow": 0.9,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2077431709630576,
+            "leftElbow": 0.9,
+            "rightElbow": 0.21328867655344724,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.524,
+          "effortRaw": 0.648,
+          "effortEma": 0.4396,
+          "trunkUpright": -0.055,
+          "effortUnclamped": 0.648,
+          "work": 18.39,
+          "tone": 0.617,
+          "fatigueMean": 0.6,
+          "com": {
+            "x": 1.8312,
+            "y": 0.1895,
+            "z": 2.6195
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.498,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.653
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 53,
+          "posture": {
+            "name": "lying",
+            "height": 0.183,
+            "lean": 0.161,
+            "twist": -0.264,
+            "side": 0.179,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -21.7,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -69.4,
+              "rate": 0.03,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.754,
+            "rightShoulder": 0.9632,
+            "leftElbow": 0.8489,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1458
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.973,
+            "leftElbow": 0.899,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20915802196113467,
+            "leftElbow": 0.899,
+            "rightElbow": 0.21496199584905928,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.528,
+          "effortRaw": 0.651,
+          "effortEma": 0.4456,
+          "trunkUpright": -0.054,
+          "effortUnclamped": 0.651,
+          "work": 18.92,
+          "tone": 0.628,
+          "fatigueMean": 0.616,
+          "com": {
+            "x": 1.831,
+            "y": 0.1896,
+            "z": 2.6195
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.499,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.656
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 54,
+          "posture": {
+            "name": "lying",
+            "height": 0.182,
+            "lean": 0.159,
+            "twist": -0.264,
+            "side": 0.181,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -21.5,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -67.6,
+              "rate": 0.02,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.778,
+            "rightShoulder": 0.9872,
+            "leftElbow": 0.8729,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1518
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.974,
+            "leftElbow": 0.899,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20130593473271965,
+            "leftElbow": 0.899,
+            "rightElbow": 0.20667960444837746,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.531,
+          "effortRaw": 0.653,
+          "effortEma": 0.4516,
+          "trunkUpright": -0.056,
+          "effortUnclamped": 0.653,
+          "work": 19.45,
+          "tone": 0.637,
+          "fatigueMean": 0.631,
+          "com": {
+            "x": 1.8307,
+            "y": 0.1895,
+            "z": 2.6195
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.007,
+            "tilt": 0.499,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.649
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 55,
+          "posture": {
+            "name": "lying",
+            "height": 0.18,
+            "lean": 0.148,
+            "twist": -0.265,
+            "side": 0.187,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -21.2,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -69.4,
+              "rate": -0.06,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.802,
+            "rightShoulder": 1,
+            "leftElbow": 0.8969,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1578
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.975,
+            "leftElbow": 0.899,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.998,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2050910647781865,
+            "leftElbow": 0.899,
+            "rightElbow": 0.21034981002890923,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07984000000000001,
+            "trunk": 0.07976
+          },
+          "effort": 0.535,
+          "effortRaw": 0.657,
+          "effortEma": 0.4576,
+          "trunkUpright": -0.059,
+          "effortUnclamped": 0.657,
+          "work": 19.98,
+          "tone": 0.644,
+          "fatigueMean": 0.645,
+          "com": {
+            "x": 1.8324,
+            "y": 0.1889,
+            "z": 2.6196
+          },
+          "comSpeed": 0.003,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.5,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.65
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 56,
+          "posture": {
+            "name": "lying",
+            "height": 0.179,
+            "lean": 0.134,
+            "twist": -0.265,
+            "side": 0.195,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -21,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -72.1,
+              "rate": -0.01,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.826,
+            "rightShoulder": 1,
+            "leftElbow": 0.9209,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1638
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.976,
+            "leftElbow": 0.898,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2111149113783214,
+            "leftElbow": 0.898,
+            "rightElbow": 0.21630626165811617,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07976
+          },
+          "effort": 0.539,
+          "effortRaw": 0.66,
+          "effortEma": 0.4636,
+          "trunkUpright": -0.063,
+          "effortUnclamped": 0.66,
+          "work": 20.52,
+          "tone": 0.646,
+          "fatigueMean": 0.655,
+          "com": {
+            "x": 1.8346,
+            "y": 0.1883,
+            "z": 2.6196
+          },
+          "comSpeed": 0.002,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.006,
+            "tilt": 0.502,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.651
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 57,
+          "posture": {
+            "name": "lying",
+            "height": 0.177,
+            "lean": 0.126,
+            "twist": -0.266,
+            "side": 0.2,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -20.6,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -71,
+              "rate": 0.04,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.85,
+            "rightShoulder": 1,
+            "leftElbow": 0.9449,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1698
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.977,
+            "leftElbow": 0.898,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.996
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.2041117833703536,
+            "leftElbow": 0.898,
+            "rightElbow": 0.20891687141284915,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07968
+          },
+          "effort": 0.54,
+          "effortRaw": 0.661,
+          "effortEma": 0.4696,
+          "trunkUpright": -0.067,
+          "effortUnclamped": 0.661,
+          "work": 21.06,
+          "tone": 0.647,
+          "fatigueMean": 0.666,
+          "com": {
+            "x": 1.8351,
+            "y": 0.1878,
+            "z": 2.6197
+          },
+          "comSpeed": 0,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.01,
+            "tilt": 0.504,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.642
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 58,
+          "posture": {
+            "name": "lying",
+            "height": 0.176,
+            "lean": 0.122,
+            "twist": -0.266,
+            "side": 0.203,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -20.3,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -71.4,
+              "rate": -0.04,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.874,
+            "rightShoulder": 1,
+            "leftElbow": 0.9689,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1758
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.978,
+            "leftElbow": 0.898,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.996
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.20329125911060358,
+            "leftElbow": 0.898,
+            "rightElbow": 0.20786427311922656,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07968
+          },
+          "effort": 0.543,
+          "effortRaw": 0.663,
+          "effortEma": 0.4756,
+          "trunkUpright": -0.067,
+          "effortUnclamped": 0.663,
+          "work": 21.6,
+          "tone": 0.648,
+          "fatigueMean": 0.677,
+          "com": {
+            "x": 1.8355,
+            "y": 0.1877,
+            "z": 2.6197
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.005,
+            "tilt": 0.504,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.64
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 59,
+          "posture": {
+            "name": "lying",
+            "height": 0.177,
+            "lean": 0.124,
+            "twist": -0.266,
+            "side": 0.201,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -19.9,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -74,
+              "rate": -0.01,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.898,
+            "rightShoulder": 1,
+            "leftElbow": 0.9929,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1818
+          },
+          "hold": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.977,
+            "leftElbow": 0.897,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.996
+          },
+          "holdLoad": {
+            "leftShoulder": 0.988,
+            "rightShoulder": 0.21113227128140447,
+            "leftElbow": 0.897,
+            "rightElbow": 0.2161026318131059,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07968
+          },
+          "effort": 0.547,
+          "effortRaw": 0.666,
+          "effortEma": 0.4816,
+          "trunkUpright": -0.066,
+          "effortUnclamped": 0.666,
+          "work": 22.14,
+          "tone": 0.651,
+          "fatigueMean": 0.688,
+          "com": {
+            "x": 1.8359,
+            "y": 0.1878,
+            "z": 2.6197
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.005,
+            "tilt": 0.503,
+            "level": 0.004
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.649
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 60,
+          "posture": {
+            "name": "lying",
+            "height": 0.178,
+            "lean": 0.135,
+            "twist": -0.265,
+            "side": 0.195,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -19.5,
+              "rate": 0,
+              "strain": 0.866
+            },
+            "rightArmCross": {
+              "at": -72.6,
+              "rate": 0.06,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.922,
+            "rightShoulder": 1,
+            "leftElbow": 1,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1878
+          },
+          "hold": {
+            "leftShoulder": 0.987,
+            "rightShoulder": 0.976,
+            "leftElbow": 0.897,
+            "rightElbow": 1,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.999,
+            "neck": 0.999,
+            "trunk": 0.997
+          },
+          "holdLoad": {
+            "leftShoulder": 0.987,
+            "rightShoulder": 0.20614606170902172,
+            "leftElbow": 0.897,
+            "rightElbow": 0.21121522716088292,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07992,
+            "neck": 0.07992,
+            "trunk": 0.07976
+          },
+          "effort": 0.548,
+          "effortRaw": 0.667,
+          "effortEma": 0.4876,
+          "trunkUpright": -0.064,
+          "effortUnclamped": 0.667,
+          "work": 22.69,
+          "tone": 0.651,
+          "fatigueMean": 0.695,
+          "com": {
+            "x": 1.8341,
+            "y": 0.1883,
+            "z": 2.6197
+          },
+          "comSpeed": 0.003,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.005,
+            "angular": 0.006,
+            "tilt": 0.503,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.649
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 61,
+          "posture": {
+            "name": "lying",
+            "height": 0.192,
+            "lean": 0.12,
+            "twist": -0.179,
+            "side": 0.13,
+            "said": "Lying — left arm across me, my right hand on my hip, bent right over, head not upright, this is work.",
+            "parts": [
+              "left arm across me",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright",
+              "this is work"
+            ]
+          },
+          "joints": {
+            "leftArmCross": {
+              "at": 83.7,
+              "rate": -0.53,
+              "strain": 0
+            },
+            "leftArmPlane": {
+              "at": 0.3,
+              "rate": 0.53,
+              "strain": 0
+            },
+            "leftHipFlex": {
+              "at": -19.6,
+              "rate": -0.03,
+              "strain": 0.984
+            },
+            "rightArmCross": {
+              "at": -69,
+              "rate": 0.15,
+              "strain": 1
+            },
+            "rightArmPlane": {
+              "at": -61.5,
+              "rate": -0.36,
+              "strain": 0
+            },
+            "rightHipFlex": {
+              "at": -10.3,
+              "rate": -0.16,
+              "strain": 0.088
+            },
+            "trunkTwist": {
+              "at": -4.4,
+              "rate": 0.32,
+              "strain": 0
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.946,
+            "rightShoulder": 1,
+            "leftElbow": 1,
+            "rightElbow": 0.3676,
+            "leftHip": 0.1938
+          },
+          "hold": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.956,
+            "leftElbow": 0.949,
+            "rightElbow": 0.989,
+            "leftHip": 1,
+            "rightHip": 0.998,
+            "leftKnee": 0.999,
+            "rightKnee": 0.998,
+            "neck": 1,
+            "trunk": 0.999
+          },
+          "holdLoad": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.2045732124645288,
+            "leftElbow": 0.949,
+            "rightElbow": 0.21163484009144248,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.07984000000000001,
+            "leftKnee": 0.07992,
+            "rightKnee": 0.07984000000000001,
+            "neck": 0.08,
+            "trunk": 0.07992
+          },
+          "effort": 0.585,
+          "effortRaw": 0.695,
+          "effortEma": 0.4936,
+          "trunkUpright": -0.035,
+          "effortUnclamped": 0.695,
+          "work": 23.25,
+          "tone": 0.672,
+          "fatigueMean": 0.701,
+          "com": {
+            "x": 1.8367,
+            "y": 0.1941,
+            "z": 2.621
+          },
+          "comSpeed": 0.024,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.01,
+            "angular": 0.038,
+            "tilt": 0.509,
+            "level": 0.023
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.648
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 62,
+          "posture": {
+            "name": "lying",
+            "height": 0.25,
+            "lean": 0.146,
+            "twist": 0.233,
+            "side": -0.161,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftElbow": {
+              "at": 52.7,
+              "rate": 0.54,
+              "strain": 0
+            },
+            "leftHipFlex": {
+              "at": -13.5,
+              "rate": 0.09,
+              "strain": 0.079
+            },
+            "rightArmCross": {
+              "at": -14.3,
+              "rate": 0.36,
+              "strain": 0
+            },
+            "rightArmPlane": {
+              "at": -35.4,
+              "rate": 0.38,
+              "strain": 0
+            },
+            "rightHipFlex": {
+              "at": -17.2,
+              "rate": 0.01,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.97,
+            "rightShoulder": 0.9889,
+            "leftElbow": 1,
+            "rightElbow": 0.3556,
+            "leftHip": 0.1963
+          },
+          "hold": {
+            "leftShoulder": 0.884,
+            "rightShoulder": 0.961,
+            "leftElbow": 0.5,
+            "rightElbow": 0.851,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.973,
+            "trunk": 0.99
+          },
+          "holdLoad": {
+            "leftShoulder": 0.884,
+            "rightShoulder": 0.07688,
+            "leftElbow": 0.5,
+            "rightElbow": 0.06808,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07784,
+            "trunk": 0.0792
+          },
+          "effort": 0.351,
+          "effortRaw": 0.523,
+          "effortEma": 0.492,
+          "trunkUpright": 0.081,
+          "effortUnclamped": 0.523,
+          "work": 23.72,
+          "tone": 0.543,
+          "fatigueMean": 0.586,
+          "com": {
+            "x": 1.8324,
+            "y": 0.2282,
+            "z": 2.6201
+          },
+          "comSpeed": 0.023,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.01,
+            "angular": 0.047,
+            "tilt": 0.55,
+            "level": 0.027
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.806
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 63,
+          "posture": {
+            "name": "lying",
+            "height": 0.252,
+            "lean": 0.162,
+            "twist": 0.264,
+            "side": -0.179,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -12.3,
+              "rate": 0.01,
+              "strain": 0.036
+            },
+            "rightHipFlex": {
+              "at": -17.7,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 0.9892,
+            "rightShoulder": 0.9709,
+            "leftElbow": 1,
+            "rightElbow": 0.3376,
+            "leftHip": 0.1783
+          },
+          "hold": {
+            "leftShoulder": 0.867,
+            "rightShoulder": 0.963,
+            "leftElbow": 0.433,
+            "rightElbow": 0.842,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.968,
+            "trunk": 0.989
+          },
+          "holdLoad": {
+            "leftShoulder": 0.867,
+            "rightShoulder": 0.07704,
+            "leftElbow": 0.433,
+            "rightElbow": 0.06736,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07744,
+            "trunk": 0.07912
+          },
+          "effort": 0.331,
+          "effortRaw": 0.508,
+          "effortEma": 0.48,
+          "trunkUpright": 0.085,
+          "effortUnclamped": 0.508,
+          "work": 24.06,
+          "tone": 0.532,
+          "fatigueMean": 0.581,
+          "com": {
+            "x": 1.83,
+            "y": 0.2297,
+            "z": 2.6197
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.005,
+            "angular": 0.008,
+            "tilt": 0.554,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.776
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 64,
+          "posture": {
+            "name": "lying",
+            "height": 0.253,
+            "lean": 0.16,
+            "twist": 0.264,
+            "side": -0.18,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -11.6,
+              "rate": 0,
+              "strain": 0.024
+            },
+            "rightHipFlex": {
+              "at": -18.3,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.9529,
+            "leftElbow": 1,
+            "rightElbow": 0.3196,
+            "leftHip": 0.1603
+          },
+          "hold": {
+            "leftShoulder": 0.867,
+            "rightShoulder": 0.962,
+            "leftElbow": 0.433,
+            "rightElbow": 0.84,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.971,
+            "trunk": 0.989
+          },
+          "holdLoad": {
+            "leftShoulder": 0.867,
+            "rightShoulder": 0.07696,
+            "leftElbow": 0.433,
+            "rightElbow": 0.0672,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07768,
+            "trunk": 0.07912
+          },
+          "effort": 0.328,
+          "effortRaw": 0.506,
+          "effortEma": 0.468,
+          "trunkUpright": 0.087,
+          "effortUnclamped": 0.506,
+          "work": 24.39,
+          "tone": 0.53,
+          "fatigueMean": 0.575,
+          "com": {
+            "x": 1.8296,
+            "y": 0.2297,
+            "z": 2.6197
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.009,
+            "tilt": 0.55,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.767
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 65,
+          "posture": {
+            "name": "lying",
+            "height": 0.256,
+            "lean": 0.149,
+            "twist": 0.265,
+            "side": -0.186,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -11.4,
+              "rate": -0.01,
+              "strain": 0.034
+            },
+            "rightHipFlex": {
+              "at": -18.9,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.9349,
+            "leftElbow": 1,
+            "rightElbow": 0.3016,
+            "leftHip": 0.1423,
+            "rightHip": 0.0224
+          },
+          "hold": {
+            "leftShoulder": 0.864,
+            "rightShoulder": 0.961,
+            "leftElbow": 0.433,
+            "rightElbow": 0.837,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.972,
+            "trunk": 0.988
+          },
+          "holdLoad": {
+            "leftShoulder": 0.864,
+            "rightShoulder": 0.07688,
+            "leftElbow": 0.433,
+            "rightElbow": 0.06696,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07776,
+            "trunk": 0.07904
+          },
+          "effort": 0.327,
+          "effortRaw": 0.506,
+          "effortEma": 0.456,
+          "trunkUpright": 0.093,
+          "effortUnclamped": 0.506,
+          "work": 24.72,
+          "tone": 0.53,
+          "fatigueMean": 0.567,
+          "com": {
+            "x": 1.8313,
+            "y": 0.2307,
+            "z": 2.6197
+          },
+          "comSpeed": 0.003,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.009,
+            "tilt": 0.549,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.769
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 66,
+          "posture": {
+            "name": "lying",
+            "height": 0.259,
+            "lean": 0.136,
+            "twist": 0.265,
+            "side": -0.194,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -11.1,
+              "rate": 0,
+              "strain": 0.037
+            },
+            "rightHipFlex": {
+              "at": -19.5,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.9169,
+            "leftElbow": 1,
+            "rightElbow": 0.2836,
+            "leftHip": 0.1243,
+            "rightHip": 0.0284
+          },
+          "hold": {
+            "leftShoulder": 0.862,
+            "rightShoulder": 0.958,
+            "leftElbow": 0.436,
+            "rightElbow": 0.833,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.973,
+            "trunk": 0.987
+          },
+          "holdLoad": {
+            "leftShoulder": 0.862,
+            "rightShoulder": 0.07664,
+            "leftElbow": 0.436,
+            "rightElbow": 0.06664,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07784,
+            "trunk": 0.07896
+          },
+          "effort": 0.325,
+          "effortRaw": 0.505,
+          "effortEma": 0.444,
+          "trunkUpright": 0.1,
+          "effortUnclamped": 0.505,
+          "work": 25.04,
+          "tone": 0.529,
+          "fatigueMean": 0.559,
+          "com": {
+            "x": 1.8329,
+            "y": 0.2318,
+            "z": 2.6198
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.009,
+            "tilt": 0.548,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.765
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 67,
+          "posture": {
+            "name": "lying",
+            "height": 0.262,
+            "lean": 0.127,
+            "twist": 0.266,
+            "side": -0.2,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -10.5,
+              "rate": 0,
+              "strain": 0.025
+            },
+            "rightHipFlex": {
+              "at": -20,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.8989,
+            "leftElbow": 1,
+            "rightElbow": 0.2656,
+            "leftHip": 0.1063,
+            "rightHip": 0.0344
+          },
+          "hold": {
+            "leftShoulder": 0.86,
+            "rightShoulder": 0.955,
+            "leftElbow": 0.439,
+            "rightElbow": 0.827,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.976,
+            "trunk": 0.986
+          },
+          "holdLoad": {
+            "leftShoulder": 0.86,
+            "rightShoulder": 0.0764,
+            "leftElbow": 0.439,
+            "rightElbow": 0.06616,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07808,
+            "trunk": 0.07888
+          },
+          "effort": 0.321,
+          "effortRaw": 0.502,
+          "effortEma": 0.432,
+          "trunkUpright": 0.106,
+          "effortUnclamped": 0.502,
+          "work": 25.37,
+          "tone": 0.527,
+          "fatigueMean": 0.551,
+          "com": {
+            "x": 1.8331,
+            "y": 0.2323,
+            "z": 2.6199
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.009,
+            "tilt": 0.542,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.752
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 68,
+          "posture": {
+            "name": "lying",
+            "height": 0.263,
+            "lean": 0.122,
+            "twist": 0.266,
+            "side": -0.203,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -10.3,
+              "rate": -0.01,
+              "strain": 0.03
+            },
+            "rightHipFlex": {
+              "at": -20.5,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.8809,
+            "leftElbow": 1,
+            "rightElbow": 0.2476,
+            "leftHip": 0.0883,
+            "rightHip": 0.0404
+          },
+          "hold": {
+            "leftShoulder": 0.859,
+            "rightShoulder": 0.954,
+            "leftElbow": 0.439,
+            "rightElbow": 0.826,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.977,
+            "trunk": 0.986
+          },
+          "holdLoad": {
+            "leftShoulder": 0.859,
+            "rightShoulder": 0.07632,
+            "leftElbow": 0.439,
+            "rightElbow": 0.06608,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07816,
+            "trunk": 0.07888
+          },
+          "effort": 0.32,
+          "effortRaw": 0.501,
+          "effortEma": 0.4243,
+          "trunkUpright": 0.109,
+          "effortUnclamped": 0.501,
+          "work": 25.69,
+          "tone": 0.526,
+          "fatigueMean": 0.543,
+          "com": {
+            "x": 1.834,
+            "y": 0.2328,
+            "z": 2.6198
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.009,
+            "tilt": 0.542,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.753
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 69,
+          "posture": {
+            "name": "lying",
+            "height": 0.262,
+            "lean": 0.123,
+            "twist": 0.266,
+            "side": -0.201,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -10.2,
+              "rate": 0,
+              "strain": 0.04
+            },
+            "rightHipFlex": {
+              "at": -21,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.8629,
+            "leftElbow": 1,
+            "rightElbow": 0.2296,
+            "leftHip": 0.0703,
+            "rightHip": 0.0464
+          },
+          "hold": {
+            "leftShoulder": 0.859,
+            "rightShoulder": 0.956,
+            "leftElbow": 0.438,
+            "rightElbow": 0.829,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.975,
+            "trunk": 0.986
+          },
+          "holdLoad": {
+            "leftShoulder": 0.859,
+            "rightShoulder": 0.07647999999999999,
+            "leftElbow": 0.438,
+            "rightElbow": 0.06632,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.078,
+            "trunk": 0.07888
+          },
+          "effort": 0.319,
+          "effortRaw": 0.5,
+          "effortEma": 0.4183,
+          "trunkUpright": 0.107,
+          "effortUnclamped": 0.5,
+          "work": 26.01,
+          "tone": 0.525,
+          "fatigueMean": 0.535,
+          "com": {
+            "x": 1.8344,
+            "y": 0.2328,
+            "z": 2.6198
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.008,
+            "angular": 0.009,
+            "tilt": 0.545,
+            "level": 0.008
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.76
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 70,
+          "posture": {
+            "name": "lying",
+            "height": 0.26,
+            "lean": 0.134,
+            "twist": 0.265,
+            "side": -0.195,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -9.6,
+              "rate": 0.01,
+              "strain": 0.027
+            },
+            "rightHipFlex": {
+              "at": -21.5,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.8449,
+            "leftElbow": 1,
+            "rightElbow": 0.2116,
+            "leftHip": 0.0523,
+            "rightHip": 0.0524
+          },
+          "hold": {
+            "leftShoulder": 0.861,
+            "rightShoulder": 0.957,
+            "leftElbow": 0.435,
+            "rightElbow": 0.831,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.975,
+            "trunk": 0.987
+          },
+          "holdLoad": {
+            "leftShoulder": 0.861,
+            "rightShoulder": 0.07656,
+            "leftElbow": 0.435,
+            "rightElbow": 0.06648,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.078,
+            "trunk": 0.07896
+          },
+          "effort": 0.315,
+          "effortRaw": 0.498,
+          "effortEma": 0.4123,
+          "trunkUpright": 0.101,
+          "effortUnclamped": 0.498,
+          "work": 26.32,
+          "tone": 0.523,
+          "fatigueMean": 0.527,
+          "com": {
+            "x": 1.8325,
+            "y": 0.2318,
+            "z": 2.6198
+          },
+          "comSpeed": 0.002,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.011,
+            "tilt": 0.545,
+            "level": 0.007
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.757
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 71,
+          "posture": {
+            "name": "lying",
+            "height": 0.256,
+            "lean": 0.146,
+            "twist": 0.265,
+            "side": -0.188,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -9.4,
+              "rate": 0,
+              "strain": 0.027
+            },
+            "rightHipFlex": {
+              "at": -21.9,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.8269,
+            "leftElbow": 1,
+            "rightElbow": 0.1936,
+            "leftHip": 0.0343,
+            "rightHip": 0.0584
+          },
+          "hold": {
+            "leftShoulder": 0.863,
+            "rightShoulder": 0.959,
+            "leftElbow": 0.431,
+            "rightElbow": 0.835,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.973,
+            "trunk": 0.988
+          },
+          "holdLoad": {
+            "leftShoulder": 0.863,
+            "rightShoulder": 0.07672,
+            "leftElbow": 0.431,
+            "rightElbow": 0.0668,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07784,
+            "trunk": 0.07904
+          },
+          "effort": 0.313,
+          "effortRaw": 0.496,
+          "effortEma": 0.4063,
+          "trunkUpright": 0.095,
+          "effortUnclamped": 0.496,
+          "work": 26.64,
+          "tone": 0.522,
+          "fatigueMean": 0.519,
+          "com": {
+            "x": 1.8312,
+            "y": 0.2308,
+            "z": 2.6198
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.009,
+            "tilt": 0.547,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.764
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 72,
+          "posture": {
+            "name": "lying",
+            "height": 0.253,
+            "lean": 0.156,
+            "twist": 0.264,
+            "side": -0.182,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -9.5,
+              "rate": 0,
+              "strain": 0.039
+            },
+            "rightHipFlex": {
+              "at": -22.3,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.8089,
+            "leftElbow": 1,
+            "rightElbow": 0.1756,
+            "rightHip": 0.0644
+          },
+          "hold": {
+            "leftShoulder": 0.864,
+            "rightShoulder": 0.963,
+            "leftElbow": 0.429,
+            "rightElbow": 0.841,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.969,
+            "trunk": 0.989
+          },
+          "holdLoad": {
+            "leftShoulder": 0.864,
+            "rightShoulder": 0.07704,
+            "leftElbow": 0.429,
+            "rightElbow": 0.06727999999999999,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07752,
+            "trunk": 0.07912
+          },
+          "effort": 0.312,
+          "effortRaw": 0.496,
+          "effortEma": 0.4003,
+          "trunkUpright": 0.089,
+          "effortUnclamped": 0.496,
+          "work": 26.95,
+          "tone": 0.522,
+          "fatigueMean": 0.511,
+          "com": {
+            "x": 1.8308,
+            "y": 0.2302,
+            "z": 2.6197
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.009,
+            "tilt": 0.552,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.775
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 73,
+          "posture": {
+            "name": "lying",
+            "height": 0.252,
+            "lean": 0.162,
+            "twist": 0.264,
+            "side": -0.179,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -9.2,
+              "rate": 0.01,
+              "strain": 0.031
+            },
+            "rightHipFlex": {
+              "at": -22.6,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.7909,
+            "leftElbow": 1,
+            "rightElbow": 0.1576,
+            "rightHip": 0.0704
+          },
+          "hold": {
+            "leftShoulder": 0.865,
+            "rightShoulder": 0.963,
+            "leftElbow": 0.428,
+            "rightElbow": 0.842,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.968,
+            "trunk": 0.989
+          },
+          "holdLoad": {
+            "leftShoulder": 0.865,
+            "rightShoulder": 0.07704,
+            "leftElbow": 0.428,
+            "rightElbow": 0.06736,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07744,
+            "trunk": 0.07912
+          },
+          "effort": 0.334,
+          "effortRaw": 0.512,
+          "effortEma": 0.3943,
+          "trunkUpright": 0.085,
+          "effortUnclamped": 0.512,
+          "work": 27.26,
+          "tone": 0.534,
+          "fatigueMean": 0.604,
+          "com": {
+            "x": 1.8297,
+            "y": 0.2296,
+            "z": 2.6197
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.01,
+            "tilt": 0.554,
+            "level": 0.007
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.773
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 74,
+          "posture": {
+            "name": "lying",
+            "height": 0.252,
+            "lean": 0.16,
+            "twist": 0.264,
+            "side": -0.18,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -9,
+              "rate": 0,
+              "strain": 0.025
+            },
+            "rightHipFlex": {
+              "at": -22.9,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.7729,
+            "leftElbow": 1,
+            "rightElbow": 0.1396,
+            "rightHip": 0.0764
+          },
+          "hold": {
+            "leftShoulder": 0.865,
+            "rightShoulder": 0.962,
+            "leftElbow": 0.428,
+            "rightElbow": 0.84,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.971,
+            "trunk": 0.989
+          },
+          "holdLoad": {
+            "leftShoulder": 0.865,
+            "rightShoulder": 0.07696,
+            "leftElbow": 0.428,
+            "rightElbow": 0.0672,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07768,
+            "trunk": 0.07912
+          },
+          "effort": 0.331,
+          "effortRaw": 0.51,
+          "effortEma": 0.3883,
+          "trunkUpright": 0.087,
+          "effortUnclamped": 0.51,
+          "work": 27.59,
+          "tone": 0.532,
+          "fatigueMean": 0.598,
+          "com": {
+            "x": 1.8295,
+            "y": 0.2296,
+            "z": 2.6197
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.008,
+            "tilt": 0.55,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.769
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 75,
+          "posture": {
+            "name": "lying",
+            "height": 0.255,
+            "lean": 0.15,
+            "twist": 0.265,
+            "side": -0.186,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -9.2,
+              "rate": -0.01,
+              "strain": 0.037
+            },
+            "rightHipFlex": {
+              "at": -23.1,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.7549,
+            "leftElbow": 1,
+            "rightElbow": 0.1216,
+            "rightHip": 0.0824
+          },
+          "hold": {
+            "leftShoulder": 0.863,
+            "rightShoulder": 0.961,
+            "leftElbow": 0.429,
+            "rightElbow": 0.839,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.971,
+            "trunk": 0.988
+          },
+          "holdLoad": {
+            "leftShoulder": 0.863,
+            "rightShoulder": 0.07688,
+            "leftElbow": 0.429,
+            "rightElbow": 0.06712,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07768,
+            "trunk": 0.07904
+          },
+          "effort": 0.331,
+          "effortRaw": 0.511,
+          "effortEma": 0.3823,
+          "trunkUpright": 0.092,
+          "effortUnclamped": 0.511,
+          "work": 27.92,
+          "tone": 0.532,
+          "fatigueMean": 0.592,
+          "com": {
+            "x": 1.8313,
+            "y": 0.2307,
+            "z": 2.6197
+          },
+          "comSpeed": 0.002,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.008,
+            "tilt": 0.55,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.772
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 76,
+          "posture": {
+            "name": "lying",
+            "height": 0.258,
+            "lean": 0.138,
+            "twist": 0.265,
+            "side": -0.193,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -9.2,
+              "rate": 0.01,
+              "strain": 0.034
+            },
+            "rightHipFlex": {
+              "at": -23.2,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.7369,
+            "leftElbow": 1,
+            "rightElbow": 0.1036,
+            "rightHip": 0.0884
+          },
+          "hold": {
+            "leftShoulder": 0.861,
+            "rightShoulder": 0.958,
+            "leftElbow": 0.432,
+            "rightElbow": 0.834,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.972,
+            "trunk": 0.987
+          },
+          "holdLoad": {
+            "leftShoulder": 0.861,
+            "rightShoulder": 0.07664,
+            "leftElbow": 0.432,
+            "rightElbow": 0.06672,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07776,
+            "trunk": 0.07896
+          },
+          "effort": 0.329,
+          "effortRaw": 0.509,
+          "effortEma": 0.3763,
+          "trunkUpright": 0.098,
+          "effortUnclamped": 0.509,
+          "work": 28.26,
+          "tone": 0.531,
+          "fatigueMean": 0.586,
+          "com": {
+            "x": 1.8325,
+            "y": 0.2315,
+            "z": 2.6198
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.008,
+            "tilt": 0.549,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.764
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 77,
+          "posture": {
+            "name": "lying",
+            "height": 0.261,
+            "lean": 0.128,
+            "twist": 0.265,
+            "side": -0.199,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -9.1,
+              "rate": 0,
+              "strain": 0.024
+            },
+            "rightHipFlex": {
+              "at": -23.4,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.7189,
+            "leftElbow": 1,
+            "rightElbow": 0.0856,
+            "rightHip": 0.0944
+          },
+          "hold": {
+            "leftShoulder": 0.859,
+            "rightShoulder": 0.955,
+            "leftElbow": 0.436,
+            "rightElbow": 0.828,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.976,
+            "trunk": 0.986
+          },
+          "holdLoad": {
+            "leftShoulder": 0.859,
+            "rightShoulder": 0.0764,
+            "leftElbow": 0.436,
+            "rightElbow": 0.06624,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07808,
+            "trunk": 0.07888
+          },
+          "effort": 0.326,
+          "effortRaw": 0.507,
+          "effortEma": 0.3703,
+          "trunkUpright": 0.105,
+          "effortUnclamped": 0.507,
+          "work": 28.58,
+          "tone": 0.529,
+          "fatigueMean": 0.58,
+          "com": {
+            "x": 1.833,
+            "y": 0.2322,
+            "z": 2.6199
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.004,
+            "angular": 0.009,
+            "tilt": 0.542,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.752
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 78,
+          "posture": {
+            "name": "lying",
+            "height": 0.263,
+            "lean": 0.121,
+            "twist": 0.266,
+            "side": -0.203,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -9.5,
+              "rate": -0.01,
+              "strain": 0.034
+            },
+            "rightHipFlex": {
+              "at": -23.4,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.7009,
+            "leftElbow": 1,
+            "rightElbow": 0.0676,
+            "rightHip": 0.1004
+          },
+          "hold": {
+            "leftShoulder": 0.858,
+            "rightShoulder": 0.955,
+            "leftElbow": 0.437,
+            "rightElbow": 0.827,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.976,
+            "trunk": 0.986
+          },
+          "holdLoad": {
+            "leftShoulder": 0.858,
+            "rightShoulder": 0.0764,
+            "leftElbow": 0.437,
+            "rightElbow": 0.06616,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.07808,
+            "trunk": 0.07888
+          },
+          "effort": 0.326,
+          "effortRaw": 0.507,
+          "effortEma": 0.3643,
+          "trunkUpright": 0.109,
+          "effortUnclamped": 0.507,
+          "work": 28.91,
+          "tone": 0.529,
+          "fatigueMean": 0.574,
+          "com": {
+            "x": 1.8343,
+            "y": 0.2329,
+            "z": 2.6198
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.009,
+            "tilt": 0.543,
+            "level": 0.006
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.756
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 79,
+          "posture": {
+            "name": "lying",
+            "height": 0.263,
+            "lean": 0.123,
+            "twist": 0.266,
+            "side": -0.202,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -9.8,
+              "rate": 0,
+              "strain": 0.037
+            },
+            "rightHipFlex": {
+              "at": -23.4,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.6829,
+            "leftElbow": 1,
+            "rightElbow": 0.0496,
+            "rightHip": 0.1064
+          },
+          "hold": {
+            "leftShoulder": 0.858,
+            "rightShoulder": 0.955,
+            "leftElbow": 0.436,
+            "rightElbow": 0.828,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.975,
+            "trunk": 0.986
+          },
+          "holdLoad": {
+            "leftShoulder": 0.858,
+            "rightShoulder": 0.0764,
+            "leftElbow": 0.436,
+            "rightElbow": 0.06624,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.078,
+            "trunk": 0.07888
+          },
+          "effort": 0.324,
+          "effortRaw": 0.506,
+          "effortEma": 0.3601,
+          "trunkUpright": 0.107,
+          "effortUnclamped": 0.506,
+          "work": 29.23,
+          "tone": 0.528,
+          "fatigueMean": 0.568,
+          "com": {
+            "x": 1.8343,
+            "y": 0.2328,
+            "z": 2.6198
+          },
+          "comSpeed": 0.001,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.008,
+            "tilt": 0.545,
+            "level": 0.005
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.759
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      },
+      {
+        "pose": "sleep",
+        "mode": "pose",
+        "body": {
+          "present": true,
+          "t": 80,
+          "posture": {
+            "name": "lying",
+            "height": 0.26,
+            "lean": 0.133,
+            "twist": 0.265,
+            "side": -0.196,
+            "said": "Lying — left arm raised, my right hand on my hip, bent right over, head not upright.",
+            "parts": [
+              "left arm raised",
+              "my right hand on my hip",
+              "bent right over",
+              "head not upright"
+            ]
+          },
+          "joints": {
+            "leftHipFlex": {
+              "at": -9.7,
+              "rate": 0,
+              "strain": 0.025
+            },
+            "rightHipFlex": {
+              "at": -23.4,
+              "rate": 0,
+              "strain": 1
+            }
+          },
+          "fatigue": {
+            "leftShoulder": 1,
+            "rightShoulder": 0.6649,
+            "leftElbow": 1,
+            "rightElbow": 0.0316,
+            "rightHip": 0.1124
+          },
+          "hold": {
+            "leftShoulder": 0.86,
+            "rightShoulder": 0.956,
+            "leftElbow": 0.434,
+            "rightElbow": 0.83,
+            "leftHip": 1,
+            "rightHip": 1,
+            "leftKnee": 1,
+            "rightKnee": 0.999,
+            "neck": 0.975,
+            "trunk": 0.987
+          },
+          "holdLoad": {
+            "leftShoulder": 0.86,
+            "rightShoulder": 0.07647999999999999,
+            "leftElbow": 0.434,
+            "rightElbow": 0.0664,
+            "leftWrist": 0,
+            "rightWrist": 0,
+            "leftHip": 0.08,
+            "rightHip": 0.08,
+            "leftKnee": 0.08,
+            "rightKnee": 0.07992,
+            "neck": 0.078,
+            "trunk": 0.07896
+          },
+          "effort": 0.321,
+          "effortRaw": 0.504,
+          "effortEma": 0.357,
+          "trunkUpright": 0.102,
+          "effortUnclamped": 0.504,
+          "work": 29.56,
+          "tone": 0.527,
+          "fatigueMean": 0.562,
+          "com": {
+            "x": 1.8325,
+            "y": 0.2318,
+            "z": 2.6199
+          },
+          "comSpeed": 0.002,
+          "support": {
+            "left": 0,
+            "right": 0,
+            "base": 0,
+            "margin": 1,
+            "xcomMargin": 1,
+            "stable": true,
+            "width": 0,
+            "contactCount": 0,
+            "on": "the floor"
+          },
+          "vestibular": {
+            "linear": 0.003,
+            "angular": 0.011,
+            "tilt": 0.544,
+            "level": 0.007
+          },
+          "selfTouch": [
+            {
+              "hand": "right",
+              "region": "hip",
+              "press": 0.755
+            }
+          ],
+          "reachMiss": 0
+        },
+        "energy": 0
+      }
+    ],
+    "queued": {
+      "len": 0,
+      "current": null,
+      "queued": [],
+      "lastSpeech": "I will rest now.",
+      "lastInteract": null
+    },
+    "pos": {
+      "x": 1.8150307114236504,
+      "z": 2.5736576903062556
+    },
+    "resting": {
+      "reason": "chosen_rest",
+      "source": "astra_choice",
+      "since": 1788909657.868,
+      "until": 1788909777.868
+    }
+  },
+  "resumed": "sleep",
+  "awake": {
+    "pose": "idle",
+    "forced": null
+  },
+  "errors": [],
+  "kind": "Actual renderer with controlled rest endpoint, not a native-model choice."
+}

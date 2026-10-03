@@ -1,0 +1,128 @@
+[
+  {
+    "arguments": {
+      "text": "mixed-win",
+      "outcome": "won",
+      "action": "search_actions",
+      "person": ""
+    },
+    "result": {
+      "action_episodes": [],
+      "records_scanned": 0,
+      "next_offset": null
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "text": "mixed-win",
+      "outcome": "saved",
+      "action": "search_actions",
+      "person": ""
+    },
+    "result": {
+      "action_episodes": [],
+      "records_scanned": 0,
+      "next_offset": null
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "text": "Evaluation mixed-win",
+      "action": "search",
+      "person": ""
+    },
+    "result": {
+      "memories": []
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "action": "select_tools",
+      "group": "game"
+    },
+    "success": true,
+    "result": {
+      "available_tools": [
+        "game",
+        "read_body"
+      ],
+      "state_changed": false
+    }
+  },
+  {
+    "arguments": {
+      "action": "game",
+      "name": "sokoban",
+      "moves": [
+        "right",
+        "right",
+        "right"
+      ]
+    },
+    "tool_arguments": {
+      "action": "simulate",
+      "name": "sokoban",
+      "moves": [
+        "right",
+        "right",
+        "right"
+      ]
+    },
+    "result": {
+      "state": {
+        "open": true,
+        "paused": false,
+        "game": "sokoban",
+        "seed": 1,
+        "moves": 0,
+        "outcome": null,
+        "progress": 0.0,
+        "games": [
+          "mastermind",
+          "sokoban",
+          "wordle"
+        ],
+        "ledger_records_all_games": 0
+      },
+      "board": "Level 2, 1 box(es) still off a goal:\n  #######\n  #@  $.#\n  #     #\n  #######",
+      "simulation": {
+        "moves": [
+          "right",
+          "right",
+          "right"
+        ],
+        "steps": [
+          {
+            "direction": "right",
+            "effect": "Moved right.",
+            "legal": true
+          },
+          {
+            "direction": "right",
+            "effect": "Moved right.",
+            "legal": true
+          },
+          {
+            "direction": "right",
+            "effect": "Moved right and pushed the box. Every box is on a goal.",
+            "legal": true
+          }
+        ],
+        "board": [
+          "#######",
+          "#   @*#",
+          "#     #",
+          "#######"
+        ],
+        "outcome": "won",
+        "would_win": true,
+        "executed": false
+      },
+      "text": "Simulation only. The saved board has not changed."
+    },
+    "success": true
+  }
+]

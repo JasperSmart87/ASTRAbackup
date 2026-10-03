@@ -1,0 +1,11 @@
+{
+  "question": "Watch test: Briefly describe the current view and whether a speech transcript is available. Use only the current evidence.",
+  "started": 1788883675.892705,
+  "elapsed_s": 9.388469219207764,
+  "result": {
+    "reply_complete": true,
+    "response": "The current view shows a YouTube interface playing a video titled *\"The $1 Warp Drive That Can Reach Mars in 3 Days\"* by Andrew Aurigema. No speech transcript is available for this window, as the audio is automatically generated and may contain errors due to music or singing. The video is playing in the active window, but no direct audio-to-text transcription is linked to this specific view.",
+    "speech_completion": "done",
+    "status": "success"
+  }
+}

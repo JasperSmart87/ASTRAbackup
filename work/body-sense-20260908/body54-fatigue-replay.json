@@ -1,0 +1,197 @@
+{
+  "source_episode": "54e8b714-3d1f-427e-891e-ca03df6859de",
+  "isolated_replay": true,
+  "record": {
+    "id": "e7b81efd-7a2b-4fb7-ab11-ebd5644e3be2",
+    "started_at": 1788924213.689293,
+    "planned_until": 1788924333.689293,
+    "source": "astra_choice",
+    "reason": "Saved-data replay",
+    "status": "timer_elapsed",
+    "baseline": {
+      "at": 1788924210.843,
+      "fatigue_at": 1788924210.843,
+      "energy_at": 1788924210.843,
+      "measurement_version": 4,
+      "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+      "posture": "standing",
+      "energy": 0,
+      "fatigue_reported": {
+        "leftShoulder": 1,
+        "rightShoulder": 1,
+        "leftElbow": 1,
+        "rightElbow": 1,
+        "neck": 1
+      }
+    },
+    "latest": {
+      "at": 1788924332.794,
+      "fatigue_at": 1788924332.794,
+      "energy_at": 1788924332.794,
+      "measurement_version": 4,
+      "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+      "posture": "lying",
+      "energy": 0.68,
+      "fatigue_reported": {}
+    },
+    "sample_count": 28,
+    "missing_samples": 0,
+    "version_changed": false,
+    "publisher_changed": false,
+    "lying_observed_s": 113.48,
+    "cause_established": false,
+    "fatigue_tracking_since": 1788924213.689293,
+    "fatigue_last_observed": {
+      "leftShoulder": {
+        "value": 0.0313,
+        "at": 1788924267.27,
+        "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+        "measurement_version": 4
+      },
+      "rightShoulder": {
+        "value": 0.0313,
+        "at": 1788924267.27,
+        "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+        "measurement_version": 4
+      },
+      "leftElbow": {
+        "value": 0.0313,
+        "at": 1788924267.27,
+        "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+        "measurement_version": 4
+      },
+      "rightElbow": {
+        "value": 0.0313,
+        "at": 1788924267.27,
+        "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+        "measurement_version": 4
+      },
+      "neck": {
+        "value": 0.0232,
+        "at": 1788924267.27,
+        "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+        "measurement_version": 4
+      }
+    },
+    "ended_at": 1788924333.689293,
+    "comparison": {
+      "samples_comparable": true,
+      "sample_limits": [],
+      "energy_comparable": true,
+      "energy_limits": []
+    },
+    "energy_change": 0.68,
+    "fatigue_changes_reported": {},
+    "observed_span_s": 121.95,
+    "timer_elapsed": true,
+    "observation_age_s": 2.9,
+    "observations_current": true,
+    "end_sample_gap_s": 0.9,
+    "fatigue_observations": {
+      "leftShoulder": {
+        "baseline": 1,
+        "last_observed": 0.0313,
+        "last_observed_at": 1788924267.27,
+        "observed_during_rest": true,
+        "in_latest_sample": false,
+        "seconds_before_latest_sample": 65.52,
+        "delta_from_baseline": -0.9687
+      },
+      "rightShoulder": {
+        "baseline": 1,
+        "last_observed": 0.0313,
+        "last_observed_at": 1788924267.27,
+        "observed_during_rest": true,
+        "in_latest_sample": false,
+        "seconds_before_latest_sample": 65.52,
+        "delta_from_baseline": -0.9687
+      },
+      "leftElbow": {
+        "baseline": 1,
+        "last_observed": 0.0313,
+        "last_observed_at": 1788924267.27,
+        "observed_during_rest": true,
+        "in_latest_sample": false,
+        "seconds_before_latest_sample": 65.52,
+        "delta_from_baseline": -0.9687
+      },
+      "rightElbow": {
+        "baseline": 1,
+        "last_observed": 0.0313,
+        "last_observed_at": 1788924267.27,
+        "observed_during_rest": true,
+        "in_latest_sample": false,
+        "seconds_before_latest_sample": 65.52,
+        "delta_from_baseline": -0.9687
+      },
+      "neck": {
+        "baseline": 1,
+        "last_observed": 0.0232,
+        "last_observed_at": 1788924267.27,
+        "observed_during_rest": true,
+        "in_latest_sample": false,
+        "seconds_before_latest_sample": 65.52,
+        "delta_from_baseline": -0.9768
+      }
+    },
+    "meaning": "Historical observations, not current state or proof of cause. timer_elapsed means elapsed time, not full recovery. lying_observed_s counts only consecutive lying samples no more than 6 seconds apart. Lying is a rest posture, not evidence of fatigue increasing. Missing fatigue keys are unreported, not measured zero. Per-channel last observations can precede the latest sample."
+  },
+  "model_view": {
+    "id": "e7b81efd-7a2b-4fb7-ab11-ebd5644e3be2",
+    "record_type": "historical rest observations",
+    "status": "timer_elapsed",
+    "started_at": 1788924213.689293,
+    "baseline_energy": {
+      "value": 0,
+      "measured": true
+    },
+    "last_observed_energy": {
+      "value": 0.68,
+      "measured": true
+    },
+    "last_observed_posture": "lying",
+    "comparison": {
+      "samples_comparable": true,
+      "sample_limits": [],
+      "energy_comparable": true,
+      "energy_limits": []
+    },
+    "fatigue_observations": [
+      {
+        "joints": [
+          "leftShoulder",
+          "rightShoulder",
+          "leftElbow",
+          "rightElbow"
+        ],
+        "baseline": 1,
+        "last_value_during_rest": 0.0313,
+        "observed_s_after_start": 53.58,
+        "change": -0.9687,
+        "direction": "decreased",
+        "reported_in_latest_sample": false,
+        "seconds_before_latest_sample": 65.52
+      },
+      {
+        "joints": [
+          "neck"
+        ],
+        "baseline": 1,
+        "last_value_during_rest": 0.0232,
+        "observed_s_after_start": 53.58,
+        "change": -0.9768,
+        "direction": "decreased",
+        "reported_in_latest_sample": false,
+        "seconds_before_latest_sample": 65.52
+      }
+    ],
+    "fatigue_history_coverage": "per-channel observations retained from rest start",
+    "energy_change": 0.68,
+    "energy_change_direction": "increased",
+    "lying_observed_s": 113.48,
+    "sample_count": 28,
+    "observed_span_s": 121.95,
+    "end_sample_gap_s": 0.9,
+    "cause_established": false
+  }
+}

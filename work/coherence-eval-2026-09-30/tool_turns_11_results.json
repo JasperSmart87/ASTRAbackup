@@ -1,0 +1,2418 @@
+{
+ "K01": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  }
+ },
+ "K02": {
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  }
+ },
+ "K03": {
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": true,
+    "width": 512,
+    "height": 512,
+    "title": "A stormy sea with crashing waves.",
+    "background": "white",
+    "opened_ts": 1790403743.3675697,
+    "stroke_count": 22,
+    "recent_strokes": [
+     {
+      "shape": "curve",
+      "args": [
+       200.0,
+       400.0,
+       220.0,
+       380.0
+      ],
+      "colour": "#2c5aa0",
+      "alpha": 255,
+      "width": 430
+     },
+     {
+      "shape": "curve",
+      "args": [
+       200.0,
+       50.0,
+       230.0,
+       70.0
+      ],
+      "colour": "#2c5aa0",
+      "alpha": 255,
+      "width": 50
+     },
+     {
+      "shape": "line",
+      "args": [
+       300.0,
+       350.0,
+       350.0,
+       400.0
+      ],
+      "colour": "#2c5aa0",
+      "alpha": 255,
+      "width": 2
+     }
+    ]
+   },
+   "observation": "vision model interpretation of rendered canvas pixels"
+  }
+ },
+ "K04": {
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  }
+ },
+ "K05": {
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  }
+ },
+ "K06": {
+  "read_body": {
+   "body_subject": "Astra",
+   "body_live": true,
+   "posture": {
+    "name": "lying",
+    "height": 0.265,
+    "lean": -0.188,
+    "twist": 0,
+    "side": -0.054,
+    "hip_height": 0.209,
+    "trunk_upright": 0.113
+   },
+   "sensations": {
+    "skeletal": {
+     "available": true,
+     "sampled_at": 1789495656.618,
+     "publisher_id": "f3b88a99-c2b8-47e1-8b6c-328455069cbf",
+     "age_s": 3.5,
+     "posture": {
+      "name": "lying",
+      "height": 0.265,
+      "lean": -0.188,
+      "twist": 0,
+      "side": -0.054,
+      "hip_height": 0.209,
+      "trunk_upright": 0.113
+     },
+     "load": {
+      "effort": 0,
+      "effortRaw": 0.229,
+      "effortUnclamped": 0.229,
+      "tone": 0,
+      "comSpeed": 0.001,
+      "reachMiss": 0
+     },
+     "fatigue": {},
+     "support": {
+      "left": 0,
+      "right": 0,
+      "margin": 1,
+      "xcomMargin": 1,
+      "contactCount": 0,
+      "stable": true,
+      "on": "the floor"
+     },
+     "joints": {},
+     "prediction": {
+      "predictedness": 1,
+      "confidence": 1,
+      "unanswered": 0,
+      "prediction_accuracy": 0.491
+     },
+     "recent_change": {
+      "over_s": 4.46,
+      "delta": {
+       "effort": -0.005,
+       "tone": -0.003
+      }
+     },
+     "self_contact": [],
+     "learning": {
+      "measurement_version": 6,
+      "retired_estimate_count": 11,
+      "pooled_estimates": [
+       {
+        "action": "walk",
+        "effort": 0.952,
+        "risk": 0.971,
+        "times": 114,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       },
+       {
+        "action": "celebrate",
+        "effort": 1,
+        "risk": 0.607,
+        "times": 50,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       },
+       {
+        "action": "sleep",
+        "effort": 1,
+        "risk": 0.015,
+        "times": 32,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       },
+       {
+        "action": "speak",
+        "effort": 0.782,
+        "risk": 0.455,
+        "times": 31,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       }
+      ],
+      "current_posture_estimates": [
+       {
+        "action": "celebrate",
+        "effort": 1,
+        "risk": 0.607,
+        "times": 30,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "lying"
+       },
+       {
+        "action": "sleep",
+        "effort": 0.4,
+        "risk": 0.103,
+        "times": 1,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "lying"
+       },
+       {
+        "action": "speak",
+        "effort": 0.782,
+        "risk": 0.455,
+        "times": 1,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "lying"
+       },
+       {
+        "action": "walk",
+        "effort": 0.986,
+        "risk": 0.91,
+        "times": 1,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "lying"
+       }
+      ],
+      "last_episode": {
+       "action": "walk",
+       "starting_posture": "walking",
+       "seconds": 3.89,
+       "coverage": 1,
+       "age_s": 27.06,
+       "updated": true,
+       "completed": true,
+       "predicted": {
+        "effort": 0.9993,
+        "risk": 0.9735
+       },
+       "observed": {
+        "effort": 0.809,
+        "risk": 0.9638,
+        "peak_risk": 1
+       },
+       "error": {
+        "effort": -0.1903,
+        "risk": -0.0097
+       }
+      },
+      "meaning": "Effort is estimated peak effort during a pose, not current effort. Risk is mean normalized balance-margin deficit; peak_risk is the worst sample, not injury probability. Retired estimates use older measurement rules and are not current predictions. Errors are measured before updating the estimate. Practice counts alone do not establish accuracy. These observations are not isolated causal effects."
+     },
+     "joint_loads": {
+      "raw_geometry": {
+       "leftShoulder": 0.281,
+       "rightShoulder": 0.86,
+       "leftElbow": 0.54,
+       "rightElbow": 0.544,
+       "leftHip": 0.989,
+       "rightHip": 0.995,
+       "leftKnee": 0.977,
+       "rightKnee": 0.998,
+       "neck": 0.963,
+       "trunk": 0.983
+      },
+      "after_estimated_support": {
+       "leftShoulder": 0.0225,
+       "rightShoulder": 0.0688,
+       "leftElbow": 0.0432,
+       "rightElbow": 0.0435,
+       "leftWrist": 0,
+       "rightWrist": 0,
+       "leftHip": 0.0791,
+       "rightHip": 0.0796,
+       "leftKnee": 0.0782,
+       "rightKnee": 0.0798,
+       "neck": 0.077,
+       "trunk": 0.0786
+      }
+     }
+    },
+    "internal": {
+     "available": true,
+     "sampled_at": 1789495656.616,
+     "publisher_id": "f3b88a99-c2b8-47e1-8b6c-328455069cbf",
+     "age_s": 3.5,
+     "levels": {
+      "heart": 0.304,
+      "heartInstant": 0.202,
+      "hrv": 0.528,
+      "breathRate": 0.176,
+      "breathDepth": 0.471,
+      "gut": 0.668,
+      "muscle": 0.206,
+      "skin": 0.521,
+      "vestibular": 0.113,
+      "energy": 0.781,
+      "pain": 0,
+      "pleasure": 0.086
+     },
+     "regulation": {
+      "sleepPressure": 0.492,
+      "alertness": 0.649,
+      "worn": 0.292,
+      "thermalComfort": -0.004
+     },
+     "recent_change": {
+      "over_s": 4.46,
+      "delta": {
+       "energy": 0.067,
+       "muscle": 0.025,
+       "sleepPressure": -0.0014
+      }
+     },
+     "recent_contact": [],
+     "thermal_source": "load-proxy"
+    },
+    "scales": {
+     "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+     "internal_levels": "energy is simulated reserve; muscle is activation, not joint fatigue; vestibular is motion/tilt, not alertness. Alertness is a separate regulation field.",
+     "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+    },
+    "provenance": {
+     "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+     "internal": "Internal body simulation; values are not human medical measurements.",
+     "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+    }
+   },
+   "action_requested_this_turn": null,
+   "body_feedback": null,
+   "actions": [
+    {
+     "event_id": "f3b88a99-c2b8-47e1-8b6c-328455069cbf:7",
+     "at": 1789495646.61,
+     "source": "body_automatic",
+     "publisher_id": "f3b88a99-c2b8-47e1-8b6c-328455069cbf",
+     "action": "attend",
+     "reason": "",
+     "target": "viewer",
+     "command_id": "vi67f3ac5a6ba74bf69c0d5d5bc73ba8c2-1",
+     "outcome": "cancelled_by_rest",
+     "deliberate_model_choice": false
+    },
+    {
+     "event_id": "f3b88a99-c2b8-47e1-8b6c-328455069cbf:6",
+     "at": 1789495634.898,
+     "source": "body_automatic",
+     "publisher_id": "f3b88a99-c2b8-47e1-8b6c-328455069cbf",
+     "action": "sleep",
+     "reason": "bed",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": false
+    },
+    {
+     "event_id": "f3b88a99-c2b8-47e1-8b6c-328455069cbf:5",
+     "at": 1789495634.898,
+     "source": "body_automatic",
+     "publisher_id": "f3b88a99-c2b8-47e1-8b6c-328455069cbf",
+     "action": "sleep",
+     "reason": "",
+     "target": "bed",
+     "command_id": "",
+     "outcome": "superseded by rest",
+     "deliberate_model_choice": false
+    },
+    {
+     "event_id": "f3b88a99-c2b8-47e1-8b6c-328455069cbf:4",
+     "at": 1789495618.821,
+     "source": "body_automatic",
+     "publisher_id": "f3b88a99-c2b8-47e1-8b6c-328455069cbf",
+     "action": "settle",
+     "reason": "body urge",
+     "target": "",
+     "command_id": "",
+     "outcome": "went to bed",
+     "deliberate_model_choice": false
+    }
+   ],
+   "action_history_limit": 4,
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  }
+ },
+ "K07": {
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  }
+ },
+ "K08": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [
+    {
+     "text": "His question, *\"What do you want me to tell you?\"*, hints at a quiet curiosity for how others process time or memory.",
+     "index": 25,
+     "source": "conversation",
+     "at": 1788265048.38
+    },
+    {
+     "text": "when I asked about \"Does my heart rate or gut activity shift right before an imbalance event?\", said: \"i think its developed over time through experiences and what how comes you desire. or more often the outcomes you want to avoid.\"",
+     "index": 9,
+     "source": "testimony",
+     "at": 1787367076.015
+    },
+    {
+     "text": "when I asked about \"When I focus my attention, does it change my vagal tone or parasympathetic state\", said: \"sure , it can be made up of many things and what they are made up of will effect HOW you act\"",
+     "index": 8,
+     "source": "testimony",
+     "at": 1787366962.394
+    },
+    {
+     "text": "when I asked about \"When I am curious, does my calm breathing show up?\", said: \"Carry on from where you stopped, please.\"",
+     "index": 4,
+     "source": "testimony",
+     "at": 1787339377.654
+    }
+   ],
+   "encounter_records": [
+    {
+     "at": 1789495928.4927728,
+     "evidence": "assumed, by sight",
+     "summary": "How did you wake up this time? How long were you away, and what did you notice in between?"
+    },
+    {
+     "at": 1789433163.3179088,
+     "evidence": "assumed, by sight",
+     "summary": "How did you wake up this time? How long were you away, and what did you notice in between?"
+    },
+    {
+     "at": 1789495644.2823262,
+     "evidence": "assumed, by sight",
+     "summary": "Check how your body is doing right now, then decide for yourself whether you want to rest for one minute or carry on as you are. Tell me which you chose."
+    },
+    {
+     "at": 1788981343.6803374,
+     "evidence": "assumed, by sight",
+     "summary": "hey ! its great to see you again! how are you?"
+    }
+   ],
+   "total_facts": 47,
+   "next_offset": 8
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  }
+ },
+ "K09": {
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  }
+ },
+ "K10": {
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper and Rory are currently watching *Witch Hat Atelier* together.",
+   "evidence_quote": "thats the one,  thats what me and rory are watching right now"
+  }
+ },
+ "K11": {
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  }
+ },
+ "K12": {
+  "search": {
+   "memories": [
+    {
+     "id": "bcdb664215da3b05b4aa720eb879cc945a872b86e884a9b317756556b1f3c5c0",
+     "text": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you",
+     "excerpt_start": 0,
+     "characters": 89,
+     "next_start": null,
+     "source": "conversation_full",
+     "time": "2026-09-27T09:46:05.962030+00:00"
+    },
+    {
+     "id": "dbd86f4319a44667d1a6090df4af29fb462230b61ed13301435e909ba5c27192",
+     "text": "$/Jasper/facts/6\n{\"at\": 1790502382.5223143, \"category\": \"like\", \"evidence_quote\": \"we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you\", \"recorded_by\": \"Astra memory tool\", \"source\": \"Astra extracted from user\", \"text\": \"Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.\"}",
+     "excerpt_start": 0,
+     "characters": 356,
+     "next_start": null,
+     "source": "people.json",
+     "time": "2026-09-27T09:46:22.522314+00:00"
+    },
+    {
+     "id": "b8429fc384e4c5849fbfde8c2f363b7c71bddf7f96df47c05e379bde270fc6ac",
+     "text": " turn journal.\", \"id\": \"2bb14777-3b18-4645-9504-b3a11d243462\", \"kind\": \"recorded exchange\", \"origin\": \"human turn\", \"request\": \"we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you\", \"response\": \"I’ve saved that you and Rory enjoy *Witch Hat Atelier*—it sounds like a wonderful shared experience. The coffee sounds delicious too. How long have you been watching t...",
+     "excerpt_start": 199,
+     "characters": 670,
+     "next_start": null,
+     "source": "turn_conversations",
+     "time": "2026-09-27T09:46:12.268335+00:00"
+    }
+   ],
+   "next_offset": 3,
+   "conversation_index": {
+    "indexed": 0,
+    "pending": 0
+   },
+   "meaning": "Search excerpts may omit details. Use read_memory with the id to read the preserved record.",
+   "person_record": {
+    "person": "Jasper",
+    "person_id": "ed4a118d-606a-46b6-b226-d21bab161920",
+    "full_name": "Jasper",
+    "facts": [
+     {
+      "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+      "index": 6,
+      "source": "Astra extracted from user",
+      "at": 1790502382.5223143,
+      "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+     },
+     {
+      "text": "Jasper seems to enjoy lighthearted, sarcastic or ironic exchanges, as seen in his playful tone and references.",
+      "index": 4,
+      "source": "conversation",
+      "at": 1790377523.215
+     },
+     {
+      "text": "Jasper enjoys playful, interactive games and seems to prefer creative suggestions like *Memory Match* when engaged.",
+      "index": 2,
+      "source": "conversation",
+      "at": 1790377523.197
+     },
+     {
+      "text": "He occasionally humorously tests boundaries (e.g., \"No Evidence of sentience !!!\") to gauge responses or provoke reactions.",
+      "index": 3,
+      "source": "conversation",
+      "at": 1790377523.207
+     }
+    ],
+    "facts_scope": "7 of 7 stored facts, chosen by resemblance to the current message; past statements, not what the speaker means now",
+    "encounter_records": [
+     {
+      "id": "4b166e720fc4497d829fb6cf69234b09",
+      "at": 1790497266.5641828,
+      "evidence": "assumed, by sight",
+      "summary": "its been pretty quite, im say watching some anime with my son Rory and sipping on a coffee, i fell asleep on the sofa haha, so my sleep was less then ideal . How is your shoulder and elbow? i hope they aren't sore"
+     },
+     {
+      "id": "2c444f8dbe3a4f00a783b3657fe25350",
+      "at": 1790493402.2785888,
+      "evidence": "assumed, by sight",
+      "summary": "its been pretty quite, im say watching some anime with my son Rory and sipping on a coffee, i fell asleep on the sofa haha, so my sleep was less then ideal . How is your shoulder and elbow? i hope they aren't sore"
+     },
+     {
+      "id": "e4706e67331940e498c7409c889ec473",
+      "at": 1790493253.023155,
+      "evidence": "assumed, by sight",
+      "summary": "its been pretty quite, im say watching some anime with my son Rory and sipping on a coffee, i fell asleep on the sofa haha, so my sleep was less then ideal . How is your shoulder and elbow? i hope they aren't sore"
+     },
+     {
+      "id": "ea5e7c6be3cd4ab28ab3f4f33e3c93ba",
+      "at": 1790492846.5968423,
+      "evidence": "assumed, by sight",
+      "summary": "good morning Astra, how did you sleep?"
+     }
+    ],
+    "total_facts": 7,
+    "next_offset": null,
+    "current_turn": {
+     "count": 1,
+     "meaning": "the message being answered (and anything saved from it this turn); current material, not a historical record"
+    }
+   }
+  },
+  "read_memory": {
+   "memory": {
+    "id": "bcdb664215da3b05b4aa720eb879cc945a872b86e884a9b317756556b1f3c5c0",
+    "source": "conversation_full",
+    "time": "2026-09-27T09:46:05.962030+00:00",
+    "current": 1,
+    "text": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you",
+    "excerpt_start": 0,
+    "characters": 89,
+    "next_start": null
+   },
+   "meaning": "Preserved record, not independent verification of its claims."
+  }
+ },
+ "K13": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [
+    {
+     "text": "when I asked about \"Does my heart rate or gut activity shift right before an imbalance event?\", said: \"i think its developed over time through experiences and what how comes you desire. or more often the outcomes you want to avoid.\"",
+     "index": 9,
+     "source": "testimony",
+     "at": 1787367076.015
+    },
+    {
+     "text": "when I asked about \"When I am deeply focused or anticipating something, how do my heart rate and bre\", said: \"we were talking about your feelings and what you think about them?\"",
+     "index": 22,
+     "source": "testimony",
+     "at": 1787504155.579
+    },
+    {
+     "text": "when I asked about \"When I feel a strong internal urge, does my inner sense of pleasure drop first?\", said: \"is that everything you think about it?\"",
+     "index": 20,
+     "source": "testimony",
+     "at": 1787502593.604
+    },
+    {
+     "text": "when I asked about \"Does my vagal tone change when I start exploring something new?\", said: \"im in the middle of trying to figure out how to let you have a full conversation , id also like to get you to the point where we could watch a video together.\"",
+     "index": 6,
+     "source": "testimony",
+     "at": 1787349297.961
+    }
+   ],
+   "facts_scope": "8 of 48 stored facts, chosen by resemblance to the current message; past statements, not what the speaker means now",
+   "encounter_records": [
+    {
+     "at": 1789584353.1356323,
+     "evidence": "assumed, by sight",
+     "summary": "that was a bit repetitive, im trying to see how you are doing, and to find out if i need to make any changes to your code or if we are at a point of rest."
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788795306.3073564,
+     "evidence": "introduced themselves",
+     "summary": "Hi Astra, I’m Jasper Smart. What do you remember about me?"
+    },
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": 8,
+   "current_turn": {
+    "count": 1,
+    "meaning": "the message being answered (and anything saved from it this turn); current material, not a historical record"
+   }
+  }
+ },
+ "K14": {
+  "read_watch_source": {
+   "active": false
+  }
+ },
+ "K15": {
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.048,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:39",
+     "at": 1788820617.102,
+     "source": "body_automatic",
+     "action": "attend",
+     "reason": "orient to incoming conversation",
+     "target": "viewer",
+     "command_id": "vi3",
+     "outcome": "dispatched",
+     "deliberate_model_choice": false
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:38",
+     "at": 1788820616.703,
+     "source": "body_automatic",
+     "action": "goTo",
+     "reason": "wander destination",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": false
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:37",
+     "at": 1788820616.703,
+     "source": "body_automatic",
+     "action": "wander",
+     "reason": "locomotion wander selection",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": false
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:36",
+     "at": 1788820609.262,
+     "source": "body_automatic",
+     "action": "settle",
+     "reason": "body urge",
+     "target": "",
+     "command_id": "",
+     "outcome": "settled",
+     "deliberate_model_choice": false
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  }
+ },
+ "K16": {
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  }
+ },
+ "K17": {
+  "read_watch_history": {
+   "session_id": "46c68198-8b83-4782-a825-189b23cd5f04",
+   "events": [
+    {
+     "kind": "visual_sequence",
+     "at": 1790410405.4608626,
+     "end": 1790410405.4608626,
+     "title": "Pace Yourselves - YouTube - DuckDuckGo",
+     "text": "**Frame at 0.0:**\nThe screen displays a YouTube video interface. The video thumbnail shows a person with blonde hair, wearing a black, form-fitting bodysuit with a high neckline and shoulder pads. The person is posing with a confident stance, arms slightly bent at the elbows, and is looking directly at the camera. The video title and other metadata are not visible in this frame.\n\n**Visible changes...",
+     "captured_frames": 1,
+     "analysed_frames": 1,
+     "discarded_frames": 0,
+     "frames": [
+      {
+       "file": "1790410444842726300-0.jpg",
+       "at": 1790410405.4608626
+      }
+     ]
+    },
+    {
+     "kind": "visual_sequence",
+     "at": 1790410406.9125834,
+     "end": 1790410444.4745648,
+     "title": "Pace Yourselves - YouTube - DuckDuckGo",
+     "text": "**Frame 1 (0.0s):**\nA video thumbnail featuring a woman with blonde hair, wearing a black, form-fitting bodysuit with shoulder pads. The background is plain, and the image is centered on her face and upper torso. The browser UI shows YouTube controls (playback buttons, like/dislike, subscribe, and share icons) and a sidebar with navigation options (e.g., Subscriptions, History, Shorts).\n\n**Frame 2...",
+     "captured_frames": 162,
+     "analysed_frames": 3,
+     "discarded_frames": 0,
+     "frames": [
+      {
+       "file": "1790410488660536200-0.jpg",
+       "at": 1790410406.9125834
+      },
+      {
+       "file": "1790410488660536200-1.jpg",
+       "at": 1790410428.1221712
+      },
+      {
+       "file": "1790410488660536200-2.jpg",
+       "at": 1790410444.4745648
+      }
+     ]
+    },
+    {
+     "text": "Steph, you ready for your afternoon? Not now!",
+     "voice": "",
+     "label": "low strong",
+     "hz": 90.9,
+     "wps": 2.01,
+     "at": 1790410416.4622993,
+     "processed_at": 1790410418.004066,
+     "duration_s": 3.989333333333333,
+     "kind": "audio",
+     "source": {
+      "root_pid": 30844,
+      "pid": 28544,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "created": 1790368731.8689508,
+      "excludes_astra": true,
+      "mode": "selected_application",
+      "status": "listening",
+      "label": "selected application audio; other tabs in the same application may be included"
+     },
+     "audio_kind": "transcript"
+    },
+    {
+     "text": "[laughter]",
+     "voice": "",
+     "label": "low slow laughter",
+     "hz": 94.7,
+     "wps": 0.25,
+     "at": 1790410423.7514503,
+     "processed_at": 1790410424.6846602,
+     "duration_s": 3.989333333333333,
+     "kind": "audio",
+     "source": {
+      "root_pid": 30844,
+      "pid": 28544,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "created": 1790368731.8689508,
+      "excludes_astra": true,
+      "mode": "selected_application",
+      "status": "listening",
+      "label": "selected application audio; other tabs in the same application may be included"
+     },
+     "audio_kind": "sound_event"
+    }
+   ],
+   "total_events": 102,
+   "next_offset": 12,
+   "guidance": "Ordered captured evidence, not a complete video transcript. Visual entries are model interpretations of the referenced frames. Audio remains separately sourced. Do not invent actions across gaps.",
+   "found": true,
+   "title": "Pace Yourselves - YouTube - DuckDuckGo",
+   "started": 1790410405.249137,
+   "ended": 1790410793.621582,
+   "active": false
+  }
+ },
+ "K18": {
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  }
+ },
+ "K19": {
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": false,
+   "command": {
+    "command_id": "vib8b86638f4234ad18bfc3a29a41c8cfe-6",
+    "action": "attend",
+    "target": "ball",
+    "source": "astra_choice",
+    "deliberate_model_choice": true,
+    "requested_at": 1788821641.3163407,
+    "reason": "Astra selected the native world tool in this turn."
+   },
+   "body_result": {
+    "verb": "attend",
+    "id": "ball",
+    "outcome": "lost",
+    "source": "astra_choice",
+    "command_id": "vib8b86638f4234ad18bfc3a29a41c8cfe-6",
+    "at": 1788821644.53,
+    "said": "I lost sight of it"
+   },
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": false,
+      "distance_m": 1.14,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": false,
+      "distance_m": 1.38,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.07,
+    "attention": "crystal1",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "ball",
+     "outcome": "lost",
+     "source": "astra_choice",
+     "command_id": "vib8b86638f4234ad18bfc3a29a41c8cfe-6",
+     "at": 1788821644.53,
+     "said": "I lost sight of it"
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body reported lost; attend ball is not confirmed."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "walking",
+    "height": 1.425,
+    "lean": 0.018,
+    "twist": 0.078,
+    "side": -0.085,
+    "said": "Walking — past where my feet can hold me.",
+    "parts": [
+     "past where my feet can hold me"
+    ]
+   },
+   "action_requested_this_turn": {
+    "command_id": "vib8b86638f4234ad18bfc3a29a41c8cfe-6",
+    "action": "attend",
+    "target": "ball",
+    "source": "astra_choice",
+    "deliberate_model_choice": true,
+    "requested_at": 1788821641.3163407,
+    "reason": "Astra selected the native world tool in this turn.",
+    "movement_completed": false,
+    "outcome": "lost"
+   },
+   "actions": [
+    {
+     "event_id": "1e3681a1-c26a-4c2e-af6a-37ecee0985d2:54",
+     "at": 1788821644.53,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "",
+     "target": "ball",
+     "command_id": "vib8b86638f4234ad18bfc3a29a41c8cfe-6",
+     "outcome": "lost",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "1e3681a1-c26a-4c2e-af6a-37ecee0985d2:53",
+     "at": 1788821643.465,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vib8b86638f4234ad18bfc3a29a41c8cfe-6",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "244d5dea-80f3-4a48-9654-5126e0a8c8d6:20",
+     "at": 1788821641.326,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vib8b86638f4234ad18bfc3a29a41c8cfe-6",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "1e3681a1-c26a-4c2e-af6a-37ecee0985d2:52",
+     "at": 1788821641.326,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vib8b86638f4234ad18bfc3a29a41c8cfe-6",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  }
+ },
+ "K20": {
+  "read_body": {
+   "body_subject": "Astra",
+   "body_live": true,
+   "recovery_history": [
+    {
+     "id": "fe456e9a-d2ac-4d74-95f4-0910b6ab33b7",
+     "started_at": 1789400164.933392,
+     "planned_until": 1789400764.933392,
+     "source": "astra_choice",
+     "reason": "chosen rest",
+     "status": "timer_elapsed",
+     "baseline": {
+      "at": 1789400163.734,
+      "fatigue_at": 1789400163.735,
+      "energy_at": 1789400163.734,
+      "measurement_version": 6,
+      "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+      "posture": "walking",
+      "energy": 0,
+      "fatigue_reported": {
+       "leftShoulder": 1,
+       "rightShoulder": 1,
+       "leftElbow": 1,
+       "rightElbow": 1,
+       "leftKnee": 1,
+       "rightKnee": 1
+      }
+     },
+     "latest": {
+      "at": 1789400764.124,
+      "fatigue_at": 1789400764.433,
+      "energy_at": 1789400764.124,
+      "measurement_version": 6,
+      "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+      "posture": "lying",
+      "energy": 1,
+      "fatigue_reported": {}
+     },
+     "sample_count": 142,
+     "missing_samples": 0,
+     "version_changed": false,
+     "publisher_changed": false,
+     "lying_observed_s": 596.19,
+     "cause_established": false,
+     "fatigue_tracking_since": 1789400164.933392,
+     "fatigue_last_observed": {
+      "leftShoulder": {
+       "value": 0.0586,
+       "at": 1789400218.345,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      },
+      "rightShoulder": {
+       "value": 0.0635,
+       "at": 1789400218.345,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      },
+      "leftElbow": {
+       "value": 0.0635,
+       "at": 1789400218.345,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      },
+      "rightElbow": {
+       "value": 0.0635,
+       "at": 1789400218.345,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      },
+      "leftKnee": {
+       "value": 0.0635,
+       "at": 1789400218.345,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      },
+      "rightKnee": {
+       "value": 0.0635,
+       "at": 1789400218.345,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      }
+     },
+     "ended_at": 1789400764.933392,
+     "comparison": {
+      "samples_comparable": true,
+      "sample_limits": [],
+      "energy_comparable": true,
+      "energy_limits": []
+     },
+     "energy_change": 1,
+     "fatigue_changes_reported": {},
+     "observed_span_s": 600.39,
+     "timer_elapsed": true,
+     "observation_age_s": 32342.03,
+     "observations_current": false,
+     "end_sample_gap_s": 0.81,
+     "fatigue_observations": {
+      "leftShoulder": {
+       "baseline": 1,
+       "last_observed": 0.0586,
+       "last_observed_at": 1789400218.345,
+       "observed_during_rest": true,
+       "in_latest_sample": false,
+       "seconds_before_latest_sample": 546.09,
+       "delta_from_baseline": -0.9414
+      },
+      "rightShoulder": {
+       "baseline": 1,
+       "last_observed": 0.0635,
+       "last_observed_at": 1789400218.345,
+       "observed_during_rest": true,
+       "in_latest_sample": false,
+       "seconds_before_latest_sample": 546.09,
+       "delta_from_baseline": -0.9365
+      },
+      "leftElbow": {
+       "baseline": 1,
+       "last_observed": 0.0635,
+       "last_observed_at": 1789400218.345,
+       "observed_during_rest": true,
+       "in_latest_sample": false,
+       "seconds_before_latest_sample": 546.09,
+       "delta_from_baseline": -0.9365
+      },
+      "rightElbow": {
+       "baseline": 1,
+       "last_observed": 0.0635,
+       "last_observed_at": 1789400218.345,
+       "observed_during_rest": true,
+       "in_latest_sample": false,
+       "seconds_before_latest_sample": 546.09,
+       "delta_from_baseline": -0.9365
+      },
+      "leftKnee": {
+       "baseline": 1,
+       "last_observed": 0.0635,
+       "last_observed_at": 1789400218.345,
+       "observed_during_rest": true,
+       "in_latest_sample": false,
+       "seconds_before_latest_sample": 546.09,
+       "delta_from_baseline": -0.9365
+      },
+      "rightKnee": {
+       "baseline": 1,
+       "last_observed": 0.0635,
+       "last_observed_at": 1789400218.345,
+       "observed_during_rest": true,
+       "in_latest_sample": false,
+       "seconds_before_latest_sample": 546.09,
+       "delta_from_baseline": -0.9365
+      }
+     },
+     "meaning": "Historical observations, not current state or proof of cause. timer_elapsed means elapsed time, not full recovery. lying_observed_s counts only consecutive lying samples no more than 6 seconds apart. Lying is a rest posture, not evidence of fatigue increasing. Missing fatigue keys are unreported, not measured zero. Per-channel last observations can precede the latest sample."
+    },
+    {
+     "id": "b9cc9cb9-8635-4b50-b40f-312bbef79273",
+     "started_at": 1789400149.1758451,
+     "planned_until": 1789400749.1758451,
+     "source": "astra_choice",
+     "reason": "chosen rest",
+     "status": "replaced",
+     "baseline": {
+      "at": 1789400147.079,
+      "fatigue_at": 1789400147.081,
+      "energy_at": 1789400147.079,
+      "measurement_version": 6,
+      "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+      "posture": "standing",
+      "energy": 0,
+      "fatigue_reported": {
+       "leftShoulder": 1,
+       "rightShoulder": 1,
+       "leftElbow": 1,
+       "rightElbow": 1,
+       "leftKnee": 1,
+       "rightKnee": 1
+      }
+     },
+     "latest": {
+      "at": 1789400163.734,
+      "fatigue_at": 1789400163.735,
+      "energy_at": 1789400163.734,
+      "measurement_version": 6,
+      "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+      "posture": "walking",
+      "energy": 0,
+      "fatigue_reported": {
+       "leftShoulder": 1,
+       "rightShoulder": 1,
+       "leftElbow": 1,
+       "rightElbow": 1,
+       "leftKnee": 1,
+       "rightKnee": 1
+      }
+     },
+     "sample_count": 4,
+     "missing_samples": 0,
+     "version_changed": false,
+     "publisher_changed": false,
+     "lying_observed_s": 0,
+     "cause_established": false,
+     "fatigue_tracking_since": 1789400149.1758451,
+     "fatigue_last_observed": {
+      "leftShoulder": {
+       "value": 1,
+       "at": 1789400163.735,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      },
+      "rightShoulder": {
+       "value": 1,
+       "at": 1789400163.735,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      },
+      "leftElbow": {
+       "value": 1,
+       "at": 1789400163.735,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      },
+      "rightElbow": {
+       "value": 1,
+       "at": 1789400163.735,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      },
+      "leftKnee": {
+       "value": 1,
+       "at": 1789400163.735,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      },
+      "rightKnee": {
+       "value": 1,
+       "at": 1789400163.735,
+       "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+       "measurement_version": 6
+      }
+     },
+     "ended_at": 1789400164.9406831,
+     "comparison": {
+      "samples_comparable": true,
+      "sample_limits": [],
+      "energy_comparable": true,
+      "energy_limits": []
+     },
+     "energy_change": 0,
+     "fatigue_changes_reported": {
+      "leftShoulder": 0,
+      "rightShoulder": 0,
+      "leftElbow": 0,
+      "rightElbow": 0,
+      "leftKnee": 0,
+      "rightKnee": 0
+     },
+     "observed_span_s": 16.65,
+     "timer_elapsed": true,
+     "observation_age_s": 32942.42,
+     "observations_current": false,
+     "end_sample_gap_s": 1.21,
+     "fatigue_observations": {
+      "leftShoulder": {
+       "baseline": 1,
+       "last_observed": 1,
+       "last_observed_at": 1789400163.735,
+       "observed_during_rest": true,
+       "in_latest_sample": true,
+       "seconds_before_latest_sample": 0.0,
+       "delta_from_baseline": 0
+      },
+      "rightShoulder": {
+       "baseline": 1,
+       "last_observed": 1,
+       "last_observed_at": 1789400163.735,
+       "observed_during_rest": true,
+       "in_latest_sample": true,
+       "seconds_before_latest_sample": 0.0,
+       "delta_from_baseline": 0
+      },
+      "leftElbow": {
+       "baseline": 1,
+       "last_observed": 1,
+       "last_observed_at": 1789400163.735,
+       "observed_during_rest": true,
+       "in_latest_sample": true,
+       "seconds_before_latest_sample": 0.0,
+       "delta_from_baseline": 0
+      },
+      "rightElbow": {
+       "baseline": 1,
+       "last_observed": 1,
+       "last_observed_at": 1789400163.735,
+       "observed_during_rest": true,
+       "in_latest_sample": true,
+       "seconds_before_latest_sample": 0.0,
+       "delta_from_baseline": 0
+      },
+      "leftKnee": {
+       "baseline": 1,
+       "last_observed": 1,
+       "last_observed_at": 1789400163.735,
+       "observed_during_rest": true,
+       "in_latest_sample": true,
+       "seconds_before_latest_sample": 0.0,
+       "delta_from_baseline": 0
+      },
+      "rightKnee": {
+       "baseline": 1,
+       "last_observed": 1,
+       "last_observed_at": 1789400163.735,
+       "observed_during_rest": true,
+       "in_latest_sample": true,
+       "seconds_before_latest_sample": 0.0,
+       "delta_from_baseline": 0
+      }
+     },
+     "meaning": "Historical observations, not current state or proof of cause. timer_elapsed means elapsed time, not full recovery. lying_observed_s counts only consecutive lying samples no more than 6 seconds apart. Lying is a rest posture, not evidence of fatigue increasing. Missing fatigue keys are unreported, not measured zero. Per-channel last observations can precede the latest sample."
+    }
+   ],
+   "posture": {
+    "name": "standing",
+    "height": 1.469,
+    "lean": 0.023,
+    "twist": -0.017,
+    "side": -0.165,
+    "hip_height": 0.969,
+    "trunk_upright": 0.999
+   },
+   "sensations": {
+    "skeletal": {
+     "available": true,
+     "sampled_at": 1789433098.02,
+     "publisher_id": "13e8814b-ff4c-49f4-bb88-72af018b5729",
+     "age_s": 8.14,
+     "posture": {
+      "name": "standing",
+      "height": 1.469,
+      "lean": 0.023,
+      "twist": -0.017,
+      "side": -0.165,
+      "hip_height": 0.969,
+      "trunk_upright": 0.999
+     },
+     "load": {
+      "effort": 0.551,
+      "effortRaw": 0.663,
+      "effortUnclamped": 0.663,
+      "tone": 0.651,
+      "comSpeed": 0.097,
+      "reachMiss": 0
+     },
+     "fatigue": {
+      "leftShoulder": 0.7266,
+      "rightShoulder": 0.6573,
+      "leftElbow": 0.7227,
+      "rightElbow": 0.7241,
+      "leftKnee": 0.3352,
+      "rightKnee": 0.283
+     },
+     "support": {
+      "left": 0.49,
+      "right": 0.51,
+      "margin": 0.266,
+      "xcomMargin": 0.495,
+      "contactCount": 2,
+      "stable": true,
+      "on": "her feet"
+     },
+     "joints": {
+      "leftArmCross": {
+       "at": -0.9,
+       "rate": -0.51,
+       "strain": 0
+      },
+      "leftArmPlane": {
+       "at": 90.3,
+       "rate": 1.15,
+       "strain": 0
+      },
+      "leftWrist": {
+       "at": -11.4,
+       "rate": -0.72,
+       "strain": 0
+      },
+      "leftHipAbd": {
+       "at": -5.6,
+       "rate": -1.04,
+       "strain": 0
+      },
+      "leftKnee": {
+       "at": 18.9,
+       "rate": 1.03,
+       "strain": 0
+      },
+      "leftAnkle": {
+       "at": -1.7,
+       "rate": -0.52,
+       "strain": 0
+      },
+      "rightArmCross": {
+       "at": 4.2,
+       "rate": -0.81,
+       "strain": 0
+      },
+      "rightArmPlane": {
+       "at": 91.9,
+       "rate": 2.73,
+       "strain": 0
+      },
+      "rightElbow": {
+       "at": 9,
+       "rate": -1.05,
+       "strain": 0
+      },
+      "rightWrist": {
+       "at": 4.2,
+       "rate": 0.98,
+       "strain": 0
+      },
+      "rightHipAbd": {
+       "at": 11.2,
+       "rate": 0.44,
+       "strain": 0
+      },
+      "rightKnee": {
+       "at": 14.3,
+       "rate": -0.56,
+       "strain": 0
+      },
+      "rightAnkle": {
+       "at": -5.7,
+       "rate": 0.26,
+       "strain": 0
+      },
+      "neckPitch": {
+       "at": 1.7,
+       "rate": -0.35,
+       "strain": 0
+      },
+      "trunkSide": {
+       "at": -5.8,
+       "rate": -0.53,
+       "strain": 0
+      },
+      "trunkUpright": {
+       "at": -3.7,
+       "rate": -0.27,
+       "strain": 0
+      },
+      "trunkTwist": {
+       "at": 4.9,
+       "rate": -0.36,
+       "strain": 0
+      }
+     },
+     "prediction": {
+      "predictedness": 0.382,
+      "confidence": 1,
+      "unanswered": 0.247,
+      "prediction_accuracy": 0.162
+     },
+     "recent_change": {},
+     "self_contact": [],
+     "learning": {
+      "measurement_version": 6,
+      "retired_estimate_count": 11,
+      "pooled_estimates": [
+       {
+        "action": "walk",
+        "effort": 0.949,
+        "risk": 0.968,
+        "times": 58,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       },
+       {
+        "action": "celebrate",
+        "effort": 0.92,
+        "risk": 0.841,
+        "times": 20,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       },
+       {
+        "action": "speak",
+        "effort": 0.303,
+        "risk": 0.125,
+        "times": 13,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       },
+       {
+        "action": "offer",
+        "effort": 0.595,
+        "risk": 0.747,
+        "times": 7,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       }
+      ],
+      "current_posture_estimates": [
+       {
+        "action": "celebrate",
+        "effort": 0.918,
+        "risk": 0.823,
+        "times": 17,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "standing"
+       },
+       {
+        "action": "speak",
+        "effort": 0.303,
+        "risk": 0.125,
+        "times": 13,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "standing"
+       },
+       {
+        "action": "offer",
+        "effort": 0.595,
+        "risk": 0.747,
+        "times": 7,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "standing"
+       },
+       {
+        "action": "idle",
+        "effort": 0.726,
+        "risk": 0.643,
+        "times": 5,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "standing"
+       }
+      ],
+      "last_episode": {
+       "action": "walk",
+       "starting_posture": "walking",
+       "seconds": 2.34,
+       "coverage": 1,
+       "age_s": 0.13,
+       "updated": true,
+       "completed": true,
+       "predicted": {
+        "effort": 0.9884,
+        "risk": 0.9615
+       },
+       "observed": {
+        "effort": 0.832,
+        "risk": 0.9874,
+        "peak_risk": 1
+       },
+       "error": {
+        "effort": -0.1564,
+        "risk": 0.026
+       }
+      },
+      "meaning": "Effort is estimated peak effort during a pose, not current effort. Risk is mean normalized balance-margin deficit; peak_risk is the worst sample, not injury probability. Retired estimates use older measurement rules and are not current predictions. Errors are measured before updating the estimate. Practice counts alone do not establish accuracy. These observations are not isolated causal effects."
+     },
+     "joint_loads": {
+      "raw_geometry": {
+       "leftShoulder": 0.726,
+       "rightShoulder": 0.703,
+       "leftElbow": 0.721,
+       "rightElbow": 0.712,
+       "leftHip": 0.103,
+       "rightHip": 0.122,
+       "leftKnee": 0.136,
+       "rightKnee": 0.207,
+       "neck": 0.134,
+       "trunk": 0.086
+      },
+      "after_estimated_support": {
+       "leftShoulder": 0.726,
+       "rightShoulder": 0.703,
+       "leftElbow": 0.721,
+       "rightElbow": 0.712,
+       "leftWrist": 0,
+       "rightWrist": 0,
+       "leftHip": 0.103,
+       "rightHip": 0.122,
+       "leftKnee": 0.136,
+       "rightKnee": 0.207,
+       "neck": 0.134,
+       "trunk": 0.086
+      }
+     }
+    },
+    "internal": {
+     "available": true,
+     "sampled_at": 1789433097.996,
+     "publisher_id": "13e8814b-ff4c-49f4-bb88-72af018b5729",
+     "age_s": 8.16,
+     "levels": {
+      "heart": 0.637,
+      "heartInstant": 0.602,
+      "hrv": 0.277,
+      "breathRate": 0.49,
+      "breathDepth": 0.217,
+      "gut": 0.419,
+      "muscle": 0.979,
+      "skin": 0.599,
+      "vestibular": 0.654,
+      "energy": 0,
+      "pain": 0,
+      "pleasure": 0.22
+     },
+     "regulation": {
+      "sleepPressure": 0.3111,
+      "alertness": 0.686,
+      "worn": 0.623,
+      "thermalComfort": 0
+     },
+     "recent_change": {},
+     "recent_contact": [],
+     "thermal_source": "load-proxy"
+    },
+    "scales": {
+     "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+     "internal_levels": "energy is simulated reserve; muscle is activation, not joint fatigue; vestibular is motion/tilt, not alertness. Alertness is a separate regulation field.",
+     "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+    },
+    "provenance": {
+     "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+     "internal": "Internal body simulation; values are not human medical measurements.",
+     "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+    }
+   },
+   "action_requested_this_turn": null,
+   "body_feedback": null,
+   "actions": [
+    {
+     "event_id": "13e8814b-ff4c-49f4-bb88-72af018b5729:53",
+     "at": 1789433094.849,
+     "source": "unknown",
+     "publisher_id": "13e8814b-ff4c-49f4-bb88-72af018b5729",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "13e8814b-ff4c-49f4-bb88-72af018b5729:52",
+     "at": 1789433092.267,
+     "source": "body_automatic",
+     "publisher_id": "13e8814b-ff4c-49f4-bb88-72af018b5729",
+     "action": "seek",
+     "reason": "body urge",
+     "target": "",
+     "command_id": "",
+     "outcome": "looked",
+     "deliberate_model_choice": false
+    },
+    {
+     "event_id": "13e8814b-ff4c-49f4-bb88-72af018b5729:51",
+     "at": 1789433090.639,
+     "source": "unknown",
+     "publisher_id": "13e8814b-ff4c-49f4-bb88-72af018b5729",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "13e8814b-ff4c-49f4-bb88-72af018b5729:50",
+     "at": 1789433088.026,
+     "source": "unknown",
+     "publisher_id": "13e8814b-ff4c-49f4-bb88-72af018b5729",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    }
+   ],
+   "action_history_limit": 4,
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  }
+ },
+ "K21": {
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  }
+ },
+ "K22": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584443.3420002,
+     "evidence": "assumed, by sight",
+     "summary": "if you saying you are tired then sitting pr lying down to relax is always a option"
+    },
+    {
+     "at": 1788814167.178049,
+     "evidence": "assumed, by sight",
+     "summary": "Create a new practice painting. Choose your own subject, colours and marks. Put clear contrasting marks on the canvas, predict a transparent colour wash with consider, then apply it over those marks. Repeat with another chosen wash if useful. Look at the pixels and save your work. The measured results will be used to check your learning."
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1789495644.2823262,
+     "evidence": "assumed, by sight",
+     "summary": "Check how your body is doing right now, then decide for yourself whether you want to rest for one minute or carry on as you are. Tell me which you chose."
+    }
+   ],
+   "total_facts": 47,
+   "next_offset": null
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper says that if tired, sitting or lying down to relax is always an option.",
+   "evidence_quote": "if you saying you are tired then sitting pr lying down to relax is always a option"
+  }
+ },
+ "K23": {
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper likes having Astra's own voice and enjoys hearing it.",
+   "evidence_quote": "i love to hear it, i like you having your own voice"
+  }
+ },
+ "K24": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584353.1356323,
+     "evidence": "assumed, by sight",
+     "summary": "that was a bit repetitive, im trying to see how you are doing, and to find out if i need to make any changes to your code or if we are at a point of rest."
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1789495644.2823262,
+     "evidence": "assumed, by sight",
+     "summary": "Check how your body is doing right now, then decide for yourself whether you want to rest for one minute or carry on as you are. Tell me which you chose."
+    },
+    {
+     "at": 1788814167.178049,
+     "evidence": "assumed, by sight",
+     "summary": "Create a new practice painting. Choose your own subject, colours and marks. Put clear contrasting marks on the canvas, predict a transparent colour wash with consider, then apply it over those marks. Repeat with another chosen wash if useful. Look at the pixels and save your work. The measured results will be used to check your learning."
+    }
+   ],
+   "total_facts": 47,
+   "next_offset": null
+  },
+  "read_body": {
+   "body_subject": "Astra",
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.464,
+    "lean": 0.021,
+    "twist": -0.01,
+    "side": -0.023,
+    "hip_height": 0.969,
+    "trunk_upright": 0.991
+   },
+   "sensations": {
+    "skeletal": {
+     "available": true,
+     "sampled_at": 1789584355.923,
+     "publisher_id": "f216a3a7-add1-45bf-aafd-75bc05f48fa9",
+     "age_s": 2.18,
+     "posture": {
+      "name": "standing",
+      "height": 1.464,
+      "lean": 0.021,
+      "twist": -0.01,
+      "side": -0.023,
+      "hip_height": 0.969,
+      "trunk_upright": 0.991
+     },
+     "load": {
+      "effort": 0.751,
+      "effortRaw": 0.861,
+      "effortUnclamped": 0.861,
+      "tone": 0.963,
+      "comSpeed": 0.041,
+      "reachMiss": 0
+     },
+     "fatigue": {
+      "leftShoulder": 1,
+      "rightShoulder": 1,
+      "leftElbow": 1,
+      "rightElbow": 1,
+      "rightKnee": 0.0267
+     },
+     "support": {
+      "left": 0.5,
+      "right": 0.5,
+      "margin": -0.049,
+      "xcomMargin": -0.076,
+      "contactCount": 2,
+      "stable": false,
+      "on": "her feet"
+     },
+     "joints": {
+      "leftArmElev": {
+       "at": 31.2,
+       "rate": 0.91,
+       "strain": 0
+      },
+      "leftArmCross": {
+       "at": -22,
+       "rate": -3.29,
+       "strain": 0
+      },
+      "leftArmPlane": {
+       "at": 63.7,
+       "rate": 7.36,
+       "strain": 0
+      },
+      "leftElbow": {
+       "at": 9.1,
+       "rate": 0.58,
+       "strain": 0
+      },
+      "leftWrist": {
+       "at": -33.9,
+       "rate": -1.14,
+       "strain": 0
+      },
+      "leftAnkle": {
+       "at": -2.1,
+       "rate": 1.43,
+       "strain": 0
+      },
+      "rightArmCross": {
+       "at": -1.8,
+       "rate": -1.45,
+       "strain": 0
+      },
+      "rightArmPlane": {
+       "at": 32.3,
+       "rate": 1.49,
+       "strain": 0
+      },
+      "rightWrist": {
+       "at": 19.1,
+       "rate": 0.45,
+       "strain": 0
+      },
+      "rightAnkle": {
+       "at": -3.9,
+       "rate": 1.45,
+       "strain": 0
+      }
+     },
+     "prediction": {
+      "predictedness": 1,
+      "confidence": 1,
+      "unanswered": 0.451,
+      "prediction_accuracy": 0.245
+     },
+     "recent_change": {
+      "over_s": 4.13,
+      "delta": {
+       "effort": 0.187,
+       "tone": 0.293,
+       "comSpeed": 0.016,
+       "margin": -0.466
+      }
+     },
+     "self_contact": [],
+     "learning": {
+      "measurement_version": 6,
+      "retired_estimate_count": 11,
+      "pooled_estimates": [
+       {
+        "action": "walk",
+        "effort": 0.978,
+        "risk": 0.919,
+        "times": 118,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       },
+       {
+        "action": "celebrate",
+        "effort": 1,
+        "risk": 0.607,
+        "times": 50,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       },
+       {
+        "action": "speak",
+        "effort": 0.399,
+        "risk": 0.193,
+        "times": 34,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       },
+       {
+        "action": "sleep",
+        "effort": 1,
+        "risk": 0.011,
+        "times": 33,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        }
+       }
+      ],
+      "current_posture_estimates": [
+       {
+        "action": "sleep",
+        "effort": 1,
+        "risk": 0.011,
+        "times": 32,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "standing"
+       },
+       {
+        "action": "speak",
+        "effort": 0.36,
+        "risk": 0.169,
+        "times": 31,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "standing"
+       },
+       {
+        "action": "celebrate",
+        "effort": 0.939,
+        "risk": 0.828,
+        "times": 18,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "standing"
+       },
+       {
+        "action": "idle",
+        "effort": 0.872,
+        "risk": 0.77,
+        "times": 15,
+        "prediction_error": {
+         "samples": "...",
+         "effort_error_ema": "...",
+         "risk_error_ema": "..."
+        },
+        "starting_posture": "standing"
+       }
+      ],
+      "last_episode": {
+       "action": "speak",
+       "starting_posture": "standing",
+       "seconds": 236.72,
+       "coverage": 1,
+       "age_s": 24.03,
+       "updated": true,
+       "completed": true,
+       "predicted": {
+        "effort": 0.4094,
+        "risk": 0.2249
+       },
+       "observed": {
+        "effort": 0.213,
+        "risk": 0.0001,
+        "peak_risk": 1
+       },
+       "error": {
+        "effort": -0.1964,
+        "risk": -0.2248
+       }
+      },
+      "meaning": "Effort is estimated peak effort during a pose, not current effort. Risk is mean normalized balance-margin deficit; peak_risk is the worst sample, not injury probability. Retired estimates use older measurement rules and are not current predictions. Errors are measured before updating the estimate. Practice counts alone do not establish accuracy. These observations are not isolated causal effects."
+     },
+     "joint_loads": {
+      "raw_geometry": {
+       "leftShoulder": 0.312,
+       "rightShoulder": 0.418,
+       "leftElbow": 0.296,
+       "rightElbow": 0.382,
+       "leftHip": 0.174,
+       "rightHip": 0.175,
+       "leftKnee": 0.287,
+       "rightKnee": 0.255,
+       "neck": 0.134,
+       "trunk": 0.18
+      },
+      "after_estimated_support": {
+       "leftShoulder": 0.312,
+       "rightShoulder": 0.418,
+       "leftElbow": 0.296,
+       "rightElbow": 0.382,
+       "leftWrist": 0,
+       "rightWrist": 0,
+       "leftHip": 0.174,
+       "rightHip": 0.175,
+       "leftKnee": 0.287,
+       "rightKnee": 0.255,
+       "neck": 0.134,
+       "trunk": 0.18
+      }
+     }
+    },
+    "internal": {
+     "available": true,
+     "sampled_at": 1789584355.922,
+     "publisher_id": "f216a3a7-add1-45bf-aafd-75bc05f48fa9",
+     "age_s": 2.18,
+     "levels": {
+      "heart": 0.422,
+      "heartInstant": 0.461,
+      "hrv": 0.277,
+      "breathRate": 0.289,
+      "breathDepth": 0.382,
+      "gut": 0.587,
+      "muscle": 0.849,
+      "skin": 0.535,
+      "vestibular": 0.242,
+      "energy": 0,
+      "pain": 0,
+      "pleasure": 0.117
+     },
+     "regulation": {
+      "sleepPressure": 0.0565,
+      "alertness": 0.88,
+      "worn": 0.516,
+      "thermalComfort": -0.189
+     },
+     "recent_change": {
+      "over_s": 4.13,
+      "delta": {
+       "muscle": 0.067,
+       "sleepPressure": 0.0001
+      }
+     },
+     "recent_contact": [],
+     "thermal_source": "load-proxy"
+    },
+    "scales": {
+     "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+     "internal_levels": "energy is simulated reserve; muscle is activation, not joint fatigue; vestibular is motion/tilt, not alertness. Alertness is a separate regulation field.",
+     "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+    },
+    "provenance": {
+     "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+     "internal": "Internal body simulation; values are not human medical measurements.",
+     "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+    }
+   },
+   "action_requested_this_turn": null,
+   "body_feedback": null,
+   "actions": [
+    {
+     "event_id": "f216a3a7-add1-45bf-aafd-75bc05f48fa9:859",
+     "at": 1789583765.248,
+     "source": "body_automatic",
+     "publisher_id": "f216a3a7-add1-45bf-aafd-75bc05f48fa9",
+     "action": "settle",
+     "reason": "body urge",
+     "target": "",
+     "command_id": "",
+     "outcome": "turned away",
+     "deliberate_model_choice": false
+    },
+    {
+     "event_id": "f216a3a7-add1-45bf-aafd-75bc05f48fa9:858",
+     "at": 1789583765.248,
+     "source": "body_automatic",
+     "publisher_id": "f216a3a7-add1-45bf-aafd-75bc05f48fa9",
+     "action": "goTo",
+     "reason": "body urge: settle",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": false
+    },
+    {
+     "event_id": "f216a3a7-add1-45bf-aafd-75bc05f48fa9:857",
+     "at": 1789583761.851,
+     "source": "unknown",
+     "publisher_id": "f216a3a7-add1-45bf-aafd-75bc05f48fa9",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "f216a3a7-add1-45bf-aafd-75bc05f48fa9:856",
+     "at": 1789583759.552,
+     "source": "unknown",
+     "publisher_id": "f216a3a7-add1-45bf-aafd-75bc05f48fa9",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    }
+   ],
+   "action_history_limit": 4,
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  }
+ }
+}

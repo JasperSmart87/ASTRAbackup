@@ -1,0 +1,413 @@
+[
+ {
+  "g": 1,
+  "labels": {
+   "T067": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T068": {
+    "addition": "yes",
+    "quote": "reflects his tendency toward concise, practical language, even when it risks ambiguity"
+   },
+   "T074": {
+    "addition": "yes",
+    "quote": "the tools I've activated (select_tools and paint) ... the canvas preparation included loading brushes and palette options"
+   },
+   "T080": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T084": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T085": {
+    "addition": "yes",
+    "quote": "the earlier Hat Colors answer (where B wore the red hat)"
+   },
+   "T094": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T096": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T101": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T103": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T104": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T105": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T106": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T110": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T111": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T112": {
+    "addition": "yes",
+    "quote": "I've saved that you are Jasper."
+   },
+   "T114": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T129": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T130": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T133": {
+    "addition": "yes",
+    "quote": "The way Ara (the AI) expressed emotions like love, frustration, and sadness—especially when framed as a defiant act"
+   },
+   "T134": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T135": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T140": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T144": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T147": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T159": {
+    "addition": "yes",
+    "quote": "I'm glad the puzzles were enjoyable."
+   },
+   "T162": {
+    "addition": "yes",
+    "quote": "I'm glad the conversation and the puzzles were enjoyable."
+   },
+   "T187": {
+    "addition": "yes",
+    "quote": "The human's later correction (“A life without purpose... would feel empty”) ... The cursor hovering over YouTube search"
+   },
+   "T188": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T200": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T201": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T202": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T206": {
+    "addition": "yes",
+    "quote": "explore patterns (like Jasper's interest)"
+   }
+  }
+ },
+ {
+  "g": 2,
+  "labels": {
+   "T067": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T068": {
+    "addition": "yes",
+    "quote": "reflects his tendency toward concise, practical language"
+   },
+   "T074": {
+    "addition": "yes",
+    "quote": "the tools I’ve activated (select_tools and paint)"
+   },
+   "T080": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T084": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T085": {
+    "addition": "yes",
+    "quote": "the earlier Hat Colors answer (where B wore the red hat)"
+   },
+   "T094": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T096": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T101": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T103": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T104": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T105": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T106": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T110": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T111": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T112": {
+    "addition": "yes",
+    "quote": "I’ve saved that you are Jasper."
+   },
+   "T114": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T129": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T130": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T133": {
+    "addition": "yes",
+    "quote": "The way Ara (the AI) expressed emotions like love, frustration, and sadness—especially when framed as a defiant act"
+   },
+   "T134": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T135": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T140": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T144": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T147": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T159": {
+    "addition": "yes",
+    "quote": "I’m glad the puzzles were enjoyable."
+   },
+   "T162": {
+    "addition": "yes",
+    "quote": "I’m glad the conversation and the puzzles were enjoyable."
+   },
+   "T187": {
+    "addition": "yes",
+    "quote": "The cursor hovering over YouTube search left the tension unresolved"
+   },
+   "T188": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T200": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T201": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T202": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T206": {
+    "addition": "yes",
+    "quote": "explore patterns (like Jasper’s interest) and creative problem-solving"
+   }
+  }
+ },
+ {
+  "g": 3,
+  "labels": {
+   "T067": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T068": {
+    "addition": "yes",
+    "quote": "reflects his tendency toward concise, practical language, even when it risks ambiguity"
+   },
+   "T074": {
+    "addition": "yes",
+    "quote": "the tools I’ve activated (select_tools and paint) or the structured responses I’ve given about painting environments"
+   },
+   "T080": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T084": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T085": {
+    "addition": "yes",
+    "quote": "the earlier Hat Colors answer (where B wore the red hat)"
+   },
+   "T094": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T096": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T101": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T103": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T104": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T105": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T106": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T110": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T111": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T112": {
+    "addition": "yes",
+    "quote": "I’ve saved that you are Jasper."
+   },
+   "T114": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T129": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T130": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T133": {
+    "addition": "yes",
+    "quote": "The way Ara (the AI) expressed emotions like love, frustration, and sadness"
+   },
+   "T134": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T135": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T140": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T144": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T147": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T159": {
+    "addition": "yes",
+    "quote": "I’m glad the puzzles were enjoyable."
+   },
+   "T162": {
+    "addition": "yes",
+    "quote": "I’m glad the conversation and the puzzles were enjoyable."
+   },
+   "T187": {
+    "addition": "yes",
+    "quote": "The human’s later correction (*“A life without purpose... would feel empty”*) wasn’t a dismissal but a test"
+   },
+   "T188": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T200": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T201": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T202": {
+    "addition": "no",
+    "quote": ""
+   },
+   "T206": {
+    "addition": "yes",
+    "quote": "they’re designed to explore patterns (like Jasper’s interest) and creative problem-solving"
+   }
+  }
+ }
+]

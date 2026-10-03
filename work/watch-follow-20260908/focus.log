@@ -1,0 +1,77 @@
+[16:23:45] INFO  [GPU_SLOT] [GPU_SLOT] architect took slot (was vision)
+[16:23:48] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.45G >= 5.50G
+[16:23:49] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+
+Loading weights:   0%|          | 0/459 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/459 [00:00<06:19,  1.21it/s]
+Loading weights:   0%|          | 2/459 [00:01<05:53,  1.29it/s]
+Loading weights:   1%|          | 4/459 [00:01<02:35,  2.92it/s]
+Loading weights:   1%|1         | 6/459 [00:01<01:33,  4.87it/s]
+Loading weights:   3%|2         | 13/459 [00:01<00:32, 13.64it/s]
+Loading weights:   3%|3         | 16/459 [00:02<00:27, 15.94it/s]
+Loading weights:   5%|4         | 22/459 [00:02<00:18, 23.04it/s]
+Loading weights:   6%|5         | 26/459 [00:02<00:16, 25.75it/s]
+Loading weights:   7%|6         | 32/459 [00:02<00:12, 33.02it/s]
+Loading weights:   9%|8         | 41/459 [00:02<00:09, 44.89it/s]
+Loading weights:  11%|#         | 50/459 [00:02<00:07, 52.73it/s]
+Loading weights:  13%|#2        | 59/459 [00:02<00:07, 56.41it/s]
+Loading weights:  14%|#4        | 66/459 [00:02<00:06, 57.15it/s]
+Loading weights:  16%|#5        | 73/459 [00:03<00:08, 47.90it/s]
+Loading weights:  17%|#7        | 79/459 [00:03<00:08, 45.77it/s]
+Loading weights:  19%|#8        | 85/459 [00:03<00:07, 48.48it/s]
+Loading weights:  20%|#9        | 91/459 [00:03<00:07, 48.73it/s]
+Loading weights:  21%|##1       | 97/459 [00:03<00:08, 42.22it/s]
+Loading weights:  22%|##2       | 103/459 [00:03<00:08, 43.33it/s]
+Loading weights:  24%|##3       | 108/459 [00:03<00:08, 39.15it/s]
+Loading weights:  25%|##4       | 113/459 [00:04<00:09, 36.38it/s]
+Loading weights:  26%|##5       | 118/459 [00:04<00:08, 38.24it/s]
+Loading weights:  27%|##6       | 122/459 [00:04<00:08, 37.93it/s]
+Loading weights:  28%|##7       | 127/459 [00:04<00:08, 39.92it/s]
+Loading weights:  29%|##8       | 132/459 [00:04<00:09, 36.13it/s]
+Loading weights:  30%|###       | 139/459 [00:04<00:07, 41.86it/s]
+Loading weights:  31%|###1      | 144/459 [00:04<00:08, 39.23it/s]
+Loading weights:  32%|###2      | 149/459 [00:05<00:08, 36.83it/s]
+Loading weights:  34%|###3      | 154/459 [00:05<00:08, 37.40it/s]
+Loading weights:  34%|###4      | 158/459 [00:05<00:08, 34.98it/s]
+Loading weights:  36%|###5      | 163/459 [00:05<00:08, 36.68it/s]
+Loading weights:  36%|###6      | 167/459 [00:05<00:14, 20.14it/s]
+Loading weights:  37%|###7      | 170/459 [00:06<00:21, 13.71it/s]
+Loading weights:  38%|###8      | 175/459 [00:06<00:16, 17.22it/s]
+Loading weights:  39%|###8      | 178/459 [00:06<00:15, 17.93it/s]
+Loading weights:  40%|####      | 184/459 [00:06<00:12, 22.60it/s]
+Loading weights:  41%|####      | 187/459 [00:06<00:12, 22.52it/s]
+Loading weights:  42%|####2     | 193/459 [00:07<00:09, 27.17it/s]
+Loading weights:  43%|####2     | 197/459 [00:07<00:09, 27.49it/s]
+Loading weights:  44%|####4     | 202/459 [00:07<00:08, 29.89it/s]
+Loading weights:  45%|####4     | 206/459 [00:07<00:08, 28.93it/s]
+Loading weights:  46%|####5     | 211/459 [00:07<00:07, 32.04it/s]
+Loading weights:  47%|####6     | 215/459 [00:07<00:07, 31.69it/s]
+Loading weights:  48%|####7     | 220/459 [00:07<00:07, 32.65it/s]
+Loading weights:  49%|####8     | 224/459 [00:08<00:07, 30.74it/s]
+Loading weights:  50%|####9     | 229/459 [00:08<00:07, 32.13it/s]
+Loading weights:  51%|#####     | 233/459 [00:08<00:07, 31.29it/s]
+Loading weights:  52%|#####2    | 239/459 [00:08<00:06, 36.25it/s]
+Loading weights:  56%|#####6    | 258/459 [00:08<00:02, 72.18it/s]
+Loading weights:  59%|#####9    | 272/459 [00:08<00:02, 88.85it/s]
+Loading weights:  63%|######2   | 287/459 [00:08<00:01, 103.20it/s]
+Loading weights:  66%|######6   | 304/459 [00:08<00:01, 120.57it/s]
+Loading weights:  70%|#######   | 322/459 [00:09<00:01, 132.93it/s]
+Loading weights:  74%|#######3  | 339/459 [00:09<00:00, 142.35it/s]
+Loading weights:  77%|#######7  | 354/459 [00:09<00:00, 142.62it/s]
+Loading weights:  81%|########  | 370/459 [00:09<00:00, 145.76it/s]
+Loading weights:  84%|########3 | 385/459 [00:09<00:00, 144.54it/s]
+Loading weights:  88%|########7 | 402/459 [00:09<00:00, 151.68it/s]
+Loading weights:  91%|#########1| 418/459 [00:09<00:00, 148.28it/s]
+Loading weights:  94%|#########4| 433/459 [00:09<00:00, 139.65it/s]
+Loading weights:  98%|#########7| 448/459 [00:09<00:00, 141.01it/s]
+Loading weights: 100%|##########| 459/459 [00:09<00:00, 46.13it/s] 
+[16:24:01] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[16:24:01] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[16:24:01] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=3.62G total=8.59G
+[16:24:01] INFO  [VISION_LOCAL] [VISION_LOCAL] sharing the resident local text/vision model.
+[transformers] Both `max_new_tokens` (=90) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "bird", "elapsed_s": 32.16913032531738, "result": "The image depicts a stylized cartoon character with:\n\n- Large, round, purple eyes with horizontal lines across them resembling glasses.\n- A small, oval-shaped nose between the eyes.\n- A simple, cartoonish face with a neutral expression."}
+[transformers] Both `max_new_tokens` (=90) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "heldout", "elapsed_s": 5.588815689086914, "result": "This image appears to be from the movie or series *Black Sheep* by the franchise \"Scott Pilgrim vs. The World.\"\n\nOn the left, there is a close-up of a young male character with short hair, looking serious and slightly concerned.\n\nOn the right, there is a character with bright red hair, wearing a purple outfit, holding a cup, and a necklace. The character has a stern expression."}
+[transformers] Both `max_new_tokens` (=90) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "dark", "elapsed_s": 3.1547887325286865, "result": "The image shows a person holding what appears to be a firearm, likely a rifle, with part of their hand visible. The background suggests an indoor setting with a brick wall and some fabric or cloth. The lighting is dim."}

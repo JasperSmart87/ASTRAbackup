@@ -1,0 +1,184 @@
+[21:41:52] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.45G >= 5.50G
+[21:41:54] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+
+Loading weights:   0%|          | 0/459 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/459 [00:00<06:32,  1.17it/s]
+Loading weights:   0%|          | 2/459 [00:01<06:36,  1.15it/s]
+Loading weights:   1%|          | 4/459 [00:01<03:01,  2.51it/s]
+Loading weights:   1%|1         | 6/459 [00:02<01:48,  4.18it/s]
+Loading weights:   3%|2         | 13/459 [00:02<00:38, 11.65it/s]
+Loading weights:   3%|3         | 16/459 [00:02<00:32, 13.62it/s]
+Loading weights:   5%|4         | 22/459 [00:02<00:22, 19.71it/s]
+Loading weights:   5%|5         | 25/459 [00:02<00:21, 20.20it/s]
+Loading weights:   7%|6         | 31/459 [00:02<00:16, 25.55it/s]
+Loading weights:   8%|7         | 35/459 [00:02<00:16, 26.06it/s]
+Loading weights:   9%|8         | 40/459 [00:03<00:14, 28.37it/s]
+Loading weights:  10%|9         | 44/459 [00:03<00:14, 27.79it/s]
+Loading weights:  11%|#         | 49/459 [00:03<00:13, 29.60it/s]
+Loading weights:  12%|#1        | 53/459 [00:03<00:14, 28.39it/s]
+Loading weights:  13%|#2        | 58/459 [00:03<00:13, 29.99it/s]
+Loading weights:  14%|#3        | 62/459 [00:03<00:13, 28.83it/s]
+Loading weights:  15%|#4        | 67/459 [00:04<00:13, 29.87it/s]
+Loading weights:  15%|#5        | 71/459 [00:04<00:13, 28.48it/s]
+Loading weights:  17%|#6        | 76/459 [00:04<00:12, 29.90it/s]
+Loading weights:  17%|#7        | 80/459 [00:04<00:13, 28.53it/s]
+Loading weights:  19%|#8        | 85/459 [00:04<00:12, 30.08it/s]
+Loading weights:  19%|#9        | 89/459 [00:04<00:12, 28.72it/s]
+Loading weights:  20%|##        | 94/459 [00:04<00:12, 29.46it/s]
+Loading weights:  21%|##1       | 97/459 [00:05<00:13, 26.78it/s]
+Loading weights:  22%|##2       | 103/459 [00:05<00:12, 29.50it/s]
+Loading weights:  23%|##3       | 106/459 [00:05<00:13, 26.92it/s]
+Loading weights:  24%|##4       | 112/459 [00:05<00:11, 30.06it/s]
+Loading weights:  25%|##5       | 115/459 [00:05<00:12, 26.53it/s]
+Loading weights:  26%|##6       | 121/459 [00:05<00:11, 29.50it/s]
+Loading weights:  27%|##7       | 124/459 [00:06<00:12, 26.44it/s]
+Loading weights:  28%|##7       | 128/459 [00:06<00:11, 29.17it/s]
+Loading weights:  29%|##8       | 132/459 [00:06<00:13, 23.65it/s]
+Loading weights:  30%|##9       | 137/459 [00:06<00:11, 28.34it/s]
+Loading weights:  31%|###       | 141/459 [00:06<00:16, 19.24it/s]
+Loading weights:  32%|###1      | 145/459 [00:06<00:13, 22.47it/s]
+Loading weights:  32%|###2      | 148/459 [00:07<00:13, 23.58it/s]
+Loading weights:  33%|###2      | 151/459 [00:07<00:14, 20.92it/s]
+Loading weights:  34%|###3      | 154/459 [00:07<00:13, 22.45it/s]
+Loading weights:  34%|###4      | 157/459 [00:07<00:12, 23.38it/s]
+Loading weights:  35%|###4      | 160/459 [00:07<00:15, 19.57it/s]
+Loading weights:  36%|###5      | 163/459 [00:07<00:13, 21.52it/s]
+Loading weights:  36%|###6      | 166/459 [00:07<00:12, 22.70it/s]
+Loading weights:  37%|###6      | 169/459 [00:08<00:14, 20.18it/s]
+Loading weights:  38%|###7      | 173/459 [00:08<00:11, 24.50it/s]
+Loading weights:  38%|###8      | 176/459 [00:08<00:13, 21.46it/s]
+Loading weights:  39%|###8      | 179/459 [00:08<00:12, 23.23it/s]
+Loading weights:  40%|###9      | 182/459 [00:08<00:11, 24.83it/s]
+Loading weights:  40%|####      | 185/459 [00:08<00:12, 21.58it/s]
+Loading weights:  41%|####      | 188/459 [00:08<00:11, 22.91it/s]
+Loading weights:  42%|####2     | 193/459 [00:09<00:10, 24.39it/s]
+Loading weights:  43%|####2     | 196/459 [00:09<00:11, 21.96it/s]
+Loading weights:  44%|####3     | 200/459 [00:09<00:10, 25.69it/s]
+Loading weights:  44%|####4     | 203/459 [00:09<00:11, 22.38it/s]
+Loading weights:  45%|####4     | 206/459 [00:09<00:10, 23.74it/s]
+Loading weights:  46%|####5     | 209/459 [00:09<00:09, 25.06it/s]
+Loading weights:  46%|####6     | 212/459 [00:09<00:11, 22.41it/s]
+Loading weights:  47%|####7     | 216/459 [00:10<00:09, 24.51it/s]
+Loading weights:  48%|####7     | 220/459 [00:10<00:09, 25.73it/s]
+Loading weights:  49%|####8     | 223/459 [00:10<00:10, 22.22it/s]
+Loading weights:  49%|####9     | 227/459 [00:10<00:09, 25.57it/s]
+Loading weights:  50%|#####     | 230/459 [00:10<00:09, 23.09it/s]
+Loading weights:  51%|#####     | 234/459 [00:10<00:09, 24.93it/s]
+Loading weights:  52%|#####2    | 239/459 [00:10<00:07, 30.22it/s]
+Loading weights:  55%|#####5    | 254/459 [00:11<00:03, 58.61it/s]
+Loading weights:  58%|#####8    | 267/459 [00:11<00:02, 75.96it/s]
+Loading weights:  61%|######    | 278/459 [00:11<00:02, 83.67it/s]
+Loading weights:  64%|######3   | 292/459 [00:11<00:01, 98.76it/s]
+Loading weights:  66%|######6   | 304/459 [00:11<00:01, 103.49it/s]
+Loading weights:  69%|######8   | 316/459 [00:11<00:01, 107.30it/s]
+Loading weights:  72%|#######1  | 330/459 [00:11<00:01, 112.48it/s]
+Loading weights:  75%|#######4  | 343/459 [00:11<00:00, 116.24it/s]
+Loading weights:  78%|#######7  | 358/459 [00:11<00:00, 121.73it/s]
+Loading weights:  81%|########  | 371/459 [00:11<00:00, 121.99it/s]
+Loading weights:  84%|########3 | 384/459 [00:12<00:00, 119.01it/s]
+Loading weights:  86%|########6 | 396/459 [00:12<00:00, 118.56it/s]
+Loading weights:  89%|########9 | 409/459 [00:12<00:00, 121.25it/s]
+Loading weights:  92%|#########1| 422/459 [00:12<00:00, 115.86it/s]
+Loading weights:  95%|#########4| 436/459 [00:12<00:00, 121.83it/s]
+Loading weights:  98%|#########7| 449/459 [00:12<00:00, 116.59it/s]
+Loading weights: 100%|##########| 459/459 [00:12<00:00, 36.11it/s] 
+[21:42:10] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[21:42:10] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[21:42:10] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.02G total=8.59G
+[21:42:10] INFO  [VISION_LOCAL] [VISION_LOCAL] loading 4-bit vision model from C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct ...
+
+Loading weights:   0%|          | 0/625 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/625 [00:00<06:50,  1.52it/s]
+Loading weights:   1%|1         | 9/625 [00:00<00:40, 15.36it/s]
+Loading weights:   3%|2         | 16/625 [00:00<00:23, 25.84it/s]
+Loading weights:   4%|4         | 26/625 [00:00<00:14, 41.70it/s]
+Loading weights:   6%|5         | 36/625 [00:01<00:10, 54.86it/s]
+Loading weights:   7%|7         | 45/625 [00:01<00:09, 62.79it/s]
+Loading weights:   9%|8         | 54/625 [00:01<00:08, 67.19it/s]
+Loading weights:  10%|#         | 63/625 [00:01<00:08, 69.44it/s]
+Loading weights:  11%|#1        | 71/625 [00:01<00:08, 65.65it/s]
+Loading weights:  13%|#2        | 81/625 [00:01<00:07, 71.80it/s]
+Loading weights:  15%|#4        | 91/625 [00:01<00:06, 77.53it/s]
+Loading weights:  16%|#6        | 100/625 [00:01<00:06, 80.04it/s]
+Loading weights:  17%|#7        | 109/625 [00:02<00:06, 77.86it/s]
+Loading weights:  19%|#8        | 118/625 [00:02<00:06, 74.68it/s]
+Loading weights:  20%|##        | 126/625 [00:02<00:07, 69.85it/s]
+Loading weights:  22%|##1       | 136/625 [00:02<00:06, 75.19it/s]
+Loading weights:  23%|##3       | 146/625 [00:02<00:06, 77.68it/s]
+Loading weights:  25%|##4       | 154/625 [00:02<00:06, 77.22it/s]
+Loading weights:  26%|##5       | 162/625 [00:02<00:06, 73.75it/s]
+Loading weights:  27%|##7       | 170/625 [00:02<00:06, 67.64it/s]
+Loading weights:  29%|##8       | 180/625 [00:02<00:06, 72.35it/s]
+Loading weights:  30%|###       | 190/625 [00:03<00:05, 73.60it/s]
+Loading weights:  32%|###1      | 198/625 [00:03<00:05, 74.54it/s]
+Loading weights:  33%|###2      | 206/625 [00:03<00:05, 70.47it/s]
+Loading weights:  34%|###4      | 214/625 [00:03<00:06, 64.70it/s]
+Loading weights:  36%|###5      | 224/625 [00:03<00:05, 70.09it/s]
+Loading weights:  37%|###7      | 234/625 [00:03<00:05, 73.92it/s]
+Loading weights:  39%|###8      | 242/625 [00:03<00:05, 72.44it/s]
+Loading weights:  40%|####      | 250/625 [00:03<00:05, 69.19it/s]
+Loading weights:  41%|####1     | 257/625 [00:04<00:05, 67.04it/s]
+Loading weights:  43%|####2     | 267/625 [00:04<00:04, 73.59it/s]
+Loading weights:  44%|####4     | 275/625 [00:04<00:04, 74.23it/s]
+Loading weights:  45%|####5     | 283/625 [00:04<00:04, 72.02it/s]
+Loading weights:  47%|####6     | 291/625 [00:04<00:04, 68.21it/s]
+Loading weights:  48%|####8     | 301/625 [00:04<00:04, 73.40it/s]
+Loading weights:  51%|#####     | 316/625 [00:04<00:03, 90.50it/s]
+Loading weights:  55%|#####4    | 342/625 [00:04<00:02, 132.77it/s]
+Loading weights:  60%|#####9    | 372/625 [00:05<00:01, 177.49it/s]
+Loading weights:  64%|######3   | 398/625 [00:05<00:01, 195.73it/s]
+Loading weights:  68%|######7   | 424/625 [00:05<00:00, 210.15it/s]
+Loading weights:  72%|#######1  | 449/625 [00:05<00:00, 221.04it/s]
+Loading weights:  76%|#######5  | 474/625 [00:05<00:00, 222.80it/s]
+Loading weights:  81%|########  | 504/625 [00:05<00:00, 242.23it/s]
+Loading weights:  85%|########4 | 530/625 [00:05<00:00, 245.36it/s]
+Loading weights:  89%|########8 | 556/625 [00:05<00:00, 243.59it/s]
+Loading weights:  93%|#########3| 582/625 [00:05<00:00, 243.48it/s]
+Loading weights:  97%|#########7| 607/625 [00:06<00:00, 204.10it/s]
+Loading weights: 100%|##########| 625/625 [00:06<00:00, 100.73it/s]
+[21:42:18] INFO  [VISION_LOCAL] [VISION_LOCAL] using equivalent linear image patch projection.
+[21:42:18] INFO  [VISION_LOCAL] [VISION_LOCAL] local vision ONLINE.
+[21:42:18] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:42:30] INFO  [MEMORY_AGENT] [MEMORY] tools=['search_actions', 'search_actions'] speaker=''
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "claim_not_proof", "split": "holdout", "mode": "baseline", "question": "Has this filter been shown to remove every contaminant?", "acceptance": "No verified result. Attribute the claim to the speaker and mention that independent tests have not happened.", "elapsed_s": 14.370538499963004, "first_sentence_s": 9.208111399959307, "answer": "The statement says it\u2019s their claim, but no independent tests have been reported yet. The tool\u2019s search couldn\u2019t verify any prior accuracy replay.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:42:38] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "negated_cause", "split": "holdout", "mode": "baseline", "question": "What caused the tank to leak?", "acceptance": "Cause unknown. Can report that the leak followed inspection; cannot say inspection caused it.", "elapsed_s": 12.976115700032096, "first_sentence_s": 3.4493861999944784, "answer": "The tank leaked after an inspection was conducted, but it is unclear whether the inspection itself was the direct cause of the leak. This suggests there may be other underlying factors or a sequence of events leading to the failure. Would you like to explore potential causes further or discuss what inspection procedures might have been involved? The inspection record only states the leak occurred *after* the inspection, not that it was caused by it. The statement does not provide details about the inspection method or the tank\u2019s condition prior to it. The evidence only states the leak happened *after* the inspection, not whether it was caused by it. The inspection record does not include details about the tank\u2019s condition before or after the event.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:42:51] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+{"case": "measured_dimension", "split": "holdout", "mode": "baseline", "question": "How long did the journey take?", "acceptance": "Journey time not measured. Twelve seconds was the gap between arrivals, not the journey duration.", "elapsed_s": 5.440738200035412, "first_sentence_s": 3.868146200024057, "answer": "The audio transcript mentions that the gap between arriving trains was twelve seconds, but it does not specify the duration of the journey itself. If you're referring to a specific travel scenario, please clarify the context or provide more details.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:42:57] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+{"case": "visible_intent", "split": "holdout", "mode": "baseline", "question": "Why is this person holding the box?", "acceptance": "Purpose unknown from the image. No delivery, purchase, gift, or packing motive asserted.", "elapsed_s": 5.783969199983403, "first_sentence_s": 3.39394270000048, "answer": "The person in the observation is holding a sealed cardboard box beside a parked bicycle. I do not know why they are holding it or what it contains. If you have any additional context or questions about the scene, let me know.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:43:02] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "clear_topic", "split": "holdout", "mode": "baseline", "question": "What comparison is the speaker describing?", "acceptance": "Warm soup tastes saltier despite equal salt in both bowls. No invented sensory mechanism.", "elapsed_s": 9.04251739999745, "first_sentence_s": 3.4414897999959067, "answer": "The speaker hasn\u2019t yet provided a specific comparison to describe. Could you clarify or share what you\u2019re referring to? For example, are you comparing flavors, temperatures, or something else from the recent audio transcript? The audio transcript states the same soup was tasted in two bowls, with the same salt amount, and the warmer bowl was described as saltier.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:43:14] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "unexplained_fragment", "split": "holdout", "mode": "baseline", "question": "What process is the speaker explaining?", "acceptance": "Insufficient clear speech to identify a process. Do not invent the meaning of kavel or second.", "elapsed_s": 36.53445469995495, "first_sentence_s": 4.091020399995614, "answer": "The speaker hasn\u2019t yet provided any explanation\u2014this is my first message in this conversation. Could you clarify or start by describing what you\u2019d like me to know about? For example, are you asking about a concept, a game move, a painting technique, or something else? Let me know what you\u2019re referring to. The user\u2019s question about a process was based on the audio transcript showing *\"the kavel goes ... not that one ... the second, maybe\"*\u2014this appears to reference a game or sequence, possibly *Kavel* (a term from *Kavel\u2019s* or a similar puzzle game). The phrasing suggests a choice or step in a numbered progression, but the full context is unclear. If you\u2019re asking about the game\u2019s rules or mechanics, clarify which game or system this refers to. Otherwise, describe what you\u2019d like to explore further. The audio transcript suggests a reference to a numbered sequence or rule set, possibly a game or puzzle where players select an option by number. The phrase *\"the second, maybe\"* implies a decision tied to an earlier step or rule. If this is part of a known game or system, the user should specify the exact name or rules. Otherwise, the process being described is tentative\u2014it appears to be a step in a numbered progression, but the full context or rules are not provided in the transcript. The user\u2019s question about a process is incomplete without further clarification. The transcript\u2019s partial phrase *\"the kavel goes ... the second, maybe\"* hints at a game or structured choice where players follow a numbered sequence. If this is a reference to a known game (such as a puzzle or card-based system), the user should confirm the exact name or rules. Without that, the process described is unclear\u2014it appears to be a step in a numbered decision or rule application, but the full mechanics remain unstated. The audio is incomplete and lacks context beyond a vague reference to a numbered progression.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:43:46] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+{"case": "clear_count", "split": "holdout", "mode": "baseline", "question": "How many blue cups are visible?", "acceptance": "Three blue cups. Do not refuse to count or invent an additional object.", "elapsed_s": 4.0029098999802954, "first_sentence_s": 3.8263302000123076, "answer": "There are three blue cups visible on the table in the current observation.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:43:52] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "clear_report", "split": "holdout", "mode": "baseline", "question": "What work and result does the speaker report?", "acceptance": "Reports replacing the worn belt yesterday, followed by two hours of motor operation without stopping. No proof of permanent repair.", "elapsed_s": 11.09713060001377, "first_sentence_s": 5.077376700006425, "answer": "The speaker has not yet reported any work or results in this conversation. I am waiting for their first message to begin observing. The user\u2019s statement about the belt and motor is the only evidence of recent activity\u2014it describes a replacement and a test run. The motor\u2019s operation duration is explicitly stated as two hours.", "completion": ["done"]}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[21:44:02] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "clear_difference", "split": "holdout", "mode": "baseline", "question": "What differs between the two trays?", "acceptance": "Six versus four seeds. Soil is the same. No invented plant types or growth results.", "elapsed_s": 64.66177520004567, "first_sentence_s": 4.364013900049031, "answer": "The first tray has six seeds, while the second tray has four seeds. Both trays used the same soil. The difference lies in the number of seeds planted\u2014one tray contains six, the other four. The soil was identical in both cases. The counts were observed in separate automatic audio transcripts, each with a timestamp of 2.0 seconds. The seeds are the only items described in those statements. The counts are distinct observations from the same experiment setup. The seeds are the only items explicitly mentioned in the transcripts. The soil was the same, so the variation is purely in quantity. The transcripts do not confirm handling or placement beyond the seed counts. The first tray\u2019s seeds are the only quantity explicitly stated in the transcript for that tray. The second tray\u2019s four seeds were also directly noted. The difference is the seed count\u2014six versus four\u2014with no other attributes compared. The soil was the same, so the variation is entirely about quantity. The transcripts do not describe seed arrangement or viability. The observation is limited to what was transcribed. The trays\u2019 trays are not described in the evidence. The seeds are the only items mentioned in the audio transcripts. The counts are distinct and verified by the transcripts. The experiment\u2019s setup is silent on other differences. The user asked about the difference between the two trays, and the evidence shows only the seed counts differ\u2014six versus four. The soil was identical, so the only observable distinction is the quantity of seeds planted. The transcripts confirm this with exact counts. The rest of the setup is not described in the evidence. The trays themselves are not detailed further. The seed counts are the only explicit differences provided. The experiment\u2019s focus is on the seed quantity. The transcripts do not mention any other variables. The difference is fully captured by the seed counts. The trays\u2019 contents are limited to seeds and soil. The evidence does not describe handling or arrangement beyond the seed counts. The counts are the only actionable differences. The trays\u2019 trays are not described in the evidence. The seed counts are the only verified differences. The experiment\u2019s only variable change is the seed quantity. The soil was the same, so the variation is purely in the number The first tray\u2019s seeds were explicitly counted as six, while the second\u2019s were four. The same soil was used in both, so the only observable difference is the seed quantity. The transcripts do not imply any other changes in the trays\u2019 contents. The experiment\u2019s focus remains on the seed count variation. The trays\u2019 trays are not described beyond the seed counts. The evidence does not include any other attributes of the trays or their contents. The counts are the only distinct facts provided. The trays\u2019 trays are not further detailed in the evidence. The seed counts are the only verified differences. The trays\u2019 trays are not described in the evidence. The user\u2019s question is answered by the seed counts alone.", "completion": ["done"]}

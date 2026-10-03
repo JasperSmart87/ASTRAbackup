@@ -67,14 +67,61 @@ class ContinuityLedger:
 
     def load(self) -> Dict[str, Any]:
         try:
-            with open(self.path, "r", encoding="utf-8") as f:
-                data = json.load(f)
+            # RETRY A TRANSIENT LOCK. The comment below already names this
+            # risk -- "a transient sharing violation while another process
+            # writes is enough to trigger it" -- and then empties the
+            # ledger anyway. On 2026-09-02 that lost up to 200 events to a
+            # dashboard poll. A file being written this instant is not a
+            # corrupt file; give it a moment before deciding it is.
+            import time as _rt  # noqa: PLC0415
+            data = None
+            for _try in range(5):
+                try:
+                    with open(self.path, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                    break
+                except FileNotFoundError:
+                    raise
+                except (OSError, ValueError):
+                    if _try == 4:
+                        raise
+                    _rt.sleep(0.05 * (_try + 1))
             if isinstance(data, dict):
                 data.setdefault("events", [])
                 data.setdefault("active_obligation", None)
                 return data
-        except Exception:
+        except FileNotFoundError:
+            # No ledger yet on a fresh workspace. Expected; nothing to preserve.
             pass
+        except Exception as _le:  # noqa: BLE001
+            # The file EXISTS but could not be read or parsed. That is NOT the
+            # same as "no ledger yet", and the difference matters: both callers
+            # do load() then save(), so returning empty here silently replaces
+            # up to MAX_EVENTS=200 events AND the active_obligation with nothing
+            # on the next save. A transient sharing violation while another
+            # process writes is enough to trigger it.
+            #
+            # Still degrade rather than raise (a cycle must not die here), but
+            # copy the bytes aside first so the wipe is always recoverable.
+            try:
+                import shutil as _sh, time as _t
+                _bak = "{}.unreadable-{}".format(self.path, int(_t.time()))
+                _sh.copy2(self.path, _bak)
+                from log import get_logger as _gl  # local: continuity has no module logger
+                _gl("CONTINUITY").warning(
+                    "ledger unreadable ({}: {}); preserved at {} before "
+                    "continuing with an empty ledger".format(
+                        type(_le).__name__, _le, _bak))
+            except Exception as _be:  # noqa: BLE001
+                try:
+                    from log import get_logger as _gl
+                    _gl("CONTINUITY").warning(
+                        "ledger unreadable ({}: {}) AND could not be preserved "
+                        "({}) -- the next save will overwrite it".format(
+                            type(_le).__name__, _le, _be))
+                except Exception:  # noqa: BLE001
+                    print("[CONTINUITY] ledger unreadable and unpreservable: "
+                          "{}: {}".format(type(_le).__name__, _le), flush=True)
         return {"version": 1, "events": [], "active_obligation": None}
 
     def save(self, data: Dict[str, Any]) -> None:
@@ -89,7 +136,17 @@ class ContinuityLedger:
         project: Dict[str, Any],
         *,
         claims: Optional[List[Dict[str, Any]]] = None,
+        persist: bool = True,
     ) -> Optional[Dict[str, Any]]:
+        """Resolve the active obligation, and by default record it.
+
+        persist=False is for a READ: the Glass Mind state view called this
+        on every /state poll, so watching the dashboard performed a durable
+        write, and three pollers at once collided on os.replace -- which is
+        the PermissionError that emptied her ledger on 2026-09-02. Nothing
+        is lost by not writing: active_obligation is DERIVED here by
+        resolve_obligation on every call, not stored state.
+        """
         data = self.load()
         obligation = resolve_obligation(
             list(project.get("history") or []),
@@ -97,9 +154,10 @@ class ContinuityLedger:
             project_title=str(project.get("title") or ""),
             workspace=self.workspace,
         )
-        data["active_obligation"] = obligation
-        data["updated_ts"] = time.time()
-        self.save(data)
+        if persist:
+            data["active_obligation"] = obligation
+            data["updated_ts"] = time.time()
+            self.save(data)
         return obligation
 
     def record_cycle(
@@ -148,6 +206,9 @@ class ContinuityLedger:
                 data["next_step"] = step
                 save_next_step_file(self.workspace, step)
         except Exception:
+            # The event and the active obligation are already committed above; a
+            # failed next-step proposal only costs this cycle its pre-committed
+            # command, and the save() below still persists the rest.
             pass
         data["updated_ts"] = time.time()
         self.save(data)
@@ -174,6 +235,9 @@ class ContinuityLedger:
             if ns_block:
                 return base + "\n\n" + ns_block
         except Exception:
+            # The obligation block is what the prompt actually needs.  If the
+            # next_step side-car is missing or unreadable, return `base` alone
+            # instead of losing the obligation text too.
             pass
         return base
 
@@ -303,6 +367,9 @@ def si_abandon_cooled(
                 if _cl is not None and int(_cl) <= 0:
                     continue
             except (TypeError, ValueError):
+                # cycles_left written by an older schema (or hand-edited to a
+                # non-int): fall through to the wall-clock ttl test below, which
+                # judges this entry on its ts instead of dropping the cooldown.
                 pass
             # Wall-clock backup (ASTRA_SI_ABANDON_COOLDOWN_SEC, default 3600)
             if age > ttl:
@@ -389,6 +456,9 @@ def tick_si_abandon_cooldowns(*, workspace: str = "", root: str = "") -> None:
                     if e["cycles_left"] <= 0:
                         continue
             except (TypeError, ValueError):
+                # A non-numeric cycles_left cannot be decremented; keep the entry
+                # unchanged (it is appended below) and let si_abandon_cooled's
+                # wall-clock ttl retire it instead of losing the row here.
                 pass
             kept.append(e)
         _atomic_write_json(path, {"entries": kept[-_SI_ABANDON_COOLDOWN_MAX:]})
@@ -415,11 +485,15 @@ def any_si_abandon_active(*, workspace: str = "", root: str = "") -> bool:
                 if cl is not None and int(cl) > 0:
                     return True
             except (TypeError, ValueError):
+                # An unparseable cycles_left proves nothing about this entry, so
+                # drop to the ts/ttl test just below before giving up on it.
                 pass
             try:
                 if now - float(e.get("ts") or 0) <= ttl:
                     return True
             except (TypeError, ValueError):
+                # A ts that is not a number cannot show an unexpired cooldown, so
+                # this entry is skipped and the remaining ones still get to vote.
                 pass
         return False
     except Exception:  # noqa: BLE001
@@ -515,6 +589,9 @@ def repair_abandon_cooled(
                 if cl is not None and int(cl) <= 0:
                     continue
             except (TypeError, ValueError):
+                # A cycles_left we cannot read as an int must not clear this repair
+                # cooldown: fall through to the ASTRA_REPAIR_ABANDON_COOLDOWN_SEC
+                # test below so the entry is still judged on its ts.
                 pass
             try:
                 if now - float(e.get("ts") or 0) > ttl:
@@ -547,6 +624,9 @@ def tick_repair_abandon_cooldowns(*, workspace: str = "", root: str = "") -> Non
                     if e["cycles_left"] <= 0:
                         continue
             except (TypeError, ValueError):
+                # A non-numeric cycles_left cannot be decremented; the entry is kept
+                # unchanged below, so a malformed row never resurrects an abandoned
+                # repair target early.
                 pass
             kept.append(e)
         _atomic_write_json(path, {"entries": kept[-_REPAIR_ABANDON_MAX:]})
@@ -1037,6 +1117,9 @@ def record_si_starvation_cooldown(
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=2)
     except OSError:
+        # The cooldown file is an optimisation: if tools/ is not writable or
+        # the write races another cycle, queue starvation is simply detected
+        # again next cycle rather than the caller failing here.
         pass
 
 
@@ -1051,6 +1134,24 @@ def _si_queue_starvation(workspace: str = "") -> Optional[Dict[str, Any]]:
     if _si_starvation_cooldown_active(workspace):
         return None
     root = _project_root(workspace)
+    # A workspace with NO SI subsystem is not a drained queue.
+    #
+    # _si_queue_is_empty() answers the same way for "the queue ran dry" and
+    # "there is no queue here at all", and this function trusted it. In any
+    # fresh or restored tree that made starvation win resolve_obligation
+    # before derive_obligation was ever reached -- and derive_obligation is
+    # the ONLY producer of record_experiment, cite_research, gather_evidence
+    # and verify_claim. The entire science ledger was pre-empted by a file
+    # that had never existed. Worse, omega_bridge only enforces a whitelist
+    # of modes and "self_improve" is not in it, so the continuity layer then
+    # returned None and stopped enforcing anything at all -- fail-OPEN.
+    #
+    # B4's own suite (Test/test_queue_starvation_obligation.py) creates
+    # tools/self_improve_queue.json in every case before asserting
+    # starvation, so presence was always the intended precondition; it just
+    # was not enforced here.
+    if not os.path.isfile(os.path.join(root, "tools", "self_improve_queue.json")):
+        return None
     # Still starved if generate already pending? Always re-state until items exist.
     return {
         "mode": "self_improve",
@@ -1233,6 +1334,9 @@ def save_next_step_file(workspace: str, step: Dict[str, Any]) -> None:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         _atomic_write_json(path, step)
     except Exception:
+        # The authoritative copy of the step is data["next_step"] in the
+        # ledger, written by record_cycle; this side-car is only the fallback
+        # read path, so a lost write costs redundancy, not the step itself.
         pass
 
 
@@ -1242,6 +1346,9 @@ def clear_next_step_file(workspace: str = "") -> None:
         if os.path.isfile(path):
             os.remove(path)
     except OSError:
+        # Either the file is already gone, or Windows still holds a handle on
+        # it.  take_committed_next_step re-checks a latched VERIFY against the
+        # claim every cycle, so a file that survives deletion cannot re-latch.
         pass
 
 
@@ -1310,6 +1417,9 @@ def propose_next_step(
                 if unrec and unrec.get("result_hint"):
                     hint = " ".join(str(unrec["result_hint"]).split())[:160]
             except Exception:
+                # _unrecorded_experiment parses free-form history text.  If it trips,
+                # `hint` stays empty and the block below declines to propose RECORD
+                # rather than handing off a number we never actually read.
                 pass
             hint = hint.replace("|", "/")
             try:
@@ -1362,6 +1472,9 @@ def propose_next_step(
                 if unrec and unrec.get("result_hint"):
                     hint = " ".join(str(unrec["result_hint"]).split())[:120]
             except Exception:
+                # Same scan, same rule: with no hint recovered we fall through to the
+                # free-mode path below instead of opening a new claim around an
+                # evidence string we failed to parse.
                 pass
             if (
                 hint
@@ -1468,6 +1581,9 @@ def propose_next_step(
                             "from_verb": verb,
                         }
         except Exception:
+            # dream_prompts is imported lazily here (the ledger must not hard-
+            # depend on the prompt layer).  Without a claim-frontier hint there is
+            # no falsifying experiment to hand off, and we return None below.
             pass
 
     return None
@@ -1524,8 +1640,20 @@ def record_handoff_allowed(result_hint: str = "", full_command: str = "") -> boo
     try:
         if _result_hint_unrecordable(hint or probe):
             return False
-    except Exception:
-        pass
+    except Exception as _ru:  # noqa: BLE001
+        # This gate exists to stop a placeholder/nan RECORD replacing a real
+        # EXPERIMENT (the run-7 65x deadlock). It used to fall through to the
+        # later checks, i.e. toward ALLOW, on the reasoning that those checks
+        # still stand. They are not the same check, and a guard that cannot
+        # evaluate has not passed. Refuse; the caller re-proposes next cycle.
+        try:
+            from log import get_logger as _gl
+            _gl("CONTINUITY").warning(
+                "record handoff refused: unrecordable-hint check failed "
+                "({}: {})".format(type(_ru).__name__, _ru))
+        except Exception:  # noqa: BLE001
+            pass
+        return False
     # ADVICE_FOR_GROK_RUN9 / live 16:31: never hand off checkpoint/status
     # numbers (autonomy=0.4987) as if they were experiment prints.
     try:
@@ -1616,6 +1744,9 @@ def take_committed_next_step(
                     if isinstance(data.get("active_obligation"), dict):
                         ob = data["active_obligation"]
         except Exception:
+            # Second-chance read of ledger.json for the obligation; it may be
+            # absent or caught mid-write.  Leaving `ob` as None makes the guard
+            # decide from `step` alone instead of blocking the cycle.
             pass
 
     def _record_evidence_already_on_claim(cmd: str) -> bool:
@@ -1706,6 +1837,9 @@ def take_committed_next_step(
             try:
                 clear_next_step_file(workspace)
             except Exception:
+                # clear_next_step_file already swallows its own OSError, so only a
+                # path error reaches here.  The dead VERIFY latch is dropped from this
+                # decision by the `return None` below either way.
                 pass
             return None
         return None  # let EXPERIMENT run; VERIFY is not a science-arc gate
@@ -1716,6 +1850,9 @@ def take_committed_next_step(
         try:
             clear_next_step_file(workspace)
         except Exception:
+            # Deleting the stale VERIFY latch is housekeeping: the settled-claim
+            # check above has already decided not to rewrite to it, so a file left
+            # on disk changes nothing about what runs this cycle.
             pass
         return None
     return committed
@@ -2703,7 +2840,10 @@ def _unrecorded_experiment(
         # No open claim + unusable result (nan / errors): do NOT latch
         # record_experiment — that walls EXPERIMENT forever with a meta
         # HYPOTHESIZE (live 2026-07-31 00:41–01:29). Free mode; re-run better n.
-        if not claim_id and (
+        # result_ref counts as evidence too: an experiment that SAVED an
+        # artifact but printed no number is still recordable. Consulting
+        # result_hint alone silently dropped those.
+        if not claim_id and not result_ref and (
                 not result_hint or _result_hint_unrecordable(result_hint)):
             return None
         # Never put system-status into required_next_move (run 11 ouroboros).
@@ -2713,6 +2853,9 @@ def _unrecorded_experiment(
             if _iss2(_rh):
                 _rh = ""
         except Exception:
+            # dream_prompts is a lazy import here.  Without _iss2 the raw hint
+            # survives, but _result_hint_unrecordable on the next line still
+            # rejects the common status forms ("[checkpoint]", "autonomy=").
             pass
         if _rh and _result_hint_unrecordable(_rh):
             _rh = ""
@@ -2746,9 +2889,15 @@ def _unrecorded_experiment(
                 if _m:
                     _rh = _m.group(0)
                     break
-        if claim_id and not _rh:
-            # No clean measurement → do not force RECORD with a poison string
-            return None
+        # NOTE: an empty _rh is NOT a poison string. _rh is sanitised above
+        # (system-status and unrecordable hints are cleared to ""), so empty
+        # simply means no digits were parsed out of the log line. The
+        # required-move builder below carries the honest fallback
+        # 'actual result from latest experiment' for exactly this case; a
+        # guard returning None here made that fallback unreachable and
+        # silently dropped the record_experiment obligation altogether,
+        # so a successful experiment that printed no number discharged
+        # itself and gather_evidence took the law.
         required = (
             f"RECORD: {claim_id} | {_rh or 'actual result from latest experiment'} | experiment"
             if claim_id else

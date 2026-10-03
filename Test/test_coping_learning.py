@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import pytest
 
 from coping import CopingStrategies
 
@@ -20,9 +21,28 @@ def _coping(tmp_path, history):
         cfg=cfg,
         path=str(tmp_path / "coping_strategies.json"),
     )
+    coping.advantage_provider = lambda: 0.3
     coping._last_learn_ts = 0.0
     coping._learn_cooldown_s = 0.0
     return coping
+
+
+@pytest.mark.parametrize('signal', [None, float('nan'), float('inf'), -0.5, 'invalid', 0.0])
+def test_unmeasured_or_worse_outcome_never_teaches_success(tmp_path, signal):
+    history = [
+        'Step 1 [EXPERIMENT]: ERROR: failed.',
+        'Step 2 [EXPERIMENT]: ERROR: failed again.',
+        'Step 3 [WRITE]: SUCCESS: Wrote file.\n[OUTCOME]: FILE_WRITTEN',
+    ]
+    coping = _coping(tmp_path, history)
+    coping.advantage_provider = lambda: signal
+    assert coping.record_success_after_failure() is None
+
+
+def test_missing_provider_never_teaches_success(tmp_path):
+    coping = _coping(tmp_path, [])
+    coping.advantage_provider = None
+    assert coping.record_success_after_failure() is None
 
 
 def test_coping_does_not_learn_read_as_failure_resolution(tmp_path):

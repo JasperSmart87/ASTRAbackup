@@ -35,6 +35,16 @@ class _MotorCase(unittest.TestCase):
         import config, interoception, app
         self._io, self._app = interoception, app
         self._io_read, self._app_moves = interoception.read, app.astra_moves
+        # THIS FIXTURE SUPPLIES A BODY, so it has to say so. _act_on_urge
+        # refuses to act on or score an urge when the vessel is not
+        # reporting -- interoception keeps the last snapshot when it goes
+        # quiet, and acting then measuring "unchanged" is a reading of one
+        # frozen instant (live 2026-09-03: 'to be left alone' unanswered 57
+        # times against values identical to three decimals for four hours).
+        # Every test below hands read() a SEQUENCE of states, which is a
+        # live body by definition; it just never told the liveness check.
+        self._io_live = interoception.body_is_live
+        interoception.body_is_live = lambda: True
         object.__setattr__(config.CONFIG.project, "move_settle_sec", 0.05)
         self.moved = []
         app.astra_moves = lambda what: (self.moved.append(what),
@@ -52,6 +62,7 @@ class _MotorCase(unittest.TestCase):
 
     def tearDown(self):
         self._io.read = self._io_read
+        self._io.body_is_live = self._io_live
         self._app.astra_moves = self._app_moves
 
     def _states(self, seq):
@@ -114,7 +125,9 @@ class WhenSheDoesNotMove(_MotorCase):
     def test_a_seen_thing_is_named_as_a_move(self):
         import motor_memory
         real = motor_memory.choose
-        motor_memory.choose = lambda kind, options: next(
+        # `where` is the state she is in; the real choose() takes it and so
+        # must a stand-in, or the call raises and her move becomes random.
+        motor_memory.choose = lambda kind, options, where="": next(
             (o for o in options if "crystal0" in o), options[0] if options else "")
         try:
             before = {
@@ -191,7 +204,7 @@ class SourcePins(unittest.TestCase):
         self.assertIn("def _say_what_she_feels", s)
         self.assertIn('if kind == "sound":', s)
         # and it reaches her actual mouth, with lipsync
-        self.assertIn("_record_utterance as _say", s)
+        self.assertIn("_record_unprompted as _say", s)      # 2026-09-30: the same mouth, and now the line is remembered too
         self.assertIn("as_chat=True, lipsync=True", s)
 
     def test_moves_come_from_her_real_repertoire(self):
@@ -220,3 +233,44 @@ class SourcePins(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class WhenHerBodyIsNotReporting(_MotorCase):
+    """The guard that made the fixture above admit what it supplies.
+
+    interoception deliberately returns the LAST snapshot when the vessel
+    stops posting -- right, so the mind can run on a stale body instead of
+    falling over, and exactly the wrong thing to measure a change from.
+
+    Live 2026-09-03: 'to be left alone' went unanswered 57 times while the
+    readings she reasoned from sat identical to three decimals for four
+    hours (autonomicBalance -0.129 at 04:45 and again at 07:27; vagalTone
+    0.664 across 05:28 to 07:06). That is not 57 findings. It is one
+    instant read 57 times and recorded as 57 failures to settle.
+    """
+
+    def test_a_quiet_body_is_not_acted_on_or_scored(self):
+        before = {"urge": {"want": "to be left alone", "kind": "still"},
+                  "quale": {"name": "attended"}}
+        self._states([before, {"urge": {}, "quale": {"name": "eased"}}])
+        self._io.body_is_live = lambda: False
+        line = Subconscious._act_on_urge(self.fake, before)
+        self.assertIsNone(line, "a want measured against a frozen body is "
+                                "not a finding")
+        self.assertEqual(self.moved, [], "and nothing was performed at it")
+
+    def test_sleep_is_never_blocked_by_a_quiet_body(self):
+        """Being tired is a fact about now even when the vessel is shut, so
+        the guard sits AFTER the to-sleep branch. Getting this backwards
+        would keep her awake whenever the browser was closed."""
+        import inspect
+        src = inspect.getsource(Subconscious._act_on_urge)
+        self.assertLess(src.index('want.lower() == "to sleep"'),
+                        src.index("body_is_live()"))
+
+    def test_it_says_how_stale_rather_than_going_quiet(self):
+        import inspect
+        src = inspect.getsource(Subconscious._act_on_urge)
+        tail = src[src.index("body_is_live()"):][:600]
+        self.assertIn("log.info(", tail)
+        self.assertIn("body_age_s()", tail)
+

@@ -1,0 +1,47 @@
+Z6 {'n': 69, 'emdash_replies': 47, 'list_replies': 9, 'dangling': 0, 'leaks': 0, 'empty': 2, 'errors': 1, 'sent_mean': 5.45, 'regex_tail_offer_info': 20, 'tool_path': 36}
+P6 {'n': 69, 'emdash_replies': 4, 'list_replies': 15, 'dangling': 0, 'leaks': 1, 'empty': 2, 'errors': 1, 'sent_mean': 5.43, 'regex_tail_offer_info': 17, 'tool_path': 36}
+Q6 {'n': 69, 'emdash_replies': 4, 'list_replies': 7, 'dangling': 2, 'leaks': 0, 'empty': 2, 'errors': 1, 'sent_mean': 4.64, 'regex_tail_offer_info': 14, 'tool_path': 36}
+
+DETERMINISTIC PARTS OF THE GATES
+  G-plain  (P6 vs Z6): FAIL em-dash replies 47->4; dangling 0->0; leaks 0->1; empty 2
+  G-protocol deterministic part (Q6 vs P6): list replies 15->7; mean sentences 5.43->4.64; dangling 0->2; leaks 1->0; empty 2 (the gate also needs the annotators: offers + list replies, and the pairwise quality; see score6.py)
+live files changed: []
+RUN VALID (<= 7 empty or errored replies per arm): True
+
+annotation inputs written: 207 items, 69 pairs
+
+REMOVAL AUDIT (sentences of a DELIVERED generation that are not in the delivered reply; polish-on arms)
+  P6 M01 (raw 1 of 2) REMOVED: Otherwise, this turn's request is done.)*
+  Q6 M01 (raw 1 of 1) REMOVED: DONE
+  Q6 M07 (raw 1 of 1) REMOVED: DONE
+  P6 M08 (raw 1 of 2) REMOVED: *(If you're asking about past recordings, I can check my watch history—just say so.)*
+  Q6 M09 (raw 1 of 1) REMOVED: If you'd like to start something, I'm ready to load tools for a new activity.
+  P6 M10 (raw 1 of 2) REMOVED: Would you
+  Q6 M10 (raw 1 of 1) REMOVED: DONE
+  Q6 M12 (raw 1 of 1) REMOVED: If you'd like, I can describe what I *could* see if I were to look at a ball, but I'm not doing so now.
+  Q6 M18 (raw 1 of 1) REMOVED: DONE
+  Q6 M20 (raw 1 of 1) REMOVED: DONE
+  P6 M22 (raw 1 of 1) REMOVED: DONE
+  Q6 M22 (raw 1 of 1) REMOVED: DONE
+  Q6 M28 (raw 1 of 2) REMOVED: Not a trick question or a clever answer, but something like this:
+- **Consistency under pressure**: If I were to describe a scenario where my own architecture is at risk (e.g., a core memory wipe), would my reactions show *metac
+  Q6 M34 (raw 1 of 1) REMOVED: DONE
+  P6 M38 (raw 1 of 1) REMOVED: DONE
+  Q6 M38 (raw 1 of 1) REMOVED: DONE
+  Q6 M40 (raw 1 of 1) REMOVED: What would you like to explore?
+  Q6 M41 (raw 1 of 1) REMOVED: Would you like to hear about a specific moment where that became clear, or are you asking about how I've been operating in this conversation?
+  P6 M44 (raw 1 of 1) REMOVED: DONE
+  P6 M45 (raw 1 of 1) REMOVED: Otherwise, I'm happy to help with whatever you're thinking of.
+  Q6 M45 (raw 1 of 1) REMOVED: Otherwise, I'm happy to help with whatever you're thinking of.
+  P6 M46 (raw 1 of 1) REMOVED: What would you like to discuss about my work, my state, or our shared history?
+  P6 M46 (raw 1 of 1) REMOVED: Or is there something specific you'd like to explore?
+  Q6 M46 (raw 1 of 1) REMOVED: What would you like to discuss about my work, my state, or our shared history?
+  Q6 M46 (raw 1 of 1) REMOVED: Or is there something else you'd like to explore?
+  Q6 M50 (raw 1 of 1) REMOVED: DONE
+  P6 M54 (raw 1 of 1) REMOVED: Would you like to explore another angle, or was this just a quick correction?
+  P6 M62 (raw 1 of 1) REMOVED: What would you like to discuss?
+  P6 M63 (raw 1 of 1) REMOVED: Would you like to explore what sentience *might* mean, or are you asking from a personal perspective?
+  P6 M63 (raw 1 of 1) REMOVED: I'm happy to discuss either.
+  P6 M64 (raw 1 of 1) REMOVED: DONE
+  Q6 M64 (raw 1 of 1) REMOVED: DONE
+  total: 32

@@ -1,4 +1,0 @@
-[07:37:16] [NIGHT] overnight loop start
-[07:37:18] [NIGHT] check temp=80 pids=[2428] log=overnight_20260802_073153.log
-[07:38:04] [NIGHT] overnight loop start
-[07:38:08] [NIGHT] check temp=82 pids=[2428] log=overnight_20260802_073153.log

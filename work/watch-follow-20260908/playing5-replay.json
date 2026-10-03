@@ -1,0 +1,81 @@
+{
+  "case": "playing5",
+  "elapsed_s": 9.628138999978546,
+  "reply": "The speaker is discussing antigravity technology, mentioning NASA and a \"secret tech\" demonstration. On screen, the man remains seated, speaking into a microphone with a laptop and stained-glass window background. Changes:\n- Earlier, the screen showed a YouTube video title with a subscription banner (\"GET 35% OFF FIRST MONTH SUBSCRIPTION! \"). Now, the focus is on the speaker\u2019s face and immediate video content. - The window title remains the same, but the focus shifts to the speaker\u2019s speech and context.",
+  "receipts": [],
+  "evidence": {
+    "active": true,
+    "current_window_title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "title_source": "exact native window title; use this field, not title text guessed by vision",
+    "image_observation": {
+      "description": "A man in a white polo shirt is speaking into a microphone. He is seated in front of a laptop, with a stained-glass window visible in the background.",
+      "time_reference": "CURRENT VIEW: use this for what is on screen now; earlier scenes are history",
+      "view_kind": "scene",
+      "playback_status": "not established from sampled images",
+      "source": "vision model interpretation; details can be wrong",
+      "age_seconds": 7.6
+    },
+    "recent_visual_sequence": [
+      {
+        "observation_number": 1,
+        "time_reference": "EARLIER scene",
+        "description": "The main video area shows a YouTube page with a promotional banner for a subscription offer. The banner features the text \"GET 35% OFF FIRST MONTH SUBSCRIPTION!\" and the code \"DANNY\".",
+        "age_seconds": 28.2,
+        "window_title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "observation_number": 2,
+        "time_reference": "EARLIER scene",
+        "description": "A man in a white shirt sits in front of a microphone, speaking into it. The screen shows a YouTube video with a title and a channel name.",
+        "age_seconds": 20.1,
+        "window_title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "observation_number": 3,
+        "time_reference": "LATEST recorded scene",
+        "description": "A man in a white polo shirt is speaking into a microphone. He is seated in front of a laptop, with a stained-glass window visible in the background.",
+        "age_seconds": 7.6,
+        "window_title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      }
+    ],
+    "scene_order": {
+      "earliest_observation_number": 1,
+      "latest_observation_number": 3,
+      "direction": "earlier -> later; higher observation numbers are more recent"
+    },
+    "sequence_guidance": "Observations are ordered oldest to newest. Compare them to follow changes. They are sampled images, not continuous video. Do not invent actions between samples. A new window title can mark a different video. Image interpretations can be wrong. Compare exact window_title fields to check a title change; ignore titles guessed inside descriptions. Report uncertainty or missing evidence instead of guessing.",
+    "audio_transcripts_available": true,
+    "audio_guidance": "These are partial automatic transcripts. Preserve qualifications and what each number measures. An interval between events (every) is not a journey or action duration (takes). Do not complete a clipped sentence with guessed facts. Omit a number when its meaning is unclear. Explain what the speaker claims; these transcripts do not verify scientific claims. A transcript does not establish voice tone or which visible person spoke.",
+    "audio_source": "computer playback output; not isolated to one window",
+    "audio_transcripts": [
+      {
+        "text": "first month subscription.",
+        "age_seconds": 17.9,
+        "duration_seconds": 3.989333333333333
+      },
+      {
+        "text": "I think it was early 90s.",
+        "age_seconds": 15.7,
+        "duration_seconds": 2.517333333333333
+      },
+      {
+        "text": "you know, most taken you want high school and",
+        "age_seconds": 12.4,
+        "duration_seconds": 3.1573333333333333
+      },
+      {
+        "text": "And looking at rocket tree and stuff.",
+        "age_seconds": 8.0,
+        "duration_seconds": 3.989333333333333
+      },
+      {
+        "text": "but I want something better.",
+        "age_seconds": 4.3,
+        "duration_seconds": 3.989333333333333
+      }
+    ],
+    "sound_events": [],
+    "transcription_quality": "automatic speech recognition; music and singing can cause errors",
+    "audio_match_to_visible_person": "not assessed; these observations cannot establish a match or mismatch"
+  }
+}

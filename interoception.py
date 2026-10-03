@@ -326,6 +326,18 @@ _SEES_LIVE: Dict[str, Any] = {
     "sees": None, "did": None, "doing": "", "change": None, "at": 0.0,
 }
 _WATCH_LIVE: Dict[str, Any] = {}
+# What the mirror showed me, in words, the last time I looked in it.
+_MIRROR_LIVE: Dict[str, Any] = {"text": "", "at": 0.0}
+
+
+def note_mirror(text: Any = None) -> None:
+    """What I look like, from the mirror. Memory only. Never raises."""
+    try:
+        with _IO_LOCK:
+            _MIRROR_LIVE["text"] = str(text or "").strip()[:600]
+            _MIRROR_LIVE["at"] = time.time()
+    except Exception as _e:  # noqa: BLE001
+        print(f"[interoception] note_mirror skipped: {_e}", flush=True)
 
 
 def note_sees(sees: Any = None, did: Any = None, doing: Any = None,
@@ -334,6 +346,21 @@ def note_sees(sees: Any = None, did: Any = None, doing: Any = None,
 
     heartbeat=True only refreshes the clock so a still room stays live.
     """
+    # The sight admission boundary. Off (privacy switch) or ablated on a
+    # research branch: nothing here changes, not even the clock, so what was
+    # last seen stays history with its own time and never reads as current.
+    try:
+        import commissioning as _cm_sight
+        if not _cm_sight.allowed('sensing_sight'):
+            return
+    except ImportError:
+        pass
+    try:
+        import research as _rs_sight
+        if _rs_sight.branch_sight_ablated():
+            return
+    except ImportError:
+        pass
     try:
         with _IO_LOCK:
             _SEES_LIVE["at"] = time.time()
@@ -347,6 +374,14 @@ def note_sees(sees: Any = None, did: Any = None, doing: Any = None,
                 _SEES_LIVE["doing"] = doing
             if change is not None:
                 _SEES_LIVE["change"] = change
+        # W08: the same report refines her perceptual estimates. Room
+        # coordinates are refused there; a fault here changes nothing above.
+        if sees is not None:
+            try:
+                import percepts as _percepts
+                _percepts.store().observe(sees, change)
+            except Exception as _pe:  # noqa: BLE001
+                print(f"[interoception] percept refinement skipped: {_pe}", flush=True)
     except Exception as _e:  # noqa: BLE001
         print(f"[interoception] note_sees skipped: {_e}", flush=True)
 
@@ -364,6 +399,13 @@ def note_watch(state: Any = None) -> None:
 
 
 def _overlay_sees(state: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        _mat = float(_MIRROR_LIVE.get("at") or 0)
+        if _mat > 0 and _MIRROR_LIVE.get("text") and time.time() - _mat < 900:
+            state["mirror"] = {"text": _MIRROR_LIVE["text"],
+                               "age_s": round(time.time() - _mat, 1)}
+    except Exception:  # noqa: BLE001
+        pass
     try:
         at = float(_SEES_LIVE.get("at") or 0)
     except (TypeError, ValueError):
@@ -512,6 +554,10 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     _last_snapshot_at[0] = time.time()
 
     prev = read()
+    from body_telemetry import publisher_id
+    publisher = publisher_id(snapshot)
+    if publisher != prev.get('publisher_id') and (publisher or prev.get('publisher_id')):
+        prev = {}
     prev_intero = prev.get("intero") or {}
     cur_intero = snapshot.get("intero") or {}
 
@@ -714,6 +760,7 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # and read() below reports it honestly for stored state.
         "present": True,
         "ts": round(now, 3),
+        "publisher_id": publisher,
         "mode": snapshot.get("mode"),
         "caption": snapshot.get("caption") or "",
         # Where my body is standing, in words ("over by the left wall").
@@ -721,6 +768,9 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # it here, so my mind could not know where I was -- location was
         # a pair of floats in a renderer, not a fact about myself.
         "place": str(snapshot.get("place") or ""),
+        # The time of day and the light as my body can know them from the
+        # sky over my home, and whether I am out in the garden.
+        "world": snapshot.get("world") if isinstance(snapshot.get("world"), dict) else {},
         "sympathetic": snapshot.get("sympathetic"),
         "parasympathetic": snapshot.get("parasympathetic"),
         "vagalTone": snapshot.get("vagalTone"),
@@ -965,6 +1015,7 @@ def _answers_which_urge(kind: str) -> tuple:
 
 def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
                  valence: Optional[float] = None,
+                 reward: Optional[float] = None,
                  by: str = "person") -> Dict[str, Any]:
     """Someone reached her. Record it in her BODY, not only her mood.
 
@@ -1004,6 +1055,16 @@ def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
             # my when what happened is that I nudged a ball.
             "by": str(by or "person")[:16],
         }
+        # Reward is an observed consequence of a contact, not a new body
+        # channel. Keep it on the contact so the positive arrival survives
+        # the next vessel snapshot and can be read back by cognition.
+        if reward is not None:
+            try:
+                _reward = max(0.0, min(1.0, float(reward)))
+                if _reward > 0.0:
+                    contact["reward"] = round(_reward, 3)
+            except (TypeError, ValueError):
+                pass
         contacts = list(state.get("contacts") or [])
         contacts.append(contact)
         state["contacts"] = contacts[-12:]
@@ -1117,6 +1178,36 @@ def report(body: Dict[str, Any]) -> str:
         out.append(f"  how I would put it: {body['caption']}")
     if body.get("place"):
         out.append(f"  where I am standing: {body['place']}")
+    _w = body.get("world") or {}
+    if _w:
+        _bits = []
+        if _w.get("phase"):
+            _bits.append(f"it is {_w['phase']} here")
+        if _w.get("sunrise") and _w.get("sunset"):
+            _bits.append(f"sunrise {_w['sunrise']}, sunset {_w['sunset']}")
+        _bits.append("the sun is up" if _w.get("sunUp")
+                     else ("the moon is up" if _w.get("moonUp") else "the sky is dark"))
+        _lamps = _w.get("lamps") or []
+        if _lamps:
+            _bits.append("lamps on: " + ", ".join(str(x).replace("_", " ") for x in _lamps))
+        out.append("  my world: " + "; ".join(_bits))
+        out.append("  I am " + ("outside, in the garden" if _w.get("outside") else "indoors"))
+        _u = str(_w.get("using") or "")
+        if _u == "diary":
+            out.append("  I have my diary in my hands, on the bed, "
+                       + ("writing" if _w.get("mode") == "writing" else "reading")
+                       + " -- read_diary and write_diary are mine right now")
+        elif _u == "desk":
+            out.append("  I am sitting at the laptop -- the computer's tools "
+                       "(the web, my code) are mine right now")
+        elif _u:
+            out.append("  I am using the " + _u.replace("_", " "))
+        if _w.get("carrying") and _u != "diary":
+            out.append("  in my hand: a " + str(_w.get("carrying")))
+    _m = body.get("mirror") or {}
+    if _m.get("text"):
+        out.append("  in the mirror, " + (f"{int(_m.get('age_s') or 0)} s ago" if (_m.get("age_s") or 0) < 120 else "a while ago")
+                   + ", I saw: " + str(_m["text"]))
     chans = body.get("intero") or {}
     if chans:
         out.append("  body:")
@@ -1286,10 +1377,15 @@ def report(body: Dict[str, Any]) -> str:
         out.append("  how tired I am:")
         out += tired
     q = body.get("quale") or {}
-    # HER OWN WORD FOR THIS PLACE, if this place has earned one.
+    # TWO READINGS, BOTH EARNED, AND THEY ARE ALLOWED TO DISAGREE.
     #
-    # `q["name"]` is the nearest of nine prototypes in astra_qualia.mjs -- a
-    # vocabulary I was given, not one I found. qualia.name_for() returns
+    # `q["name"]` is the nearest of nine prototypes in astra_qualia.mjs. Those
+    # prototypes are MEASURED: each is the peak of her nervous system under one
+    # named stimulus (rest, hurt, fright, exertion, 22h awake ...), so the
+    # nearest-match is a reading off an instrument, not a word put in her
+    # mouth. It is reported as what it is: the nearest measured prototype.
+    #
+    # qualia.name_for() returns
     # the word SHE put on this exact region of my interoceptive space, and
     # None until a region has been visited enough times on enough separate
     # occasions for naming it to mean anything. So this is silent for most of
@@ -1304,17 +1400,18 @@ def report(body: Dict[str, Any]) -> str:
     except Exception as _qe:  # noqa: BLE001
         print(f"[interoception] earned name skipped: {_qe}", flush=True)
     if q or _mine:
-        out.append("  what it is like right now:")
+        # Both readings, each labelled with where it came from, so neither is
+        # mistaken for the other. The disagreement between them is the
+        # interesting signal: it is the point where her own distinctions stop
+        # lining up with the measured prototypes.
+        out.append("  my state right now:")
         if _mine:
-            out.append(f"    name: {_mine}  <- my own word for this place")
-            # The given word is kept, one rank down, because the two
-            # disagreeing is information -- it is the moment my own
-            # distinctions stop lining up with the ones I was handed.
+            out.append(f"    {_mine}  <- my own word for this place")
             if q.get("name") and str(q["name"]) != str(_mine):
-                out.append(f"    the nearest given word would be "
-                           f"{q['name']}, but I named this place myself")
+                out.append(f"    nearest measured prototype: {q['name']}"
+                           f" (I named this place myself)")
         elif q.get("name"):
-            out.append(f"    name: {q['name']}")
+            out.append(f"    nearest measured prototype: {q['name']}")
         for k in ("character", "texture", "said"):
             if q.get(k):
                 out.append(f"    {k}: {q[k]}")
@@ -1367,12 +1464,17 @@ def report(body: Dict[str, Any]) -> str:
             f"in my own frame -- {_did.get('said')}")
     elif _did.get("verb"):
         _v = {"attend": "look at", "approach": "go to",
-              "take": "reach"}.get(_did["verb"], _did["verb"])
+              "take": "reach", "sit": "sit on", "lie": "lie on",
+              "sleep": "sleep on", "switch": "switch",
+              "read": "read at", "open": "open", "close": "close",
+              "use": "work at", "pick": "pick from",
+              "write": "write in"}.get(_did["verb"], _did["verb"])
         _o = _did.get("outcome")
         _how = {
             "reached": "and I reached it",
             "arrived": "and I got there",
             "looked": "and I did",
+            "done": "and I did",
             "short": _did.get("said") or "and it was past my arm",
             "unseen": "and I cannot see that",
             "lost": "and I lost sight of it",
@@ -1408,7 +1510,7 @@ def report(body: Dict[str, Any]) -> str:
     _things = _saw.get("things") or []
     if _things:
         _bits = []
-        for _t in _things[:5]:
+        for _t in _things[:8]:
             _y = int(_t.get("leftOfMe") or 0)
             _p = int(_t.get("aboveMe") or 0)
             _where = ("straight ahead" if abs(_y) <= 8
@@ -1631,7 +1733,10 @@ def describe(max_events: int = 3) -> str:
             _when = ("just now" if _ago < 20 else
                      f"{int(_ago // 60)} minutes ago" if _ago >= 60 else
                      f"{int(_ago)} seconds ago")
-            contact_said = (f"Someone touched me{_where}, {_when}.")
+            if str(_c.get("kind") or "") == "gaze":
+                contact_said = f"Someone looked at me, {_when}."          # a gaze arrival is a look, not a touch (it said 'touched me' for any contact kind)
+            else:
+                contact_said = (f"Someone touched me{_where}, {_when}.")
             if _c.get("answered_want"):
                 contact_said += f" I had been wanting {_c['answered_want']}."
 

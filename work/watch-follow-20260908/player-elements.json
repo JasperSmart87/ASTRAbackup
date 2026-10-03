@@ -1,0 +1,2114 @@
+[
+  {
+    "depth": 0,
+    "kind": "WindowControl",
+    "name": "NoAutomationPeer",
+    "id": "BrowserWindow",
+    "rect": [
+      104,
+      189,
+      2408,
+      1564
+    ]
+  },
+  {
+    "depth": 1,
+    "kind": "TextControl",
+    "name": "CefHwndHost",
+    "id": "",
+    "rect": [
+      104,
+      328,
+      2386,
+      1554
+    ]
+  },
+  {
+    "depth": 2,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      328,
+      2386,
+      1554
+    ]
+  },
+  {
+    "depth": 3,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      328,
+      2386,
+      1554
+    ]
+  },
+  {
+    "depth": 3,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 4,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 5,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 6,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 6,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "ToolBarControl",
+    "name": "",
+    "id": "view_1000",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "GroupControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "ButtonControl",
+    "name": "View site information",
+    "id": "view_1011",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "EditControl",
+    "name": "Address and search bar",
+    "id": "view_1012",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "Install YouTube",
+    "id": "",
+    "rect": [
+      171,
+      336,
+      207,
+      372
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 11,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "ButtonControl",
+    "name": "Clear input",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 6,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "DocumentControl",
+    "name": "",
+    "id": "view_1034",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "Chrome Legacy Window",
+    "id": "10066",
+    "rect": [
+      104,
+      328,
+      2387,
+      1555
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "DocumentControl",
+    "name": "",
+    "id": "RootWebArea",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "DocumentControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "view_1036",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      2204,
+      1520,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "TextControl",
+    "name": "youtube.com",
+    "id": "",
+    "rect": [
+      2237,
+      1523,
+      2342,
+      1553
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "Close this view",
+    "id": "",
+    "rect": [
+      2351,
+      1520,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "SeparatorControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "SliderControl",
+    "name": "Split View Resize Handle (draggable)",
+    "id": "",
+    "rect": [
+      2387,
+      924,
+      2393,
+      960
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "DocumentControl",
+    "name": "",
+    "id": "view_1034",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "DocumentControl",
+    "name": "",
+    "id": "view_1033",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "DocumentControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "view_1036",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "TextControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "Close this view",
+    "id": "",
+    "rect": [
+      2369,
+      329,
+      2405,
+      365
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "TextControl",
+    "name": "Create split view",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "view_1035",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 6,
+    "kind": "GroupControl",
+    "name": "Infobar Container",
+    "id": "view_1039",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 6,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      102,
+      327,
+      117,
+      342
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      90,
+      327,
+      105,
+      342
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      102,
+      315,
+      117,
+      330
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      90,
+      315,
+      105,
+      330
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 6,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "SliderControl",
+    "name": "Side Panel Resize Handle (draggable)",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 6,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "view_21",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "TabControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "TabItemControl",
+    "name": "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - Memory usage - 788 MB",
+    "id": "view_20",
+    "rect": [
+      104,
+      329,
+      188,
+      390
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "Mute tab",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 10,
+    "kind": "ButtonControl",
+    "name": "Close",
+    "id": "",
+    "rect": [
+      125,
+      338,
+      167,
+      380
+    ]
+  },
+  {
+    "depth": 9,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 8,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "ButtonControl",
+    "name": "New Tab",
+    "id": "",
+    "rect": [
+      95,
+      329,
+      137,
+      390
+    ]
+  },
+  {
+    "depth": 7,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 6,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 6,
+    "kind": "PaneControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      104,
+      329,
+      2387,
+      1556
+    ]
+  },
+  {
+    "depth": 1,
+    "kind": "TitleBarControl",
+    "name": "",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 2,
+    "kind": "MenuBarControl",
+    "name": "System",
+    "id": "MenuBar",
+    "rect": [
+      104,
+      201,
+      137,
+      234
+    ]
+  },
+  {
+    "depth": 3,
+    "kind": "MenuItemControl",
+    "name": "System",
+    "id": "",
+    "rect": [
+      104,
+      201,
+      137,
+      234
+    ]
+  },
+  {
+    "depth": 2,
+    "kind": "ButtonControl",
+    "name": "Minimise",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 2,
+    "kind": "ButtonControl",
+    "name": "Maximise",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "depth": 2,
+    "kind": "ButtonControl",
+    "name": "Close",
+    "id": "",
+    "rect": [
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+]

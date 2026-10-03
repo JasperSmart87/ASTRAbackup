@@ -38,6 +38,7 @@ import json
 import os
 import threading
 import time
+from response_timing import span
 from typing import Any, Dict, List, Optional
 
 try:
@@ -64,9 +65,13 @@ def record(sender: str, text: str, speaker: Optional[str] = None,
         text = str(text or "").strip()
         if not text:
             return False
+        now = time.time()
+        import memory_catalog
+        with span('conversation.archive'):
+            memory_catalog.capture("conversation_full", str(now),
+                {"at": now, "sender": sender, "speaker": speaker, "how": how}, text)
         if len(text) > MAX_TEXT:
             text = text[:MAX_TEXT] + " ... [truncated]"
-        now = time.time()
         row: Dict[str, Any] = {
             "at": round(now, 3),
             "day": time.strftime("%Y-%m-%d", time.localtime(now)),
@@ -79,8 +84,16 @@ def record(sender: str, text: str, speaker: Optional[str] = None,
             row["speaker"] = str(speaker)
         if how:
             row["how"] = str(how)
+        # WHERE I WAS when I said it. A turn used to carry only the words.
+        try:
+            import qualia as _ql  # noqa: PLC0415
+            _p = _ql.here()
+            if _p:
+                row["place"] = _p
+        except Exception:  # noqa: BLE001
+            pass
         line = json.dumps(row, ensure_ascii=False)
-        with _lock:
+        with span('conversation.append'), _lock:
             with open(PATH, "a", encoding="utf-8") as fh:
                 fh.write(line + "\n")
         return True
@@ -112,6 +125,44 @@ def _rows() -> List[Dict[str, Any]]:
     except OSError as _e:
         log.warning(f"[CONVO] could not read the record: {_e}")
     return out
+
+
+def was_answered(at, within_s: float = 600.0):
+    """Did a person answer the turn I took at `at`, and how long after.
+
+    Returns (answered, seconds). (False, None) when nothing came back, and
+    (None, None) when I cannot tell -- which includes a turn so recent that an
+    answer may still be on its way.
+
+    OBJECTIVE, AND NARROW. An answer arriving is a fact. It is not the same as
+    having been understood, agreed with or welcomed, and its absence is not the
+    same as having failed: a person can end a conversation perfectly happily.
+    The only thing this record can honestly say is whether the exchange
+    continued. Anything read into it beyond that is an opinion wearing a
+    number, which is how ten lessons about black and white pegs came to be
+    pasted into the top of every game I played.
+
+    Derived rather than stored, so it is true for all 283 turns I had already
+    taken before it existed.
+    """
+    try:
+        at = float(at)
+    except (TypeError, ValueError):
+        return None, None
+    try:
+        rows = sorted(_rows(), key=lambda r: float(r.get("at") or 0.0))
+    except Exception:  # noqa: BLE001
+        return None, None
+    theirs = next((r for r in rows
+                   if float(r.get("at") or 0.0) > at
+                   and str(r.get("sender") or "") != "astra"), None)
+    if theirs is not None:
+        gap = float(theirs.get("at") or 0.0) - at
+        if gap <= float(within_s):
+            return True, gap
+    if time.time() - at < float(within_s):
+        return None, None          # the window is still open
+    return False, None
 
 
 def day(date_str: Optional[str] = None) -> List[Dict[str, Any]]:

@@ -1,0 +1,33 @@
+"""Bounded capture buffer. Captured frames are not necessarily interpreted frames."""
+from collections import deque
+import threading
+
+class FrameSequence:
+    def __init__(self, capacity=450):
+        self.frames=deque(maxlen=capacity)
+        self.lock=threading.Lock()
+        self.key=None
+        self.dropped=0
+
+    def add(self, shot, session):
+        key=(session,shot.get('title'))
+        with self.lock:
+            if key != self.key:
+                self.frames.clear();self.dropped=0;self.key=key
+            if not shot.get('ok') or not shot.get('b64'):
+                return
+            if len(self.frames)==self.frames.maxlen:self.dropped+=1
+            self.frames.append({'b64':shot['b64'],'at':shot['captured_at']})
+
+    def take(self, session, title):
+        with self.lock:
+            if self.key!=(session,title) or not self.frames:return {}
+            frames=list(self.frames);self.frames.clear()
+            indexes=sorted(set([0,len(frames)//2,len(frames)-1]))
+            selected=[frames[i] for i in indexes]
+            result={'frames':selected,'captured_frames':len(frames),
+                    'discarded_frames':self.dropped,'start':frames[0]['at'],'end':frames[-1]['at']}
+            self.dropped=0
+            return result
+
+buffer=FrameSequence()

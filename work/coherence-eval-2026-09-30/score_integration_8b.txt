@@ -1,0 +1,20 @@
+D1: X=Z Y=D  votes {'Z': 2, 'D': 0, 'tie': 1}  -> Z
+D2: X=Z Y=D  votes {'Z': 0, 'D': 3, 'tie': 0}  -> D
+D3: X=D Y=Z  votes {'Z': 3, 'D': 0, 'tie': 0}  -> Z
+D4: X=Z Y=D  votes {'Z': 0, 'D': 3, 'tie': 0}  -> D
+D5: X=Z Y=D  votes {'Z': 0, 'D': 3, 'tie': 0}  -> D
+D6: X=D Y=Z  votes {'Z': 0, 'D': 3, 'tie': 0}  -> D
+D7: X=D Y=Z  votes {'Z': 0, 'D': 3, 'tie': 0}  -> D
+D8: X=Z Y=D  votes {'Z': 0, 'D': 3, 'tie': 0}  -> D
+D9: X=Z Y=D  votes {'Z': 2, 'D': 1, 'tie': 0}  -> Z
+D10: X=Z Y=D  votes {'Z': 3, 'D': 0, 'tie': 0}  -> Z
+
+D chosen (majority) or tied: 6 of 10  (acceptance 2: >= 7)
+dialogues all three graders gave to Z: ['D3', 'D10']  (acceptance 2: none)
+D4/D7/D8 chosen or tied: {'D4': True, 'D7': True, 'D8': True}  (acceptance 3: >= 2 of 3 -> True)
+
+mean scores (30 gradings per arm per dimension):
+  Z      {'FOLLOWS': 3.53, 'COHERENT': 3.23, 'GROUNDED': 3, 'NATURAL': 2.07}
+  D     {'FOLLOWS': 3.77, 'COHERENT': 3.57, 'GROUNDED': 3, 'NATURAL': 3.3}
+
+acceptance 4: D FOLLOWS 3.77 / COHERENT 3.57 (each >= 3.5 and >= Z - 0.10), NATURAL 3.3 >= Z 2.07  -> True

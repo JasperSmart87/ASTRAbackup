@@ -1,0 +1,200 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[17:21:42] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[17:21:42] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[17:21:42] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[17:21:42] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[17:21:42] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[17:21:43] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[17:21:43] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[17:21:43] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[17:21:43] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[17:21:43] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[17:21:43] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[17:21:43] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x000002143C508190> loom=<loom.Loom object at 0x0000021436053BD0> counterfactual=<counterfactual.CounterfactualDreamer object at 0x000002143506FE10>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[17:21:43] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[17:21:43] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[17:21:43] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[17:21:43] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[17:21:43] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=99fda90c...)
+[17:21:45] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[17:21:46] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[17:21:46] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[17:21:46] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[17:21:46] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=049938e9...)
+[17:21:48] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[17:21:48] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[17:21:49] INFO  [APP] [SSE] dashboard connected (1 listening).
+[17:21:49] INFO  [APP] [SSE] dashboard connected (2 listening).
+[17:21:50] INFO  [APP] [SSE] dashboard connected (3 listening).
+[17:21:50] INFO  [WATCH] [WATCH] grab hwnd=724572 2304x1375 YouTube player The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - Du
+[17:21:50] INFO  [APP] [WATCH] on: The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo
+[17:21:50] INFO  [WATCH] [WATCH] pixels=selected-window hwnd=724572
+[17:21:50] INFO  [WATCHHEAR] [WATCH HEAR] on device Speakers (Realtek(R) Audio Codec with THX Spatial Audio) [Loopback] rate=48000 ch=2
+[body_log] 9 row(s) folded into 1 day(s) of digest before trimming
+[17:21:51] INFO  [APP] [SSE] dashboard connected (4 listening).
+[17:21:51] INFO  [APP] [SSE] dashboard connected (5 listening).
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[17:21:55] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[17:21:55] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[17:21:56] INFO  [FACES] [FACES] camera presence: no face identified
+[17:21:56] INFO  [WAKE] [SLEEP] cam mean=74.3 peak=255 lit
+[17:21:57] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:21:58] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:22:00] INFO  [FACES] [FACES] camera presence: no face identified
+[17:22:01] INFO  [GPU_SLOT] [GPU_SLOT] architect took slot (was vision)
+[17:22:04] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:22:04] INFO  [WAKE] [SLEEP] cam mean=115.9 peak=255 lit
+[17:22:04] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[17:22:06] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:22:06] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[17:22:13] INFO  [WAKE] [SLEEP] cam mean=115.2 peak=255 lit
+[17:22:14] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:22:18] INFO  [FACES] [FACES] camera presence: no face identified
+[17:22:22] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:22:22] INFO  [WAKE] [SLEEP] cam mean=114.5 peak=255 lit
+[17:22:22] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:22:22] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[17:22:22] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[17:22:22] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.00G total=8.59G
+[17:22:22] INFO  [VISION_LOCAL] [VISION_LOCAL] loading 4-bit vision model from C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct ...
+[17:22:23] INFO  [FACES] [FACES] camera presence: no face identified
+[17:22:26] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[17:22:26] INFO  [APP] [APP] embedder warmed at boot
+[17:22:29] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:22:30] INFO  [WAKE] [SLEEP] cam mean=112.4 peak=255 lit
+[17:22:30] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:22:34] INFO  [VISION_LOCAL] [VISION_LOCAL] using equivalent linear image patch projection.
+[17:22:34] INFO  [VISION_LOCAL] [VISION_LOCAL] local vision ONLINE.
+[17:22:34] INFO  [FACES] [FACES] camera presence: no face identified
+[17:22:37] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:22:38] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:22:39] INFO  [WAKE] [SLEEP] cam mean=117.9 peak=255 lit
+[17:22:42] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:22:42] INFO  [SKILL] [SKILL] domain=stream
+[17:22:42] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:22:42] INFO  [APP] [WATCH] folded: Watch test: Briefly describe the current view and whether a speech transcript is
+
+[TEXT IN]: Watch test: Briefly describe the current view and whether a speech transcript is available. Use only the current evidence.
+[17:22:44] INFO  [FACES] [FACES] camera presence: no face identified
+[17:22:46] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:22:47] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:22:47] INFO  [WAKE] [SLEEP] cam mean=119.2 peak=255 lit
+[17:22:50] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Codex', known=True
+[17:22:50] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The current view shows a YouTube page with video thumbnails, including one title'
+[17:22:50] INFO  [BRAIN] [BRAIN] speaking while thinking: 'No speech transcript is available in the visible window or audio source.'
+[17:22:50] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The image is static and does not indicate ongoing interaction.'
+[TEXT OUT]: The current view shows a YouTube page with video thumbnails, including one titled *"The $1 Warp Drive That Can Reach Mars in 3 Days"* by Andrew Aurigema. No speech transcript is available in the visible window or audio source. The image is static and does not indicate ongoing interaction.
+[17:22:50] INFO  [APP] [SPEECH] stream covered 289 chars; tail 0
+[17:22:50] INFO  [APP] [TIMING] in=0ms delivered=8342ms
+[17:22:53] INFO  [FACES] [FACES] camera presence: no face identified
+[17:22:54] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:22:54] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:22:54] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet (her mouth)
+[17:22:56] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:22:56] INFO  [WAKE] [SLEEP] cam mean=120.8 peak=255 lit
+[17:22:59] INFO  [FACES] [FACES] camera presence: no face identified
+[MOUTH]: wav 9590.3 ms played
+[17:23:02] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:23:02] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4031 voiced
+[17:23:04] INFO  [FACES] [FACES] camera presence: no face identified
+[17:23:04] INFO  [WAKE] [SLEEP] cam mean=118.9 peak=255 lit
+[17:23:06] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:23:06] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[MOUTH]: wav 8422.3 ms played
+[17:23:10] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4529 voiced
+[17:23:12] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:23:12] INFO  [WAKE] [SLEEP] cam mean=118.3 peak=255 lit
+[MOUTH]: wav 7921.6 ms played
+[17:23:18] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4756 voiced
+[17:23:18] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:23:18] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:23:21] INFO  [FACES] [FACES] camera presence: no face identified
+[17:23:21] INFO  [WAKE] [SLEEP] cam mean=119.2 peak=255 lit
+[17:23:24] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:23:26] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:23:30] INFO  [WAKE] [SLEEP] cam mean=120.6 peak=255 lit
+[17:23:31] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:23:31] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:23:33] INFO  [FACES] [FACES] camera presence: no face identified
+[17:23:34] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:23:36] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:23:39] INFO  [WAKE] [SLEEP] cam mean=113.8 peak=255 lit
+[17:23:41] INFO  [FACES] [FACES] camera presence: no face identified
+[17:23:42] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:23:47] INFO  [WAKE] [SLEEP] cam mean=111.5 peak=255 lit
+[17:23:47] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:23:47] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:23:50] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:23:52] INFO  [APP] [WATCH] off
+[17:23:52] INFO  [WATCHHEAR] [WATCH HEAR] off
+[17:23:52] INFO  [WATCHMEM] [WATCHMEM] kept event c0d2fafa looks=1
+[17:23:53] INFO  [APP] [WATCH] remembered 1 looks as one event
+[17:23:53] INFO  [SKILL] [SKILL] stop_watch ok n=21/31 stage=associative
+[17:23:53] INFO  [SKILL] [SKILL] watch_window ok n=21/31 stage=associative
+
+[SHUTDOWN] asked to stop (asked by Codex: load final playback recovery fix)
+[17:23:53] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: load final playback recovery fix
+[MOUTH]: wav 7406.2 ms played
+[17:24:00] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[17:24:00] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[17:24:01] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

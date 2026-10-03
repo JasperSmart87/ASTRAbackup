@@ -11,7 +11,8 @@ rem   train_adapter.bat --auto --force-train
 rem   train_adapter.bat --auto --force-train --limit 30
 rem   train_adapter.bat --auto --force-train --identity
 rem   train_adapter.bat --base-architect --auto --force-train
-rem     (trains on 7B architect so ARCHITECT_LOCAL can load the LoRA)
+rem     (explicit architect base; the default is already the local architect,
+rem      ministral-3-3b, or its bf16 copy that the launcher points at)
 rem ===========================================================================
 cd /d "%~dp0"
 

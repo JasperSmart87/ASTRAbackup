@@ -21,7 +21,8 @@ import os
 import sys
 from pathlib import Path
 
-ROOT = Path(r"C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra")
+# This tree, derived -- not pinned to a path that dies on every move.
+ROOT = Path(__file__).resolve().parent.parent
 BUILTINS = set(dir(builtins)) | {"__file__", "__name__", "__doc__", "__package__",
                                  "__spec__", "__loader__", "__builtins__"}
 

@@ -1,0 +1,930 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[21:11:12] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[21:11:12] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[21:11:12] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[21:11:12] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[21:11:12] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[21:11:13] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[21:11:13] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[21:11:13] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[21:11:13] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[21:11:13] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[21:11:13] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[21:11:13] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x000002A5D914D650> loom=<loom.Loom object at 0x000002A5D90A8B50> counterfactual=<counterfactual.CounterfactualDreamer object at 0x000002A5D90AB210>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[21:11:13] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[21:11:13] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[21:11:13] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[21:11:13] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[21:11:13] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=11b112bb...)
+[21:11:15] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[21:11:16] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[21:11:16] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[21:11:16] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[21:11:16] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=9bda9a30...)
+[21:11:18] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[21:11:18] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[21:11:21] INFO  [APP] [SSE] dashboard connected (1 listening).
+[21:11:21] INFO  [APP] [SSE] dashboard connected (2 listening).
+[21:11:22] INFO  [APP] [SSE] dashboard connected (3 listening).
+[21:11:22] INFO  [APP] [SSE] dashboard connected (4 listening).
+[21:11:23] INFO  [APP] [SSE] dashboard connected (5 listening).
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[21:11:26] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[21:11:26] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[21:11:27] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[21:11:27] INFO  [WAKE] [SLEEP] cam mean=105.4 peak=225 lit
+[21:11:29] INFO  [APP] [BODY] automatic status (not spoken): I can barely stay awake. I need to sleep. It has been 2 minutes.
+[21:11:29] INFO  [WATCH] [WATCH] grab hwnd=724572 2304x1375 YouTube player Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo
+[21:11:29] INFO  [APP] [WATCH] on: Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo
+[21:11:29] INFO  [WATCH] [WATCH] pixels=selected-window hwnd=724572
+[21:11:35] INFO  [WATCHHEAR] [WATCH HEAR] selected application pid=19388
+[21:11:37] INFO  [WAKE] [SLEEP] cam mean=86.4 peak=212 lit
+[21:11:40] INFO  [GPU_SLOT] [GPU_SLOT] architect took slot (was vision)
+[21:11:44] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[21:11:44] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[21:11:46] INFO  [WAKE] [SLEEP] cam mean=98.9 peak=209 lit
+[21:11:46] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[21:11:52] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[21:11:55] INFO  [WAKE] [SLEEP] cam mean=102.4 peak=215 lit
+[21:12:03] INFO  [WAKE] [SLEEP] cam mean=102.1 peak=214 lit
+[21:12:04] WARN  [WATCHHEAR] [WATCH HEAR] selected application: Selected application audio changed; reconnecting.
+[21:12:06] INFO  [WATCHHEAR] [WATCH HEAR] selected application pid=14432
+[21:12:09] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[21:12:09] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[21:12:09] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.00G total=8.59G
+[21:12:09] INFO  [VISION_LOCAL] [VISION_LOCAL] loading 4-bit vision model from C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct ...
+[voices] speaker encoder online (cpu).
+[21:12:11] INFO  [WATCHHEAR] [WATCH HEAR] base because there's also a doctor. [low strong]
+[21:12:11] INFO  [APP] [WATCH] heard: because there's also a doctor.
+[21:12:13] INFO  [WAKE] [SLEEP] cam mean=101.8 peak=214 lit
+[21:12:14] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: 0
+[21:12:15] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3406 voiced
+[21:12:16] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[21:12:16] INFO  [APP] [APP] embedder warmed at boot
+[21:12:19] INFO  [WATCHHEAR] [WATCH HEAR] Whisper tiny.en int8 (Watch only)
+[21:12:19] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [mid slow laughter]
+[21:12:22] INFO  [WAKE] [SLEEP] cam mean=101.9 peak=216 lit
+[21:12:23] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2722 voiced
+[21:12:26] INFO  [WATCHHEAR] [WATCH HEAR] base and the wonderful bridge export.  Okay, I can say this is different. [low strong]
+[21:12:26] INFO  [APP] [WATCH] heard: and the wonderful bridge export.  Okay, I can say this is different.
+[21:12:27] INFO  [VISION_LOCAL] [VISION_LOCAL] using equivalent linear image patch projection.
+[21:12:27] INFO  [VISION_LOCAL] [VISION_LOCAL] local vision ONLINE.
+[21:12:29] INFO  [WATCHHEAR] [WATCH HEAR] base Different than Diet Doctor Pepper in the United States. [low strong]
+[21:12:29] INFO  [APP] [WATCH] heard: Different than Diet Doctor Pepper in the United States.
+[21:12:31] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3647 voiced
+[21:12:31] INFO  [WAKE] [SLEEP] cam mean=105.7 peak=221 lit
+[21:12:33] INFO  [WATCHHEAR] [WATCH HEAR] base I think that it's a more modern. [low strong]
+[21:12:33] INFO  [APP] [WATCH] heard: I think that it's a more modern.
+[21:12:38] INFO  [WATCHHEAR] [WATCH HEAR] base formula. Hmm, it's it's more  That was what they call it. [low strong]
+[21:12:38] INFO  [APP] [WATCH] heard: formula. Hmm, it's it's more  That was what they call it.
+[21:12:39] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3701 voiced
+[21:12:39] INFO  [WAKE] [SLEEP] cam mean=106.1 peak=220 lit
+[21:12:42] INFO  [WATCHHEAR] [WATCH HEAR] base they couldn't quite wrap in the 80s.  How do you make a free drink? [low fast strong]
+[21:12:42] INFO  [APP] [WATCH] heard: they couldn't quite wrap in the 80s.  How do you make a free drink?
+[21:12:43] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: ring.
+[21:12:45] INFO  [WATCHHEAR] [WATCH HEAR] base Like it's got that sugar thickness. [low strong]
+[21:12:45] INFO  [APP] [WATCH] heard: Like it's got that sugar thickness.
+[21:12:47] INFO  [WATCHHEAR] [WATCH HEAR] base And how's that do?  That's not about it. [low fast strong]
+[21:12:47] INFO  [APP] [WATCH] heard: And how's that do?  That's not about it.
+[21:12:47] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2887 voiced
+[21:12:48] INFO  [WAKE] [SLEEP] cam mean=103.9 peak=217 lit
+[21:12:51] INFO  [WATCHHEAR] [WATCH HEAR] base yeah i use short to do it with the with the glass because you know how it drinks [low fast strong]
+[21:12:51] INFO  [APP] [WATCH] heard: yeah i use short to do it with the with the glass because you know how it drinks
+[21:12:54] INFO  [APP] [WATCH] folded: What is the speaker explaining now? Describe only what you can support from the 
+
+[TEXT IN]: What is the speaker explaining now? Describe only what you can support from the latest video and audio.
+[21:12:55] INFO  [APP] [WATCH] background image yielded; refresh after the reply
+[21:12:55] INFO  [WATCHHEAR] [WATCH HEAR] base drinks taste different depending on what they're coming up.  Yeah, yeah.  Do you [mid fast strong]
+[21:12:55] INFO  [APP] [WATCH] heard: drinks taste different depending on what they're coming up.  Yeah, yeah.  Do you
+[21:12:55] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3216 voiced
+[21:12:57] INFO  [WAKE] [SLEEP] cam mean=105.7 peak=217 lit
+[21:12:58] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: is.
+[21:12:59] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: I think.
+[21:13:02] INFO  [WATCHHEAR] [WATCH HEAR] base It's probably a lot of things.  Not just the container. [low strong]
+[21:13:02] INFO  [APP] [WATCH] heard: It's probably a lot of things.  Not just the container.
+[21:13:03] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3196 voiced
+[21:13:05] INFO  [WAKE] [SLEEP] cam mean=105.8 peak=218 lit
+[21:13:05] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Bye bye.
+[21:13:07] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Um.
+[21:13:07] INFO  [BRAIN] [BRAIN] speaking while thinking: 'From the latest audio transcript, the speaker is describing a process involving '
+[21:13:10] INFO  [WATCHHEAR] [WATCH HEAR] base How much carbonation they put in, how much of the syrup they can put in. [low fast strong]
+[21:13:10] INFO  [APP] [WATCH] heard: How much carbonation they put in, how much of the syrup they can put in.
+[21:13:11] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3867 voiced
+[21:13:14] INFO  [WAKE] [SLEEP] cam mean=105.6 peak=219 lit
+[21:13:14] INFO  [WATCHHEAR] [WATCH HEAR] base on different technologies, whether it's a bottle of fountain. [low strong]
+[21:13:14] INFO  [APP] [WATCH] heard: on different technologies, whether it's a bottle of fountain.
+[21:13:16] INFO  [WATCHHEAR] [WATCH HEAR] base Fountain is very different. It can be a lot more fit. [low fast strong]
+[21:13:16] INFO  [APP] [WATCH] heard: Fountain is very different. It can be a lot more fit.
+[MOUTH]: wav 9643.2 ms played
+[21:13:17] INFO  [BRAIN] [BRAIN] speaking while thinking: 'They mention using "short" to adjust the drinking experience, likely referring t'
+[21:13:19] INFO  [WATCHHEAR] [WATCH HEAR] base But you can also crank the circle more than the manufacturer. [mid strong]
+[21:13:19] INFO  [APP] [WATCH] heard: But you can also crank the circle more than the manufacturer.
+[21:13:19] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3946 voiced
+[21:13:22] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The audio also touches on the "sugar thickness" of the drink, suggesting a focus'
+[21:13:23] INFO  [WAKE] [SLEEP] cam mean=105.6 peak=217 lit
+[21:13:24] INFO  [WATCHHEAR] [WATCH HEAR] base for the recommends, but the recommend is what's in. [mid strong]
+[21:13:24] INFO  [APP] [WATCH] heard: for the recommends, but the recommend is what's in.
+[21:13:26] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The audio does not provide a clear formula or detailed explanation beyond these '
+[21:13:27] INFO  [WATCHHEAR] [WATCH HEAR] base what's in the canon bottled versions.  Oh really? [low strong]
+[21:13:27] INFO  [APP] [WATCH] heard: what's in the canon bottled versions.  Oh really?
+[MOUTH]: wav 10532.2 ms played
+[21:13:28] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.378 voiced
+[21:13:30] INFO  [WATCHHEAR] [WATCH HEAR] base I'll have to get from that for it to no longer count as Dr Pepp. [low fast strong]
+[21:13:30] INFO  [APP] [WATCH] heard: I'll have to get from that for it to no longer count as Dr Pepp.
+[21:13:32] INFO  [WAKE] [SLEEP] cam mean=105.6 peak=217 lit
+[21:13:33] INFO  [WATCHHEAR] [WATCH HEAR] base to paper anymore.  I F [low strong]
+[21:13:33] INFO  [APP] [WATCH] heard: to paper anymore.  I F
+[21:13:34] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: I do wonder.
+[21:13:36] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3517 voiced
+[MOUTH]: wav 8721.7 ms played
+[21:13:37] INFO  [WATCHHEAR] [WATCH HEAR] base legally what they're gonna do. [low strong]
+[21:13:37] INFO  [APP] [WATCH] heard: legally what they're gonna do.
+[21:13:37] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The speaker seems to be discussing a traditional or informal method for serving '
+[21:13:38] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Codex', known=True
+[TEXT OUT]: From the latest audio transcript, the speaker is describing a process involving a "free drink" and a method of making it with a glass. They mention using "short" to adjust the drinking experience, likely referring to a technique or tool for pouring or serving the drink in a specific way. The audio also touches on the "sugar thickness" of the drink, suggesting a focus on texture or preparation method. The audio does not provide a clear formula or detailed explanation beyond these observations. The speaker seems to be discussing a traditional or informal method for serving a sugary beverage, possibly referencing a historical or cultural practice from the 80s.
+[21:13:38] INFO  [APP] [SPEECH] stream covered 665 chars; tail 0
+[21:13:38] INFO  [APP] [TIMING] in=0ms first_wav=13796ms delivered=43687ms
+[21:13:40] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah, you bought the bag [low slow strong]
+[21:13:40] INFO  [APP] [WATCH] heard: Yeah, you bought the bag
+[21:13:42] INFO  [WAKE] [SLEEP] cam mean=105.7 peak=217 lit
+[21:13:44] INFO  [WATCHHEAR] [WATCH HEAR] base You bought the syrup. How much you mix in with the cardin- [mid strong]
+[21:13:44] INFO  [APP] [WATCH] heard: You bought the syrup. How much you mix in with the cardin-
+[21:13:44] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4105 voiced
+[MOUTH]: wav 7881.2 ms played
+[21:13:49] INFO  [WATCHHEAR] [WATCH HEAR] base Water should be up to you. It's up to the consumers as well. [low fast strong]
+[21:13:49] INFO  [APP] [WATCH] heard: Water should be up to you. It's up to the consumers as well.
+[21:13:51] INFO  [WAKE] [SLEEP] cam mean=105.7 peak=218 lit
+[21:13:52] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3746 voiced
+[21:13:54] INFO  [APP] [WATCH] picture: Two men are seated in armchairs in a cozy, well-decorated room with a fireplace. They are engaged in a conversation, with microphones in front of them.
+[WATCH picture]: Two men are seated in armchairs in a cozy, well-decorated room with a fireplace. They are engaged in a conversation, with microphones in front of them.
+[21:13:54] INFO  [SKILL] [SKILL] domain=stream
+[21:13:54] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:13:54] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Well,
+[21:13:57] INFO  [WATCHHEAR] [WATCH HEAR] base I've seen it in a fountain, the beverages come out and you've got like a... [mid fast strong]
+[21:13:57] INFO  [APP] [WATCH] heard: I've seen it in a fountain, the beverages come out and you've got like a...
+[MOUTH]: wav 13012.0 ms played
+[21:13:58] INFO  [WATCHHEAR] [WATCH HEAR] base And then a light band.  Yeah.  And that light band, that's both... [mid strong]
+[21:13:58] INFO  [APP] [WATCH] heard: And then a light band.  Yeah.  And that light band, that's both...
+[21:14:00] INFO  [WATCHHEAR] [WATCH HEAR] base both of them mixing and mixing. [mid fast strong]
+[21:14:00] INFO  [APP] [WATCH] heard: both of them mixing and mixing.
+[21:14:00] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3516 voiced
+[21:14:00] INFO  [WAKE] [SLEEP] cam mean=105.5 peak=218 lit
+[21:14:02] INFO  [WATCHHEAR] [WATCH HEAR] base Push your cup on the cheap scoot to the side. [mid strong]
+[21:14:02] INFO  [APP] [WATCH] heard: Push your cup on the cheap scoot to the side.
+[21:14:05] INFO  [WATCHHEAR] [WATCH HEAR] base So the light being just falls in the way.  You're mainly... [low strong]
+[21:14:05] INFO  [APP] [WATCH] heard: So the light being just falls in the way.  You're mainly...
+[21:14:08] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3071 voiced
+[21:14:09] INFO  [APP] [WATCH] folded: What is the speaker explaining now? Describe only what you can support from the 
+
+[TEXT IN]: What is the speaker explaining now? Describe only what you can support from the latest video and audio.
+[21:14:09] INFO  [APP] [WATCH] background image yielded; refresh after the reply
+[21:14:10] INFO  [WAKE] [SLEEP] cam mean=105.6 peak=217 lit
+[21:14:10] INFO  [WATCHHEAR] [WATCH HEAR] base Mainly getting syrup like super had to call it heavy [low strong]
+[21:14:10] INFO  [APP] [WATCH] heard: Mainly getting syrup like super had to call it heavy
+[21:14:13] INFO  [WATCHHEAR] [WATCH HEAR] base Soft drinks. Yeah, but you're putting a [mid strong]
+[21:14:13] INFO  [APP] [WATCH] heard: Soft drinks. Yeah, but you're putting a
+[21:14:16] INFO  [WATCHHEAR] [WATCH HEAR] base putting a label on it you're saying [mid strong]
+[21:14:16] INFO  [APP] [WATCH] heard: putting a label on it you're saying
+[21:14:16] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4124 voiced
+[21:14:17] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: for you.
+[21:14:19] INFO  [WATCHHEAR] [WATCH HEAR] base back-end crank up that syrup level. [mid strong]
+[21:14:19] INFO  [APP] [WATCH] heard: back-end crank up that syrup level.
+[21:14:19] INFO  [WAKE] [SLEEP] cam mean=105.8 peak=218 lit
+[21:14:23] INFO  [BRAIN] [BRAIN] speaking while thinking: 'From the latest audio and visual observations, the speaker appears to be describ'
+[21:14:23] INFO  [WATCHHEAR] [WATCH HEAR] base above where  doctor pepper would like to be right [low strong]
+[21:14:23] INFO  [APP] [WATCH] heard: above where  doctor pepper would like to be right
+[21:14:24] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3627 voiced
+[21:14:28] INFO  [WATCHHEAR] [WATCH HEAR] base Could you get in trouble?  But who would you get in trouble with?  Would you get [mid fast strong]
+[21:14:28] INFO  [APP] [WATCH] heard: Could you get in trouble?  But who would you get in trouble with?  Would you get
+[21:14:30] INFO  [WAKE] [SLEEP] cam mean=105.9 peak=218 lit
+[21:14:30] INFO  [WATCHHEAR] [WATCH HEAR] base who is expecting Dr Pepper or Dr Pepper? [low strong]
+[21:14:30] INFO  [APP] [WATCH] heard: who is expecting Dr Pepper or Dr Pepper?
+[21:14:32] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The audio transcripts suggest they are explaining how the beverages interact wit'
+[21:14:32] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3618 voiced
+[21:14:35] INFO  [WATCHHEAR] [WATCH HEAR] base project a product that you have to sell in a killer way you know [low fast strong]
+[21:14:35] INFO  [APP] [WATCH] heard: project a product that you have to sell in a killer way you know
+[MOUTH]: wav 14465.6 ms played
+[21:14:38] INFO  [WAKE] [SLEEP] cam mean=105.9 peak=220 lit
+[21:14:38] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah, you would, it depends how you define trouble. [mid strong]
+[21:14:38] INFO  [APP] [WATCH] heard: Yeah, you would, it depends how you define trouble.
+[21:14:39] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The scene shows two men engaged in conversation, but the focus is on the technic'
+[21:14:40] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4008 voiced
+[21:14:42] INFO  [WATCHHEAR] [WATCH HEAR] base Like the consumer might say, oh this is too thick. [mid strong]
+[21:14:42] INFO  [APP] [WATCH] heard: Like the consumer might say, oh this is too thick.
+[21:14:43] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The audio is partial and automatic, so details like exact terminology or precise'
+[21:14:43] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Codex', known=True
+[TEXT OUT]: From the latest audio and visual observations, the speaker appears to be describing a process involving mixing and light bands, possibly related to a beverage fountain or a similar setup. The audio transcripts suggest they are explaining how the beverages interact with light, with phrases like "both of them mixing and mixing" and mentions of a "light band" falling in a certain way. The scene shows two men engaged in conversation, but the focus is on the technical demonstration rather than their interaction. The audio is partial and automatic, so details like exact terminology or precise mechanics are uncertain.
+[21:14:43] INFO  [APP] [SPEECH] stream covered 618 chars; tail 0
+[21:14:43] INFO  [APP] [TIMING] in=0ms first_wav=15358ms delivered=34108ms
+[21:14:47] INFO  [WAKE] [SLEEP] cam mean=106.0 peak=217 lit
+[21:14:47] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah, but you could actually be a lot more monetarily to [mid strong]
+[21:14:47] INFO  [APP] [WATCH] heard: Yeah, but you could actually be a lot more monetarily to
+[21:14:48] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: 2
+[21:14:49] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.378 voiced
+[21:14:52] INFO  [WATCHHEAR] [WATCH HEAR] base the dark outer page. [low fast]
+[21:14:52] INFO  [APP] [WATCH] heard: the dark outer page.
+[MOUTH]: wav 14347.4 ms played
+[21:14:54] INFO  [WATCHHEAR] [WATCH HEAR] base Adaline, bunny.  Yeah, because if you're just like selling... [low strong]
+[21:14:54] INFO  [APP] [WATCH] heard: Adaline, bunny.  Yeah, because if you're just like selling...
+[21:14:56] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: wrong thing.
+[21:14:56] INFO  [WAKE] [SLEEP] cam mean=110.0 peak=225 lit
+[21:14:57] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3541 voiced
+[21:14:58] INFO  [WATCHHEAR] [WATCH HEAR] base me if it's not Dr Pepper and it's been called as Dr Pepper then presumably [low fast strong]
+[21:14:58] INFO  [APP] [WATCH] heard: me if it's not Dr Pepper and it's been called as Dr Pepper then presumably
+[21:15:01] INFO  [WATCHHEAR] [WATCH HEAR] base presumably you can do for your money back.  But what can I do? [low fast strong]
+[21:15:01] INFO  [APP] [WATCH] heard: presumably you can do for your money back.  But what can I do?
+[21:15:01] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a brown armchair, speaking into a microphone. He is wearing a brown shirt and gray pants, with his hands clasped.
+[WATCH picture]: A man with a beard and glasses sits in a brown armchair, speaking into a microphone. He is wearing a brown shirt and gray pants, with his hands clasped.
+[21:15:01] INFO  [SKILL] [SKILL] domain=cooking missing=kitchen
+[21:15:01] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[MOUTH]: wav 9438.0 ms played
+[21:15:04] INFO  [WATCHHEAR] [WATCH HEAR] base Right, yeah, customer. I want my money back. Yeah, this machine [low strong]
+[21:15:04] INFO  [APP] [WATCH] heard: Right, yeah, customer. I want my money back. Yeah, this machine
+[21:15:05] INFO  [WAKE] [SLEEP] cam mean=110.2 peak=224 lit
+[21:15:05] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3664 voiced
+[21:15:09] INFO  [WATCHHEAR] [WATCH HEAR] base working. Yeah, but then I want to know somebody who drunk [low strong]
+[21:15:09] INFO  [APP] [WATCH] heard: working. Yeah, but then I want to know somebody who drunk
+[MOUTH]: wav 9109.3 ms played
+[21:15:12] INFO  [WATCHHEAR] [WATCH HEAR] base Drunk a bunch.  Bottle Dr Pepp could just have normal draft Dr Pepp. [low fast strong]
+[21:15:12] INFO  [APP] [WATCH] heard: Drunk a bunch.  Bottle Dr Pepp could just have normal draft Dr Pepp.
+[21:15:13] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3616 voiced
+[21:15:14] INFO  [WAKE] [SLEEP] cam mean=110.0 peak=224 lit
+[21:15:16] INFO  [WATCHHEAR] [WATCH HEAR] base Dr. Pepper and go, you know, this doesn't take any more money back to you.  Yeah [low fast strong]
+[21:15:16] INFO  [APP] [WATCH] heard: Dr. Pepper and go, you know, this doesn't take any more money back to you.  Yeah
+[21:15:21] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3696 voiced
+[21:15:22] INFO  [WATCHHEAR] [WATCH HEAR] base me right? This is what he has, Dr. Pepper. [mid strong]
+[21:15:22] INFO  [APP] [WATCH] heard: me right? This is what he has, Dr. Pepper.
+[21:15:23] INFO  [WAKE] [SLEEP] cam mean=110.1 peak=225 lit
+[21:15:23] INFO  [WATCHHEAR] [WATCH HEAR] base It's recipe is changed byncho for its history.  Yeah. [low strong]
+[21:15:23] INFO  [APP] [WATCH] heard: It's recipe is changed byncho for its history.  Yeah.
+[21:15:26] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a brown armchair, speaking into a microphone. He is wearing a brown sweater and gray pants, with his hands clasped together.
+[WATCH picture]: A man with a beard and glasses sits in a brown armchair, speaking into a microphone. He is wearing a brown sweater and gray pants, with his hands clasped together.
+[21:15:26] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:15:28] INFO  [WATCHHEAR] [WATCH HEAR] base in a word the point where  uh... i i think this rabbit hole for a while trying t [low fast strong]
+[21:15:28] INFO  [APP] [WATCH] heard: in a word the point where  uh... i i think this rabbit hole for a while trying t
+[21:15:29] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3476 voiced
+[21:15:30] INFO  [WATCHHEAR] [WATCH HEAR] base trying to figure out how to make Coca Cola for the... [low strong]
+[21:15:30] INFO  [APP] [WATCH] heard: trying to figure out how to make Coca Cola for the...
+[21:15:32] INFO  [WAKE] [SLEEP] cam mean=110.1 peak=225 lit
+[21:15:34] INFO  [WATCHHEAR] [WATCH HEAR] base Like what is that see is it not [mid strong]
+[21:15:34] INFO  [APP] [WATCH] heard: Like what is that see is it not
+[21:15:37] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3516 voiced
+[21:15:38] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is in a room with a lamp and a green wall in the background.
+[WATCH picture]: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is in a room with a lamp and a green wall in the background.
+[21:15:38] INFO  [SKILL] [SKILL] domain=stream
+[21:15:38] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:15:38] INFO  [WATCHHEAR] [WATCH HEAR] base and vanilla and toasted orange or like what is it?  And... [mid strong]
+[21:15:38] INFO  [APP] [WATCH] heard: and vanilla and toasted orange or like what is it?  And...
+[21:15:39] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: and
+[21:15:42] INFO  [WATCHHEAR] [WATCH HEAR] base I realized it's none of those.  It is a concoction of... [mid strong]
+[21:15:42] INFO  [APP] [WATCH] heard: I realized it's none of those.  It is a concoction of...
+[21:15:42] INFO  [WAKE] [SLEEP] cam mean=106.3 peak=218 lit
+[21:15:45] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3803 voiced
+[21:15:46] INFO  [WATCHHEAR] [WATCH HEAR] base laboratory bi-baked chemicals with names like [low slow strong]
+[21:15:46] INFO  [APP] [WATCH] heard: laboratory bi-baked chemicals with names like
+[21:15:48] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: like oxygen.
+[21:15:52] INFO  [WAKE] [SLEEP] cam mean=106.3 peak=219 lit
+[21:15:52] INFO  [WATCHHEAR] [WATCH HEAR] base And have like a cherry note when consumed [mid strong]
+[21:15:52] INFO  [APP] [WATCH] heard: And have like a cherry note when consumed
+[21:15:53] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a brown leather armchair, speaking into a microphone. He is wearing a brown shirt and grey pants, and is gesturing with his hands as he speaks.
+[WATCH picture]: A man with a beard and glasses sits in a brown leather armchair, speaking into a microphone. He is wearing a brown shirt and grey pants, and is gesturing with his hands as he speaks.
+[21:15:53] INFO  [SKILL] [SKILL] domain=cooking missing=kitchen
+[21:15:53] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:15:53] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4073 voiced
+[21:15:57] INFO  [WATCHHEAR] [WATCH HEAR] base consumed by a human. It's not cherries, it's not even safe. [mid strong]
+[21:15:57] INFO  [APP] [WATCH] heard: consumed by a human. It's not cherries, it's not even safe.
+[21:15:59] INFO  [WATCHHEAR] [WATCH HEAR] base And Cherries, it's just something that was found.  That's their secret. [mid strong]
+[21:15:59] INFO  [APP] [WATCH] heard: And Cherries, it's just something that was found.  That's their secret.
+[21:16:01] INFO  [WAKE] [SLEEP] cam mean=106.3 peak=219 lit
+[21:16:01] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3662 voiced
+[21:16:03] INFO  [WATCHHEAR] [WATCH HEAR] base Hmm.  You can use equipment to analyze. [low strong]
+[21:16:03] INFO  [APP] [WATCH] heard: Hmm.  You can use equipment to analyze.
+[21:16:08] INFO  [WATCHHEAR] [WATCH HEAR] base what the chemical components of something are.  And if you put in co- [low fast strong]
+[21:16:08] INFO  [APP] [WATCH] heard: what the chemical components of something are.  And if you put in co-
+[21:16:09] INFO  [APP] [WATCH] picture: Two men are seated in armchairs, facing each other, in a room with a fireplace and decorative items on the mantle. They are both holding microphones and appear to be engaged in a conversation.
+[WATCH picture]: Two men are seated in armchairs, facing each other, in a room with a fireplace and decorative items on the mantle. They are both holding microphones and appear to be engaged in a conversation.
+[21:16:09] INFO  [SKILL] [SKILL] domain=stream
+[21:16:09] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:16:09] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3846 voiced
+[21:16:10] INFO  [WAKE] [SLEEP] cam mean=106.4 peak=218 lit
+[21:16:11] INFO  [WATCHHEAR] [WATCH HEAR] base and Coca-Cola Dr. Pepper, you don't get like,  puters and spit out. [low strong]
+[21:16:11] INFO  [APP] [WATCH] heard: and Coca-Cola Dr. Pepper, you don't get like,  puters and spit out.
+[21:16:14] INFO  [APP] [WATCH] folded: Use read_watch_source to read the exact title of the window you are watching. Wh
+
+[TEXT IN]: Use read_watch_source to read the exact title of the window you are watching. What title does it report?
+[21:16:14] INFO  [APP] [WATCH] background image yielded; refresh after the reply
+[21:16:17] INFO  [WATCHHEAR] [WATCH HEAR] base Oh, it's got fresh cherries in it.  Um... [low strong]
+[21:16:17] INFO  [APP] [WATCH] heard: Oh, it's got fresh cherries in it.  Um...
+[21:16:17] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.35 voiced
+[21:16:20] INFO  [WAKE] [SLEEP] cam mean=106.0 peak=218 lit
+[21:16:20] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Winner cherry!
+[21:16:22] INFO  [WATCHHEAR] [WATCH HEAR] base want register.  Containing cherry because cherry [low slow strong]
+[21:16:22] INFO  [APP] [WATCH] heard: want register.  Containing cherry because cherry
+[21:16:24] INFO  [WATCHHEAR] [WATCH HEAR] base is a word we give incredibly complex. [low strong]
+[21:16:24] INFO  [APP] [WATCH] heard: is a word we give incredibly complex.
+[21:16:25] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4034 voiced
+[21:16:27] INFO  [WATCHHEAR] [WATCH HEAR] base We have chemicals.  Yeah, I suppose ultimately those chemicals... [low strong]
+[21:16:27] INFO  [APP] [WATCH] heard: We have chemicals.  Yeah, I suppose ultimately those chemicals...
+[21:16:28] INFO  [WAKE] [SLEEP] cam mean=106.0 peak=218 lit
+[21:16:30] INFO  [WATCHHEAR] [WATCH HEAR] base chemicals themselves made up of small things such that if you [low strong]
+[21:16:30] INFO  [APP] [WATCH] heard: chemicals themselves made up of small things such that if you
+[21:16:32] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The window you are watching is titled "Hey Vsauce, Does Anything Exist?"'
+[21:16:33] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3352 voiced
+[21:16:34] INFO  [WATCHHEAR] [WATCH HEAR] base that if you had a truly accurate,  ingridienced forecococ- [low strong]
+[21:16:34] INFO  [APP] [WATCH] heard: that if you had a truly accurate,  ingridienced forecococ-
+[21:16:36] INFO  [BRAIN] [BRAIN] speaking while thinking: 'from YouTube, published by DuckDuckGo.'
+[MOUTH]: wav 5249.4 ms played
+[21:16:37] INFO  [WAKE] [SLEEP] cam mean=106.0 peak=218 lit
+[21:16:38] INFO  [WATCHHEAR] [WATCH HEAR] base Coca-Cola it would just sort of say quarks electrons. [low strong]
+[21:16:38] INFO  [APP] [WATCH] heard: Coca-Cola it would just sort of say quarks electrons.
+[21:16:39] INFO  [WATCHHEAR] [WATCH HEAR] [laughter] [low slow laughter]
+[21:16:40] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_watch_source'] speaker='Codex'
+[MOUTH]: wav 3516.1 ms played
+[21:16:41] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3738 voiced
+[21:16:43] INFO  [WATCHHEAR] [WATCH HEAR] base Mass.  That's-  Yeah, I saw a meme once that was like- [mid strong]
+[21:16:43] INFO  [APP] [WATCH] heard: Mass.  That's-  Yeah, I saw a meme once that was like-
+[21:16:47] INFO  [WAKE] [SLEEP] cam mean=109.9 peak=225 lit
+[21:16:47] INFO  [WATCHHEAR] [WATCH HEAR] base was like, okay, here's what's in. [low slow strong]
+[21:16:47] INFO  [APP] [WATCH] heard: was like, okay, here's what's in.
+[21:16:48] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The window reports: "Hey Vsauce, Does Anything Exist?'
+[21:16:48] INFO  [BRAIN] [BRAIN] speaking while thinking: '- YouTube - DuckDuckGo"'
+[TEXT OUT]: The window reports: "Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo"
+[21:16:48] INFO  [APP] [SPEECH] diverged at 11; not re-reading
+[21:16:49] INFO  [APP] [TIMING] in=0ms first_wav=18375ms delivered=34657ms
+[21:16:49] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3202 voiced
+[21:16:51] INFO  [WATCHHEAR] [WATCH HEAR] base Apple fruit snacks ingredient list has a million [mid strong]
+[21:16:51] INFO  [APP] [WATCH] heard: Apple fruit snacks ingredient list has a million
+[21:16:52] INFO  [SENTENCE] [SENTENCE] complete: the results for **"Does Anything Exist? "**
+
+*DONE. *
+[21:16:52] INFO  [APP] [SPEECH] continue already streamed; heard once
+[MOUTH]: wav 5046.1 ms played
+[21:16:54] INFO  [WATCHHEAR] [WATCH HEAR] base in things hard to pronounce names, but here's what's Apple, ingredients. [low strong]
+[21:16:54] INFO  [APP] [WATCH] heard: in things hard to pronounce names, but here's what's Apple, ingredients.
+[21:16:56] INFO  [WAKE] [SLEEP] cam mean=109.7 peak=224 lit
+[MOUTH]: wav 3116.2 ms played
+[21:16:58] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4132 voiced
+[21:16:59] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: audience.
+[21:17:01] INFO  [WATCHHEAR] [WATCH HEAR] base Apple.  Yeah.  And then, of course, the retort is like, actually, here's what's  [mid fast strong]
+[21:17:01] INFO  [APP] [WATCH] heard: Apple.  Yeah.  And then, of course, the retort is like, actually, here's what's 
+[21:17:03] INFO  [WATCHHEAR] [WATCH HEAR] base what's in an apple.  Yeah.  It's like iron three and there's all these  bleep. [mid fast strong]
+[21:17:03] INFO  [APP] [WATCH] heard: what's in an apple.  Yeah.  It's like iron three and there's all these  bleep.
+[21:17:05] INFO  [WAKE] [SLEEP] cam mean=109.6 peak=224 lit
+[21:17:06] INFO  [WATCHHEAR] [WATCH HEAR] base Goals that make up the very complex  and structure that is an apple. [low fast strong]
+[21:17:06] INFO  [APP] [WATCH] heard: Goals that make up the very complex  and structure that is an apple.
+[21:17:07] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.2848 voiced
+[21:17:09] INFO  [WATCHHEAR] [WATCH HEAR] base Apple.  And there was a third revision of the [low strong]
+[21:17:09] INFO  [APP] [WATCH] heard: Apple.  And there was a third revision of the
+[21:17:11] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a brown armchair, speaking into a microphone. He is in a room with a lamp and a green wall in the background.
+[WATCH picture]: A man with a beard and glasses sits in a brown armchair, speaking into a microphone. He is in a room with a lamp and a green wall in the background.
+[21:17:11] INFO  [SKILL] [SKILL] domain=stream
+[21:17:11] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:17:14] INFO  [WATCHHEAR] [WATCH HEAR] base And what has rutsnax and an apple, and then I think they just had a [low fast strong]
+[21:17:15] INFO  [WAKE] [SLEEP] cam mean=109.8 peak=224 lit
+[21:17:15] INFO  [APP] [WATCH] heard: And what has rutsnax and an apple, and then I think they just had a
+[21:17:15] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3523 voiced
+[21:17:18] INFO  [WATCHHEAR] [WATCH HEAR] base all the subtitles.  Yeah, the standard model.  Yeah, that's it. [low strong]
+[21:17:18] INFO  [APP] [WATCH] heard: all the subtitles.  Yeah, the standard model.  Yeah, that's it.
+[21:17:19] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: That's it.
+[21:17:21] INFO  [WATCHHEAR] [WATCH HEAR] base Who is it that said if you want to make a sketch, you know, you start with the u [low fast strong]
+[21:17:21] INFO  [APP] [WATCH] heard: Who is it that said if you want to make a sketch, you know, you start with the u
+[21:17:23] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4164 voiced
+[21:17:23] INFO  [WAKE] [SLEEP] cam mean=109.7 peak=224 lit
+[21:17:24] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah Carl Sagan, yeah Carl Sagan, like if you want to uh [mid strong]
+[21:17:24] INFO  [APP] [WATCH] heard: Yeah Carl Sagan, yeah Carl Sagan, like if you want to uh
+[21:17:26] INFO  [APP] [WATCH] picture: A man with a beard and glasses is sitting in a leather armchair, speaking into a microphone. He is gesturing with his hands as he talks.
+[WATCH picture]: A man with a beard and glasses is sitting in a leather armchair, speaking into a microphone. He is gesturing with his hands as he talks.
+[21:17:26] INFO  [SKILL] [SKILL] domain=stream
+[21:17:26] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:17:29] INFO  [WATCHHEAR] [WATCH HEAR] base An apple pie from scratch. First you must invent the universe. [low strong]
+[21:17:29] INFO  [APP] [WATCH] heard: An apple pie from scratch. First you must invent the universe.
+[21:17:31] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3104 voiced
+[21:17:32] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah, somebody's trying to do this once. I don't know who it was, but as... [low fast strong]
+[21:17:32] INFO  [APP] [WATCH] heard: Yeah, somebody's trying to do this once. I don't know who it was, but as...
+[21:17:32] INFO  [WAKE] [SLEEP] cam mean=109.8 peak=224 lit
+[21:17:35] INFO  [WATCHHEAR] [WATCH HEAR] base They try to make a sandwich from scratch. [low strong]
+[21:17:35] INFO  [APP] [WATCH] heard: They try to make a sandwich from scratch.
+[21:17:37] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: I wish.
+[21:17:39] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3502 voiced
+[21:17:40] INFO  [WATCHHEAR] [WATCH HEAR] base They mean like, you know... [low strong]
+[21:17:40] INFO  [APP] [WATCH] heard: They mean like, you know...
+[21:17:42] INFO  [WAKE] [SLEEP] cam mean=106.5 peak=217 lit
+[21:17:44] INFO  [WATCHHEAR] [WATCH HEAR] base but the bread like rearing [low strong]
+[21:17:44] INFO  [APP] [WATCH] heard: but the bread like rearing
+[21:17:44] INFO  [APP] [WATCH] picture: A man in a suit sits in a leather armchair, speaking into a microphone. A lamp stands beside him, and the background includes bookshelves and a green wall.
+[WATCH picture]: A man in a suit sits in a leather armchair, speaking into a microphone. A lamp stands beside him, and the background includes bookshelves and a green wall.
+[21:17:44] INFO  [SKILL] [SKILL] domain=stream
+[21:17:44] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:17:46] INFO  [WATCHHEAR] [WATCH HEAR] base to get the bacon for the bill yet.  Doing everything necessary. [low strong]
+[21:17:46] INFO  [APP] [WATCH] heard: to get the bacon for the bill yet.  Doing everything necessary.
+[21:17:47] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: necessary.
+[21:17:48] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3565 voiced
+[21:17:50] INFO  [WATCHHEAR] [WATCH HEAR] base And I want to say it cost like $10,000 and took about two years or something. [low fast strong]
+[21:17:50] INFO  [APP] [WATCH] heard: And I want to say it cost like $10,000 and took about two years or something.
+[21:17:51] INFO  [WAKE] [SLEEP] cam mean=110.0 peak=225 lit
+[21:17:52] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Right?  Yeah.  And so...
+[21:17:54] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: I suppose.
+[21:17:56] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3451 voiced
+[21:17:59] INFO  [WATCHHEAR] [WATCH HEAR] base the question that's being driven out here.  What do we do? [low fast strong]
+[21:17:59] INFO  [APP] [WATCH] heard: the question that's being driven out here.  What do we do?
+[21:18:01] INFO  [WAKE] [SLEEP] cam mean=109.8 peak=224 lit
+[21:18:01] INFO  [WATCHHEAR] [WATCH HEAR] base It's kind of when the [low strong]
+[21:18:01] INFO  [APP] [WATCH] heard: It's kind of when the
+[21:18:04] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3422 voiced
+[21:18:04] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Don't.
+[21:18:06] INFO  [WATCHHEAR] [WATCH HEAR] base as a part of some of us.  How far do we have to dig on into some... [low fast strong]
+[21:18:06] INFO  [APP] [WATCH] heard: as a part of some of us.  How far do we have to dig on into some...
+[21:18:08] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: to something's parts.
+[21:18:08] INFO  [APP] [WATCH] picture: A man in a suit is speaking into a microphone, with a bookshelf in the background. The video is titled "Hey Vauc, Does Anything Exist?" and is from the channel "Alex O'Connor".
+[WATCH picture]: A man in a suit is speaking into a microphone, with a bookshelf in the background. The video is titled "Hey Vauc, Does Anything Exist?" and is from the channel "Alex O'Connor".
+[21:18:08] INFO  [SKILL] [SKILL] domain=stream
+[21:18:08] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:18:10] INFO  [WAKE] [SLEEP] cam mean=109.7 peak=224 lit
+[21:18:11] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: whistle.
+[21:18:12] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3418 voiced
+[21:18:13] INFO  [WATCHHEAR] [WATCH HEAR] base so that we know what makes it up. [low fast]
+[21:18:13] INFO  [APP] [WATCH] heard: so that we know what makes it up.
+[21:18:16] INFO  [WATCHHEAR] [WATCH HEAR] base Like if you've got a table I can say what's a table made out of surface and it's [low fast strong]
+[21:18:16] INFO  [APP] [WATCH] heard: Like if you've got a table I can say what's a table made out of surface and it's
+[21:18:18] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: and its legs.
+[21:18:20] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3365 voiced
+[21:18:20] INFO  [WAKE] [SLEEP] cam mean=109.7 peak=224 lit
+[21:18:21] INFO  [WATCHHEAR] [WATCH HEAR] base and you could then [high fast strong]
+[21:18:21] INFO  [APP] [WATCH] heard: and you could then
+[21:18:23] INFO  [WATCHHEAR] [WATCH HEAR] base That's a lot of f***ing made out of wood.  What's wood made out of? [low fast strong]
+[21:18:23] INFO  [APP] [WATCH] heard: That's a lot of f***ing made out of wood.  What's wood made out of?
+[21:18:25] INFO  [WATCHHEAR] [WATCH HEAR] base of keep on going.  But it's like that's an illegitimate. [low strong]
+[21:18:25] INFO  [APP] [WATCH] heard: of keep on going.  But it's like that's an illegitimate.
+[21:18:28] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3674 voiced
+[21:18:28] INFO  [WATCHHEAR] [WATCH HEAR] base approach, which will ask you what this table is made out of. [low fast strong]
+[21:18:28] INFO  [APP] [WATCH] heard: approach, which will ask you what this table is made out of.
+[21:18:29] INFO  [WAKE] [SLEEP] cam mean=110.0 peak=224 lit
+[21:18:31] INFO  [WATCHHEAR] [WATCH HEAR] base It's made out of electrons.  You know, well, yeah, I mean, I would just say ther [mid fast strong]
+[21:18:31] INFO  [APP] [WATCH] heard: It's made out of electrons.  You know, well, yeah, I mean, I would just say ther
+[21:18:33] INFO  [WATCHHEAR] [WATCH HEAR] base there's no double there. There's a bunch of stuff. [low strong]
+[21:18:33] INFO  [APP] [WATCH] heard: there's no double there. There's a bunch of stuff.
+[21:18:34] INFO  [APP] [WATCH] picture: A man in a suit sits in a leather armchair, speaking into a microphone. He is in a room with a lamp and bookshelves in the background.
+[WATCH picture]: A man in a suit sits in a leather armchair, speaking into a microphone. He is in a room with a lamp and bookshelves in the background.
+[21:18:34] INFO  [SKILL] [SKILL] domain=stream
+[21:18:34] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:18:36] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3543 voiced
+[21:18:39] INFO  [WAKE] [SLEEP] cam mean=109.7 peak=225 lit
+[21:18:39] INFO  [WATCHHEAR] [WATCH HEAR] base and it's tabling right now.  And it can table in a lot of different way. [mid fast strong]
+[21:18:39] INFO  [APP] [WATCH] heard: and it's tabling right now.  And it can table in a lot of different way.
+[21:18:40] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: different ways.
+[21:18:43] INFO  [WATCHHEAR] [WATCH HEAR] base I can remove one of its legs and it still,  he bling pretty well.  Yeah. [low fast strong]
+[21:18:43] INFO  [APP] [WATCH] heard: I can remove one of its legs and it still,  he bling pretty well.  Yeah.
+[21:18:44] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3597 voiced
+[21:18:46] INFO  [WATCHHEAR] [WATCH HEAR] base There's some things it's doing that are a tip for a table like [mid fast strong]
+[21:18:46] INFO  [APP] [WATCH] heard: There's some things it's doing that are a tip for a table like
+[21:18:48] INFO  [WAKE] [SLEEP] cam mean=107.2 peak=219 lit
+[21:18:49] INFO  [APP] [WATCH] picture: Two men are seated in armchairs, engaged in a conversation in a warmly lit room with a fireplace and decorative items. They are both facing each other, with microphones in front of them.
+[WATCH picture]: Two men are seated in armchairs, engaged in a conversation in a warmly lit room with a fireplace and decorative items. They are both facing each other, with microphones in front of them.
+[21:18:49] INFO  [WATCHHEAR] [WATCH HEAR] base missing one of its legs. But... [low slow strong]
+[21:18:49] INFO  [SKILL] [SKILL] domain=stream
+[21:18:49] INFO  [APP] [WATCH] heard: missing one of its legs. But...
+[21:18:49] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:18:52] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3482 voiced
+[21:18:54] INFO  [WATCHHEAR] [WATCH HEAR] base Once you start asking about the table as a noun is [mid strong]
+[21:18:54] INFO  [APP] [WATCH] heard: Once you start asking about the table as a noun is
+[21:18:58] INFO  [WAKE] [SLEEP] cam mean=101.7 peak=209 lit
+[21:18:58] INFO  [WATCHHEAR] [WATCH HEAR] base is made out of, you're overcounting the universe.  Mmm. [low strong]
+[21:18:58] INFO  [APP] [WATCH] heard: is made out of, you're overcounting the universe.  Mmm.
+[21:19:00] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3648 voiced
+[21:19:01] INFO  [WATCHHEAR] [WATCH HEAR] base You're saying well, there's all this stuff [low strong]
+[21:19:01] INFO  [APP] [WATCH] heard: You're saying well, there's all this stuff
+[21:19:02] INFO  [APP] [WATCH] picture: A man with a beard and glasses is speaking into a microphone. He is wearing a brown shirt and appears to be in a studio setting.
+[WATCH picture]: A man with a beard and glasses is speaking into a microphone. He is wearing a brown shirt and appears to be in a studio setting.
+[21:19:02] INFO  [SKILL] [SKILL] domain=stream
+[21:19:02] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:19:03] INFO  [WATCHHEAR] [WATCH HEAR] base And then there's also make up.  So there's... [mid strong]
+[21:19:03] INFO  [APP] [WATCH] heard: And then there's also make up.  So there's...
+[21:19:06] INFO  [WAKE] [SLEEP] cam mean=101.9 peak=210 lit
+[21:19:08] INFO  [WATCHHEAR] [WATCH HEAR] base Left plus one extra thing. There... [low strong]
+[21:19:08] INFO  [APP] [WATCH] heard: Left plus one extra thing. There...
+[21:19:08] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3591 voiced
+[21:19:11] INFO  [WATCHHEAR] [WATCH HEAR] base I just reject that. [low slow strong]
+[21:19:12] INFO  [APP] [WATCH] heard: I just reject that.
+[21:19:15] INFO  [WATCHHEAR] [WATCH HEAR] base when we're technical obviously I don't walk around  we don't [mid strong]
+[21:19:15] INFO  [APP] [WATCH] heard: when we're technical obviously I don't walk around  we don't
+[21:19:16] INFO  [APP] [WATCH] picture: A man with a beard and glasses is speaking into a microphone. He is wearing a brown shirt and is sitting in a room with a green wall.
+[WATCH picture]: A man with a beard and glasses is speaking into a microphone. He is wearing a brown shirt and is sitting in a room with a green wall.
+[21:19:16] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:19:16] INFO  [WAKE] [SLEEP] cam mean=103.5 peak=216 lit
+[21:19:16] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3645 voiced
+[21:19:19] INFO  [WATCHHEAR] [WATCH HEAR] base Oh man, I'm tired and my friends like oh sit down in that chair and I'm like wha [mid fast strong]
+[21:19:19] INFO  [APP] [WATCH] heard: Oh man, I'm tired and my friends like oh sit down in that chair and I'm like wha
+[21:19:21] INFO  [WATCHHEAR] [WATCH HEAR] base That, there are no tears. [low strong]
+[21:19:21] INFO  [APP] [WATCH] heard: That, there are no tears.
+[21:19:22] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Um.
+[21:19:24] INFO  [WATCHHEAR] [WATCH HEAR] base The only way to avoid a lot of these... [mid fast strong]
+[21:19:24] INFO  [APP] [WATCH] heard: The only way to avoid a lot of these...
+[21:19:24] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3465 voiced
+[21:19:24] INFO  [WAKE] [SLEEP] cam mean=103.4 peak=216 lit
+[21:19:27] INFO  [APP] [WATCH] picture: A man with a beard and glasses is sitting in front of a microphone, speaking into it. He is wearing a brown shirt and appears to be in a studio setting.
+[WATCH picture]: A man with a beard and glasses is sitting in front of a microphone, speaking into it. He is wearing a brown shirt and appears to be in a studio setting.
+[21:19:27] INFO  [SKILL] [SKILL] domain=stream
+[21:19:27] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:19:29] INFO  [WATCHHEAR] [WATCH HEAR] base clever little funny paradises like the Shab-C-S. [low strong]
+[21:19:29] INFO  [APP] [WATCH] heard: clever little funny paradises like the Shab-C-S.
+[21:19:32] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3218 voiced
+[21:19:34] INFO  [WAKE] [SLEEP] cam mean=103.7 peak=216 lit
+[21:19:34] INFO  [WATCHHEAR] [WATCH HEAR] base Yes, the board of directors. [low strong]
+[21:19:34] INFO  [APP] [WATCH] heard: Yes, the board of directors.
+[21:19:36] INFO  [WATCHHEAR] [WATCH HEAR] base You have to admit that look, it's a fiction.  We've got the world up and we've a [low fast strong]
+[21:19:37] INFO  [APP] [WATCH] heard: You have to admit that look, it's a fiction.  We've got the world up and we've a
+[21:19:37] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: name.
+[21:19:40] INFO  [WATCHHEAR] [WATCH HEAR] base of our own invention.  Yeah, I mean, it seems like the solution is staring us. [low fast strong]
+[21:19:40] INFO  [APP] [WATCH] heard: of our own invention.  Yeah, I mean, it seems like the solution is staring us.
+[21:19:40] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3559 voiced
+[21:19:42] INFO  [WAKE] [SLEEP] cam mean=106.2 peak=218 lit
+[21:19:43] INFO  [WATCHHEAR] [WATCH HEAR] base us in this case here, like you take something like the ship of the BTS.  I readr [low fast strong]
+[21:19:43] INFO  [APP] [WATCH] heard: us in this case here, like you take something like the ship of the BTS.  I readr
+[21:19:46] INFO  [WATCHHEAR] [WATCH HEAR] base I read recently, I don't know if this is true, but I read online that apparently [low fast strong]
+[21:19:46] INFO  [APP] [WATCH] heard: I read recently, I don't know if this is true, but I read online that apparently
+[21:19:47] INFO  [APP] [WATCH] picture: A man with a beard and glasses is sitting in a brown armchair, speaking into a microphone. He is wearing a brown long-sleeved shirt and grey pants, and is positioned in a room with a green wall and a lamp in the background.
+[WATCH picture]: A man with a beard and glasses is sitting in a brown armchair, speaking into a microphone. He is wearing a brown long-sleeved shirt and grey pants, and is positioned in a room with a green wall and a lamp in the background.
+[21:19:47] INFO  [SKILL] [SKILL] domain=cooking missing=kitchen
+[21:19:47] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:19:49] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3506 voiced
+[21:19:50] INFO  [WATCHHEAR] [WATCH HEAR] base Wikipedia page for the ship Athesius has had some [low strong]
+[21:19:50] INFO  [APP] [WATCH] heard: Wikipedia page for the ship Athesius has had some
+[21:19:51] INFO  [WAKE] [SLEEP] cam mean=109.6 peak=222 lit
+[21:19:54] INFO  [WATCHHEAR] [WATCH HEAR] base some two, three thousand edits over its history. [low strong]
+[21:19:54] INFO  [APP] [WATCH] heard: some two, three thousand edits over its history.
+[21:19:57] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3291 voiced
+[21:19:57] INFO  [WATCHHEAR] [WATCH HEAR] base and that there's no single sentence on the... [low strong]
+[21:19:57] INFO  [APP] [WATCH] heard: and that there's no single sentence on the...
+[21:19:59] INFO  [APP] [WATCH] picture: A man with dark hair and a mustache is speaking into a microphone in a formal setting with bookshelves in the background. The video is from the YouTube channel "Alex O'Connor" and the title of the video is "Hey Vasu, Does Anything Exist?
+[WATCH picture]: A man with dark hair and a mustache is speaking into a microphone in a formal setting with bookshelves in the background. The video is from the YouTube channel "Alex O'Connor" and the title of the video is "Hey Vasu, Does Anything Exist?
+[21:19:59] INFO  [SKILL] [SKILL] domain=stream
+[21:19:59] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:19:59] INFO  [WAKE] [SLEEP] cam mean=109.9 peak=223 lit
+[21:20:01] INFO  [WATCHHEAR] [WATCH HEAR] base on the PDF page for the ship Atheasius that was in the original Wikipedia entry. [low fast strong]
+[21:20:01] INFO  [APP] [WATCH] heard: on the PDF page for the ship Atheasius that was in the original Wikipedia entry.
+[21:20:04] INFO  [WATCHHEAR] [WATCH HEAR] base your entry for the ship enthusiast, which I thought was quite a nice touch.  Yea [low fast strong]
+[21:20:04] INFO  [APP] [WATCH] heard: your entry for the ship enthusiast, which I thought was quite a nice touch.  Yea
+[21:20:05] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4 voiced
+[21:20:08] INFO  [WAKE] [SLEEP] cam mean=109.8 peak=222 lit
+[21:20:08] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah, it's a nice touch and it's a great way to show what's really [mid fast strong]
+[21:20:08] INFO  [APP] [WATCH] heard: Yeah, it's a nice touch and it's a great way to show what's really
+[21:20:09] INFO  [APP] [WATCH] picture: A man in a suit is speaking into a microphone in a room with bookshelves in the background.
+[WATCH picture]: A man in a suit is speaking into a microphone in a room with bookshelves in the background.
+[21:20:09] INFO  [SKILL] [SKILL] domain=stream
+[21:20:09] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:20:12] INFO  [WATCHHEAR] [WATCH HEAR] base not because you said well you know the ship of the historical today [low fast strong]
+[21:20:12] INFO  [APP] [WATCH] heard: not because you said well you know the ship of the historical today
+[21:20:14] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3862 voiced
+[21:20:16] INFO  [WATCHHEAR] [WATCH HEAR] base is not the same as the one in 2007. [mid strong]
+[21:20:16] INFO  [APP] [WATCH] heard: is not the same as the one in 2007.
+[21:20:18] INFO  [WAKE] [SLEEP] cam mean=109.0 peak=216 lit
+[21:20:19] INFO  [WATCHHEAR] [WATCH HEAR] base I'd be like, oh, s**t, no, we know it's not. It has a different- [mid fast strong]
+[21:20:19] INFO  [APP] [WATCH] heard: I'd be like, oh, s**t, no, we know it's not. It has a different-
+[21:20:22] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4262 voiced
+[21:20:23] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah, because the page has to like revision name [low strong]
+[21:20:23] INFO  [APP] [WATCH] heard: Yeah, because the page has to like revision name
+[21:20:25] INFO  [APP] [WATCH] picture: A man with a beard and glasses is sitting in front of a microphone, appearing to be speaking or recording. The video is titled "Hey Vause, Does Anything Exist?" and is from the channel "Alex d'connor."
+[WATCH picture]: A man with a beard and glasses is sitting in front of a microphone, appearing to be speaking or recording. The video is titled "Hey Vause, Does Anything Exist?" and is from the channel "Alex d'connor."
+[21:20:25] INFO  [SKILL] [SKILL] domain=stream
+[21:20:25] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:20:27] INFO  [WAKE] [SLEEP] cam mean=113.4 peak=226 lit
+[21:20:27] INFO  [WATCHHEAR] [WATCH HEAR] base time stamp and everything.  When it comes to a boat, [low strong]
+[21:20:27] INFO  [APP] [WATCH] heard: time stamp and everything.  When it comes to a boat,
+[21:20:30] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3408 voiced
+[21:20:30] INFO  [WATCHHEAR] [WATCH HEAR] base It feels more like what boats can change. [low strong]
+[21:20:30] INFO  [APP] [WATCH] heard: It feels more like what boats can change.
+[21:20:33] INFO  [WATCHHEAR] [WATCH HEAR] base So you see that [low slow strong]
+[21:20:33] INFO  [APP] [WATCH] heard: So you see that
+[21:20:33] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is in a room with a lamp and a green wall.
+[WATCH picture]: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is in a room with a lamp and a green wall.
+[21:20:33] INFO  [SKILL] [SKILL] domain=stream
+[21:20:34] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:20:36] INFO  [WAKE] [SLEEP] cam mean=109.9 peak=220 lit
+[21:20:37] INFO  [WATCHHEAR] [WATCH HEAR] base The identity of something really depends on the context.  Yeah. [low strong]
+[21:20:37] INFO  [APP] [WATCH] heard: The identity of something really depends on the context.  Yeah.
+[21:20:38] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3268 voiced
+[21:20:40] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: And
+[21:20:43] INFO  [WATCHHEAR] [WATCH HEAR] base from a really far away perspective,  same it's the Wikipedia page. [mid strong]
+[21:20:43] INFO  [APP] [WATCH] heard: from a really far away perspective,  same it's the Wikipedia page.
+[21:20:43] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is wearing a brown shirt and gray pants, with his arms crossed.
+[WATCH picture]: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is wearing a brown shirt and gray pants, with his arms crossed.
+[21:20:44] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:20:44] INFO  [WAKE] [SLEEP] cam mean=109.9 peak=219 lit
+[21:20:46] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3635 voiced
+[21:20:46] INFO  [WATCHHEAR] [WATCH HEAR] base page for the ship of theses. Yeah, yeah. [low strong]
+[21:20:46] INFO  [APP] [WATCH] heard: page for the ship of theses. Yeah, yeah.
+[21:20:50] INFO  [WATCHHEAR] [WATCH HEAR] base But you zoom in closer and you go, what is that the same boat? [mid fast strong]
+[21:20:50] INFO  [APP] [WATCH] heard: But you zoom in closer and you go, what is that the same boat?
+[21:20:54] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3364 voiced
+[21:20:54] INFO  [WATCHHEAR] [WATCH HEAR] base Well, it's the boat has continuously registered to... [low strong]
+[21:20:54] INFO  [APP] [WATCH] heard: Well, it's the boat has continuously registered to...
+[21:20:54] INFO  [WAKE] [SLEEP] cam mean=108.8 peak=220 lit
+[21:20:55] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: to Michael Stevens.
+[21:20:57] INFO  [APP] [WATCH] picture: Two men are seated in a cozy, well-decorated room with a fireplace and lamps. One man is on the left, wearing a suit and speaking into a microphone, while the other man, in a brown shirt and jeans, is seated with his legs crossed, listening.
+[WATCH picture]: Two men are seated in a cozy, well-decorated room with a fireplace and lamps. One man is on the left, wearing a suit and speaking into a microphone, while the other man, in a brown shirt and jeans, is seated with his legs crossed, listening.
+[21:20:57] INFO  [SKILL] [SKILL] domain=stream
+[21:20:57] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:21:00] INFO  [WATCHHEAR] [WATCH HEAR] base But if you're asking me, where's the original material the boat was made out of, [low fast strong]
+[21:21:00] INFO  [APP] [WATCH] heard: But if you're asking me, where's the original material the boat was made out of,
+[21:21:02] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: be somewhere else.
+[21:21:02] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3916 voiced
+[21:21:04] INFO  [WAKE] [SLEEP] cam mean=112.3 peak=225 lit
+[21:21:04] INFO  [WATCHHEAR] [WATCH HEAR] base Yeah and it seems like the only non-alcohol way. [mid strong]
+[21:21:04] INFO  [APP] [WATCH] heard: Yeah and it seems like the only non-alcohol way.
+[21:21:08] INFO  [WATCHHEAR] [WATCH HEAR] base to answer questions like, well, which is the thesis?  Is it... [low strong]
+[21:21:08] INFO  [APP] [WATCH] heard: to answer questions like, well, which is the thesis?  Is it...
+[21:21:09] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is wearing a brown shirt and gray pants, and is positioned in a room with a green wall and a lamp in the background.
+[WATCH picture]: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is wearing a brown shirt and gray pants, and is positioned in a room with a green wall and a lamp in the background.
+[21:21:09] INFO  [SKILL] [SKILL] domain=cooking missing=kitchen
+[21:21:09] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:21:10] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3654 voiced
+[21:21:12] INFO  [WATCHHEAR] [WATCH HEAR] base Is it the original planks that you constructed or is it the one you're in you're [low fast strong]
+[21:21:12] INFO  [APP] [WATCH] heard: Is it the original planks that you constructed or is it the one you're in you're
+[21:21:12] INFO  [WAKE] [SLEEP] cam mean=112.6 peak=226 lit
+[21:21:16] INFO  [WATCHHEAR] [WATCH HEAR] base up with all of the revisions.  The only non-arbitory answer to that is [low fast strong]
+[21:21:16] INFO  [APP] [WATCH] heard: up with all of the revisions.  The only non-arbitory answer to that is
+[21:21:17] INFO  [WATCHHEAR] [WATCH HEAR] base that is that there is no such thing as... [low fast strong]
+[21:21:17] INFO  [APP] [WATCH] heard: that is that there is no such thing as...
+[21:21:18] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3522 voiced
+[21:21:21] INFO  [WAKE] [SLEEP] cam mean=112.2 peak=226 lit
+[21:21:22] INFO  [WATCHHEAR] [WATCH HEAR] base just the theses. There's just a better that gets arranged. [low strong]
+[21:21:22] INFO  [APP] [WATCH] heard: just the theses. There's just a better that gets arranged.
+[21:21:24] INFO  [APP] [WATCH] picture: A man in a suit sits in a leather armchair, speaking into a microphone. He is in a room with bookshelves and a lamp in the background.
+[WATCH picture]: A man in a suit sits in a leather armchair, speaking into a microphone. He is in a room with bookshelves and a lamp in the background.
+[21:21:24] INFO  [SKILL] [SKILL] domain=stream
+[21:21:24] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:21:25] INFO  [WATCHHEAR] [WATCH HEAR] base should have ticked by the way and we put labels on it. [low fast strong]
+[21:21:25] INFO  [APP] [WATCH] heard: should have ticked by the way and we put labels on it.
+[21:21:26] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3474 voiced
+[21:21:30] INFO  [WATCHHEAR] [WATCH HEAR] base Whichever one you want to. So it's really it's much more to ask where is the [mid fast strong]
+[21:21:30] INFO  [APP] [WATCH] heard: Whichever one you want to. So it's really it's much more to ask where is the
+[21:21:30] INFO  [WAKE] [SLEEP] cam mean=112.8 peak=226 lit
+[21:21:30] INFO  [APP] [WATCH] picture: A man in a suit is speaking into a microphone in a room with bookshelves in the background.
+[WATCH picture]: A man in a suit is speaking into a microphone in a room with bookshelves in the background.
+[21:21:30] INFO  [SKILL] [SKILL] domain=stream
+[21:21:30] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:21:33] INFO  [WATCHHEAR] [WATCH HEAR] base Is the stuff currently being labeled the ship of Thesius? [mid strong]
+[21:21:33] INFO  [APP] [WATCH] heard: Is the stuff currently being labeled the ship of Thesius?
+[21:21:34] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3455 voiced
+[21:21:37] INFO  [WATCHHEAR] [WATCH HEAR] base Yes, or where is the stuff that once was? [mid strong]
+[21:21:37] INFO  [APP] [WATCH] heard: Yes, or where is the stuff that once was?
+[21:21:38] INFO  [WAKE] [SLEEP] cam mean=112.9 peak=225 lit
+[21:21:40] INFO  [WATCHHEAR] [WATCH HEAR] base was. Yeah exactly and the ship of the CSC and 2020 [low strong]
+[21:21:40] INFO  [APP] [WATCH] heard: was. Yeah exactly and the ship of the CSC and 2020
+[21:21:41] INFO  [APP] [WATCH] picture: A man with a beard and glasses is sitting in front of a microphone, speaking into it. He is wearing a brown shirt and appears to be in a studio or room with a dark background.
+[WATCH picture]: A man with a beard and glasses is sitting in front of a microphone, speaking into it. He is wearing a brown shirt and appears to be in a studio or room with a dark background.
+[21:21:41] INFO  [SKILL] [SKILL] domain=stream
+[21:21:41] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:21:42] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3597 voiced
+[21:21:44] INFO  [WATCHHEAR] [WATCH HEAR] base So when you have to get a bit technical and say, well, what do you mean when you [low fast strong]
+[21:21:44] INFO  [APP] [WATCH] heard: So when you have to get a bit technical and say, well, what do you mean when you
+[21:21:47] INFO  [WATCHHEAR] [WATCH HEAR] base which is the shippatisius, because if you mean, that's a term that made up the s [low fast strong]
+[21:21:47] INFO  [APP] [WATCH] heard: which is the shippatisius, because if you mean, that's a term that made up the s
+[21:21:48] INFO  [WAKE] [SLEEP] cam mean=112.6 peak=224 lit
+[21:21:51] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3426 voiced
+[21:21:51] INFO  [APP] [WATCH] picture: A man in a suit sits in a leather armchair, facing slightly to the right, with a microphone in front of him. The background includes a lamp and bookshelves.
+[WATCH picture]: A man in a suit sits in a leather armchair, facing slightly to the right, with a microphone in front of him. The background includes a lamp and bookshelves.
+[21:21:51] INFO  [SKILL] [SKILL] domain=stream
+[21:21:51] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:21:51] INFO  [WATCHHEAR] [WATCH HEAR] base Well, those will be some atomic particles that are probably all over the u- [low fast strong]
+[21:21:51] INFO  [APP] [WATCH] heard: Well, those will be some atomic particles that are probably all over the u-
+[21:21:53] INFO  [WATCHHEAR] [WATCH HEAR] base for the universe by now. [low strong]
+[21:21:53] INFO  [APP] [WATCH] heard: for the universe by now.
+[21:21:56] INFO  [WAKE] [SLEEP] cam mean=111.9 peak=222 lit
+[21:21:57] INFO  [WATCHHEAR] [WATCH HEAR] base the sort of spread out over the day. I don't think that's functionally what you' [low fast strong]
+[21:21:57] INFO  [APP] [WATCH] heard: the sort of spread out over the day. I don't think that's functionally what you'
+[21:21:59] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3682 voiced
+[21:22:00] INFO  [WATCHHEAR] [WATCH HEAR] base to do right now because you want to go  yeah so if you are asking if the [mid fast strong]
+[21:22:00] INFO  [APP] [WATCH] heard: to do right now because you want to go  yeah so if you are asking if the
+[21:22:03] INFO  [APP] [WATCH] picture: A man in a suit sits in a leather armchair, speaking into a microphone. He is in a room with bookshelves and a lamp in the background.
+[WATCH picture]: A man in a suit sits in a leather armchair, speaking into a microphone. He is in a room with bookshelves and a lamp in the background.
+[21:22:03] INFO  [SKILL] [SKILL] domain=stream
+[21:22:03] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:22:04] INFO  [WATCHHEAR] [WATCH HEAR] base if the captain comes in and says, where's the ship of TCS?  You take it.  So ove [low fast strong]
+[21:22:04] INFO  [APP] [WATCH] heard: if the captain comes in and says, where's the ship of TCS?  You take it.  So ove
+[21:22:05] INFO  [WAKE] [SLEEP] cam mean=112.7 peak=223 lit
+[21:22:07] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3528 voiced
+[21:22:07] INFO  [WATCHHEAR] [WATCH HEAR] base Sir, here's your searing wheel,  or whatever they call them on boats. [low strong]
+[21:22:07] INFO  [APP] [WATCH] heard: Sir, here's your searing wheel,  or whatever they call them on boats.
+[21:22:09] INFO  [WATCHHEAR] [WATCH HEAR] base where as if you know. [low strong]
+[21:22:09] INFO  [APP] [WATCH] heard: where as if you know.
+[21:22:15] INFO  [WAKE] [SLEEP] cam mean=113.0 peak=224 lit
+[21:22:15] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.381 voiced
+[21:22:15] INFO  [WATCHHEAR] [WATCH HEAR] base Xeno walked in and said, West Pratheesius, you'd say. [low strong]
+[21:22:15] INFO  [APP] [WATCH] heard: Xeno walked in and said, West Pratheesius, you'd say.
+[21:22:19] INFO  [APP] [WATCH] picture: A man in a dark suit sits in a leather armchair, speaking into a microphone. He is in a room with bookshelves and a lamp in the background.
+[WATCH picture]: A man in a dark suit sits in a leather armchair, speaking into a microphone. He is in a room with bookshelves and a lamp in the background.
+[21:22:19] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:22:19] INFO  [WATCHHEAR] [WATCH HEAR] base It's nowhere and everywhere I've been saying pseudo questions  to the context, r [low fast strong]
+[21:22:19] INFO  [APP] [WATCH] heard: It's nowhere and everywhere I've been saying pseudo questions  to the context, r
+[21:22:23] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3773 voiced
+[21:22:23] INFO  [WAKE] [SLEEP] cam mean=113.2 peak=221 lit
+[21:22:23] INFO  [WATCHHEAR] [WATCH HEAR] base And it's the same thing asking what is a tape. I mean you made a video called wh [low fast strong]
+[21:22:23] INFO  [APP] [WATCH] heard: And it's the same thing asking what is a tape. I mean you made a video called wh
+[21:22:27] INFO  [WATCHHEAR] [WATCH HEAR] base or do chairs exist right here and it's [low strong]
+[21:22:28] INFO  [APP] [WATCH] heard: or do chairs exist right here and it's
+[21:22:30] INFO  [WATCHHEAR] [WATCH HEAR] base It's a classic resource title. [low slow strong]
+[21:22:30] INFO  [APP] [WATCH] heard: It's a classic resource title.
+[21:22:31] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3523 voiced
+[21:22:32] INFO  [APP] [WATCH] picture: A man in a suit sits in a leather armchair, speaking into a microphone. The setting appears to be a cozy, well-lit room with a lamp and bookshelves in the background.
+[WATCH picture]: A man in a suit sits in a leather armchair, speaking into a microphone. The setting appears to be a cozy, well-lit room with a lamp and bookshelves in the background.
+[21:22:32] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:22:32] INFO  [WAKE] [SLEEP] cam mean=106.3 peak=214 lit
+[21:22:34] INFO  [WATCHHEAR] [WATCH HEAR] base the sort of like who even knows what that question could even ask. [low fast strong]
+[21:22:34] INFO  [APP] [WATCH] heard: the sort of like who even knows what that question could even ask.
+[21:22:38] INFO  [WATCHHEAR] [WATCH HEAR] base But this is the kind of thing you're getting at, right? And this is used the wor [low fast strong]
+[21:22:38] INFO  [APP] [WATCH] heard: But this is the kind of thing you're getting at, right? And this is used the wor
+[21:22:39] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3761 voiced
+[21:22:41] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: The reality.
+[21:22:42] INFO  [WAKE] [SLEEP] cam mean=106.2 peak=212 lit
+[21:22:44] INFO  [WATCHHEAR] [WATCH HEAR] base the study of parts.  Yeah.  How parts relate to holes.  Are you then a mirror? [low fast strong]
+[21:22:44] INFO  [APP] [WATCH] heard: the study of parts.  Yeah.  How parts relate to holes.  Are you then a mirror?
+[21:22:47] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3188 voiced
+[21:22:48] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: a myriological island.
+[21:22:50] INFO  [WATCHHEAR] [WATCH HEAR] base in thinking that there are real material objects just [low strong]
+[21:22:50] INFO  [APP] [WATCH] heard: in thinking that there are real material objects just
+[21:22:51] INFO  [WAKE] [SLEEP] cam mean=105.8 peak=216 lit
+[21:22:51] INFO  [APP] [WATCH] picture: A man in a suit sits in a leather armchair, speaking into a microphone. The setting appears to be a cozy room with a lamp and bookshelves in the background.
+[WATCH picture]: A man in a suit sits in a leather armchair, speaking into a microphone. The setting appears to be a cozy room with a lamp and bookshelves in the background.
+[21:22:51] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:22:53] INFO  [WATCHHEAR] [WATCH HEAR] base just stuff that we arrange.  If that's what that means, then yes, I don't rememb [low fast strong]
+[21:22:53] INFO  [APP] [WATCH] heard: just stuff that we arrange.  If that's what that means, then yes, I don't rememb
+[21:22:55] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.38 voiced
+[21:22:56] INFO  [WATCHHEAR] [WATCH HEAR] base Remember all the names and ishts that exist on Autology but... [low strong]
+[21:22:56] INFO  [APP] [WATCH] heard: Remember all the names and ishts that exist on Autology but...
+[21:22:58] INFO  [WATCHHEAR] [WATCH HEAR] base but not believe that there is stuff. [low strong]
+[21:22:58] INFO  [APP] [WATCH] heard: but not believe that there is stuff.
+[21:22:59] INFO  [WAKE] [SLEEP] cam mean=106.2 peak=218 lit
+[21:23:00] INFO  [APP] [WATCH] picture: A man with a beard and glasses is speaking into a microphone. He is wearing a brown shirt and is seated in a room with a dark background.
+[WATCH picture]: A man with a beard and glasses is speaking into a microphone. He is wearing a brown shirt and is seated in a room with a dark background.
+[21:23:00] INFO  [SKILL] [SKILL] domain=stream
+[21:23:00] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:23:02] INFO  [WATCHHEAR] [WATCH HEAR] base but I don't believe that there are any nouns besides... [low strong]
+[21:23:02] INFO  [APP] [WATCH] heard: but I don't believe that there are any nouns besides...
+[21:23:03] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3513 voiced
+[21:23:06] INFO  [WATCHHEAR] [WATCH HEAR] base The vague noun, stuff.  Interesting so, stuff. [low strong]
+[21:23:06] INFO  [APP] [WATCH] heard: The vague noun, stuff.  Interesting so, stuff.
+[21:23:08] INFO  [WAKE] [SLEEP] cam mean=105.8 peak=215 lit
+[21:23:10] INFO  [WATCHHEAR] [WATCH HEAR] base for you is like, you know, whatever's actually there,  there's just stuff. [low strong]
+[21:23:10] INFO  [APP] [WATCH] heard: for you is like, you know, whatever's actually there,  there's just stuff.
+[21:23:12] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3417 voiced
+[21:23:15] INFO  [WATCHHEAR] [WATCH HEAR] base stuff like matter particles, that kind of stuff. [low strong]
+[21:23:15] INFO  [APP] [WATCH] heard: stuff like matter particles, that kind of stuff.
+[21:23:17] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: And yeah, putcha
+[21:23:17] INFO  [WAKE] [SLEEP] cam mean=106.3 peak=217 lit
+[21:23:18] INFO  [WATCHHEAR] [WATCH HEAR] base replacement like into this chair. [mid strong]
+[21:23:18] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is wearing a brown shirt and gray pants, with his hands gesturing as he speaks.
+[WATCH picture]: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is wearing a brown shirt and gray pants, with his hands gesturing as he speaks.
+[21:23:18] INFO  [APP] [WATCH] heard: replacement like into this chair.
+[21:23:18] INFO  [SKILL] [SKILL] domain=cooking missing=kitchen
+[21:23:18] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:23:19] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: onto this table.
+[21:23:20] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3353 voiced
+[21:23:25] INFO  [WATCHHEAR] [WATCH HEAR] base There's not actually some new thing, call the table or a che...  It's just... [low fast strong]
+[21:23:25] INFO  [APP] [WATCH] heard: There's not actually some new thing, call the table or a che...  It's just...
+[21:23:26] INFO  [WAKE] [SLEEP] cam mean=112.1 peak=231 lit
+[21:23:28] INFO  [WATCHHEAR] [WATCH HEAR] base It's just essentially a label that we're putting on and on and on and stuff. [low fast strong]
+[21:23:28] INFO  [APP] [WATCH] heard: It's just essentially a label that we're putting on and on and on and stuff.
+[21:23:28] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.369 voiced
+[21:23:30] INFO  [APP] [WATCH] picture: A man in a suit sits in a leather armchair, speaking into a microphone. He is gesturing with his hands as he talks.
+[WATCH picture]: A man in a suit sits in a leather armchair, speaking into a microphone. He is gesturing with his hands as he talks.
+[21:23:30] INFO  [SKILL] [SKILL] domain=stream
+[21:23:30] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:23:32] INFO  [WATCHHEAR] [WATCH HEAR] base stuff does not mean matter.  And because they're ways to put stuff together to m [mid fast strong]
+[21:23:32] INFO  [APP] [WATCH] heard: stuff does not mean matter.  And because they're ways to put stuff together to m
+[21:23:32] INFO  [FACES] [FACES] camera presence: no face identified
+[21:23:36] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[21:23:36] INFO  [WAKE] [SLEEP] cam mean=100.7 peak=212 lit
+[21:23:37] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: a high-matter.
+[21:23:37] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3481 voiced
+[21:23:39] INFO  [WATCHHEAR] [WATCH HEAR] base There's a way to put stuff together to make a dream.  Yeah, right, right, right. [low fast strong]
+[21:23:39] INFO  [APP] [WATCH] heard: There's a way to put stuff together to make a dream.  Yeah, right, right, right.
+[21:23:41] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Right? That's...
+[21:23:43] INFO  [WATCHHEAR] [WATCH HEAR] base kind of nihilism doesn't. [low strong]
+[21:23:43] INFO  [APP] [WATCH] heard: kind of nihilism doesn't.
+[21:23:44] INFO  [WATCHHEAR] [WATCH HEAR] base So maybe it is real logical. [low strong]
+[21:23:44] INFO  [APP] [WATCH] heard: So maybe it is real logical.
+[21:23:45] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.372 voiced
+[21:23:46] INFO  [WAKE] [SLEEP] cam mean=100.7 peak=210 lit
+[21:23:48] INFO  [WATCHHEAR] [WATCH HEAR] base Nihilism.  I really like... [low slow strong]
+[21:23:48] INFO  [APP] [WATCH] heard: Nihilism.  I really like...
+[21:23:49] INFO  [APP] [WATCH] picture: Two men are seated in armchairs in a room with a fireplace. The man on the left wears a dark suit and is speaking into a microphone.
+[WATCH picture]: Two men are seated in armchairs in a room with a fireplace. The man on the left wears a dark suit and is speaking into a microphone.
+[21:23:49] INFO  [SKILL] [SKILL] domain=stream
+[21:23:49] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:23:50] INFO  [WATCHHEAR] [WATCH HEAR] base forget the guy's name, big author in the field [mid strong]
+[21:23:50] INFO  [APP] [WATCH] heard: forget the guy's name, big author in the field
+[21:23:51] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: field.
+[21:23:53] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4561 voiced
+[21:23:54] INFO  [WAKE] [SLEEP] cam mean=97.6 peak=207 lit
+[21:23:57] INFO  [WATCHHEAR] [WATCH HEAR] base who... his whole thing is called Organicism. [low strong]
+[21:23:57] INFO  [APP] [WATCH] heard: who... his whole thing is called Organicism.
+[21:24:00] INFO  [WATCHHEAR] [WATCH HEAR] base Yes, okay, this whole thing [low slow strong]
+[21:24:00] INFO  [APP] [WATCH] heard: Yes, okay, this whole thing
+[21:24:01] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3625 voiced
+[21:24:03] INFO  [WAKE] [SLEEP] cam mean=100.9 peak=209 lit
+[21:24:04] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is wearing a brown long-sleeved shirt and grey pants, with his arms crossed.
+[WATCH picture]: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is wearing a brown long-sleeved shirt and grey pants, with his arms crossed.
+[21:24:04] INFO  [SKILL] [SKILL] domain=cooking missing=kitchen
+[21:24:04] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:24:05] INFO  [WATCHHEAR] [WATCH HEAR] base thing was that and I could put my finger on why he [mid strong]
+[21:24:05] INFO  [APP] [WATCH] heard: thing was that and I could put my finger on why he
+[21:24:08] INFO  [WATCHHEAR] [WATCH HEAR] base I read his book over and over again, but he was like [low strong]
+[21:24:08] INFO  [APP] [WATCH] heard: I read his book over and over again, but he was like
+[21:24:09] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3812 voiced
+[21:24:09] INFO  [FACES] [FACES] camera presence: no face identified
+[21:24:11] INFO  [WAKE] [SLEEP] cam mean=100.8 peak=210 lit
+[21:24:11] INFO  [WATCHHEAR] [WATCH HEAR] base he was like, yeah, definitely there's only stuff.  Except if it's a [low strong]
+[21:24:12] INFO  [APP] [WATCH] heard: he was like, yeah, definitely there's only stuff.  Except if it's a
+[21:24:13] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[21:24:16] INFO  [WATCHHEAR] [WATCH HEAR] base If it's alive, then it's a brand new thing.  And it almost... [mid strong]
+[21:24:16] INFO  [APP] [WATCH] heard: If it's alive, then it's a brand new thing.  And it almost...
+[21:24:17] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: almost felt like.
+[21:24:18] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4278 voiced
+[21:24:19] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is in a room with a lamp and a green wall in the background.
+[WATCH picture]: A man with a beard and glasses sits in a leather armchair, speaking into a microphone. He is in a room with a lamp and a green wall in the background.
+[21:24:19] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:24:19] INFO  [WAKE] [SLEEP] cam mean=100.3 peak=208 lit
+[21:24:21] INFO  [WATCHHEAR] [WATCH HEAR] base It just like life living things were a bit difficult [mid strong]
+[21:24:21] INFO  [APP] [WATCH] heard: It just like life living things were a bit difficult
+[21:24:25] INFO  [WATCHHEAR] [WATCH HEAR] base Chicole?  Yeah, right.  But he couldn't really define when life began or not. [mid fast strong]
+[21:24:25] INFO  [APP] [WATCH] heard: Chicole?  Yeah, right.  But he couldn't really define when life began or not.
+[21:24:26] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4086 voiced
+[21:24:28] INFO  [WAKE] [SLEEP] cam mean=103.8 peak=216 lit
+[21:24:28] INFO  [WATCHHEAR] [WATCH HEAR] base not is a tornado alive. It's always exchanging [mid strong]
+[21:24:28] INFO  [APP] [WATCH] heard: not is a tornado alive. It's always exchanging
+[21:24:31] INFO  [APP] [WATCH] picture: A man with a beard and glasses sits in a brown leather armchair, speaking into a microphone. He is wearing a brown long-sleeved shirt and grey pants, with his hands resting on his lap.
+[WATCH picture]: A man with a beard and glasses sits in a brown leather armchair, speaking into a microphone. He is wearing a brown long-sleeved shirt and grey pants, with his hands resting on his lap.
+[21:24:31] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[21:24:32] INFO  [WATCHHEAR] [WATCH HEAR] base with it's surroundings.  And it's moving. [low slow strong]
+[21:24:32] INFO  [APP] [WATCH] heard: with it's surroundings.  And it's moving.
+[21:24:34] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3904 voiced
+[21:24:37] INFO  [WAKE] [SLEEP] cam mean=106.8 peak=215 lit
+[21:24:37] INFO  [APP] [WATCH] off
+[21:24:37] INFO  [WATCHHEAR] [WATCH HEAR] base But it also maintains its shape.  A whirlpool. [mid strong]
+[21:24:38] INFO  [WATCHMEM] [WATCHMEM] kept event c68e1eee looks=30
+[21:24:38] INFO  [APP] [WATCH] saved 30 looks in the session archive
+[21:24:38] INFO  [SKILL] [SKILL] stop_watch ok n=35/46 stage=associative
+[21:24:38] INFO  [SKILL] [SKILL] watch_window ok n=34/46 stage=associative
+
+[SHUTDOWN] asked to stop (asked by Codex: isolated Watch accuracy trials)
+[21:24:38] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: isolated Watch accuracy trials
+[21:24:40] INFO  [APP] [WATCH] vision finished after off; dropped
+[MOUTH]: wav 4557.6 ms played
+[21:24:42] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[21:24:42] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[21:24:44] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

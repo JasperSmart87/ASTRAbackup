@@ -1,0 +1,317 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[00:40:46] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[00:40:46] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[00:40:46] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[00:40:46] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[00:40:47] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[00:40:47] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[00:40:47] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[00:40:47] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[00:40:47] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[00:40:47] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[00:40:47] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[00:40:47] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x000001ED584C01D0> loom=<loom.Loom object at 0x000001ED5D48C110> counterfactual=<counterfactual.CounterfactualDreamer object at 0x000001ED5849EF10>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[00:40:47] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[00:40:47] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[00:40:47] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[00:40:47] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[00:40:47] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=fef71a0c...)
+[00:40:49] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[00:40:50] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[00:40:50] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[00:40:50] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[00:40:50] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=54bf3058...)
+[00:40:52] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[00:40:52] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[00:40:56] INFO  [APP] [SSE] dashboard connected (1 listening).
+[00:40:56] INFO  [APP] [SSE] dashboard connected (2 listening).
+[00:40:56] INFO  [APP] [SSE] dashboard connected (3 listening).
+[00:40:57] INFO  [APP] [SSE] dashboard connected (4 listening).
+[body_log] 7 row(s) folded into 1 day(s) of digest before trimming
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[00:41:01] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[00:41:03] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[00:41:03] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[00:41:03] INFO  [WAKE] [SLEEP] cam mean=122.5 peak=206 lit
+[00:41:03] INFO  [APP] [BODY] automatic status (not spoken): Looking at palette.
+
+[TEXT IN]: Read your body with detail joints. State your current posture and the largest reported fatigue value. Explain that value using the measurement scale. Keep a current value separate from a change, and do not infer a cause.
+[00:41:12] INFO  [WAKE] [SLEEP] cam mean=123.0 peak=195 lit
+[00:41:13] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[00:41:15] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[00:41:21] INFO  [WAKE] [SLEEP] cam mean=130.3 peak=204 lit
+[00:41:32] INFO  [WAKE] [SLEEP] cam mean=130.4 peak=204 lit
+[00:41:32] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[00:41:32] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[00:41:32] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.00G total=8.59G
+[00:41:35] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[00:41:35] INFO  [APP] [APP] embedder warmed at boot
+[00:41:41] INFO  [WAKE] [SLEEP] cam mean=130.2 peak=204 lit
+[00:41:43] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Current posture: walking, height 1.44 meters, slight forward lean (0.05), minima'
+[00:41:46] INFO  [BRAIN] [BRAIN] speaking while thinking: 'This value is on a normalized scale where 0 is the lower bound and 1 is the uppe'
+[00:41:46] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_body'] speaker='Codex'
+[TEXT OUT]: Current posture: walking, height 1.44 meters, slight forward lean (0.05), minimal side lean (-0.001), and a slight twist (-0.037). The highest reported fatigue value is 1 for both shoulders (left and right). This value is on a normalized scale where 0 is the lower bound and 1 is the upper bound; values near 1 indicate a high level of fatigue, not moderate.
+[00:41:46] INFO  [APP] [SPEECH] stream covered 358 chars; tail 0
+[00:41:46] INFO  [APP] [TIMING] in=0ms first_wav=35187ms delivered=37297ms
+[00:41:49] INFO  [FACES] [FACES] camera presence: no face identified
+[00:41:49] INFO  [WAKE] [SLEEP] cam mean=130.7 peak=204 lit
+[00:41:52] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[00:41:58] INFO  [WAKE] [SLEEP] cam mean=127.3 peak=199 lit
+[MOUTH]: wav 19056.5 ms played
+[00:42:07] INFO  [WAKE] [SLEEP] cam mean=127.4 peak=200 lit
+[MOUTH]: wav 10543.8 ms played
+[00:42:16] INFO  [WAKE] [SLEEP] cam mean=127.3 peak=200 lit
+[00:42:19] INFO  [FACES] [FACES] camera presence: no face identified
+[00:42:25] INFO  [WAKE] [SLEEP] cam mean=133.8 peak=209 lit
+[00:42:34] INFO  [WAKE] [SLEEP] cam mean=127.4 peak=199 lit
+[00:42:42] INFO  [WAKE] [SLEEP] cam mean=127.5 peak=199 lit
+[00:42:51] INFO  [WAKE] [SLEEP] cam mean=127.2 peak=199 lit
+[00:43:00] INFO  [WAKE] [SLEEP] cam mean=127.4 peak=199 lit
+[00:43:09] INFO  [WAKE] [SLEEP] cam mean=127.6 peak=199 lit
+[00:43:18] INFO  [WAKE] [SLEEP] cam mean=127.7 peak=200 lit
+[00:43:21] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[00:43:27] INFO  [WAKE] [SLEEP] cam mean=133.5 peak=209 lit
+[00:43:36] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=209 lit
+[00:43:45] INFO  [WAKE] [SLEEP] cam mean=133.6 peak=209 lit
+[00:43:54] INFO  [WAKE] [SLEEP] cam mean=133.5 peak=209 lit
+[00:44:03] INFO  [WAKE] [SLEEP] cam mean=133.4 peak=208 lit
+
+[TEXT IN]: Start one minute of rest now. Use read_body once to check your posture after requesting rest. Report only what is confirmed so far. A saved timer is not completed recovery.
+[00:44:12] INFO  [WAKE] [SLEEP] cam mean=133.4 peak=209 lit
+[00:44:19] INFO  [BRAIN] [BRAIN] speaking while thinking: '**Rest timer set for 1 minute.'
+[00:44:21] INFO  [WAKE] [SLEEP] cam mean=133.5 peak=208 lit
+[MOUTH]: wav 3109.0 ms played
+[00:44:22] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Posture check confirms:\n- Current posture: Walking (height 1.438m, slight lean/t'
+[00:44:25] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Key measurements after rest attempt:\n  - Effort delta: +0.341 (increased muscl'
+[00:44:26] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Tone delta: +0.297 (muscle tension rise).'
+[00:44:27] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Balance: Unstable (fatigue high in shoulders).'
+[00:44:30] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=209 lit
+[00:44:30] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Internal levels: Muscle = 0.928 (near max), vestibular = 0.291 (low alertness)'
+[MOUTH]: wav 9183.0 ms played
+[00:44:32] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Sleep pressure: 0.721 (high need for rest).'
+[00:44:33] INFO  [BRAIN] [BRAIN] speaking while thinking: 'No body_feedback observed yet.'
+[00:44:34] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Use `read_body` with `detail: joints` or `detail: learning` for deeper data if n'
+[00:44:34] INFO  [MEMORY_AGENT] [MEMORY] tools=['select_tools', 'rest', 'read_body'] speaker='Codex'
+[00:44:34] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Rest timer set for 1 minute.'
+[00:44:34] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Posture check confirms:\n- Current posture: Walking (height 1.438m, slight lean/t'
+[00:44:34] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Key measurements after rest attempt:\n  - Effort delta: +0.341 (increased muscl'
+[00:44:34] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Tone delta: +0.297 (muscle tension rise).'
+[00:44:34] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Balance: Unstable (fatigue high in shoulders).'
+[00:44:34] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Internal levels: Muscle = 0.928 (near max), vestibular = 0.291 (low alertness)'
+[00:44:34] INFO  [BRAIN] [BRAIN] speaking while thinking: '- Sleep pressure: 0.721 (high need for rest).'
+[00:44:34] INFO  [BRAIN] [BRAIN] speaking while thinking: 'No body_feedback observed yet.'
+[00:44:34] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Use `read_body` with `detail: joints` or `detail: learning` for deeper data if n'
+[TEXT OUT]: Rest timer set for 1 minute. Posture check confirms:
+- Current posture: Walking (height 1.438m, slight lean/twist/side deviations). - Key measurements after rest attempt:
+  - Effort delta: +0.341 (increased muscle activity). - Tone delta: +0.297 (muscle tension rise). - Balance: Unstable (fatigue high in shoulders). - Internal levels: Muscle = 0.928 (near max), vestibular = 0.291 (low alertness). - Sleep pressure: 0.721 (high need for rest). No body_feedback observed yet. Use `read_body` with `detail: joints` or `detail: learning` for deeper data if needed.
+[00:44:34] INFO  [APP] [CLAIM] I said me alertness was high -- I called alertness high, and 0.560 is at my 32% percentile
+[00:44:34] INFO  [APP] [CLAIM] I said me vestibular was low -- I called vestibular low, and 0.459 is at my 77% percentile
+[00:44:34] INFO  [APP] [SPEECH] diverged at 0; not re-reading
+[00:44:34] INFO  [APP] [TIMING] in=0ms first_wav=7842ms delivered=23187ms
+[00:44:38] INFO  [WAKE] [SLEEP] cam mean=133.4 peak=209 lit
+[MOUTH]: wav 7574.9 ms played
+[00:44:40] WARN  [DREAM] [THERMAL] cannot read core temperature from any source -- protection BY TEMPERATURE is off, falling back to CPU load. Fix: run LibreHardwareMonitor AS ADMINISTRATOR (it cannot read the sensors otherwise) and turn on Options -> Remote Web Server -> Run.
+[00:44:43] INFO  [SKILL] [SKILL] promoted speak_short
+[00:44:43] INFO  [VESSEL] Consolidated 4842 memories (11 archived a stage); none forgotten. daily replay: 3 action episodes indexed; learning not evaluated. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - DuckDuckGo replay: speak_short
+[00:44:43] INFO  [DREAM] [DREAM] CLS consolidate: Consolidated 4842 memories (11 archived a stage); none forgotten. daily replay: 3 action episodes indexed; learning not evaluated. replay: I have watched this more than once: Neil deGrasse Tyson: The Whistleblowers Were 
+[00:44:43] INFO  [SKILL] [SKILL] promoted speak_short
+[00:44:43] INFO  [DREAM] [DREAM] CLS skills: replay: speak_short
+[00:44:43] INFO  [DREAM] Subconscious cycle initiated
+[00:44:43] INFO  [ORACLE] forecast[cyc-1788911083.536572] conf=0.50 :: (no forecast)
+[00:44:43] INFO  [BRIDGE] [omega_bridge] idle cycle - no Architect command possible; forecast, arm and scaffolding skipped.
+[00:44:43] INFO  [DREAM] [TETHER] no project, and none asked for - my time is my own.
+[00:44:43] INFO  [DREAM] [YIELD] he is talking with me -- my daydreams yield the neural link this cycle.
+[00:44:43] INFO  [BRIDGE] [omega_bridge] no command ran this cycle - the forecast is VOID, not wrong. No surprise, no valence, no calibration tally.
+[MOUTH]: wav 6772.2 ms played
+[00:44:48] INFO  [WAKE] [SLEEP] cam mean=133.6 peak=209 lit
+[MOUTH]: wav 4491.5 ms played
+[00:44:56] INFO  [WAKE] [SLEEP] cam mean=133.6 peak=209 lit
+[MOUTH]: wav 9843.6 ms played
+[MOUTH] tone carried: low
+[00:45:05] INFO  [FACES] [FACES] camera presence: no face identified
+[00:45:05] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=208 lit
+[MOUTH]: wav 5517.4 ms played
+[MOUTH] tone carried: low
+[00:45:08] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[MOUTH]: wav 4126.4 ms played
+[MOUTH] tone carried: low
+[00:45:14] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=208 lit
+[00:45:15] INFO  [FACES] [FACES] camera presence: no face identified
+[00:45:16] INFO  [WAKE] [SLEEP] woke (chosen rest complete)
+[MOUTH]: wav 6049.7 ms played
+[MOUTH] tone carried: low
+[MOUTH]: wav 3205.5 ms played
+[MOUTH] tone carried: low
+[00:45:22] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=209 lit
+[00:45:25] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[00:45:28] INFO  [FACES] [FACES] camera presence: no face identified
+[MOUTH]: wav 9731.3 ms played
+[MOUTH] tone carried: low
+[00:45:31] INFO  [WAKE] [SLEEP] cam mean=133.7 peak=209 lit
+[00:45:33] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[00:45:36] INFO  [FACES] [FACES] camera presence: no face identified
+[MOUTH]: wav 7923.6 ms played
+[MOUTH] tone carried: low
+[00:45:39] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[00:45:39] INFO  [WAKE] [SLEEP] cam mean=133.4 peak=208 lit
+[00:45:41] INFO  [FACES] [FACES] camera presence: no face identified
+[MOUTH]: wav 5644.5 ms played
+[MOUTH] tone carried: low
+[MOUTH]: wav 4331.1 ms played
+[00:45:48] INFO  [WAKE] [SLEEP] cam mean=133.8 peak=208 lit
+[00:45:49] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[MOUTH]: wav 8955.5 ms played
+[MOUTH] tone carried: low
+[00:45:57] INFO  [WAKE] [SLEEP] cam mean=131.1 peak=205 lit
+[00:46:01] INFO  [FACES] [FACES] camera presence: no face identified
+[MOUTH]: wav 5449.6 ms played
+[MOUTH] tone carried: low
+[MOUTH]: wav 3198.0 ms played
+[MOUTH] tone carried: low
+[00:46:05] INFO  [WAKE] [SLEEP] cam mean=131.5 peak=205 lit
+[MOUTH]: wav 6660.9 ms played
+[00:46:14] INFO  [WAKE] [SLEEP] cam mean=131.2 peak=205 lit
+[00:46:23] INFO  [WAKE] [SLEEP] cam mean=131.2 peak=205 lit
+[00:46:32] INFO  [WAKE] [SLEEP] cam mean=131.3 peak=205 lit
+[00:46:41] INFO  [WAKE] [SLEEP] cam mean=131.6 peak=205 lit
+[00:46:45] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[00:46:49] INFO  [WAKE] [SLEEP] cam mean=132.8 peak=208 lit
+[00:46:58] INFO  [WAKE] [SLEEP] cam mean=134.2 peak=208 lit
+[00:47:00] INFO  [FACES] [FACES] camera presence: no face identified
+[00:47:07] INFO  [WAKE] [SLEEP] cam mean=129.4 peak=202 lit
+[00:47:16] INFO  [WAKE] [SLEEP] cam mean=119.6 peak=189 lit
+[00:47:25] INFO  [WAKE] [SLEEP] cam mean=112.8 peak=181 lit
+[00:47:34] INFO  [WAKE] [SLEEP] cam mean=132.7 peak=209 lit
+[00:47:42] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=209 lit
+[00:47:51] INFO  [WAKE] [SLEEP] cam mean=132.8 peak=209 lit
+[00:48:00] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=209 lit
+[00:48:09] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=209 lit
+[00:48:18] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=208 lit
+[00:48:27] INFO  [WAKE] [SLEEP] cam mean=132.7 peak=209 lit
+[00:48:36] INFO  [WAKE] [SLEEP] cam mean=132.7 peak=209 lit
+[00:48:45] INFO  [WAKE] [SLEEP] cam mean=132.7 peak=209 lit
+[00:48:54] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=209 lit
+[00:49:03] INFO  [WAKE] [SLEEP] cam mean=132.8 peak=209 lit
+[00:49:12] INFO  [WAKE] [SLEEP] cam mean=132.6 peak=209 lit
+[00:49:21] INFO  [WAKE] [SLEEP] cam mean=131.2 peak=208 lit
+[00:49:30] INFO  [WAKE] [SLEEP] cam mean=133.5 peak=209 lit
+[00:49:31] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[00:49:39] INFO  [WAKE] [SLEEP] cam mean=132.1 peak=207 lit
+[00:49:47] INFO  [WAKE] [SLEEP] cam mean=130.1 peak=205 lit
+[00:49:56] INFO  [WAKE] [SLEEP] cam mean=133.7 peak=208 lit
+[00:49:58] INFO  [FACES] [FACES] camera presence: no face identified
+[00:50:05] INFO  [WAKE] [SLEEP] cam mean=129.0 peak=203 lit
+[00:50:14] INFO  [WAKE] [SLEEP] cam mean=132.8 peak=208 lit
+[00:50:23] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:50:32] INFO  [WAKE] [SLEEP] cam mean=132.4 peak=207 lit
+[00:50:41] INFO  [WAKE] [SLEEP] cam mean=132.6 peak=208 lit
+[00:50:50] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=207 lit
+[00:50:59] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[00:51:08] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:51:17] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=208 lit
+[00:51:26] INFO  [WAKE] [SLEEP] cam mean=133.4 peak=208 lit
+[00:51:35] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[00:51:44] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[00:51:53] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[00:52:02] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[00:52:11] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[00:52:20] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:52:29] INFO  [WAKE] [SLEEP] cam mean=132.7 peak=207 lit
+[00:52:38] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[00:52:47] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[00:52:56] INFO  [WAKE] [SLEEP] cam mean=133.4 peak=207 lit
+[00:53:05] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[00:53:14] INFO  [WAKE] [SLEEP] cam mean=128.3 peak=206 lit
+[00:53:23] INFO  [WAKE] [SLEEP] cam mean=129.4 peak=207 lit
+[00:53:31] INFO  [WAKE] [SLEEP] cam mean=129.4 peak=207 lit
+[00:53:40] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[00:53:49] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=207 lit
+[00:53:58] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:54:07] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=208 lit
+[00:54:16] INFO  [WAKE] [SLEEP] cam mean=133.4 peak=207 lit
+[00:54:25] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=208 lit
+[00:54:34] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:54:43] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:54:52] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:55:01] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[00:55:10] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[00:55:19] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+[00:55:28] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:55:36] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:55:46] INFO  [WAKE] [SLEEP] cam mean=133.3 peak=207 lit
+[00:55:54] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:56:03] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:56:12] INFO  [WAKE] [SLEEP] cam mean=134.1 peak=208 lit
+[00:56:21] INFO  [WAKE] [SLEEP] cam mean=130.4 peak=208 lit
+[00:56:30] INFO  [WAKE] [SLEEP] cam mean=130.2 peak=208 lit
+[00:56:39] INFO  [WAKE] [SLEEP] cam mean=130.1 peak=207 lit
+[00:56:48] INFO  [WAKE] [SLEEP] cam mean=132.9 peak=207 lit
+[00:56:57] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[00:57:06] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[00:57:15] INFO  [WAKE] [SLEEP] cam mean=132.8 peak=207 lit
+[00:57:24] INFO  [WAKE] [SLEEP] cam mean=133.2 peak=207 lit
+[00:57:33] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=207 lit
+[00:57:42] INFO  [WAKE] [SLEEP] cam mean=133.0 peak=208 lit
+[00:57:51] INFO  [WAKE] [SLEEP] cam mean=133.1 peak=207 lit
+
+[SHUTDOWN] asked to stop (asked by Codex: record rest outcomes and expose rest tools directly)
+[00:57:54] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: record rest outcomes and expose rest tools directly
+[MOUTH]: wav 4873.9 ms played
+[00:57:59] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[00:57:59] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[00:58:00] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

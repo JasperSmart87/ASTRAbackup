@@ -1,0 +1,24 @@
+{
+  "status": {
+    "at": 1788893686.520151,
+    "audio": {
+      "mode": "off",
+      "status": "off"
+    },
+    "desc": "",
+    "diff": 1.787353515625,
+    "error": "",
+    "fps": 2.0,
+    "generation": 2,
+    "heard": "",
+    "hwnd": 724572,
+    "ok": true,
+    "on": false,
+    "pending_change": false,
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "view_kind": "scene",
+    "vision_at": 1788893669.1570761,
+    "where": "left"
+  },
+  "elapsed_s": 0.5146485
+}

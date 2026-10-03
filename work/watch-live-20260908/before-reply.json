@@ -1,0 +1,120 @@
+{
+  "id": "fc90de7d-80c5-4ae7-bb7e-dfc2aa90f34c",
+  "title": "Ren - Hi Ren (Official Music Video) - YouTube - DuckDuckGo",
+  "hwnd": 724572,
+  "started": 1788875959.9026802,
+  "ended": null,
+  "looks": [
+    {
+      "at": 1788875998.487,
+      "text": "The video frame shows a close-up of a man\u2019s face with a neutral expression, wearing a light grey sweater, positioned centrally against a gradient desert-like background."
+    },
+    {
+      "at": 1788876006.775,
+      "text": "The video frame shows a close-up of a person\u2019s face with a blurred background, wearing a light-colored, patterned shirt."
+    }
+  ],
+  "where": "Ren - Hi Ren (Official Music Video) - YouTube - DuckDuckGo",
+  "who": "viewer",
+  "sense": "watch",
+  "felt": {
+    "valence": 0.0,
+    "arousal": 0.0
+  },
+  "cues": {
+    "when": 1788875959.9026802,
+    "where": "crystal0",
+    "who": "viewer",
+    "title": "",
+    "sense": "see",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "hear": "",
+    "tokens": [
+      "crystal0",
+      "see",
+      "viewer"
+    ]
+  },
+  "qa": [],
+  "last_said": "",
+  "picture": "The video frame shows a close-up of a person\u2019s face with a blurred background, wearing a light-colored, patterned shirt.",
+  "heard": [
+    {
+      "text": "Decide you to make it my brain Curriculum my love become When I see",
+      "voice": "",
+      "label": "high fast strong",
+      "hz": 262.3,
+      "wps": 3.51,
+      "at": 1788875971.8731885
+    },
+    {
+      "text": "I've seen from the top of my lambs That I won't retire or stand in your firing",
+      "voice": "",
+      "label": "high fast strong",
+      "hz": 266.7,
+      "wps": 4.26,
+      "at": 1788875975.584028
+    },
+    {
+      "text": "I thought it would be strong And when I am done I will run",
+      "voice": "",
+      "label": "low fast strong",
+      "hz": 109.6,
+      "wps": 3.51,
+      "at": 1788875979.2074537
+    },
+    {
+      "text": "[laughter]",
+      "voice": "",
+      "label": "high slow strong laughter",
+      "hz": 333.3,
+      "wps": 0.25,
+      "at": 1788875982.9560628
+    },
+    {
+      "text": "which is persistent, more to like you, it reclaiming different sides.",
+      "voice": "",
+      "label": "high strong",
+      "hz": 290.9,
+      "wps": 2.76,
+      "at": 1788875986.9928892
+    },
+    {
+      "text": "[laughter]",
+      "voice": "",
+      "label": "high slow strong laughter",
+      "hz": 290.9,
+      "wps": 0.25,
+      "at": 1788875991.371382
+    },
+    {
+      "text": "[laughter]",
+      "voice": "",
+      "label": "low slow strong laughter",
+      "hz": 75.1,
+      "wps": 0.25,
+      "at": 1788875995.33046
+    },
+    {
+      "text": "[laughter]",
+      "voice": "",
+      "label": "high slow strong laughter",
+      "hz": 242.4,
+      "wps": 0.25,
+      "at": 1788876002.824456
+    },
+    {
+      "text": "[laughter]",
+      "voice": "",
+      "label": "mid slow strong laughter",
+      "hz": 235.3,
+      "wps": 0.25,
+      "at": 1788876005.9232285
+    }
+  ],
+  "n_heard": 9,
+  "picture_at": 1788876006.7813456
+}

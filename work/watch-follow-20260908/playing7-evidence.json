@@ -1,0 +1,1168 @@
+{
+  "at": 1788888698.4508488,
+  "status": {
+    "at": 1788888697.8896375,
+    "audio": {
+      "created": 1788690458.169547,
+      "excludes_astra": true,
+      "label": "selected application audio; other tabs in the same application may be included",
+      "mode": "selected_application",
+      "pid": 14432,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "root_pid": 19388,
+      "status": "listening"
+    },
+    "desc": "A man in a white polo shirt sits in front of a microphone, with a laptop and various items on a table. The background features a stained-glass window.",
+    "diff": 1.298095703125,
+    "error": "",
+    "fps": 1.6,
+    "generation": 1,
+    "heard": "time is going to be on our side.  Then money so we can get other people to help us.",
+    "hwnd": 724572,
+    "ok": true,
+    "on": true,
+    "pending_change": false,
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "view_kind": "scene",
+    "vision_at": 1788888690.792523,
+    "where": "left"
+  },
+  "session": {
+    "id": "3d7dec1a-2173-438a-a248-5a3ade20f6bc",
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "hwnd": 724572,
+    "started": 1788888446.1720433,
+    "ended": null,
+    "looks": [
+      {
+        "at": 1788888543.831,
+        "text": "The main video shows a person speaking in a small room, and a machine with a complex structure is visible in the background.",
+        "processed_at": 1788888550.2038298,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888556.409,
+        "text": "A man in a white shirt is speaking in front of a microphone. The video is titled \"We Cracked Antigravity\" and the speaker is identified as Danny Jones.",
+        "processed_at": 1788888562.3334894,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888568.58,
+        "text": "A man in a white shirt is speaking into a microphone. He is standing in front of a wooden background.",
+        "processed_at": 1788888572.7663722,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888581.085,
+        "text": "A man in a white shirt is speaking into a microphone. The video is on a YouTube page with a title and channel name visible.",
+        "processed_at": 1788888587.1336417,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888593.183,
+        "text": "A man in a white shirt is speaking into a microphone. He is sitting in a room with a wooden wall in the background.",
+        "processed_at": 1788888599.78772,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888601.484,
+        "text": "A man in a white shirt sits at a table with a microphone, appearing to be speaking. The background is a textured wall with warm lighting.",
+        "processed_at": 1788888607.4533932,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888609.589,
+        "text": "A man wearing a white t-shirt and a cap is speaking into a microphone. The screen shows a YouTube video with a banner at the bottom that reads \"ETHOS\" and \"TAKE 10 MINUTES TO GET LIFE INSURANCE GO TO ETHOS.COM/DANNY\".",
+        "processed_at": 1788888625.5133862,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888626.056,
+        "text": "Video end screen visible. No active video scene has been identified.",
+        "processed_at": 1788888628.7727916,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888646.266,
+        "text": "The main video area displays a YouTube page with a large banner for \"ETHOS.COM/DANNY\". The video title is \"We Cracked Antigravity NASA Physicist Shows Proof of Secret Tech\".",
+        "processed_at": 1788888653.2093875,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888658.8,
+        "text": "The image shows a video player interface with a YouTube page. The video title is \"ETHOS ETHOS.COM/DANNY\" and the text \"TAKE 10-MINUTES TO GET LIFE INSURANCE TODAY!!",
+        "processed_at": 1788888666.999386,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888667.465,
+        "text": "A man in a yellow t-shirt sits at a desk with a microphone and a can of soda. He is looking to the right of the frame.",
+        "processed_at": 1788888676.8319669,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888678.677,
+        "text": "A man in a white shirt sits at a desk with a microphone, in front of a laptop. The background features a large, colorful window with geometric shapes.",
+        "processed_at": 1788888687.5381203,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788888690.793,
+        "text": "A man in a white polo shirt sits in front of a microphone, with a laptop and various items on a table. The background features a stained-glass window.",
+        "processed_at": 1788888696.5396056,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      }
+    ],
+    "where": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "who": "viewer",
+    "sense": "watch",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "cues": {
+      "when": 1788888446.1720433,
+      "where": "crystal0",
+      "who": "viewer",
+      "title": "",
+      "sense": "see",
+      "felt": {
+        "valence": 0.0,
+        "arousal": 0.0
+      },
+      "hear": "",
+      "tokens": [
+        "crystal0",
+        "see",
+        "viewer"
+      ]
+    },
+    "qa": [],
+    "last_said": "",
+    "picture": "A man in a white polo shirt sits in front of a microphone, with a laptop and various items on a table. The background features a stained-glass window.",
+    "heard": [
+      {
+        "text": "but we have we have the one point seven earthenity",
+        "voice": "",
+        "label": "low strong",
+        "hz": 115.1,
+        "wps": 2.79,
+        "at": 1788888458.544338,
+        "processed_at": 1788888460.9204097,
+        "duration_s": 3.584,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "We can make something that can lift its weight.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 122.1,
+        "wps": 2.81,
+        "at": 1788888461.9462442,
+        "processed_at": 1788888465.075776,
+        "duration_s": 3.2,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "and we'll be back.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 115.9,
+        "wps": 4.93,
+        "at": 1788888463.4730961,
+        "processed_at": 1788888470.0214467,
+        "duration_s": 0.8106666666666666,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "But we want that S is based on the actual threat itself.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 111.9,
+        "wps": 3.01,
+        "at": 1788888467.3721583,
+        "processed_at": 1788888471.5534334,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "self. It doesn't count for the man framing the powers of",
+        "voice": "",
+        "label": "low strong",
+        "hz": 100.6,
+        "wps": 2.76,
+        "at": 1788888471.0015578,
+        "processed_at": 1788888473.2034786,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "supply all of them all the none of them that are doing nothing",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 108.1,
+        "wps": 3.26,
+        "at": 1788888474.6546144,
+        "processed_at": 1788888476.865605,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "doing nothing except holding it together, structure and all that. So, it's like a car.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 102.6,
+        "wps": 3.76,
+        "at": 1788888478.365273,
+        "processed_at": 1788888479.6879466,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "I have an afforest power to move my car.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 100.0,
+        "wps": 2.44,
+        "at": 1788888485.220065,
+        "processed_at": 1788888486.9980426,
+        "duration_s": 3.6906666666666665,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Two millenutons of thrust at a night on an 18-inch arm ain't that big. The circle...",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 145.5,
+        "wps": 4.01,
+        "at": 1788888552.646454,
+        "processed_at": 1788888555.6450331,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "the sucker is heavy too but the whole thing weighed about uh...",
+        "voice": "",
+        "label": "low strong",
+        "hz": 128.0,
+        "wps": 3.04,
+        "at": 1788888555.9316852,
+        "processed_at": 1788888557.4135725,
+        "duration_s": 3.9466666666666668,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "two kilos, maybe two and a half kilos. And",
+        "voice": "",
+        "label": "low strong",
+        "hz": 140.4,
+        "wps": 2.26,
+        "at": 1788888559.9407685,
+        "processed_at": 1788888561.258344,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "And it was, oh actually, that one's probably on the pin.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 142.9,
+        "wps": 2.76,
+        "at": 1788888563.6087482,
+        "processed_at": 1788888565.2401018,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Yeah, that one doesn't have a string that one has a",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 152.4,
+        "wps": 2.76,
+        "at": 1788888567.2948017,
+        "processed_at": 1788888568.6061392,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "The thing at the bottom is just a plate and there's probably a pin coming up.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 145.5,
+        "wps": 4.01,
+        "at": 1788888570.890938,
+        "processed_at": 1788888572.204125,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "coming up from the bottom, so that whole thing is on a pin and jewel, pivot.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 133.3,
+        "wps": 4.01,
+        "at": 1788888574.5307431,
+        "processed_at": 1788888575.977444,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "it. But either way, that's why we got rid of the",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 164.9,
+        "wps": 2.76,
+        "at": 1788888578.282082,
+        "processed_at": 1788888579.690462,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "the torsion string and went to the pin and jewel.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 127.0,
+        "wps": 2.51,
+        "at": 1788888581.831776,
+        "processed_at": 1788888583.140696,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "That's the only reason we have that thing spun so what's the ensuing is",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 129.0,
+        "wps": 3.51,
+        "at": 1788888585.4834926,
+        "processed_at": 1788888586.923466,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "As soon as we did this, they went to, oh now we need to see it full float.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 148.1,
+        "wps": 5.08,
+        "at": 1788888588.681169,
+        "processed_at": 1788888589.8767834,
+        "duration_s": 3.541333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "And we've been talking with people for years, and it always goes to the next.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 135.6,
+        "wps": 3.76,
+        "at": 1788888593.1816962,
+        "processed_at": 1788888595.0505116,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "the next level of. Oh now I want to see it do that now I want to see it do that now I want to see it",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 140.4,
+        "wps": 6.77,
+        "at": 1788888596.8312635,
+        "processed_at": 1788888598.4667552,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "honestly, it do that. Well, this is all so funded.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 125.0,
+        "wps": 2.89,
+        "at": 1788888599.9409127,
+        "processed_at": 1788888601.0992882,
+        "duration_s": 3.456,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "back in the day and you know this is after we put in a full work week we're doing",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 141.6,
+        "wps": 4.76,
+        "at": 1788888604.100905,
+        "processed_at": 1788888605.708032,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "We're doing this. As I keep getting older, I'm starting to realize that life insurance is",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 116.8,
+        "wps": 4.01,
+        "at": 1788888607.7508314,
+        "processed_at": 1788888609.1736362,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "is one of those things I should stop putting off. Nobody cares about worst case scenarios.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 98.8,
+        "wps": 4.01,
+        "at": 1788888611.4009562,
+        "processed_at": 1788888613.1767287,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "But when your family relies on you, having this kind of coverage is the most responsible thing.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 123.1,
+        "wps": 4.26,
+        "at": 1788888615.0512846,
+        "processed_at": 1788888616.505689,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "And that's where ETHO's makes the process stupid simple.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 118.5,
+        "wps": 2.26,
+        "at": 1788888618.6911213,
+        "processed_at": 1788888620.0686293,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Through Ethos, you can get a life insurance quote in seconds. Apply in minutes and get- You",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 124.0,
+        "wps": 4.26,
+        "at": 1788888622.341085,
+        "processed_at": 1788888629.935088,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "and get potentially same-day coverage all 100% online. There's no medical exam.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 115.9,
+        "wps": 3.01,
+        "at": 1788888625.9917762,
+        "processed_at": 1788888631.177014,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "exam. You just answer a few simple health questions online and you can get up to THR-",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 109.6,
+        "wps": 4.26,
+        "at": 1788888629.724551,
+        "processed_at": 1788888632.3862872,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "three million dollars in coverage and some policies are now as low as",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 115.9,
+        "wps": 3.26,
+        "at": 1788888633.3579414,
+        "processed_at": 1788888634.7972372,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "low as $30 a month. ETOs helps provide financial security, bike.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 115.1,
+        "wps": 2.76,
+        "at": 1788888636.9312932,
+        "processed_at": 1788888638.322923,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "by connecting you with coverage through its network of trusted carriers.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 113.5,
+        "wps": 2.76,
+        "at": 1788888640.5809538,
+        "processed_at": 1788888641.7353692,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "It's one of those things that only takes minutes now, but can make a massive...",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 93.0,
+        "wps": 3.76,
+        "at": 1788888644.2314894,
+        "processed_at": 1788888645.553764,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "massive difference down the road. Take 10 minutes to get covered today with Life Insurance",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 101.3,
+        "wps": 3.76,
+        "at": 1788888647.8809757,
+        "processed_at": 1788888649.3876603,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "concerns through ethos. Get your free quote at ethos.com slash Danny.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 112.7,
+        "wps": 2.76,
+        "at": 1788888651.5305998,
+        "processed_at": 1788888652.8050122,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "that's spelled E-T-H-O-S dot com slash.",
+        "voice": "",
+        "label": "low slow strong",
+        "hz": 96.4,
+        "wps": 1.5,
+        "at": 1788888655.170969,
+        "processed_at": 1788888656.4729629,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "D-A-N-N-Y. Application times may vary and rate.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 126.0,
+        "wps": 1.75,
+        "at": 1788888658.821791,
+        "processed_at": 1788888660.272171,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Limiting factor that's holding you guys back that you could",
+        "voice": "",
+        "label": "low strong",
+        "hz": 98.8,
+        "wps": 2.51,
+        "at": 1788888665.0514703,
+        "processed_at": 1788888666.4165876,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "basically say if it say was money like as if you had a limited amount of money would",
+        "voice": "",
+        "label": "low fast",
+        "hz": 83.3,
+        "wps": 4.51,
+        "at": 1788888668.7013903,
+        "processed_at": 1788888670.2535732,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "would you guys be able to figure out how to make this thing flow? Or is there like what?",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 106.7,
+        "wps": 4.76,
+        "at": 1788888672.3938437,
+        "processed_at": 1788888675.3479714,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "What is the biggest common denominator that...",
+        "voice": "",
+        "label": "low strong",
+        "hz": 105.3,
+        "wps": 2.05,
+        "at": 1788888675.4210567,
+        "processed_at": 1788888676.6341596,
+        "duration_s": 3.4133333333333336,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "is the pieces of usual things, just money and time. Money and time.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 105.3,
+        "wps": 3.26,
+        "at": 1788888680.2807848,
+        "processed_at": 1788888681.513108,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "really is. I mean, you know, I'll be leaving my nest.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 109.6,
+        "wps": 2.76,
+        "at": 1788888684.0623324,
+        "processed_at": 1788888685.4579346,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "my NASA job soon to work this full time, but it's always been a part time thing. He just...",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 105.3,
+        "wps": 4.76,
+        "at": 1788888687.5810008,
+        "processed_at": 1788888688.9749212,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "He just left his job.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 106.0,
+        "wps": 3.3,
+        "at": 1788888688.7508287,
+        "processed_at": 1788888689.9517138,
+        "duration_s": 1.5146666666666666,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "full time to do this full time for the first time in 12 years. So time is going to",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 108.1,
+        "wps": 4.76,
+        "at": 1788888692.851125,
+        "processed_at": 1788888694.241683,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "time is going to be on our side. Then money so we can get other people to help us.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 107.4,
+        "wps": 4.76,
+        "at": 1788888696.5008502,
+        "processed_at": 1788888698.0888848,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      }
+    ],
+    "audio_source": {
+      "root_pid": 19388,
+      "pid": 14432,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "created": 1788690458.169547,
+      "excludes_astra": true,
+      "mode": "selected_application",
+      "status": "listening",
+      "label": "selected application audio; other tabs in the same application may be included"
+    },
+    "n_heard": 64,
+    "picture_at": 1788888690.792523,
+    "view_kind": "scene",
+    "picture_title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+  }
+}

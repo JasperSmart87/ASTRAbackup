@@ -1,0 +1,19 @@
+{
+  "source": {
+    "root_pid": 19388,
+    "pid": 14432,
+    "process_name": "DuckDuckGo.WebView.exe",
+    "created": 1788690458.169547,
+    "excludes_astra": true
+  },
+  "tone_hz": 1009,
+  "rms": {
+    "selected": 0.1266828480859396,
+    "computer": 0.18865765572187168
+  },
+  "tone_energy": {
+    "selected": 11803.597768345036,
+    "computer": 3480164.1143049034
+  },
+  "rejection_db": 24.695853228697263
+}

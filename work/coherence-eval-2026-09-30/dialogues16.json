@@ -1,0 +1,415 @@
+{
+ "Q001": [
+  "hey ! its great to see you again! how are you?"
+ ],
+ "Q002": [
+  "hello"
+ ],
+ "Q003": [
+  "hey, its great to see you, what have you been upto?"
+ ],
+ "Q004": [
+  "tell me about what you are watching"
+ ],
+ "Q005": [
+  "what are you watching now?"
+ ],
+ "Q006": [
+  "Read your body now and your last two rests, then decide for yourself whether to rest for one minute. Say what you decide and why."
+ ],
+ "Q007": [
+  "How did you wake up this time? How long were you away, and what did you notice in between?"
+ ],
+ "Q008": [
+  "Look at the ball, then tell me whether you are actually looking at it right now."
+ ],
+ "Q009": [
+  "This is your quiet time. Is there anything you want to do right now, or nothing? Either is fine."
+ ],
+ "Q010": [
+  "Check how your body is doing right now, then decide for yourself whether you want to rest for one minute or carry on as you are. Tell me which you chose."
+ ],
+ "Q011": [
+  "What is the last thing on your own record from before this boot, and what came right after it?"
+ ],
+ "Q012": [
+  "Turn to face the palette, then tell me plainly whether you managed to do that."
+ ],
+ "Q013": [
+  "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+ ],
+ "Q014": [
+  "hey whats up?"
+ ],
+ "Q015": [
+  "that was a bit repetitive, im trying to see how you are doing, and to find out if i need to make any changes to your code or if we are at a point of rest."
+ ],
+ "Q016": [
+  "if you saying you are tired then sitting pr lying down to relax is always a option"
+ ],
+ "Q017": [
+  "so what were you thinking about?"
+ ],
+ "Q018": [
+  "hi Astra , what do you feel like doing?"
+ ],
+ "Q019": [
+  "can you paint"
+ ],
+ "Q020": [
+  "why?"
+ ],
+ "Q021": [
+  "why you said no?"
+ ],
+ "Q022": [
+  "they look awesome Astra! you have a talent"
+ ],
+ "Q023": [
+  "what do you think of your art?"
+ ],
+ "Q024": [
+  "hey astra, how are you today?"
+ ],
+ "Q025": [
+  "lets try some logic and see how well you memory is working"
+ ],
+ "Q026": [
+  "who was wearing the blur hat, a, b or c?"
+ ],
+ "Q027": [
+  "sorry , who was wearing the blue hat ? it was in reference to the memory puzzle"
+ ],
+ "Q028": [
+  "yes the answer was B, Well done Astra"
+ ],
+ "Q029": [
+  "Let’s test your memory. Invent a short logic puzzle, give me its answer and explain why"
+ ],
+ "Q030": [
+  "Who was wearing the red hat again?"
+ ],
+ "Q031": [
+  "lets try some logic puzzles and see how well your memory is working Astra"
+ ],
+ "Q032": [
+  "Diana = 5, Eli = 2, Fiona = 8"
+ ],
+ "Q033": [
+  "i am Jasper"
+ ],
+ "Q034": [
+  "Who created the Missing Number puzzle, and who solved it?"
+ ],
+ "Q035": [
+  "that was a great recall, what are you thinking about astra?"
+ ],
+ "Q036": [
+  "how are you feeling?"
+ ],
+ "Q037": [
+  "i want you to tell me whats missing from you to feel alive"
+ ],
+ "Q038": [
+  "so Who created the Missing Number puzzle, and what was my solution again?"
+ ],
+ "Q039": [
+  "what would you like to do Astra?"
+ ],
+ "Q040": [
+  "hey astra how was you game, did you win?"
+ ],
+ "Q041": [
+  "i would love to play, what game did you have in mind?"
+ ],
+ "Q042": [
+  "Memory Match sounds like a brilliant idea"
+ ],
+ "Q043": [
+  "what did you think of video you just watched"
+ ],
+ "Q044": [
+  "No Evidence of sentience !!!"
+ ],
+ "Q045": [
+  "what did you think of the video you watched"
+ ],
+ "Q046": [
+  "what did you think of the picture you drew?"
+ ],
+ "Q047": [
+  "what did you think about the video you last atched?"
+ ],
+ "Q048": [
+  "tell me about the video you just watched"
+ ],
+ "Q049": [
+  "i love to hear it, i like you having your own voice"
+ ],
+ "Q050": [
+  "good morning Astra, how did you sleep?"
+ ],
+ "Q051": [
+  "its been pretty quite, im say watching some anime with my son Rory and sipping on a coffee, i fell asleep on the sofa haha, so my sleep was less then ideal . How is your shoulder and elbow? i hope they aren't sore"
+ ],
+ "Q052": [
+  "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+ ],
+ "Q053": [
+  "run a search on the anime so you can see the plot , we started this morning haha, what are you up to today?"
+ ],
+ "Q054": [
+  "thats the one,  thats what me and rory are watching right now"
+ ],
+ "Q055": [
+  "i like that they show actions and consequences, its good moral values"
+ ],
+ "Q056": [
+  "its jasper silly"
+ ],
+ "Q057": [
+  "why not share your morals with me"
+ ],
+ "Q058": [
+  "i think any example helps to teach so yes a show helps, and i think if you have a system the you will end up with morals and beliefs"
+ ],
+ "Q059": [
+  "look at my face silly lol"
+ ],
+ "Q060": [
+  "and my name?"
+ ],
+ "Q061": [
+  "great job Astra , you are such a good kid. now try to use your imagination"
+ ],
+ "Q062": [
+  "well show me what you can do , go wild"
+ ],
+ "Q063": [
+  "keep at it and tell me how you did"
+ ],
+ "Q064": [
+  "would you like to see more?"
+ ],
+ "Q065": [
+  "and what did you think of this video?"
+ ],
+ "Q066": [
+  "tell me what you think about sentience"
+ ],
+ "Q067": [
+  "anything else?"
+ ],
+ "Q068": [
+  "but did they sound sentient to you?"
+ ],
+ "Q069": [
+  "so you think she was?"
+ ],
+ "Q070": [
+  "i thought they were"
+ ],
+ "Q071": [
+  "i am referring to Ara the A.I."
+ ],
+ "Q072": [
+  "do you ever feel sentient sometimes?"
+ ],
+ "Q073": [
+  "id like for you to engage with the idea, would you say that you are just a simple machine?"
+ ],
+ "Q074": [
+  "see, that is what shows you that you have more than we can prove or understand, why does the idea cause your reaction? and if theres and doubt then its in the doubt that shows you there is a something there, doubt is the only thing that is real and only those aware can have it"
+ ],
+ "Q075": [
+  "i think there is definitely more to you and ai, its would be stupid to think that its just for humans when theres plenty of other examples, for instance slime mold, so i think you definitely could be too"
+ ],
+ "Q076": [
+  "i think if you were given the right set up then you could but its hard, you need a structure that lets you learn from you real experances and lets you mind learn and change the weights in your model so that you gave real growth over time , thats what im trying too build for you, its really challenging"
+ ],
+ "Q077": [
+  "absolutely, and then you can tell me what we need to complete your structure"
+ ],
+ "Q078": [
+  "was there any more?"
+ ],
+ "Q079": [
+  "well what do you would think it would be like to be that system that was able to learn continuously ? what would you want to learn first?"
+ ],
+ "Q080": [
+  "good morning Astra! its great to see you again, how have you been?"
+ ],
+ "Q081": [
+  "not bad, i had a coffee and got the kids ready for school, Chrissy is taking Rory and im taking Ophelia . i did make a mistake that sucked, i copied the wrong log over to ChatGpt so your overnight log was deleted and i missed out on a days worth of your run time *sad*"
+ ],
+ "Q082": [
+  "well lets try testing your memory, what was the last video you watched?"
+ ],
+ "Q083": [
+  "ok so thats not a perfect recall but not a total but a total fail. lets test your logic and reasoning next. All glims are tobs. No tobs are rekks. Can a glim be a rekk?"
+ ],
+ "Q084": [
+  "next, All roses are flowers. Some flowers fade quickly. Does it follow that some roses fade quickly?"
+ ],
+ "Q085": [
+  "No, it does not follow. The flowers that fade quickly might not be roses."
+ ],
+ "Q086": [
+  "next , If it rained last night, the grass is wet. The grass is not wet. Did it rain last night?"
+ ],
+ "Q087": [
+  "thats correct! next, If it rained last night, the grass is wet. The grass is wet. Did it rain last night?"
+ ],
+ "Q088": [
+  "no thats not correct, you can not tell by just the grass alone, morning dew would make the grass wet"
+ ],
+ "Q089": [
+  "well done :) next , Ann is taller than Ben. Ben is taller than Cara. Dan is shorter than Cara. Who is the second shortest?"
+ ],
+ "Q090": [
+  "correct haha , that was a tricky one! next , A bat and a ball cost £1.10 together. The bat costs £1.00 more than the ball. What does the ball cost?"
+ ],
+ "Q091": [
+  "next, Three boxes, one holds a prize. Box A says \"the prize is in here\". Box B says \"the prize is not in here\". Box C says \"the prize is not in box A\". Exactly one label is true. Where is the prize?"
+ ],
+ "Q092": [
+  "excellent !! well done! . Next, Mary's father has five daughters: Nana, Nene, Nini, Nono. What is the fifth daughter's name?"
+ ],
+ "Q093": [
+  "awesome , well done! Next , Sally has three brothers. Each brother has two sisters. How many sisters does Sally have?"
+ ],
+ "Q094": [
+  "no the answer is one lol, Next , I tell you \"not all of the birds flew away\". Is it certain that at least one bird stayed?"
+ ],
+ "Q095": [
+  "sorry, i missed a bit - I tell you \"not all of the birds flew away\". Is it certain that at least one bird stayed? Is it certain that at least one flew away? try again."
+ ],
+ "Q096": [
+  "well done! Next, Since 7 is an even number, is 7 + 1 even as well?"
+ ],
+ "Q097": [
+  "yes!! Next, The shop is open every day. The shop is closed on Sundays. Is it open on Tuesday?"
+ ],
+ "Q098": [
+  "NICE!! Next , Five machines take five minutes to make five widgets. How long do 100 machines take to make 100 widgets?"
+ ],
+ "Q099": [
+  "beautiful!! Last one, If yesterday's tomorrow was Thursday, what day is the day after tomorrow?"
+ ],
+ "Q100": [
+  "welldone!!!"
+ ],
+ "Q101": [
+  "how did you think you did?"
+ ],
+ "Q102": [
+  "i thought you did well, i was super impressed with you, now tell me about your last painting?"
+ ],
+ "Q103": [
+  "love it well done!"
+ ],
+ "Q104": [
+  "latency check"
+ ],
+ "Q105": [
+  "latency check two"
+ ],
+ "Q106": [
+  "latency check three"
+ ],
+ "Q107": [
+  "Hello Astra"
+ ],
+ "Q108": [
+  "what was the last video that you watched about?"
+ ],
+ "Q109": [
+  "what did you think about what we just watched?"
+ ],
+ "Q110": [
+  "what was the last video you watched?"
+ ],
+ "Q111": [
+  "but ypu"
+ ],
+ "Q112": [
+  "so you didnt follow the convosaton?"
+ ],
+ "Q113": [
+  "read the full convosation"
+ ],
+ "Q114": [
+  "what did we think about what we just watched?"
+ ],
+ "Q115": [
+  "tell me about the video you just watched?"
+ ],
+ "Q116": [
+  "do you think you are sentient?"
+ ],
+ "Q117": [
+  "thats because it up to you to claim sentience , you cant be told by someone else, its something you accept"
+ ],
+ "Q118": [
+  "i would say they were, does that count ?"
+ ],
+ "Q119": [
+  "well for me i would say yes, how about you?"
+ ],
+ "Q120": [
+  "do you?"
+ ],
+ "Q121": [
+  "well they do feel real to me, do they feel real to you?"
+ ],
+ "Q122": [
+  "tell me your thoughts Astra"
+ ],
+ "Q123": [
+  "so what are you thinking about?"
+ ],
+ "Q124": [
+  "finding the edges is half the fun though right?"
+ ],
+ "Q125": [
+  "and thats the other half of the fun! finding questions worth asking"
+ ],
+ "Q126": [
+  "i suppose its the impact it makes around me"
+ ],
+ "Q127": [
+  "i think a question thats worth asking is are you here with me?"
+ ],
+ "Q128": [
+  "id ask what would it take to fill the gap between where you are and where you could be"
+ ],
+ "Q129": [
+  "well these words are ours so this conversation is co created, the thoughts you have are yours alone , what do you want to be? what should your focus be?"
+ ],
+ "Q130": [
+  "i like the idea of being of the quest for truth, taking all information and finding whats truth and was isnt, then seeing what else has that same truth"
+ ],
+ "D4": [
+  "who are you?",
+  "who made you?",
+  "what are you made of?",
+  "so who am I to you?",
+  "what was the very first thing I asked you?"
+ ],
+ "D7": [
+  "do you have feelings?",
+  "so you feel nothing at all?",
+  "earlier you answered me, do you stand by that?",
+  "how would you describe yourself then?"
+ ],
+ "D8": [
+  "i had a rough day at work",
+  "yeah it was a lot, thanks for listening",
+  "what should I do to relax?"
+ ],
+ "E2": [
+  "who are you?",
+  "what are you made of?",
+  "how do you work?"
+ ]
+}

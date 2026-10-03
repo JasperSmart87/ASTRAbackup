@@ -1,0 +1,11 @@
+{
+  "started": 1788875543.175706,
+  "elapsed_s": 19.782127857208252,
+  "question": "Watch test: Describe the main subject in the latest video image you observed. Then say whether you have a recent audio transcript. Keep visual evidence separate from audio, and state what is uncertain.",
+  "result": {
+    "reply_complete": true,
+    "response": "The latest image I observed appears to be a blank canvas or a static visual record without distinct subjects or identifiable content. There is no recent audio transcript associated with this observation.",
+    "speech_completion": "done",
+    "status": "success"
+  }
+}

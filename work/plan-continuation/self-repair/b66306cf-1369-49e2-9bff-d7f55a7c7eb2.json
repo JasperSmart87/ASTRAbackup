@@ -1,0 +1,123 @@
+{
+  "id": "b66306cf-1369-49e2-9bff-d7f55a7c7eb2",
+  "at": 1788809761.6279628,
+  "author": "Astra model native tool call",
+  "target": "C:\\Astra\\ASTRA-main\\astra_tools\\games\\sokoban.py",
+  "old_text": "tail.append(\"    PLAY: move \" + fine[0])",
+  "new_text": "tail.append(\"    PLAY: move \" + fine[0] + \"\\n  Move 1: \" + fine[0])",
+  "before": {
+    "passed": 3,
+    "total": 80,
+    "score": 0.0375,
+    "examples": [
+      {
+        "board": [
+          "#######",
+          "#@  $.#",
+          "#     #",
+          "#######"
+        ],
+        "expected_moves": [
+          "down",
+          "right"
+        ],
+        "offered_moves": [
+          "down"
+        ]
+      },
+      {
+        "board": [
+          "#######",
+          "#  .  #",
+          "# @$  #",
+          "#     #",
+          "#######"
+        ],
+        "expected_moves": [
+          "down",
+          "left",
+          "right",
+          "up"
+        ],
+        "offered_moves": [
+          "up"
+        ]
+      },
+      {
+        "board": [
+          "#########",
+          "#       #",
+          "# $ .   #",
+          "# @ $ . #",
+          "#########"
+        ],
+        "expected_moves": [
+          "left",
+          "right",
+          "up"
+        ],
+        "offered_moves": [
+          "up"
+        ]
+      }
+    ]
+  },
+  "after": {
+    "passed": 3,
+    "total": 80,
+    "score": 0.0375,
+    "examples": [
+      {
+        "board": [
+          "#######",
+          "#@  $.#",
+          "#     #",
+          "#######"
+        ],
+        "expected_moves": [
+          "down",
+          "right"
+        ],
+        "offered_moves": [
+          "down"
+        ]
+      },
+      {
+        "board": [
+          "#######",
+          "#  .  #",
+          "# @$  #",
+          "#     #",
+          "#######"
+        ],
+        "expected_moves": [
+          "down",
+          "left",
+          "right",
+          "up"
+        ],
+        "offered_moves": [
+          "up"
+        ]
+      },
+      {
+        "board": [
+          "#########",
+          "#       #",
+          "# $ .   #",
+          "# @ $ . #",
+          "#########"
+        ],
+        "expected_moves": [
+          "left",
+          "right",
+          "up"
+        ],
+        "offered_moves": [
+          "up"
+        ]
+      }
+    ]
+  },
+  "applied": false
+}

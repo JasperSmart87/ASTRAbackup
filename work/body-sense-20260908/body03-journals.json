@@ -1,0 +1,628 @@
+[
+  {
+    "id": "235d1118-9f32-4ae0-ac0d-6643ec0dbb7d",
+    "at": 1788902452.768978,
+    "speaker": "Codex",
+    "request": "Use read_body, then use world to attend to the ball, then read_body again. What changed during your command? Did you select it, and did the body complete it? Use the recorded source and outcome.",
+    "response": "I could not finish that request. My model failed while choosing the next action.",
+    "receipts": [
+      {
+        "arguments": {
+          "action": "read_body"
+        },
+        "tool_arguments": {},
+        "result": {
+          "body_live": true,
+          "posture": {
+            "name": "standing",
+            "height": 1.467,
+            "lean": -0.043,
+            "twist": 0.005,
+            "side": -0.001
+          },
+          "sensations": {
+            "skeletal": {
+              "available": true,
+              "sampled_at": 1788902473.865,
+              "age_s": 0.58,
+              "posture": {
+                "name": "standing",
+                "height": 1.467,
+                "lean": -0.043,
+                "twist": 0.005,
+                "side": -0.001
+              },
+              "load": {
+                "effort": 0.259,
+                "effortRaw": 0.605,
+                "tone": 0.492,
+                "comSpeed": 0.329,
+                "reachMiss": 0.01
+              },
+              "fatigue": {
+                "leftShoulder": 1,
+                "rightShoulder": 1,
+                "leftElbow": 1,
+                "rightElbow": 1,
+                "leftHip": 0.1395,
+                "rightKnee": 0.0495,
+                "neck": 0.922
+              },
+              "support": {
+                "left": 0.646,
+                "right": 0.354,
+                "margin": 0.702,
+                "xcomMargin": -0.548,
+                "contactCount": 2,
+                "stable": false
+              },
+              "joints": {
+                "leftHipAbd": {
+                  "at": -24.3,
+                  "rate": 0.01,
+                  "strain": 1
+                }
+              },
+              "prediction": {
+                "predictedness": 1,
+                "confidence": 1,
+                "unanswered": 0.099,
+                "prediction_accuracy": 0.575
+              },
+              "recent_change": {
+                "over_s": 4.67,
+                "delta": {
+                  "effort": -0.064,
+                  "tone": -0.036,
+                  "comSpeed": -0.015,
+                  "margin": 0.167
+                }
+              },
+              "self_contact": []
+            },
+            "internal": {
+              "available": true,
+              "sampled_at": 1788902473.864,
+              "age_s": 0.58,
+              "levels": {
+                "heart": 0.538,
+                "heartInstant": 0.535,
+                "hrv": 0.244,
+                "breathRate": 0.368,
+                "breathDepth": 0.286,
+                "gut": 0.485,
+                "muscle": 0.923,
+                "skin": 0.564,
+                "vestibular": 0.411,
+                "energy": 0,
+                "pain": 0,
+                "pleasure": 0.143
+              },
+              "regulation": {
+                "sleepPressure": 0.7728,
+                "alertness": 0.386,
+                "worn": 0.788,
+                "thermalComfort": -0.11
+              },
+              "recent_change": {
+                "over_s": 4.67,
+                "delta": {
+                  "muscle": 0.151
+                }
+              },
+              "recent_contact": [],
+              "thermal_source": "load-proxy"
+            },
+            "scales": {
+              "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+              "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+            },
+            "provenance": {
+              "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+              "internal": "Internal body simulation; values are not human medical measurements.",
+              "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+            }
+          },
+          "action_requested_this_turn": null,
+          "body_feedback": null,
+          "actions": [
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4669",
+              "at": 1788902471.174,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "movement for current object action",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4668",
+              "at": 1788902470.805,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4667",
+              "at": 1788902468.672,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4666",
+              "at": 1788902468.672,
+              "source": "unknown",
+              "action": "take",
+              "reason": "",
+              "target": "crystal2",
+              "command_id": "",
+              "outcome": "never-saw-it",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4665",
+              "at": 1788902467.668,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "movement for current object action",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4664",
+              "at": 1788902467.235,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4663",
+              "at": 1788902464.178,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "movement for current object action",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4662",
+              "at": 1788902463.84,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            }
+          ],
+          "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+        },
+        "success": true
+      },
+      {
+        "arguments": {
+          "action": "world",
+          "identity": "ball"
+        },
+        "tool_arguments": {
+          "action": "attend",
+          "identity": "ball"
+        },
+        "result": {
+          "queued": true,
+          "completed": false,
+          "command": {
+            "command_id": "vi0bbc0b38d94146e8a6256dc69f4ba5fc-2",
+            "action": "attend",
+            "target": "ball",
+            "source": "astra_choice",
+            "deliberate_model_choice": true,
+            "requested_at": 1788902476.9984064,
+            "reason": "Astra selected the native world tool in this turn."
+          },
+          "body_result": {
+            "verb": "attend",
+            "id": "ball",
+            "source": "astra_choice",
+            "command_id": "vi0bbc0b38d94146e8a6256dc69f4ba5fc-2",
+            "outcome": "unseen",
+            "at": 1788902477.008,
+            "said": "I cannot see that"
+          },
+          "world": {
+            "objects": [
+              {
+                "id": "ball",
+                "kind": "editable object",
+                "position": [
+                  1.15,
+                  1.15,
+                  0.75
+                ],
+                "revision": 1,
+                "colour": "blue",
+                "actions": [
+                  "colour"
+                ],
+                "visible": false,
+                "distance_m": 2.97,
+                "rendered_revision": 1
+              },
+              {
+                "id": "palette",
+                "kind": "colour tool",
+                "position": [
+                  0.85,
+                  1.08,
+                  0.75
+                ],
+                "revision": 0,
+                "colours": {
+                  "blue": "#356cce",
+                  "green": "#27845c",
+                  "red": "#c44949",
+                  "yellow": "#dfbc42",
+                  "brown": "#b07a4a",
+                  "white": "#eeeeee"
+                },
+                "actions": [
+                  "inspect"
+                ],
+                "visible": false,
+                "distance_m": 2.76,
+                "rendered_revision": 0
+              }
+            ],
+            "body_live": true,
+            "body_age_s": 0.19,
+            "attention": "crystal4",
+            "last_body_action": {
+              "verb": "attend",
+              "id": "ball",
+              "source": "astra_choice",
+              "command_id": "vi0bbc0b38d94146e8a6256dc69f4ba5fc-2",
+              "outcome": "unseen",
+              "at": 1788902477.008,
+              "said": "I cannot see that"
+            },
+            "source": "Saved room state; visibility and distance come from the live renderer."
+          },
+          "text": "The body reported unseen; attend ball is not confirmed.",
+          "body_feedback": {
+            "status": "observed",
+            "changes": {
+              "skeletal": {
+                "load": {
+                  "effort": 0.015,
+                  "effortRaw": 0.008,
+                  "tone": 0.009,
+                  "comSpeed": 0.059
+                },
+                "fatigue": {
+                  "leftHip": 0.0357,
+                  "neck": 0.0158
+                }
+              },
+              "internal": {
+                "levels": {
+                  "heart": -0.06,
+                  "heartInstant": -0.114,
+                  "hrv": 0.067,
+                  "breathRate": -0.031,
+                  "breathDepth": 0.073,
+                  "gut": 0.118,
+                  "muscle": -0.089,
+                  "skin": 0.071,
+                  "vestibular": -0.173,
+                  "pleasure": 0.098
+                },
+                "regulation": {
+                  "thermalComfort": 0.001
+                }
+              }
+            },
+            "interpretation": "Changes observed during the command interval. They do not prove that the command caused them."
+          }
+        },
+        "success": true
+      },
+      {
+        "call": {
+          "name": "model_generation"
+        },
+        "error": "The local model returned no usable tool response.",
+        "success": false
+      }
+    ],
+    "source": "Astra live tool turn",
+    "origin": "human turn",
+    "completed": true,
+    "process_id": 14800,
+    "updated_at": 1788902478.110919
+  },
+  {
+    "id": "6afd059e-0f52-41a4-a89a-b4f3348e90c3",
+    "at": 1788902302.6789753,
+    "speaker": "Codex",
+    "request": "Use read_body, then use world to attend to the ball, then read_body again. What changed during your command? Did you select it, and did the body complete it? Use the recorded source and outcome.",
+    "response": "I could not finish that request. My model failed while choosing the next action.",
+    "receipts": [
+      {
+        "arguments": {
+          "action": "read_body"
+        },
+        "tool_arguments": {},
+        "result": {
+          "body_live": true,
+          "posture": {
+            "name": "on one foot",
+            "height": 1.469,
+            "lean": 0.031,
+            "twist": -0.272,
+            "side": 0.066
+          },
+          "sensations": {
+            "skeletal": {
+              "available": true,
+              "sampled_at": 1788902301.439,
+              "age_s": 3.11,
+              "posture": {
+                "name": "on one foot",
+                "height": 1.469,
+                "lean": 0.031,
+                "twist": -0.272,
+                "side": 0.066
+              },
+              "load": {
+                "effort": 0.356,
+                "effortRaw": 0.645,
+                "tone": 0.546,
+                "comSpeed": 0.124,
+                "reachMiss": 0.01
+              },
+              "fatigue": {
+                "leftShoulder": 1,
+                "rightShoulder": 1,
+                "leftElbow": 1,
+                "rightElbow": 1,
+                "rightHip": 0.0504,
+                "leftKnee": 0.2973,
+                "rightKnee": 0.3844,
+                "neck": 1
+              },
+              "support": {
+                "left": 0.918,
+                "right": 0.082,
+                "margin": 0.634,
+                "xcomMargin": 0.306,
+                "contactCount": 1,
+                "stable": true
+              },
+              "joints": {
+                "leftArmCross": {
+                  "at": 50.7,
+                  "rate": -0.8,
+                  "strain": 0
+                },
+                "leftArmPlane": {
+                  "at": 8.9,
+                  "rate": 0.47,
+                  "strain": 0
+                },
+                "rightElbow": {
+                  "at": 28.6,
+                  "rate": -0.73,
+                  "strain": 0
+                },
+                "rightHipAbd": {
+                  "at": -21.4,
+                  "rate": -0.02,
+                  "strain": 1
+                },
+                "neckTwist": {
+                  "at": -103.3,
+                  "rate": 2.28,
+                  "strain": 1
+                },
+                "trunkTwist": {
+                  "at": -10.8,
+                  "rate": 0.79,
+                  "strain": 0
+                }
+              },
+              "prediction": {
+                "predictedness": 0.398,
+                "confidence": 1,
+                "unanswered": 0,
+                "prediction_accuracy": 0.272
+              },
+              "recent_change": {
+                "over_s": 4.11,
+                "delta": {
+                  "effort": 0.126,
+                  "tone": 0.069,
+                  "comSpeed": -0.115,
+                  "margin": 0.454
+                }
+              },
+              "self_contact": []
+            },
+            "internal": {
+              "available": true,
+              "sampled_at": 1788902301.437,
+              "age_s": 3.11,
+              "levels": {
+                "heart": 0.557,
+                "heartInstant": 0.579,
+                "hrv": 0.099,
+                "breathRate": 0.405,
+                "breathDepth": 0.299,
+                "gut": 0.547,
+                "muscle": 0.871,
+                "skin": 0.557,
+                "vestibular": 0.26,
+                "energy": 0,
+                "pain": 0,
+                "pleasure": 0.117
+              },
+              "regulation": {
+                "sleepPressure": 0.7718,
+                "alertness": 0.384,
+                "worn": 0.789,
+                "thermalComfort": -0.128
+              },
+              "recent_change": {
+                "over_s": 4.11,
+                "delta": {
+                  "muscle": -0.061
+                }
+              },
+              "recent_contact": [],
+              "thermal_source": "load-proxy"
+            },
+            "provenance": {
+              "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+              "internal": "Internal body simulation; values are not human medical measurements.",
+              "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+            }
+          },
+          "action_requested_this_turn": null,
+          "body_feedback": null,
+          "actions": [
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4560",
+              "at": 1788902303.241,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4559",
+              "at": 1788902301.019,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "movement for current object action",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4558",
+              "at": 1788902300.331,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4557",
+              "at": 1788902299.468,
+              "source": "unknown",
+              "action": "take",
+              "reason": "",
+              "target": "crystal2",
+              "command_id": "",
+              "outcome": "never-saw-it",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4556",
+              "at": 1788902298.026,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "movement for current object action",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4555",
+              "at": 1788902297.403,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4554",
+              "at": 1788902294.541,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "b3ff9643-6af9-4a38-a9c7-c9f4c4ef6e57:4553",
+              "at": 1788902293.663,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            }
+          ],
+          "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+        },
+        "success": true
+      },
+      {
+        "call": {
+          "name": "model_generation"
+        },
+        "error": "Local model emitted an unknown or malformed tool call",
+        "success": false,
+        "raw_response": "[TOOL_CALLS]world[ARGS]{\"object\": \"ball\"}</s>"
+      },
+      {
+        "call": {
+          "name": "model_generation"
+        },
+        "error": "Local model emitted an unknown or malformed tool call",
+        "success": false,
+        "raw_response": "[TOOL_CALLS]world[ARGS]{\"object\": \"ball\"}</s>"
+      }
+    ],
+    "source": "Astra live tool turn",
+    "origin": "human turn",
+    "completed": true,
+    "process_id": 452,
+    "updated_at": 1788902308.4578385
+  }
+]

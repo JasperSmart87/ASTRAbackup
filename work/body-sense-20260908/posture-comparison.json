@@ -1,0 +1,134 @@
+[
+  {
+    "from": "idle",
+    "to": "lay",
+    "t": 0.016666666666666666,
+    "before": "kneeling",
+    "after": "standing",
+    "old_support": "the floor",
+    "new_support": "her feet",
+    "head_y": 1.471971477110733,
+    "hip_y": 0.9692119032006737
+  },
+  {
+    "from": "idle",
+    "to": "lay",
+    "t": 8,
+    "before": "lying",
+    "after": "lying",
+    "old_support": "the floor",
+    "new_support": "the floor",
+    "head_y": 0.19443493820534147,
+    "hip_y": 0.16949722556007008
+  },
+  {
+    "from": "lay",
+    "to": "idle",
+    "t": 0.016666666666666666,
+    "before": "standing",
+    "after": "lying",
+    "old_support": "her feet",
+    "new_support": "the floor",
+    "head_y": 0.18974635186950972,
+    "hip_y": 0.16954113730466214
+  },
+  {
+    "from": "idle",
+    "to": "kneel",
+    "t": 0.016666666666666666,
+    "before": "kneeling",
+    "after": "standing",
+    "old_support": "the floor",
+    "new_support": "her feet",
+    "head_y": 1.4711139335094272,
+    "hip_y": 0.9694121634267512
+  },
+  {
+    "from": "idle",
+    "to": "kneel",
+    "t": 8,
+    "before": "kneeling",
+    "after": "crouching",
+    "old_support": "the floor",
+    "new_support": "her feet",
+    "head_y": 1.0872920292163706,
+    "hip_y": 0.5894972255600701
+  },
+  {
+    "from": "kneel",
+    "to": "idle",
+    "t": 0.016666666666666666,
+    "before": "standing",
+    "after": "crouching",
+    "old_support": "her feet",
+    "new_support": "her feet",
+    "head_y": 1.0866102010568892,
+    "hip_y": 0.5887208838038852
+  },
+  {
+    "from": "idle",
+    "to": "sit",
+    "t": 0.016666666666666666,
+    "before": "kneeling",
+    "after": "standing",
+    "old_support": "the floor",
+    "new_support": "her feet",
+    "head_y": 1.466777787593991,
+    "hip_y": 0.9690112644426261
+  },
+  {
+    "from": "idle",
+    "to": "sit",
+    "t": 8,
+    "before": "kneeling",
+    "after": "crouching",
+    "old_support": "the floor",
+    "new_support": "her feet",
+    "head_y": 0.9438580070848176,
+    "hip_y": 0.4494972255600701
+  },
+  {
+    "from": "sit",
+    "to": "idle",
+    "t": 0.016666666666666666,
+    "before": "standing",
+    "after": "crouching",
+    "old_support": "her feet",
+    "new_support": "her feet",
+    "head_y": 1.0243508988244736,
+    "hip_y": 0.5267121407714968
+  },
+  {
+    "from": "idle",
+    "to": "sleep",
+    "t": 0.016666666666666666,
+    "before": "kneeling",
+    "after": "standing",
+    "old_support": "the floor",
+    "new_support": "her feet",
+    "head_y": 1.4721595598812418,
+    "hip_y": 0.9691705869681254
+  },
+  {
+    "from": "idle",
+    "to": "sleep",
+    "t": 8,
+    "before": "lying",
+    "after": "lying",
+    "old_support": "the floor",
+    "new_support": "the floor",
+    "head_y": 0.251087885922565,
+    "hip_y": 0.2094972255600701
+  },
+  {
+    "from": "sleep",
+    "to": "idle",
+    "t": 0.016666666666666666,
+    "before": "standing",
+    "after": "lying",
+    "old_support": "her feet",
+    "new_support": "the floor",
+    "head_y": 0.23696737744001561,
+    "hip_y": 0.20185571006696887
+  }
+]

@@ -50,7 +50,10 @@
         .watch-picker-actions{margin-top:8px;}
 
         /* primary nav */
-        #nav-bar{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:8px 14px;background:var(--bg-panel);border-bottom:1px solid var(--border);}
+        #nav-bar{flex-shrink:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;row-gap:6px;padding:8px 14px;background:var(--bg-panel);border-bottom:1px solid var(--border);}
+        /* the spacer collapses once wrapped, so the controls sit with the tabs
+           instead of being pushed onto a row of their own */
+        #nav-bar > span[style*="flex:1"]{min-width:0;}
         .navbtn{position:relative;padding:7px 16px;border-radius:6px;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;color:var(--text-secondary);background:transparent;border:1px solid transparent;transition:all .15s;font-family:var(--font-mono);}
         .navbtn:hover{color:var(--text-primary);border-color:var(--border);}
         .navbtn.active{color:var(--accent);background:var(--accent-dim);border-color:var(--border-bright);}
@@ -66,6 +69,39 @@
         #nav-restart-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--text);font-size:15px;}
         #nav-restart-overlay.show{display:flex;}
         .navbtn .dot.show{display:block;}
+        #nav-options{position:relative;margin-left:auto;}
+        #options-toggle{display:flex;align-items:center;gap:9px;list-style:none;padding:8px 12px;border:1px solid var(--border);border-radius:6px;color:var(--text-primary);cursor:pointer;font:500 12px var(--font-mono);}
+        #options-toggle::-webkit-details-marker{display:none;}
+        #options-toggle::after{content:'⌄';color:var(--text-secondary);transition:transform .15s;}
+        #nav-options[open] #options-toggle::after{transform:rotate(180deg);}
+        #nav-options[open] #options-toggle,#options-toggle:hover{background:var(--bg-card);border-color:var(--border-bright);}
+        #options-toggle:focus-visible,#options-panel :is(button,a):focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+        #options-panel{position:absolute;right:0;top:calc(100% + 9px);z-index:1000;width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 110px);overflow-y:auto;padding:16px;background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;box-shadow:0 16px 48px rgba(0,0,0,.5);}
+        .options-group + .options-group{margin-top:14px;padding-top:14px;border-top:1px solid var(--border);}
+        .options-heading{margin:0 0 8px;color:var(--text-secondary);font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;}
+        .options-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+        #options-panel :is(.navbtn,.nav-ctrl-btn,#steer-nav-btn){display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:38px;margin:0;padding:9px 10px;text-align:left;text-decoration:none;color:var(--text-primary);font:400 12px var(--font-mono);letter-spacing:normal;text-transform:none;border:1px solid transparent;border-radius:5px;opacity:1;}
+        #options-panel :is(button,a):hover{background:var(--bg-card);border-color:var(--border);}
+        #options-panel .navbtn.active{color:var(--accent);background:var(--accent-dim);border-color:var(--border-bright);}
+        #options-panel #stop-btn{color:var(--red);}
+        #options-panel #pause-btn.paused,#options-panel #game-btn.playing{background:var(--accent-dim);color:var(--accent);border-color:var(--accent);}
+        .options-paused,.options-notice{display:none;font-size:10px;color:var(--amber);}
+        #nav-options:has(#pause-btn.paused) .options-paused,#nav-options:has(.dot.show) .options-notice{display:inline;}
+        #nav-options:has(.navbtn.active) #options-toggle{border-color:var(--border-bright);color:var(--accent);}
+        #page-improvement{overflow-y:auto;}
+        .improvement-wrap{width:min(900px,100%);margin:0 auto;padding:24px;}
+        .improvement-wrap h1{font-size:20px;font-weight:500;margin-bottom:8px;}
+        .improvement-help{color:var(--text-secondary);line-height:1.6;margin-bottom:20px;}
+        .improvement-metrics{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0;}
+        .improvement-metric{flex:1;min-width:180px;padding:14px;border:1px solid var(--border);border-radius:8px;line-height:1.7;}
+        .improvement-metric small{display:block;color:var(--text-secondary);}
+        .review-card{padding:18px;margin:12px 0;border:1px solid var(--border);border-radius:8px;line-height:1.65;background:var(--bg-panel);}
+        .review-card h2{font-size:14px;margin:0 0 8px;color:var(--text-primary);}
+        .review-card details{margin-top:12px;color:var(--text-secondary);}
+        .review-card summary{cursor:pointer;}
+        .review-card pre{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 var(--font-mono);margin-top:12px;}
+        .review-card input{width:min(100%,360px);padding:9px;margin:8px 0;background:var(--bg-input);color:var(--text-primary);border:1px solid var(--border);border-radius:5px;}
+        .review-card button{padding:8px 12px;margin:4px 6px 0 0;background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-bright);border-radius:5px;cursor:pointer;}
 
         /* pages */
         #pages{flex:1;position:relative;overflow:hidden;}
@@ -300,14 +336,40 @@
         .dbg-cfg-val{color:var(--accent);font-family:var(--font-mono);font-size:10.5px;max-width:160px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
         .dbg-astra-surface{min-height:80px;background:var(--bg-input);border:1px dashed var(--border);border-radius:4px;padding:10px;font-size:11px;color:var(--text-dim);font-style:italic;line-height:1.6;}
         /* Trust admin panel */
-        #trust-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);align-items:center;justify-content:center;}
-        #trust-overlay.open{display:flex;}
-        #trust-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(560px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
-        #trust-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
-        #trust-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
-        #trust-panel-close{cursor:pointer;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;border:1px solid transparent;}
-        #trust-panel-close:hover{border-color:var(--border);color:var(--text-primary);}
-        #trust-panel-body{flex:1;overflow-y:auto;padding:14px 18px;}
+        #trust-overlay,#paint-overlay,#discord-overlay,#game-overlay,#want-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);backdrop-filter:blur(3px);align-items:center;justify-content:center;}
+        #trust-overlay.open,#paint-overlay.open,#discord-overlay.open,#game-overlay.open,#want-overlay.open{display:flex;}
+        #discord-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(640px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
+        #discord-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
+        #discord-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
+        #discord-panel-close{cursor:pointer;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;border:1px solid transparent;}
+        #discord-panel-close:hover{border-color:var(--border);color:var(--text-primary);}
+        #discord-panel-body{flex:1;overflow-y:auto;padding:14px 18px;font-size:12px;}
+        #want-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(600px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.5);}
+        #want-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
+        #want-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
+        #want-panel-close{cursor:pointer;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;border:1px solid transparent;}
+        #want-panel-close:hover{border-color:var(--border);color:var(--text-primary);}
+        #want-panel-body{flex:1;overflow-y:auto;padding:14px 18px;font-size:12px;}
+        .want-row{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);}
+        .want-bar{height:6px;background:var(--bg-input);border:1px solid var(--border);border-radius:3px;overflow:hidden;margin:4px 0;}
+        .want-bar>div{height:100%;background:var(--accent);}
+        .discord-list{background:var(--bg-card,#111);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:6px 0 12px;font-family:var(--font-mono);font-size:11px;line-height:1.5;white-space:pre-wrap;word-break:break-word;}
+        /* Her game table: the board as she sees it, live. */
+        #game-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(640px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
+        #game-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
+        #game-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
+        #game-panel-close{cursor:pointer;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;border:1px solid transparent;}
+        #game-panel-close:hover{border-color:var(--border);color:var(--text-primary);}
+        #game-panel-body{flex:1;overflow-y:auto;padding:14px 18px;font-size:12px;}
+        /* white-space:pre, not pre-wrap: a wrapped sokoban row is not a grid. */
+        .game-board{background:var(--bg-card,#111);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:6px 0 12px;font-family:var(--font-mono);font-size:12px;line-height:1.25;white-space:pre;word-break:normal;overflow-x:auto;tab-size:1;color:var(--text-primary);}
+        #game-btn.playing{background:var(--accent-dim);color:var(--accent);border-color:var(--accent);}
+        #trust-panel,#paint-panel{background:var(--bg-panel);border:1px solid var(--border-bright);border-radius:10px;width:min(560px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.6);}
+        #trust-panel-header,#paint-panel-header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0;}
+        #trust-panel-title,#paint-panel-title{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);}
+        #trust-panel-close,#paint-panel-close{cursor:pointer;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;border:1px solid transparent;}
+        #trust-panel-close:hover,#paint-panel-close:hover{border-color:var(--border);color:var(--text-primary);}
+        #trust-panel-body,#paint-panel-body{flex:1;overflow-y:auto;padding:14px 18px;}
         .trust-row{background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin-bottom:10px;}
         .trust-row-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
         .trust-iid{font-size:11px;font-weight:700;color:var(--text-primary);font-family:var(--font-mono);}
@@ -380,20 +442,71 @@
     </div>
 
     <div id="nav-bar" ondblclick="if(event.target===this||event.target.id==='nav-bar')openTrustPanel()" title="">
-        <button class="navbtn active" id="nav-console" onclick="showPage('console')">Console<span class="dot" id="console-dot"></span></button>
+        <button class="navbtn active" id="nav-console" onclick="showPage('console')">Chat<span class="dot" id="console-dot"></span></button>
+        <button class="navbtn" id="nav-vessel" onclick="showPage('vessel')">Body</button>
+        <details id="nav-options">
+          <summary id="options-toggle" aria-controls="options-panel">Options <span class="options-paused">Paused</span><span class="options-notice">New</span></summary>
+          <div id="options-panel">
+            <section class="options-group" aria-labelledby="options-work">
+              <h2 class="options-heading" id="options-work">Activities and memory</h2>
+              <div class="options-items">
+                <a class="navbtn" href="/people">People</a>
+                <a class="navbtn" href="/activities" target="_blank" rel="noopener">Activities ↗</a>
+                <a class="navbtn" href="/memories" target="_blank" rel="noopener">Memory library ↗</a>
+                <button class="nav-ctrl-btn" id="paint-btn" onclick="openPaintPanel()" title="Open the painting panel and ask Astra whether she wants to paint">Paint</button>
+                <button class="nav-ctrl-btn" id="game-btn" onclick="openGamePanel()" title="Open Astra's game table">Play</button>
+                <button class="nav-ctrl-btn" id="discord-btn" onclick="openDiscordPanel()" title="Open Astra's Discord panel">Discord</button>
+              </div>
+            </section>
+            <section class="options-group" aria-labelledby="options-views">
+              <h2 class="options-heading" id="options-views">Views</h2>
+              <div class="options-items">
         <button class="navbtn" id="nav-mind" onclick="showPage('mind')">Mind</button>
-        <button id="steer-nav-btn" onclick="toggleSteering()" title="Toggle cognitive steering"><span id="nav-steer-dot"></span></button>
-        <button class="navbtn" id="nav-vessel" onclick="showPage('vessel')">Vessel</button>
         <button class="navbtn" id="nav-glass" onclick="showPage('glass')">Glass Mind</button>
         <button class="navbtn" id="nav-paper" onclick="showPage('paper')">Paper</button>
         <button class="navbtn" id="nav-subconscious" onclick="showPage('subconscious')">Subconscious<span class="dot" id="sub-dot"></span></button>
         <button class="navbtn" id="nav-debug" onclick="showPage('debug')">Debug</button>
-        <span style="flex:1"></span>
+        <button class="navbtn" id="nav-improvement" onclick="showPage('improvement')">Self-improvement<span class="dot" id="improvement-dot"></span></button>
+              </div>
+            </section>
+            <section class="options-group" aria-labelledby="options-controls">
+              <h2 class="options-heading" id="options-controls">Controls</h2>
+              <div class="options-items">
+        <button id="steer-nav-btn" onclick="toggleSteering()" title="Toggle cognitive steering"><span id="nav-steer-dot"></span>Steering</button>
+        <button class="nav-ctrl-btn" id="want-btn" onclick="openWantPanel()"
+                title="Her own wanting: an urge for each thing she does, grown from what she has enjoyed. When one is strong and she is free it is put to her; she answers.">&#x26A1; Wanting</button>
         <button class="nav-ctrl-btn" id="pause-btn" onclick="togglePause()" title="Pause / resume dream cycle">⏸ Pause</button>
         <button class="nav-ctrl-btn" id="restart-btn" onclick="restartAstra()" title="Restart ASTRA process">↺ Restart</button>
         <button class="nav-ctrl-btn" id="ask-stop-btn" onclick="askAstraToStop()" title="Ask her to shut down. She may use the word, or decline.">◐ Ask to stop</button>
         <button class="nav-ctrl-btn" id="stop-btn" onclick="stopAstra()" title="Shut her down cleanly now (your decision, not hers)">⏻ Shut down</button>
+              </div>
+            </section>
+          </div>
+        </details>
     </div>
+    <script>
+      (()=>{
+        const options=document.getElementById('nav-options');
+        const toggle=document.getElementById('options-toggle');
+        const panel=document.getElementById('options-panel');
+        document.addEventListener('pointerdown',event=>{
+          if(options.open && !options.contains(event.target)) options.open=false;
+        });
+        document.addEventListener('keydown',event=>{
+          if(event.key==='Escape' && options.open){
+            options.open=false;
+            toggle.focus();
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        });
+        panel.addEventListener('click',event=>{
+          if(!event.target.closest('button,a')) return;
+          options.open=false;
+          if(panel.contains(document.activeElement)) toggle.focus({preventScroll:true});
+        });
+      })();
+    </script>
     <div id="nav-restart-overlay"><div>↺ Restarting ASTRA…</div><div style="font-size:12px;color:var(--text-dim)">waiting for server</div></div>
 
     <div id="pages">
@@ -425,7 +538,8 @@
                         </div>
                     </div>
                     <div id="watch-picker" hidden>
-                        <div class="watch-picker-head">She watches a window already on this screen. You do not need a video file. YouTube in Chrome or DuckDuckGo is the video.</div>
+                        <div class="watch-picker-head">Choose a window to watch. You do not need a video file.</div>
+                        <p>Watch captures the selected window itself. Keep it open and restored. If capture fails, Watch reports it. Audio comes from computer output, which can include other apps.</p>
                         <div id="watch-picker-list"></div>
                         <div id="watch-picker-err" class="watch-picker-err" hidden></div>
                         <div class="watch-picker-actions">
@@ -793,6 +907,78 @@
         }
 
         // ── PRIMARY NAV ───────────────────────────────────────────────────
+
+        // ---- Paint -------------------------------------------------------
+        // Polls only while the Paint tab is open. The button ASKS her whether
+        // she wants to paint; neither it nor this page ever says what.
+        // #paint-status is the easel and is repolled; #paint-answer is what she
+        // said when last asked and is left alone, so a poll cannot overwrite
+        // her answer with a state that reads like a different one.
+        let _paintTimer = null;
+        async function refreshPaint(){
+            try{
+                const r = await fetch('/api/brush/state');
+                const s = await r.json();
+                const img = document.getElementById('paint-canvas');
+                const empty = document.getElementById('paint-empty');
+                const st  = document.getElementById('paint-status');
+                if(s.open){
+                    st.textContent = `painting "${s.title}" \u2014 ${s.width}\u00d7${s.height}, ${s.strokes} stroke(s)`;
+                }else if(s.offered){
+                    st.textContent = 'the easel is open to her; she has not started anything';
+                }else{
+                    st.textContent = 'the easel is put away';
+                }
+                if(s.has_png){
+                    img.src = '/api/brush/canvas.png?t=' + Date.now();
+                    img.style.display=''; empty.style.display='none';
+                }else{
+                    img.style.display='none'; empty.style.display='';
+                }
+            }catch(e){ /* dashboard must not break if she is mid-write */ }
+        }
+        async function askToPaint(){
+            const btn = document.getElementById('paint-ask-again');
+            const ans = document.getElementById('paint-answer');
+            btn.disabled = true; const was = btn.textContent;
+            btn.textContent = 'asking\u2026';
+            ans.textContent = 'waiting for her answer\u2026';
+            try{
+                const r = await fetch('/api/brush/ask',{method:'POST',
+                    headers:{'Content-Type':'application/json'}, body:'{}'});
+                const s = await r.json();
+                if(s.resumed){
+                    // nothing was asked: her canvas was already open
+                    ans.textContent = 'carrying on with "' + (s.subject||'')
+                        + '" \u2014 ' + (s.strokes||0) + ' stroke(s) so far';
+                }
+                else if(s.hers === false){ ans.textContent = s.wants === true
+                    ? 'she said yes, but the model dropped before she named it \u2014 nothing opened'
+                    : 'the model did not answer, so nothing was asked of her (cached stand-in)'; }
+                else if(s.busy){ ans.textContent = s.wants === true
+                    ? 'she said yes, but went back to thinking before naming it'
+                    : 'she is mid-thought \u2014 nothing was asked; try again in a moment'; }
+                else if(s.error){ ans.textContent = 'could not ask her: ' + s.error; }
+                else if(s.wants === true){
+                    if(!s.open){
+                        ans.textContent = 'she said yes, but the canvas did not open';
+                    } else if(s.adopted === false){
+                        // she named one thing, the easel carries another
+                        ans.textContent = 'she said yes and named \"' + (s.requested||'')
+                            + '\", but the easel still has work on it: \"' + (s.subject||'') + '\"';
+                    } else {
+                        ans.textContent = 'she said yes \u2014 she wants to paint "'
+                            + (s.subject||'') + '"';
+                    }
+                }
+                else if(s.wants === false){ ans.textContent = 'she said no'; }
+                else { ans.textContent = 'her answer was neither yes nor no, so '
+                                       + 'nothing was opened \u2014 she said: "'
+                                       + (s.said||'').slice(0,160) + '"'; }
+            }catch(e){ ans.textContent = 'could not ask her'; }
+            btn.disabled = false; btn.textContent = was;
+            refreshPaint();
+        }
         function showPage(name){
             currentPage=name;
             document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -848,7 +1034,9 @@
         // ── SSE ───────────────────────────────────────────────────────────
         function connectSSE(){
             const es=new EventSource('/stream');
-            es.onopen=()=>{sseConnected=true; setConnectionStatus('connected');};
+            es.onopen=()=>{sseConnected=true; setConnectionStatus('connected');
+                refreshGame();   // a reconnect may have missed game events; the table is the truth
+            };
             es.onmessage=(e)=>{
                 const event=JSON.parse(e.data);
                 if(event.type==='ping') return;
@@ -897,6 +1085,35 @@
                     appendMessage('astra','[chose sleep] '+((event.data&&event.data.summary)||'restarting')
                         +(_why?'\n\nHer note: '+_why:'')
                         +'\n\nThe body is laid down as chosen; the supervisor wakes her.');
+                }
+                // Her game table. These were pushed all along and dropped here.
+                if(event.type==='game_open'){
+                    // A new game. The table still holds the OLD one for a
+                    // moment (game_open is pushed before open_game writes),
+                    // so: clear, mark the log as waiting, and do NOT poll
+                    // here -- the poll would read the finished game and
+                    // un-tint the button just tinted.
+                    _gameLog = [];
+                    _gameLogFor = null;
+                    _gameButtonTint(true);
+                }
+                if(event.type==='game_move'){
+                    _gameLog.push(_gameLogLine(event.data||{}));
+                    if(_gameLog.length > 80) _gameLog = _gameLog.slice(-80);
+                    _gameButtonTint(true);     // a move means a game, whether or not game_open was seen
+                    if(_gameIsOpen()) refreshGame();
+                }
+                if(event.type==='game_done'){
+                    const _gd = event.data||{};
+                    _gameLog.push({accepted: false, text: ' * GAME OVER: ' + (_gd.outcome||'?') + ' after ' + (_gd.moves||0) + ' move(s)'
+                        + (_gd.lesson ? '\n      kept: "' + String(_gd.lesson).slice(0,140) + '"' : '\n      kept nothing')});
+                    _gameButtonTint(false);
+                    if(_gameIsOpen()) refreshGame();
+                }
+                if(event.type==='impulse'){
+                    // her wanting was put to her, or something she did ended
+                    if(document.getElementById('want-overlay').classList.contains('open')) refreshWant();
+                    else refreshWantTint();
                 }
             };
             es.onerror=()=>{sseConnected=false;
@@ -1217,7 +1434,7 @@
             const b=document.getElementById('watch-btn');
             const line=document.getElementById('watch-line');
             if(!w || !w.on){
-                if(b){b.textContent='Watch';b.style.color='var(--text-dim)';}
+                if(b){b.textContent='Watch';b.style.color='var(--text-dim)';b.title='Choose a window for Astra to watch';}
                 if(line){line.style.display='none'; line.textContent='';}
                 return;
             }
@@ -1229,7 +1446,12 @@
             if(line){
                 const bits=['watching '+(w.title||'the screen')];
                 if(w.where && w.where!=='centre') bits.push('motion '+w.where);
-                if(typeof w.fps==='number' && w.fps>0) bits.push(Math.round(w.fps)+' fps');
+                if(w.error) bits.push(w.error);
+                if(w.vision_at) bits.push('last image observed '+Math.max(0,Math.round(Date.now()/1000-w.vision_at))+'s ago');
+                else bits.push('waiting for first image description');
+                if(w.audio && w.audio.status==='unavailable') bits.push('audio unavailable: '+(w.audio.error||'capture stopped'));
+                else if(w.audio && w.audio.mode==='selected_application') bits.push('application audio');
+                else if(w.audio && w.audio.mode==='computer_output') bits.push('all computer audio');
                 if(w.desc) bits.push(String(w.desc).slice(0,90));
                 line.textContent=bits.join(' · ');
                 line.style.display='inline';
@@ -1272,7 +1494,10 @@
             .then(cur=>{
                 if(cur && cur.on){
                     return fetch('/api/watch',{method:'POST',headers:{'Content-Type':'application/json'},
-                        body:JSON.stringify({on:false})}).then(()=>paintWatch({on:false}));
+                        body:JSON.stringify({on:false})}).then(r=>r.json().then(d=>{
+                            if(!r.ok || !d.ok) throw new Error(d.error||'Stop request failed');
+                            paintWatch(d);
+                        }));
                 }
                 const p=document.getElementById('watch-picker');
                 const list=document.getElementById('watch-picker-list');
@@ -1284,6 +1509,7 @@
                     if(!r.ok) throw new Error('windows '+r.status);
                     return r.json();
                 }).then(d=>{
+                    if(!d.ok) throw new Error(d.error||'Could not list windows');
                     const wins=(d.windows||[]).slice();
                     wins.sort(function(a,b){
                         function yt(t){ return String(t||'').toLowerCase().indexOf(' - youtube')>=0 ? 0 : 1; }
@@ -1309,7 +1535,7 @@
                     });
                 });
             })
-            .catch(()=>{ watchFail('Watch is not on this Flask. Restart with run_astra.bat, then click Watch again.'); });
+            .catch(e=>{ watchFail('Could not update Watch: '+e.message+'. Check the connection and try again.'); });
         }
         document.addEventListener('click',function(e){
             if(e.target && e.target.id==='watch-picker-cancel') closeWatchPicker();
@@ -1450,6 +1676,332 @@
 
 
         // ── Trust Admin Panel ─────────────────────────────────────────────────
+        // One press pulls up paint AND puts the question to her, which is what
+        // the button is for. Polling runs only while the panel is open.
+        function openPaintPanel(){
+            document.getElementById('paint-overlay').classList.add('open');
+            refreshPaint();
+            if(_paintTimer) clearInterval(_paintTimer);
+            _paintTimer = setInterval(refreshPaint, 3000);
+            askToPaint();
+        }
+        function closePaintPanel(){
+            document.getElementById('paint-overlay').classList.remove('open');
+            if(_paintTimer){ clearInterval(_paintTimer); _paintTimer = null; }
+        }
+        // ---- Discord ------------------------------------------------------
+        // Her own place. The panel shows her inbox, what she did, and when
+        // she last visited. Polls only while open. The one button asks her
+        // whether she wants to look now; she decides, and she decides what.
+        let _discordTimer = null;
+        async function refreshDiscord(){
+            try{
+                const r = await fetch('/api/discord/state');
+                const s = await r.json();
+                const st = document.getElementById('discord-status');
+                if(!s.on){
+                    st.textContent = 'her Discord is off (ASTRA_DISCORD=0)' + (s.error ? ' \u2014 ' + s.error : '');
+                }else{
+                    const ch = (s.channels||[]).length ? (s.channels||[]).map(c=>'#'+c).join(', ') : 'no channels yet';
+                    // Whether anything is holding the gateway. The bridge writes a
+                    // heartbeat every 2 s; older than 10 s reads as not running.
+                    const br = s.bridge || {};
+                    const bridgeWord = br.alive ? 'bridge running' : 'bridge NOT running';
+                    st.textContent = bridgeWord + ' \u2014 ' + ch + ' \u2014 ' + (s.seen_total||0) + ' seen, ' + (s.new||0) + ' new since she last looked, ' + (s.queued||0) + ' waiting to send';
+                }
+                document.getElementById('discord-recent').textContent =
+                    (s.recent||[]).length ? (s.recent||[]).join('\n') : 'nothing seen yet';
+                const did = (s.did||[]).map(d => (d.kind||'?') + ' in #' + (d.channel||'?') + ' [' + (d.status||'?') + ']: ' + (d.text||''));
+                document.getElementById('discord-did').textContent = did.length ? did.join('\n') : 'nothing yet';
+                const lv = s.last_visit || {};
+                document.getElementById('discord-visit').textContent = lv.at
+                    ? ('last visit ' + new Date(lv.at*1000).toLocaleTimeString() + ': ' + (lv.replies||0) + ' act(s); she said: ' + (lv.words||''))
+                    : 'she has not visited this session';
+            }catch(e){ /* the dashboard must not break while the mirror is mid-write */ }
+        }
+        async function askToLookAtDiscord(){
+            const btn = document.getElementById('discord-ask');
+            const ans = document.getElementById('discord-answer');
+            btn.disabled = true; const was = btn.textContent;
+            btn.textContent = 'asking\u2026'; ans.textContent = 'asking her\u2026';
+            try{
+                const r = await fetch('/api/discord/ask',{method:'POST',
+                    headers:{'Content-Type':'application/json'}, body:'{}'});
+                const s = await r.json();
+                ans.textContent = s.error ? ('not asked: ' + s.error) : ('asked; what happened: ' + (s.what||'?'));
+            }catch(e){ ans.textContent = 'the ask did not reach her'; }
+            btn.disabled = false; btn.textContent = was;
+            refreshDiscord();
+        }
+        function openDiscordPanel(){
+            document.getElementById('discord-overlay').classList.add('open');
+            refreshDiscord();
+            if(_discordTimer) clearInterval(_discordTimer);
+            _discordTimer = setInterval(refreshDiscord, 5000);
+        }
+        function closeDiscordPanel(){
+            document.getElementById('discord-overlay').classList.remove('open');
+            if(_discordTimer){ clearInterval(_discordTimer); _discordTimer = null; }
+        }
+        // ---- Games --------------------------------------------------------
+        // Her game table. The board as she is shown it, what she can do next,
+        // and what she did, move by move as it happens. Polls only while
+        // open; a game event refreshes it at once. The one button asks her
+        // whether she wants to play and which; she decides both. Nothing here
+        // names a game for her.
+        let _gameTimer = null;
+        let _gameLog = [];      // outside connectSSE: a reconnect must not wipe it
+        // The log belongs to ONE game, named by the table's opened_ts. null
+        // means a game just opened and the table has not shown it yet: adopt
+        // it at the first poll that shows an OPEN game (the finished one it
+        // is replacing is not open, so the race window adopts nothing). A
+        // table whose opened_ts is not this one means this page missed a
+        // game_open (SSE drop, or the page is younger than the game).
+        let _gameLogFor = null;
+        let _gameLogLines = 0;  // jump to the bottom only when the log grew
+        function _gameMark(out){
+            if(out === 'ok') return '   ';
+            if(out === 'illegal') return ' ! ';
+            if(out === 'considered') return ' ? ';
+            return ' * ';       // won / lost / resigned / abandoned
+        }
+        function _gameLogLine(d){
+            const out = String(d.outcome||'ok');
+            const act = String(d.action||'').trim() || '(nothing)';
+            let s = _gameMark(out) + act + '   [' + out + ']';
+            const t = String(d.text||'').split('\n')[0].trim();
+            if(t) s += '\n      ' + t.slice(0,140);
+            // accepted = a move the game took (the table's `played` counts
+            // these); refusals, considers and resigning are not.
+            return {text: s, accepted: (out === 'ok' || out === 'won' || out === 'lost')};
+        }
+        function _gameButtonTint(on){
+            const b = document.getElementById('game-btn');
+            if(b) b.classList.toggle('playing', !!on);
+        }
+        function _gameIsOpen(){
+            const o = document.getElementById('game-overlay');
+            return !!(o && o.classList.contains('open'));
+        }
+        function _gameRenderLog(s){
+            const el = document.getElementById('game-log');
+            const head = document.getElementById('game-log-head');
+            const played = s.played||[];
+            if(_gameLog.length){
+                // What this page did not see: the table's accepted moves
+                // minus the accepted moves in the log. Only comparable when
+                // the log and the table agree on which game this is.
+                let missed = 0;
+                if(_gameLogFor !== null && s.opened_ts === _gameLogFor){
+                    const acc = _gameLog.filter(function(e){ return e.accepted; }).length;
+                    missed = Math.max(0, played.length - acc);
+                }
+                head.textContent = missed
+                    ? 'What she did (' + missed + ' move(s) this page did not see)'
+                    : 'What she did, as it happened';
+                el.textContent = _gameLog.map(function(e){ return e.text; }).join('\n');
+            } else if(played.length){
+                // opened mid-game: the table has the accepted moves, the
+                // refusals before now were not seen by this page
+                head.textContent = s.open
+                    ? 'The moves that were taken (opened mid-game; earlier refusals not seen)'
+                    : 'The moves that were taken (this page did not watch it; refusals not shown)';
+                el.textContent = played.map(function(m){ return '   ' + m; }).join('\n');
+            } else {
+                head.textContent = 'What she did';
+                el.textContent = s.open ? 'no move yet' : 'nothing yet';
+            }
+            const lines = _gameLog.length || played.length;
+            if(lines > _gameLogLines) el.scrollTop = el.scrollHeight;   // grew: follow it. Else leave Jasper where he was reading.
+            _gameLogLines = lines;
+        }
+        async function refreshGame(){
+            try{
+                const r = await fetch('/api/game/state');
+                const s = await r.json();
+                const st = document.getElementById('game-status');
+                const btn = document.getElementById('game-ask');
+                if(!s.on){
+                    st.textContent = 'her game table is off (ASTRA_GAMES=0)' + (s.error ? ' \u2014 ' + s.error : '');
+                    if(btn) btn.disabled = true;
+                }else{
+                    if(btn) btn.disabled = false;
+                    if(s.open){
+                        st.textContent = (s.paused ? 'paused ' : 'playing ') + s.game + ' \u2014 move ' + (s.moves||0);
+                    } else if(s.game){
+                        st.textContent = s.game + ' \u2014 ' + (s.outcome||'over') + ' after ' + (s.moves||0) + ' move(s)';
+                    } else {
+                        st.textContent = 'no game open';
+                    }
+                }
+                _gameButtonTint(!!(s.on && s.open));
+                const fill = document.getElementById('game-progress');
+                if(fill) fill.style.width = Math.round((s.progress||0)*100) + '%';
+                const board = document.getElementById('game-board');
+                const empty = document.getElementById('game-empty');
+                if(s.board){
+                    board.textContent = s.board;      // textContent, never escapeHtml: it turns \n into <br>
+                    board.style.display = 'block'; empty.style.display = 'none';
+                }else{
+                    board.style.display = 'none'; empty.style.display = 'block';
+                    empty.textContent = s.board_error ? 'the board could not be drawn: ' + s.board_error : 'nothing on the table';
+                }
+                const legalWrap = document.getElementById('game-legal-wrap');
+                const legal = document.getElementById('game-legal');
+                if(s.open && (s.legal||[]).length){
+                    legal.textContent = (s.legal||[]).map(function(a){ return 'PLAY: ' + a; }).join('\n');
+                    legalWrap.style.display = 'block';
+                }else{ legalWrap.style.display = 'none'; }
+                // Which game does the log belong to? See _gameLogFor.
+                const ts = s.opened_ts || null;
+                if(_gameLogFor === null){
+                    if(s.open && ts) _gameLogFor = ts;          // the game that just opened is on the table now
+                } else if(ts && ts !== _gameLogFor){
+                    _gameLog = [];                              // a game this page did not see open
+                    _gameLogFor = ts;
+                }
+                _gameRenderLog(s);
+                const last = document.getElementById('game-last');
+                const L = s.last||{};
+                last.textContent = L.at
+                    ? 'last finished: ' + L.game + ' \u2014 ' + L.outcome + ' after ' + (L.moves||0) + ' move(s), '
+                      + new Date(L.at*1000).toLocaleTimeString()
+                      + (L.lesson ? ' \u2014 kept: "' + L.lesson + '"' : ' \u2014 kept nothing')
+                    : 'no game finished yet this run';
+            }catch(e){ /* the dashboard must not break while the table is mid-write */ }
+        }
+        async function askToPlay(){
+            const btn = document.getElementById('game-ask');
+            const ans = document.getElementById('game-answer');
+            btn.disabled = true; const was = btn.textContent;
+            btn.textContent = 'asking\u2026';
+            ans.textContent = 'waiting for her answer\u2026';
+            try{
+                const r = await fetch('/api/game/ask',{method:'POST',
+                    headers:{'Content-Type':'application/json'}, body:'{}'});
+                const s = await r.json();
+                if(s.error){ ans.textContent = 'could not ask her: ' + s.error; }
+                else if(s.asked === false && s.already){
+                    // "a sitting" is the table's word for the easel or itself, not a game name
+                    ans.textContent = (s.game && s.game !== 'a sitting')
+                        ? 'nothing was asked: she is already playing ' + s.game
+                        : 'nothing was asked: she is already in a sitting';
+                }
+                else if(s.hers === false){ ans.textContent = 'the model did not answer, so nothing was asked of her (cached stand-in)'; }
+                else if(s.busy && s.wants !== true){ ans.textContent = 'she is mid-thought \u2014 nothing was asked; try again in a moment'; }
+                else if(s.wants === true){
+                    if(s.busy){ ans.textContent = 'she said yes, then went back to thinking before naming one'; }
+                    else if(!('game' in s)){ ans.textContent = 'she said yes, but the model dropped before she named one'; }
+                    else if(!s.game){ ans.textContent = 'she said yes but named no game \u2014 she said: "' + String(s.answer||'').slice(0,160) + '"'; }
+                    else if(s.already){ ans.textContent = 'she said yes, but a sitting was already running \u2014 nothing new opened'; }
+                    else { ans.textContent = 'she said yes \u2014 she is playing ' + s.game; }
+                }
+                else if(s.wants === false){ ans.textContent = 'she said no'; }
+                else { ans.textContent = 'her answer was neither yes nor no, so nothing was opened \u2014 she said: "'
+                                       + String(s.answer||'').slice(0,160) + '"'; }
+            }catch(e){ ans.textContent = 'could not ask her'; }
+            btn.disabled = false; btn.textContent = was;
+            refreshGame();
+        }
+        function openGamePanel(){
+            document.getElementById('game-overlay').classList.add('open');
+            refreshGame();
+            if(_gameTimer) clearInterval(_gameTimer);
+            _gameTimer = setInterval(refreshGame, 5000);
+        }
+        function closeGamePanel(){
+            document.getElementById('game-overlay').classList.remove('open');
+            if(_gameTimer){ clearInterval(_gameTimer); _gameTimer = null; }
+        }
+        // ---- her wanting (impulse.py): what she wants, how strong, how it grew
+        let _wantTimer = null;
+        function _wantAgo(ts){
+            if(!ts) return 'never';
+            const s = (Date.now()/1000) - ts;
+            if(s < 90) return 'just now';
+            if(s < 3600) return Math.floor(s/60) + ' min ago';
+            if(s < 172800) return Math.round(s/3600) + ' h ago';
+            return Math.round(s/86400) + ' days ago';
+        }
+        function _wantButtonTint(strong){
+            const b = document.getElementById('want-btn');
+            if(b) b.style.color = strong ? 'var(--accent)' : '';
+        }
+        async function refreshWant(){
+            try{
+                const r = await fetch('/api/impulse/state');
+                const s = await r.json();
+                const st = document.getElementById('want-status');
+                if(!s.on){
+                    st.textContent = 'her wanting is off (ASTRA_IMPULSE=0)' + (s.error ? ' \u2014 ' + s.error : '');
+                }else{
+                    st.textContent = 'put to her at ' + s.threshold + ' when she is free \u2014 right now she is ' + (s.free||'?')
+                        + ' \u2014 an hour of full boredom brings a thing she fully enjoys to the threshold';
+                }
+                const bo = s.boredom || {};
+                document.getElementById('want-bored').textContent = (bo.level === undefined) ? '\u2014'
+                    : ('boredom ' + Number(bo.level).toFixed(2) + ' \u2014 nothing new for ' + Math.round(bo.starved_min||0) + ' min'
+                       + (bo.last_input_what ? ' (last: ' + bo.last_input_what + ')' : '')
+                       + ', nothing from her own thinking for ' + Math.round(bo.barren_min||0) + ' min'
+                       + (bo.last_return_what ? ' (last: ' + bo.last_return_what + ')' : '')
+                       + (bo.engaged ? ' \u2014 engaged: ' + bo.engaged : '')
+                       + (bo.hold_word ? ' \u2014 she said: ' + bo.hold_word + ', ' + Math.round(bo.hold_left_min||0) + ' min left' : ''));
+                const rows = (s.kinds||[]).map(k => {
+                    const pct = Math.round((k.urge||0)*100);
+                    return '<div class="want-row"><div style="flex:1">'
+                        + '<div><b>' + k.verb + '</b> <span style="opacity:.7">' + k.strength + (k.cue ? ' \u00b7 something new there' : '') + '</span></div>'
+                        + '<div class="want-bar"><div style="width:' + pct + '%"></div></div>'
+                        + '<div style="font-size:11px;opacity:.7">urge ' + (k.urge||0).toFixed(2) + ' \u00b7 enjoy ' + (k.enjoy||0).toFixed(2)
+                        + ' from ' + (k.samples||0) + ' sample(s) \u00b7 done ' + (k.times||0) + 'x, last ' + _wantAgo(k.last_done)
+                        + (k.last_word ? ', she called it ' + k.last_word : '') + '</div></div></div>';
+                }).join('');
+                document.getElementById('want-kinds').innerHTML = rows || '&mdash;';
+                const hist = [];
+                (s.kinds||[]).forEach(k => (k.history||[]).forEach(h => hist.push([h.ts,
+                    k.verb + ': ' + h.how + ' (' + (h.sample >= 0 ? '+' : '') + h.sample + ' \u2192 enjoy ' + h.enjoy + ')'])));
+                hist.sort((a,b) => b[0]-a[0]);
+                document.getElementById('want-history').textContent = hist.length
+                    ? hist.slice(0,12).map(h => new Date(h[0]*1000).toLocaleString() + '  ' + h[1]).join('\n') : 'nothing yet';
+                const l = s.last||{};
+                document.getElementById('want-last').textContent = l.at
+                    ? ('last put to her ' + new Date(l.at*1000).toLocaleTimeString() + ': ' + l.kind + ' (' + l.urge + ') \u2014 ' + l.what + (l.answer ? ' \u2014 she said: ' + l.answer : ''))
+                    : 'not yet put to her this session';
+                _wantButtonTint(!!s.on && (s.kinds||[]).some(k => k.strength === 'strong'));
+            }catch(e){ /* the dashboard must not break while the book is mid-write */ }
+        }
+        async function refreshWantTint(){
+            try{
+                const r = await fetch('/api/impulse/state');
+                const s = await r.json();
+                _wantButtonTint(!!s.on && (s.kinds||[]).some(k => k.strength === 'strong'));
+            }catch(e){}
+        }
+        async function putWantingToHer(){
+            const btn = document.getElementById('want-ask');
+            const ans = document.getElementById('want-answer');
+            btn.disabled = true; const was = btn.textContent;
+            btn.textContent = 'asking\u2026'; ans.textContent = 'putting it to her\u2026';
+            try{
+                const r = await fetch('/api/impulse/ask',{method:'POST',
+                    headers:{'Content-Type':'application/json'}, body:'{}'});
+                const s = await r.json();
+                ans.textContent = s.error ? ('not asked: ' + s.error) : ((s.kind ? s.kind + ' (' + s.urge + '): ' : '') + (s.what||'?'));
+            }catch(e){ ans.textContent = 'it did not reach her'; }
+            btn.disabled = false; btn.textContent = was;
+            refreshWant();
+        }
+        function openWantPanel(){
+            document.getElementById('want-overlay').classList.add('open');
+            refreshWant();
+            if(_wantTimer) clearInterval(_wantTimer);
+            _wantTimer = setInterval(refreshWant, 5000);
+        }
+        function closeWantPanel(){
+            document.getElementById('want-overlay').classList.remove('open');
+            if(_wantTimer){ clearInterval(_wantTimer); _wantTimer = null; }
+        }
+        setInterval(refreshWantTint, 60000);
+        refreshWantTint();
         function openTrustPanel(){
             document.getElementById('trust-overlay').classList.add('open');
             loadTrust();
@@ -1662,7 +2214,7 @@
             }).catch(()=>{});
         }
 
-                try{setAvatarMood({tone:'even', valence:0.25, arousal:0.3, curiosity:0.4});}catch(e){} connectSSE(); pollState(); pollSteering(); pollFrontier(); pollSelfKnowledge(); setInterval(pollState,15000); pollPause(); setInterval(pollPause,10000); setInterval(pollSteering,15000); setInterval(pollFrontier,30000); setInterval(pollSelfKnowledge,45000); setInterval(function(){ fetch('/api/watch').then(function(r){ return r.ok?r.json():null; }).then(function(w){ if(w) paintWatch(w); }).catch(function(){}); }, 2000);
+                try{setAvatarMood({tone:'even', valence:0.25, arousal:0.3, curiosity:0.4});}catch(e){} connectSSE(); refreshGame(); pollState(); pollSteering(); pollFrontier(); pollSelfKnowledge(); setInterval(pollState,15000); pollPause(); setInterval(pollPause,10000); setInterval(pollSteering,15000); setInterval(pollFrontier,30000); setInterval(pollSelfKnowledge,45000); setInterval(function(){ fetch('/api/watch').then(function(r){ return r.ok?r.json():null; }).then(function(w){ if(w) paintWatch(w); }).catch(function(){}); }, 2000);
     </script>
     <!-- What she is carrying: his words, and her three subjects. -->
     <div id="carry-panel" style="border:1px solid #333;border-radius:8px;padding:12px;margin:8px 0">
@@ -1765,22 +2317,37 @@
     refreshCarryBadge(); setInterval(refreshCarryBadge, 10000);
     </script>
 
-    <!-- Trust Admin Panel (secret: double-click nav bar background) -->
-    <div id="selfmod-panel" style="border:1px solid #333;border-radius:8px;padding:12px;margin:8px 0">
-        <h3 style="margin:0 0 6px">Self-Improvement</h3>
-        <div id="selfmod-body">loading…</div>
-    </div>
+    <section class="page" id="page-improvement" aria-label="Self-improvement">
+      <div class="improvement-wrap" id="selfmod-panel">
+        <h1>Self-improvement</h1>
+        <p class="improvement-help">Review findings and file-edit requests here. Saved test scores describe earlier code checks, not Astra's intelligence.</p>
+        <div id="selfmod-body">Loading review status…</div>
+      </div>
+    </section>
     <script>
+    document.getElementById('pages').appendChild(document.getElementById('page-improvement'));
+    const selfModEscape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let selfModItems=[];
     async function refreshSelfMod(){
         try{
+            if(document.getElementById('selfmod-body').contains(document.activeElement)) return;
             const d = await (await fetch('/api/self_mod')).json();
-            document.getElementById('selfmod-body').innerHTML =
-            `<b>Trust level ${d.trust_level}</b> · ${d.successful_mods} successful mods `
-            + `(next in ${d.next_level_in})<br>`
-            + `Eval baseline: ${d.baseline.score} (${d.baseline.passed}/${d.baseline.total})<br>`
-            + `Pending whitelist proposals: ${d.whitelist_pending}<br>`
-            + `<small>recent: ${(d.recent||[]).slice(0,5).map(r=>`${r.target_file} ${(''+(r.delta>=0?'+':''))}${r.delta}`).join(' · ')||'none'}</small>`
-            + renderProposals(d.whitelist_proposals||[]);
+            selfModItems=d.review_items||[];
+            const permissionCount=selfModItems.filter(r=>r.kind==='permission').length;
+            const reviewCount=selfModItems.filter(r=>r.kind==='diagnostic').length;
+            document.getElementById('improvement-dot').classList.toggle('show',selfModItems.length>0);
+            const latest=d.latest_review;
+            const baseline=d.baseline||{};
+            const latestCard=latest ? `<article class="review-card"><h2>${selfModEscape(latest.review_title||'Latest measurement review')}</h2>
+              <p>${selfModEscape(latest.review_summary||latest.detail)}</p>
+              <p class="improvement-help">${selfModEscape(latest.label_basis||'')}</p>
+              <p>${selfModEscape(latest.action)}</p>
+              <details><summary>Measurement details</summary><pre>${selfModEscape(JSON.stringify(latest,null,2))}</pre></details></article>` : '';
+            document.getElementById('selfmod-body').innerHTML = `<p>${permissionCount} file-edit requests · ${reviewCount} findings to review</p>`
+              + (selfModItems.length ? '' : '<p class="improvement-help">No approval is needed.</p>') + latestCard + renderProposals(selfModItems)
+              + `<div class="improvement-metrics"><div class="improvement-metric">Recorded passing changes: ${selfModEscape(d.successful_mods)}<small>Trust level ${selfModEscape(d.trust_level)} · next level in ${selfModEscape(d.next_level_in)}</small></div>
+              <div class="improvement-metric">Saved test baseline: ${selfModEscape(baseline.passed??'—')}/${selfModEscape(baseline.total??'—')}<small>Recorded ${selfModEscape(baseline.timestamp||'date unavailable')}</small></div></div>`
+              + `<details><summary>Recent code-change records</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${selfModEscape((d.recent||[]).slice(0,5).map(r=>`${r.target_file}: score change ${r.delta}`).join('\n')||'No changes recorded.')}</pre></details>`;
         }catch(e){ document.getElementById('selfmod-body').textContent='unavailable'; }
     }
     // Her own recurring-gap proposals, with the click that closes the loop:
@@ -1789,35 +2356,134 @@
     // approved through this button.
     function renderProposals(list){
         if(!list.length) return '';
-        return '<div style="margin-top:8px">' + list.map((b,i)=>{
-            const esc = String(b).replace(/[<>&]/g, c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
-            const m = String(b).match(/([\w./-]+\.py)/);
-            const guess = m ? m[1] : '';
-            return `<div style="border:1px solid #444;border-radius:6px;padding:6px;margin:6px 0">
-              <pre style="white-space:pre-wrap;margin:0 0 6px;font-size:11px">${esc}</pre>
-              <input id="wl-t-${i}" value="${guess}" placeholder="target file to allow"
-                     style="width:220px;font-size:11px">
-              <button onclick="whitelistAct(${i},'approve')">approve</button>
-              <button onclick="whitelistAct(${i},'dismiss')">dismiss</button>
-              <span id="wl-s-${i}" style="font-size:11px;margin-left:6px"></span>
-            </div>`;
+        return '<div>' + list.map(b=>{
+            const i=b.index;
+            return `<article class="review-card"><h2>${selfModEscape(b.title)}</h2><p>${selfModEscape(b.next_action)}</p>
+              <details><summary>Original evidence</summary><pre>${selfModEscape(b.text)}</pre></details>
+              ${b.can_approve ? `<label for="wl-t-${i}">Exact file to allow</label><br><input id="wl-t-${i}" value="${selfModEscape(b.target)}" placeholder="path/to/file.py"><br><button onclick="whitelistAct(${i},'approve')">Allow file edits</button>` : ''}
+              <button onclick="whitelistAct(${i},'dismiss')">Dismiss item</button>
+              <span id="wl-s-${i}" role="status"></span>
+            </article>`;
         }).join('') + '</div>';
     }
     async function whitelistAct(i, action){
+        const item=selfModItems.find(r=>r.index===i);
+        if(!item || (action==='approve' && !item.can_approve)) return;
         const t = (document.getElementById('wl-t-'+i)||{}).value || '';
         const s = document.getElementById('wl-s-'+i);
         if(s) s.textContent = '...';
         try{
             const r = await fetch('/api/whitelist_action', {
                 method:'POST', headers:{'Content-Type':'application/json'},
-                body: JSON.stringify({index:i, action:action, target:t})});
+                body: JSON.stringify({index:i, action:action, target:t,review_id:item.id})});
             const d = await r.json();
             if(s) s.textContent = d.error ? ('refused: ' + d.error) : (action + 'd');
-            if(!d.error) setTimeout(refreshSelfMod, 600);
+            if(!d.error){ if(s) s.closest('article').querySelectorAll('button').forEach(b=>b.disabled=true); setTimeout(refreshSelfMod, 600); }
         }catch(e){ if(s) s.textContent = 'failed'; }
     }
     refreshSelfMod(); setInterval(refreshSelfMod, 15000);
     </script>
+    <div id="paint-overlay" onclick="if(event.target===this)closePaintPanel()">
+        <div id="paint-panel">
+            <div id="paint-panel-header">
+                <span id="paint-panel-title">&#x1F58C; Paint</span>
+                <span id="paint-panel-close" onclick="closePaintPanel()">&#x2715;</span>
+            </div>
+            <div id="paint-panel-body">
+                <div id="paint-answer" style="min-height:1.3em;font-style:italic;
+                            opacity:.9;margin-bottom:10px;"></div>
+                <div id="paint-status" style="font-size:11px;opacity:.65;
+                            margin-bottom:10px;">&mdash;</div>
+                <div style="display:flex;align-items:center;justify-content:center;
+                            background:var(--bg-card,#111);border:1px solid var(--border);
+                            border-radius:8px;padding:10px;min-height:200px;">
+                    <img id="paint-canvas" alt="her canvas"
+                         style="max-width:100%;max-height:50vh;display:none;">
+                    <div id="paint-empty" style="opacity:.45;font-size:12px;">nothing on the easel</div>
+                </div>
+            </div>
+            <div id="trust-panel-footer" style="display:flex;align-items:center;
+                        justify-content:space-between;gap:10px;">
+                <span>She paints what she decides. Saved work lands in astra_workspace/brush/paintings/.</span>
+                <button class="nav-ctrl-btn" id="paint-ask-again"
+                        onclick="askToPaint()">Ask her again</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="discord-overlay" onclick="if(event.target===this)closeDiscordPanel()">
+        <div id="discord-panel">
+            <div id="discord-panel-header">
+                <span id="discord-panel-title">&#x1F4AC; Her Discord</span>
+                <span id="discord-panel-close" onclick="closeDiscordPanel()">&#x2715;</span>
+            </div>
+            <div id="discord-panel-body">
+                <div id="discord-answer" style="min-height:1.3em;font-style:italic;opacity:.9;margin-bottom:6px;"></div>
+                <div id="discord-status" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
+                <div id="discord-visit" style="font-size:11px;opacity:.65;margin-bottom:10px;">&mdash;</div>
+                <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What is there</div>
+                <div class="discord-list" id="discord-recent">&mdash;</div>
+                <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What she did</div>
+                <div class="discord-list" id="discord-did">&mdash;</div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;border-top:1px solid var(--border);font-size:11px;opacity:.8;">
+                <span>She reads and answers what she decides. The bridge is astra_discord.py; the mirror is astra_workspace/discord/.</span>
+                <button class="nav-ctrl-btn" id="discord-ask" onclick="askToLookAtDiscord()">Ask her to look</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="want-overlay" onclick="if(event.target===this)closeWantPanel()">
+        <div id="want-panel">
+            <div id="want-panel-header">
+                <span id="want-panel-title">&#x26A1; Her wanting</span>
+                <span id="want-panel-close" onclick="closeWantPanel()">&#x2715;</span>
+            </div>
+            <div id="want-panel-body">
+                <div id="want-answer" style="min-height:1.3em;font-style:italic;opacity:.9;margin-bottom:6px;"></div>
+                <div id="want-status" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
+                <div id="want-last" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
+                <div id="want-bored" style="font-size:11px;opacity:.75;margin-bottom:10px;">&mdash;</div>
+                <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What she wants, strongest first</div>
+                <div id="want-kinds">&mdash;</div>
+                <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;margin-top:10px;">How it grew</div>
+                <div class="discord-list" id="want-history">&mdash;</div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;border-top:1px solid var(--border);font-size:11px;opacity:.8;">
+                <span>Grown from her own record: her yes and no, what she started herself, what she finished, her word after. She answers; nothing is done for her. The book is impulse.json.</span>
+                <button class="nav-ctrl-btn" id="want-ask" onclick="putWantingToHer()">Put it to her now</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-overlay" onclick="if(event.target===this)closeGamePanel()">
+        <div id="game-panel">
+            <div id="game-panel-header">
+                <span id="game-panel-title">&#x1F3B2; Her game table</span>
+                <span id="game-panel-close" onclick="closeGamePanel()">&#x2715;</span>
+            </div>
+            <div id="game-panel-body">
+                <div id="game-answer" style="min-height:1.3em;font-style:italic;opacity:.9;margin-bottom:6px;"></div>
+                <div id="game-status" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
+                <div class="trust-bar-wrap"><div class="trust-bar-fill" id="game-progress" style="width:0%"></div></div>
+                <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">The board, as she sees it</div>
+                <pre class="game-board" id="game-board" style="display:none;"></pre>
+                <div class="game-board" id="game-empty" style="opacity:.45;">nothing on the table</div>
+                <div id="game-legal-wrap" style="display:none;">
+                    <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What she can do next</div>
+                    <div class="discord-list" id="game-legal">&mdash;</div>
+                </div>
+                <div id="game-log-head" style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What she did</div>
+                <div class="discord-list" id="game-log" style="max-height:32vh;overflow-y:auto;">&mdash;</div>
+                <div id="game-last" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;border-top:1px solid var(--border);font-size:11px;opacity:.8;">
+                <span>She decides whether to play, and which. The table is astra_tools/games/; every move is in astra_workspace/games/moves.jsonl.</span>
+                <button class="nav-ctrl-btn" id="game-ask" onclick="askToPlay()">Ask her to play</button>
+            </div>
+        </div>
+    </div>
+
     <div id="trust-overlay" onclick="if(event.target===this)closeTrustPanel()">
         <div id="trust-panel">
             <div id="trust-panel-header">

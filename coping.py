@@ -404,37 +404,26 @@ class CopingStrategies:
         # adjacency alone re-accreted 2 superstitions live on 2026-07-12
         # ("SELF_IMPROVE worked" 15:17, "PATCH worked" 15:18). Runs 40/42
         # blacklisted verbs (symptom); this gates the cause.
+        # An absent or invalid outcome signal is unknown, never a success.
+        import math
         provider = getattr(self, "advantage_provider", None)
-        if provider is not None:
-            try:
-                _adv = provider()
-            except Exception as _ape:  # noqa: BLE001
-                _adv = None
-                log.warning(f"[COPING] advantage provider raised ({_ape}) -- "
-                            "lesson gate inert this cycle.")
-            try:
-                _thr = float(os.environ.get("ASTRA_LESSON_ADV_MIN", "0.15"))
-            except ValueError:
-                _thr = 0.15
-            if _adv is not None and abs(float(_adv)) < _thr:
-                log.info(f"[COPING] lesson GATED: |advantage|={abs(float(_adv)):.2f} "
-                         f"< {_thr:.2f} -- an expected outcome teaches nothing "
-                         "(Phase 3 anti-superstition gate).")
-                return None
-            if _adv is None:
-                # Was 8.6% of the 37h day-watch log (3,854 identical lines).
-                # Say it once per dry spell; whisper thereafter.
-                if not getattr(self, "_no_adv_logged", False):
-                    self._no_adv_logged = True
-                    log.info("[COPING] lesson gate has no advantage signal "
-                             "this cycle (critic absent or no command ran) "
-                             "-- allowing legacy adjacency learning. "
-                             "(said once; DEBUG until a signal returns)")
-                else:
-                    log.debug("[COPING] no advantage signal -- legacy "
-                              "adjacency learning.")
-            else:
-                self._no_adv_logged = False
+        try:
+            advantage = float(provider()) if callable(provider) else float("nan")
+        except (TypeError, ValueError):
+            advantage = float("nan")
+        except Exception as error:
+            log.warning(f"[COPING] outcome signal unavailable: {error}")
+            return None
+        if not math.isfinite(advantage):
+            return None
+        try:
+            threshold = float(os.environ.get("ASTRA_LESSON_ADV_MIN", "0.15"))
+            if not math.isfinite(threshold) or threshold < 0:
+                threshold = 0.15
+        except ValueError:
+            threshold = 0.15
+        if advantage < threshold:
+            return None
         try:
             project = self.state.load_project()
         except Exception:  # noqa: BLE001

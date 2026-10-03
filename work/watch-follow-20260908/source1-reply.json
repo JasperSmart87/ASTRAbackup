@@ -1,0 +1,11 @@
+{
+  "question": "What is the exact title of the window you are watching? Read the source record.",
+  "started": 1788893583.8247075,
+  "elapsed_s": 33.694443702697754,
+  "result": {
+    "reply_complete": true,
+    "response": "The window title is:\n*\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo*",
+    "speech_completion": "done",
+    "status": "success"
+  }
+}

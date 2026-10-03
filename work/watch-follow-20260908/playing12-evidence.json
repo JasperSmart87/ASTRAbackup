@@ -1,0 +1,762 @@
+{
+  "at": 1788897572.0173993,
+  "status": {
+    "at": 1788897571.956518,
+    "audio": {
+      "created": 1788690458.169547,
+      "excludes_astra": true,
+      "label": "selected application audio; other tabs in the same application may be included",
+      "mode": "selected_application",
+      "pid": 14432,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "root_pid": 19388,
+      "status": "listening"
+    },
+    "desc": "A man with a beard and glasses is sitting in front of a microphone, speaking into it. He is wearing a brown shirt and appears to be in a studio setting.",
+    "diff": 0.960205078125,
+    "error": "",
+    "fps": 2.0,
+    "generation": 1,
+    "heard": "experiencing the consequences and yet",
+    "hwnd": 724572,
+    "ok": true,
+    "on": true,
+    "pending_change": true,
+    "title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo",
+    "view_kind": "scene",
+    "vision_at": 1788897565.4594142,
+    "where": "centre"
+  },
+  "session": {
+    "id": "2b6c427e-15f6-4068-a1a2-6175881c6e36",
+    "title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo",
+    "hwnd": 724572,
+    "started": 1788897442.765277,
+    "ended": null,
+    "looks": [
+      {
+        "at": 1788897523.898,
+        "text": "A man in a suit sits in a leather armchair, facing to the right, with a microphone in front of him. The setting appears to be a cozy room with a lamp and bookshelves in the background.",
+        "processed_at": 1788897530.5440834,
+        "title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788897536.209,
+        "text": "A man in a dark suit and white shirt sits in a brown leather armchair, speaking into a microphone. He is positioned in a room with a bookshelf, a framed painting, and a lamp on a small table.",
+        "processed_at": 1788897542.4900713,
+        "title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788897544.678,
+        "text": "A man in a suit sits in front of a microphone, speaking. The background is a dark room with bookshelves.",
+        "processed_at": 1788897549.7410734,
+        "title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788897552.86,
+        "text": "A man with a beard and glasses is speaking into a microphone. He is wearing a brown shirt and appears to be in a studio setting.",
+        "processed_at": 1788897557.1575797,
+        "title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo"
+      },
+      {
+        "at": 1788897565.459,
+        "text": "A man with a beard and glasses is sitting in front of a microphone, speaking into it. He is wearing a brown shirt and appears to be in a studio setting.",
+        "processed_at": 1788897570.2973123,
+        "title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo"
+      }
+    ],
+    "where": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo",
+    "who": "",
+    "sense": "watch",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "cues": {
+      "when": 1788897442.765277,
+      "where": "crystal3",
+      "who": "",
+      "title": "",
+      "sense": "see",
+      "felt": {
+        "valence": 0.0,
+        "arousal": 0.0
+      },
+      "hear": "",
+      "tokens": [
+        "crystal3",
+        "see"
+      ]
+    },
+    "qa": [],
+    "last_said": "",
+    "picture": "A man with a beard and glasses is sitting in front of a microphone, speaking into it. He is wearing a brown shirt and appears to be in a studio setting.",
+    "heard": [
+      {
+        "text": "of the mind or the self because all of them are serious.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 120.3,
+        "wps": 3.01,
+        "at": 1788897458.0201929,
+        "processed_at": 1788897463.0780134,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "But you are not identifying yourself.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 115.1,
+        "wps": 1.78,
+        "at": 1788897462.7421997,
+        "processed_at": 1788897464.7933273,
+        "duration_s": 3.3706666666666667,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "really question things like the emotion of revenge.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 133.3,
+        "wps": 2.01,
+        "at": 1788897466.8342957,
+        "processed_at": 1788897468.1216578,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Because if you made a clone of my worst enemy, yeah.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 133.3,
+        "wps": 2.76,
+        "at": 1788897470.5347228,
+        "processed_at": 1788897471.5856502,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Yeah, and then you said, well, you can torture the clone we just",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 145.5,
+        "wps": 3.26,
+        "at": 1788897474.1962988,
+        "processed_at": 1788897475.6901681,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "It wouldn't give me the same pleasure. Hmm.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 81.2,
+        "wps": 2.82,
+        "at": 1788897478.0295196,
+        "processed_at": 1788897478.802693,
+        "duration_s": 2.8373333333333335,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "even if it had all the same memories.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 161.6,
+        "wps": 3.32,
+        "at": 1788897481.9084504,
+        "processed_at": 1788897484.2249467,
+        "duration_s": 2.4106666666666667,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Yeah, yeah, yeah, question why would I even enjoy torturing",
+        "voice": "",
+        "label": "low strong",
+        "hz": 119.4,
+        "wps": 2.51,
+        "at": 1788897487.92874,
+        "processed_at": 1788897488.9677207,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "And my worst enemy, if they hadn't been cloned. Yeah.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 219.2,
+        "wps": 2.51,
+        "at": 1788897491.58094,
+        "processed_at": 1788897493.0297925,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "They also change over.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 161.6,
+        "wps": 2.08,
+        "at": 1788897493.8634279,
+        "processed_at": 1788897494.663723,
+        "duration_s": 1.92,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "In one second they will be a clone of who they were a second",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 129.0,
+        "wps": 3.51,
+        "at": 1788897497.1888247,
+        "processed_at": 1788897498.3109827,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "a second to go, but I get more pleasure out of their suffering.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 160.0,
+        "wps": 3.26,
+        "at": 1788897500.8398988,
+        "processed_at": 1788897501.8523967,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Then like, hey, we made a thousand clones of",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 197.5,
+        "wps": 2.26,
+        "at": 1788897504.4892056,
+        "processed_at": 1788897506.5900788,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "of them, they're all...",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 172.0,
+        "wps": 2.98,
+        "at": 1788897505.87115,
+        "processed_at": 1788897507.3192732,
+        "duration_s": 1.344,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "One, you can pick one to beat up. I'd be like, that just doesn't...",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 126.0,
+        "wps": 3.51,
+        "at": 1788897509.9901679,
+        "processed_at": 1788897511.0699124,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "doesn't feel fun anymore. Yeah, anymore, yeah.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 104.6,
+        "wps": 1.75,
+        "at": 1788897513.6393173,
+        "processed_at": 1788897514.634478,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "It's like maybe it's because all the other clones are",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 202.5,
+        "wps": 2.73,
+        "at": 1788897516.9953763,
+        "processed_at": 1788897518.059948,
+        "duration_s": 3.6693333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "not getting the punishment that you deserve.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 124.0,
+        "wps": 2.49,
+        "at": 1788897519.8891385,
+        "processed_at": 1788897520.706524,
+        "duration_s": 2.816,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Yeah, that would be an interesting scenario, but what you mean like it doesn't feel",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 149.5,
+        "wps": 3.76,
+        "at": 1788897524.218636,
+        "processed_at": 1788897525.2508924,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "feel satisfying. I just want to watch a video I was doing where someone suggested.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 116.8,
+        "wps": 3.76,
+        "at": 1788897527.868672,
+        "processed_at": 1788897529.0505037,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "you know, making a perfect clone of Hitler.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 107.4,
+        "wps": 2.93,
+        "at": 1788897532.4684806,
+        "processed_at": 1788897533.2010827,
+        "duration_s": 2.7306666666666666,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "and sort of punishing him for right or two, and whether that would...",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 108.8,
+        "wps": 3.26,
+        "at": 1788897536.8290994,
+        "processed_at": 1788897537.8456862,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "would we feel that justice had been done?",
+        "voice": "",
+        "label": "low strong",
+        "hz": 103.9,
+        "wps": 2.01,
+        "at": 1788897540.4693933,
+        "processed_at": 1788897541.6438034,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "done because we've got this figure who wakes up and goes, yeah, it's me. I remember",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 103.2,
+        "wps": 4.01,
+        "at": 1788897544.1187844,
+        "processed_at": 1788897545.2611532,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "I remember doing that, yeah, this was me, did it last week and we punished them for it.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 116.8,
+        "wps": 4.51,
+        "at": 1788897547.7692182,
+        "processed_at": 1788897548.8724198,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "them for it, would be...",
+        "voice": "",
+        "label": "low",
+        "hz": 97.0,
+        "wps": 2.04,
+        "at": 1788897549.878571,
+        "processed_at": 1788897550.8463945,
+        "duration_s": 2.453333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "would be satisfied. So it wouldn't feel very satisfying. Yeah. But",
+        "voice": "",
+        "label": "low strong",
+        "hz": 108.8,
+        "wps": 2.76,
+        "at": 1788897554.299178,
+        "processed_at": 1788897555.2831483,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "But it should in a way because that person who was being punished",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 128.0,
+        "wps": 3.26,
+        "at": 1788897557.948734,
+        "processed_at": 1788897558.7683945,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Things that they really are yeah, right?",
+        "voice": "",
+        "label": "low strong",
+        "hz": 87.4,
+        "wps": 1.75,
+        "at": 1788897561.5893888,
+        "processed_at": 1788897562.4000616,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "So, someone who did what he did is experiencing...",
+        "voice": "",
+        "label": "low strong",
+        "hz": 148.1,
+        "wps": 2.26,
+        "at": 1788897565.2392004,
+        "processed_at": 1788897566.2144785,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "experiencing the consequences and yet",
+        "voice": "",
+        "label": "low slow strong",
+        "hz": 128.0,
+        "wps": 1.25,
+        "at": 1788897568.8893166,
+        "processed_at": 1788897569.7469625,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      }
+    ],
+    "audio_source": {
+      "root_pid": 19388,
+      "pid": 14432,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "created": 1788690458.169547,
+      "excludes_astra": true,
+      "mode": "selected_application",
+      "status": "listening",
+      "label": "selected application audio; other tabs in the same application may be included"
+    },
+    "n_heard": 31,
+    "picture_at": 1788897565.4594142,
+    "view_kind": "scene",
+    "picture_title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo"
+  }
+}

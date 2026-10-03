@@ -1,0 +1,9 @@
+{
+  "commit": "7e1805cd55e9223505a6dd67f5da0bede0f81b3e",
+  "status": " M Test/test_coping_learning.py\n M acceptance_state.json\n M app.py\n M astra_faces.py\n M body_anticipation.jsonl\n M body_digest.jsonl\n M body_log.jsonl\n M boredom.json\n M brain.py\n M config.py\n M conftest.py\n M conversation_log.py\n M coping.py\n M diary.jsonl\n M eyes.py\n M friction.json\n M identity_corpus.py\n M impulse.json\n M llm.py\n M local_architect.py\n M local_vision.py\n M loom_signals.json\n M noted.jsonl\n M notes_to_jasper.txt\n M organs.json\n M people.json\n M people.py\n M preoccupations.json\n M proprioception.json\n M qualia.json\n M run_astra.bat\n M self_charter.json\n M skills.json\n M templates/index.html\n M thread_gist.json\n M threshold_audit.json\n M token_ledger.jsonl\n M vessel.py\n M voices.py\n M waking_mind.py\n?? Test/test_activities.py\n?? Test/test_chosen_rest.py\n?? Test/test_direct_local_runtime.py\n?? Test/test_face_presence.py\n?? Test/test_memory_agent.py\n?? Test/test_memory_catalog.py\n?? Test/test_person_memory.py\n?? Test/test_recall_passages.py\n?? activities.py\n?? activity_api.py\n?? face_backend.py\n?? face_presence.py\n?? local_runtime.py\n?? memory_agent.py\n?? memory_api.py\n?? memory_backups/\n?? memory_catalog.py\n?? memory_catalog.sqlite3\n?? people_api.py\n?? person_memory.py\n?? requirements-local-tested.txt\n?? run_astra_local.bat\n?? templates/activities.html\n?? templates/memories.html\n?? templates/people.html\n?? tools/index_memories.py\n?? tools/smoke_direct_runtime.py\n?? work/\n",
+  "activity_probe": {
+    "request": "Create field notebook",
+    "response_only": true,
+    "saved_activities": 0
+  }
+}

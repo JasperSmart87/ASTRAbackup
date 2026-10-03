@@ -541,14 +541,18 @@ def seed_tasks(*, force: bool = False) -> Dict[str, Any]:
     }
 
 
-def _unique_once(path: Path, old_text: str) -> bool:
+def _count_occurrences(path: Path, old_text: str) -> int:
+    """Overlapping occurrence count of old_text in path.
+
+    Returns -1 when there is nothing to count against (no file, unreadable,
+    or an empty anchor). Counting stops at 2 -- only 0 / 1 / many matter.
+    """
     if not path.is_file() or not old_text:
-        return False
+        return -1
     try:
         body = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return False
-    # overlapping count
+        return -1
     n = start = 0
     while True:
         i = body.find(old_text, start)
@@ -557,18 +561,43 @@ def _unique_once(path: Path, old_text: str) -> bool:
         n += 1
         start = i + 1
         if n > 1:
-            return False
-    return n == 1
+            break
+    return n
+
+
+def _patch_path_state(path: Path, old_text: str) -> str:
+    """Empty string when old_text is a unique anchor; otherwise WHY it is not.
+
+    "old_text not unique" used to cover three different worlds: no file at
+    all, NO match (the drill is finished, or the template text was since
+    rewritten), and a genuinely ambiguous multi-match. Only the last is a
+    bad anchor -- the middle one is the normal end of a solved sandbox and
+    is the single most common reason a seed is rejected here, so it gets to
+    say so instead of being filed under a word that does not describe it.
+    """
+    n = _count_occurrences(path, old_text)
+    if n < 0:
+        if not old_text:
+            return "no old_text to anchor on"
+        return "target file missing or unreadable"
+    if n == 0:
+        return "old_text absent - target is no longer at the pre-fix state"
+    if n > 1:
+        return "old_text matches more than once - not a unique anchor"
+    return ""
+
+
+def _unique_once(path: Path, old_text: str) -> bool:
+    return _patch_path_state(path, old_text) == ""
 
 
 def _verify_si_fix(target: str, old: str, new: str, checker: str) -> Tuple[bool, str]:
     """Solvability: after one replace, checker would pass (simulate on temp)."""
     path = PROJECT / target.replace("\\", "/")
-    if not path.is_file():
-        return False, "target missing"
+    why = _patch_path_state(path, old)
+    if why:
+        return False, why
     body = path.read_text(encoding="utf-8", errors="replace")
-    if not _unique_once(path, old):
-        return False, "old_text not unique"
     fixed = body.replace(old, new, 1)
     # write temp sibling and point checker via file swap? use importlib on temp
     import tempfile
@@ -598,6 +627,7 @@ def seed_si_actionable(*, force: bool = False) -> Dict[str, Any]:
     by_id = {t["id"]: t for t in existing if isinstance(t, dict) and t.get("id")}
     created = 0
     rejected = 0
+    seeded_ids = set()
     for tmpl in SI_ACTIONABLE_TEMPLATES:
         payload = {
             "target_file": tmpl["target_file"],
@@ -605,6 +635,7 @@ def seed_si_actionable(*, force: bool = False) -> Dict[str, Any]:
             "new_text": tmpl["new_text"],
         }
         tid = _task_id(tmpl["id_prefix"], payload)
+        seeded_ids.add(tid)
         if tid in by_id and not force:
             continue
         hits = _lesson_hits(tmpl, lessons)
@@ -659,8 +690,50 @@ def seed_si_actionable(*, force: bool = False) -> Dict[str, Any]:
         }
         by_id[tid] = task
         created += 1
+    stale = _demote_stale_si_tasks(by_id, seeded_ids)
     save_tasks(list(by_id.values()))
-    return {"created": created, "rejected": rejected}
+    return {"created": created, "rejected": rejected, "stale": stale}
+
+
+def _demote_stale_si_tasks(
+    by_id: Dict[str, Dict[str, Any]], seeded_ids: set
+) -> int:
+    """Re-verify si_actionable tasks this seed did not just write.
+
+    A seeded task claims `solvable: True` / "unique_patch_verified" -- and
+    that claim was checked ONCE, against the disk as it looked that day. The
+    task then outlives it: she fixes the sandbox, or the template's old_text
+    is rewritten, and the stored anchor stops existing. Nothing re-checked,
+    so the claim stood forever, and emit_si_queue / propose() / the drills
+    all read it as truth. Live in this tree: three si_ tasks still carrying
+    `status: open, solvable: true` for multi-line anchors that no longer
+    appear in any sandbox file.
+
+    A stale claim is still a claim. Re-verify and demote, using the same
+    `rejected_unsolvable` status seed_tasks() already uses, with a detail
+    that says which way it went stale.
+    """
+    stale = 0
+    for tid, task in by_id.items():
+        if tid in seeded_ids or not isinstance(task, dict):
+            continue
+        if not task.get("si_actionable") or not task.get("solvable"):
+            continue
+        target = str(task.get("target_file") or "")
+        if not target:
+            continue
+        why = _patch_path_state(
+            PROJECT / target.replace("\\", "/"), str(task.get("old_text") or "")
+        )
+        if not why:
+            continue
+        task["status"] = "rejected_unsolvable"
+        task["solvable"] = False
+        task["solvability"] = "stale_anchor"
+        task["detail"] = why
+        task["reference_detail"] = why[:200]
+        stale += 1
+    return stale
 
 
 def _load_si_queue() -> List[Dict[str, Any]]:
@@ -698,13 +771,18 @@ def _ensure_sandbox_whitelisted(target: str) -> None:
             "file": target,
             "approved_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "approved_by": "curriculum.emit_si_queue",
-            "revalidate": False,
+            # A machine-added entry least of all gets a permanent approval.
+            "revalidate": True,
             "note": "X1 SI sandbox — low blast, curriculum training",
         })
         APPROVED_WL.write_text(
             json.dumps(data, indent=2) + "\n", encoding="utf-8"
         )
     except Exception:
+        # Failing to widen approved_whitelist.json leaves the sandbox path
+        # NOT whitelisted, which is the safe direction: the SI election for
+        # this curriculum task is simply refused as illegal rather than
+        # running unapproved. Queue emission continues for the other tasks.
         pass
 
 
@@ -872,6 +950,10 @@ def _append_attempt(row: Dict[str, Any]) -> None:
         with ATTEMPTS_PATH.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
     except OSError:
+        # curriculum_attempts.jsonl is the historical record, not the live
+        # state: record_attempt() updates the task rows in TASKS_PATH
+        # separately, so a lost append costs one line of history and no
+        # pass/fail bookkeeping.
         pass
 
 
@@ -1000,6 +1082,10 @@ def report() -> Dict[str, Any]:
     try:
         STATE_PATH.write_text(json.dumps(rep, indent=2) + "\n", encoding="utf-8")
     except OSError:
+        # STATE_PATH is a cached snapshot for other tools to read; `rep`,
+        # including kill_suggest, is returned to the caller on the next
+        # line regardless, so a failed write cannot suppress the kill
+        # criterion for this run.
         pass
     return rep
 

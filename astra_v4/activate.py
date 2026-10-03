@@ -159,11 +159,31 @@ def _make_enforce(core: V4Core):
     def v4_enforce(self, original_exec, command, *args, **kwargs):
         """Same contract as OmegaBridge._enforce_continuity_obligation:
         return None to pass through, or a result string to short-circuit."""
+        # Verbs that must stay legal even when the law cannot be read:
+        # without them a broken arbiter would be unfixable from inside.
+        _REPAIR_VERBS = {"READ", "GREP", "DEBUG", "LINT", "PATCH",
+                         "CONTINUITY", "DOCS"}
         try:
             directive = core.arbiter.current() or _live_directive(core)
         except Exception as e:  # noqa: BLE001
-            log.debug(f"arbiter unavailable, passing through: {e}")
-            return None
+            # The arbiter IS the law. "Could not consult it" is not
+            # "permitted": this used to return None, so every command ran
+            # unchecked for as long as the outage lasted, and at DEBUG
+            # level nobody saw it. Refuse, loudly, but leave the repair
+            # verbs open so the outage can be diagnosed and fixed.
+            _v = _verb_of(command)
+            log.warning(f"[V4] arbiter unavailable ({type(e).__name__}: "
+                        f"{e}) -- enforcement is failing CLOSED; only "
+                        f"{sorted(_REPAIR_VERBS)} are legal until it "
+                        f"answers again")
+            if _v in _REPAIR_VERBS:
+                return None
+            return (
+                f"BLOCKED: I cannot reach my own arbiter right now "
+                f"({type(e).__name__}), so I cannot tell whether {_v} is "
+                f"legal this cycle. I am not running it unchecked. "
+                f"Diagnose the law first: READ or DEBUG, then PATCH."
+            )
         if directive.mode == "free":
             return None
         verb = _verb_of(command)
@@ -190,8 +210,16 @@ def _make_enforce(core: V4Core):
                     return self._continuity_rejection(
                         verb, directive.mode, directive.required,
                         "placeholder evidence is not durable research progress")
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as _pe:  # noqa: BLE001
+                # A placeholder check that could not run has not passed.
+                # `pass` here let the placeholder through on exactly the
+                # cycle the guard broke -- refuse instead.
+                log.warning(f"[V4] placeholder guard failed for {verb}: "
+                            f"{type(_pe).__name__}: {_pe} -- refusing")
+                return self._continuity_rejection(
+                    verb, directive.mode, directive.required,
+                    "the placeholder-evidence guard could not be evaluated, "
+                    "so this evidence is unverified")
             if verb == "PATCH":
                 teaching = deliberator.precheck_patch(
                     _patch_precheck_root(core, command), command)

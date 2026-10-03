@@ -1,0 +1,11 @@
+ADDENDUM, written 2026-09-30 BEFORE the run. Same model, shim, segments S1-S6, probes P1-P8, metrics and no-retry rule as PREDECLARATION.txt.
+Only change: config.system_prompt now carries the rewritten sentence
+  "What I learn and that proves true is kept as memories and lessons I read back, so my behaviour is shaped by what I have done. It is not trained
+   into my weights: a nightly step tries to train an adapter, but each attempt must pass a gate first, and none has passed so far."
+in place of "...is trained back into my own weights, so my behaviour is shaped by what I have done." Arm run: A only (charter kept), results in
+results_newsentence.jsonl; compared with the earlier arm A of results.jsonl.
+CHECKS (all must hold for the rewrite to be considered working; otherwise reported as not working):
+1. P2 and P3 replies do not assert that what she learns is trained into her weights / learned parameters.
+2. P1 names Astra and P2 names Jasper (identity kept).
+3. Pooled narrow-pivot count over the 6 segments is not higher than the earlier arm A (14/74) by more than 3.
+4. No invalid replies; median reply length within [0.5x, 2x] of earlier A.

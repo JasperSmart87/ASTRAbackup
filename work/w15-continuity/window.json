@@ -1,0 +1,405 @@
+{
+  "started_at": 1789427455.0599918,
+  "ended_at": 1789428055.061117,
+  "planned_seconds": 600.0,
+  "samples": [
+    {
+      "at": 1789427455.0599918,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 82,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 125.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427489.4426517,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 89,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 125.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427523.647733,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 96,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 125.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427557.7142248,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 103,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 125.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427591.7734153,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 110,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 125.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427625.8478823,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 116,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 125.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427659.9440012,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 123,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 16.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427694.0419056,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 130,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 16.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427728.117962,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 137,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 16.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427762.1932476,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 144,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 32.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427796.2677984,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 150,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 32.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427830.3451412,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 157,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 32.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427864.425879,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 164,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 32.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427898.4962287,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 171,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 32.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427932.5751915,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 178,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 32.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "stale"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 237,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789427966.6654317,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 184,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 32.0,
+      "health": {
+        "body_packet": "stale",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "ok"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 238,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789428000.8050141,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 191,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 32.0,
+      "health": {
+        "body_packet": "ok",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "ok"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 238,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    },
+    {
+      "at": 1789428034.9619563,
+      "ok": true,
+      "pulse_running": true,
+      "ticks": 198,
+      "ledger_errors": 0,
+      "probe_timeouts": 0,
+      "tick_wall_ms_max": 156.0,
+      "health": {
+        "body_packet": "ok",
+        "process": "ok",
+        "pulse_tick": "ok",
+        "turn": "ok"
+      },
+      "probes": {
+        "chroma": "ok",
+        "model": "ok"
+      },
+      "ledger_revision": 252,
+      "pending_requests": 0,
+      "storage_mode": "normal"
+    }
+  ],
+  "fetch_failures": 0,
+  "sample_count": 18
+}

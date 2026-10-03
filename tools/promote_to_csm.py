@@ -24,8 +24,16 @@ import subprocess
 import sys
 import time
 
-VIRGIN = r"C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra"
-CSM = r"C:\Astra\csm"
+# This tree (the risky twin). Derived, not pinned: the repo has moved twice
+# already (.grok worktree -> ASTRA_virgin_start_FINAL -> C:\Astra\ASTRA-main).
+VIRGIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The promotion TARGET is a SEPARATE tree, so unlike VIRGIN it cannot be
+# derived from __file__ -- but it must not be a bare pin either. It was
+# hardcoded to C:\Astra\csm, which does not exist on this machine, so every
+# invocation (including the safe no-args dry run) died in the git status
+# call below with WinError 267 and printed nothing. Overridable, and
+# checked in main() before any work starts.
+CSM = os.environ.get("ASTRA_CSM_HOME", "").strip() or r"C:\Astra\csm"
 
 CODE_EXT = {".py", ".mjs", ".html", ".md", ".bat", ".ini", ".js", ".css",
             ".vroid", ".wav"}
@@ -68,6 +76,18 @@ def in_copy_set(rel: str) -> bool:
 
 def main() -> None:
     go = "--go" in sys.argv
+    if not os.path.isdir(CSM):
+        print("promote_to_csm: the stable tree does not exist:\n  " + CSM
+              + "\n\nThis script copies code from THIS tree into the stable"
+              + " home.\nPoint it somewhere real with ASTRA_CSM_HOME, e.g.:"
+              + "\n  set ASTRA_CSM_HOME=C:\Astra\csm")
+        raise SystemExit(2)
+    if not os.path.isdir(os.path.join(VIRGIN, ".git")):
+        print("promote_to_csm: this tree is not a git repo:\n  " + VIRGIN
+              + "\n\nThe copy set is VIRGIN'S GIT-TRACKED FILES, so without"
+              + " git it would be\nsilently EMPTY and the run would look like"
+              + " a clean no-op. Refusing.")
+        raise SystemExit(2)
     files = [f for f in tracked_files() if in_copy_set(f)]
     new, over, dirty_over = [], [], []
     dirty = set()

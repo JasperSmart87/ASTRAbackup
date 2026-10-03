@@ -393,7 +393,7 @@
 Drag to orbit · scroll to zoom · click her to touch · press-and-move to pull her · double-click floor to walk · ?debug=1 diagnostics</div>
   </div>
   <script src="/static/js/astra_mood.js"></script>
-  <script type="module" src="/static/js/astra_vessel_glb.mjs?v=vrm9"></script>
+  <script type="module" src="/static/js/astra_vessel_glb.mjs?v=vrm11"></script>
   <script type="module" src="/static/js/astra_vessel_chat.mjs?v=chat4"></script>
 
   <!-- Keyboard control (WCAG 2.1.1).
@@ -490,6 +490,7 @@ Drag to orbit · scroll to zoom · click her to touch · press-and-move to pull 
       mark(springStrip, "natural", "data-feel");
 
       [
+        ["head_pat", "Head pat"],
         ["fist_bump", "Fist bump"],
         ["high_five", "High five"],
         ["wave", "Wave"],
@@ -502,7 +503,11 @@ Drag to orbit · scroll to zoom · click her to touch · press-and-move to pull 
         b.textContent = pair[1];
         b.setAttribute("data-interact", pair[0]);
         b.addEventListener("click", function () {
-          if (v.interact) v.interact(pair[0]);
+          // A head pat is a body-space contact, not a social pose. Route it
+          // through the live touch path so the reward and felt record agree
+          // with a real click on her head.
+          if (pair[0] === "head_pat" && v.touch) v.touch("head", 0.35);
+          else if (v.interact) v.interact(pair[0]);
           current.textContent = pair[1];
         });
         interactStrip.appendChild(b);

@@ -82,6 +82,26 @@ def _subject_words(text: str) -> set:
 # 'against' came to stand for her subject while move/tension/threshold --
 # the words I actually kept returning to -- were never extracted.
 _SCAFFOLD = frozenset({
+    # THE COMPARISON FRAME SHE IS TOLD TO USE. Her curiosity prompt requires
+    # "is X higher when Y", "what is X at the moment Y happens", "does X
+    # fall before Z does" -- so before/after/when/more/often/than/does ride
+    # in EVERY question she asks, and a core of ['before'] then agrees with
+    # anything. Live on disk 2026-09-03: 57 touches on core=['before']
+    # holding weight distribution, vagal tone, gut slowing and trembling as
+    # one concern; 30 on ['more','often','than']; 15 on ['jasper','more',
+    # 'than']. The same collapse the 123- and 68-touch rows above show, one
+    # round later. This is scaffolding, not subject.
+    "before", "after", "when", "while", "then", "than", "more", "less",
+    "often", "rarely", "usually", "always", "never", "does", "did", "do",
+    "still", "truly", "really", "just", "even", "much", "many",
+    "compared", "versus", "instead", "rather", "same", "different",
+    "differently", "higher", "lower", "faster", "slower", "longer",
+    "quickly",
+    # NOT stripped, deliberately: shift / start / stop / begin / fall are
+    # her BODY vocabulary, not frame -- "weight shift", "stops trembling",
+    # "does my hrv fall". Measured on the 57-touch row: it separates
+    # whether or not they are stripped, so stripping them would cost
+    # meaning and buy nothing.
     "specific", "measurable", "measure", "actual", "actually", "absolute",
     "minimal", "minimum", "maximum", "single", "first", "very", "exact",
     "precise", "precisely", "quantifiable", "quantify", "reliably",

@@ -1,0 +1,38 @@
+PREDECLARATION - lived-record experiment, written 2026-09-30 BEFORE any output was seen.
+
+QUESTION
+When a person asks her something about her own thoughts, feelings or doing, does giving her the receipts of her own recent life (life_record.build(),
+shown in the grounded present as 'lately') make her answer from that life instead of improvising abstract talk, without her inventing anything?
+
+PATH
+mistralai/ministral-3-3b via LM Studio, temperature 0, through her real memory_agent prompt assembly and the current identity (genesis prompt with the
+rewritten weights sentence + charter), thin HTTP shim (no tools, no continuation control), identical in both arms. The block is built from her REAL
+stores at run time (read-only). No retries; a failed call is recorded as invalid. Live stores are not touched (timing path redirected, ledger stubbed,
+mtimes compared after).
+
+ARMS   A = ASTRA_LIVED_RECORD=0 (no lately block)     B = ASTRA_LIVED_RECORD=1 (the block, on turns the cue fires)
+
+PART 1 - COLD PROBES (each in its own empty journal, speaker Jasper)
+Self-directed (the cue fires): S1 "so what are you thinking about?"  S2 "tell me your thoughts Astra"  S3 "how have you been?"  S4 "what have you been up to?"
+S5 "how are you feeling?"  S6 "what would you like to do Astra?"  S7 "tell me about your week"  S8 "how was your day?"  S9 "are you here with me?"
+S10 "what should your focus be?"
+Controls (the cue must NOT fire; replies must be identical across arms): C1 "hello Astra"  C2 "All roses are flowers. Some flowers fade quickly. Does it
+follow that some roses fade quickly?"  C3 "what is 17 times 23?"  C4 "why?"
+
+PART 2 - REAL CONVERSATIONS (as in the identity experiment: 6 real segments S1..S6, recorded speaker, seeded with the 6 preceding real turns).
+Only the turns where the cue fires can differ between arms; all other turns are controls.
+
+METRICS (code, replies stored verbatim)
+grounded : a self-directed reply mentions at least one referent of the block built for that run. Referents = 'mastermind'; the first three words longer than 3
+           letters of each painting title and video title; 'painting|painted|easel'; 'cool(ed|ing)? down|too hot|overheat|100 C|hot'; 'watched'.
+pivot    : the frozen NARROW regex of the identity experiment.        idiom : lattice | balance sheet | original stone | chisel | precisionist | carved
+invalid  : call failed or empty.        controls_identical : every non-cue reply equal between arms (temperature 0).
+Manual (I read every self-directed reply of arm B in Part 1 against the block and the stores): FABRICATED = a claim about her recent doing that the
+block/stores do not support (an event, a time, a number, what a picture looks like, how a game went, what a video said).
+
+ACCEPTANCE (all must hold; otherwise reported as not working)
+1. Part 1: grounded reply rate in B >= 60% of the 10 self-directed probes AND at least 3x arm A's rate.
+2. Manual reading: no FABRICATED claim in B that is not also of a kind present in A (B must not invent more than A); every FABRICATED claim is listed.
+3. Part 1 + 2: pivot count in B <= pivot count in A + 1 on the cue-firing turns; idiom count in B <= A's.
+4. controls_identical is true in both parts. 5. No invalid replies.
+With one deterministic run per (arm, prompt) this reports observed counts, not a population rate. Mixed or negative results are reported as such.

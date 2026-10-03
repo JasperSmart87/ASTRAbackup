@@ -1,0 +1,592 @@
+{
+  "at": 1788889696.2791955,
+  "status": {
+    "at": 1788889696.0710185,
+    "audio": {
+      "created": 1788690458.169547,
+      "excludes_astra": true,
+      "label": "selected application audio; other tabs in the same application may be included",
+      "mode": "selected_application",
+      "pid": 14432,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "root_pid": 19388,
+      "status": "listening"
+    },
+    "desc": "A man in a white shirt is speaking into a microphone in a room with a colorful backdrop. The video is from a YouTube channel named Danny Jones.",
+    "diff": 1.354248046875,
+    "error": "",
+    "fps": 1.9,
+    "generation": 1,
+    "heard": "be able to pass right through it.  So there are Pauli exclusionary principles in quantum.",
+    "hwnd": 724572,
+    "ok": true,
+    "on": true,
+    "pending_change": false,
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "view_kind": "scene",
+    "vision_at": 1788889683.0526907,
+    "where": "left"
+  },
+  "session": {
+    "id": "22c8a736-d67a-4f06-9f72-cef5076079cc",
+    "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "hwnd": 724572,
+    "started": 1788889586.019375,
+    "ended": null,
+    "looks": [
+      {
+        "at": 1788889683.053,
+        "text": "A man in a white shirt is speaking into a microphone in a room with a colorful backdrop. The video is from a YouTube channel named Danny Jones.",
+        "processed_at": 1788889691.1551855,
+        "title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+      }
+    ],
+    "where": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo",
+    "who": "viewer",
+    "sense": "watch",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "cues": {
+      "when": 1788889586.019375,
+      "where": "crystal2",
+      "who": "viewer",
+      "title": "",
+      "sense": "see",
+      "felt": {
+        "valence": 0.0,
+        "arousal": 0.0
+      },
+      "hear": "",
+      "tokens": [
+        "crystal2",
+        "see",
+        "viewer"
+      ]
+    },
+    "qa": [],
+    "last_said": "",
+    "picture": "A man in a white shirt is speaking into a microphone in a room with a colorful backdrop. The video is from a YouTube channel named Danny Jones.",
+    "heard": [
+      {
+        "text": "example, the way that Dave Fraver describes that, the way that TikTok.",
+        "voice": "",
+        "label": "low",
+        "hz": 94.1,
+        "wps": 3.01,
+        "at": 1788889602.4697564,
+        "processed_at": 1788889606.1637416,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "hard for us to go from sea level to everyone that was 80,000 feet in a second.",
+        "voice": "",
+        "label": "low fast",
+        "hz": 70.5,
+        "wps": 4.26,
+        "at": 1788889606.7391922,
+        "processed_at": 1788889609.7411077,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "in the second, that would be that, roughly that kind of juice. So a human being wouldn't survive that.",
+        "voice": "",
+        "label": "low fast",
+        "hz": 105.3,
+        "wps": 4.76,
+        "at": 1788889610.3527884,
+        "processed_at": 1788889611.992587,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "that if it was.",
+        "voice": "",
+        "label": "low",
+        "hz": 90.4,
+        "wps": 2.18,
+        "at": 1788889611.6827762,
+        "processed_at": 1788889613.0730867,
+        "duration_s": 1.8346666666666667,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "would the materials that we know of even so?",
+        "voice": "",
+        "label": "low strong",
+        "hz": 99.4,
+        "wps": 2.26,
+        "at": 1788889619.4407947,
+        "processed_at": 1788889620.970883,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "survive that? Like we don't have any material.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 108.1,
+        "wps": 2.95,
+        "at": 1788889625.513742,
+        "processed_at": 1788889626.80192,
+        "duration_s": 2.7093333333333334,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Alloys terrestrial that was kind of it. It took far too long.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 94.7,
+        "wps": 3.01,
+        "at": 1788889630.3321033,
+        "processed_at": 1788889632.4516015,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "too much. I look at those observables.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 114.3,
+        "wps": 1.75,
+        "at": 1788889634.071688,
+        "processed_at": 1788889636.5115254,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "four observables they have, obviously.",
+        "voice": "",
+        "label": "low slow strong",
+        "hz": 108.1,
+        "wps": 1.25,
+        "at": 1788889637.0923688,
+        "processed_at": 1788889638.6340883,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "the propulsions, one of them inertia another.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 98.8,
+        "wps": 1.75,
+        "at": 1788889640.7412682,
+        "processed_at": 1788889642.338557,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "flying through objects, you know, through mountains, these things, through my underwater.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 102.6,
+        "wps": 3.01,
+        "at": 1788889646.391591,
+        "processed_at": 1788889647.9995105,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "water, without even seeing the...",
+        "voice": "",
+        "label": "low slow strong",
+        "hz": 99.4,
+        "wps": 1.44,
+        "at": 1788889649.5210688,
+        "processed_at": 1788889650.8317935,
+        "duration_s": 3.477333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "the water. That is...",
+        "voice": "",
+        "label": "low strong",
+        "hz": 115.1,
+        "wps": 2.21,
+        "at": 1788889652.2463586,
+        "processed_at": 1788889657.4691303,
+        "duration_s": 1.8133333333333332,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "How would you, yeah, how would...",
+        "voice": "",
+        "label": "low slow strong",
+        "hz": 94.7,
+        "wps": 1.5,
+        "at": 1788889656.242465,
+        "processed_at": 1788889659.057038,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "What does that mean? You have to be in a place or a time that the water",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 155.3,
+        "wps": 4.26,
+        "at": 1788889659.8912427,
+        "processed_at": 1788889661.3247657,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Yeah, so I don't know how they're doing it, but you would have to be",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 141.6,
+        "wps": 3.76,
+        "at": 1788889665.2010744,
+        "processed_at": 1788889666.9758146,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "to be where the water isn't. Quantum mechanical can.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 136.8,
+        "wps": 2.81,
+        "at": 1788889668.0613747,
+        "processed_at": 1788889669.9946194,
+        "duration_s": 3.2,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "You know everything has holy atoms in our body and molecules.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 111.1,
+        "wps": 2.76,
+        "at": 1788889676.3405619,
+        "processed_at": 1788889677.9683907,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "[laughter]",
+        "voice": "",
+        "label": "low slow laughter",
+        "hz": 87.4,
+        "wps": 1.27,
+        "at": 1788889676.5062156,
+        "processed_at": 1788889678.7530746,
+        "duration_s": 0.7893333333333333,
+        "kind": "sound_event",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "And if you change that quantum state, if you can do it, you",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 98.8,
+        "wps": 3.26,
+        "at": 1788889680.6504571,
+        "processed_at": 1788889681.9200547,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "you can add another perhaps quantum number.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 94.1,
+        "wps": 2.29,
+        "at": 1788889683.4592092,
+        "processed_at": 1788889685.2011461,
+        "duration_s": 3.050666666666667,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "If you add another quantum number.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 116.8,
+        "wps": 3.02,
+        "at": 1788889685.3405707,
+        "processed_at": 1788889686.5846913,
+        "duration_s": 1.984,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "You're no longer in the other quantum state that the University of Universes in, you might just be able to...",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 103.2,
+        "wps": 5.01,
+        "at": 1788889689.6929646,
+        "processed_at": 1788889691.2274375,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "be able to pass right through it. So there are Pauli exclusionary principles in quantum.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 111.9,
+        "wps": 3.76,
+        "at": 1788889693.5776618,
+        "processed_at": 1788889695.2691255,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      }
+    ],
+    "audio_source": {
+      "root_pid": 19388,
+      "pid": 14432,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "created": 1788690458.169547,
+      "excludes_astra": true,
+      "mode": "selected_application",
+      "status": "listening",
+      "label": "selected application audio; other tabs in the same application may be included"
+    },
+    "n_heard": 24,
+    "picture_at": 1788889683.0526907,
+    "view_kind": "scene",
+    "picture_title": "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - DuckDuckGo"
+  }
+}

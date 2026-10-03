@@ -269,6 +269,14 @@ export function stepL2(state, opts = {}) {
     startGesture(state, opts.trigger,
       opts.trigger === "wave" || opts.trigger === "cheer" ? 0.95 : 0.82);
     state.forced = true;
+    /* TWO WRITERS ON ONE ARM (2026-09-10). A touch fires its L2 gesture AND
+     * sets an arm pose: highFive + wave put -1.45 rad of wave on top of an
+     * arm already overhead and the hand went behind her head; fistBump +
+     * wave folded the fist up to her face. When the pose that goes with the
+     * trigger owns the arms, the gesture keeps its body and head -- the
+     * lean, the turn of the head, the flutter -- and leaves the arms to
+     * the pose. */
+    state.armsMuted = !!(opts.armPose && MUTE_POSES.has(opts.armPose));
   } else if (!muted && speaking > 0.15) {
     // The source drives gestures off a SpeechPlan's authored cue list, which
     // this stack does not have — AstraFace exposes a speech envelope instead.
@@ -326,6 +334,7 @@ export function stepL2(state, opts = {}) {
     state.weight = 0;
     state.t = 0;
     state.forced = false;   // the override lasts one gesture, not forever
+    state.armsMuted = false;
     state.label = "l2:off";
   } else {
     state.label = `l2:${state.active} ${(state.weight * 100).toFixed(0)}%`;
@@ -341,6 +350,7 @@ function applyOrder(rig, state, order) {
   for (const [vrmName, key] of order) {
     const e = map[vrmName];
     if (!e || !rig.bones[key]) continue;
+    if (state.armsMuted && /Shoulder|UpperArm|LowerArm|Hand/.test(vrmName)) continue;
     rig.nudge(key, -(e.x || 0) * w, (e.z || 0) * w, (e.y || 0) * w);
   }
 }

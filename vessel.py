@@ -34,11 +34,11 @@ import random
 import re
 import threading
 import time
+import json
 import uuid
 from typing import Any, Dict, List, Optional
 
-import chromadb
-from chromadb.config import Settings
+from chroma_runtime import create_client, ChromaEmbeddingAdapter
 
 from config import CONFIG
 from log import get_logger
@@ -78,29 +78,14 @@ class Vessel:
         # Telemetry off — it spawns background threads that have, in some chromadb
         # builds, taken down the host process on Windows. We don't need it.
         try:
-            self.client = chromadb.PersistentClient(
-                path=self.cfg.chroma_path,
-                settings=Settings(anonymized_telemetry=False),
-            )
+            self.client = create_client(self.cfg.chroma_path)
         except Exception as e:
-            log.warn(f"ChromaDB init failed: {e}. Attempting recovery...")
-            # Try clearing the corrupted db
-            import shutil
-            try:
-                shutil.rmtree(self.cfg.chroma_path)
-                os.makedirs(self.cfg.chroma_path, exist_ok=True)
-                self.client = chromadb.PersistentClient(
-                    path=self.cfg.chroma_path,
-                    settings=Settings(anonymized_telemetry=False),
-                )
-                log.info("ChromaDB recovered after clearing corrupted database")
-            except Exception as e2:
-                log.error(f"ChromaDB recovery failed: {e2}. Continuing with degraded memory...")
-                self.client = None
+            log.error(f"ChromaDB init failed; original database preserved: {e}")
+            self.client = None
         # LocalEmbedder avoids chromadb's ONNX default (which hard-kills Python on
         # this machine) and avoids SentenceTransformer (broken torch/torchvision).
         # See embedder.py for the strategy.
-        self._embedder = LocalEmbedder(cfg)
+        self._embedder = ChromaEmbeddingAdapter(LocalEmbedder(cfg))
         self.collection = self._open_collection_with_migration()
 
         self._lock = threading.RLock()
@@ -111,16 +96,7 @@ class Vessel:
 
     # ------------------------------------------------------------- migration
     def _open_collection_with_migration(self):
-        """
-        Open the collection with our embedder. If the persisted collection was
-        created with an incompatible embedder (ChromaDB 1.x stores the embedder
-        name in the collection config and refuses any other on get), we cannot
-        even instantiate the persisted default here — it crashes the process —
-        so the only path is to delete the stale collection and let it recreate
-        with our LocalEmbedder. Astra's core identity (traits/beliefs/project/
-        oracle/efficacy) is preserved in JSON files; this only resets the
-        episodic memory in ChromaDB.
-        """
+        """Open vector search without deleting records on an embedding conflict."""
         if self.client is None:
             log.warn("ChromaDB unavailable (permission denied or corrupted). Memory operations will be degraded.")
             return None
@@ -134,21 +110,9 @@ class Vessel:
             msg = str(e).lower()
             if "embedding function" not in msg or "conflict" not in msg:
                 raise
-            log.warn("Existing ChromaDB collection has a stale embedder configuration.")
-            log.warn("Auto-migrating: deleting the stale collection and recreating "
-                     "with the LocalEmbedder. Astra's identity (traits, beliefs, "
-                     "project, oracle, efficacy, mood) is in JSON files and is "
-                     "preserved. Only my episodic conversation memory resets.")
-            try:
-                self.client.delete_collection(name=self.cfg.collection)
-                log.info(f"Deleted stale collection '{self.cfg.collection}'.")
-            except Exception as ex:  # noqa: BLE001
-                log.error(f"delete_collection failed: {ex}")
-                raise
-            return self.client.get_or_create_collection(
-                name=self.cfg.collection,
-                embedding_function=self._embedder,
-            )
+            log.error("Embedding configuration conflict; existing collection preserved. "
+                      "Durable text archive remains available through recall_memory.")
+            return None
 
     # ------------------------------------------------------------- write path
     def add_memory(self, content: str, source: str = "System",
@@ -163,6 +127,8 @@ class Vessel:
         }
         metadata.update(kwargs)
         mem_id = str(uuid.uuid4())
+        import memory_catalog
+        memory_catalog.capture("vessel", mem_id, metadata, content)
         if self.collection is None:
             log.debug("add_memory: ChromaDB unavailable, storing in working memory only")
             self._push_working_memory(mem_id, content, metadata)
@@ -197,10 +163,22 @@ class Vessel:
             results = self.collection.get()
             docs = results.get("documents") if results else None
             if docs:
-                combined = list(zip(docs, results["metadatas"]))
-                combined.sort(key=lambda x: (x[1] or {}).get("timestamp", 0), reverse=True)
+                combined = list(zip(results['ids'], docs, results["metadatas"]))
+                repaired = []
+                for identity, document, metadata in combined:
+                    metadata = dict(metadata or {})
+                    if (metadata.get('type') == 'INTERNAL_REFLECTION' and metadata.get('status') == 'TRUE'
+                            and metadata.get('summary') == 'Subjective internal reflection.'
+                            and not metadata.get('jurist_history')):
+                        self.record_reflection(identity)
+                        metadata = self.collection.get(ids=[identity])['metadatas'][0]
+                    repaired.append((identity, document, metadata))
+                combined = repaired
+                combined.sort(key=lambda x: (x[2] or {}).get("timestamp", 0), reverse=True)
                 with self._lock:
-                    self.working_memory = [d for d, _ in combined[: self.max_working_capacity]]
+                    self.working_memory = [d for _, d, _ in combined[: self.max_working_capacity]]
+                    self._working_records = [{'id':i,'document':d,'metadata':dict(m or {})}
+                                             for i,d,m in combined[:self.max_working_capacity]]
                 log.info("Short-term memory hydrated.")
         except Exception as e:  # noqa: BLE001
             log.warn(f"Could not hydrate working memory: {e}")
@@ -232,7 +210,7 @@ class Vessel:
                 lines = []
                 for i, doc in enumerate(docs):
                     source = (metas[i] if i < len(metas) else {}).get("source", "System")
-                    lines.append(f"{_label(source)} {doc}")
+                    lines.append(f"{_label(source)} [memory_id: {ids[i]}] {doc}")
                 return "\n".join(lines)
             return "No relevant established truths found."
         except Exception as e:  # noqa: BLE001
@@ -259,23 +237,19 @@ class Vessel:
             return "\n".join(lines)
 
     def search_memory(self, keyword: str, limit: int = 3) -> str:
-        if self.collection is None:
-            needle = (keyword or "").lower()
-            docs = [
-                doc for doc in self._working_docs(status_filter=None, limit=self.max_working_capacity)
-                if needle in doc.lower()
-            ][:limit]
-            return " | ".join(docs)
-        try:
-            results = self.collection.query(query_texts=[keyword], n_results=limit)
-            docs = results["documents"][0] if results and results["documents"] else []
-            ids = results["ids"][0] if results and results.get("ids") else []
-            if docs:
-                self._reinforce(ids)
-                return " | ".join(docs)
-            return ""
-        except Exception:  # noqa: BLE001
-            return ""
+        if self.collection is not None:
+            try:
+                results = self.collection.query(query_texts=[keyword], n_results=limit)
+                docs = results["documents"][0] if results and results["documents"] else []
+                ids = results["ids"][0] if results and results.get("ids") else []
+                if docs:
+                    self._reinforce(ids)
+                    return " | ".join(docs)
+            except Exception as error:
+                log.warning(f"Vector recall unavailable; searching preserved text: {error}")
+        import memory_catalog
+        rows = memory_catalog.search(keyword, source="vessel", limit=limit)
+        return " | ".join("[Archived " + row["time_label"] + "] " + row["text"] for row in rows)
 
     def get_random_insight(self) -> str:
         """Pull a random INSIGHT, weighted by salience so vivid memories surface more."""
@@ -335,29 +309,29 @@ class Vessel:
             ][:limit]
 
     # ------------------------------------------------------------- mutation
-    def update_metadata(self, mem_id: str, raw_verdict: str, history: str) -> None:
+    def update_metadata(self, mem_id: str, raw_verdict: str, history: str) -> bool:
+        with self._lock:
+            return self._update_metadata_locked(mem_id, raw_verdict, history)
+
+    def _update_metadata_locked(self, mem_id: str, raw_verdict: str, history: str) -> bool:
         """Apply a Jurist verdict to a memory (INCONCLUSIVE -> TRUE/FALSE)."""
         try:
             existing = self.collection.get(ids=[mem_id])
             if not existing["ids"]:
-                return
+                return False
             current = existing["metadatas"][0] or {}
 
-            # C2 sacred shield: a CORE-promoted or explicitly sacred memory is
-            # structurally inviolable — the Jurist/dream audit may not overwrite or
-            # demote it. (RFE SACRED_SHIELD.) This is WRITE protection, distinct from
-            # the A2 residency floor which is DECAY protection.
-            if current.get("status") == "CORE" or current.get("sacred"):
-                log.info(f"SACRED SHIELD: refused to mutate inviolable memory {mem_id[:8]}.")
-                return
-
-            verdict_up = raw_verdict.upper()
-            clean_status = "TRUE" if "TRUE" in verdict_up else (
-                "FALSE" if "FALSE" in verdict_up else "INCONCLUSIVE")
+            verdict_up = str(raw_verdict).strip().upper()
+            clean_status = verdict_up if verdict_up in ('TRUE', 'FALSE', 'INCONCLUSIVE') else 'INCONCLUSIVE'
+            protected = current.get('status') == 'CORE' or bool(current.get('sacred'))
+            trail = json.loads(current.get('jurist_history', '[]'))
+            trail.append({'at':time.time(), 'previous_status':current.get('status'),
+                          'verdict':clean_status, 'history':str(history),
+                          'previous_summary':current.get('summary', '')})
 
             # Auto-shelve: track how many times this claim has returned INCONCLUSIVE.
-            # After 3 failed adjudications the claim is genuinely unresolvable —
-            # set status to SHELVED so the Jurist queue never picks it up again.
+            # Repeated inconclusive trials defer automatic work; they do not prove
+            # the claim unknowable. An explicit later review can still correct it.
             adj_count = int(current.get("adjudication_count", 0)) + 1
             if clean_status == "INCONCLUSIVE" and adj_count >= 5:
                 clean_status = "SHELVED"
@@ -369,14 +343,52 @@ class Vessel:
                 "adjudication_count": adj_count,
                 "summary": str(history)[:500],
                 "version": current.get("version", 1) + 1,
-                "source": "Dream Audit",
+                "jurist_history": json.dumps(trail),
+                "continuity_protected": protected or bool(current.get("continuity_protected")),
+                "last_jurist_at": time.time(),
                 "timestamp": time.time(),
             }
             with self._lock:
                 self.collection.update(ids=[mem_id], metadatas=[new_meta])
+            with self._lock:
+                for row in getattr(self, "_working_records", []):
+                    if row.get("id") == mem_id:
+                        row["metadata"] = dict(new_meta)
+            import memory_catalog
+            memory_catalog.capture('vessel', mem_id, new_meta, existing['documents'][0])
             log.info(f"State-shift {mem_id[:8]} -> {clean_status}.")
+            return True
         except Exception as e:  # noqa: BLE001
             log.error(f"update_metadata failed: {e}")
+            return False
+
+    def record_reflection(self, mem_id):
+        """Record that a reflection exists without certifying its factual claims."""
+        with self._lock:
+            existing = self.collection.get(ids=[mem_id])
+            if not existing.get('ids'):
+                return False
+            meta = dict(existing['metadatas'][0] or {})
+            meta.setdefault('reflection_prior_status', meta.get('status', 'unknown'))
+            meta.setdefault('reflection_prior_summary', meta.get('summary', ''))
+            meta.update(status='RECORDED', reflection_recorded=True, claim_truth='UNVERIFIED',
+                        summary='Reflection recorded; its claims have not been verified.',
+                        version=meta.get('version',1)+1)
+            self.collection.update(ids=[mem_id], metadatas=[meta])
+            import memory_catalog
+            memory_catalog.capture('vessel', mem_id, meta, existing['documents'][0])
+            for row in getattr(self, '_working_records', []):
+                if row.get('id') == mem_id:
+                    row['metadata'] = dict(meta)
+        return True
+
+    def claim_ids(self, fact):
+        """Match saved text exactly; never correct a semantic neighbour by accident."""
+        if not fact or self.collection is None:
+            return []
+        found = self.collection.get(where_document={'$contains':fact})
+        return [identity for identity, document in zip(found.get('ids', []), found.get('documents', []))
+                if document == fact]
 
     def promote_to_sacred(self, mem_id: str, *, min_salience: float = 2.0,
                           reason: str = "") -> bool:
@@ -387,7 +399,7 @@ class Vessel:
           3. it has genuinely accumulated salience (>= min_salience) — not a single
              spike — evidence it has been used/reinforced repeatedly.
         On success the memory becomes status=CORE + sacred=True; thereafter
-        update_metadata's sacred shield refuses any change. Best-effort; never raises.
+        factual corrections remain possible while the original document and audit history are retained. Best-effort; never raises.
         """
         try:
             existing = self.collection.get(ids=[mem_id])
@@ -490,21 +502,8 @@ class Vessel:
 
     # ------------------------------------------------------------- housekeeping
     def prune_false_memories(self, keep_last: Optional[int] = None) -> None:
-        """Evict the oldest FALSE memories beyond keep_last (query performance)."""
-        keep_last = keep_last or self.cfg.false_memory_keep
-        try:
-            results = self.collection.get(where={"status": "FALSE"}, limit=keep_last + 100)
-            ids = results.get("ids") if results else None
-            if not ids or len(ids) <= keep_last:
-                return
-            combined = list(zip(ids, results["metadatas"]))
-            combined.sort(key=lambda x: (x[1] or {}).get("timestamp", 0))
-            to_delete = [i for i, _ in combined[: len(ids) - keep_last]]
-            with self._lock:
-                self.collection.delete(ids=to_delete)
-            log.info(f"Pruned {len(to_delete)} stale FALSE memories.")
-        except Exception as e:  # noqa: BLE001
-            log.warn(f"Memory pruning failed: {e}")
+        """Keep disproven memories as historical evidence; never delete them."""
+        log.debug("FALSE memories retained. Recall filters control their use.")
 
     def consolidate(self) -> str:
         """
@@ -560,8 +559,6 @@ class Vessel:
             with self._lock:
                 if update_ids:
                     self.collection.update(ids=update_ids, metadatas=update_metas)
-                if evict_ids:
-                    self.collection.delete(ids=evict_ids)
             replay = ""
             try:
                 import hippocampus as _hpc  # noqa: PLC0415

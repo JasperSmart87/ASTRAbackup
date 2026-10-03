@@ -1,0 +1,717 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[17:24:29] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[17:24:29] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[17:24:29] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[17:24:29] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[17:24:29] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[17:24:30] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[17:24:30] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[17:24:30] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[17:24:30] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[17:24:30] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[17:24:30] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[17:24:30] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x00000250D17A94D0> loom=<loom.Loom object at 0x00000250D1577E50> counterfactual=<counterfactual.CounterfactualDreamer object at 0x00000250D7C77F10>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[17:24:30] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[17:24:30] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[17:24:30] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[17:24:30] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[17:24:30] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=01967e69...)
+[17:24:32] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[17:24:33] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[17:24:33] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[17:24:33] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[17:24:33] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=96389bb4...)
+[17:24:35] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[17:24:35] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[17:24:35] INFO  [APP] [SSE] dashboard connected (1 listening).
+[17:24:35] INFO  [APP] [SSE] dashboard connected (2 listening).
+[17:24:35] INFO  [APP] [SSE] dashboard connected (3 listening).
+[17:24:36] INFO  [APP] [SSE] dashboard connected (4 listening).
+[17:24:37] INFO  [APP] [SSE] dashboard connected (5 listening).
+[17:24:37] INFO  [WATCH] [WATCH] grab hwnd=724572 2304x1375 YouTube player The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - Du
+[17:24:37] INFO  [APP] [WATCH] on: The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema - YouTube - DuckDuckGo
+[body_log] 1 row(s) folded into 1 day(s) of digest before trimming
+[17:24:37] INFO  [WATCH] [WATCH] pixels=selected-window hwnd=724572
+[17:24:38] INFO  [WATCHHEAR] [WATCH HEAR] on device Speakers (Realtek(R) Audio Codec with THX Spatial Audio) [Loopback] rate=48000 ch=2
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[17:24:40] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[17:24:40] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[17:24:40] INFO  [FACES] [FACES] camera presence: no face identified
+[17:24:40] INFO  [WAKE] [SLEEP] cam mean=104.3 peak=255 lit
+[17:24:46] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:24:46] INFO  [GPU_SLOT] [GPU_SLOT] architect took slot (was vision)
+[17:24:49] INFO  [WAKE] [SLEEP] cam mean=102.9 peak=255 lit
+[17:24:49] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[17:24:50] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[17:24:54] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:24:57] INFO  [WAKE] [SLEEP] cam mean=107.5 peak=255 lit
+[17:25:02] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:25:05] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[17:25:05] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[17:25:05] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.00G total=8.59G
+[17:25:05] INFO  [VISION_LOCAL] [VISION_LOCAL] loading 4-bit vision model from C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct ...
+[17:25:06] INFO  [WAKE] [SLEEP] cam mean=107.5 peak=255 lit
+[17:25:08] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[17:25:08] INFO  [APP] [APP] embedder warmed at boot
+[17:25:10] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:25:16] INFO  [WAKE] [SLEEP] cam mean=107.2 peak=255 lit
+[17:25:16] INFO  [VISION_LOCAL] [VISION_LOCAL] using equivalent linear image patch projection.
+[17:25:16] INFO  [VISION_LOCAL] [VISION_LOCAL] local vision ONLINE.
+[17:25:18] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:25:24] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:25:24] INFO  [SKILL] [SKILL] domain=stream
+[17:25:24] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:25:24] INFO  [APP] [WATCH] folded: Watch test: Briefly describe the current view and whether a speech transcript is
+
+[TEXT IN]: Watch test: Briefly describe the current view and whether a speech transcript is available. Use only the current evidence.
+[17:25:25] INFO  [WAKE] [SLEEP] cam mean=107.4 peak=255 lit
+[17:25:26] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:25:32] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Codex', known=True
+[17:25:32] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The current view shows a YouTube page with video thumbnails, including one title'
+[17:25:32] INFO  [BRAIN] [BRAIN] speaking while thinking: 'No speech transcript is available in the sampled observations.'
+[TEXT OUT]: The current view shows a YouTube page with video thumbnails, including one titled *"The $1 Warp Drive That Can Reach Mars in 3 Days"* by Andrew Aurigema. No speech transcript is available in the sampled observations.
+[17:25:32] INFO  [APP] [SPEECH] stream covered 216 chars; tail 0
+[17:25:32] INFO  [APP] [TIMING] in=0ms delivered=8217ms
+[17:25:33] INFO  [WAKE] [SLEEP] cam mean=110.1 peak=255 lit
+[17:25:34] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:25:36] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:25:36] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[MOUTH]: wav 9070.6 ms played
+[17:25:42] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4933 voiced
+[17:25:42] INFO  [WAKE] [SLEEP] cam mean=112.8 peak=255 lit
+[17:25:48] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:25:48] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[MOUTH]: wav 7168.6 ms played
+[17:25:50] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.6282 voiced
+[17:25:51] INFO  [WAKE] [SLEEP] cam mean=112.6 peak=255 lit
+[17:25:58] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:26:00] INFO  [WAKE] [SLEEP] cam mean=112.7 peak=255 lit
+[17:26:00] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:26:00] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:26:06] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:26:09] INFO  [WAKE] [SLEEP] cam mean=105.1 peak=255 lit
+[17:26:13] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:26:13] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:26:14] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:26:18] INFO  [WAKE] [SLEEP] cam mean=110.6 peak=255 lit
+[17:26:22] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:26:27] INFO  [WAKE] [SLEEP] cam mean=107.6 peak=255 lit
+[17:26:30] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:26:30] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:26:30] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:26:36] INFO  [WAKE] [SLEEP] cam mean=104.3 peak=255 lit
+[17:26:38] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:26:38] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:26:38] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:26:45] INFO  [WAKE] [SLEEP] cam mean=102.5 peak=255 lit
+[17:26:46] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:26:50] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:26:50] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:26:54] INFO  [WAKE] [SLEEP] cam mean=104.1 peak=255 lit
+[17:26:54] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:27:02] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:27:03] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:27:03] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:27:03] INFO  [WAKE] [SLEEP] cam mean=118.1 peak=255 lit
+[17:27:10] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:27:12] INFO  [WAKE] [SLEEP] cam mean=108.5 peak=255 lit
+[17:27:15] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:27:15] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:27:18] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:27:21] INFO  [WAKE] [SLEEP] cam mean=108.7 peak=255 lit
+[17:27:26] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:27:28] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:27:28] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:27:30] INFO  [WAKE] [SLEEP] cam mean=108.5 peak=255 lit
+[17:27:34] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:27:39] INFO  [WAKE] [SLEEP] cam mean=108.5 peak=255 lit
+[17:27:42] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:27:44] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:27:44] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:27:47] INFO  [WAKE] [SLEEP] cam mean=108.1 peak=255 lit
+[17:27:50] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:27:52] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:27:52] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:27:56] INFO  [WAKE] [SLEEP] cam mean=108.2 peak=255 lit
+[17:27:58] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:28:04] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:28:04] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:28:04] INFO  [WAKE] [SLEEP] cam mean=107.4 peak=255 lit
+[17:28:06] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:28:13] INFO  [WAKE] [SLEEP] cam mean=107.6 peak=255 lit
+[17:28:14] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:28:16] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:28:16] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:28:22] INFO  [WAKE] [SLEEP] cam mean=107.8 peak=255 lit
+[17:28:22] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:28:28] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:28:28] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:28:30] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:28:31] INFO  [WAKE] [SLEEP] cam mean=109.3 peak=255 lit
+[17:28:38] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:28:40] INFO  [WAKE] [SLEEP] cam mean=111.3 peak=255 lit
+[17:28:40] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:28:40] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:28:46] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:28:49] INFO  [WAKE] [SLEEP] cam mean=109.4 peak=255 lit
+[17:28:54] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:28:57] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:28:57] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:28:58] INFO  [WAKE] [SLEEP] cam mean=103.6 peak=255 lit
+[17:29:02] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:29:06] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:29:06] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:29:07] INFO  [WAKE] [SLEEP] cam mean=104.9 peak=255 lit
+[17:29:10] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:29:16] INFO  [WAKE] [SLEEP] cam mean=105.7 peak=255 lit
+[17:29:18] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:29:18] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:29:18] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:29:25] INFO  [WAKE] [SLEEP] cam mean=106.4 peak=255 lit
+[17:29:26] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:29:30] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:29:30] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:29:34] INFO  [WAKE] [SLEEP] cam mean=110.5 peak=255 lit
+[17:29:34] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:29:43] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:29:43] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:29:43] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:29:43] INFO  [WAKE] [SLEEP] cam mean=111.0 peak=255 lit
+[17:29:51] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:29:52] INFO  [WAKE] [SLEEP] cam mean=112.2 peak=255 lit
+[17:29:55] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:29:55] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:29:59] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:30:01] INFO  [WAKE] [SLEEP] cam mean=112.1 peak=255 lit
+[17:30:07] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:30:10] INFO  [WAKE] [SLEEP] cam mean=112.5 peak=255 lit
+[17:30:13] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:30:13] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:30:15] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:30:19] INFO  [WAKE] [SLEEP] cam mean=112.3 peak=255 lit
+[17:30:20] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:30:20] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:30:23] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:30:27] INFO  [WAKE] [SLEEP] cam mean=112.5 peak=255 lit
+[17:30:31] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:30:32] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:30:32] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:30:36] INFO  [WAKE] [SLEEP] cam mean=112.6 peak=255 lit
+[17:30:39] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:30:44] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:30:44] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:30:45] INFO  [WAKE] [SLEEP] cam mean=102.7 peak=255 lit
+[17:30:47] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:30:54] INFO  [WAKE] [SLEEP] cam mean=102.6 peak=255 lit
+[17:30:55] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:30:57] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:30:57] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:31:03] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:31:03] INFO  [WAKE] [SLEEP] cam mean=104.5 peak=255 lit
+[17:31:09] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:31:09] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:31:11] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:31:12] INFO  [WAKE] [SLEEP] cam mean=103.2 peak=255 lit
+[17:31:19] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:31:21] INFO  [WAKE] [SLEEP] cam mean=102.9 peak=255 lit
+[17:31:26] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:31:26] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:31:27] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:31:30] INFO  [WAKE] [SLEEP] cam mean=103.1 peak=255 lit
+[17:31:33] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:31:33] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:31:35] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:31:39] INFO  [WAKE] [SLEEP] cam mean=111.8 peak=255 lit
+[17:31:43] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:31:46] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:31:46] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:31:48] INFO  [WAKE] [SLEEP] cam mean=110.9 peak=255 lit
+[17:31:51] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:31:58] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:31:58] INFO  [WAKE] [SLEEP] cam mean=139.1 peak=255 lit
+[17:31:58] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:31:58] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:31:59] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:32:06] INFO  [WAKE] [SLEEP] cam mean=96.6 peak=255 lit
+[17:32:07] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:32:08] INFO  [FACES] [FACES] camera presence: no face identified
+[17:32:10] INFO  [APP] [WATCH] picture: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[WATCH picture]: The image shows a YouTube page with various video thumbnails and a user's profile. The newest image is a thumbnail of a video titled "The $1 Warp Drive That Can Reach Mars in 3 Days | Andrew Aurigema."
+[17:32:10] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:32:11] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[17:32:15] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:32:15] INFO  [WAKE] [SLEEP] cam mean=96.8 peak=255 lit
+[17:32:23] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.0 too quiet
+[17:32:25] INFO  [WAKE] [SLEEP] cam mean=97.6 peak=255 lit
+[17:32:31] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.345 voiced
+[17:32:34] INFO  [WAKE] [SLEEP] cam mean=98.9 peak=254 lit
+[17:32:35] INFO  [APP] [WATCH] picture: The image shows a YouTube video playing with a black circular logo on a white background. The video title is "We Cracked Antigravity NASA Physicist Shows Proof of Secret Tech."
+[WATCH picture]: The image shows a YouTube video playing with a black circular logo on a white background. The video title is "We Cracked Antigravity NASA Physicist Shows Proof of Secret Tech."
+[17:32:35] INFO  [SKILL] [SKILL] domain=stream
+[17:32:35] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:32:36] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Ahhh!
+[voices] speaker encoder online (cpu).
+[17:32:37] INFO  [WATCHHEAR] [WATCH HEAR] base Alright gentlemen, thank you for coming. [low slow strong]
+[17:32:37] INFO  [APP] [WATCH] heard: Alright gentlemen, thank you for coming.
+[17:32:39] INFO  [WATCHHEAR] [WATCH HEAR] base Some real deal scientists making it over here to the West Coast.  Sorry. [low fast strong]
+[17:32:39] INFO  [APP] [WATCH] heard: Some real deal scientists making it over here to the West Coast.  Sorry.
+[17:32:39] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4036 voiced
+[17:32:41] INFO  [APP] [WATCH] picture: The image shows a YouTube video with three people seated at a table in a room with arched windows. The video is titled "We Cracked Antigravity: NASA Physicist Shows Proof of Secret Tech."
+[WATCH picture]: The image shows a YouTube video with three people seated at a table in a room with arched windows. The video is titled "We Cracked Antigravity: NASA Physicist Shows Proof of Secret Tech."
+[17:32:41] INFO  [SKILL] [SKILL] domain=stream
+[17:32:41] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:32:43] INFO  [WATCHHEAR] [WATCH HEAR] base He's a scientist. I'm an engineer. Oh, scientist engineer. Okay. [high strong]
+[17:32:43] INFO  [APP] [WATCH] heard: He's a scientist. I'm an engineer. Oh, scientist engineer. Okay.
+[17:32:43] INFO  [WAKE] [SLEEP] cam mean=97.9 peak=254 lit
+[17:32:46] INFO  [FACES] [FACES] camera presence: no face identified
+[17:32:46] INFO  [WATCHHEAR] [WATCH HEAR] base Okay, you guys are out of new kind of propulsion. [low strong]
+[17:32:46] INFO  [APP] [WATCH] heard: Okay, you guys are out of new kind of propulsion.
+[17:32:47] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4716 voiced
+[17:32:48] INFO  [WATCHHEAR] [WATCH HEAR] base That doesn't use fuel. [low strong]
+[17:32:48] INFO  [APP] [WATCH] heard: That doesn't use fuel.
+[17:32:48] INFO  [APP] [WATCH] picture: The image shows a man in a yellow t-shirt speaking into a microphone on a table. The screen displays a YouTube video with the title "We Cracked Antigravity" and the channel "Danny Jones Podcast."
+[WATCH picture]: The image shows a man in a yellow t-shirt speaking into a microphone on a table. The screen displays a YouTube video with the title "We Cracked Antigravity" and the channel "Danny Jones Podcast."
+[17:32:48] INFO  [SKILL] [SKILL] domain=stream
+[17:32:48] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:32:52] INFO  [WATCHHEAR] [WATCH HEAR] base Is that correct?  That is correct.  That is correct.  And you guys are right ove [low fast strong]
+[17:32:52] INFO  [APP] [WATCH] heard: Is that correct?  That is correct.  That is correct.  And you guys are right ove
+[17:32:52] INFO  [WAKE] [SLEEP] cam mean=113.0 peak=255 lit
+[17:32:55] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4942 voiced
+[17:32:56] INFO  [WATCHHEAR] [WATCH HEAR] base on the East Coast of Florida in Cocoa, Thailand.  Yeah, we both came... [mid fast strong]
+[17:32:56] INFO  [APP] [WATCH] heard: on the East Coast of Florida in Cocoa, Thailand.  Yeah, we both came...
+[17:32:57] INFO  [APP] [WATCH] picture: The image shows a YouTube video featuring a podcast with three individuals seated at a table. The setting has a distinctive architectural style with stained-glass windows in the background.
+[WATCH picture]: The image shows a YouTube video featuring a podcast with three individuals seated at a table. The setting has a distinctive architectural style with stained-glass windows in the background.
+[17:32:57] INFO  [SKILL] [SKILL] domain=stream
+[17:32:57] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:33:00] INFO  [WATCHHEAR] [WATCH HEAR] base came from the space program, the Kennedy Space Center. [low strong]
+[17:33:00] INFO  [APP] [WATCH] heard: came from the space program, the Kennedy Space Center.
+[17:33:01] INFO  [WAKE] [SLEEP] cam mean=106.7 peak=255 lit
+[17:33:03] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.45 voiced
+[17:33:03] INFO  [WATCHHEAR] [WATCH HEAR] base He was on the NASA side, the dark side. [low strong]
+[17:33:03] INFO  [APP] [WATCH] heard: He was on the NASA side, the dark side.
+[17:33:05] INFO  [APP] [WATCH] picture: The image shows a YouTube video playing, featuring a man in a white shirt speaking into a microphone. The video is from the "Danny Jones Podcast" and the title is "We Cracked Antigravity" with a subtitle about a NASA physicist.
+[WATCH picture]: The image shows a YouTube video playing, featuring a man in a white shirt speaking into a microphone. The video is from the "Danny Jones Podcast" and the title is "We Cracked Antigravity" with a subtitle about a NASA physicist.
+[17:33:05] INFO  [SKILL] [SKILL] domain=stream
+[17:33:05] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:33:07] INFO  [WATCHHEAR] [WATCH HEAR] base And I was on the contractor side.  Okay, why don't we... [low strong]
+[17:33:07] INFO  [APP] [WATCH] heard: And I was on the contractor side.  Okay, why don't we...
+[17:33:10] INFO  [WAKE] [SLEEP] cam mean=114.7 peak=255 lit
+[17:33:11] INFO  [WATCHHEAR] [WATCH HEAR] base for folks that are listening, breakdown, you know. [mid strong]
+[17:33:11] INFO  [APP] [WATCH] heard: for folks that are listening, breakdown, you know.
+[17:33:11] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.394 voiced
+[17:33:15] INFO  [WATCHHEAR] [WATCH HEAR] base you know who you guys are and what your backgrounds are.  You want to go first C [mid fast strong]
+[17:33:15] INFO  [APP] [WATCH] heard: you know who you guys are and what your backgrounds are.  You want to go first C
+[17:33:15] INFO  [APP] [WATCH] picture: The image shows a man in a yellow t-shirt sitting at a table with a microphone, in a podcast setting. The screen displays a YouTube video with the title "We Cracked Antigravity" and the channel "Danny Jones Podcast."
+[WATCH picture]: The image shows a man in a yellow t-shirt sitting at a table with a microphone, in a podcast setting. The screen displays a YouTube video with the title "We Cracked Antigravity" and the channel "Danny Jones Podcast."
+[17:33:15] INFO  [SKILL] [SKILL] domain=stream
+[17:33:15] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:33:19] INFO  [WATCHHEAR] [WATCH HEAR] base Dr. Charles Bueller, the lead scientist of the... [low strong]
+[17:33:19] INFO  [APP] [WATCH] heard: Dr. Charles Bueller, the lead scientist of the...
+[17:33:19] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4415 voiced
+[17:33:19] INFO  [WAKE] [SLEEP] cam mean=110.1 peak=255 lit
+[17:33:22] INFO  [WATCHHEAR] [WATCH HEAR] base of the Electrostatics and Service Physics Laboratory,  the Security Space Center [low strong]
+[17:33:22] INFO  [APP] [WATCH] heard: of the Electrostatics and Service Physics Laboratory,  the Security Space Center
+[17:33:23] INFO  [APP] [WATCH] picture: The image shows a man in a white shirt speaking into a microphone, with a laptop and various items on a table in front of him. The video is from the "Danny Jones Podcast" and the title is "We Cracked Antigravity: NASA Physicist Shows Proof of Secret Tech."
+[WATCH picture]: The image shows a man in a white shirt speaking into a microphone, with a laptop and various items on a table in front of him. The video is from the "Danny Jones Podcast" and the title is "We Cracked Antigravity: NASA Physicist Shows Proof of Secret Tech."
+[17:33:23] INFO  [SKILL] [SKILL] domain=stream
+[17:33:23] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:33:26] INFO  [WATCHHEAR] [WATCH HEAR] base I've been at the Space Center since 2000 on an off-site. [low strong]
+[17:33:26] INFO  [APP] [WATCH] heard: I've been at the Space Center since 2000 on an off-site.
+[17:33:27] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4376 voiced
+[17:33:28] INFO  [WAKE] [SLEEP] cam mean=109.0 peak=255 lit
+[17:33:30] INFO  [WATCHHEAR] [WATCH HEAR] base I did a tenure-stint as a consultant for ExxonMobil. [low strong]
+[17:33:30] INFO  [APP] [WATCH] heard: I did a tenure-stint as a consultant for ExxonMobil.
+[17:33:33] INFO  [APP] [WATCH] picture: A man in a white polo shirt is speaking into a microphone. The video title is "We Cracked Anagram: NASA Physicist Shows Proof of Secret Tech."
+[WATCH picture]: A man in a white polo shirt is speaking into a microphone. The video title is "We Cracked Anagram: NASA Physicist Shows Proof of Secret Tech."
+[17:33:33] INFO  [SKILL] [SKILL] domain=stream
+[17:33:33] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:33:33] INFO  [WATCHHEAR] [WATCH HEAR] base on mobile and then came back to NASA about seven years ago.  But I have a recent [low fast strong]
+[17:33:33] INFO  [APP] [WATCH] heard: on mobile and then came back to NASA about seven years ago.  But I have a recent
+[17:33:35] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3924 voiced
+[17:33:37] INFO  [WATCHHEAR] [WATCH HEAR] base have a research lab about 10 of us in the lab that I run there. [low fast strong]
+[17:33:37] INFO  [APP] [WATCH] heard: have a research lab about 10 of us in the lab that I run there.
+[17:33:37] INFO  [WAKE] [SLEEP] cam mean=106.1 peak=255 lit
+[17:33:39] INFO  [APP] [WATCH] folded: Watch test: What are the people discussing now, and what changed on screen in th
+
+[TEXT IN]: Watch test: What are the people discussing now, and what changed on screen in the recent observations? Keep it brief. Separate what you heard from what you saw.
+[17:33:41] INFO  [WATCHHEAR] [WATCH HEAR] base And in my time off from that. [low strong]
+[17:33:41] INFO  [APP] [WATCH] heard: And in my time off from that.
+[17:33:43] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3932 voiced
+[17:33:45] INFO  [WATCHHEAR] [WATCH HEAR] base from NASA, we discovered this phenomenon as effect.  So I've been... [low strong]
+[17:33:45] INFO  [APP] [WATCH] heard: from NASA, we discovered this phenomenon as effect.  So I've been...
+[17:33:46] INFO  [WAKE] [SLEEP] cam mean=105.5 peak=255 lit
+[17:33:49] INFO  [WATCHHEAR] [WATCH HEAR] base We've been working this effect together since 2016.  So you're actually [low strong]
+[17:33:49] INFO  [APP] [WATCH] heard: We've been working this effect together since 2016.  So you're actually
+[17:33:51] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4703 voiced
+[17:33:52] INFO  [WATCHHEAR] [WATCH HEAR] base actually employed by NASA. I am a federal civil servant. Yes, are [low strong]
+[17:33:52] INFO  [APP] [WATCH] heard: actually employed by NASA. I am a federal civil servant. Yes, are
+[17:33:55] INFO  [WAKE] [SLEEP] cam mean=109.5 peak=255 lit
+[17:33:56] INFO  [WATCHHEAR] [WATCH HEAR] base Are they okay with you doing all these public talks about?  Are absolutely allow [low fast strong]
+[17:33:56] INFO  [APP] [WATCH] heard: Are they okay with you doing all these public talks about?  Are absolutely allow
+[17:33:59] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4635 voiced
+[17:34:00] INFO  [WATCHHEAR] [WATCH HEAR] base if you let them know ahead of time.  Yes.  Wow.  Okay.  And you were [low fast strong]
+[17:34:00] INFO  [APP] [WATCH] heard: if you let them know ahead of time.  Yes.  Wow.  Okay.  And you were
+[17:34:03] INFO  [WAKE] [SLEEP] cam mean=109.8 peak=255 lit
+[17:34:04] INFO  [WATCHHEAR] [WATCH HEAR] base You are involved in all kinds of like famous NASA programs, right? [mid strong]
+[17:34:04] INFO  [APP] [WATCH] heard: You are involved in all kinds of like famous NASA programs, right?
+[17:34:07] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.38 voiced
+[17:34:10] INFO  [WATCHHEAR] [WATCH HEAR] base right, like including shuttle and space shuttle.  And absolutely. [low strong]
+[17:34:10] INFO  [APP] [WATCH] heard: right, like including shuttle and space shuttle.  And absolutely.
+[17:34:12] INFO  [WATCHHEAR] [WATCH HEAR] base I'm a consultation, ISS, a couple of Mars programs. [low strong]
+[17:34:12] INFO  [APP] [WATCH] heard: I'm a consultation, ISS, a couple of Mars programs.
+[17:34:13] INFO  [WAKE] [SLEEP] cam mean=110.2 peak=255 lit
+[17:34:15] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4089 voiced
+[17:34:16] INFO  [WATCHHEAR] [WATCH HEAR] base all of the space rooms.  At least since the [low strong]
+[17:34:16] INFO  [APP] [WATCH] heard: all of the space rooms.  At least since the
+[17:34:19] INFO  [WATCHHEAR] [WATCH HEAR] base since 2000. Okay cool. Yeah, I definitely want to learn more about [low strong]
+[17:34:19] INFO  [APP] [WATCH] heard: since 2000. Okay cool. Yeah, I definitely want to learn more about
+[17:34:22] INFO  [WAKE] [SLEEP] cam mean=110.5 peak=255 lit
+[17:34:23] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4423 voiced
+[17:34:23] INFO  [WATCHHEAR] [WATCH HEAR] base more about that stuff. And Drew.  Andrew Orgima. [mid strong]
+[17:34:23] INFO  [APP] [WATCH] heard: more about that stuff. And Drew.  Andrew Orgima.
+[17:34:27] INFO  [WATCHHEAR] [WATCH HEAR] base 40-year veteran of the space program, contract. [low strong]
+[17:34:27] INFO  [APP] [WATCH] heard: 40-year veteran of the space program, contract.
+[17:34:31] INFO  [WAKE] [SLEEP] cam mean=111.5 peak=255 lit
+[17:34:31] INFO  [WATCHHEAR] [WATCH HEAR] base contractor side. Been out since, been on space center since 1980. [low strong]
+[17:34:31] INFO  [APP] [WATCH] heard: contractor side. Been out since, been on space center since 1980.
+[17:34:31] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.486 voiced
+[17:34:34] INFO  [WATCHHEAR] [WATCH HEAR] base 1981 and then just in college and then went back [low strong]
+[17:34:34] INFO  [APP] [WATCH] heard: 1981 and then just in college and then went back
+[17:34:38] INFO  [WATCHHEAR] [WATCH HEAR] base went back out there and it was continuous up until I just [low strong]
+[17:34:38] INFO  [APP] [WATCH] heard: went back out there and it was continuous up until I just
+[17:34:39] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4079 voiced
+[17:34:40] INFO  [WAKE] [SLEEP] cam mean=112.6 peak=255 lit
+[17:34:42] INFO  [WATCHHEAR] [WATCH HEAR] base just retired out of the space program out of the [low strong]
+[17:34:42] INFO  [APP] [WATCH] heard: just retired out of the space program out of the
+[17:34:46] INFO  [WATCHHEAR] [WATCH HEAR] base US Space Program. Three weeks ago to start my own [low strong]
+[17:34:46] INFO  [APP] [WATCH] heard: US Space Program. Three weeks ago to start my own
+[17:34:47] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.493 voiced
+[17:34:49] INFO  [WAKE] [SLEEP] cam mean=117.1 peak=255 lit
+[17:34:50] INFO  [WATCHHEAR] [WATCH HEAR] base company. Oh, congratulations. Excess for proportions. [low slow strong]
+[17:34:50] INFO  [APP] [WATCH] heard: company. Oh, congratulations. Excess for proportions.
+[17:34:53] INFO  [WATCHHEAR] [WATCH HEAR] base technologies. And the goal was to [low slow strong]
+[17:34:53] INFO  [APP] [WATCH] heard: technologies. And the goal was to
+[17:34:55] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4717 voiced
+[17:34:57] INFO  [WATCHHEAR] [WATCH HEAR] base to do what NASA wasn't doing.  So about 20... [low strong]
+[17:34:57] INFO  [APP] [WATCH] heard: to do what NASA wasn't doing.  So about 20...
+[17:34:58] INFO  [WAKE] [SLEEP] cam mean=115.5 peak=255 lit
+[17:34:59] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Codex', known=True
+[17:34:59] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The video currently features a NASA physicist discussing breakthroughs in antigr'
+[17:34:59] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The screen shows a podcast with three people, including a man in a yellow shirt '
+[17:34:59] INFO  [BRAIN] [BRAIN] speaking while thinking: 'What changed:\n- The video title changed from "We Cracked Anagram" to "We Cracked'
+[17:34:59] INFO  [BRAIN] [BRAIN] speaking while thinking: '- The visual shifted from a single speaker in a white polo shirt to a table sett'
+[17:34:59] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Audio evidence:\n- The physicist is describing their background and lab team, foc'
+[TEXT OUT]: The video currently features a NASA physicist discussing breakthroughs in antigravity technology, specifically mentioning Dr. Charles Bueller and his work at the Space Center. The screen shows a podcast with three people, including a man in a yellow shirt speaking into a microphone. What changed:
+- The video title changed from "We Cracked Anagram" to "We Cracked Antigravity" and then to the current podcast version. - The visual shifted from a single speaker in a white polo shirt to a table setting with three people. Audio evidence:
+- The physicist is describing their background and lab team, focusing on NASA research and a past consulting role with ExxonMobil.
+[17:34:59] INFO  [APP] [SPEECH] stream covered 668 chars; tail 0
+[17:34:59] INFO  [APP] [TIMING] in=0ms delivered=80407ms
+[17:35:00] INFO  [WATCHHEAR] [WATCH HEAR] base plus years ago looked around 22 years ago looked around and said [low strong]
+[17:35:01] INFO  [APP] [WATCH] heard: plus years ago looked around 22 years ago looked around and said
+[17:35:03] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4093 voiced (her mouth)
+[17:35:04] INFO  [APP] [WATCH] picture: A man in a white shirt with "EXODUS" printed on it is speaking into a microphone. The video is from a YouTube channel named "Danny Jones" with a title about a physicist's claim.
+[WATCH picture]: A man in a white shirt with "EXODUS" printed on it is speaking into a microphone. The video is from a YouTube channel named "Danny Jones" with a title about a physicist's claim.
+[17:35:04] INFO  [SKILL] [SKILL] domain=stream
+[17:35:04] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:35:07] INFO  [WAKE] [SLEEP] cam mean=112.7 peak=255 lit
+[17:35:12] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4313 voiced (her mouth)
+[MOUTH]: wav 14655.3 ms played
+[17:35:16] INFO  [WAKE] [SLEEP] cam mean=104.8 peak=255 lit
+[17:35:17] INFO  [APP] [WATCH] picture: The image shows a man in a white shirt speaking into a microphone. The video is from a YouTube page with a title and description visible.
+[WATCH picture]: The image shows a man in a white shirt speaking into a microphone. The video is from a YouTube page with a title and description visible.
+[17:35:17] INFO  [SKILL] [SKILL] domain=stream
+[17:35:17] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:35:20] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4837 voiced (her mouth)
+[MOUTH]: wav 9877.1 ms played
+[17:35:25] INFO  [WAKE] [SLEEP] cam mean=107.8 peak=255 lit
+[17:35:27] INFO  [WATCHHEAR] [WATCH HEAR] base a friend of ours [low strong]
+[17:35:27] INFO  [APP] [WATCH] heard: a friend of ours
+[17:35:28] INFO  [APP] [WATCH] picture: A man in a white shirt speaks into a microphone. The video is from the Danny Jones Podcast.
+[WATCH picture]: A man in a white shirt speaks into a microphone. The video is from the Danny Jones Podcast.
+[17:35:28] INFO  [SKILL] [SKILL] domain=stream
+[17:35:28] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:35:28] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5842 voiced (her mouth)
+[17:35:34] INFO  [WAKE] [SLEEP] cam mean=107.8 peak=255 lit
+[MOUTH]: wav 10559.5 ms played
+[17:35:36] INFO  [APP] [WATCH] picture: A man in a white shirt is speaking into a microphone. The video is from a YouTube channel named Danny Jones.
+[WATCH picture]: A man in a white shirt is speaking into a microphone. The video is from a YouTube channel named Danny Jones.
+[17:35:36] INFO  [SKILL] [SKILL] domain=stream
+[17:35:36] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:35:36] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4968 voiced
+[MOUTH]: wav 8607.6 ms played
+[17:35:43] INFO  [WAKE] [SLEEP] cam mean=107.6 peak=255 lit
+[17:35:44] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4653 voiced
+[17:35:45] INFO  [APP] [WATCH] picture: A man in a white shirt sits at a desk with a microphone, speaking. The screen shows a YouTube video with the title "We Cracked Antigravity" and the channel "Danny Jones."
+[WATCH picture]: A man in a white shirt sits at a desk with a microphone, speaking. The screen shows a YouTube video with the title "We Cracked Antigravity" and the channel "Danny Jones."
+[17:35:45] INFO  [SKILL] [SKILL] domain=stream
+[17:35:45] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:35:52] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4427 voiced (her mouth)
+[17:35:52] INFO  [WAKE] [SLEEP] cam mean=107.8 peak=255 lit
+[MOUTH]: wav 13538.0 ms played
+[17:35:57] INFO  [APP] [WATCH] picture: A man in a white shirt sits at a desk with a microphone, speaking. The video title is "Cracked Antigravity" NASA Physicist Shows Proof of Secret Tech.
+[WATCH picture]: A man in a white shirt sits at a desk with a microphone, speaking. The video title is "Cracked Antigravity" NASA Physicist Shows Proof of Secret Tech.
+[17:35:57] INFO  [SKILL] [SKILL] domain=stream
+[17:35:57] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:35:59] INFO  [WATCHHEAR] [WATCH HEAR] base into space and pulling itself forwards. [low strong]
+[17:35:59] INFO  [APP] [WATCH] heard: into space and pulling itself forwards.
+[17:36:00] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4757 voiced
+[17:36:01] INFO  [WAKE] [SLEEP] cam mean=107.9 peak=255 lit
+[17:36:05] INFO  [WATCHHEAR] [WATCH HEAR] base It's latching onto space and pulling itself forward.  Okay. [mid strong]
+[17:36:05] INFO  [APP] [WATCH] heard: It's latching onto space and pulling itself forward.  Okay.
+[17:36:06] INFO  [APP] [WATCH] picture: A man in a yellow t-shirt is speaking into a microphone at a table. The screen shows a YouTube video with the title "We Cracked Antigravity" and the channel "Danny Jones Podcast."
+[WATCH picture]: A man in a yellow t-shirt is speaking into a microphone at a table. The screen shows a YouTube video with the title "We Cracked Antigravity" and the channel "Danny Jones Podcast."
+[17:36:06] INFO  [SKILL] [SKILL] domain=stream
+[17:36:06] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:36:08] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5023 voiced
+[17:36:08] INFO  [WATCHHEAR] [WATCH HEAR] base Okay.  Something like that.  You know, I'm saying. [mid strong]
+[17:36:08] INFO  [APP] [WATCH] heard: Okay.  Something like that.  You know, I'm saying.
+[17:36:10] INFO  [WAKE] [SLEEP] cam mean=108.0 peak=255 lit
+[17:36:12] INFO  [WATCHHEAR] [WATCH HEAR] base I'm saying I show is this a one thing he says another but so is nobody understan [low fast strong]
+[17:36:12] INFO  [APP] [WATCH] heard: I'm saying I show is this a one thing he says another but so is nobody understan
+[17:36:16] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4596 voiced
+[17:36:16] INFO  [WATCHHEAR] [WATCH HEAR] base understands what he talks about so is this kind of like what you hear when you h [low fast strong]
+[17:36:16] INFO  [APP] [WATCH] heard: understands what he talks about so is this kind of like what you hear when you h
+[17:36:17] INFO  [APP] [WATCH] picture: Three men are seated at a table in a room with stained-glass windows. The man on the left is wearing a white shirt and beige shorts, and the man on the right is wearing a yellow shirt and black shorts.
+[WATCH picture]: Three men are seated at a table in a room with stained-glass windows. The man on the left is wearing a white shirt and beige shorts, and the man on the right is wearing a yellow shirt and black shorts.
+[17:36:17] INFO  [SKILL] [SKILL] domain=stream
+[17:36:17] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:36:18] INFO  [WAKE] [SLEEP] cam mean=108.3 peak=255 lit
+[17:36:20] INFO  [WATCHHEAR] [WATCH HEAR] skip weak STT: Electro-Grovidics or anti-gravity
+[17:36:22] INFO  [APP] [WATCH] picture: The image shows a man in a yellow shirt speaking into a microphone at a table. The background features a dark, grid-like wall.
+[WATCH picture]: The image shows a man in a yellow shirt speaking into a microphone at a table. The background features a dark, grid-like wall.
+[17:36:22] INFO  [SKILL] [SKILL] domain=stream
+[17:36:22] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:36:24] INFO  [WATCHHEAR] [WATCH HEAR] base I know that's kind of a fringe term, but are we in the same ballpark? [low fast strong]
+[17:36:24] INFO  [APP] [WATCH] heard: I know that's kind of a fringe term, but are we in the same ballpark?
+[17:36:24] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3982 voiced
+[17:36:27] INFO  [WAKE] [SLEEP] cam mean=108.8 peak=255 lit
+[17:36:27] INFO  [WATCHHEAR] [WATCH HEAR] base park. I pray we're not. Yeah, I pray we're not too. [low strong]
+[17:36:27] INFO  [APP] [WATCH] heard: park. I pray we're not. Yeah, I pray we're not too.
+[17:36:30] INFO  [APP] [WATCH] picture: The person in the image is wearing a white shirt and is speaking into a microphone. The image shows a YouTube video with a title and a subscribe button visible.
+[WATCH picture]: The person in the image is wearing a white shirt and is speaking into a microphone. The image shows a YouTube video with a title and a subscribe button visible.
+[17:36:30] INFO  [SKILL] [SKILL] domain=stream
+[17:36:30] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:36:31] INFO  [WATCHHEAR] [WATCH HEAR] base I thought I'd be looped in with that.  Anti-gravity is picked up some... [low fast strong]
+[17:36:31] INFO  [APP] [WATCH] heard: I thought I'd be looped in with that.  Anti-gravity is picked up some...
+[17:36:32] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4622 voiced
+[17:36:35] INFO  [WATCHHEAR] [WATCH HEAR] base really negative connotation. We call it poisoning of the well. [low strong]
+[17:36:35] INFO  [APP] [WATCH] heard: really negative connotation. We call it poisoning of the well.
+[17:36:36] INFO  [WAKE] [SLEEP] cam mean=108.5 peak=255 lit
+[17:36:38] INFO  [WATCHHEAR] [WATCH HEAR] base So many people have rushed out [mid slow strong]
+[17:36:38] INFO  [APP] [WATCH] heard: So many people have rushed out
+[17:36:39] INFO  [APP] [WATCH] picture: The image shows a person speaking at a desk with a microphone and various items, including a box labeled "EPOS". The person is wearing a white shirt with a logo on the left side.
+[WATCH picture]: The image shows a person speaking at a desk with a microphone and various items, including a box labeled "EPOS". The person is wearing a white shirt with a logo on the left side.
+[17:36:39] INFO  [SKILL] [SKILL] domain=stream
+[17:36:39] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:36:40] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4973 voiced
+[17:36:42] INFO  [WATCHHEAR] [WATCH HEAR] base out there and said, oh I have anti-gravity.  I have, I have, I have speak. [low fast strong]
+[17:36:42] INFO  [APP] [WATCH] heard: out there and said, oh I have anti-gravity.  I have, I have, I have speak.
+[17:36:45] INFO  [WAKE] [SLEEP] cam mean=108.5 peak=255 lit
+[17:36:46] INFO  [WATCHHEAR] [WATCH HEAR] base space drive, I have this, I have that. It's all been pretty much nothing. [low fast strong]
+[17:36:46] INFO  [APP] [WATCH] heard: space drive, I have this, I have that. It's all been pretty much nothing.
+[17:36:47] INFO  [APP] [WATCH] picture: The image shows a man in a white shirt speaking into a microphone on a table. The YouTube interface is visible with thumbnails and text overlays.
+[WATCH picture]: The image shows a man in a white shirt speaking into a microphone on a table. The YouTube interface is visible with thumbnails and text overlays.
+[17:36:47] INFO  [SKILL] [SKILL] domain=stream
+[17:36:47] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:36:48] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4716 voiced
+[17:36:50] INFO  [WATCHHEAR] [WATCH HEAR] base There's nothing.  Most of the atmospheric effects, but we... [low strong]
+[17:36:50] INFO  [APP] [WATCH] heard: There's nothing.  Most of the atmospheric effects, but we...
+[17:36:53] INFO  [WATCHHEAR] [WATCH HEAR] base We literally have, and I don't know if we're allowed to say so. [low fast strong]
+[17:36:53] INFO  [APP] [WATCH] heard: We literally have, and I don't know if we're allowed to say so.
+[17:36:54] INFO  [WAKE] [SLEEP] cam mean=108.4 peak=255 lit
+[17:36:56] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4844 voiced
+[17:36:57] INFO  [WATCHHEAR] [WATCH HEAR] base say Star Trek, I love Star Trek.  We have the Star Trek. [low strong]
+[17:36:57] INFO  [APP] [WATCH] heard: say Star Trek, I love Star Trek.  We have the Star Trek.
+[17:36:58] INFO  [APP] [WATCH] picture: The person in the image is wearing a yellow t-shirt and is seated at a table with a microphone. The background features a grid-like wall.
+[WATCH picture]: The person in the image is wearing a yellow t-shirt and is seated at a table with a microphone. The background features a grid-like wall.
+[17:36:58] INFO  [SKILL] [SKILL] domain=stream
+[17:36:58] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:37:01] INFO  [WATCHHEAR] [WATCH HEAR] base trick in pulse tension. You put in energy a tiny tiny bit of energy. [mid fast strong]
+[17:37:01] INFO  [APP] [WATCH] heard: trick in pulse tension. You put in energy a tiny tiny bit of energy.
+[17:37:03] INFO  [WAKE] [SLEEP] cam mean=108.6 peak=255 lit
+[17:37:04] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5388 voiced
+[17:37:05] INFO  [WATCHHEAR] [WATCH HEAR] base energy in the form of electrostatic charge, and you are rewarded with [low strong]
+[17:37:05] INFO  [APP] [WATCH] heard: energy in the form of electrostatic charge, and you are rewarded with
+[17:37:07] INFO  [APP] [WATCH] picture: The image shows a man in a white shirt speaking into a microphone. The video is from the "Danny Jones" podcast, and the title of the video is "We Cracked Antigravity" NASA Physicist Shows Proof of Secret Tech.
+[WATCH picture]: The image shows a man in a white shirt speaking into a microphone. The video is from the "Danny Jones" podcast, and the title of the video is "We Cracked Antigravity" NASA Physicist Shows Proof of Secret Tech.
+[17:37:07] INFO  [SKILL] [SKILL] domain=stream
+[17:37:07] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:37:08] INFO  [WATCHHEAR] [WATCH HEAR] base with your spaceship moving.  Lifting off the ground, flying through space. [low strong]
+[17:37:08] INFO  [APP] [WATCH] heard: with your spaceship moving.  Lifting off the ground, flying through space.
+[17:37:12] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5262 voiced
+[17:37:12] INFO  [WAKE] [SLEEP] cam mean=107.8 peak=255 lit
+[17:37:13] INFO  [WATCHHEAR] [WATCH HEAR] base space doing all the things that you expect are really cool Star Trek. [low fast strong]
+[17:37:13] INFO  [APP] [WATCH] heard: space doing all the things that you expect are really cool Star Trek.
+[17:37:16] INFO  [APP] [WATCH] picture: The image shows a man in a white shirt speaking into a microphone. The video title is "We Cracked Antigravity" NASA Physicist Shows Proof of Secret Tech.
+[WATCH picture]: The image shows a man in a white shirt speaking into a microphone. The video title is "We Cracked Antigravity" NASA Physicist Shows Proof of Secret Tech.
+[17:37:16] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:37:17] INFO  [WATCHHEAR] [WATCH HEAR] base at the moment it's little, it's tiny, we brought some examples. [low strong]
+[17:37:17] INFO  [APP] [WATCH] heard: at the moment it's little, it's tiny, we brought some examples.
+[17:37:20] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5655 voiced
+[17:37:20] INFO  [WATCHHEAR] [WATCH HEAR] base We're looking for our first big [mid slow strong]
+[17:37:20] INFO  [APP] [WATCH] heard: We're looking for our first big
+[17:37:21] INFO  [WAKE] [SLEEP] cam mean=107.9 peak=255 lit
+[17:37:22] INFO  [APP] [WATCH] picture: The image shows a man in a white shirt speaking into a microphone. The video player interface is visible with a YouTube video playing.
+[WATCH picture]: The image shows a man in a white shirt speaking into a microphone. The video player interface is visible with a YouTube video playing.
+[17:37:22] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:37:24] INFO  [WATCHHEAR] [WATCH HEAR] base customer who's willing to take a chance on our propulsion system. [low strong]
+[17:37:24] INFO  [APP] [WATCH] heard: customer who's willing to take a chance on our propulsion system.
+[17:37:28] INFO  [WATCHHEAR] [WATCH HEAR] base by replacing all of their chemical propulsion with [low strong]
+[17:37:28] INFO  [APP] [WATCH] heard: by replacing all of their chemical propulsion with
+[17:37:28] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4318 voiced
+[17:37:30] INFO  [WAKE] [SLEEP] cam mean=108.0 peak=255 lit
+[17:37:32] INFO  [WATCHHEAR] [WATCH HEAR] base with our electrostatic propulsion. But we have [low strong]
+[17:37:32] INFO  [APP] [WATCH] heard: with our electrostatic propulsion. But we have
+[17:37:34] INFO  [APP] [WATCH] picture: The image shows a man in a white shirt speaking into a microphone. The video title is "We Cracked Antigravity" and the channel is Danny Jones.
+[WATCH picture]: The image shows a man in a white shirt speaking into a microphone. The video title is "We Cracked Antigravity" and the channel is Danny Jones.
+[17:37:34] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:37:35] INFO  [WATCHHEAR] [WATCH HEAR] base Literally, the Star Trek Impulse engine.  Okay. [low strong]
+[17:37:35] INFO  [APP] [WATCH] heard: Literally, the Star Trek Impulse engine.  Okay.
+[17:37:36] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4976 voiced
+[17:37:39] INFO  [WATCHHEAR] [WATCH HEAR] base Okay, so can you break this down for like a third grader? [mid strong]
+[17:37:39] INFO  [APP] [WATCH] heard: Okay, so can you break this down for like a third grader?
+[17:37:39] INFO  [WAKE] [SLEEP] cam mean=108.3 peak=255 lit
+[17:37:43] INFO  [WATCHHEAR] [WATCH HEAR] base What is electrostatic propulsion and how does it work? [mid strong]
+[17:37:43] INFO  [APP] [WATCH] heard: What is electrostatic propulsion and how does it work?
+[17:37:44] INFO  [APP] [WATCH] picture: The image shows a man in a yellow t-shirt sitting at a desk with a microphone, speaking. The screen displays a YouTube video with the title "We Cracked Antigravity" and the channel "Danny Jones."
+[WATCH picture]: The image shows a man in a yellow t-shirt sitting at a desk with a microphone, speaking. The screen displays a YouTube video with the title "We Cracked Antigravity" and the channel "Danny Jones."
+[17:37:44] INFO  [SKILL] [SKILL] domain=stream
+[17:37:44] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:37:44] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.3534 voiced
+[17:37:46] INFO  [WATCHHEAR] [WATCH HEAR] base Oh boy, you want to get that into that right now, okay? [low strong]
+[17:37:46] INFO  [APP] [WATCH] heard: Oh boy, you want to get that into that right now, okay?
+[17:37:48] INFO  [WAKE] [SLEEP] cam mean=112.3 peak=255 lit
+[17:37:50] INFO  [APP] [WATCH] picture: The image shows a YouTube video featuring a podcast with three individuals at a table. The setting has a distinctive architectural style with stained-glass windows in the background.
+[WATCH picture]: The image shows a YouTube video featuring a podcast with three individuals at a table. The setting has a distinctive architectural style with stained-glass windows in the background.
+[17:37:50] INFO  [SKILL] [SKILL] domain=stream
+[17:37:50] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:37:50] INFO  [WATCHHEAR] [WATCH HEAR] base Very, very, very like 90,000 [mid slow strong]
+[17:37:50] INFO  [APP] [WATCH] heard: Very, very, very like 90,000
+[17:37:52] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5337 voiced
+[17:37:54] INFO  [WATCHHEAR] [WATCH HEAR] base thousand foot view. Sure. You know how I think it works. [low strong]
+[17:37:54] INFO  [APP] [WATCH] heard: thousand foot view. Sure. You know how I think it works.
+[17:37:57] INFO  [WAKE] [SLEEP] cam mean=115.5 peak=255 lit
+[17:37:58] INFO  [WATCHHEAR] [WATCH HEAR] base and have math to back it up, physics to back it up. [low strong]
+[17:37:58] INFO  [APP] [WATCH] heard: and have math to back it up, physics to back it up.
+[17:37:58] INFO  [APP] [WATCH] picture: The image shows a man speaking into a microphone, with a laptop and various items on a table in front of him. The background features a stained-glass window.
+[WATCH picture]: The image shows a man speaking into a microphone, with a laptop and various items on a table in front of him. The background features a stained-glass window.
+[17:37:58] INFO  [SKILL] [SKILL] domain=stream
+[17:37:58] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:38:00] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.4414 voiced
+[17:38:01] INFO  [WATCHHEAR] [WATCH HEAR] base It's basically a higher order [low slow strong]
+[17:38:01] INFO  [APP] [WATCH] heard: It's basically a higher order
+[17:38:05] INFO  [WATCHHEAR] [WATCH HEAR] base expansion if you will, term of [low slow strong]
+[17:38:05] INFO  [APP] [WATCH] heard: expansion if you will, term of
+[17:38:06] INFO  [WAKE] [SLEEP] cam mean=115.8 peak=255 lit
+[17:38:07] INFO  [APP] [WATCH] picture: The image shows a man speaking into a microphone on a YouTube video. The video title is "We Cracked Antigravity" and the speaker is identified as a NASA physicist.
+[WATCH picture]: The image shows a man speaking into a microphone on a YouTube video. The video title is "We Cracked Antigravity" and the speaker is identified as a NASA physicist.
+[17:38:07] INFO  [SKILL] [SKILL] domain=stream
+[17:38:07] INFO  [APP] [WATCH] jpeg silent; soundtrack owns the mouth
+[17:38:08] INFO  [WATCHHEAR] [WATCH HEAR] rms=0.5244 voiced
+[17:38:09] INFO  [WATCHHEAR] [WATCH HEAR] base the force of attraction that we get from Kool-Om's law.  So essentially Kool-Om' [low fast strong]
+[17:38:09] INFO  [APP] [WATCH] heard: the force of attraction that we get from Kool-Om's law.  So essentially Kool-Om'
+[17:38:14] INFO  [WATCHHEAR] [WATCH HEAR] base coolums always attracted between two particles, right? They either attract [low strong]
+[17:38:14] INFO  [APP] [WATCH] heard: coolums always attracted between two particles, right? They either attract
+[17:38:15] INFO  [WAKE] [SLEEP] cam mean=116.0 peak=255 lit
+[17:38:15] INFO  [APP] [WATCH] off
+[17:38:15] INFO  [WATCHHEAR] [WATCH HEAR] off
+[17:38:15] INFO  [WATCHHEAR] [WATCH HEAR] base We're back to Rebell. [low fast strong]
+[17:38:16] INFO  [WATCHMEM] [WATCHMEM] kept event ad03ac0c looks=27
+[17:38:17] INFO  [APP] [WATCH] remembered 27 looks as one event
+[17:38:17] INFO  [SKILL] [SKILL] stop_watch ok n=22/32 stage=associative
+[17:38:17] INFO  [SKILL] [SKILL] watch_window ok n=22/32 stage=associative
+
+[SHUTDOWN] asked to stop (asked by Codex: fix Watch scene order and inference memory)
+[17:38:17] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: fix Watch scene order and inference memory
+[17:38:19] INFO  [APP] [WATCH] vision finished after off; dropped
+[MOUTH]: wav 7212.9 ms played
+[17:38:24] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[17:38:24] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[17:38:26] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

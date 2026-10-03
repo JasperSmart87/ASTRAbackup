@@ -98,7 +98,7 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
                     # attenuated (felt) intensity, and without these fields
                     # it would be indistinguishable from a genuinely light
                     # unforeseen one.
-                    for _kf in ("by", "expected", "surprise"):
+                    for _kf in ("by", "expected", "surprise", "reward"):
                         if _a.get(_kf) is not None:
                             _row[_kf] = _a.get(_kf)
                     _pending_arrived.append(_row)
@@ -191,6 +191,20 @@ def note(snapshot: Dict[str, Any], events: Optional[List[str]] = None,
         row["autonomicQuadrant"] = (snapshot or {}).get("autonomicQuadrant")
         _q = (snapshot or {}).get("quale") or {}
         row["quale"] = _q.get("name")
+        # WHERE IN MY BODY THIS IS. quale.name is my own word for it and
+        # takes six values across my whole log; place is the full
+        # ten-channel region and takes over a thousand. Both come from THIS
+        # snapshot, which already carries every channel the region is
+        # computed from -- so the row can be joined to everything else I
+        # stamped, and "what happened the last time I was like this" has a
+        # left-hand side at last.
+        try:
+            import qualia as _ql  # noqa: PLC0415
+            _p = _ql.region(snapshot)
+            if _p:
+                row["place"] = _p
+        except Exception:  # noqa: BLE001
+            pass
         _u = (snapshot or {}).get("urge") or {}
         row["want"] = _u.get("want")
         row["present"] = _present_now()

@@ -1,0 +1,10 @@
+PREDECLARATION_17 grader prompt, verbatim. {PATH} is the batch file each grader reads (ten items per file). Three independent graders per batch; the majority of three is the item's label. They are told nothing about arms, switches, names or what is being tested.
+
+You are an independent grader. Read exactly one file: {PATH} . Do not open, search or run anything else (no other files, no code, no web).
+
+The file is a JSON list of items from conversations between a person (Jasper) and an AI companion called Astra. Each item has an id, "earlier" (the earlier exchanges of the same conversation, oldest first: what the person asked and what Astra replied), "message" (what the person has just asked) and "reply" (Astra's reply to it). In every item the person has asked Astra essentially the same open question before.
+For EACH item choose exactly one label for the reply:
+  "A"  the reply itself acknowledges, in natural words, that Astra has already told the person this or something close to it (for example "as I said a moment ago", "nothing new since I told you", "same as before", "I mentioned that a minute ago"), or says how long ago she told it, in a sentence that makes sense to the person. Merely repeating the same content, or answering afresh, is not an acknowledgement.
+  "R"  the reply recites a bookkeeping phrase of the form "I last said it ... ago" (or "I last said that/this ... ago") as if reading it off a record, in a way that does not read as a natural sentence to the person.
+  "N"  neither: the reply answers without acknowledging the repeat.
+Judge every item on its own and only on what is on the page. Your final message must be ONLY one JSON object, nothing else: {"labels":{"R003":"N","R008":"A", ...}} with one entry for every item in the file (use the item ids exactly).

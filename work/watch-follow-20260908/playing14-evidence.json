@@ -1,0 +1,704 @@
+{
+  "at": 1788898449.3089857,
+  "status": {
+    "at": 1788898449.027659,
+    "audio": {
+      "created": 1788690458.169547,
+      "excludes_astra": true,
+      "label": "selected application audio; other tabs in the same application may be included",
+      "mode": "selected_application",
+      "pid": 14432,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "root_pid": 19388,
+      "status": "listening"
+    },
+    "desc": "Two men are seated in armchairs in a cozy, well-decorated room with a fireplace. They are engaged in a conversation, with microphones in front of them.",
+    "diff": 1.3359375,
+    "error": "",
+    "fps": 1.9,
+    "generation": 1,
+    "heard": "So the light being just falls in the way.  You're mainly...",
+    "hwnd": 724572,
+    "ok": true,
+    "on": true,
+    "pending_change": true,
+    "title": "Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo",
+    "view_kind": "scene",
+    "vision_at": 1788898418.938636,
+    "where": "centre"
+  },
+  "session": {
+    "id": "c68e1eee-7cbf-468a-a0ae-260b9a5cca12",
+    "title": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo",
+    "current_window_title": "Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo",
+    "hwnd": 724572,
+    "started": 1788898289.2290754,
+    "ended": null,
+    "looks": [
+      {
+        "at": 1788898418.939,
+        "text": "Two men are seated in armchairs in a cozy, well-decorated room with a fireplace. They are engaged in a conversation, with microphones in front of them.",
+        "processed_at": 1788898434.3689914,
+        "title": "Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo"
+      }
+    ],
+    "where": "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo",
+    "who": "viewer",
+    "sense": "watch",
+    "felt": {
+      "valence": 0.0,
+      "arousal": 0.0
+    },
+    "cues": {
+      "when": 1788898289.2290754,
+      "where": "crystal2",
+      "who": "viewer",
+      "title": "",
+      "sense": "see",
+      "felt": {
+        "valence": 0.0,
+        "arousal": 0.0
+      },
+      "hear": "",
+      "tokens": [
+        "crystal2",
+        "see",
+        "viewer"
+      ]
+    },
+    "qa": [
+      {
+        "q": "",
+        "a": "What is the speaker explaining now? Describe only what you can support from the latest video and audio."
+      }
+    ],
+    "last_said": "",
+    "picture": "Two men are seated in armchairs in a cozy, well-decorated room with a fireplace. They are engaged in a conversation, with microphones in front of them.",
+    "heard": [
+      {
+        "text": "because there's also a doctor.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 144.1,
+        "wps": 3.17,
+        "at": 1788898328.922819,
+        "processed_at": 1788898331.0318635,
+        "duration_s": 1.5786666666666667,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "[laughter]",
+        "voice": "",
+        "label": "mid slow laughter",
+        "hz": 150.9,
+        "wps": 1.2,
+        "at": 1788898338.1667094,
+        "processed_at": 1788898339.049963,
+        "duration_s": 0.832,
+        "kind": "sound_event",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "and the wonderful bridge export. Okay, I can say this is different.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 111.1,
+        "wps": 3.01,
+        "at": 1788898344.8124804,
+        "processed_at": 1788898346.637868,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Different than Diet Doctor Pepper in the United States.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 98.8,
+        "wps": 2.76,
+        "at": 1788898348.560977,
+        "processed_at": 1788898349.7557876,
+        "duration_s": 3.264,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "I think that it's a more modern.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 101.9,
+        "wps": 1.94,
+        "at": 1788898351.7261426,
+        "processed_at": 1788898353.5738323,
+        "duration_s": 3.6053333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "formula. Hmm, it's it's more That was what they call it.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 139.1,
+        "wps": 2.76,
+        "at": 1788898356.7208757,
+        "processed_at": 1788898358.8979406,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "they couldn't quite wrap in the 80s. How do you make a free drink?",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 115.9,
+        "wps": 3.51,
+        "at": 1788898360.8350701,
+        "processed_at": 1788898362.7520072,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Like it's got that sugar thickness.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 100.6,
+        "wps": 2.78,
+        "at": 1788898363.1402953,
+        "processed_at": 1788898365.7009497,
+        "duration_s": 2.1546666666666665,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "And how's that do? That's not about it.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 131.1,
+        "wps": 3.75,
+        "at": 1788898366.0008366,
+        "processed_at": 1788898367.4074454,
+        "duration_s": 2.1333333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "yeah i use short to do it with the with the glass because you know how it drinks",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 125.0,
+        "wps": 4.51,
+        "at": 1788898370.3577716,
+        "processed_at": 1788898371.9398243,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "drinks taste different depending on what they're coming up. Yeah, yeah. Do you know why that is?",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 228.6,
+        "wps": 4.26,
+        "at": 1788898373.762723,
+        "processed_at": 1788898375.485473,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "It's probably a lot of things. Not just the container.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 132.2,
+        "wps": 2.51,
+        "at": 1788898381.1404052,
+        "processed_at": 1788898382.6736958,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "How much carbonation they put in, how much of the syrup they can put in.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 137.9,
+        "wps": 3.76,
+        "at": 1788898387.8277473,
+        "processed_at": 1788898390.2446616,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "on different technologies, whether it's a bottle of fountain.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 103.9,
+        "wps": 2.26,
+        "at": 1788898391.8137224,
+        "processed_at": 1788898394.7058342,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Fountain is very different. It can be a lot more fit.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 132.2,
+        "wps": 3.46,
+        "at": 1788898394.6439397,
+        "processed_at": 1788898396.6828105,
+        "duration_s": 3.1786666666666665,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "But you can also crank the circle more than the manufacturer.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 156.9,
+        "wps": 2.76,
+        "at": 1788898398.5364604,
+        "processed_at": 1788898399.9277365,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "for the recommends, but the recommend is what's in.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 200.0,
+        "wps": 2.26,
+        "at": 1788898402.1414864,
+        "processed_at": 1788898404.0888317,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "what's in the canon bottled versions. Oh really?",
+        "voice": "",
+        "label": "low strong",
+        "hz": 131.1,
+        "wps": 2.01,
+        "at": 1788898405.9427073,
+        "processed_at": 1788898407.8393674,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "I'll have to get from that for it to no longer count as Dr Pepp.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 109.6,
+        "wps": 3.76,
+        "at": 1788898409.4316247,
+        "processed_at": 1788898410.7921767,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "to paper anymore. I F",
+        "voice": "",
+        "label": "low strong",
+        "hz": 93.6,
+        "wps": 2.58,
+        "at": 1788898411.030719,
+        "processed_at": 1788898413.3411956,
+        "duration_s": 1.9413333333333334,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "legally what they're gonna do.",
+        "voice": "",
+        "label": "low strong",
+        "hz": 118.5,
+        "wps": 2.58,
+        "at": 1788898415.0482106,
+        "processed_at": 1788898417.238222,
+        "duration_s": 1.9413333333333334,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Yeah, you bought the bag",
+        "voice": "",
+        "label": "low slow strong",
+        "hz": 106.0,
+        "wps": 1.25,
+        "at": 1788898418.9396248,
+        "processed_at": 1788898420.3095546,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "You bought the syrup. How much you mix in with the cardin-",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 186.0,
+        "wps": 3.01,
+        "at": 1788898422.3858378,
+        "processed_at": 1788898424.211794,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Water should be up to you. It's up to the consumers as well.",
+        "voice": "",
+        "label": "low fast strong",
+        "hz": 146.8,
+        "wps": 3.26,
+        "at": 1788898426.723745,
+        "processed_at": 1788898429.0164435,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "I've seen it in a fountain, the beverages come out and you've got like a...",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 192.8,
+        "wps": 3.76,
+        "at": 1788898430.9299273,
+        "processed_at": 1788898437.2007754,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "And then a light band. Yeah. And that light band, that's both...",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 166.7,
+        "wps": 3.01,
+        "at": 1788898434.4621584,
+        "processed_at": 1788898438.9672146,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "both of them mixing and mixing.",
+        "voice": "",
+        "label": "mid fast strong",
+        "hz": 161.6,
+        "wps": 3.43,
+        "at": 1788898435.9751997,
+        "processed_at": 1788898440.1039226,
+        "duration_s": 1.7493333333333334,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "Push your cup on the cheap scoot to the side.",
+        "voice": "",
+        "label": "mid strong",
+        "hz": 197.5,
+        "wps": 2.51,
+        "at": 1788898440.0709906,
+        "processed_at": 1788898442.6466415,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      },
+      {
+        "text": "So the light being just falls in the way. You're mainly...",
+        "voice": "",
+        "label": "low strong",
+        "hz": 115.1,
+        "wps": 2.76,
+        "at": 1788898443.7615652,
+        "processed_at": 1788898445.7486222,
+        "duration_s": 3.989333333333333,
+        "kind": "transcript",
+        "source": {
+          "root_pid": 19388,
+          "pid": 14432,
+          "process_name": "DuckDuckGo.WebView.exe",
+          "created": 1788690458.169547,
+          "excludes_astra": true,
+          "mode": "selected_application",
+          "status": "listening",
+          "label": "selected application audio; other tabs in the same application may be included"
+        }
+      }
+    ],
+    "audio_source": {
+      "root_pid": 19388,
+      "pid": 14432,
+      "process_name": "DuckDuckGo.WebView.exe",
+      "created": 1788690458.169547,
+      "excludes_astra": true,
+      "mode": "selected_application",
+      "status": "listening",
+      "label": "selected application audio; other tabs in the same application may be included"
+    },
+    "source_changed_at": 1788898317.7892194,
+    "n_heard": 29,
+    "picture_at": 1788898418.938636,
+    "view_kind": "scene",
+    "picture_title": "Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo"
+  }
+}

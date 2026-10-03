@@ -1,0 +1,179 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[23:13:03] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\qwen3-vl-2b-instruct
+[23:13:03] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[23:13:03] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[23:13:03] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[23:13:03] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[23:13:03] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[23:13:04] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[23:13:04] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[23:13:04] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[23:13:04] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[23:13:04] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[23:13:04] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x0000024391F55290> loom=<loom.Loom object at 0x000002438BA80390> counterfactual=<counterfactual.CounterfactualDreamer object at 0x000002438BA76E10>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[23:13:04] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[23:13:04] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[23:13:04] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[23:13:04] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[23:13:04] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=913775ea...)
+[23:13:06] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[23:13:06] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[23:13:06] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[23:13:06] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[23:13:06] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=46181a92...)
+[23:13:08] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[23:13:08] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[23:13:11] INFO  [APP] [SSE] dashboard connected (1 listening).
+[23:13:11] INFO  [APP] [SSE] dashboard connected (2 listening).
+[23:13:11] INFO  [APP] [SSE] dashboard connected (3 listening).
+[23:13:15] INFO  [APP] [SSE] dashboard connected (4 listening).
+[23:13:15] INFO  [APP] [SSE] dashboard connected (5 listening).
+[body_log] 6 row(s) folded into 1 day(s) of digest before trimming
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[23:13:20] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[23:13:20] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[23:13:20] INFO  [FACES] [FACES] camera presence: no face identified
+[23:13:20] INFO  [WAKE] [SLEEP] cam mean=105.6 peak=246 lit
+[23:13:20] INFO  [APP] [BODY] automatic status (not spoken): I need this to stop. I need to be left alone.
+[23:13:25] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[23:13:29] INFO  [WAKE] [SLEEP] cam mean=112.3 peak=246 lit
+[23:13:32] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[23:13:32] INFO  [APP] [APP] embedder warmed at boot
+[23:13:34] INFO  [FACES] [FACES] camera presence: no face identified
+[23:13:37] INFO  [FACES] [FACES] camera presence: ['Jasper']
+
+[TEXT IN]: Use read_body, then use world to attend to the ball, then read_body again. What changed during your command? Did you select it, and did the body complete it? Use the recorded source and outcome.
+[23:13:40] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[23:13:40] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[23:13:41] INFO  [WAKE] [SLEEP] cam mean=115.3 peak=245 lit
+[23:13:48] INFO  [FACES] [FACES] camera presence: no face identified
+[23:13:49] INFO  [WAKE] [SLEEP] cam mean=114.3 peak=245 lit
+[23:13:51] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[23:13:58] INFO  [WAKE] [SLEEP] cam mean=113.0 peak=246 lit
+[23:13:58] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[23:13:58] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[23:13:58] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=4.00G total=8.59G
+[23:14:06] INFO  [WAKE] [SLEEP] cam mean=113.2 peak=246 lit
+[23:14:16] INFO  [WAKE] [SLEEP] cam mean=115.0 peak=246 lit
+[23:14:24] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The attend ball command was selected by Astra (`source: astra_choice`) but faile'
+[23:14:25] INFO  [WAKE] [SLEEP] cam mean=114.2 peak=245 lit
+[23:14:27] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The body feedback shows recorded changes during the command interval, but they a'
+[23:14:29] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Key observations:\n- Before attending: The body was in a stable but slightly fati'
+[23:14:34] INFO  [WAKE] [SLEEP] cam mean=113.9 peak=245 lit
+[MOUTH]: wav 10863.4 ms played
+[23:14:37] INFO  [BRAIN] [BRAIN] speaking while thinking: '- After attending: The recorded skeletal load and internal levels shifted (e.g.,'
+[23:14:39] INFO  [BRAIN] [BRAIN] speaking while thinking: '- The attend action was dispatched (recorded as `outcome: dispatched`) but never'
+[23:14:41] INFO  [BRAIN] [BRAIN] speaking while thinking: 'No physical movement occurred-the body did not complete the attend gesture.'
+[23:14:41] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_body', 'world', 'read_body'] speaker='Codex'
+[MOUTH]: wav 7446.5 ms played
+[23:14:43] INFO  [WAKE] [SLEEP] cam mean=115.1 peak=246 lit
+[23:14:45] INFO  [FACES] [FACES] camera presence: no face identified
+[23:14:46] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The body's skeletal and internal states were logged before and after the command'
+[23:14:48] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The `attend` action was queued and dispatched, but the `movement_completed` stat'
+[23:14:48] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[23:14:50] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The body's posture and fatigue levels shifted slightly, but this was not tied to'
+[23:14:50] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The recorded changes are likely The body's skeletal and internal states were log'
+[23:14:50] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The `attend` action was queued and dispatched, but the `movement_completed` stat'
+[23:14:50] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The body's posture and fatigue levels shifted slightly, but this was not tied to'
+[TEXT OUT]: The attend ball command was selected by Astra (`source: astra_choice`) but failed to complete (`outcome: lost`, `completion_status: rejected`). The body feedback shows recorded changes during the command interval, but they are not causally linked to the command. Key observations:
+- Before attending: The body was in a stable but slightly fatigued state (shoulders at max fatigue). - After attending: The recorded skeletal load and internal levels shifted (e.g., `effort` dropped to -0.064, `muscle` decreased to -0.008), but the body did not physically move closer to the ball. - The attend action was dispatched (recorded as `outcome: dispatched`) but never completed. No physical movement occurred-the body did not complete the attend gesture. The recorded changes are likely The body's skeletal and internal states were logged before and after the command, but they don't confirm the command's direct effect. The `attend` action was queued and dispatched, but the `movement_completed` status remains false. The body's posture and fatigue levels shifted slightly, but this was not tied to the ball's proximity-it was a simulated observation.
+[23:14:50] INFO  [APP] [CLAIM] I said me effort was low -- I called effort low, and 0.640 is at my 79% percentile
+[23:14:50] INFO  [APP] [SPEECH] diverged at 751; not re-reading
+[23:14:50] INFO  [APP] [TIMING] in=0ms first_wav=47891ms delivered=73031ms
+[23:14:51] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[MOUTH]: wav 8683.1 ms played
+[23:14:52] INFO  [WAKE] [SLEEP] cam mean=115.4 peak=246 lit
+[23:14:57] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[23:15:00] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[23:15:01] INFO  [WAKE] [SLEEP] cam mean=115.1 peak=246 lit
+[MOUTH]: wav 16316.8 ms played
+[23:15:09] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[23:15:10] INFO  [WAKE] [SLEEP] cam mean=115.8 peak=246 lit
+[23:15:12] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[MOUTH]: wav 6156.6 ms played
+[23:15:19] INFO  [WAKE] [SLEEP] cam mean=113.6 peak=245 lit
+[MOUTH]: wav 5747.5 ms played
+[23:15:27] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[MOUTH]: wav 8437.7 ms played
+[23:15:28] INFO  [WAKE] [SLEEP] cam mean=116.6 peak=245 lit
+[23:15:30] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[MOUTH]: wav 6785.0 ms played
+[23:15:37] INFO  [WAKE] [SLEEP] cam mean=114.6 peak=245 lit
+[MOUTH]: wav 8874.7 ms played
+[23:15:47] INFO  [WAKE] [SLEEP] cam mean=117.4 peak=245 lit
+[MOUTH]: wav 11372.8 ms played
+[23:15:56] INFO  [WAKE] [SLEEP] cam mean=112.6 peak=245 lit
+[MOUTH]: wav 6627.7 ms played
+[23:16:04] INFO  [WAKE] [SLEEP] cam mean=115.4 peak=246 lit
+[MOUTH]: wav 9043.5 ms played
+[23:16:13] INFO  [WAKE] [SLEEP] cam mean=117.2 peak=245 lit
+[23:16:15] INFO  [FACES] [FACES] camera presence: no face identified
+[23:16:23] INFO  [WAKE] [SLEEP] cam mean=113.1 peak=245 lit
+[23:16:31] INFO  [WAKE] [SLEEP] cam mean=113.8 peak=246 lit
+[23:16:38] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[23:16:40] INFO  [WAKE] [SLEEP] cam mean=115.0 peak=245 lit
+[23:16:49] INFO  [WAKE] [SLEEP] cam mean=112.2 peak=246 lit
+[23:16:58] INFO  [WAKE] [SLEEP] cam mean=115.9 peak=245 lit
+[23:17:02] INFO  [FACES] [FACES] camera presence: no face identified
+[23:17:06] INFO  [WAKE] [SLEEP] cam mean=116.2 peak=246 lit
+
+[SHUTDOWN] asked to stop (asked by Codex: provide explicit before and after body measurements)
+[23:17:08] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: provide explicit before and after body measurements
+[MOUTH]: wav 4384.6 ms played
+[23:17:12] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[23:17:12] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[23:17:14] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

@@ -222,6 +222,12 @@ class MultiShadowIntegration(unittest.TestCase):
         real_record = el.record_multi_shadow_race
 
         def _record(report, **kw):
+            # Drop any path the caller passed. multi_shadow forwards
+            # ASTRA_EDIT_LEDGER_PATH when it is set -- which conftest now does
+            # for the whole session -- and this stub exists precisely to send
+            # the rows to ITS ledger, so it wins that argument rather than
+            # colliding with it.
+            kw.pop("path", None)
             return real_record(report, path=ledger, **kw)
 
         # Stub eval to constant so race is fast

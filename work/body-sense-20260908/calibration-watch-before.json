@@ -1,0 +1,19 @@
+{
+  "at": 0.0,
+  "audio": {
+    "mode": "off",
+    "status": "off"
+  },
+  "desc": "",
+  "diff": null,
+  "error": "",
+  "fps": 0.0,
+  "generation": 0,
+  "hwnd": 0,
+  "ok": true,
+  "on": false,
+  "pending_change": true,
+  "title": "",
+  "vision_at": 0.0,
+  "where": "centre"
+}

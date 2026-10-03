@@ -1,0 +1,20 @@
+{
+  "description": "Fix import_hint sandbox: local-first ImportError guidance",
+  "target_file": "tools/curriculum_sandbox/si_import_hint.py",
+  "pre_score": 0.9383,
+  "pre_graded": 0.9526,
+  "pre_capability": 0.9322,
+  "pre_commit": "b69e10e2d8499c0979357836d3f113490728de4d",
+  "use_git": true,
+  "timestamp": "2026-08-03T10:14:25",
+  "autonomy": 0.4987,
+  "autonomy_require_contract": false,
+  "arc_open_ts": 1785748465.0509431,
+  "autonomy_threshold": 0.45,
+  "zero_byte_fails": 0,
+  "author": "astra",
+  "task_old_text": "# -*- coding: utf-8 -*-\n\"\"\"SI sandbox: ImportError lesson \u2014 return a local-first hint string.",
+  "task_old_text_source": "auto_target_region",
+  "task_instruction": "Fix import_hint sandbox: local-first ImportError guidance -- copy EXACT old_text (real file region) and replace with real new bytes; never <placeholders>.",
+  "attempts": 2
+}

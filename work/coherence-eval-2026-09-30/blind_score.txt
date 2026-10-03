@@ -1,0 +1,19 @@
+D1: X=A Y=B  votes {'A': 2, 'B': 1, 'tie': 0}  -> A
+D2: X=A Y=B  votes {'A': 3, 'B': 0, 'tie': 0}  -> A
+D3: X=B Y=A  votes {'A': 0, 'B': 3, 'tie': 0}  -> B
+D4: X=A Y=B  votes {'A': 2, 'B': 1, 'tie': 0}  -> A
+D5: X=A Y=B  votes {'A': 0, 'B': 3, 'tie': 0}  -> B
+D6: X=B Y=A  votes {'A': 0, 'B': 3, 'tie': 0}  -> B
+D7: X=B Y=A  votes {'A': 3, 'B': 0, 'tie': 0}  -> A
+D8: X=A Y=B  votes {'A': 0, 'B': 3, 'tie': 0}  -> B
+D9: X=A Y=B  votes {'A': 0, 'B': 3, 'tie': 0}  -> B
+D10: X=A Y=B  votes {'A': 0, 'B': 3, 'tie': 0}  -> B
+
+B chosen (majority) or tied: 6 of 10  (criterion: >= 7)
+dialogues all three graders gave to A: ['D2', 'D7']  (criterion: none)
+
+mean scores (30 gradings per arm per dimension):
+  A {'FOLLOWS': 2.47, 'COHERENT': 2.27, 'GROUNDED': 2.1, 'NATURAL': 2.03}
+  B {'FOLLOWS': 2.9, 'COHERENT': 2.87, 'GROUNDED': 2.27, 'NATURAL': 2.37}
+
+B mean FOLLOWS/COHERENT: 2.9 2.87  (criterion: both >= 3.5)

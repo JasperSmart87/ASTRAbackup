@@ -1,0 +1,159 @@
+{
+  "trace": "c856cb73c1504fd6a5d2918d8814436e",
+  "text_elapsed_s": 12.287090063095093,
+  "response": "I could not finish that request. My model failed while choosing the next action.",
+  "speech_completion": null,
+  "actions": [
+    {
+      "tool": {
+        "minutes": 1,
+        "reason": "User requested one minute of rest.",
+        "action": "rest"
+      },
+      "success": true,
+      "error": null
+    },
+    {
+      "tool": {
+        "detail": "recovery",
+        "recovery_limit": 1,
+        "action": "read_body"
+      },
+      "success": true,
+      "error": null
+    },
+    {
+      "tool": {
+        "name": "model_generation"
+      },
+      "success": false,
+      "error": "The local model returned no usable tool response."
+    }
+  ],
+  "timing": {
+    "cognition.queue_wait": {
+      "count": 1,
+      "total_ms": 0.01,
+      "first_since_start_ms": 23.45,
+      "last_since_start_ms": 23.45
+    },
+    "gpu.queue_wait": {
+      "count": 3,
+      "total_ms": 0.05,
+      "first_since_start_ms": 151.34,
+      "last_since_start_ms": 6366.32
+    },
+    "model.ensure_loaded": {
+      "count": 3,
+      "total_ms": 0.01,
+      "first_since_start_ms": 151.95,
+      "last_since_start_ms": 6367.23
+    },
+    "gpu.memory": {
+      "count": 5,
+      "total_ms": 0,
+      "first_since_start_ms": 153.67,
+      "last_since_start_ms": 6368.53
+    },
+    "model.tokenize": {
+      "count": 2,
+      "total_ms": 17.6,
+      "first_since_start_ms": 165.43,
+      "last_since_start_ms": 3665.91
+    },
+    "model.first_token": {
+      "count": 2,
+      "total_ms": 1991.5,
+      "first_since_start_ms": 1527.78,
+      "last_since_start_ms": 4297.52
+    },
+    "model.generate": {
+      "count": 2,
+      "total_ms": 6136.58,
+      "first_since_start_ms": 3631.78,
+      "last_since_start_ms": 6338.61
+    },
+    "model.call": {
+      "count": 3,
+      "total_ms": 6184.79,
+      "first_since_start_ms": 3633.06,
+      "last_since_start_ms": 6385.91
+    },
+    "tool.execute": {
+      "count": 2,
+      "total_ms": 30.47,
+      "first_since_start_ms": 3649.59,
+      "last_since_start_ms": 6355.72
+    },
+    "tools.turn": {
+      "count": 1,
+      "total_ms": 6248.17,
+      "first_since_start_ms": 6395.1,
+      "last_since_start_ms": 6395.1
+    },
+    "brain.turn": {
+      "count": 1,
+      "total_ms": 6266.87,
+      "first_since_start_ms": 6405.52,
+      "last_since_start_ms": 6405.52
+    },
+    "speech.delivery": {
+      "count": 1,
+      "total_ms": 0,
+      "first_since_start_ms": 6433.58,
+      "last_since_start_ms": 6433.58
+    },
+    "speech.synthesis": {
+      "count": 1,
+      "total_ms": 319.42,
+      "first_since_start_ms": 6756.09,
+      "last_since_start_ms": 6756.09
+    },
+    "speech.playback_started": {
+      "count": 1,
+      "total_ms": 0,
+      "first_since_start_ms": 7190.4,
+      "last_since_start_ms": 7190.4
+    },
+    "speech.audio_playback": {
+      "count": 1,
+      "total_ms": 5426.42,
+      "first_since_start_ms": 12183.52,
+      "last_since_start_ms": 12183.52
+    },
+    "http.chat": {
+      "count": 1,
+      "total_ms": 12189.01,
+      "first_since_start_ms": 12189.05,
+      "last_since_start_ms": 12189.05
+    }
+  },
+  "model_calls": [
+    {
+      "at": 1788916307.3616426,
+      "trace": "c856cb73c1504fd6a5d2918d8814436e",
+      "stage": "model.generate",
+      "elapsed_ms": 3464.75,
+      "input_tokens": 2886,
+      "output_tokens": 21,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 3631.78
+    },
+    {
+      "at": 1788916310.0684013,
+      "trace": "c856cb73c1504fd6a5d2918d8814436e",
+      "stage": "model.generate",
+      "elapsed_ms": 2671.83,
+      "input_tokens": 1670,
+      "output_tokens": 19,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 6338.61
+    }
+  ],
+  "observed_publishers": [
+    "acf1d23c-4e2f-4253-b760-dcd30d8b243f"
+  ],
+  "skeletal_unavailable_samples": 0
+}

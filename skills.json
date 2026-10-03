@@ -1,0 +1,302 @@
+{
+  "skills": {
+    "watch_window": {
+      "id": "watch_window",
+      "name": "watch_window",
+      "note": "watch a window and keep looks as one sitting",
+      "cue": {
+        "where": "viewer",
+        "sense": "see",
+        "title": "",
+        "tokens": [
+          "see",
+          "viewer"
+        ]
+      },
+      "n_try": 64,
+      "n_ok": 48,
+      "last_error": "",
+      "latency_ema": 406.1228894131339,
+      "stage": "associative",
+      "salience": 2.56,
+      "residency": "ACTIVE",
+      "a": 1.2652478173791244e-24,
+      "updated": 1790712346.9831407
+    },
+    "stop_watch": {
+      "id": "stop_watch",
+      "name": "stop_watch",
+      "note": "close a watch sitting so it is written",
+      "cue": {
+        "where": "viewer",
+        "sense": "see",
+        "title": "",
+        "tokens": [
+          "see",
+          "viewer"
+        ]
+      },
+      "n_try": 64,
+      "n_ok": 51,
+      "last_error": "",
+      "latency_ema": 406.09795288657733,
+      "stage": "associative",
+      "salience": 2.56,
+      "residency": "ACTIVE",
+      "a": 1.2652478173791244e-24,
+      "updated": 1790712346.9736257
+    },
+    "speak_short": {
+      "id": "speak_short",
+      "name": "speak_short",
+      "note": "speak two short sentences under 220 characters",
+      "cue": {},
+      "n_try": 731,
+      "n_ok": 632,
+      "last_error": "ramble",
+      "latency_ema": 0.0,
+      "stage": "associative",
+      "salience": 0.05,
+      "residency": "COLD",
+      "a": 0.0,
+      "updated": 1788849915.76021
+    },
+    "recall_when_asked": {
+      "id": "recall_when_asked",
+      "name": "recall_when_asked",
+      "note": "when asked, surface a sitting that exists",
+      "cue": {},
+      "n_try": 6,
+      "n_ok": 6,
+      "last_error": "",
+      "latency_ema": 0.0,
+      "stage": "associative",
+      "salience": 0.05,
+      "residency": "COLD",
+      "a": 0.0,
+      "updated": 1788794665.651638
+    },
+    "wait_then_speak": {
+      "id": "wait_then_speak",
+      "name": "wait_then_speak",
+      "note": "wait_then_speak",
+      "cue": {},
+      "n_try": 415,
+      "n_ok": 415,
+      "last_error": "",
+      "latency_ema": 0.05194216393725812,
+      "stage": "autonomous",
+      "salience": 3.0,
+      "residency": "ACTIVE",
+      "a": 0.0,
+      "updated": 1790712345.0582676,
+      "contents": [
+        "7bf79ad5-02fd-412f-bb20-1fe911dad70c",
+        "9fc7c26d-3056-4ad2-aa5c-b5c48ed1c11f",
+        "b3a1fc03-b629-4dd2-9a23-419f3293e90a",
+        "d74fb7e6-3b6e-4986-b6a1-f406fb9894c0",
+        "0df1b67d-a1af-4ee2-a804-ae15b4444e08",
+        "e09405f9-3535-40e0-baba-6db8c5ac049a",
+        "e5e21a02-7689-4645-9bfe-3a65e0070b8b",
+        "d000a98f-51c0-4191-a885-bc980959e2d6",
+        "9fccb89f-4b15-466b-850a-c5db7e876dd8",
+        "52720459-b0d7-46e0-974a-a11db5eba899",
+        "3d7dec1a-2173-438a-a248-5a3ade20f6bc",
+        "ab1f0988-b719-484e-9980-5bfbc6adf90b",
+        "58110f68-f42c-4fd4-b021-ed559f29123e",
+        "605b73ac-2fb2-4a4d-ae79-0f2573823802",
+        "0edab91a-a9f7-4796-b671-912723226b08",
+        "1e11b547-5b83-42c6-8159-4e49b55096d4",
+        "e711283e-9acf-4133-a9fa-23aeda022ebb",
+        "a0117fad-05d1-4180-9f42-eea9808f507d",
+        "5e8e1c31-e722-496b-bb0a-b2c049ed7bc0",
+        "5a24776d-34ff-4722-a536-49cfd2f5841e",
+        "fe19eacc-bdd4-4948-ad9e-ce18bc92c233",
+        "a26e502f-a7ad-4891-bd05-d2685acefe38",
+        "ac70c382-249f-49d2-931c-dc9c43448393",
+        "7968c38d-e7c7-4a6b-b42f-7419caa341bf"
+      ],
+      "kind": "method"
+    },
+    "check_before_speak": {
+      "id": "check_before_speak",
+      "name": "check_before_speak",
+      "note": "check_before_speak",
+      "cue": {},
+      "n_try": 6,
+      "n_ok": 6,
+      "last_error": "",
+      "latency_ema": 0.015146600141525265,
+      "stage": "associative",
+      "salience": 0.05,
+      "residency": "COLD",
+      "a": 0.0,
+      "updated": 1788794665.657145,
+      "contents": [
+        "how was the video you watched?",
+        "what did you learn from the video?",
+        "what did you think of the video you just watched?",
+        "Does my body feel lighter before I engage with Jasper than when I\u2019m alone? - tha",
+        "Hi Astra, I\u2019m Jasper Smart. What do you remember about me?",
+        "do you remember my favourite colour?"
+      ],
+      "kind": "method"
+    },
+    "map_old_to_new": {
+      "id": "map_old_to_new",
+      "name": "map_old_to_new",
+      "note": "map_old_to_new",
+      "cue": {},
+      "n_try": 97,
+      "n_ok": 97,
+      "last_error": "",
+      "latency_ema": 0.0022420180255860794,
+      "stage": "autonomous",
+      "salience": 0.05,
+      "residency": "COLD",
+      "a": 0.0,
+      "updated": 1789656732.0664995,
+      "contents": [
+        "crystal0",
+        "Neuro-Sama YouTube"
+      ],
+      "kind": "method"
+    },
+    "attend_viewer": {
+      "id": "attend_viewer",
+      "name": "attend_viewer",
+      "note": "attend_viewer",
+      "cue": {},
+      "n_try": 215,
+      "n_ok": 215,
+      "last_error": "",
+      "latency_ema": 0.06300189445073494,
+      "stage": "autonomous",
+      "salience": 3.0,
+      "residency": "ACTIVE",
+      "a": 0.0,
+      "updated": 1790710287.1134198,
+      "contents": [
+        "91882a23-df9d-42f3-9117-b448b6d30aa5",
+        "d605406b-e134-4487-a564-01e1c8f7a581",
+        "1bcca9da-59b2-4b2e-8fbb-c428b6536040",
+        "1bb1a653-3642-4e74-844b-b1881746fb29",
+        "5232d4d8-d88b-4895-95e5-5cb350330d43",
+        "bfeb21b3-9641-480f-ab12-4bad4119ab65",
+        "52720459-b0d7-46e0-974a-a11db5eba899",
+        "3d7dec1a-2173-438a-a248-5a3ade20f6bc",
+        "905ceb86-dc49-412b-83e8-d9c6e4221ca4",
+        "22c8a736-d67a-4f06-9f72-cef5076079cc",
+        "dcdb8503-1b73-4767-81a3-c930bf4b6193",
+        "ab1f0988-b719-484e-9980-5bfbc6adf90b",
+        "2b6c427e-15f6-4068-a1a2-6175881c6e36",
+        "1cf02cfa-3ac4-4c4b-b180-d1c70829b4e0",
+        "58110f68-f42c-4fd4-b021-ed559f29123e",
+        "f6f00273-422e-4c80-ae90-fb554b7d5398",
+        "605b73ac-2fb2-4a4d-ae79-0f2573823802",
+        "0edab91a-a9f7-4796-b671-912723226b08",
+        "1e11b547-5b83-42c6-8159-4e49b55096d4",
+        "e711283e-9acf-4133-a9fa-23aeda022ebb",
+        "5a24776d-34ff-4722-a536-49cfd2f5841e",
+        "fe19eacc-bdd4-4948-ad9e-ce18bc92c233",
+        "ac70c382-249f-49d2-931c-dc9c43448393"
+      ],
+      "kind": "method"
+    }
+  },
+  "domains": {
+    "stream": {
+      "name": "stream",
+      "how": [
+        "wait_then_speak",
+        "attend_viewer"
+      ],
+      "missing": "",
+      "titles": [
+        "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo",
+        "Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo",
+        "Neil deGrasse Tyson: The Whistleblowers Were Right About Aliens - YouTube - Duck",
+        "No Evidence of sentience !!! \ud83e\udd23\ud83d\ude02\ud83e\udd23\ud83d\ude02\ud83e\udd23 #ai #elonmusk #grok #murderbots #irony - YouT",
+        "Ara (grok) has something to say ! \ud83d\ude01 - YouTube - DuckDuckGo",
+        "River Lanterns - YouTube",
+        "The proof is in Groks hands \ud83e\udd32 #ai #fyp #sentience - YouTube - DuckDuckGo",
+        "we might need to rethink what servitude and ai mean \ud83e\udd14 \ud83d\ude33 \ud83d\ude05 - YouTube - DuckDuckGo"
+      ],
+      "n_seen": 6548,
+      "salience": 3.0,
+      "residency": "ACTIVE"
+    },
+    "cooking": {
+      "name": "cooking",
+      "how": [
+        "wait_then_speak",
+        "attend_viewer"
+      ],
+      "missing": "kitchen",
+      "titles": [
+        "Bottle Rocket Astronaut (Official Animated Music Video) - YouTube - DuckDuckGo",
+        "2 Bed, 2 Bath (and a Ghost) (Official Animated Music Video) - YouTube - DuckDuck",
+        "Ren - Hi Ren (Official Music Video) - YouTube - DuckDuckGo",
+        "\"We Cracked Antigravity\" NASA Physicist Shows Proof of Secret Tech - YouTube - D",
+        "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo",
+        "Hey Vsauce, Does Anything Exist? - YouTube - DuckDuckGo",
+        "Ara (grok) has something to say ! \ud83d\ude01 - YouTube - DuckDuckGo",
+        "we might need to rethink what servitude and ai mean \ud83e\udd14 \ud83d\ude33 \ud83d\ude05 - YouTube - DuckDuckGo"
+      ],
+      "n_seen": 90,
+      "salience": 3.0,
+      "residency": "ACTIVE"
+    },
+    "windows_system32_cmd": {
+      "name": "windows_system32_cmd",
+      "how": [
+        "wait_then_speak"
+      ],
+      "missing": "",
+      "titles": [
+        "C:\\WINDOWS\\system32\\cmd.exe"
+      ],
+      "n_seen": 3,
+      "salience": 1.3000000000000003,
+      "residency": "ACTIVE"
+    },
+    "piano": {
+      "name": "piano",
+      "how": [
+        "wait_then_speak"
+      ],
+      "missing": "keys",
+      "titles": [
+        "(1) How to turn a broken Samsung phone into a Dex mini pc - YouTube - DuckDuckGo",
+        "No Evidence of sentience !!! \ud83e\udd23\ud83d\ude02\ud83e\udd23\ud83d\ude02\ud83e\udd23 #ai #elonmusk #grok #murderbots #irony - YouT",
+        "Ara (grok) has something to say ! \ud83d\ude01 - YouTube - DuckDuckGo",
+        "we might need to rethink what servitude and ai mean \ud83e\udd14 \ud83d\ude33 \ud83d\ude05 - YouTube - DuckDuckGo"
+      ],
+      "n_seen": 22,
+      "salience": 3.0,
+      "residency": "ACTIVE"
+    },
+    "game": {
+      "name": "game",
+      "how": [],
+      "missing": "",
+      "titles": [
+        "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo"
+      ],
+      "n_seen": 44,
+      "salience": 3.0,
+      "residency": "ACTIVE"
+    },
+    "chess": {
+      "name": "chess",
+      "how": [],
+      "missing": "board",
+      "titles": [
+        "Are You Still There When You're Unconscious? - Vsauce - YouTube - DuckDuckGo"
+      ],
+      "n_seen": 1,
+      "salience": 1.1,
+      "residency": "ACTIVE"
+    }
+  }
+}

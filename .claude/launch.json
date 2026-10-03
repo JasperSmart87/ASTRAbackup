@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "vessel-lab",
+      "runtimeExecutable": "C:\\Astra\\ASTRA-main\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "vessel_dev.py",
+        "--port",
+        "8099"
+      ],
+      "port": 8099
+    }
+  ]
+}

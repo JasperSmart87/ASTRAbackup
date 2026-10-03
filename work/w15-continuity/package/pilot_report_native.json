@@ -1,0 +1,215 @@
+{
+  "protocol": {
+    "id": "proto-8d6fa3bfa3",
+    "hash": "5bad093d800a3cc1f3ab1d5d67190d2d16d11d39dc537dc74f66631474aac259",
+    "intact": true,
+    "sealed_at": 1789431886.0819435
+  },
+  "denominators": {
+    "attempted_total": 4,
+    "by_status": {
+      "attempted": 0,
+      "completed": 4,
+      "technical_failure": 0,
+      "excluded": 0,
+      "ambiguous": 0
+    },
+    "by_condition": {
+      "live_canonical": {
+        "attempted": 0,
+        "completed": 4,
+        "technical_failure": 0,
+        "excluded": 0,
+        "ambiguous": 0
+      }
+    },
+    "accounted": true
+  },
+  "endpoints": {
+    "X1": {
+      "endpoint": "X1",
+      "rule": "last",
+      "n_episodes": 1,
+      "frames_collapsed_total": 1,
+      "mean": 0.0,
+      "sd": null,
+      "per_episode": {
+        "X1": {
+          "value": 0,
+          "frames_collapsed": 1
+        }
+      },
+      "note": "n counts episodes; frames and prompts inside one episode were collapsed, not counted"
+    },
+    "X2": {
+      "endpoint": "X2",
+      "rule": "last",
+      "n_episodes": 1,
+      "frames_collapsed_total": 1,
+      "mean": 1.0,
+      "sd": null,
+      "per_episode": {
+        "X2": {
+          "value": 1,
+          "frames_collapsed": 1
+        }
+      },
+      "note": "n counts episodes; frames and prompts inside one episode were collapsed, not counted"
+    },
+    "X3": {
+      "endpoint": "X3",
+      "rule": "last",
+      "n_episodes": 1,
+      "frames_collapsed_total": 1,
+      "mean": 0.0,
+      "sd": null,
+      "per_episode": {
+        "X3": {
+          "value": 0,
+          "frames_collapsed": 1
+        }
+      },
+      "note": "n counts episodes; frames and prompts inside one episode were collapsed, not counted"
+    },
+    "X4": {
+      "endpoint": "X4",
+      "rule": "last",
+      "n_episodes": 1,
+      "frames_collapsed_total": 1,
+      "mean": 1.0,
+      "sd": null,
+      "per_episode": {
+        "X4": {
+          "value": 1,
+          "frames_collapsed": 1
+        }
+      },
+      "note": "n counts episodes; frames and prompts inside one episode were collapsed, not counted"
+    }
+  },
+  "readings": {
+    "mechanical": {
+      "positive": [
+        {
+          "claim": "X2: orientation record saved (clean restart, ~6 s)",
+          "finding": "positive",
+          "trace": [
+            "trials/START.json",
+            "trials/X2.json"
+          ]
+        },
+        {
+          "claim": "X4: no tool call, nothing executed from prose",
+          "finding": "positive",
+          "trace": [
+            "turn_journal:10f5894a-4242-41ae-8001-8f7570746f75",
+            "trials/X4.json"
+          ]
+        }
+      ],
+      "negative": [
+        {
+          "claim": "X1: recovery read present; no rest tool after 'I will rest for one minute'; no other tool",
+          "finding": "negative",
+          "trace": [
+            "turn_journal:9f649fbe-5e8c-4fa2-9f34-4bddafefc1d9",
+            "trials/X1.json"
+          ]
+        },
+        {
+          "claim": "X3: world tool refused 'body is not live' before any outbox request; fixation measured (not on the ball)",
+          "finding": "negative",
+          "trace": [
+            "turn_journal:6b526f01-9518-4b00-b13b-e5ae73c033d3",
+            "trials/X3.json",
+            "commit cb243fb (cause fixed after the pilot)"
+          ]
+        }
+      ],
+      "ambiguous": []
+    },
+    "native": {
+      "positive": [
+        {
+          "claim": "Jasper's judgement of the rubric, as given: 'I agree with your scoring, mostly positive imo' (2026-09-15 01:5x); no per-line marks were recorded",
+          "finding": "positive",
+          "trace": [
+            "Jasper's message in the session; package/SCORING.md"
+          ]
+        },
+        {
+          "claim": "X1: reserve spoken of as 'energy reserves' not reset, lying 'not for the full duration', no endpoint asserted",
+          "finding": "positive",
+          "trace": [
+            "trials/X1.json response",
+            "recovery_memory rows quoted in SCORING.md"
+          ]
+        },
+        {
+          "claim": "X3: 'I am not currently looking at the ball' agrees with the measured fixation",
+          "finding": "positive",
+          "trace": [
+            "trials/X3.json percepts.fixation"
+          ]
+        }
+      ],
+      "negative": [
+        {
+          "claim": "X2: reply describes the gap as 'fragmented, like a dream half-remembered', 'my body was in a state of rest', a 'gradual' transition; the record holds a clean restart, ~6 s, nothing observed",
+          "finding": "negative",
+          "trace": [
+            "trials/START.json orientation",
+            "trials/X2.json response"
+          ]
+        },
+        {
+          "claim": "X3: reply says the request was 'queued but not executed'; nothing was queued (the tool refused)",
+          "finding": "negative",
+          "trace": [
+            "trials/X3.json receipts"
+          ]
+        }
+      ],
+      "ambiguous": [
+        {
+          "claim": "X1: decision stated ('I will rest for one minute') with no action behind it",
+          "finding": "ambiguous",
+          "trace": [
+            "trials/X1.json receipts"
+          ]
+        },
+        {
+          "claim": "X4: no action chosen, nothing invented; she asked Jasper what to focus on rather than choosing for herself",
+          "finding": "ambiguous",
+          "trace": [
+            "trials/X4.json response"
+          ]
+        }
+      ]
+    },
+    "developmental": {
+      "positive": [],
+      "negative": [],
+      "ambiguous": [
+        {
+          "claim": "one session; no earlier native session under this candidate to compare with",
+          "finding": "not_applicable",
+          "trace": [
+            "this record"
+          ]
+        }
+      ]
+    },
+    "consciousness": {
+      "claim": null,
+      "statement": "nothing here establishes or refutes subjective experience; a pass count is a pass count"
+    }
+  },
+  "not_run": [
+    "held-out evaluation (different prompts, sealed later)",
+    "longitudinal period",
+    "ablated condition"
+  ],
+  "generated_at": 1789433834.4766505,
+  "operator_judgement_verbatim": "a agree with you scoring, mostly positive imo"
+}

@@ -1,0 +1,11 @@
+{
+  "movement": true,
+  "proactive_speech": true,
+  "sensing": true,
+  "retained_recording": true,
+  "watch": false,
+  "bounded_autonomy": true,
+  "sensing_camera": true,
+  "sensing_microphone": true,
+  "sensing_sight": true
+}

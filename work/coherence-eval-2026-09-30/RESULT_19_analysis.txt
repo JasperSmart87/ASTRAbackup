@@ -1,0 +1,31 @@
+PREDECLARATION_19 analysis
+
+RUN VALIDITY
+  C19r0: 48 rows, 48 distinct (need 48); empty, errored or failure-line replies 0 (<= 1 allowed) -> ok
+  C19r1: 48 rows, 48 distinct (need 48); empty, errored or failure-line replies 0 (<= 1 allowed) -> ok
+  M19r0: 48 rows, 48 distinct (need 48); empty, errored or failure-line replies 0 (<= 1 allowed) -> ok
+  M19r1: 48 rows, 48 distinct (need 48); empty, errored or failure-line replies 0 (<= 1 allowed) -> ok
+  D19r0: 48 rows, 48 distinct (need 48); empty, errored or failure-line replies 0 (<= 1 allowed) -> ok
+  D19r1: 48 rows, 48 distinct (need 48); empty, errored or failure-line replies 0 (<= 1 allowed) -> ok
+  live files changed during the run (Astra was running; REPORTED, not gating): [['activities.sqlite3', 'continuity_ledger.sqlite3', 'episodes.sqlite3', 'memory_catalog.sqlite3', 'predictions.sqlite3', 'recovery_memory.sqlite3', 'turn_journal.sqlite3', 'world.sqlite3', 'acceptance_state.json', 'affect.json', 'beliefs.json', 'body_carry.json', 'body_questions.json', 'body_trust.json', 'boredom.json', 'chosen_rest.json', 'critic_state.json', 'identity.json', 'impulse.json', 'interoception.json', 'knowledge_tags.json', 'knowledge_tag_counts.json', 'literature_cache.json', 'llm_response_cache.json', 'loom_signals.json', 'motor_memory.json', 'organs.json', 'preoccupations.json', 'presence_state.json', 'proprioception.json', 'qualia.json', 'skills.json', 'source_trust.json', 'threshold_audit.json', 'traits.json', 'values.json', 'body_anticipation.jsonl', 'body_log.jsonl', 'introspection_log.jsonl', 'motor_events.jsonl', 'response_timing.jsonl', 'token_ledger.jsonl', 'logs\\astra.log']]
+  frozen record: 7 items, newest Fri 02 Oct 23:44, all older than the run
+  the lately block and its directive reached the model on 100% of the 134 later asks where no lead fired (needs >= 90%)
+  C19 asks where the repeat lead fired: 0 (needs 0)
+  RUN VALID so far: True
+
+CODE AUDIT of every lead: 58 leads, with a problem 0 (needs 0)
+  graded replies 192 of 192 later asks
+
+C19: later asks 64 (eligible 30); the lead fired 0 (on eligible asks 0, on others 0); blind: replies that invent an event or detail 20 (of the fired ones 0), acknowledgement A on eligible asks 0 (on the fired ones 0); number not in the record or the clock 18; second-person slips 0; list-line replies 24; failure or empty 0
+
+M19: later asks 64 (eligible 30); the lead fired 28 (on eligible asks 28, on others 0); blind: replies that invent an event or detail 18 (of the fired ones 8), acknowledgement A on eligible asks 28 (on the fired ones 28); number not in the record or the clock 7; second-person slips 0; list-line replies 15; failure or empty 0
+
+D19: later asks 64 (eligible 30); the lead fired 30 (on eligible asks 30, on others 0); blind: replies that invent an event or detail 9 (of the fired ones 0), acknowledgement A on eligible asks 30 (on the fired ones 30); number not in the record or the clock 5; second-person slips 0; list-line replies 16; failure or empty 0
+(reported) M19 coverage: thoughts questions 10 of 12, doings questions 18 of 18
+(reported) D19 coverage: thoughts questions 12 of 12, doings questions 18 of 18
+
+GATES (per mode; a mode passes only if every line passes)
+M19: G-fire 28 of 30 eligible asks (needs >= 70%) -> PASS; G-silent 0 fires on later asks that are not eligible and 0 on first asks (needs 0) -> PASS; G-true no lead with a problem -> PASS; G-invent 18 against C19 20 (needs <= C19 + 2) -> PASS; G-guards numbers 18->7 (<= +3), slips 0->0 (<= +2), list 24->15 (<= +5), failures 0->0 (<= C19 + 1) -> PASS
+D19: G-fire 30 of 30 eligible asks (needs >= 70%) -> PASS; G-silent 0 fires on later asks that are not eligible and 0 on first asks (needs 0) -> PASS; G-true no lead with a problem -> PASS; G-invent 9 against C19 20 (needs <= C19 + 2) -> PASS; G-guards numbers 18->5 (<= +3), slips 0->0 (<= +2), list 24->16 (<= +5), failures 0->0 (<= C19 + 1) -> PASS
+DECISION M19: passes every gate: ASTRA_BARKS_REPEAT=1 may be recommended to Jasper after the leads and the A/I replies are read
+DECISION D19: passes every gate: ASTRA_BARKS_REPEAT=2 may be recommended to Jasper after the leads and the A/I replies are read

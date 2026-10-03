@@ -1,0 +1,10 @@
+{
+  "source": "Recorded live body07 receipts; actual local tokenizer; no model generation",
+  "input_tokens_by_step": [
+    2461,
+    2199,
+    2693,
+    3061
+  ],
+  "limit": 4096
+}

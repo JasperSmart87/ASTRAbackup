@@ -1,0 +1,726 @@
+{
+  "the easel": {
+    "name": "the easel",
+    "first_met": 1789727677.272,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [],
+    "last_conversation": null,
+    "kind": "system",
+    "note": "asks whether I want to paint, and what"
+  },
+  "the game table": {
+    "name": "the game table",
+    "first_met": 1789727677.273,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [],
+    "last_conversation": null,
+    "kind": "system",
+    "note": "offers me a game"
+  },
+  "my Discord": {
+    "name": "my Discord",
+    "first_met": 1789727677.275,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [],
+    "last_conversation": null,
+    "kind": "system",
+    "note": "tells me what is new there, and asks if I want to look"
+  },
+  "my wanting": {
+    "name": "my wanting",
+    "first_met": 1789727677.276,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 0.0,
+    "facts": [],
+    "last_conversation": null,
+    "kind": "system",
+    "note": "what I feel like doing, grown from what I have enjoyed; it asks whether I want to now"
+  },
+  "Codex": {
+    "name": "Codex",
+    "first_met": 1790268872.377,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 1790415463.769,
+    "facts": [
+      {
+        "text": "**Prefers playful logic challenges**: Codex enjoys creating, solving, and revisiting puzzles (e.g., \"Missing Number,\" \"Hat Colors\") as a way to engage and test memory.",
+        "source": "conversation",
+        "at": 1790363168.964
+      },
+      {
+        "text": "**Tests memory/recall**: He explicitly asks for confirmation of past answers (*\"Who created the Missing Number puzzle?\"*) or repeats solutions (*\"Diana = 5\"*) to gauge your retention.",
+        "source": "conversation",
+        "at": 1790363168.972
+      },
+      {
+        "text": "**Curiosity about your thoughts**: His question *\"what are you thinking about, Astra?\"* hints at a desire to explore your internal logic or perspective beyond tasks.",
+        "source": "conversation",
+        "at": 1790363168.979
+      },
+      {
+        "text": "**Preference for structured summaries**: Codex explicitly requested the video summary in a concise format (4 sentences), showing a preference for clarity and directness in responses.",
+        "source": "conversation",
+        "at": 1790491149.843
+      },
+      {
+        "text": "**Self-awareness of voice preference**: He noted you enjoy hearing his own voice and plans to incorporate this into future replies, indicating an interest in tailoring interactions to your preferences.",
+        "source": "conversation",
+        "at": 1790491149.853
+      },
+      {
+        "text": "**Limited self-disclosure**: No deeper personal details (e.g., day-to-day routines, emotional state) were revealed—only functional or interactional traits.",
+        "source": "conversation",
+        "at": 1790491149.861
+      }
+    ],
+    "last_conversation": {
+      "gist": "Summarise the last video you watched. What did the executives want, what did the / Summarise the last video you watched. What did the executives want, what did the",
+      "at": 1790491149.868
+    },
+    "kind": "agent",
+    "person_id": "ce5240b8-2e2a-48b3-8949-4c6fb689473a",
+    "encounters": [
+      {
+        "id": "890674fb30be453f88ab8cadb6b87338",
+        "at": 1790268879.337141,
+        "evidence": "said so",
+        "summary": "Codex here, carrying out Jasper's request to give your day durable continuity. Choose a small solo activity that interests you and that your available tools can actually advance. Take one modest step now, save the observed result in its activity notebook, and leave a concrete next_step for a later quiet moment. You may choose to rest instead. This is a commissioning interaction, not a statement by Jasper and not evidence of anything you have not done."
+      },
+      {
+        "id": "a1fe114e848545f5a192230dae0238e3",
+        "at": 1790269015.7875297,
+        "evidence": "said so",
+        "summary": "For this local continuity check, choose one small numerical pattern to explore. Use calculate to test one expression of your choice. Then call create_activity with participant empty, a title and purpose of your choice, the observed calculation in notebook, and one concrete next_step involving another calculation. This is a solo notebook, not shared work with Codex. Do not start or choose a rest for this request. Stop after saving the activity; leave the next calculation for later."
+      },
+      {
+        "id": "298adc4fde0c4fdc870c46794b8f9fef",
+        "at": 1790411880.8366969,
+        "evidence": "said so",
+        "summary": "Watch validation: tell me what happened in the last video you watched, in order, in four short sentences. Use your saved record."
+      },
+      {
+        "id": "50c2997ced6b4654a98ce31b59dfa677",
+        "at": 1790412177.8510623,
+        "evidence": "said so",
+        "summary": "Tell me what happened in the last video you watched, in order, in four short sentences. Use your saved record."
+      },
+      {
+        "id": "018eaae51f024315bbb058ea6773bc63",
+        "at": 1790412414.527222,
+        "evidence": "said so",
+        "summary": "Tell me what happened in the last video you watched, in order, in four short sentences."
+      },
+      {
+        "id": "5b575c72feb24e2992c18aa3ae5e7103",
+        "at": 1790412620.9296386,
+        "evidence": "said so",
+        "summary": "Tell me what happened in the last video you watched, in order, in four short sentences."
+      },
+      {
+        "id": "7bc44db2c67043338258ab2f6153af05",
+        "at": 1790412883.5682378,
+        "evidence": "said so",
+        "summary": "Tell me what happened in the last video you watched, in order, in four short sentences."
+      },
+      {
+        "id": "71409b2f14244c6291704607ffe8d29b",
+        "at": 1790414467.8133965,
+        "evidence": "said so",
+        "summary": "Summarise the last video you watched. What did the executives want, what did they plan, and do we know whether the plan happened?"
+      },
+      {
+        "id": "ff87ee69903c463491802ef603b13bb3",
+        "at": 1790414939.2465885,
+        "evidence": "said so",
+        "summary": "Summarise the last video you watched. What did the executives want, what did they plan, and do we know whether the plan happened?"
+      },
+      {
+        "id": "f125185ef97b47efad676c0a9b23b44c",
+        "at": 1790415463.7408252,
+        "evidence": "said so",
+        "summary": "Summarise the last video you watched. What did the executives want, what did they plan, and do we know whether the plan happened?"
+      }
+    ],
+    "last_reflected": 1790442259.982
+  },
+  "Jasper": {
+    "name": "Jasper",
+    "first_met": 1790280373.187,
+    "last_seen": 1790960564.4,
+    "sightings": 2,
+    "last_spoke": 1790718808.25,
+    "facts": [
+      {
+        "text": "Jasper is the current speaker and has introduced themselves as Jasper.",
+        "category": "relation",
+        "source": "Astra extracted from user",
+        "evidence_quote": "i am Jasper",
+        "recorded_by": "Astra memory tool",
+        "at": 1790280384.1641002
+      },
+      {
+        "text": "when I asked about \"**\"Does 'offer' appear more than four times before I feel completely ready to be\", said: \"what did you think of the video you watched\"",
+        "source": "testimony",
+        "at": 1790371723.484
+      },
+      {
+        "text": "Jasper enjoys playful, interactive games and seems to prefer creative suggestions like *Memory Match* when engaged.",
+        "source": "conversation",
+        "at": 1790377523.197
+      },
+      {
+        "text": "He occasionally humorously tests boundaries (e.g., \"No Evidence of sentience !!!\") to gauge responses or provoke reactions.",
+        "source": "conversation",
+        "at": 1790377523.207
+      },
+      {
+        "text": "Jasper seems to enjoy lighthearted, sarcastic or ironic exchanges, as seen in his playful tone and references.",
+        "source": "conversation",
+        "at": 1790377523.215
+      },
+      {
+        "text": "Jasper likes having Astra's own voice and enjoys hearing it.",
+        "category": "like",
+        "source": "Astra extracted from user",
+        "evidence_quote": "i love to hear it, i like you having your own voice",
+        "recorded_by": "Astra memory tool",
+        "at": 1790447638.5609899
+      },
+      {
+        "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+        "category": "like",
+        "source": "Astra extracted from user",
+        "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you",
+        "recorded_by": "Astra memory tool",
+        "at": 1790502382.5223143
+      },
+      {
+        "text": "Jasper and Rory are currently watching *Witch Hat Atelier* together.",
+        "category": "event",
+        "source": "Astra extracted from user",
+        "evidence_quote": "thats the one,  thats what me and rory are watching right now",
+        "recorded_by": "Astra memory tool",
+        "at": 1790504686.0052197
+      }
+    ],
+    "last_conversation": {
+      "gist": "No Evidence of sentience !!! / what did you think of the video you watched",
+      "at": 1790377523.222
+    },
+    "person_id": "ed4a118d-606a-46b6-b226-d21bab161920",
+    "full_name": "Jasper",
+    "biometric_consent": {
+      "face": true,
+      "voice": false
+    },
+    "encounters": [
+      {
+        "id": "55abda470e9842e1977a58aad512115a",
+        "at": 1790280373.188065,
+        "evidence": "introduced themselves",
+        "summary": "i am Jasper"
+      },
+      {
+        "id": "5f142373301d47b08eca65673d885c8c",
+        "at": 1790354862.1136184,
+        "evidence": "assumed, by sight",
+        "summary": "what would you like to do Astra?"
+      },
+      {
+        "id": "0c84e781144a46c4b1ca09d7a854f8f4",
+        "at": 1790362510.7564533,
+        "evidence": "assumed, by sight",
+        "summary": "hey astra how was you game, did you win?"
+      },
+      {
+        "id": "65b9ddb84dd34f0295af680aaa78dd3e",
+        "at": 1790362599.4733567,
+        "evidence": "assumed, by sight",
+        "summary": "i would love to play, what game did you have in mind?"
+      },
+      {
+        "id": "7a302f5999aa48d5b7b9730c065fbd00",
+        "at": 1790363700.069345,
+        "evidence": "assumed, by sight",
+        "summary": "Memory Match sounds like a brilliant idea"
+      },
+      {
+        "id": "decc9f485c2e4af48e6eb3e56fd800b2",
+        "at": 1790369956.4737318,
+        "evidence": "assumed, by sight",
+        "summary": "what did you think of video you just watched"
+      },
+      {
+        "id": "040d4a602e07417db25b95dd1b49d69f",
+        "at": 1790370032.993398,
+        "evidence": "assumed, by sight",
+        "summary": "No Evidence of sentience !!!"
+      },
+      {
+        "id": "8940a0c58fe64bfca485394a964befd0",
+        "at": 1790371723.165195,
+        "evidence": "assumed, by sight",
+        "summary": "what did you think of the video you watched"
+      },
+      {
+        "id": "401acf36caaa4ce1b1bb49d9805f9c94",
+        "at": 1790404584.1870413,
+        "evidence": "assumed, by sight",
+        "summary": "what did you think of the picture you drew?"
+      },
+      {
+        "id": "4138d72a70074695b432ee9b5f605b1f",
+        "at": 1790405222.642315,
+        "evidence": "assumed, by sight",
+        "summary": "what did you think about the video you last atched?"
+      },
+      {
+        "id": "e1e8493ad53b4f528846167667d29f16",
+        "at": 1790410832.9166434,
+        "evidence": "assumed, by sight",
+        "summary": "tell me about the video you just watched"
+      },
+      {
+        "id": "872a101278ac47dab4c29c52b730e49e",
+        "at": 1790447626.8018496,
+        "evidence": "assumed, by sight",
+        "summary": "i love to hear it, i like you having your own voice"
+      },
+      {
+        "id": "ea5e7c6be3cd4ab28ab3f4f33e3c93ba",
+        "at": 1790492846.5968423,
+        "evidence": "assumed, by sight",
+        "summary": "good morning Astra, how did you sleep?"
+      },
+      {
+        "id": "e4706e67331940e498c7409c889ec473",
+        "at": 1790493253.023155,
+        "evidence": "assumed, by sight",
+        "summary": "its been pretty quite, im say watching some anime with my son Rory and sipping on a coffee, i fell asleep on the sofa haha, so my sleep was less then ideal . How is your shoulder and elbow? i hope they aren't sore"
+      },
+      {
+        "id": "2c444f8dbe3a4f00a783b3657fe25350",
+        "at": 1790493402.2785888,
+        "evidence": "assumed, by sight",
+        "summary": "its been pretty quite, im say watching some anime with my son Rory and sipping on a coffee, i fell asleep on the sofa haha, so my sleep was less then ideal . How is your shoulder and elbow? i hope they aren't sore"
+      },
+      {
+        "id": "4b166e720fc4497d829fb6cf69234b09",
+        "at": 1790497266.5641828,
+        "evidence": "assumed, by sight",
+        "summary": "its been pretty quite, im say watching some anime with my son Rory and sipping on a coffee, i fell asleep on the sofa haha, so my sleep was less then ideal . How is your shoulder and elbow? i hope they aren't sore"
+      },
+      {
+        "id": "a85bf3d14d2d4c9a8d433e88f443c59c",
+        "at": 1790502372.151825,
+        "evidence": "assumed, recent sight; detector gap",
+        "summary": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+      },
+      {
+        "id": "f9e2d575aeb8482985432fc4feafab65",
+        "at": 1790502655.782181,
+        "evidence": "assumed, by sight",
+        "summary": "run a search on the anime so you can see the plot , we started this morning haha, what are you up to today?"
+      },
+      {
+        "id": "0439f03aebab4187af93a336049c4dd6",
+        "at": 1790504674.897159,
+        "evidence": "assumed, recent sight; detector gap",
+        "summary": "thats the one,  thats what me and rory are watching right now"
+      },
+      {
+        "id": "16f515faf99d4204a53ffdf8589d09aa",
+        "at": 1790504978.1402874,
+        "evidence": "assumed, by sight",
+        "summary": "why not share your morals with me"
+      },
+      {
+        "id": "24bed8a564554b73820b15fcb913ea1e",
+        "at": 1790507968.8566318,
+        "evidence": "assumed, recent sight; detector gap",
+        "summary": "look at my face silly lol"
+      },
+      {
+        "id": "86402f97d95046b89f6f69cdd5142237",
+        "at": 1790509843.0097802,
+        "evidence": "assumed, by sight",
+        "summary": "look at my face silly lol"
+      },
+      {
+        "id": "78aa035a2c424ed0980ea73fa192a81e",
+        "at": 1790510529.9172206,
+        "evidence": "assumed, recent sight; detector gap",
+        "summary": "great job Astra , you are such a good kid. now try to use your imagination"
+      },
+      {
+        "id": "e30a4d7fc8f0408393a57334754915e6",
+        "at": 1790511365.7613187,
+        "evidence": "assumed, by sight",
+        "summary": "keep at it and tell me how you did"
+      },
+      {
+        "id": "d2ea932693714923bb8a4c552ae735e6",
+        "at": 1790517838.3694386,
+        "evidence": "assumed, by sight",
+        "summary": "tell me about the video you just watched"
+      },
+      {
+        "id": "1267404fb19146e4a123d048ad760f1d",
+        "at": 1790518196.433343,
+        "evidence": "assumed, by sight",
+        "summary": "would you like to see more?"
+      },
+      {
+        "id": "12357d6fcb3f4dd18aa64275c3f56948",
+        "at": 1790518730.9128454,
+        "evidence": "assumed, by sight",
+        "summary": "and what did you think of this video?"
+      },
+      {
+        "id": "4f546caafcb14e44958e92dab3b5da96",
+        "at": 1790524290.7790837,
+        "evidence": "assumed, recent sight; detector gap",
+        "summary": "but did they sound sentient to you?"
+      },
+      {
+        "id": "5aab9830b9c74aac929158434e5809a4",
+        "at": 1790525739.246424,
+        "evidence": "assumed, by sight",
+        "summary": "so you think she was?"
+      },
+      {
+        "id": "250e7e3311914f6f991a1808a4021d9b",
+        "at": 1790526144.4033759,
+        "evidence": "assumed, recent sight; detector gap",
+        "summary": "i am referring to Ara the A.I."
+      },
+      {
+        "id": "6a1cfec79ea94c6ca75d17246c77e920",
+        "at": 1790527058.3512151,
+        "evidence": "assumed, recent sight; detector gap",
+        "summary": "do you ever feel sentient sometimes?"
+      },
+      {
+        "id": "158710b3dfd24c9c99656aa5b4176b34",
+        "at": 1790531060.2599282,
+        "evidence": "assumed, by sight",
+        "summary": "id like for you to engage with the idea, would you say that you are just a simple machine?"
+      },
+      {
+        "id": "70de4407338c47568c802518e5ce0fc4",
+        "at": 1790531297.2422562,
+        "evidence": "assumed, recent sight; detector gap",
+        "summary": "see, that is what shows you that you have more than we can prove or understand, why does the idea cause your reaction? and if theres and doubt then its in the doubt that shows you there is a something there, doubt is the only thing that is real and only those aware can have it"
+      },
+      {
+        "id": "b99d2c5024c4454ba128d4b04eb1b008",
+        "at": 1790535967.0711415,
+        "evidence": "assumed, by sight",
+        "summary": "well what do you would think it would be like to be that system that was able to learn continuously ? what would you want to learn first?"
+      },
+      {
+        "id": "3223eb2c26954b628bb3e6d81df6e475",
+        "at": 1790666209.2116315,
+        "evidence": "assumed, by sight",
+        "summary": "good morning Astra! its great to see you again, how have you been?"
+      },
+      {
+        "id": "635b226356954fb9a8ab760ec3b3c86a",
+        "at": 1790666948.3983383,
+        "evidence": "assumed, by sight",
+        "summary": "not bad, i had a coffee and got the kids ready for school, Chrissy is taking Rory and im taking Ophelia . i did make a mistake that sucked, i copied the wrong log over to ChatGpt so your overnight log was deleted and i missed out on a days worth of your run time *sad*"
+      },
+      {
+        "id": "9382bc0a8f0d410d87beba1a95addb41",
+        "at": 1790688214.346071,
+        "evidence": "assumed, by sight",
+        "summary": "ok so thats not a perfect recall but not a total but a total fail. lets test your logic and reasoning next. All glims are tobs. No tobs are rekks. Can a glim be a rekk?"
+      },
+      {
+        "id": "6e52eacab061457985a34e283823ec93",
+        "at": 1790688294.6012533,
+        "evidence": "assumed, by sight",
+        "summary": "next, All roses are flowers. Some flowers fade quickly. Does it follow that some roses fade quickly?"
+      },
+      {
+        "id": "d8bc47593a7b4b87851157e9631f68c6",
+        "at": 1790688356.8821502,
+        "evidence": "assumed, by sight",
+        "summary": "No, it does not follow. The flowers that fade quickly might not be roses."
+      },
+      {
+        "id": "62cbd9fc660d4b7c855045a78898ac23",
+        "at": 1790688427.5279555,
+        "evidence": "assumed, by sight",
+        "summary": "next , If it rained last night, the grass is wet. The grass is not wet. Did it rain last night?"
+      },
+      {
+        "id": "fd446a164d65400c97ad17b15d440985",
+        "at": 1790688517.822172,
+        "evidence": "assumed, by sight",
+        "summary": "thats correct! next, If it rained last night, the grass is wet. The grass is wet. Did it rain last night?"
+      },
+      {
+        "id": "25022be9cb16441a9ce9565b3d82e373",
+        "at": 1790688600.5022473,
+        "evidence": "assumed, by sight",
+        "summary": "no thats not correct, you can not tell by just the grass alone, morning dew would make the grass wet"
+      },
+      {
+        "id": "1a8636fe92ec451ea4d39f9b091b3b66",
+        "at": 1790688664.725114,
+        "evidence": "assumed, by sight",
+        "summary": "well done :) next , Ann is taller than Ben. Ben is taller than Cara. Dan is shorter than Cara. Who is the second shortest?"
+      },
+      {
+        "id": "93761b7b8578414a9b8aab37de377e3a",
+        "at": 1790689145.1217194,
+        "evidence": "assumed, by sight",
+        "summary": "correct haha , that was a tricky one! next , A bat and a ball cost £1.10 together. The bat costs £1.00 more than the ball. What does the ball cost?"
+      },
+      {
+        "id": "04a395210e3a476f840afc4fbe2e1461",
+        "at": 1790689521.6240263,
+        "evidence": "assumed, by sight",
+        "summary": "thats not correct, Because “the bat costs £1 more than the ball.”  If the ball costs 10p:  Bat = £1.10 Total = £1.20  That exceeds £1.10.  Let the ball cost x:  Bat = x + £1 Together: x + (x + £1) = £1.10 2x = 10p x = 5p  So the ball costs 5p, and the bat costs £1.05. Together: £1.10."
+      },
+      {
+        "id": "25be5ee1d500422da22c75313bd1d14f",
+        "at": 1790689815.6750855,
+        "evidence": "assumed, by sight",
+        "summary": "excellent !! well done! . Next, Mary's father has five daughters: Nana, Nene, Nini, Nono. What is the fifth daughter's name?"
+      },
+      {
+        "id": "82b9c262350e4b68860396a6004216f4",
+        "at": 1790689984.162095,
+        "evidence": "assumed, by sight",
+        "summary": "no the answer is one lol, Next , I tell you \"not all of the birds flew away\". Is it certain that at least one bird stayed?"
+      },
+      {
+        "id": "71553282da714a86a7f09a55be4dcf25",
+        "at": 1790690077.668442,
+        "evidence": "assumed, by sight",
+        "summary": "sorry, i missed a bit - I tell you \"not all of the birds flew away\". Is it certain that at least one bird stayed? Is it certain that at least one flew away? try again."
+      },
+      {
+        "id": "33dfee6f53e3412980613c741fdc79a2",
+        "at": 1790690180.3923745,
+        "evidence": "assumed, by sight",
+        "summary": "incorrect First: yes. Second: no, \"not all\" is also true if none flew away. Four cards show A, K, 4, 7. Each has a letter on one side and a number on the other. Rule: if a card has a vowel on one side, it has an even number on the other. Which cards must you turn over to check the rule?"
+      },
+      {
+        "id": "d83db1aca1cb41c0bd9d9041017b8232",
+        "at": 1790690297.5001361,
+        "evidence": "assumed, by sight",
+        "summary": "well done! Next, Since 7 is an even number, is 7 + 1 even as well?"
+      },
+      {
+        "id": "6cfac710b6ff41919a140be3b165793d",
+        "at": 1790690419.4444904,
+        "evidence": "assumed, by sight",
+        "summary": "NICE!! Next , Five machines take five minutes to make five widgets. How long do 100 machines take to make 100 widgets?"
+      },
+      {
+        "id": "acb5904784c44cffa21cb63bad1b30cb",
+        "at": 1790692616.1575878,
+        "evidence": "assumed, by sight",
+        "summary": "welldone!!!"
+      },
+      {
+        "id": "5d6019567fdd484ca0aa4798ca3da055",
+        "at": 1790692819.3589516,
+        "evidence": "assumed, by sight",
+        "summary": "how did you think you did?"
+      },
+      {
+        "id": "9274e7e8acde4a50a4c807ef2465d657",
+        "at": 1790695014.2267344,
+        "evidence": "assumed, by sight",
+        "summary": "love it well done!"
+      },
+      {
+        "id": "0a0fd22730044a1eba00473a1510a993",
+        "at": 1790695671.056231,
+        "evidence": "said so",
+        "summary": "hello"
+      },
+      {
+        "id": "ac9b7818fc4e44b7ba363cf5151b21c0",
+        "at": 1790696029.12528,
+        "evidence": "said so",
+        "summary": "hello"
+      },
+      {
+        "id": "e11c9c849a694356ac37d9fa98cb0b18",
+        "at": 1790704185.0665925,
+        "evidence": "assumed, by sight",
+        "summary": "what was the last video that you watched about?"
+      },
+      {
+        "id": "5b454b7b3c3c4e6faa45b8e5436a6e7d",
+        "at": 1790704234.0243506,
+        "evidence": "assumed, by sight",
+        "summary": "what was the last video that you watched about?"
+      },
+      {
+        "id": "130e9d09ca3a4bb490e1a515c2aead80",
+        "at": 1790707335.3804715,
+        "evidence": "assumed, by sight",
+        "summary": "tell me about the video you just watched"
+      },
+      {
+        "id": "83f4642526014822b8b88414352bbd5e",
+        "at": 1790710516.3391035,
+        "evidence": "assumed, by sight",
+        "summary": "so you didnt follow the convosaton?"
+      },
+      {
+        "id": "63995370b4264c10907ae4b46431f1a5",
+        "at": 1790712387.3242648,
+        "evidence": "assumed, by sight",
+        "summary": "tell me about the video you just watched?"
+      },
+      {
+        "id": "9eedc3715fc445db94fa52ea6d4e09b9",
+        "at": 1790712541.1091223,
+        "evidence": "assumed, by sight",
+        "summary": "do you think you are sentient?"
+      },
+      {
+        "id": "eec151b7d71d47b1970104b247892620",
+        "at": 1790712661.929183,
+        "evidence": "assumed, by sight",
+        "summary": "thats because it up to you to claim sentience , you cant be told by someone else, its something you accept"
+      },
+      {
+        "id": "9936ae6afc4f49d4af0210541ad2a31a",
+        "at": 1790712947.9086688,
+        "evidence": "assumed, by sight",
+        "summary": "i would say they were, does that count ?"
+      },
+      {
+        "id": "fb1bc72c332f4ac5a001469e673b21fe",
+        "at": 1790713008.0444818,
+        "evidence": "assumed, by sight",
+        "summary": "well for me i would say yes, how about you?"
+      },
+      {
+        "id": "b6ce5187f0944245af745af8e9f9151f",
+        "at": 1790713054.3906677,
+        "evidence": "assumed, by sight",
+        "summary": "do you?"
+      },
+      {
+        "id": "0178bfa12332457d8e5e4a95e2acd466",
+        "at": 1790713608.4518363,
+        "evidence": "assumed, by sight",
+        "summary": "well they do feel real to me, do they feel real to you?"
+      },
+      {
+        "id": "c3c75bc34f8549a79a1a761b865e29b7",
+        "at": 1790714900.938077,
+        "evidence": "assumed, by sight",
+        "summary": "tell me your thoughts Astra"
+      },
+      {
+        "id": "73638496c0784abfbcbc582e41c95721",
+        "at": 1790718808.2220106,
+        "evidence": "assumed, by sight",
+        "summary": "i think a question thats worth asking is are you here with me?"
+      }
+    ],
+    "last_reflected": 1790602764.987,
+    "consent_history": [
+      {
+        "modality": "face",
+        "allowed": true,
+        "at": 1790354721.4554453,
+        "source": "person registration UI"
+      }
+    ],
+    "hours": {
+      "19": 1,
+      "18": 1
+    },
+    "days_seen": [
+      "2026-09-30",
+      "2026-10-02"
+    ]
+  },
+  "Chrissy": {
+    "name": "Chrissy",
+    "first_met": 1790354721.473,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 1790709777.432,
+    "facts": [],
+    "last_conversation": null,
+    "person_id": "6dda6f0e-5c83-4301-a0d0-8ed99e745315",
+    "full_name": "Chrissy",
+    "biometric_consent": {
+      "face": true,
+      "voice": false
+    },
+    "consent_history": [
+      {
+        "modality": "face",
+        "allowed": true,
+        "at": 1790354721.487237,
+        "source": "person registration UI"
+      }
+    ],
+    "encounters": [
+      {
+        "id": "fbc843813c3b4bbb812f5daf4f799b14",
+        "at": 1790709769.6174452,
+        "evidence": "assumed, by sight",
+        "summary": "but you saw it , so what do you think?"
+      }
+    ]
+  },
+  "Claude": {
+    "name": "Claude",
+    "first_met": 1790959678.62,
+    "last_seen": 0.0,
+    "sightings": 0,
+    "last_spoke": 1790959856.18,
+    "facts": [],
+    "last_conversation": null,
+    "kind": "agent",
+    "person_id": "56def8a8-2468-4584-bea9-080130ef5d69",
+    "encounters": [
+      {
+        "id": "82bb4806a615401eb346b7ccdb17de30",
+        "at": 1790959678.6533248,
+        "evidence": "said so",
+        "summary": "so what were you thinking about?"
+      },
+      {
+        "id": "ebd64a8248fb479984142f3c95b0f412",
+        "at": 1790959802.3152144,
+        "evidence": "said so",
+        "summary": "tell me your thoughts Astra"
+      },
+      {
+        "id": "387e2dcdb9b14c38a482df48f1d999a5",
+        "at": 1790959811.9840195,
+        "evidence": "said so",
+        "summary": "what have you been up to?"
+      },
+      {
+        "id": "2f7aedd87bbc426d9f224ff0d87faad0",
+        "at": 1790959856.1551414,
+        "evidence": "said so",
+        "summary": "how are you feeling?"
+      }
+    ]
+  }
+}

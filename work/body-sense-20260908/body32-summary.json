@@ -1,0 +1,205 @@
+{
+  "trace": "f8e6879f885e4b519206c0b346137de3",
+  "text_elapsed_s": 16.16186785697937,
+  "response": "Rest started successfully at 1788916736.350996. Posture is confirmed as kneeling with slight fatigue increases in the left shoulder and elbow. No full recovery is observed yet; the timer alone does not confirm posture or recovery.",
+  "speech_completion": "done",
+  "actions": [
+    {
+      "tool": {
+        "minutes": 1,
+        "reason": "User requested one minute of rest.",
+        "action": "rest"
+      },
+      "success": true,
+      "error": null
+    },
+    {
+      "tool": {
+        "detail": "recovery",
+        "recovery_limit": 1,
+        "action": "read_body"
+      },
+      "success": true,
+      "error": null
+    }
+  ],
+  "timing": {
+    "chat.persist": {
+      "count": 2,
+      "total_ms": 97.97,
+      "first_since_start_ms": 21.28,
+      "last_since_start_ms": 16136.1
+    },
+    "cognition.queue_wait": {
+      "count": 1,
+      "total_ms": 0.0,
+      "first_since_start_ms": 22.83,
+      "last_since_start_ms": 22.83
+    },
+    "gpu.queue_wait": {
+      "count": 3,
+      "total_ms": 0.05,
+      "first_since_start_ms": 136.45,
+      "last_since_start_ms": 6822.86
+    },
+    "model.ensure_loaded": {
+      "count": 3,
+      "total_ms": 0.02,
+      "first_since_start_ms": 137.75,
+      "last_since_start_ms": 6823.59
+    },
+    "gpu.memory": {
+      "count": 6,
+      "total_ms": 0,
+      "first_since_start_ms": 139.3,
+      "last_since_start_ms": 8491.33
+    },
+    "model.tokenize": {
+      "count": 3,
+      "total_ms": 26.31,
+      "first_since_start_ms": 150.03,
+      "last_since_start_ms": 6835.25
+    },
+    "model.first_token": {
+      "count": 3,
+      "total_ms": 3414.22,
+      "first_since_start_ms": 1447.42,
+      "last_since_start_ms": 8334.46
+    },
+    "model.generate": {
+      "count": 3,
+      "total_ms": 15197.16,
+      "first_since_start_ms": 3591.13,
+      "last_since_start_ms": 16040.2
+    },
+    "model.call": {
+      "count": 3,
+      "total_ms": 15241.52,
+      "first_since_start_ms": 3592.35,
+      "last_since_start_ms": 16042.96
+    },
+    "tool.execute": {
+      "count": 2,
+      "total_ms": 647.84,
+      "first_since_start_ms": 3607.48,
+      "last_since_start_ms": 6814.7
+    },
+    "speech.sentence_ready": {
+      "count": 2,
+      "total_ms": 0,
+      "first_since_start_ms": 13833.84,
+      "last_since_start_ms": 15879.76
+    },
+    "speech.queue_wait": {
+      "count": 2,
+      "total_ms": 15395.98,
+      "first_since_start_ms": 13835.47,
+      "last_since_start_ms": 31277.46
+    },
+    "speech.synthesis": {
+      "count": 1,
+      "total_ms": 1033.14,
+      "first_since_start_ms": 14870.53,
+      "last_since_start_ms": 14870.53
+    },
+    "speech.playback_started": {
+      "count": 3,
+      "total_ms": 0,
+      "first_since_start_ms": 15277.22,
+      "last_since_start_ms": 32064.67
+    },
+    "conversation.completion": {
+      "count": 1,
+      "total_ms": 0.1,
+      "first_since_start_ms": 16045.1,
+      "last_since_start_ms": 16045.1
+    },
+    "tools.turn": {
+      "count": 1,
+      "total_ms": 15915.2,
+      "first_since_start_ms": 16045.64,
+      "last_since_start_ms": 16045.64
+    },
+    "brain.turn": {
+      "count": 1,
+      "total_ms": 15931.0,
+      "first_since_start_ms": 16053.41,
+      "last_since_start_ms": 16053.41
+    },
+    "chat.return_words": {
+      "count": 1,
+      "total_ms": 0.23,
+      "first_since_start_ms": 16054.32,
+      "last_since_start_ms": 16054.32
+    },
+    "speech.delivery": {
+      "count": 1,
+      "total_ms": 0,
+      "first_since_start_ms": 16138.94,
+      "last_since_start_ms": 16138.94
+    },
+    "speech.finalize": {
+      "count": 1,
+      "total_ms": 3.06,
+      "first_since_start_ms": 16141.25,
+      "last_since_start_ms": 16141.25
+    },
+    "http.chat": {
+      "count": 1,
+      "total_ms": 16142.84,
+      "first_since_start_ms": 16142.96,
+      "last_since_start_ms": 16142.96
+    },
+    "speech.audio_playback": {
+      "count": 3,
+      "total_ms": 23261.46,
+      "first_since_start_ms": 31274.33,
+      "last_since_start_ms": 38140.11
+    },
+    "speech.play_sentence": {
+      "count": 2,
+      "total_ms": 24365.78,
+      "first_since_start_ms": 31276.84,
+      "last_since_start_ms": 38203.36
+    }
+  },
+  "model_calls": [
+    {
+      "at": 1788916736.345474,
+      "trace": "f8e6879f885e4b519206c0b346137de3",
+      "stage": "model.generate",
+      "elapsed_ms": 3440.16,
+      "input_tokens": 2900,
+      "output_tokens": 21,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 3591.13
+    },
+    {
+      "at": 1788916738.932435,
+      "trace": "f8e6879f885e4b519206c0b346137de3",
+      "stage": "model.generate",
+      "elapsed_ms": 2553.3,
+      "input_tokens": 1652,
+      "output_tokens": 19,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 6178.52
+    },
+    {
+      "at": 1788916748.7944303,
+      "trace": "f8e6879f885e4b519206c0b346137de3",
+      "stage": "model.generate",
+      "elapsed_ms": 9203.7,
+      "input_tokens": 3534,
+      "output_tokens": 64,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 16040.2
+    }
+  ],
+  "observed_publishers": [
+    "acf1d23c-4e2f-4253-b760-dcd30d8b243f"
+  ],
+  "skeletal_unavailable_samples": 0
+}

@@ -1,0 +1,41 @@
+{
+  "ok": true,
+  "request": {
+    "action": "stop",
+    "authorisation": "user",
+    "command_id": "vi4d165e57cf8d4856a6296c4089f89c11-1",
+    "created_at": 1790267953.8920805,
+    "expiry": 1790267958.8920805,
+    "issue_time": 1790267953.8920805,
+    "lifecycle_events": [
+      {
+        "at": 1790267953.8920805,
+        "reason": null,
+        "status": "queued"
+      },
+      {
+        "at": 1790267953.907605,
+        "command_id": "vi4d165e57cf8d4856a6296c4089f89c11-1",
+        "model_involved": false,
+        "reason": null,
+        "send_ms": 0.09,
+        "status": "dispatched"
+      }
+    ],
+    "model_involved": false,
+    "ownership_epoch": null,
+    "payload": {},
+    "preconditions": {
+      "body_live": true,
+      "same_epoch": null,
+      "same_publisher": null
+    },
+    "publisher_id": null,
+    "reason": "Codex commissioning: user-authorized stop control verification",
+    "request_id": "req-972069151d4a4167",
+    "send_ms": 0.09,
+    "source": "user",
+    "status": "dispatched",
+    "target": null
+  }
+}

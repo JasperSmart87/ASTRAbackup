@@ -1,0 +1,70 @@
+{
+  "id": "43df6656-e453-4030-a2d4-64c02c42036f",
+  "at": 1788920903.2162044,
+  "speaker": "Codex",
+  "request": "Read the final result of your latest saved body command with read_body detail command. Has it finished since your last reply? State who issued it, its recorded outcome, and whether current attention is confirmed. Do not request movement.",
+  "response": "The latest saved body command was issued by me (astra_choice) to attend the palette. It completed successfully with the outcome \"looked,\" confirming a final focus observation. Since my last reply, no further movement or attention confirmation has been recorded.",
+  "receipts": [
+    {
+      "arguments": {
+        "detail": "command",
+        "command_id": null,
+        "action": "read_body"
+      },
+      "tool_arguments": {
+        "detail": "command",
+        "command_id": null
+      },
+      "result": {
+        "read_only": true,
+        "found": true,
+        "historical_command": {
+          "command_id": "vif4c36df2b18e44db8d4977647b1361a2-9",
+          "action": "attend",
+          "target": "palette",
+          "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+          "source": "astra_choice",
+          "deliberate_model_choice": true,
+          "requested_at": 1788920833.1427155,
+          "reason": "Astra selected the native world tool in this turn."
+        },
+        "record_source": "saved_request",
+        "movement_completed": true,
+        "outcome": "looked",
+        "body_result": {
+          "verb": "attend",
+          "id": "palette",
+          "outcome": "looked",
+          "source": "astra_choice",
+          "command_id": "vif4c36df2b18e44db8d4977647b1361a2-9",
+          "at": 1788920865.074,
+          "used_visual_memory": false,
+          "focused_seconds": 10.529,
+          "final_error_degrees": 1.67,
+          "reason": "Sharp gaze observed for 10.529 s; visual memory used: false; final focus confirmed: true",
+          "action": "attend",
+          "target": "palette"
+        },
+        "current_state_confirms": false,
+        "dispatched_at": 1788920850.078,
+        "completion_status": "completed",
+        "movement_requested_now": false,
+        "current_observation": {
+          "body_live": true,
+          "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+          "same_publisher": true,
+          "attention": "viewer",
+          "recorded_action_state_observed_now": false
+        },
+        "interpretation": "This reads a saved attempt. Historical completion does not establish current attention or posture. No new action was requested."
+      },
+      "success": true
+    }
+  ],
+  "source": "Astra live tool turn",
+  "origin": "human turn",
+  "completed": true,
+  "process_id": 16520,
+  "updated_at": 1788920914.7820835,
+  "speech_completion": "done"
+}

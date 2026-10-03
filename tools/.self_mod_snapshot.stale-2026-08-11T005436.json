@@ -1,0 +1,23 @@
+{
+  "description": "Fix import_hint sandbox: local-first ImportError guidance",
+  "target_file": "tools/curriculum_sandbox/si_import_hint.py",
+  "pre_score": 0.913,
+  "pre_graded": 0.9473,
+  "pre_capability": 0.8983,
+  "pre_commit": "47fa3ea469b0f8d15250fb69c052a85b9129a333",
+  "use_git": true,
+  "timestamp": "2026-08-11T00:43:37",
+  "autonomy": 0.5625,
+  "autonomy_require_contract": false,
+  "arc_open_ts": 1786405417.0555909,
+  "autonomy_threshold": 0.45,
+  "zero_byte_fails": 0,
+  "task_id": "GOLDEN-1",
+  "task_old_text": "CURRICULUM_SI_LEVEL = 0",
+  "task_instruction": "Set CURRICULUM_SI_LEVEL = 1 in tools/curriculum_sandbox/si_import_hint.py. Keep import_hint() returning 'check local before install: <name>' when level>=1.",
+  "task_old_text_source": "queue",
+  "task_author": "astra",
+  "task_new_text": "CURRICULUM_SI_LEVEL = 1",
+  "attempts": 5,
+  "banner_ignored": 1
+}

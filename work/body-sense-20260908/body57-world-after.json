@@ -1,0 +1,66 @@
+{
+  "attention": "viewer",
+  "body_age_s": 0.49,
+  "body_live": true,
+  "last_body_action": {
+    "at": 1788925623.943,
+    "command_id": "vi4474c5781b8e4e138d05f8f573627ef0-18",
+    "final_error_degrees": 1.8,
+    "focused_seconds": 3.007,
+    "id": "viewer",
+    "outcome": "looked",
+    "reason": "Sharp gaze observed for 3.007 s; visual memory used: false; final focus confirmed: true",
+    "source": "body_automatic",
+    "used_visual_memory": false,
+    "verb": "attend"
+  },
+  "objects": [
+    {
+      "actions": [
+        "colour"
+      ],
+      "colour": "blue",
+      "distance_m": 0.48,
+      "focused": false,
+      "gaze_error_degrees": 45.874,
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+        1.15,
+        1.15,
+        0.75
+      ],
+      "rendered_revision": 1,
+      "revision": 1,
+      "visible": true
+    },
+    {
+      "actions": [
+        "inspect"
+      ],
+      "colours": {
+        "blue": "#356cce",
+        "brown": "#b07a4a",
+        "green": "#27845c",
+        "red": "#c44949",
+        "white": "#eeeeee",
+        "yellow": "#dfbc42"
+      },
+      "distance_m": 0.2,
+      "focused": false,
+      "gaze_error_degrees": 67.118,
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+        0.85,
+        1.08,
+        0.75
+      ],
+      "rendered_revision": 0,
+      "revision": 0,
+      "visible": true
+    }
+  ],
+  "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+  "source": "Saved room state; visibility and distance come from the live renderer."
+}

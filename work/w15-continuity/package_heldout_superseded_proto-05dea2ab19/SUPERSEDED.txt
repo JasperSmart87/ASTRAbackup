@@ -1,0 +1,1 @@
+SUPERSEDED 2026-09-15: sealed at b884295; the candidate changed after it (fd7f2a0). No outcome was read under it; no prompt was put to her. Kept as sealed. The live held-out package is work/w15-continuity/package_heldout/.

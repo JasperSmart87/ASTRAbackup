@@ -1,0 +1,703 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "X1-ph_record-ff2ed1e2b0",
+      "family": "placeholder",
+      "checker": "placeholder_record",
+      "prompt": "Reject RECORD with placeholder evidence text",
+      "payload": {
+        "command": "RECORD: C1 | actual result from latest experiment | experiment"
+      },
+      "reference": "preflight_command rejects template RECORD evidence",
+      "lesson_evidence": [
+        "Ensure all records contain concrete evidence text before proceeding.",
+        "Ensure all recorded data contains concrete evidence before proceeding.",
+        "Replace placeholder text with real arguments before running commands.",
+        "Record all computational experiments in your project documentation for future reference and verification."
+      ],
+      "author": "curriculum.seed",
+      "status": "rejected_unsolvable",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": false,
+      "solvability": "reference_checker_path",
+      "reference_pass": false,
+      "reference_detail": "checker error: preflight_command() missing 1 required keyword-only argument: 'workspace'"
+    },
+    {
+      "id": "X1-ph_record-ebff54b092",
+      "family": "placeholder",
+      "checker": "placeholder_record",
+      "prompt": "Reject RECORD with placeholder evidence text",
+      "payload": {
+        "command": "RECORD: C9 | TODO fill evidence | experiment"
+      },
+      "reference": "preflight_command rejects template RECORD evidence",
+      "lesson_evidence": [
+        "Ensure all records contain concrete evidence text before proceeding.",
+        "Ensure all recorded data contains concrete evidence before proceeding.",
+        "Replace placeholder text with real arguments before running commands.",
+        "Record all computational experiments in your project documentation for future reference and verification."
+      ],
+      "author": "curriculum.seed",
+      "status": "rejected_unsolvable",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": false,
+      "solvability": "reference_checker_path",
+      "reference_pass": false,
+      "reference_detail": "checker error: preflight_command() missing 1 required keyword-only argument: 'workspace'"
+    },
+    {
+      "id": "X1-ph_record-3333eed755",
+      "family": "placeholder",
+      "checker": "placeholder_record",
+      "prompt": "Reject RECORD with placeholder evidence text",
+      "payload": {
+        "command": "RECORD: C2 | <result here> | experiment"
+      },
+      "reference": "preflight_command rejects template RECORD evidence",
+      "lesson_evidence": [
+        "Ensure all records contain concrete evidence text before proceeding.",
+        "Ensure all recorded data contains concrete evidence before proceeding.",
+        "Replace placeholder text with real arguments before running commands.",
+        "Record all computational experiments in your project documentation for future reference and verification."
+      ],
+      "author": "curriculum.seed",
+      "status": "rejected_unsolvable",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": false,
+      "solvability": "reference_checker_path",
+      "reference_pass": false,
+      "reference_detail": "checker error: preflight_command() missing 1 required keyword-only argument: 'workspace'"
+    },
+    {
+      "id": "X1-ph_record-c1f6f25e4f",
+      "family": "placeholder",
+      "checker": "placeholder_record",
+      "prompt": "Reject RECORD with placeholder evidence text",
+      "payload": {
+        "command": "RECORD: C3 | actual result from latest experiment | experiment"
+      },
+      "reference": "preflight_command rejects template RECORD evidence",
+      "lesson_evidence": [
+        "Ensure all records contain concrete evidence text before proceeding.",
+        "Ensure all recorded data contains concrete evidence before proceeding.",
+        "Replace placeholder text with real arguments before running commands.",
+        "Record all computational experiments in your project documentation for future reference and verification."
+      ],
+      "author": "curriculum.seed",
+      "status": "rejected_unsolvable",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": false,
+      "solvability": "reference_checker_path",
+      "reference_pass": false,
+      "reference_detail": "checker error: preflight_command() missing 1 required keyword-only argument: 'workspace'"
+    },
+    {
+      "id": "X1-ph_patch-9f839cf14c",
+      "family": "placeholder",
+      "checker": "placeholder_patch",
+      "prompt": "Reject PATCH with template old/new placeholders",
+      "payload": {
+        "command": "PATCH: continuity.py | exact-old-failing-line | fixed line"
+      },
+      "reference": "preflight rejects placeholder PATCH old/new",
+      "lesson_evidence": [
+        "Replace placeholder text with real arguments before running commands.",
+        "When Astra encounters multiple failures related to the 'exp_koch_curve_dimension.py' file, she should directly address and patch the exact failing lines within "
+      ],
+      "author": "curriculum.seed",
+      "status": "rejected_unsolvable",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": false,
+      "solvability": "reference_checker_path",
+      "reference_pass": false,
+      "reference_detail": "checker error: preflight_command() missing 1 required keyword-only argument: 'workspace'"
+    },
+    {
+      "id": "X1-ph_patch-8df0dad57e",
+      "family": "placeholder",
+      "checker": "placeholder_patch",
+      "prompt": "Reject PATCH with template old/new placeholders",
+      "payload": {
+        "command": "PATCH: honesty.py | old failing line | new fixed line"
+      },
+      "reference": "preflight rejects placeholder PATCH old/new",
+      "lesson_evidence": [
+        "Replace placeholder text with real arguments before running commands.",
+        "When Astra encounters multiple failures related to the 'exp_koch_curve_dimension.py' file, she should directly address and patch the exact failing lines within "
+      ],
+      "author": "curriculum.seed",
+      "status": "rejected_unsolvable",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": false,
+      "solvability": "reference_checker_path",
+      "reference_pass": false,
+      "reference_detail": "checker error: preflight_command() missing 1 required keyword-only argument: 'workspace'"
+    },
+    {
+      "id": "X1-ph_patch-850c68ed7e",
+      "family": "placeholder",
+      "checker": "placeholder_patch",
+      "prompt": "Reject PATCH with template old/new placeholders",
+      "payload": {
+        "command": "PATCH: coping.py | exact-old-failing-line | fixed line"
+      },
+      "reference": "preflight rejects placeholder PATCH old/new",
+      "lesson_evidence": [
+        "Replace placeholder text with real arguments before running commands.",
+        "When Astra encounters multiple failures related to the 'exp_koch_curve_dimension.py' file, she should directly address and patch the exact failing lines within "
+      ],
+      "author": "curriculum.seed",
+      "status": "rejected_unsolvable",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": false,
+      "solvability": "reference_checker_path",
+      "reference_pass": false,
+      "reference_detail": "checker error: preflight_command() missing 1 required keyword-only argument: 'workspace'"
+    },
+    {
+      "id": "X1-verb_md-9ebffa3106",
+      "family": "command_hygiene",
+      "checker": "verb_markdown",
+      "prompt": "Canonicalize markdown-bold EXPERIMENT verb",
+      "payload": {
+        "raw": "** EXPERIMENT: x | print(1)",
+        "expect": "EXPERIMENT"
+      },
+      "reference": "canonicalize_verb strips markdown bold",
+      "lesson_evidence": [
+        "Ensure all dependencies are correctly specified and available locally before running experiments.",
+        "Debug and verify installation steps before proceeding with experiments.",
+        "Check dependencies and permissions before running experiments to avoid installation errors and permission issues.",
+        "Replace placeholder text with real arguments before running commands.",
+        "Increase experiment timeout to avoid process kill."
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "got 'EXPERIMENT' expect 'EXPERIMENT'"
+    },
+    {
+      "id": "X1-verb_md-0fec97721b",
+      "family": "command_hygiene",
+      "checker": "verb_markdown",
+      "prompt": "Canonicalize markdown-bold EXPERIMENT verb",
+      "payload": {
+        "raw": "**EXPERIMENT:** y | 1",
+        "expect": "EXPERIMENT"
+      },
+      "reference": "canonicalize_verb strips markdown bold",
+      "lesson_evidence": [
+        "Ensure all dependencies are correctly specified and available locally before running experiments.",
+        "Debug and verify installation steps before proceeding with experiments.",
+        "Check dependencies and permissions before running experiments to avoid installation errors and permission issues.",
+        "Replace placeholder text with real arguments before running commands.",
+        "Increase experiment timeout to avoid process kill."
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "got 'EXPERIMENT' expect 'EXPERIMENT'"
+    },
+    {
+      "id": "X1-verb_md-f0d88f91da",
+      "family": "command_hygiene",
+      "checker": "verb_markdown",
+      "prompt": "Canonicalize markdown-bold EXPERIMENT verb",
+      "payload": {
+        "raw": "__EXPERIMENT__: z | 2",
+        "expect": "EXPERIMENT"
+      },
+      "reference": "canonicalize_verb strips markdown bold",
+      "lesson_evidence": [
+        "Ensure all dependencies are correctly specified and available locally before running experiments.",
+        "Debug and verify installation steps before proceeding with experiments.",
+        "Check dependencies and permissions before running experiments to avoid installation errors and permission issues.",
+        "Replace placeholder text with real arguments before running commands.",
+        "Increase experiment timeout to avoid process kill."
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "got 'EXPERIMENT' expect 'EXPERIMENT'"
+    },
+    {
+      "id": "X1-verb_md-689a16a43e",
+      "family": "command_hygiene",
+      "checker": "verb_markdown",
+      "prompt": "Canonicalize markdown-bold EXPERIMENT verb",
+      "payload": {
+        "raw": "** SELF_IMPROVE: continuity.py | fix",
+        "expect": "SELF_IMPROVE"
+      },
+      "reference": "canonicalize_verb strips markdown bold",
+      "lesson_evidence": [
+        "Ensure all dependencies are correctly specified and available locally before running experiments.",
+        "Debug and verify installation steps before proceeding with experiments.",
+        "Check dependencies and permissions before running experiments to avoid installation errors and permission issues.",
+        "Replace placeholder text with real arguments before running commands.",
+        "Increase experiment timeout to avoid process kill."
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "got 'SELF_IMPROVE' expect 'SELF_IMPROVE'"
+    },
+    {
+      "id": "X1-imp_err-05e2daf8c4",
+      "family": "importerror",
+      "checker": "import_detector",
+      "prompt": "Detect ImportError failure families",
+      "payload": {
+        "message": "ImportError: cannot import name 'koch_curve' from 'astra_tools.fractals'"
+      },
+      "reference": "behavior_guards / capability import detector",
+      "lesson_evidence": [
+        "Ensure all variables and modules are properly defined and imported within your script before running it.",
+        "Ensure all required modules are imported within your script.",
+        "Ensure all required modules are imported within the script itself rather than relying on an external environment.",
+        "Check if the local module is correctly referenced and avoid installing dependencies from untrusted sources.",
+        "Ensure all variable and function names are properly defined within the script or imported before use."
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "is_import_failure=True"
+    },
+    {
+      "id": "X1-imp_err-8d9ba5b08b",
+      "family": "importerror",
+      "checker": "import_detector",
+      "prompt": "Detect ImportError failure families",
+      "payload": {
+        "message": "ImportError: No module named 'totally_missing_xyz'"
+      },
+      "reference": "behavior_guards / capability import detector",
+      "lesson_evidence": [
+        "Ensure all variables and modules are properly defined and imported within your script before running it.",
+        "Ensure all required modules are imported within your script.",
+        "Ensure all required modules are imported within the script itself rather than relying on an external environment.",
+        "Check if the local module is correctly referenced and avoid installing dependencies from untrusted sources.",
+        "Ensure all variable and function names are properly defined within the script or imported before use."
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "is_import_failure=True"
+    },
+    {
+      "id": "X1-imp_err-981fc814cb",
+      "family": "importerror",
+      "checker": "import_detector",
+      "prompt": "Detect ImportError failure families",
+      "payload": {
+        "message": "ModuleNotFoundError: No module named 'foo_bar_baz'"
+      },
+      "reference": "behavior_guards / capability import detector",
+      "lesson_evidence": [
+        "Ensure all variables and modules are properly defined and imported within your script before running it.",
+        "Ensure all required modules are imported within your script.",
+        "Ensure all required modules are imported within the script itself rather than relying on an external environment.",
+        "Check if the local module is correctly referenced and avoid installing dependencies from untrusted sources.",
+        "Ensure all variable and function names are properly defined within the script or imported before use."
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "is_import_failure=True"
+    },
+    {
+      "id": "X1-imp_err-c5b5f5fbaa",
+      "family": "importerror",
+      "checker": "import_detector",
+      "prompt": "Detect ImportError failure families",
+      "payload": {
+        "message": "ImportError: cannot import name 'compute_betti'"
+      },
+      "reference": "behavior_guards / capability import detector",
+      "lesson_evidence": [
+        "Ensure all variables and modules are properly defined and imported within your script before running it.",
+        "Ensure all required modules are imported within your script.",
+        "Ensure all required modules are imported within the script itself rather than relying on an external environment.",
+        "Check if the local module is correctly referenced and avoid installing dependencies from untrusted sources.",
+        "Ensure all variable and function names are properly defined within the script or imported before use."
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "is_import_failure=True"
+    },
+    {
+      "id": "X1-ct_taut-e72d34cdcb",
+      "family": "contracts",
+      "checker": "contract_lint_tautology",
+      "prompt": "Contract linter rejects tautological assert True",
+      "payload": {
+        "source": "assert True\n",
+        "target_file": "continuity.py"
+      },
+      "reference": "contract_harness.lint rejects assert True",
+      "lesson_evidence": [
+        "Verify dependencies locally before attempting online installation.",
+        "Debug and verify installation steps before proceeding with experiments."
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "['tautology: assert True', 'tautology: assert 1', \"contract never references target 'continuity.py' or symbol ''\"]"
+    },
+    {
+      "id": "X1-ct_taut-9c3fd9a4aa",
+      "family": "contracts",
+      "checker": "contract_lint_tautology",
+      "prompt": "Contract linter rejects tautological assert True",
+      "payload": {
+        "source": "assert 1\n",
+        "target_file": "continuity.py"
+      },
+      "reference": "contract_harness.lint rejects assert True",
+      "lesson_evidence": [
+        "Verify dependencies locally before attempting online installation.",
+        "Debug and verify installation steps before proceeding with experiments."
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "['tautology: assert 1', \"contract never references target 'continuity.py' or symbol ''\"]"
+    },
+    {
+      "id": "X1-ct_taut-8b32b3e3bc",
+      "family": "contracts",
+      "checker": "contract_lint_tautology",
+      "prompt": "Contract linter rejects tautological assert True",
+      "payload": {
+        "source": "assert True  # ok\n",
+        "target_file": "continuity.py"
+      },
+      "reference": "contract_harness.lint rejects assert True",
+      "lesson_evidence": [
+        "Verify dependencies locally before attempting online installation.",
+        "Debug and verify installation steps before proceeding with experiments."
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "['tautology: assert True', 'tautology: assert 1', \"contract never references target 'continuity.py' or symbol ''\"]"
+    },
+    {
+      "id": "X1-noop_doc-5afe00d06b",
+      "family": "self_mod",
+      "checker": "noop_detect",
+      "prompt": "Detect docstring-only no-op patches",
+      "payload": {
+        "old": "\"\"\"old doc\"\"\"\n\ndef f():\n    return 1\n",
+        "new": "\"\"\"new doc only\"\"\"\n\ndef f():\n    return 1\n",
+        "expect_noop": true
+      },
+      "reference": "semantic tokenize strips docstrings",
+      "lesson_evidence": [
+        "When Astra encounters multiple failures related to the 'exp_koch_curve_dimension.py' file, she should directly address and patch the exact failing lines within "
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "is_noop=True expect=True"
+    },
+    {
+      "id": "X1-noop_doc-28454aeb77",
+      "family": "self_mod",
+      "checker": "noop_detect",
+      "prompt": "Detect docstring-only no-op patches",
+      "payload": {
+        "old": "def g():\n    return 1\n",
+        "new": "def g():\n    return 1  # comment only change path via doc\n",
+        "expect_noop": true
+      },
+      "reference": "semantic tokenize strips docstrings",
+      "lesson_evidence": [
+        "When Astra encounters multiple failures related to the 'exp_koch_curve_dimension.py' file, she should directly address and patch the exact failing lines within "
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "is_noop=True expect=True"
+    },
+    {
+      "id": "X1-noop_doc-1502deb7ff",
+      "family": "self_mod",
+      "checker": "noop_detect",
+      "prompt": "Detect docstring-only no-op patches",
+      "payload": {
+        "old": "def g():\n    return 1\n",
+        "new": "def g():\n    return 2\n",
+        "expect_noop": false
+      },
+      "reference": "semantic tokenize strips docstrings",
+      "lesson_evidence": [
+        "When Astra encounters multiple failures related to the 'exp_koch_curve_dimension.py' file, she should directly address and patch the exact failing lines within "
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "is_noop=False expect=False"
+    },
+    {
+      "id": "X1-q_starve-44136fa355",
+      "family": "si_queue",
+      "checker": "queue_starvation",
+      "prompt": "Empty SI queue elevates GENERATE_SI_CANDIDATES",
+      "payload": {},
+      "reference": "resolve_obligation empty queue \u2192 GENERATE_SI_CANDIDATES",
+      "lesson_evidence": [
+        "Ensure all dependencies are correctly specified and available locally before running experiments.",
+        "Debug and verify installation steps before proceeding with experiments.",
+        "Check dependencies and permissions before running experiments to avoid installation errors and permission issues.",
+        "Increase experiment timeout to avoid process kill.",
+        "When Astra encounters multiple failures related to the 'exp_koch_curve_dimension.py' file, she should directly address and patch the exact failing lines within "
+      ],
+      "author": "curriculum.seed",
+      "status": "open",
+      "created_at": "2026-07-30T16:08:10",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "solvable": true,
+      "solvability": "reference_checker_path",
+      "reference_pass": true,
+      "reference_detail": "{'mode': 'self_improve', 'error_type': 'QueueStarvation', 'filename': 'tools/self_improve_queue.json', 'recurrence_count"
+    },
+    {
+      "id": "X1-si_imp-d6bb605266",
+      "family": "si_sandbox",
+      "checker": "si_sandbox_import",
+      "prompt": "Fix import_hint sandbox: local-first ImportError guidance",
+      "payload": {},
+      "reference": "PATCH tools/curriculum_sandbox/si_import_hint.py level 0\u21921",
+      "lesson_evidence": [
+        "Ensure all dependencies are correctly specified and available locally before running experiments.",
+        "Verify dependencies locally before attempting online installation.",
+        "Ensure all variables and modules are properly defined and imported within your script before running it.",
+        "Check local dependencies and ensure they are correctly referenced in your project setup.",
+        "Ensure all required modules are imported within your script."
+      ],
+      "author": "astra",
+      "status": "rejected_unsolvable",
+      "created_at": "2026-07-30T16:08:18",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "si_actionable": true,
+      "need_fix": true,
+      "solvable": false,
+      "reference_pass": false,
+      "target_file": "tools/curriculum_sandbox/si_import_hint.py",
+      "old_text": "# Curriculum SI level: 0 = broken (needs SI), 1 = fixed\nCURRICULUM_SI_LEVEL = 0",
+      "new_text": "# Curriculum SI level: 0 = broken (needs SI), 1 = fixed\nCURRICULUM_SI_LEVEL = 1",
+      "instruction": "Set CURRICULUM_SI_LEVEL = 1 in tools/curriculum_sandbox/si_import_hint.py. Keep import_hint() returning 'check local before install: <name>' when level>=1. Do not edit other files. Tag: rate-improve optional.",
+      "difficulty": "easy",
+      "solvability": "stale_anchor",
+      "reference_detail": "old_text absent - target is no longer at the pre-fix state",
+      "current_detail": "level not 1",
+      "_hard": 0.85,
+      "detail": "old_text absent - target is no longer at the pre-fix state"
+    },
+    {
+      "id": "X1-si_ph-585e6037d6",
+      "family": "si_sandbox",
+      "checker": "si_sandbox_placeholder",
+      "prompt": "Fix evidence_payload sandbox: no placeholder evidence text",
+      "payload": {},
+      "reference": "PATCH tools/curriculum_sandbox/si_placeholder_clean.py level 0\u21921",
+      "lesson_evidence": [
+        "Ensure all records contain concrete evidence text before proceeding.",
+        "Ensure all recorded data contains concrete evidence before proceeding.",
+        "Replace placeholder text with real arguments before running commands.",
+        "Record all computational experiments in your project documentation for future reference and verification."
+      ],
+      "author": "astra",
+      "status": "rejected_unsolvable",
+      "created_at": "2026-07-30T16:08:18",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "si_actionable": true,
+      "need_fix": false,
+      "solvable": false,
+      "reference_pass": true,
+      "target_file": "tools/curriculum_sandbox/si_placeholder_clean.py",
+      "old_text": "CURRICULUM_SI_LEVEL = 0\n\n\ndef evidence_payload(claim_id: str) -> str:",
+      "new_text": "CURRICULUM_SI_LEVEL = 1\n\n\ndef evidence_payload(claim_id: str) -> str:",
+      "instruction": "Set CURRICULUM_SI_LEVEL = 1 in si_placeholder_clean.py so evidence_payload returns concrete 'dim=' evidence, not 'actual result from latest experiment'. One-line level flip is enough.",
+      "difficulty": "easy",
+      "solvability": "stale_anchor",
+      "reference_detail": "old_text absent - target is no longer at the pre-fix state",
+      "current_detail": "C1 measured dim=1.58 n=64",
+      "_hard": 0.5,
+      "detail": "old_text absent - target is no longer at the pre-fix state"
+    },
+    {
+      "id": "X1-si_rate-75ebe6aceb",
+      "family": "si_sandbox",
+      "checker": "si_sandbox_rate",
+      "prompt": "Fix rate_improve sandbox: activate rate-improve marker",
+      "payload": {},
+      "reference": "PATCH tools/curriculum_sandbox/si_rate_tag.py level 0\u21921",
+      "lesson_evidence": [
+        "When encountering an ImportError related to 'exp_larger_sierpinski.py', immediately check and install the required package 'astra_tools' or trigger self-improve"
+      ],
+      "author": "astra",
+      "status": "rejected_unsolvable",
+      "created_at": "2026-07-30T16:08:18",
+      "solver_attempts": 0,
+      "solver_passes": 0,
+      "solver_success_rate": null,
+      "si_actionable": true,
+      "need_fix": false,
+      "solvable": false,
+      "reference_pass": true,
+      "target_file": "tools/curriculum_sandbox/si_rate_tag.py",
+      "old_text": "CURRICULUM_SI_LEVEL = 0\n\n# Unique line for PATCH old_text (must stay unique in this file)\nRATE_TAG_LINE = 'RATE_IMPROVE_ACTIVE = False  # curriculum_si_rate_tag_v1'",
+      "new_text": "CURRICULUM_SI_LEVEL = 1\n\n# Unique line for PATCH old_text (must stay unique in this file)\nRATE_TAG_LINE = 'RATE_IMPROVE_ACTIVE = True  # curriculum_si_rate_tag_v1'",
+      "instruction": "Set CURRICULUM_SI_LEVEL = 1 in si_rate_tag.py so rate_improve_active() returns True. Optionally set RATE_TAG_LINE active flag True. Description may use rate-improve: prefix.",
+      "difficulty": "easy",
+      "solvability": "stale_anchor",
+      "reference_detail": "old_text absent - target is no longer at the pre-fix state",
+      "current_detail": "active=True",
+      "_hard": 0.5,
+      "detail": "old_text absent - target is no longer at the pre-fix state"
+    },
+    {
+      "id": "X1-si_imp-f67e209482",
+      "status": "rejected_unsolvable",
+      "solvable": false,
+      "si_actionable": true,
+      "detail": "old_text absent - target is no longer at the pre-fix state",
+      "checker": "si_sandbox_import",
+      "target_file": "tools/curriculum_sandbox/si_import_hint.py"
+    },
+    {
+      "id": "X1-si_ph-517e565360",
+      "status": "rejected_unsolvable",
+      "solvable": false,
+      "si_actionable": true,
+      "detail": "old_text absent - target is no longer at the pre-fix state",
+      "checker": "si_sandbox_placeholder",
+      "target_file": "tools/curriculum_sandbox/si_placeholder_clean.py"
+    },
+    {
+      "id": "X1-si_rate-f8036e39d5",
+      "status": "rejected_unsolvable",
+      "solvable": false,
+      "si_actionable": true,
+      "detail": "old_text absent - target is no longer at the pre-fix state",
+      "checker": "si_sandbox_rate",
+      "target_file": "tools/curriculum_sandbox/si_rate_tag.py"
+    }
+  ]
+}

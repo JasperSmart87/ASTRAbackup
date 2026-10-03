@@ -1,0 +1,8 @@
+{"ts": 1788835638.112, "kind": "verifier", "source": "local", "prompt": 651, "completion": 161, "total": 812, "max_out": 192, "working": 8192, "remain": 7380, "session_total": 812, "session_calls": 1}
+{"ts": 1788835670.713, "kind": "verifier", "source": "local", "prompt": 632, "completion": 58, "total": 690, "max_out": 192, "working": 8192, "remain": 7502, "session_total": 1502, "session_calls": 2}
+{"ts": 1788835702.948, "kind": "verifier", "source": "local", "prompt": 603, "completion": 127, "total": 730, "max_out": 192, "working": 8192, "remain": 7462, "session_total": 2232, "session_calls": 3}
+{"ts": 1788835727.037, "kind": "verifier", "source": "local", "prompt": 914, "completion": 123, "total": 1037, "max_out": 192, "working": 8192, "remain": 7155, "session_total": 3269, "session_calls": 4}
+{"ts": 1788835762.152, "kind": "verifier", "source": "local", "prompt": 774, "completion": 224, "total": 998, "max_out": 192, "working": 8192, "remain": 7194, "session_total": 4267, "session_calls": 5}
+{"ts": 1788835787.91, "kind": "verifier", "source": "local", "prompt": 1006, "completion": 198, "total": 1204, "max_out": 192, "working": 8192, "remain": 6988, "session_total": 5471, "session_calls": 6}
+{"ts": 1788835816.018, "kind": "verifier", "source": "local", "prompt": 1251, "completion": 224, "total": 1475, "max_out": 192, "working": 8192, "remain": 6717, "session_total": 6946, "session_calls": 7}
+{"ts": 1788835839.665, "kind": "verifier", "source": "local", "prompt": 1221, "completion": 137, "total": 1358, "max_out": 192, "working": 8192, "remain": 6834, "session_total": 8304, "session_calls": 8}

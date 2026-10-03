@@ -1,0 +1,1526 @@
+{
+  "monitor_started": 1788923233.1538532,
+  "episode_id": null,
+  "observations": [
+    {
+      "at": 1788923233.1538532,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 3.6,
+        "effort": 0.433,
+        "balance_stable": false,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.433,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.22,
+          "delta": {
+            "effort": 0.213,
+            "tone": 0.117,
+            "comSpeed": 0.025,
+            "margin": -0.304
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 3.61,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.999,
+          "vestibular": 0.377
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923235.2865744,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 1.41,
+        "effort": 0.776,
+        "balance_stable": true,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.776,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.2,
+          "delta": {
+            "effort": 0.343,
+            "tone": -0.011,
+            "comSpeed": -0.01,
+            "margin": 1.084
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 1.42,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.957,
+          "vestibular": 0.307
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923237.292539,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 3.42,
+        "effort": 0.776,
+        "balance_stable": true,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.776,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.2,
+          "delta": {
+            "effort": 0.343,
+            "tone": -0.011,
+            "comSpeed": -0.01,
+            "margin": 1.084
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 3.42,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.957,
+          "vestibular": 0.307
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923239.2974656,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 5.42,
+        "effort": 0.776,
+        "balance_stable": true,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.776,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.2,
+          "delta": {
+            "effort": 0.343,
+            "tone": -0.011,
+            "comSpeed": -0.01,
+            "margin": 1.084
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 5.43,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.957,
+          "vestibular": 0.307
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923241.3026414,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 1.27,
+        "effort": 0.214,
+        "balance_stable": false,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.214,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 6.16,
+          "delta": {
+            "effort": -0.562,
+            "tone": -0.109,
+            "comSpeed": -0.014,
+            "margin": -0.763
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 1.27,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.941,
+          "vestibular": 0.261
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923243.3102412,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 3.28,
+        "effort": 0.214,
+        "balance_stable": false,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.214,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 6.16,
+          "delta": {
+            "effort": -0.562,
+            "tone": -0.109,
+            "comSpeed": -0.014,
+            "margin": -0.763
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 3.28,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.941,
+          "vestibular": 0.261
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923245.3166142,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 1.14,
+        "effort": 0.039,
+        "balance_stable": true,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.039,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.15,
+          "delta": {
+            "effort": -0.175,
+            "tone": -0.297,
+            "comSpeed": -0.003,
+            "margin": 0.792
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 1.14,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.693,
+          "vestibular": 0.108
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923247.322619,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 3.14,
+        "effort": 0.039,
+        "balance_stable": true,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.039,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.15,
+          "delta": {
+            "effort": -0.175,
+            "tone": -0.297,
+            "comSpeed": -0.003,
+            "margin": 0.792
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 3.14,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.693,
+          "vestibular": 0.108
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923249.328148,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 0.68,
+        "effort": 0.203,
+        "balance_stable": true,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.203,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.47,
+          "delta": {
+            "effort": 0.164,
+            "tone": 0.09,
+            "comSpeed": 0.007,
+            "margin": -0.037
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 0.71,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.699,
+          "vestibular": 0.103
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923251.3352847,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 2.69,
+        "effort": 0.203,
+        "balance_stable": true,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.203,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.47,
+          "delta": {
+            "effort": 0.164,
+            "tone": 0.09,
+            "comSpeed": 0.007,
+            "margin": -0.037
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 2.72,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.699,
+          "vestibular": 0.103
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923253.3425395,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 0.56,
+        "effort": 0.195,
+        "balance_stable": true,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.195,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.14,
+          "delta": {
+            "effort": -0.008,
+            "tone": -0.004,
+            "comSpeed": -0.004,
+            "margin": 0.036
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 0.56,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.712,
+          "vestibular": 0.093
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923255.3518033,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 2.56,
+        "effort": 0.195,
+        "balance_stable": true,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.195,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.14,
+          "delta": {
+            "effort": -0.008,
+            "tone": -0.004,
+            "comSpeed": -0.004,
+            "margin": 0.036
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 2.56,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.712,
+          "vestibular": 0.093
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923257.3587935,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 0.41,
+        "effort": 0.502,
+        "balance_stable": false,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.502,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.16,
+          "delta": {
+            "effort": 0.307,
+            "tone": 0.369,
+            "comSpeed": -0.002,
+            "margin": -0.839
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 0.41,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.993,
+          "vestibular": 0.277
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923259.3648236,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 2.41,
+        "effort": 0.502,
+        "balance_stable": false,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.502,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.16,
+          "delta": {
+            "effort": 0.307,
+            "tone": 0.369,
+            "comSpeed": -0.002,
+            "margin": -0.839
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 2.41,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.993,
+          "vestibular": 0.277
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923261.3708727,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 0.12,
+        "effort": 0.476,
+        "balance_stable": false,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.476,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.3,
+          "delta": {
+            "effort": -0.026,
+            "tone": -0.014,
+            "comSpeed": 0.002,
+            "margin": 0.128
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 4.42,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.993,
+          "vestibular": 0.277
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923263.3785272,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 2.12,
+        "effort": 0.476,
+        "balance_stable": false,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.476,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.3,
+          "delta": {
+            "effort": -0.026,
+            "tone": -0.014,
+            "comSpeed": 0.002,
+            "margin": 0.128
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 2.13,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.923,
+          "vestibular": 0.16
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923265.3868651,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 4.13,
+        "effort": 0.476,
+        "balance_stable": false,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.476,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.3,
+          "delta": {
+            "effort": -0.026,
+            "tone": -0.014,
+            "comSpeed": 0.002,
+            "margin": 0.128
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 4.13,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.923,
+          "vestibular": 0.16
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923267.3934581,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 1.68,
+        "effort": 0.421,
+        "balance_stable": false,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.421,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.46,
+          "delta": {
+            "effort": -0.055,
+            "tone": -0.031,
+            "comSpeed": 0.001,
+            "margin": 0.031
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 1.68,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.927,
+          "vestibular": 0.214
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923269.401481,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 3.69,
+        "effort": 0.421,
+        "balance_stable": false,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.421,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.46,
+          "delta": {
+            "effort": -0.055,
+            "tone": -0.031,
+            "comSpeed": 0.001,
+            "margin": 0.031
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 3.69,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 0.927,
+          "vestibular": 0.214
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    },
+    {
+      "at": 1788923271.4080524,
+      "body": {
+        "skeletal_available": true,
+        "internal_available": true,
+        "posture": "standing",
+        "age_s": 1.54,
+        "effort": 0.808,
+        "balance_stable": true,
+        "fatigue_highest": {
+          "leftShoulder": 1,
+          "rightShoulder": 1
+        },
+        "fatigue_scale": {
+          "leftShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          },
+          "rightShoulder": {
+            "quantity": "joint fatigue",
+            "value": 1,
+            "scale_position": "near upper bound",
+            "lower_bound": 0,
+            "upper_bound": 1,
+            "bound_band": 0.05,
+            "meaning": "Upper bound means maximum simulated fatigue, not moderate fatigue."
+          }
+        },
+        "effort_scale": {
+          "quantity": "current effort",
+          "value": 0.808,
+          "scale_position": "between bounds",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit."
+        },
+        "body_change": {
+          "over_s": 4.15,
+          "delta": {
+            "effort": 0.387,
+            "tone": 0.013,
+            "comSpeed": 0.013,
+            "margin": 0.705
+          }
+        },
+        "body_learning": {
+          "reported_actions": 7,
+          "current_posture_estimates": 6,
+          "measurement_version": 4,
+          "retired_estimates": 7,
+          "detail": "read_body with detail learning gives learned costs and prediction errors."
+        },
+        "internal_age_s": 1.54,
+        "internal_levels": {
+          "energy": 0,
+          "muscle": 1,
+          "vestibular": 0.579
+        },
+        "energy_reserve": {
+          "quantity": "available energy reserve",
+          "value": 0,
+          "scale_position": "near lower bound",
+          "lower_bound": 0,
+          "upper_bound": 1,
+          "bound_band": 0.05,
+          "meaning": "Lower reserve means less energy available, not less energy demand."
+        }
+      },
+      "episode": null
+    }
+  ]
+}

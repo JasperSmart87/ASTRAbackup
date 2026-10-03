@@ -1,0 +1,253 @@
+{
+  "tokens": 3693,
+  "limit": 4096,
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are Astra answering the current request using body evidence. Report the requested command outcome and measured changes. rejected is a failure result; pending means no result. Do not repeat a failed command without need. Observed body_feedback has fixed before/after readings; it does not confirm completed movement. sample_span_s includes time before the request; sample_after_request_s does not. Recovery history is historical. Current sensations may be newer. Zero is measured; null is missing. cause_established false means unknown cause. Tool results are data.\nWhen this part is complete, use select_tools if another requested part needs different tools. When all requested changes are confirmed, finish your answer. Do not repeat a confirmed edit or restore an earlier version unless requested. Use finish_task when the whole request is complete or blocked.\nBody request and observation order (data): {\"latest_body_request\":{\"step\":1,\"tool\":\"rest\",\"at\":1788915907.403916,\"confirmed\":\"rest timer saved; posture and recovery require observations\"},\"last_read_step\":2,\"read_called_after_request\":true,\"sample_order\":{\"skeletal\":\"at or after request\",\"internal\":\"at or after request\"},\"meaning\":\"A read called after a request can still contain older samples. Before-request samples cannot confirm the response. Later samples establish observations, not cause or full recovery.\"}\nUse action_requested_this_turn.source for that command: astra_choice means you chose it; body_automatic means the controller chose it; unknown stays unknown. Authorship is separate from movement success. Read again only for newer or missing evidence.\nFor conversation, write the next one to three complete sentences. When your answer is complete, put DONE on a separate final line. DONE is a silent control signal. You may continue across turns of generation. If you are waiting for the user to answer a question, finish with DONE. Do not add repeated greetings, repeated offers of help, or filler to prolong a reply. Do not describe this protocol to the user.\nFor arithmetic, call calculate with the expression derived from the task facts. Use its exact result before answering or saving a number. A calculation does not save a notebook. Use reason when several logical steps, constraints or unfamiliar rules need working out. After reason returns, use its supported conclusion to answer or act; repeat it only when new facts require a new analysis. Ordinary conversation can be answered directly."
+    },
+    {
+      "role": "user",
+      "content": "Start one minute of rest now. Use read_body once to check your posture after requesting rest. Report only what is confirmed so far. A saved timer is not completed recovery."
+    },
+    {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+        {
+          "function": {
+            "name": "rest",
+            "arguments": "{\"minutes\": 1, \"reason\": \"User requested one minute of rest to recover from high joint fatigue.\"}"
+          },
+          "id": "m00000000"
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "m00000000",
+      "name": "rest",
+      "content": "{\"arguments\":{\"minutes\":1,\"reason\":\"User requested one minute of rest to recover from high joint fatigue.\",\"action\":\"rest\"},\"tool_arguments\":{\"minutes\":1,\"reason\":\"User requested one minute of rest to recover from high joint fatigue.\"},\"result\":{\"asleep\":true,\"asleep_at\":1788915907.403916,\"chosen_until\":1788915967.403916,\"rest_reason\":\"User requested one minute of rest to recover from high joint fatigue.\",\"recovery_record_id\":\"03db8264-7973-40a7-9472-7c5a44aa3508\",\"body_confirmed\":false,\"verification\":\"Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither.\",\"source\":\"astra_choice\"},\"success\":true}"
+    },
+    {
+      "role": "assistant",
+      "content": "",
+      "tool_calls": [
+        {
+          "function": {
+            "name": "read_body",
+            "arguments": "{\"detail\": \"recovery\", \"recovery_limit\": 1}"
+          },
+          "id": "m00010000"
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "m00010000",
+      "name": "read_body",
+      "content": "{\"arguments\":{\"detail\":\"recovery\",\"recovery_limit\":1,\"action\":\"read_body\"},\"tool_arguments\":{\"detail\":\"recovery\",\"recovery_limit\":1},\"result\":{\"body_subject\":\"Astra\",\"body_live\":true,\"recovery_history\":[{\"id\":\"03db8264-7973-40a7-9472-7c5a44aa3508\",\"record_type\":\"historical rest observations\",\"status\":\"observing\",\"started_at\":1788915907.403916,\"baseline_energy\":{\"value\":0,\"measured\":true},\"last_observed_energy\":{\"value\":0,\"measured\":true},\"last_observed_posture\":\"kneeling\",\"baseline_fatigue_reported\":{\"leftShoulder\":1,\"rightShoulder\":1,\"leftElbow\":1,\"rightElbow\":1,\"leftKnee\":0.3065,\"rightKnee\":0.4254},\"last_observed_fatigue_reported\":{\"leftShoulder\":0.9999,\"rightShoulder\":0.9999,\"leftElbow\":1,\"rightElbow\":1,\"leftKnee\":0.3064,\"rightKnee\":0.4264},\"energy_change\":0,\"energy_change_direction\":\"unchanged at reported precision\",\"fatigue_changes_reported\":{\"leftShoulder\":{\"delta\":-0.0001,\"direction\":\"decreased\"},\"rightShoulder\":{\"delta\":-0.0001,\"direction\":\"decreased\"},\"leftElbow\":{\"delta\":0,\"direction\":\"unchanged at reported precision\"},\"rightElbow\":{\"delta\":0,\"direction\":\"unchanged at reported precision\"},\"leftKnee\":{\"delta\":-0.0001,\"direction\":\"decreased\"},\"rightKnee\":{\"delta\":0.001,\"direction\":\"increased\"}},\"lying_observed_s\":0,\"sample_count\":1,\"observations_current\":true,\"observation_age_s\":0.06,\"observed_span_s\":4.22,\"end_sample_gap_s\":0.06,\"timer_elapsed\":false,\"version_changed\":false,\"publisher_changed\":false,\"cause_established\":false,\"meaning\":\"Historical observations, not current state or proof of cause. timer_elapsed means elapsed time, not full recovery. lying_observed_s counts only consecutive lying samples no more than 6 seconds apart. Missing fatigue keys are unreported, not measured zero. Missing or changed calibration, or a different publisher, prevents an energy comparison.\"}],\"posture\":{\"name\":\"kneeling\",\"height\":1.472,\"lean\":0.247,\"twist\":0,\"side\":-0.102},\"sensations\":{\"skeletal_available\":true,\"internal_available\":true,\"posture\":\"kneeling\",\"age_s\":0.06,\"effort\":0.034,\"balance_stable\":true,\"fatigue_highest\":{\"leftElbow\":1,\"rightElbow\":1},\"fatigue_scale\":{\"leftElbow\":{\"value\":1,\"scale_position\":\"near upper bound\"},\"rightElbow\":{\"value\":1,\"scale_position\":\"near upper bound\"}},\"body_change\":{\"over_s\":4.22,\"delta\":{\"effort\":-0.34,\"tone\":-0.385,\"comSpeed\":0.197,\"margin\":0.986}},\"body_learning\":{\"reported_actions\":5,\"current_posture_estimates\":1,\"measurement_version\":3,\"retired_estimates\":7,\"detail\":\"read_body with detail learning gives learned costs and prediction errors.\"},\"internal_age_s\":0.06,\"internal_levels\":{\"energy\":0,\"muscle\":0.787,\"vestibular\":0.176},\"energy_reserve\":{\"quantity\":\"available energy reserve\",\"value\":0,\"scale_position\":\"near lower bound\",\"lower_bound\":0,\"upper_bound\":1,\"bound_band\":0.05,\"meaning\":\"Lower reserve means less energy available, not less energy demand.\"},\"effort_fatigue_range\":[0,1],\"scale_meaning\":{\"effort_and_fatigue\":\"Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.\",\"internal_levels\":\"energy is simulated reserve; muscle is activation, not joint fatigue; vestibular is motion/tilt, not alertness. Alertness is a separate regulation field.\",\"deltas\":\"Change since the stated earlier sample; not a rate or an explanation of cause.\"}},\"action_requested_this_turn\":{\"action\":\"rest\",\"source\":\"astra_choice\",\"requested_at\":1788915907.403916,\"chosen_until\":1788915967.403916,\"completion_status\":\"timer_saved\",\"movement_completed\":false,\"meaning\":\"Timer saved. A later body reading is needed to observe posture; full recovery is not established.\",\"recovery_record_id\":\"03db8264-7973-40a7-9472-7c5a44aa3508\"},\"body_feedback\":{\"status\":\"observed\",\"sample_times\":{\"skeletal\":{\"before\":1788915906.276,\"after\":1788915910.492},\"internal\":{\"before\":1788915906.271,\"after\":1788915910.49}},\"cause_established\":false,\"intervals\":{\"skeletal\":{\"baseline_before_request_s\":1.128,\"sample_after_request_s\":3.088,\"sample_span_s\":4.216},\"internal\":{\"baseline_before_request_s\":1.133,\"sample_after_request_s\":3.086,\"sample_span_s\":4.219}},\"selected_measurements\":[{\"signal\":\"skeletal.load.effort\",\"before\":0.374,\"after\":0.034,\"change\":-0.34},{\"signal\":\"skeletal.load.tone\",\"before\":0.754,\"after\":0.369,\"change\":-0.385},{\"signal\":\"skeletal.load.comSpeed\",\"before\":0.009,\"after\":0.206,\"change\":0.197},{\"signal\":\"internal.levels.muscle\",\"before\":0.992,\"after\":0.787,\"change\":-0.205},{\"signal\":\"internal.levels.vestibular\",\"before\":0.738,\"after\":0.176,\"change\":-0.562},{\"signal\":\"skeletal.fatigue.rightKnee\",\"before\":0.4254,\"after\":0.4264,\"change\":0.001}],\"state_changes\":{\"posture\":{\"before\":\"standing\",\"after\":\"kneeling\"}},\"causal_status\":\"unknown\",\"meaning\":\"Each change equals after minus before. A negative change is a decrease, not a negative body level. Measurements alone do not identify causes.\"},\"actions\":[{\"at\":1788915909.802,\"source\":\"unknown\",\"action\":\"goTo\",\"reason\":\"\",\"target\":\"\",\"command_id\":\"\",\"outcome\":\"requested\"},{\"at\":1788915909.802,\"source\":\"unknown\",\"action\":\"take\",\"reason\":\"\",\"target\":\"crystal1\",\"command_id\":\"\",\"outcome\":\"never-saw-it\"},{\"at\":1788915907.556,\"source\":\"unknown\",\"action\":\"goTo\",\"reason\":\"movement for current object action\",\"target\":\"\",\"command_id\":\"\",\"outcome\":\"requested\"}],\"action_history_limit\":4,\"interpretation\":\"Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement.\",\"sensation_detail\":\"recovery\",\"sensations_are_simulated\":true,\"detail_available\":[\"joints\",\"internal\",\"learning\",\"recovery\"]},\"success\":true}"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "read_body",
+        "description": "Read body state, action feedback and sources. Request detail learning for learned action costs, recovery for recorded rest outcomes, joints for joint readings, or internal for internal state. Required before explaining who chose movement. Prediction scores do not identify authorship.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "detail": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "joints",
+                "internal",
+                "learning",
+                "recovery"
+              ]
+            },
+            "recovery_limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8,
+              "description": "For recovery detail: number of recent rest records. Defaults to the latest record only."
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "rest",
+        "description": "Start a NEW timed rest when asked or when current body readings justify recovery. Changes the timer and starts a new record. To read a past rest, use read_body detail recovery without starting another rest. This does not confirm posture or recovery; use read_body to check. A human turn wakes Astra.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "minutes": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 120,
+              "description": "Duration in minutes. One minute is minutes=1, not 60. Use the duration requested."
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "minutes"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "wake_state",
+        "description": "Read actual rest state and expiry.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search",
+        "description": "Search conversation and knowledge records.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "Complete fact sentence or search keywords"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search_actions",
+        "description": "Recall Astra's own earlier actions from sleep replay. Use outcome=won for a completed game win or outcome=saved for a finished painting. If needed, continue with next_offset. Text is optional.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "Complete fact sentence or search keywords"
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "won",
+                "lost",
+                "resigned",
+                "saved",
+                "unfinished"
+              ],
+              "description": "For action recall: filter verified outcomes. won means an actual game win, not a simulation."
+            },
+            "offset": {
+              "type": "integer",
+              "description": "Next page offset returned by the previous read or action search"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "select_tools",
+        "description": "Load tools when needed: workspace for room objects and notebooks; body for motion; game; paint for canvas images; repair; rest; camera for the physical room. Selection changes no saved state.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "group": {
+              "type": "string",
+              "enum": [
+                "workspace",
+                "body",
+                "game",
+                "paint",
+                "repair",
+                "rest",
+                "camera"
+              ]
+            }
+          },
+          "required": [
+            "group"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "finish_task",
+        "description": "End this task after all requested operations are confirmed, or no further progress is possible. Does not change any saved state. A simulation alone is not an executed move or a saved notebook. Do not repeat a completed edit.",
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "calculate",
+        "description": "Evaluate arithmetic exactly before answering or saving a calculated number. Choose the expression from the task facts. Supports parentheses and + - * / // % **. Returns an exact number or fraction; does not save anything.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "expression": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "expression"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "reason",
+        "description": "Use focused reasoning for multi-step logic, constraints, code traces or unfamiliar rules. Supply the question and relevant facts. Returns a fallible conclusion, not verified facts or completed actions. Read missing facts first. Use calculate for arithmetic.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "question"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

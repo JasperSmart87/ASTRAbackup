@@ -1,0 +1,35 @@
+{
+ "heard_sound": {
+  "seed": "I heard {kind}.",
+  "revisions": [
+   {
+    "text": "a noise slips in—{kind}.",
+    "reason": "The reflex wants *sound* but not *heard*, and \"slips\" feels more natural for something you barely notice, like a bird outside or a door creaking open. No judgment needed here, just the quiet space it ",
+    "at": 1788159248.1139593
+   }
+  ],
+  "current": "a noise slips in—{kind}."
+ },
+ "confused": {
+  "seed": "I'm sorry, were you talking to me?",
+  "revisions": [
+   {
+    "text": "*Huh?*",
+    "reason": "The seed (\"were you talking to me\") is an implied question, but the phrasing leans too formal and awkward for a reflex—it sounds more like someone checking if they were *heard* than uncoordinated conf",
+    "at": 1788265183.0248792
+   }
+  ],
+  "current": "*Huh?*"
+ },
+ "goodbye": {
+  "seed": "Goodbye, Jasper. Shutting down.",
+  "revisions": [
+   {
+    "text": "*Hello.*",
+    "reason": "",
+    "at": 1788382193.71031
+   }
+  ],
+  "current": "*Hello.*"
+ }
+}

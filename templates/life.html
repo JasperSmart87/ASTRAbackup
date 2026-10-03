@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Astra · Interests and activity</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#101721;color:#e5eaf0}body{max-width:1100px;margin:32px auto;padding:0 24px}a{color:#9edccf}h1{font-size:2rem}h2{font-size:1.2rem}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}section,article{padding:20px;background:#182330;border:1px solid #304051;border-radius:14px;margin:14px 0}.muted{color:#adbdce}p{line-height:1.6}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.card{min-height:75px;border:1px solid #52687b;border-radius:10px;display:grid;place-items:center;background:#213342}.matched{background:#215246}.face{background:#3f4468}pre{white-space:pre-wrap}.badge{color:#99e4ce}#activity{font-size:1.2rem} @media(max-width:700px){.grid{grid-template-columns:1fr}}
+</style><body>
+<nav><a href="/">Astra</a> · <a href="/activities">Notebooks</a></nav>
+<h1>Interests and activity</h1><p class="muted">What Astra is doing, what she has tried, and what she may return to.</p>
+<section><p id="activity" role="status">Checking current activity…</p><p id="recent" class="muted"></p></section>
+<main class="grid"><div><h2>Developing interests</h2><div id="interests"></div></div><div><h2>Game table</h2><section id="game"></section><h2>Personal projects</h2><div id="projects"></div></div></main>
+<script>
+const el=id=>document.getElementById(id);
+function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+async function refresh(){try{const response=await fetch('/api/life/status',{cache:'no-store'});if(!response.ok)throw Error('unavailable');const d=await response.json();
+const active=d.presence.current;el('activity').textContent=d.rest.asleep?'Resting':active?active.label:'No activity is running';
+el('recent').textContent=d.presence.recent?`Last operation: ${d.presence.recent.label} · ${d.presence.recent.status}`:'Saved projects remain available across restarts.';
+el('interests').replaceChildren();if(!d.interests.length)el('interests').append(node('p','No interests recorded yet. Astra can propose her own during quiet time.','muted'));
+for(const i of d.interests){const card=node('article');card.append(node('h3',i.title),node('p',i.state,'badge'),node('p',i.question||'No open question recorded.'),node('p',i.reflection||'Tentative interest; no evaluation recorded.'),node('p',`${i.voluntary_reviews} independent reviews · ${i.observed_reviews} evidence-backed reviews`,'muted'));el('interests').append(card)}
+el('game').replaceChildren();const g=d.game;el('game').append(node('p',g.game==='memory_match'?'Memory Match':g.game||'No game open'));if(g.visible){const v=g.visible;el('game').append(node('p',`${v.pairs}/${v.pairs_total} pairs · ${v.attempts} attempts${g.outcome?' · '+g.outcome:''}`));const cards=node('div',undefined,'cards');for(const c of v.cards){const card=node('div',`${c.position} · ${c.face||'?'}`,'card'+(c.matched?' matched':c.face?' face':''));card.setAttribute('aria-label',`Card ${c.position}: ${c.face||'hidden'}`);cards.append(card)}el('game').append(cards)}else el('game').append(node('pre',g.board||'Memory Match, Sokoban, Mastermind and Wordle are available.'));
+el('projects').replaceChildren();for(const p of d.projects.slice(0,8)){const card=node('article');card.append(node('h3',p.title),node('p',p.state,'badge'),node('p',p.purpose),node('p',p.next_step||p.outcome||'No next step recorded.'));el('projects').append(card)}
+}catch(error){el('activity').textContent='Live status unavailable. The last display may be out of date.'}}
+refresh();setInterval(refresh,2500);
+</script></body></html>

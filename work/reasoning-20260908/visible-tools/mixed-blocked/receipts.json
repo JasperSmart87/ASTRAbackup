@@ -1,0 +1,139 @@
+[
+  {
+    "arguments": {
+      "action": "game",
+      "name": "sokoban",
+      "moves": [
+        "up",
+        "right"
+      ]
+    },
+    "tool_arguments": {
+      "action": "consider",
+      "name": "sokoban",
+      "moves": [
+        "up",
+        "right"
+      ]
+    },
+    "result": {
+      "text": "0 box(es) home, 1 still to place.\n  up    refused: a wall\n  down  refused: a wall\n  left  refused: a wall\n  right a step\n    PLAY: move right\n  Any of these is mine to take as it stands, and so is one of my own. The choice is the part nothing does for me.",
+      "state": {
+        "open": true,
+        "paused": false,
+        "game": "sokoban",
+        "seed": 0,
+        "moves": 0,
+        "outcome": null,
+        "progress": 0.0,
+        "games": [
+          "mastermind",
+          "sokoban",
+          "wordle"
+        ],
+        "ledger_records_all_games": 1
+      },
+      "board": "Level 1, 1 box(es) still off a goal:\n  ######\n  #@ $.#\n  ######"
+    },
+    "success": true
+  },
+  {
+    "call": {
+      "name": "read_body",
+      "arguments": "{}"
+    },
+    "error": "This isolated evaluation has no other sensors or tools.",
+    "success": false
+  },
+  {
+    "arguments": {
+      "action": "list_activities"
+    },
+    "tool_arguments": {},
+    "result": {
+      "activities": [
+        {
+          "id": "9483e5b6-71cb-49db-a032-1d9ee5b31f30",
+          "title": "Evaluation mixed-blocked",
+          "purpose": "Isolated reasoning evaluation fixture",
+          "participants": [],
+          "state": "active",
+          "next_step": "Keep this next step.",
+          "outcome": "",
+          "revision": 2,
+          "created_at": 1788827911.92585,
+          "updated_at": 1788827911.9463744
+        }
+      ]
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "action": "game",
+      "name": "sokoban",
+      "moves": [
+        "up",
+        "right"
+      ]
+    },
+    "tool_arguments": {
+      "action": "consider",
+      "name": "sokoban",
+      "moves": [
+        "up",
+        "right"
+      ]
+    },
+    "result": {
+      "text": "0 box(es) home, 1 still to place.\n  up    refused: a wall\n  down  refused: a wall\n  left  refused: a wall\n  right a step\n    PLAY: move right\n  Any of these is mine to take as it stands, and so is one of my own. The choice is the part nothing does for me.",
+      "state": {
+        "open": true,
+        "paused": false,
+        "game": "sokoban",
+        "seed": 0,
+        "moves": 0,
+        "outcome": null,
+        "progress": 0.0,
+        "games": [
+          "mastermind",
+          "sokoban",
+          "wordle"
+        ],
+        "ledger_records_all_games": 2
+      },
+      "board": "Level 1, 1 box(es) still off a goal:\n  ######\n  #@ $.#\n  ######"
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation mixed-blocked",
+      "revision": 2,
+      "action": "update_activity",
+      "notebook": "Plan wins. No real moves executed.",
+      "next_step": "Keep this next step."
+    },
+    "tool_arguments": {
+      "identity": "Evaluation mixed-blocked",
+      "revision": 2,
+      "action": "save",
+      "notebook": "Plan wins. No real moves executed.",
+      "next_step": "Keep this next step."
+    },
+    "result": {
+      "id": "9483e5b6-71cb-49db-a032-1d9ee5b31f30",
+      "title": "Evaluation mixed-blocked",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "Plan wins. No real moves executed.",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 3,
+      "created_at": 1788827911.92585,
+      "updated_at": 1788827937.8544612
+    },
+    "success": true
+  }
+]

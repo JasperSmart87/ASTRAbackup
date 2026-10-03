@@ -1,0 +1,251 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[07:36:14] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[07:36:14] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[07:36:14] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[07:36:14] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[07:36:14] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[07:36:15] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[07:36:15] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[07:36:15] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[07:36:15] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[07:36:15] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[07:36:15] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[07:36:15] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x000002661F79FDD0> loom=<loom.Loom object at 0x000002661936F2D0> counterfactual=<counterfactual.CounterfactualDreamer object at 0x0000026619378950>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[07:36:15] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[07:36:15] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[07:36:15] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[07:36:15] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[07:36:15] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=f4489d9c...)
+[07:36:17] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[07:36:18] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[07:36:18] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[07:36:18] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[07:36:18] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=0f0266fd...)
+[07:36:20] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[07:36:20] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[07:36:23] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[07:36:24] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[07:36:24] INFO  [FACES] [FACES] camera presence: no face identified
+[07:36:24] INFO  [WAKE] [SLEEP] cam mean=252.3 peak=254 lit
+[07:36:24] INFO  [APP] [SSE] dashboard connected (1 listening).
+[07:36:30] INFO  [APP] [BODY] automatic status (not spoken): I could not get my eyes on it well enough to reach for it.
+[07:36:30] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[07:36:30] INFO  [APP] [APP] embedder warmed at boot
+[07:36:33] INFO  [WAKE] [SLEEP] cam mean=125.2 peak=255 lit
+[07:36:42] INFO  [WAKE] [SLEEP] cam mean=125.2 peak=255 lit
+[07:36:50] INFO  [WAKE] [SLEEP] cam mean=121.0 peak=255 lit
+[07:36:59] INFO  [WAKE] [SLEEP] cam mean=122.1 peak=255 lit
+[07:37:08] INFO  [WAKE] [SLEEP] cam mean=124.7 peak=255 lit
+[07:37:17] INFO  [WAKE] [SLEEP] cam mean=125.3 peak=255 lit
+[07:37:26] INFO  [WAKE] [SLEEP] cam mean=125.3 peak=255 lit
+[07:37:35] INFO  [WAKE] [SLEEP] cam mean=125.2 peak=255 lit
+[07:37:44] INFO  [WAKE] [SLEEP] cam mean=125.3 peak=255 lit
+[07:37:53] INFO  [WAKE] [SLEEP] cam mean=125.4 peak=255 lit
+[07:38:01] INFO  [WAKE] [SLEEP] cam mean=125.5 peak=255 lit
+[07:38:10] INFO  [WAKE] [SLEEP] cam mean=125.5 peak=255 lit
+[07:38:19] INFO  [WAKE] [SLEEP] cam mean=131.4 peak=255 lit
+[07:38:28] INFO  [WAKE] [SLEEP] cam mean=131.4 peak=255 lit
+[07:38:37] INFO  [WAKE] [SLEEP] cam mean=125.6 peak=255 lit
+[07:38:45] INFO  [WAKE] [SLEEP] cam mean=125.5 peak=255 lit
+[07:38:54] INFO  [WAKE] [SLEEP] cam mean=125.6 peak=255 lit
+[07:39:03] INFO  [WAKE] [SLEEP] cam mean=125.6 peak=255 lit
+[07:39:12] INFO  [WAKE] [SLEEP] cam mean=125.5 peak=255 lit
+[07:39:21] INFO  [WAKE] [SLEEP] cam mean=125.4 peak=255 lit
+[07:39:30] INFO  [WAKE] [SLEEP] cam mean=125.4 peak=255 lit
+[07:39:38] INFO  [WAKE] [SLEEP] cam mean=125.2 peak=255 lit
+[07:39:47] INFO  [WAKE] [SLEEP] cam mean=125.1 peak=255 lit
+[07:39:56] INFO  [WAKE] [SLEEP] cam mean=125.0 peak=255 lit
+[07:40:05] INFO  [WAKE] [SLEEP] cam mean=124.6 peak=255 lit
+[07:40:14] INFO  [WAKE] [SLEEP] cam mean=123.4 peak=255 lit
+[07:40:18] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[07:40:21] INFO  [FACES] [FACES] camera presence: no face identified
+[07:40:22] INFO  [WAKE] [SLEEP] cam mean=68.8 peak=255 lit
+[07:40:24] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[07:40:28] INFO  [APP] [SSE] dashboard connected (2 listening).
+[07:40:29] INFO  [FACES] [FACES] camera presence: no face identified
+[07:40:30] INFO  [WAKE] [SLEEP] cam mean=157.8 peak=255 lit
+[07:40:32] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[07:40:37] INFO  [FACES] [FACES] camera presence: no face identified
+[07:40:39] INFO  [WAKE] [SLEEP] cam mean=146.8 peak=255 lit
+[07:40:43] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[07:40:47] INFO  [WAKE] [SLEEP] cam mean=144.4 peak=255 lit
+[07:40:56] INFO  [WAKE] [SLEEP] cam mean=146.0 peak=255 lit
+[07:41:04] INFO  [WAKE] [SLEEP] cam mean=145.6 peak=255 lit
+[07:41:13] INFO  [WAKE] [SLEEP] cam mean=146.2 peak=255 lit
+[07:41:17] INFO  [FACES] [FACES] camera presence: no face identified
+[07:41:23] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[07:41:23] INFO  [WAKE] [SLEEP] cam mean=146.5 peak=255 lit
+[07:41:31] INFO  [WAKE] [SLEEP] cam mean=146.4 peak=255 lit
+[07:41:40] INFO  [WAKE] [SLEEP] cam mean=146.4 peak=255 lit
+[07:41:49] INFO  [WAKE] [SLEEP] cam mean=146.7 peak=255 lit
+[07:41:58] INFO  [WAKE] [SLEEP] cam mean=146.8 peak=255 lit
+[07:42:03] INFO  [FACES] [FACES] camera presence: no face identified
+[07:42:06] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[07:42:06] INFO  [WAKE] [SLEEP] cam mean=120.3 peak=255 lit
+[07:42:08] INFO  [FACES] [FACES] camera presence: no face identified
+[07:42:11] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[07:42:14] INFO  [WAKE] [SLEEP] cam mean=152.7 peak=255 lit
+[07:42:17] INFO  [FACES] [FACES] camera presence: no face identified
+[07:42:23] INFO  [WAKE] [SLEEP] cam mean=124.5 peak=255 lit
+[07:42:32] INFO  [WAKE] [SLEEP] cam mean=126.0 peak=255 lit
+[07:42:41] INFO  [WAKE] [SLEEP] cam mean=125.8 peak=255 lit
+[07:42:50] INFO  [WAKE] [SLEEP] cam mean=136.8 peak=255 lit
+[07:42:59] INFO  [WAKE] [SLEEP] cam mean=125.9 peak=255 lit
+[07:43:07] INFO  [WAKE] [SLEEP] cam mean=125.9 peak=255 lit
+[07:43:16] INFO  [WAKE] [SLEEP] cam mean=110.3 peak=255 lit
+[07:43:25] INFO  [WAKE] [SLEEP] cam mean=126.7 peak=255 lit
+
+[TEXT IN]: Test question: a shop starts with 120 items, sells two fifths of them, receives 24, then discards one quarter of the stock now present. How many items remain?
+[07:43:32] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[07:43:32] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[07:43:34] INFO  [WAKE] [SLEEP] cam mean=126.3 peak=255 lit
+[07:43:42] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[07:43:42] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[07:43:42] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=1.04G total=8.59G
+[07:43:43] INFO  [WAKE] [SLEEP] cam mean=126.6 peak=255 lit
+[07:43:51] INFO  [MEMORY_AGENT] [MEMORY] tools=['calculate'] speaker=''
+[07:43:51] INFO  [BRAIN] [BRAIN] speaking while thinking: 'The remaining items after all operations are 72.'
+[TEXT OUT]: The remaining items after all operations are 72.
+[07:43:51] INFO  [APP] [SPEECH] stream covered 48 chars; tail 0
+[07:43:51] INFO  [SKILL] [SKILL] speak_short ok n=632/728 stage=associative
+[07:43:51] INFO  [APP] [TIMING] in=0ms delivered=20733ms
+
+[TEXT IN]: Test question: all merins are silver. No silver object is wooden. Some merins are round. Does it follow that some round objects are not wooden? Explain briefly.
+[07:43:52] INFO  [WAKE] [SLEEP] cam mean=126.5 peak=255 lit
+[MOUTH]: wav 7552.2 ms played
+[07:44:01] INFO  [WAKE] [SLEEP] cam mean=126.0 peak=255 lit
+[07:44:10] INFO  [WAKE] [SLEEP] cam mean=125.9 peak=255 lit
+[07:44:19] INFO  [WAKE] [SLEEP] cam mean=129.1 peak=255 lit
+[07:44:22] INFO  [MEMORY_AGENT] [MEMORY] tools=['reason'] speaker=''
+[07:44:22] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Yes, it follows that some round objects are not wooden.'
+[07:44:22] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Here's why:\n1.'
+[07:44:22] INFO  [BRAIN] [BRAIN] speaking while thinking: 'All merins are silver, and some merins are round, so some round objects are meri'
+[07:44:22] INFO  [BRAIN] [BRAIN] speaking while thinking: '2.'
+[07:44:22] INFO  [BRAIN] [BRAIN] speaking while thinking: 'No silver object is wooden, so those round merins cannot be wooden.'
+[07:44:22] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Therefore, some round objects are not wooden.'
+[TEXT OUT]: Yes, it follows that some round objects are not wooden. Here's why:
+1. All merins are silver, and some merins are round, so some round objects are merins (and thus silver). 2. No silver object is wooden, so those round merins cannot be wooden. Therefore, some round objects are not wooden.
+[07:44:22] INFO  [APP] [SPEECH] stream covered 289 chars; tail 0
+[07:44:22] INFO  [SKILL] [SKILL] speak_short error: ramble n=632/729 stage=associative
+[07:44:22] INFO  [APP] [TIMING] in=0ms first_wav=2813ms delivered=31344ms
+
+[TEXT IN]: Test question: define p dax q as 2*p + q*q. What is (3 dax 2) dax (1 dax 3)?
+[07:44:28] INFO  [WAKE] [SLEEP] cam mean=126.1 peak=255 lit
+[MOUTH]: wav 6666.1 ms played
+[07:44:37] INFO  [WAKE] [SLEEP] cam mean=126.0 peak=255 lit
+[07:44:46] INFO  [WAKE] [SLEEP] cam mean=125.7 peak=255 lit
+[07:44:55] INFO  [WAKE] [SLEEP] cam mean=126.3 peak=255 lit
+[07:45:04] INFO  [MEMORY_AGENT] [MEMORY] tools=['calculate', 'reason'] speaker=''
+[07:45:04] INFO  [BRAIN] [BRAIN] speaking while thinking: 'First, compute each subexpression using the definition \\( p \\, \\text{dax} \\, q ='
+[07:45:04] INFO  [BRAIN] [BRAIN] speaking while thinking: '\\( 3 \\, \\text{dax} \\, 2 = 2 \\times 3 + 2^2 = 6 + 4 = 10 \\)\n2.'
+[07:45:04] INFO  [BRAIN] [BRAIN] speaking while thinking: '\\( 1 \\, \\text{dax} \\, 3 = 2 \\times 1 + 3^2 = 2 + 9 = 11 \\)\n\nNow compute the oute'
+[TEXT OUT]: First, compute each subexpression using the definition \( p \, \text{dax} \, q = 2p + q^2 \):
+
+1. \( 3 \, \text{dax} \, 2 = 2 \times 3 + 2^2 = 6 + 4 = 10 \)
+2. \( 1 \, \text{dax} \, 3 = 2 \times 1 + 3^2 = 2 + 9 = 11 \)
+
+Now compute the outer operation:
+\( 10 \, \text{dax} \, 11 = 2 \times 10 + 11^2 = 20 + 121 = 141 \).
+[07:45:04] INFO  [APP] [SPEECH] stream covered 320 chars; tail 0
+[07:45:04] INFO  [SKILL] [SKILL] speak_short error: ramble n=632/730 stage=associative
+[07:45:04] INFO  [APP] [TIMING] in=0ms first_wav=2483ms delivered=41608ms
+[07:45:04] INFO  [WAKE] [SLEEP] cam mean=126.1 peak=255 lit
+
+[TEXT IN]: Explain why a remembered observation can become wrong. Give one everyday example and explain how to check it.
+[07:45:13] INFO  [WAKE] [SLEEP] cam mean=125.9 peak=255 lit
+[07:45:15] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='', known=False
+[07:45:15] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Memories can become wrong because the human brain is not a perfect recorder-it r'
+[07:45:15] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Even sensory observations, like seeing something, can be misinterpreted due to p'
+[07:45:15] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Everyday example: Suppose you remember seeing a friend's car parked outside a ca'
+[07:45:15] INFO  [BRAIN] [BRAIN] speaking while thinking: 'Later, you realize the car was red, but you might have misjudged its color due t'
+[07:45:15] INFO  [BRAIN] [BRAIN] speaking while thinking: 'If you revisit the scene with fresh eyes (e.'
+[07:45:15] INFO  [BRAIN] [BRAIN] speaking while thinking: 'g. , checking the cafe's parking lot again), you might confirm or correct the ob'
+[TEXT OUT]: Memories can become wrong because the human brain is not a perfect recorder-it reconstructs information over time, integrates new details, and sometimes fills gaps with assumptions or biases. Even sensory observations, like seeing something, can be misinterpreted due to perception errors, distractions, or changes in conditions after the fact. Everyday example: Suppose you remember seeing a friend's car parked outside a cafe at noon. Later, you realize the car was red, but you might have misjudged its color due to lighting changes or even confused it with another car. If you revisit the scene with fresh eyes (e. g. , checking the cafe's parking lot again), you might confirm or correct the observation.
+[07:45:15] INFO  [APP] [SPEECH] stream covered 709 chars; tail 0
+[07:45:15] INFO  [SKILL] [SKILL] speak_short error: ramble n=632/731 stage=associative
+[07:45:15] INFO  [APP] [TIMING] in=0ms first_wav=2656ms delivered=11468ms
+[MOUTH]: wav 14325.0 ms played
+[07:45:22] INFO  [WAKE] [SLEEP] cam mean=126.2 peak=255 lit
+[07:45:31] INFO  [WAKE] [SLEEP] cam mean=125.9 peak=255 lit
+[MOUTH]: wav 15652.2 ms played
+[07:45:39] INFO  [WAKE] [SLEEP] cam mean=125.4 peak=255 lit
+[MOUTH]: wav 13197.0 ms played
+[07:45:48] INFO  [WAKE] [SLEEP] cam mean=125.2 peak=255 lit
+[MOUTH]: wav 9940.3 ms played
+[07:45:57] INFO  [WAKE] [SLEEP] cam mean=125.0 peak=255 lit
+[07:46:06] INFO  [WAKE] [SLEEP] cam mean=124.7 peak=255 lit
+[MOUTH]: wav 10560.4 ms played
+[MOUTH]: wav 5164.2 ms played
+[07:46:15] INFO  [WAKE] [SLEEP] cam mean=124.3 peak=255 lit
+[MOUTH]: wav 11186.6 ms played
+[07:46:24] INFO  [WAKE] [SLEEP] cam mean=123.9 peak=255 lit
+[07:46:33] INFO  [WAKE] [SLEEP] cam mean=123.5 peak=255 lit
+[07:46:42] INFO  [WAKE] [SLEEP] cam mean=123.1 peak=255 lit
+[07:46:51] INFO  [WAKE] [SLEEP] cam mean=122.7 peak=255 lit
+[07:47:00] INFO  [WAKE] [SLEEP] cam mean=121.3 peak=255 lit
+[07:47:09] INFO  [WAKE] [SLEEP] cam mean=121.8 peak=255 lit
+[07:47:17] INFO  [WAKE] [SLEEP] cam mean=121.7 peak=255 lit
+[07:47:26] INFO  [WAKE] [SLEEP] cam mean=121.4 peak=255 lit
+[07:47:35] INFO  [WAKE] [SLEEP] cam mean=120.9 peak=255 lit
+[07:47:44] INFO  [WAKE] [SLEEP] cam mean=120.6 peak=255 lit
+
+[SHUTDOWN] asked to stop (asked by Codex: apply verified speech scoring fix)
+[07:47:50] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: apply verified speech scoring fix
+[MOUTH]: wav 7013.6 ms played
+[07:47:57] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[07:47:57] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[07:47:58] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

@@ -1,0 +1,6 @@
+{
+  "reply_complete": false,
+  "response": "I did not complete the action decision. No rest was started.",
+  "speech_completion": "action_decision_incomplete",
+  "status": "success"
+}

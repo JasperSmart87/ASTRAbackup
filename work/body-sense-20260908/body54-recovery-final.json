@@ -1,0 +1,45 @@
+{
+  "id": "54e8b714-3d1f-427e-891e-ca03df6859de",
+  "started_at": 1788924213.689293,
+  "planned_until": 1788924333.689293,
+  "source": "astra_choice",
+  "reason": "chosen rest",
+  "status": "timer_elapsed",
+  "baseline": {
+    "at": 1788924210.843,
+    "measurement_version": 4,
+    "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+    "posture": "standing",
+    "energy": 0,
+    "fatigue_reported": {
+      "leftShoulder": 1,
+      "rightShoulder": 1,
+      "leftElbow": 1,
+      "rightElbow": 1,
+      "neck": 1
+    }
+  },
+  "latest": {
+    "at": 1788924332.794,
+    "measurement_version": 4,
+    "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+    "posture": "lying",
+    "energy": 0.68,
+    "fatigue_reported": {}
+  },
+  "sample_count": 28,
+  "missing_samples": 0,
+  "version_changed": false,
+  "publisher_changed": false,
+  "lying_observed_s": 113.48,
+  "cause_established": false,
+  "ended_at": 1788924333.689293,
+  "energy_change": 0.68,
+  "fatigue_changes_reported": {},
+  "observed_span_s": 121.95,
+  "timer_elapsed": true,
+  "observation_age_s": 17.21,
+  "observations_current": false,
+  "end_sample_gap_s": 0.9,
+  "meaning": "Historical observations, not current state or proof of cause. timer_elapsed means elapsed time, not full recovery. lying_observed_s counts only consecutive lying samples no more than 6 seconds apart. Missing fatigue keys are unreported, not measured zero. Missing or changed calibration, or a different publisher, prevents an energy comparison."
+}

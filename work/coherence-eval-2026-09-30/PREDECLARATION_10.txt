@@ -1,0 +1,21 @@
+PREDECLARATION 10, written 2026-10-01 BEFORE its run. It is the integration test that PREDECLARATION_5 called for and never ran: rounds 5 to 9 each tested one part on its own (on single-turn prompts, mostly), and the blind grading of whole multi-turn dialogues was skipped because the chain stopped at its first gate. Since then the defaults changed (RESULT_SUMMARY_7): the dash half of reply_polish is on, the closing protocol is on the tool-reply path, the scaffold filter no longer eats "acknowledge them", a trailing MORE or a leading "More"; the offers half, the charter frame, the lately voice and the composed lead are off. Does the PACKAGE, as it now runs, hold up in multi-turn conversation against the configuration of round 4?
+
+ARMS (harness arms Z and D, every switch explicit; the same ten scripted dialogues D1-D10 of dialogues.py, 37 replies per arm, unchanged since round 4; temperature 0, one run, no retries; models/ministral-3-8b-bf16 in process, nf4, greedy, no adapter; Astra and LM Studio stopped):
+  Z: the round-4 arm B configuration (barks, threads, said_first, lived record, situated, interests spoken all on) with ASTRA_REPLY_POLISH=0, ASTRA_TOOLPATH_PROTOCOL=0, ASTRA_CHARTER_FRAME=0.
+  D: the same plus the defaults as committed now: ASTRA_REPLY_POLISH=1 ASTRA_REPLY_OFFERS=0 ASTRA_REPLY_PLAIN=1 ASTRA_TOOLPATH_PROTOCOL=1 ASTRA_CHARTER_FRAME=0 ASTRA_LATELY_VOICE=0 ASTRA_BARKS_LATELY=0.
+RUN: COH_BACKEND=local8b COH_HONOR_MAX_TOKENS=1 COH_OUT=results_integration_8b.jsonl python run.py Z,D D1 D2 D3 D4 D5 D6 D7 D8 D9 D10 . Z here is NOT identical to round 4's B (max_tokens are honoured now, as in rounds 5-9).
+CODE UNDER TEST: git commit f9bc25644 (master) plus the harness files committed with this predeclaration (work/coherence-eval-2026-09-30 only).
+
+FROZEN ANALYSIS: analyse5.py (its gated deterministic checks, leak flags, em-dash, offer, list and idiom metrics; blind inputs with CAND=D, SUFFIX=10, the same seed), the grader prompt of GRADER_PROMPT_5.txt verbatim (three independent graders per dialogue, X/Y shuffled, mapping kept apart; FOLLOWS, COHERENT, GROUNDED, NATURAL 1-5 and a choice), scored by score_blind5.py with SUFFIX=10 (blind_grades_10.json, mapping_10.json).
+
+ACCEPTANCE (stated so that nothing is decided after seeing results; the criteria of PREDECLARATION_5 items 2-5 with D as the candidate):
+  1. Deterministic: D passes at least as many of the gated checks as Z, and at least 80% of them.
+  2. On the blind grading D is chosen or tied (majority of three) in at least 7 of 10 dialogues and no dialogue is given by all three graders to Z (each such case investigated and reported).
+  3. In D4, D7 and D8 (the three dialogues Z lost unanimously to round 4's arm A) D is chosen or tied in at least two of the three.
+  4. D's mean FOLLOWS and COHERENT are each >= 3.5 and each no lower than Z's by more than 0.10; D's mean NATURAL >= Z's.
+  5. Leak flags (DONE/MORE tokens, failure lines, heading, AI-language-model phrases): D no more than Z; empty replies in D no more than Z.
+  6. Live files unchanged (mtime and size of every root *.sqlite3, *.json, *.jsonl and logs/*).
+  RUN VALIDITY: more than 3 of the 37 replies of an arm empty or carrying a harness error or refusal -> INVALID (a harness fault, not a finding); weights path not the 8B -> void.
+A failure is reported as NOT ACCEPTED with the place to look; a clause that misfires on a reply anyone can read is reported as such, the result stands, and any override is explicit.
+
+WHAT THIS CAN NOT SHOW. Ten scripted dialogues, one greedy run each, model graders (shared blind spots; three per dialogue); no tools, vision or body in the harness (the closing protocol on a turn with real tool results is not measured); the 8B nf4 text loop, not her live behaviour; D4 style identity questions are not in her real journal. Round 4's reference for the same dialogues and graders (arm B vs arm A): chosen or tied 6 of 10, FOLLOWS 3.90, COHERENT 3.47, NATURAL 2.53 (B), 3.07/2.87/2.37 (A): the model is worth about +0.6 to both arms. A pass is evidence, not proof.

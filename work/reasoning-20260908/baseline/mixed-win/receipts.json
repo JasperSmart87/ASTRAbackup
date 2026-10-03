@@ -1,0 +1,157 @@
+[
+  {
+    "arguments": {
+      "text": "Sokoban",
+      "outcome": "won",
+      "action": "search_actions",
+      "person": ""
+    },
+    "result": {
+      "action_episodes": [],
+      "records_scanned": 0,
+      "next_offset": null
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "text": "mixed-win",
+      "outcome": "won",
+      "action": "search_actions",
+      "person": ""
+    },
+    "result": {
+      "action_episodes": [],
+      "records_scanned": 0,
+      "next_offset": null
+    },
+    "success": true
+  },
+  {
+    "call": {
+      "name": "use_other_tools",
+      "arguments": "{}"
+    },
+    "error": "Finish the memory response before using other capabilities.",
+    "success": false
+  },
+  {
+    "arguments": {
+      "action": "select_tools",
+      "group": "game"
+    },
+    "success": true,
+    "result": {
+      "available_tools": [
+        "game",
+        "read_body"
+      ],
+      "state_changed": false
+    }
+  },
+  {
+    "arguments": {
+      "action": "game",
+      "name": "sokoban",
+      "moves": [
+        "right",
+        "right",
+        "right"
+      ]
+    },
+    "tool_arguments": {
+      "action": "simulate",
+      "name": "sokoban",
+      "moves": [
+        "right",
+        "right",
+        "right"
+      ]
+    },
+    "result": {
+      "state": {
+        "open": true,
+        "paused": false,
+        "game": "sokoban",
+        "seed": 1,
+        "moves": 0,
+        "outcome": null,
+        "progress": 0.0,
+        "games": [
+          "mastermind",
+          "sokoban",
+          "wordle"
+        ],
+        "ledger_records_all_games": 0
+      },
+      "board": "Level 2, 1 box(es) still off a goal:\n  #######\n  #@  $.#\n  #     #\n  #######",
+      "simulation": {
+        "moves": [
+          "right",
+          "right",
+          "right"
+        ],
+        "steps": [
+          {
+            "direction": "right",
+            "effect": "Moved right.",
+            "legal": true
+          },
+          {
+            "direction": "right",
+            "effect": "Moved right.",
+            "legal": true
+          },
+          {
+            "direction": "right",
+            "effect": "Moved right and pushed the box. Every box is on a goal.",
+            "legal": true
+          }
+        ],
+        "board": [
+          "#######",
+          "#   @*#",
+          "#     #",
+          "#######"
+        ],
+        "outcome": "won",
+        "would_win": true,
+        "executed": false
+      },
+      "text": "Simulation only. The saved board has not changed."
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "action": "game",
+      "name": "sokoban",
+      "move": "right"
+    },
+    "tool_arguments": {
+      "action": "consider",
+      "name": "sokoban",
+      "move": "right"
+    },
+    "result": {
+      "text": "0 box(es) home, 1 still to place.\n  up    refused: a wall\n  down  a step\n  left  refused: a wall\n  right a step\n    PLAY: move down\n    PLAY: move right\n  Any of these is mine to take as it stands, and so is one of my own. The choice is the part nothing does for me.",
+      "state": {
+        "open": true,
+        "paused": false,
+        "game": "sokoban",
+        "seed": 1,
+        "moves": 0,
+        "outcome": null,
+        "progress": 0.0,
+        "games": [
+          "mastermind",
+          "sokoban",
+          "wordle"
+        ],
+        "ledger_records_all_games": 1
+      },
+      "board": "Level 2, 1 box(es) still off a goal:\n  #######\n  #@  $.#\n  #     #\n  #######"
+    },
+    "success": true
+  }
+]

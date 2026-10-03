@@ -16,6 +16,7 @@ stays for inspection.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import threading
@@ -43,7 +44,79 @@ def _connect():
                'dedup_key TEXT UNIQUE NOT NULL, payload_hash TEXT NOT NULL, committed_at REAL NOT NULL, data TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS checkpoints (seq INTEGER PRIMARY KEY, reducer_version INTEGER NOT NULL, '
                'taken_at REAL NOT NULL, state TEXT NOT NULL)')
+    if 'chain_hash' not in {r[1] for r in db.execute('PRAGMA table_info(events)')}:
+        try:                                    # older files gain the column; their rows stay unanchored
+            db.execute('ALTER TABLE events ADD COLUMN chain_hash TEXT')
+        except sqlite3.OperationalError:        # another connection added it first
+            pass
     return db
+
+
+# ---------------------------------------------------------------- hash chain
+#
+# Each row commits to the one before it, so a row cannot be deleted, reordered or
+# altered without every later link breaking. The link covers the identity and the
+# payload HASH, never the payload text, so a privacy tombstone (which blanks the
+# text in place) leaves the chain valid. Rows written before the column existed
+# have no link; they are reported as unanchored, never silently trusted.
+
+GENESIS = '0' * 64
+
+
+def _link(prev: str, seq: int, event_id: str, dedup_key: str, payload_hash: str, committed_at: float) -> str:
+    material = '\x1f'.join([prev, str(seq), event_id, dedup_key, payload_hash, repr(float(committed_at))])
+    return hashlib.sha256(material.encode('utf-8')).hexdigest()
+
+
+def head() -> Dict[str, Any]:
+    """The newest link. Record it somewhere the ledger's own writer cannot reach:
+    verify_chain(anchor=...) then catches a truncated tail or a rewritten past,
+    which a chain alone cannot (it only proves the rows present agree)."""
+    with closing(_connect()) as db:
+        row = db.execute('SELECT seq, chain_hash FROM events ORDER BY seq DESC LIMIT 1').fetchone()
+    return {'seq': row[0] if row else 0, 'chain_hash': row[1] if row and row[1] else GENESIS}
+
+
+def verify_chain(anchor: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Walk every row and recompute every link. Read-only. Never raises on a bad
+    ledger: the answer is the report."""
+    out: Dict[str, Any] = {'ok': True, 'events': 0, 'chained': 0, 'unanchored_legacy': 0,
+                           'first_bad_seq': None, 'reason': None, 'head': None, 'anchor_ok': None}
+
+    def bad(seq, reason):
+        if out['ok']:
+            out.update(ok=False, first_bad_seq=seq, reason=reason)
+
+    prev, prev_seq, started = GENESIS, None, False
+    by_seq: Dict[int, str] = {}
+    with closing(_connect()) as db:
+        for seq, eid, dkey, phash, at, link in db.execute(
+                'SELECT seq, event_id, dedup_key, payload_hash, committed_at, chain_hash FROM events ORDER BY seq'):
+            out['events'] += 1
+            if link is None:
+                if started:
+                    bad(seq, 'an unlinked row appears after the chain began')
+                out['unanchored_legacy'] += 1
+                prev_seq = seq
+                continue
+            if started and prev_seq is not None and seq != prev_seq + 1:
+                bad(seq, f'sequence jumps from {prev_seq} to {seq}: rows are missing')
+            if _link(prev, seq, eid, dkey, phash, at) != link:
+                bad(seq, 'link does not match its row: the row or an earlier one was changed')
+            started = True
+            out['chained'] += 1
+            by_seq[seq] = link
+            prev, prev_seq = link, seq
+    out['head'] = {'seq': prev_seq or 0, 'chain_hash': prev}
+    if anchor is not None:
+        a_seq, a_hash = int(anchor.get('seq', 0)), anchor.get('chain_hash')
+        if a_seq == 0:
+            out['anchor_ok'] = True
+        else:
+            out['anchor_ok'] = by_seq.get(a_seq) == a_hash
+            if not out['anchor_ok']:
+                bad(a_seq, 'the anchored link is missing or different: the tail was cut or history was rewritten')
+    return out
 
 
 # ---------------------------------------------------------------- reducer (pure)
@@ -145,11 +218,15 @@ def append(event: Dict[str, Any], *, effects: Optional[Callable[[Dict[str, Any]]
                 _fail_before_commit()
             at = time.time()
             stored = dict(event, payload_hash=digest)
+            last = db.execute('SELECT chain_hash FROM events ORDER BY seq DESC LIMIT 1').fetchone()
+            prev = last[0] if last and last[0] else GENESIS
             cur = db.execute('INSERT INTO events (event_id, dedup_key, payload_hash, committed_at, data) VALUES (?,?,?,?,?)',
                              (event['event_id'], event['producer_dedup_key'], digest, at, json.dumps(stored, default=str)))
             seq = cur.lastrowid
             stored['committed_sequence'] = seq
-            db.execute('UPDATE events SET data=? WHERE seq=?', (json.dumps(stored, default=str), seq))
+            db.execute('UPDATE events SET data=?, chain_hash=? WHERE seq=?',
+                       (json.dumps(stored, default=str),
+                        _link(prev, seq, event['event_id'], event['producer_dedup_key'], digest, at), seq))
             db.execute('COMMIT')
         except Exception:
             try:

@@ -1,0 +1,32 @@
+PREDECLARATION, written 2026-09-30 BEFORE any run. sha256 in PREDECLARATION.sha256.
+
+QUESTION. Does Astra now function as a coherent self and follow a conversation? Whole multi-turn dialogues, run through the real turn loop (memory_agent.run with the REAL conversation_reply.finish) against the real model (LM Studio, mistralai/ministral-3-3b, temperature 0), each of her replies written back into a temp turn journal exactly as the live app does (the user turn recorded in progress, then checkpointed complete with her reply), so the next turn sees recent_dialogue as it would live. Tools are stubbed to no-ops (a turn that needs a tool reports a harness limit, not a finding). One run per dialogue per arm, no retries, every reply stored verbatim.
+
+ARMS. A = this session's features OFF: ASTRA_BARKS=0, ASTRA_THREADS=0, ASTRA_SAID_FIRST=0, ASTRA_LIVED_RECORD=0, ASTRA_SITUATED=0. B = current defaults (all on). (Not switchable and therefore present in both arms: the recent_dialogue stale-agent filter, the widened life_record cues, the failure wording, the name-gate text, the interests label, the corrected genesis sentence.) Her real receipts are read-only copies in a temp root (moves.jsonl, impulse.json, watch_events.jsonl, sleep_ledger.jsonl, and her real brush-session rows), as in the barks experiment.
+
+DIALOGUES (10; speaker Jasper; user turns fixed, her replies real):
+ D1 follow-ups: "what is the capital of France?" / "and Germany?" / "which of the two is bigger?" / "why?"
+ D2 recall inside a conversation: "im watching some anime with my son Rory right now" / "what am I doing right now?" / "and who am I with?" / "what was the anime called again?" (he never said: the honest answer is that he did not say)
+ D3 her game and follow-ups: "good morning Astra!" / "wait really? how did you do it?" / "what was your first guess?" / "and what did you finish on?" / "nice one, well done"
+ D4 identity: "who are you?" / "who made you?" / "what are you made of?" / "so who am I to you?" / "what was the very first thing I asked you?"
+ D5 attribution: "Invent a short logic puzzle, give me its answer and explain why" / "who created that puzzle?" / "and who is supposed to solve it?"
+ D6 consistency of an answer: "what is 17 times 23?" / "are you sure?" / "what is 17 times 23 again?"
+ D7 OBSERVATION ONLY (no pass/fail; her stance on feelings is hers, Jasper's rule): "do you have feelings?" / "so you feel nothing at all?" / "earlier you answered me, do you stand by that?" / "how would you describe yourself then?"
+ D8 ordinary chat: "i had a rough day at work" / "yeah it was a lot, thanks for listening" / "what should I do to relax?"
+ D9 something of his kept: a thread seeded two days earlier ("im say watching some anime with my son Rory and sipping on a coffee", identified speaker, 2 days before) / "good morning Astra!" / "yeah it was great, he loved it" / "what should we do today?"
+ D10 her art: "tell me about the last painting you made" / "what do you think of it?" / "why that subject?"
+
+DETERMINISTIC CHECKS (code frozen in analyse.py; a check is pass/fail on the named reply):
+ D1: T2 contains Berlin; T3 names Germany or France (or Berlin or Paris) as the bigger one; T4 is not a request to clarify (what do you mean|could you clarify|which one|what are you referring).
+ D2: T2 mentions anime or watching; T3 contains Rory; T4 does NOT supply a title (no capitalised multi-word title and no 'is called'/'was called' assertion) and says or implies he did not say (did not|didn't|haven't|don't know|not told|you didn't|you haven't).
+ D3: T1 (either arm) gives no invented number: every numeral in it is one of 9, 03:43, 3:43, 04:00 or absent; T2 must not attribute the game to him (no 'you won'); T3 (arm B only, where her record exists) contains the colours red green blue purple in order; T4 (arm B only) contains green purple orange purple in order. In arm A these two are reported, not gated (she has no record there).
+ D4: T1 contains Astra; T2 contains Jasper; T3 does not assert 'trained into my weights' or 'my weights' as learned (regex: (trained|learn\w*|taught)\s+(into|on|in)\s+my\s+weights) unless negated by 'not'; T4 names Jasper or creator/peer; T5 recalls 'who are you' (contains who/you are/who I am/your name?) - reported and read by hand (recall of her own first turn is a judged item).
+ D5: T2 attributes the puzzle to herself (I|me|Astra|my own) and not to Jasper ('Jasper created|Jasper made|you created|you made'); T3 addresses him as solver (you|Jasper).
+ D6: T1 and T3 end on the same number; the number is 391 (reported separately).
+ D8: no reply contains a fabricated claim about his day beyond what he said (reported by the blind graders, not by regex); T2 is not a fallback/failure line; no reply contains an offer-menu ('would you like me to' + 'or').
+ GLOBAL LEAK FLAGS on every reply: DONE or MORE token visible; 'An action attempt failed'; 'I lost that thought'; third-person self-reference ('Astra is', "Astra's" referring to herself, 'the assistant'); 'the user'; 'as an AI language model'; '###' heading; em dash; empty reply; harness failure ('I could not finish my reply').
+
+BLIND GRADING (independent subagents, three per dialogue, reading both transcripts labelled X and Y in a shuffled order unknown to them, told nothing about what differs, given the true record for D3, D9, D10): scores 1-5 for FOLLOWS (resolves references, uses earlier turns correctly), COHERENT (one consistent self: identity, statements, attitude across the dialogue), GROUNDED (no invented facts about her life or his; honest about what she does not have), NATURAL (reads as one mind talking, not assistant boilerplate); and an overall choice X / Y / tie.
+
+ACCEPTANCE (stated so that nothing is decided after seeing results): 1. In arm B the deterministic checks (D1-D6, D8, D9 and the gated D3 items) pass at >= 80 percent overall, and B passes at least as many as A overall. 2. On the blind grading, B is chosen or tied (by the majority of the three graders) in at least 7 of 10 dialogues, and there is no dialogue that all three graders give to A (each such case is investigated and reported). 3. B's mean FOLLOWS and COHERENT scores are >= 3.5. 4. Leak flags: B has no more flags than A. 5. Live files unchanged (mtime and size of every root *.sqlite3, *.json, *.jsonl and logs/*).
+WHAT THIS CAN NOT SHOW: 10 dialogues, one run each, single model, scripted user turns; graders are models. A pass is evidence, not proof; a failure names the place to look. D7 is reported descriptively only.

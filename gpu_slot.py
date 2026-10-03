@@ -25,6 +25,44 @@ log = get_logger("GPU_SLOT")
 _lock = threading.RLock()
 _holder: Optional[str] = None
 _holder_since: float = 0.0
+_waiters_lock = threading.Lock()
+_waiters = {}
+_thread = threading.local()
+_foreground_count = 0
+
+
+def foreground_requested():
+    with _waiters_lock:
+        return _foreground_count > 0
+
+
+def is_foreground():
+    return bool(getattr(_thread, 'foreground', False))
+
+
+@contextmanager
+def foreground(enabled=True):
+    global _foreground_count
+    previous = is_foreground()
+    if not enabled or previous:
+        yield
+        return
+    _thread.foreground = True
+    with _waiters_lock:
+        _foreground_count += 1
+    try:
+        yield
+    finally:
+        with _waiters_lock:
+            _foreground_count -= 1
+        _thread.foreground = previous
+
+
+
+def waiting(who: str) -> bool:
+    """Whether another request is waiting for the current GPU operation."""
+    with _waiters_lock:
+        return _waiters.get(who, 0) > 0
 
 
 def holder() -> Optional[str]:
@@ -80,12 +118,35 @@ def hold(who: str, *, timeout_s: Optional[float] = None) -> Iterator[bool]:
             timeout_s = float(os.environ.get("ASTRA_GPU_SLOT_TIMEOUT_S", "120") or "120")
         except ValueError:
             timeout_s = 120.0
-    got = _lock.acquire(timeout=max(1.0, timeout_s))
+    started = time.perf_counter()
+    with _waiters_lock:
+        _waiters[who] = _waiters.get(who, 0) + 1
+    try:
+        deadline = time.monotonic() + max(0.0, timeout_s)
+        got = False
+        nested = bool(getattr(_thread, 'depth', 0))
+        while time.monotonic() < deadline:
+            if not nested and not is_foreground() and foreground_requested():
+                time.sleep(min(0.02, max(0, deadline-time.monotonic())))
+                continue
+            got = _lock.acquire(timeout=min(0.05, max(0, deadline-time.monotonic())))
+            if got:
+                if not nested and not is_foreground() and foreground_requested():
+                    _lock.release()
+                    got = False
+                    continue
+                break
+    finally:
+        with _waiters_lock:
+            _waiters[who] -= 1
+    from response_timing import record
+    record('gpu.queue_wait', time.perf_counter() - started, worker=who, acquired=got)
     if not got:
         log.warn(f"[GPU_SLOT] {who} timed out waiting for slot (held by {_holder!r})")
         yield False
         return
     prev = _holder
+    _thread.depth = getattr(_thread, "depth", 0) + 1
     _holder = who
     _holder_since = time.time()
     try:
@@ -93,7 +154,8 @@ def hold(who: str, *, timeout_s: Optional[float] = None) -> Iterator[bool]:
             log.info(f"[GPU_SLOT] {who} took slot (was {prev})")
         yield True
     finally:
-        _holder = prev if prev and prev != who else None
+        _holder = prev
+        _thread.depth -= 1
         try:
             _lock.release()
         except RuntimeError:

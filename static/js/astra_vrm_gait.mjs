@@ -38,7 +38,10 @@ import {
   naturalElbowFlex
 } from "/static/js/astra_hand_kinematics.mjs";
 import {
+  applyArmRecipe,
   applyGestureArms,
+  aimHandToCharOffset,
+  GESTURE_ARM_RECIPES,
   GESTURE_POSE_IDS,
   straightenElbow,
 } from "/static/js/astra_arm_kinematics.mjs";
@@ -484,6 +487,57 @@ function cloneBones(map) {
   }
   return out;
 }
+// ENTRY-RAMP FADES. `applyBoneMap(map, w)` and `applyArmRecipe(rec, w)`
+// scale their authored values toward ZERO -- the bind pose -- so a weight
+// ramp from 0 detours through rest on the way in. From idle that unfolds
+// the elbow (0.32 -> 0) and re-folds it: measured 7 m/s on frame 0 with the
+// weights ramped, against 1.4 for the torso. These fade from where she WAS
+// to where she is going, and are applied at full weight; at t = 1 they are
+// exactly the target, so the landing writes are unchanged.
+function _fadeMap(from, to, t) {
+  const out = {};
+  for (const k of Object.keys(to)) {
+    const b = to[k] || {}, a = (from && from[k]) || { x: 0, y: 0, z: 0 };
+    out[k] = { x: (a.x ?? 0) + ((b.x ?? 0) - (a.x ?? 0)) * t,
+               y: (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * t,
+               z: (a.z ?? 0) + ((b.z ?? 0) - (a.z ?? 0)) * t };
+  }
+  return out;
+}
+// Only plain rollSigned recipes fade in recipe space; anything with an aim
+// or a shoulder falls back to the weighted path.
+function _plainSide(s) {
+  return !!s && !!s.upper && s.upper.rollSigned === true && !s.aim && !s.aimHand
+    && !s.aimForearm && !s.aimChain && !s.aimHandOffset
+    && (!s.shoulder || s.shoulder.rollSigned === true);
+}
+// An aimed hand's SEED is plain; the aim rides on top of the fade (below).
+function _seedSide(s) {
+  if (!s || !s.aimHandOffset) return s;
+  return { shoulder: s.shoulder, upper: s.upper, elbow: s.elbow, forearmTwist: s.forearmTwist, wrist: s.wrist };
+}
+function _lerpSide(a, b, t) {
+  const L = (x, y) => (x || 0) + ((y || 0) - (x || 0)) * t;
+  const au = a.upper || {}, bu = b.upper || {}, aw = a.wrist || {}, bw = b.wrist || {};
+  const as = a.shoulder, bs = b.shoulder;
+  const out = {
+    upper: { swing: L(au.swing, bu.swing), roll: L(au.roll, bu.roll), twist: L(au.twist, bu.twist), rollSigned: true },
+    elbow: L(a.elbow != null ? a.elbow : 0.28, b.elbow != null ? b.elbow : 0.28),
+    forearmTwist: L(a.forearmTwist, b.forearmTwist),
+    wrist: { swing: L(aw.swing, bw.swing), roll: L(aw.roll, bw.roll), twist: L(aw.twist, bw.twist) },
+  };
+  if (as || bs) {
+    const s0 = as || {}, s1 = bs || {};
+    out.shoulder = { swing: L(s0.swing, s1.swing), roll: L(s0.roll, s1.roll), twist: L(s0.twist, s1.twist), rollSigned: true };
+  }
+  return out;
+}
+function lerpRecipes(a, b, t) {
+  if (!a || !b) return null;
+  const bl = _seedSide(b.left), br = _seedSide(b.right);
+  if (!_plainSide(a.left) || !_plainSide(a.right) || !_plainSide(bl) || !_plainSide(br)) return null;
+  return { left: _lerpSide(a.left, bl, t), right: _lerpSide(a.right, br, t) };
+}
 function applyVrmGait(vrm, state, profile, opts) {
   const dt = Math.min(0.033, Math.max(1e-3, opts.dt));
   const floorY = opts.floorY ?? 0.02;
@@ -497,6 +551,16 @@ function applyVrmGait(vrm, state, profile, opts) {
     state.fromRootY = state.rootY;
     state.fromRootPitch = state.rootPitch;
     state.fromRootZ = state.rootZ;
+    /* the arms as they actually are (raw quaternions): idle's arms come from
+     * a RECIPE, its library eulers are somewhere else, and a library-armed
+     * target faded from those snapped the forearms 5.7 m/s on frame 0 */
+    state.fromArmQ = {};
+    if (opts.rig && opts.rig.bones) {
+      for (const k of ["leftShoulder", "leftArm", "leftForeArm", "leftHand", "rightShoulder", "rightArm", "rightForeArm", "rightHand"]) {
+        const b = opts.rig.bones[k];
+        if (b) state.fromArmQ[k] = b.quaternion.clone();
+      }
+    }
     state.poseId = poseId;
     state.poseBlend = 0;
     state.transitionT = 0;
@@ -742,35 +806,156 @@ function applyVrmGait(vrm, state, profile, opts) {
   state.lastBones = cloneBones(bones);
   // Prefer Rig when the vessel passes one (correct character-space for Astra.vrm).
   // Gesture poses: body from library, arms from kinesthetic recipes (video 1344).
+  // ENTRY RAMP, only for poses the driver has a separation seed for
+  // (opts.rampPoses). Measured 2026-09-09 from asserted idle: shy entered
+  // at 14.9-15.1 m/s at the hand against a 6 m/s teleport threshold,
+  // because the body is written at 1 and the recipe arms floored at 0.5 on
+  // frame 0. Ramping those weights from zero fixes the onset (19 -> 4) but
+  // moves where a body-contact pose LANDS -- the landing is the recipe
+  // composed with `_sepCorr`, which accumulates along the entry path. The
+  // driver now seeds and freezes that accumulator for listed poses, which
+  // is what makes this ramp safe; for every other pose `rampOn` is false
+  // and every line below is byte-identical to before.
+  const rampOn = !!(opts.rampPoses && opts.rampPoses.has(poseId));
+  const _pb = state.poseBlend || 0;
+  const pw = rampOn ? (_pb >= 0.85 ? 1 : sm(Math.min(1, _pb / 0.85))) : 1;
   const useRecipe = opts.rig && GESTURE_POSE_IDS.has(poseId);
   if (useRecipe) {
     const bodyOnly = {};
     for (const k of Object.keys(bones)) {
       if (!ARM_VRM_KEYS.has(k)) bodyOnly[k] = bones[k];
     }
-    applyBoneMap(vrm, bodyOnly, 1, opts.rig);
+    applyBoneMap(vrm, rampOn ? _fadeMap(state.fromBones, bodyOnly, pw) : bodyOnly, 1, opts.rig);
     try {
       // Full weight once mostly settled — partial blend made every gesture
       // look like the same soft shrug in capture stills.
-      const aw = state.poseBlend >= 0.85 ? 1 : sm(Math.max(state.poseBlend || 0, 0.5));
-      applyGestureArms(opts.rig, poseId, aw);
+      const aw = rampOn ? pw
+        : (state.poseBlend >= 0.85 ? 1 : sm(Math.max(state.poseBlend || 0, 0.5)));
+      /* a recipe with a `via` enters on the quaternion path below (written
+       * at full weight, slerped from where she was through the via): an
+       * aimed hand ramped by IK weight flipped its forearm 91 deg at blend
+       * 0.3 -- setFromUnitVectors near 180 deg (highFive, 2026-09-10) */
+      const _tgtRec = GESTURE_ARM_RECIPES[poseId];
+      const _hasVia = !!(_tgtRec && ((_tgtRec.left && _tgtRec.left.via) || (_tgtRec.right && _tgtRec.right.via)));
+      const _fade = (rampOn && !_hasVia)
+        ? lerpRecipes(GESTURE_ARM_RECIPES[state.prevPoseId], GESTURE_ARM_RECIPES[poseId], pw)
+        : null;
+      if (_fade) {
+        applyArmRecipe(opts.rig, "left", _fade.left, 1);
+        applyArmRecipe(opts.rig, "right", _fade.right, 1);
+        /* AN AIMED HAND RIDES ON THE FADE (2026-09-09). The seed faded in
+         * above; the two-bone IK toward the authored hand target is applied
+         * on top at the blend weight, so at 0 she is exactly where she was
+         * and at 1 this is byte-identical to applyArmRecipe(target). Falling
+         * back to the weight ramp instead detoured through bind pose: 5.6
+         * m/s at the hand on frame 0. */
+        const _tgt = GESTURE_ARM_RECIPES[poseId];
+        for (const _side of ["left", "right"]) {
+          const _a = _tgt && _tgt[_side] && _tgt[_side].aimHandOffset;
+          if (_a) aimHandToCharOffset(opts.rig, _side, _a.target || {}, _a.pole || {}, pw);
+        }
+      } else if (rampOn && state.fromArmQ) {
+        /* A recipe the fade cannot interpolate (highFive aims its upper arm)
+         * is written at FULL weight and its arms slerped back toward where
+         * they were. Weighting the recipe itself walks aimBone's
+         * setFromUnitVectors through its 180-degree singularity: the upper
+         * arm flipped 97 deg in one frame at blend 0.73, 15.5 m/s at the
+         * hand, on a left-hand touch (measured 2026-09-10). */
+        /* a side with a `via` arm goes THROUGH it: first half of the blend
+         * from where she was to the via, second half from the via to the
+         * target. Straight slerp from hanging to overhead cartwheels the
+         * arm out through T-pose (highFive on a left-hand touch, 2026-09-10). */
+        const _rec = GESTURE_ARM_RECIPES[poseId];
+        const _viaQ = {};
+        if (pw < 1 && _rec) {
+          for (const _side of ["left", "right"]) {
+            const _v = _rec[_side] && _rec[_side].via;
+            if (!_v) continue;
+            applyArmRecipe(opts.rig, _side, _v, 1);
+            for (const k of [_side + "Arm", _side + "ForeArm", _side + "Hand"]) {
+              const b = opts.rig.bones[k];
+              if (b) _viaQ[k] = b.quaternion.clone();
+            }
+          }
+        }
+        applyGestureArms(opts.rig, poseId, 1);
+        if (pw < 1) {
+          for (const k of Object.keys(state.fromArmQ)) {
+            const b = opts.rig.bones[k];
+            if (!b) continue;
+            if (_viaQ[k]) {
+              if (pw < 0.5) b.quaternion.copy(_viaQ[k]).slerp(state.fromArmQ[k], 1 - pw * 2);
+              else b.quaternion.slerp(_viaQ[k], 1 - (pw - 0.5) * 2);
+            } else {
+              b.quaternion.slerp(state.fromArmQ[k], 1 - pw);
+            }
+            b.updateMatrix();
+          }
+        }
+      } else {
+        applyGestureArms(opts.rig, poseId, aw);
+      }
     } catch (_) { /* */ }
     // Overhead poses: re-straighten after recipe (soft-elbow rest can re-fold)
-    if ((poseId === "celebrate" || poseId === "highFive") && (state.poseBlend || 0) >= 0.7) {
-      try {
-        if (poseId === "celebrate") straightenElbow(opts.rig, "left", 1);
-        straightenElbow(opts.rig, "right", 1);
-      } catch (_) { /* */ }
+    /* straightenElbow REPLACES the forearm (its weight is only a gate), so
+     * switching it on at 0.7 turned the forearm 146 deg in one frame -- 23
+     * m/s at the hand on frame 23 of highFive, measured 2026-09-10. It is
+     * blended in across 0.35 -> 0.95 by slerping the forearm back (0.55 -> 0.85
+     * still unfolded 146 deg in nine frames: 7.5 m/s). */
+    /* a recipe that AUTHORS a bent elbow (highFive since 2026-09-10: elbow
+     * 1.5, forearm up, palm to the partner) is not straightened -- that
+     * post-pass is what turned the high five into a stiff-armed salute */
+    const _bent = !!(GESTURE_ARM_RECIPES[poseId] && GESTURE_ARM_RECIPES[poseId].right && (GESTURE_ARM_RECIPES[poseId].right.elbow || 0) > 0.5);
+    if ((poseId === "celebrate" || poseId === "highFive") && !_bent) {
+      const _ew = Math.max(0, Math.min(1, (_pb - 0.35) / 0.60));
+      if (_ew > 0) {
+        try {
+          for (const side of (poseId === "celebrate" ? ["left", "right"] : ["right"])) {
+            const fb = opts.rig.bones[side + "ForeArm"];
+            const q0 = fb ? fb.quaternion.clone() : null;
+            straightenElbow(opts.rig, side, 1);
+            if (fb && _ew < 1) { fb.quaternion.slerp(q0, 1 - _ew); fb.updateMatrix(); }
+          }
+        } catch (_) { /* */ }
+      }
     }
   } else {
-    applyBoneMap(vrm, bones, 1, opts.rig || null);
-    if (opts.rig && poseId === "highFive" && (state.poseBlend || 0) >= 0.75) {
-      try { straightenElbow(opts.rig, "right", 1); } catch (_) { /* */ }
+    /* a library-armed touch pose (highFive, lookLeft) used to write its
+     * whole bone map at 1 on frame 0: 27.5 m/s at the hand, measured. On
+     * the fade it comes from where she was. */
+    /* the BODY fades in euler space; the ARMS are written at their target
+     * from frame 0 and slerped back toward where they were (below), because
+     * the raise gate in applyBoneMapViaRig is a step on the eulers -- a
+     * faded highFive crossed it at poseBlend 0.77 and snapped 23 m/s */
+    let _map = bones;
+    if (rampOn) {
+      _map = _fadeMap(state.fromBones, bones, pw);
+      for (const k of ARM_VRM_KEYS) if (bones[k]) _map[k] = bones[k];
+    }
+    applyBoneMap(vrm, _map, 1, opts.rig || null);
+    if (rampOn && pw < 1 && state.fromArmQ && opts.rig && opts.rig.bones) {
+      for (const k of Object.keys(state.fromArmQ)) {
+        const b = opts.rig.bones[k];
+        if (!b) continue;
+        b.quaternion.slerp(state.fromArmQ[k], 1 - pw);
+        b.updateMatrix();
+      }
+    }
+    /* ramped across 0.35 -> 0.95 rather than switched on at 0.75: as a step
+     * it was a second snap in the middle of the blend, 23 m/s at the hand on
+     * frame 23, exactly where poseBlend crosses it (measured 2026-09-10) */
+    const _ew = Math.max(0, Math.min(1, (_pb - 0.35) / 0.60));
+    if (opts.rig && poseId === "highFive" && _ew > 0 && !(GESTURE_ARM_RECIPES.highFive && GESTURE_ARM_RECIPES.highFive.right && (GESTURE_ARM_RECIPES.highFive.right.elbow || 0) > 0.5)) {
+      try {
+        const fb = opts.rig.bones.rightForeArm; const q0 = fb ? fb.quaternion.clone() : null;
+        straightenElbow(opts.rig, "right", 1);
+        if (fb && _ew < 1) { fb.quaternion.slerp(q0, 1 - _ew); fb.updateMatrix(); }
+      } catch (_) { /* */ }
     }
   }
   // Kinesthetic hands/fingers AFTER arm chain (fingers are children of hand).
   try {
-    const hw = sm(Math.max(state.poseBlend || 0, 0.35));
+    const hw = rampOn ? pw : sm(Math.max(state.poseBlend || 0, 0.35));
     applyHandShape(vrm, poseId, hw);
   } catch (_) { /* finger bones optional on non-VRoid */ }
   // Only touch normalised hip position when NOT using Rig — Rig writes raw bones

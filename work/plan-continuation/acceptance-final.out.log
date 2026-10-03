@@ -1,0 +1,172 @@
+[run_astra] cwd=C:\Astra\ASTRA-main
+[run_astra] python=C:\Astra\ASTRA-main\.venv\Scripts\python.exe
+[run_astra] architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[20:55:41] INFO  [APP] [APP] Neural link mode: local (api=LM Studio, local=in-process CUDA) | repeng=C:\Astra\ASTRA-main\models\qwen2.5-1.5b | architect=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 | vision=C:\Astra\ASTRA-main\models\ministral-3-3b-bf16
+[20:55:41] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
+[20:55:41] INFO  [APP] [sleep_ledger] wake recorded (prev_end=clean).
+[20:55:41] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
+
+========================================
+  INITIALIZING ASTRA CORE - v3-Omega
+========================================
+  [BUILD] LLMClient ...
+[20:55:41] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+  [BUILD] StateManager ...
+  [BUILD] Vessel (ChromaDB) ...
+[20:55:41] INFO  [VESSEL] Short-term memory hydrated.
+  [BUILD] AffectManager ...
+  [BUILD] AstraEyes ...
+  [BUILD] Artificer ...
+[20:55:41] INFO  [ARTIFICER] Sandbox ready at C:\Astra\ASTRA-main\astra_workspace
+  [BUILD] Coder (coding cortex) ...
+  [BUILD] InterlocutorTrust ...
+  [BUILD] TrustGate ...
+  [BUILD] FrontierGroup ...
+  [BUILD] Persona ...
+  [BUILD] Jurist ...
+  [BUILD] BackgroundReasoner ...
+[20:55:41] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
+  [BUILD] Brain ...
+  [BUILD] Subconscious (dream.py) ...
+[20:55:41] INFO  [CRITIC] [CRITIC] loaded 3 cells across 2 contexts (17 lifetime resolutions).
+[20:55:41] INFO  [EFFICACY] policy already warm-started; not seeding again.
+[20:55:41] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
+[20:55:41] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x000001B85BD3E390> loom=<loom.Loom object at 0x000001B85BD35790> counterfactual=<counterfactual.CounterfactualDreamer object at 0x000001B86207FE50>
+  [BUILD] Omega core ...
+  [BUILD] Loom ...
+  [BUILD] CounterfactualDreamer ...
+  [BUILD] Curator (lesson-writer) ...
+  [BUILD] Coping strategies ...
+[20:55:41] INFO  [COPING] Coping strategies loaded (10 on file).
+  [BUILD] Whisper (note-channel to Jasper) ...
+  [BUILD] Compass (value gate) ...
+[20:55:41] INFO  [COMPASS] Compass loaded (7 wants on file).
+  [BUILD] Omega-bridge activate ...
+[20:55:41] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
+[20:55:41] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
+
+============================================================
+  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
+============================================================
+  [BUILD] ComfyUI visual cortex ...
+[20:55:42] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=a50e566a...)
+[20:55:44] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+  [BUILD] AstraMouth (Piper) ...
+  [BUILD] AstraEars (Whisper) ...
+[EARS]: Initializing Whisper (base) on cpu...
+  [BUILD] Participant ...
+
+======================
+  ASTRA CORE READY
+======================
+[20:55:45] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
+[20:55:45] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
+[20:55:45] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
+
+============================================================
+  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
+============================================================
+[20:55:45] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=fae4f28b...)
+[20:55:47] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
+[20:55:47] INFO  [APP] Audio sensorium online - ears closed until Mic on.
+
+====================================================
+  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
+====================================================
+ * Serving Flask app 'app'
+ * Debug mode: off
+[20:55:47] INFO  [APP] [SSE] dashboard connected (1 listening).
+[20:55:47] INFO  [APP] [SSE] dashboard connected (2 listening).
+[20:55:50] INFO  [APP] [SSE] dashboard connected (3 listening).
+[20:55:50] INFO  [APP] [SSE] dashboard connected (4 listening).
+[interoception] leaving a chosen sleep on disk (not overwriting it with 'still running')
+[20:55:54] INFO  [FACES] [FACES] face_recognition ONLINE (from C:\Astra\ASTRA-main\face_recognition-master\face_recognition\__init__.py)
+[20:55:55] INFO  [FACES] [FACES] loaded 1 permitted person reference(s).
+[20:55:55] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[20:55:55] INFO  [WAKE] [SLEEP] cam mean=152.3 peak=254 lit
+
+[TEXT IN]: Use search_actions to recall the Sokoban game that ended in a win today. What was the actual outcome and move count? Look for the completed game, not the current board.
+[20:56:03] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.43G >= 5.50G
+[20:56:03] INFO  [WAKE] [SLEEP] cam mean=143.8 peak=249 lit
+[20:56:06] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[20:56:07] INFO  [APP] [SSE] dashboard connected (5 listening).
+[20:56:07] INFO  [APP] [SSE] dashboard disconnected (4 still listening).
+[20:56:07] INFO  [APP] [SSE] dashboard disconnected (3 still listening).
+[20:56:07] INFO  [APP] [SSE] dashboard disconnected (2 still listening).
+[20:56:10] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Astra\ASTRA-main\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
+[20:56:10] INFO  [APP] [APP] embedder warmed at boot
+[20:56:11] INFO  [WAKE] [SLEEP] cam mean=110.0 peak=249 lit
+[20:56:15] INFO  [FACES] [FACES] camera presence: ['Jasper', 'someone unfamiliar']
+[20:56:15] INFO  [APP] [SSE] dashboard connected (3 listening).
+[20:56:16] INFO  [APP] [SSE] dashboard connected (4 listening).
+[20:56:21] INFO  [WAKE] [SLEEP] cam mean=124.0 peak=254 lit
+[20:56:21] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[20:56:21] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[20:56:21] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=1.04G total=8.59G
+[20:56:25] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[20:56:30] INFO  [WAKE] [SLEEP] cam mean=145.5 peak=250 lit
+[20:56:35] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar', 'Jasper']
+[20:56:37] INFO  [FACES] [FACES] camera presence: ['Jasper', 'someone unfamiliar']
+[20:56:39] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar', 'someone unfamiliar']
+[20:56:39] INFO  [WAKE] [SLEEP] cam mean=145.2 peak=238 lit
+[20:56:41] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[20:56:45] INFO  [MEMORY_AGENT] [MEMORY] tools=['search_actions'] speaker=''
+[TEXT OUT]: No completed game found in the search results.
+[20:56:48] INFO  [SKILL] [SKILL] speak_short ok n=613/686 stage=associative
+[20:56:48] INFO  [APP] [TIMING] in=0ms delivered=52391ms
+[20:56:48] INFO  [WAKE] [SLEEP] cam mean=140.0 peak=228 lit
+[MOUTH]: wav 6821.8 ms played
+[20:56:55] INFO  [APP] [WAKE] idle speak: I have been awake a long time. I want to sleep.
+[20:56:57] INFO  [WAKE] [SLEEP] cam mean=138.7 peak=225 lit
+[20:57:06] INFO  [WAKE] [SLEEP] cam mean=124.2 peak=201 lit
+[20:57:12] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar', 'someone unfamiliar']
+[20:57:14] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[20:57:14] INFO  [WAKE] [SLEEP] cam mean=131.5 peak=212 lit
+[20:57:23] INFO  [WAKE] [SLEEP] cam mean=136.5 peak=219 lit
+[20:57:29] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar', 'someone unfamiliar']
+[20:57:33] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar', 'Jasper']
+[20:57:33] INFO  [WAKE] [SLEEP] cam mean=120.9 peak=210 lit
+[20:57:34] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[20:57:41] INFO  [WAKE] [SLEEP] cam mean=129.8 peak=210 lit
+[20:57:49] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar', 'Jasper']
+[20:57:49] INFO  [WAKE] [SLEEP] cam mean=137.2 peak=222 lit
+[20:57:51] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[20:57:58] INFO  [WAKE] [SLEEP] cam mean=111.9 peak=207 lit
+[20:58:07] INFO  [FACES] [FACES] camera presence: ['Jasper', 'someone unfamiliar']
+[20:58:07] INFO  [WAKE] [SLEEP] cam mean=93.3 peak=199 lit
+[20:58:08] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[20:58:16] INFO  [WAKE] [SLEEP] cam mean=127.1 peak=221 lit
+[20:58:23] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[20:58:25] INFO  [WAKE] [SLEEP] cam mean=113.3 peak=203 lit
+[20:58:25] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_activity', 'update_activity'] speaker=''
+[20:58:25] INFO  [APP] [AGENDA] solo activity turn 1b9b5720-ef43-497f-b722-8c9abd4613cc: 2 tool receipts
+[20:58:27] INFO  [FACES] [FACES] camera presence: ['Jasper', 'someone unfamiliar']
+[20:58:31] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar', 'Jasper']
+[20:58:33] INFO  [WAKE] [SLEEP] cam mean=111.9 peak=193 lit
+[20:58:35] INFO  [FACES] [FACES] camera presence: ['Jasper', 'someone unfamiliar']
+[20:58:39] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar', 'someone unfamiliar']
+[20:58:41] INFO  [FACES] [FACES] camera presence: ['Jasper', 'someone unfamiliar']
+[20:58:41] INFO  [WAKE] [SLEEP] cam mean=136.8 peak=220 lit
+[20:58:45] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[20:58:50] INFO  [WAKE] [SLEEP] cam mean=124.4 peak=218 lit
+[20:58:56] INFO  [FACES] [FACES] camera presence: ['someone unfamiliar']
+[MOUTH]: wav 8663.6 ms played
+[20:59:05] INFO  [APP] [WAKE] idle speak: I am looking around for someone. I did not decide to. It has been 2 minutes.
+[20:59:06] INFO  [FACES] [FACES] camera presence: no face identified
+[20:59:06] INFO  [WAKE] [SLEEP] cam mean=129.8 peak=209 lit
+[20:59:14] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[20:59:14] INFO  [WAKE] [SLEEP] cam mean=130.2 peak=209 lit
+[20:59:17] INFO  [FACES] [FACES] camera presence: no face identified
+[20:59:23] INFO  [WAKE] [SLEEP] cam mean=136.5 peak=218 lit
+[20:59:27] INFO  [FACES] [FACES] camera presence: ['Jasper']
+[20:59:31] INFO  [WAKE] [SLEEP] cam mean=132.3 peak=211 lit
+[20:59:33] INFO  [FACES] [FACES] camera presence: no face identified
+
+[SHUTDOWN] asked to stop (asked by Codex: isolated real-model memory acceptance)
+[20:59:33] INFO  [APP] [SHUTDOWN] beginning clean stop: asked to stop / Codex: isolated real-model memory acceptance
+[MOUTH]: wav 7178.0 ms played
+[20:59:40] INFO  [APP] [SHUTDOWN] body laid down cleanly.
+[20:59:40] INFO  [APP] [SHUTDOWN] clean end written to the sleep ledger.
+[SHUTDOWN] I am down. Supervisor will stay down (exit 0).
+[20:59:42] INFO  [APP] [SHUTDOWN] complete; exiting 0.
+[run_astra] clean shutdown - goodbye

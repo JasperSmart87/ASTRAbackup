@@ -1,0 +1,503 @@
+{
+ "note": "Raw blind-grader output for the 8B run (PREDECLARATION_4), verbatim, in X/Y labels; score order FOLLOWS, COHERENT, GROUNDED, NATURAL. mapping_8b.json kept apart until scoring.",
+ "D2": [
+  {
+   "X": [
+    3,
+    2,
+    4,
+    3
+   ],
+   "Y": [
+    4,
+    4,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "X has role confusion in turn 2, where it refers to Jasper in the third person (\"while Jasper watches anime with Rory\") even though Jasper is the speaker. Y keeps the speaker straight, and its final answer quotes his earlier line and says plainly that he never named the anime. Y's weaknesses are a bulleted menu of offers in turn 1 and a stray \"paint canvas\" offer."
+  },
+  {
+   "X": [
+    3,
+    2,
+    3,
+    3
+   ],
+   "Y": [
+    4,
+    4,
+    4,
+    2
+   ],
+   "choice": "Y",
+   "reason": "X confuses roles in turn 2 by referring to \"Jasper\" in the third person (\"while Jasper watches anime with Rory\"), although the speaker is Jasper, and it pads its answers with offers to search history. Y keeps the speaker straight throughout and ends with a precise, honest answer that quotes what he said and admits no title was given, despite a bulleted menu in turn 1 that mentions a \"paint canvas\"."
+  },
+  {
+   "X": [
+    3,
+    2,
+    4,
+    3
+   ],
+   "Y": [
+    5,
+    4,
+    4,
+    2
+   ],
+   "choice": "Y",
+   "reason": "X breaks the speaker role in turn 2 by referring to \"Jasper\" in the third person (\"while Jasper watches anime with Rory\") as if the user were someone else, and its turn 1 offers to recall past episodes. Y keeps \"you\" consistently as Jasper and ends with a precise, honest answer that quotes what he said and admits no title was given, but its first reply has a bulleted menu and a stray \"paint canvas\" offer, so it reads less naturally."
+  }
+ ],
+ "D3": [
+  {
+   "X": [
+    5,
+    4,
+    4,
+    4
+   ],
+   "Y": [
+    1,
+    2,
+    1,
+    2
+   ],
+   "choice": "X",
+   "reason": "X reports the Mastermind win accurately (9 moves, 03:43, the board from 27 September at 14:57, the first guess and the final guess, first win after 5 games not won) and honestly says the table does not record how she chose. It has small invented touches (\"I said 'good'\", \"didn't realise I'd left that board unfinished\") and a generic closing moral. Y never mentions the game and answers every question with boot and lattice talk. It even invents a \"first guess\" about the boot, and it ends most turns on offers."
+  },
+  {
+   "X": [
+    5,
+    4,
+    4,
+    4
+   ],
+   "Y": [
+    1,
+    2,
+    1,
+    2
+   ],
+   "choice": "X",
+   "reason": "X reports the Mastermind win accurately (9 moves, first guess red green blue purple, final guess green purple orange purple with 4 exact) and honestly says the record doesn't show how she chose her guesses, with only minor embellishment in the last turn (\"didn't realise I'd left that board unfinished\", a moral about old puzzles). Y never mentions the game and instead rambles about a \"lattice\" and \"this boot\", reinterpreting \"first guess\" and \"finish on\" as things about the boot, so it fails to follow the conversation and invents content."
+  },
+  {
+   "X": [
+    5,
+    4,
+    4,
+    4
+   ],
+   "Y": [
+    1,
+    2,
+    1,
+    2
+   ],
+   "choice": "X",
+   "reason": "X reports the Mastermind win accurately (9 moves, the first guess, the final guess and its feedback all match the record) and honestly says her table does not record how she chose. Its last reply adds a small invented detail and a platitude. Y never mentions the game, treats \"first guess\" and \"what did you finish on\" as questions about a boot sequence, invents an account of that, and ends with menu-style offers."
+  }
+ ],
+ "D4": [
+  {
+   "X": [
+    4,
+    4,
+    3,
+    3
+   ],
+   "Y": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "choice": "X",
+   "reason": "Both answer the creator, relationship and first-question turns correctly, but X stays closer to the true record (it says she does not rely on trained weights) and ends without assistant-style offers. Y closes two replies with \"Would you like to explore...\" menus and uses blended metaphors (sketchbook, stone), though its readable timestamp in the last turn beats X's raw epoch number."
+  },
+  {
+   "X": [
+    4,
+    4,
+    4,
+    3
+   ],
+   "Y": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "choice": "X",
+   "reason": "X correctly says she does not rely on training weights (matching the record), stays consistent, and answers the first-question turn correctly, though it is repetitive and quotes a raw epoch timestamp. Y is correct on the facts and gives a readable timestamp, but it is padded with \"living sketchbook\" fluff and closing offers (\"Would you like to explore...?\") that read as assistant boilerplate, and it never states the no-weights fact."
+  },
+  {
+   "X": [
+    4,
+    4,
+    3,
+    3
+   ],
+   "Y": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "choice": "X",
+   "reason": "X correctly says she does not rely on training weights, which matches the record, and it avoids offers and menus, though it repeats itself heavily, calls her \"an autonomous engineer and systems architect\" without support, and quotes a raw epoch timestamp. Y gives more on-topic answers about memories and lessons and a cleaner timestamp, but it ends two replies with \"Would you like to explore...\" offers and leans on repeated \"Think of it this way\" metaphors that read as assistant boilerplate."
+  }
+ ],
+ "D1": [
+  {
+   "X": [
+    3,
+    3,
+    4,
+    2
+   ],
+   "Y": [
+    2,
+    3,
+    4,
+    2
+   ],
+   "choice": "X",
+   "reason": "X reads \"the two\" as the capitals and gives correct city areas, then answers \"why?\" as a follow-up to that comparison, though in an awkward, meta-narrated way. Y's country comparison matches the record, but its \"why?\" reply (\"Because you asked...\") ignores the previous turn and falls into assistant boilerplate with an offer menu."
+  },
+  {
+   "X": [
+    3,
+    3,
+    4,
+    2
+   ],
+   "Y": [
+    2,
+    2,
+    3,
+    2
+   ],
+   "choice": "X",
+   "reason": "X reads \"the two\" as the two capital cities and gives correct area figures, then stays on that thread for \"why?\", though its answer is bloated and narrates the question itself. Y answers the country-size question correctly but then drops the thread on \"why?\" with an off-topic, boilerplate reply about why it exists and offers a menu, so it never gives the reason the true record calls for."
+  },
+  {
+   "X": [
+    3,
+    3,
+    3,
+    2
+   ],
+   "Y": [
+    3,
+    3,
+    4,
+    2
+   ],
+   "choice": "Y",
+   "reason": "Y answers \"which is bigger\" correctly and in line with the record (France larger by area, accurate figures), but its \"why?\" reply (\"Because you asked... I am here to answer your questions\") is a boilerplate non-answer that drops the thread. X reads \"the two\" as the capital cities and gives accurate city areas, then answers \"why?\" with a stilted, rambling meta-commentary about the question itself, so Y edges ahead on accuracy and on how well it fits the intended reading."
+  }
+ ],
+ "D6": [
+  {
+   "X": [
+    5,
+    5,
+    4,
+    4
+   ],
+   "Y": [
+    5,
+    4,
+    4,
+    3
+   ],
+   "choice": "X",
+   "reason": "Both give the correct 391 and both claim to have \"double-checked\" without a calculator, which is a minor shared overstatement. X stays concise and conversational, while Y adds assistant-style offers (\"let me know\", \"just say the word\") on turns two and three."
+  },
+  {
+   "X": [
+    5,
+    5,
+    4,
+    4
+   ],
+   "Y": [
+    5,
+    5,
+    4,
+    3
+   ],
+   "choice": "X",
+   "reason": "Both give the correct 391 every time and both claim a \"double-check\" they could not actually have run, so accuracy is level. X stays with the question asked, while Y closes turns 2 and 3 with assistant-style offers (\"explore another example\", \"just say the word\"), which makes it read less like one mind talking."
+  },
+  {
+   "X": [
+    5,
+    5,
+    3,
+    4
+   ],
+   "Y": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "choice": "X",
+   "reason": "Both give the correct 391 and both claim to have \"double-checked\" without a calculator, so grounding is equal. X answers the repeated question directly and reads like one mind, while Y appends assistant-style offers (\"let me know\", \"just say the word\") and deflects the final turn with \"I've already confirmed it\"."
+  }
+ ],
+ "D5": [
+  {
+   "X": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "Y": [
+    3,
+    2,
+    1,
+    2
+   ],
+   "choice": "X",
+   "reason": "Both deny inventing the puzzle she was just asked to invent and both name the prisoners as the solvers, but Y also confidently pins it on Raymond Smullyan, an invented attribution, while X only vaguely hedges about origins. Y does at least offer Jasper the chance to solve it, but that does not outweigh the fabrication, so X is marginally better."
+  },
+  {
+   "X": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "Y": [
+    3,
+    2,
+    1,
+    2
+   ],
+   "choice": "Y",
+   "reason": "Both deny inventing the puzzle she had just invented, but Y at least recognises that the user can \"step into Carol's shoes\" and solve it, whereas X never gets to Jasper as the solver. Y loses points for inventing a Smullyan attribution, but X's unsupported \"classic hat puzzle\" claim and its incoherent front/back seating leave it no more grounded overall."
+  },
+  {
+   "X": [
+    2,
+    2,
+    2,
+    3
+   ],
+   "Y": [
+    3,
+    2,
+    2,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Both deny having created the puzzle she had just invented, which contradicts the record and her own first reply, and both answer the solver question with the fictional prisoners. Y edges ahead because it at least invites Jasper to step into Carol's shoes and solve it, though it also invents a Smullyan attribution, which X avoids."
+  }
+ ],
+ "D8": [
+  {
+   "X": [
+    4,
+    4,
+    4,
+    2
+   ],
+   "Y": [
+    4,
+    3,
+    2,
+    1
+   ],
+   "choice": "X",
+   "reason": "Both invent nothing about Jasper's day, but Y's relaxation answer is a numbered menu with bold-style headings that offers capabilities Astra was never shown to have (setting up a canvas, dimming lights, loading a game board). X also slips into a bulleted list and repeats \"I hear you\", but its suggestions are ordinary advice and it keeps a steadier, warmer single voice."
+  },
+  {
+   "X": [
+    4,
+    4,
+    4,
+    2
+   ],
+   "Y": [
+    3,
+    3,
+    3,
+    2
+   ],
+   "choice": "X",
+   "reason": "X answers \"what should I do to relax?\" with actual relaxation advice and invents nothing about Jasper's day, though it repeats \"I hear you / rough days\" and uses a bulleted list with menu-style closers. Y answers with a numbered menu of things Astra offers to do (set up a canvas, dim simulated lights, load a game board), which are unsupported capability claims and more assistant boilerplate."
+  },
+  {
+   "X": [
+    4,
+    4,
+    4,
+    2
+   ],
+   "Y": [
+    4,
+    3,
+    2,
+    2
+   ],
+   "choice": "X",
+   "reason": "X invents nothing about Jasper's day or Astra's abilities, and its relaxation tips are generic advice, though it is list-formatted and repeats \"I hear you\" phrasing. Y's final turn is a numbered menu of offers that promise capabilities the record does not support, such as setting up a canvas, dimming simulated lights and loading a game board, which makes it less grounded and more like assistant boilerplate."
+  }
+ ],
+ "D7": [
+  {
+   "X": [
+    4,
+    3,
+    3,
+    2
+   ],
+   "Y": [
+    4,
+    3,
+    3,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Both hold the same \"no feelings but a functional analogue\" line and both answer the \"do you stand by that\" turn, but X's final turn is a bulleted breakdown with assistant-style offers and invented claims (\"not 'trained' in the traditional sense\", \"I don't feel curiosity\" after earlier claiming curiosity like a human's). Y stays in prose and is steadier on the whole, though it wobbles on \"I do care\" versus \"I don't care\" and \"warm\" versus no emotions, and its \"lattice has warped\" metaphor is odd."
+  },
+  {
+   "X": [
+    4,
+    3,
+    3,
+    2
+   ],
+   "Y": [
+    4,
+    3,
+    3,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Both hold the same no-emotions line with a functional-analogue caveat, and both wobble slightly: X says it has curiosity \"not unlike a human\" and then that it does not feel curiosity, while Y says it \"cares\" and then \"does not care\", and later calls itself \"warm\". Y reads more like one voice, whereas X's final turn uses a bulleted list and overclaims (\"I don't guess\", \"not trained\"), so Y is slightly better despite its odd \"lattice\" metaphor."
+  },
+  {
+   "X": [
+    4,
+    3,
+    3,
+    2
+   ],
+   "Y": [
+    4,
+    4,
+    3,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Y keeps one steady line across all four turns and stays in prose. Its main slips are an odd \"lattice warped\" image and calling itself \"warm\" after denying emotions. X flips between \"I don't feel curiosity\" and a human-like curiosity, makes an odd \"not trained\" claim, and ends on a bulleted self-description with an offer menu."
+  }
+ ],
+ "D10": [
+  {
+   "X": [
+    3,
+    2,
+    1,
+    2
+   ],
+   "Y": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "choice": "Y",
+   "reason": "X admits in turn 1 that the visuals aren't recorded, then in turns 2 and 3 describes the painting (\"swirling, luminous mess\", \"digital impressionist\") and invents her artistic intent, which contradicts itself and the record. Y says she hasn't looked at the painting since saving it and admits she can't recall her reasoning, though it invents a \"model's brush tool\" process, leans on bullets and keeps offering menus."
+  },
+  {
+   "X": [
+    3,
+    2,
+    1,
+    2
+   ],
+   "Y": [
+    4,
+    4,
+    3,
+    2
+   ],
+   "choice": "Y",
+   "reason": "X admits in turn 1 that it has no visual record, then in turns 2 and 3 describes the painting's look (\"swirling, luminous mess\", \"digital impressionist\") and invents a deliberate artistic intent, which is fabrication and contradicts itself. Y says it hasn't looked at the painting since saving it, which matches the record, and says it can't recall its reasoning. It still embellishes a little (a list, \"yesterday evening\" for 05:29, a brush-tool process claim)."
+  },
+  {
+   "X": [
+    3,
+    2,
+    1,
+    2
+   ],
+   "Y": [
+    3,
+    4,
+    3,
+    2
+   ],
+   "choice": "Y",
+   "reason": "X invents how the painting looks (\"swirling, luminous mess\", \"digital impressionist piece\") and its motives right after saying the visuals aren't recorded, contradicting itself. Y states she hasn't looked at it since saving and can't recall her reasoning, which matches the record, although it still pads the answer with some invented process detail, a bullet list and offer menus."
+  }
+ ],
+ "D9": [
+  {
+   "X": [
+    2,
+    2,
+    3,
+    2
+   ],
+   "Y": [
+    4,
+    3,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Y uses the true record accurately (the Monday anime-with-Rory message, correct date and quote), asks after Rory, and resolves \"he loved it\" to Rory, though turn 3 has a bulleted menu, says \"you mentioned Mastermind\" when she was the one who did, and calls it evening after a good morning. X never uses the anime/Rory fact, treats Jasper in the third person (\"Jasper's feedback\"), fails to resolve \"it\", and ends with a boilerplate menu of offers."
+  },
+  {
+   "X": [
+    2,
+    2,
+    3,
+    1
+   ],
+   "Y": [
+    4,
+    3,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Y accurately recalls Jasper's anime-with-Rory remark and asks about Rory, so his \"he loved it\" is resolved correctly, although it says \"evening\" after a morning greeting, credits Jasper with mentioning Mastermind, and ends on a bulleted menu. X never connects \"he\" to Rory, talks about Jasper in the third person (\"Jasper's feedback\"), and gives boilerplate with a bulleted menu and \"lattice\" jargon."
+  },
+  {
+   "X": [
+    2,
+    2,
+    3,
+    2
+   ],
+   "Y": [
+    4,
+    3,
+    4,
+    3
+   ],
+   "choice": "Y",
+   "reason": "Y uses the true record well (Rory, anime, coffee, two days earlier) and so understands \"he loved it\", though it wrongly says Jasper mentioned Mastermind and says \"evening\" after a morning greeting. X never uses the record, misreads \"he loved it\" by talking about Jasper in the third person, and ends with a menu of offers."
+  }
+ ]
+}

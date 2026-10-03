@@ -1,0 +1,1007 @@
+{
+  "http_s": 89.86184406280518,
+  "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+  "incoming_persist": {
+    "at": 1788922533.0245476,
+    "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+    "stage": "chat.persist",
+    "elapsed_ms": 619.55,
+    "outcome": "ok",
+    "since_start_ms": 812.01
+  },
+  "index_overlap": [
+    {
+      "at": 1788922536.0883663,
+      "trace": null,
+      "stage": "memory.index_files",
+      "elapsed_ms": 25100.34,
+      "outcome": "ok"
+    }
+  ],
+  "events": [
+    {
+      "at": 1788922532.4482849,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "memory.capture_lock_wait",
+      "elapsed_ms": 34.01,
+      "outcome": "ok",
+      "since_start_ms": 236.12
+    },
+    {
+      "at": 1788922532.717775,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "memory.capture_write",
+      "elapsed_ms": 255.84,
+      "outcome": "ok",
+      "since_start_ms": 505.48
+    },
+    {
+      "at": 1788922532.7741184,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "conversation.archive",
+      "elapsed_ms": 359.44,
+      "outcome": "ok",
+      "since_start_ms": 561.43
+    },
+    {
+      "at": 1788922532.9316196,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "conversation.append",
+      "elapsed_ms": 153.31,
+      "outcome": "ok",
+      "since_start_ms": 719.17
+    },
+    {
+      "at": 1788922532.9699793,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "person.encounter",
+      "elapsed_ms": 31.29,
+      "outcome": "ok",
+      "since_start_ms": 757.26
+    },
+    {
+      "at": 1788922533.0245476,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "chat.persist",
+      "elapsed_ms": 619.55,
+      "outcome": "ok",
+      "since_start_ms": 812.01
+    },
+    {
+      "at": 1788922533.1112354,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "cognition.queue_wait",
+      "elapsed_ms": 0.01,
+      "since_start_ms": 899.28
+    },
+    {
+      "at": 1788922534.1481802,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.queue_wait",
+      "elapsed_ms": 0.01,
+      "worker": "architect",
+      "acquired": true,
+      "since_start_ms": 1935.97
+    },
+    {
+      "at": 1788922534.1501944,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.queue_wait",
+      "elapsed_ms": 0.02,
+      "worker": "architect",
+      "acquired": true,
+      "since_start_ms": 1937.44
+    },
+    {
+      "at": 1788922568.5181193,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.ensure_loaded",
+      "elapsed_ms": 34368.29,
+      "since_start_ms": 36306.17
+    },
+    {
+      "at": 1788922568.52581,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "before_chat",
+      "free_mb": 3999,
+      "allocated_mb": 2608,
+      "reserved_mb": 3418,
+      "since_start_ms": 36313.61
+    },
+    {
+      "at": 1788922568.7369142,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.tokenize",
+      "elapsed_ms": 204.94,
+      "input_tokens": 2727,
+      "since_start_ms": 36525.16
+    },
+    {
+      "at": 1788922575.6521003,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.first_token",
+      "elapsed_ms": 6905.83,
+      "since_start_ms": 43439.98
+    },
+    {
+      "at": 1788922575.65613,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "after_prefill",
+      "free_mb": 3978,
+      "allocated_mb": 2914,
+      "reserved_mb": 3420,
+      "since_start_ms": 43443.7
+    },
+    {
+      "at": 1788922577.7455401,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 45533.47
+    },
+    {
+      "at": 1788922577.7475443,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 0.25,
+      "since_start_ms": 45536.08
+    },
+    {
+      "at": 1788922578.481686,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.synthesis",
+      "elapsed_ms": 729.87,
+      "outcome": "ok",
+      "since_start_ms": 46269.08
+    },
+    {
+      "at": 1788922578.9118085,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 46699.55
+    },
+    {
+      "at": 1788922579.137813,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 46925.21
+    },
+    {
+      "at": 1788922580.4936285,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 48281.57
+    },
+    {
+      "at": 1788922580.655099,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 48443.25
+    },
+    {
+      "at": 1788922583.5684526,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 51355.82
+    },
+    {
+      "at": 1788922585.0750647,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 52862.44
+    },
+    {
+      "at": 1788922586.4587238,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 7976.53,
+      "outcome": "ok",
+      "since_start_ms": 54246.6
+    },
+    {
+      "at": 1788922586.4617403,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 8712.59,
+      "outcome": "ok",
+      "since_start_ms": 54249.94
+    },
+    {
+      "at": 1788922586.4627388,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 7324.12,
+      "since_start_ms": 54250.86
+    },
+    {
+      "at": 1788922586.6870253,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 54475.08
+    },
+    {
+      "at": 1788922586.9283118,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.generate",
+      "elapsed_ms": 18181.59,
+      "input_tokens": 2727,
+      "output_tokens": 102,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 54715.75
+    },
+    {
+      "at": 1788922586.9293125,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.call",
+      "elapsed_ms": 52784.92,
+      "outcome": "ok",
+      "since_start_ms": 54717.44
+    },
+    {
+      "at": 1788922586.9314263,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 54719.43
+    },
+    {
+      "at": 1788922586.9677303,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "tool.execute",
+      "elapsed_ms": 31.45,
+      "outcome": "ok",
+      "since_start_ms": 54755.92
+    },
+    {
+      "at": 1788922586.9772513,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.queue_wait",
+      "elapsed_ms": 0.01,
+      "worker": "architect",
+      "acquired": true,
+      "since_start_ms": 54764.52
+    },
+    {
+      "at": 1788922586.9772513,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.ensure_loaded",
+      "elapsed_ms": 0.0,
+      "since_start_ms": 54765.14
+    },
+    {
+      "at": 1788922586.9787617,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "before_chat",
+      "free_mb": 3980,
+      "allocated_mb": 2617,
+      "reserved_mb": 3418,
+      "since_start_ms": 54766.06
+    },
+    {
+      "at": 1788922586.99193,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.tokenize",
+      "elapsed_ms": 13.0,
+      "input_tokens": 1732,
+      "since_start_ms": 54779.69
+    },
+    {
+      "at": 1788922587.264957,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 719.3,
+      "outcome": "ok",
+      "since_start_ms": 55053.01
+    },
+    {
+      "at": 1788922587.3718793,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 55159.88
+    },
+    {
+      "at": 1788922587.7745411,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.first_token",
+      "elapsed_ms": 781.83,
+      "since_start_ms": 55562.71
+    },
+    {
+      "at": 1788922587.908378,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "after_prefill",
+      "free_mb": 3978,
+      "allocated_mb": 2827,
+      "reserved_mb": 3420,
+      "since_start_ms": 55696.01
+    },
+    {
+      "at": 1788922589.1276822,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.generate",
+      "elapsed_ms": 2134.73,
+      "input_tokens": 1732,
+      "output_tokens": 10,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 56915.62
+    },
+    {
+      "at": 1788922589.129686,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.call",
+      "elapsed_ms": 2152.68,
+      "outcome": "ok",
+      "since_start_ms": 56917.18
+    },
+    {
+      "at": 1788922589.1557977,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "tool.execute",
+      "elapsed_ms": 25.44,
+      "outcome": "ok",
+      "since_start_ms": 56943.47
+    },
+    {
+      "at": 1788922589.1643348,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.queue_wait",
+      "elapsed_ms": 0.01,
+      "worker": "architect",
+      "acquired": true,
+      "since_start_ms": 56952.07
+    },
+    {
+      "at": 1788922589.1653373,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.ensure_loaded",
+      "elapsed_ms": 0.01,
+      "since_start_ms": 56952.98
+    },
+    {
+      "at": 1788922589.1663556,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "before_chat",
+      "free_mb": 3980,
+      "allocated_mb": 2617,
+      "reserved_mb": 3418,
+      "since_start_ms": 56954.17
+    },
+    {
+      "at": 1788922589.1839764,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.tokenize",
+      "elapsed_ms": 15.01,
+      "input_tokens": 2738,
+      "since_start_ms": 56971.66
+    },
+    {
+      "at": 1788922590.2290738,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.first_token",
+      "elapsed_ms": 1043.94,
+      "since_start_ms": 58017.13
+    },
+    {
+      "at": 1788922590.3773544,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "after_prefill",
+      "free_mb": 3978,
+      "allocated_mb": 2917,
+      "reserved_mb": 3420,
+      "since_start_ms": 58165.39
+    },
+    {
+      "at": 1788922590.5484555,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 3282.07,
+      "outcome": "ok",
+      "since_start_ms": 58336.16
+    },
+    {
+      "at": 1788922590.5484555,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 4085.58,
+      "outcome": "ok",
+      "since_start_ms": 58337.1
+    },
+    {
+      "at": 1788922590.549963,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 10054.5,
+      "since_start_ms": 58337.87
+    },
+    {
+      "at": 1788922590.6793785,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 58466.93
+    },
+    {
+      "at": 1788922591.3280752,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 774.08,
+      "outcome": "ok",
+      "since_start_ms": 59115.64
+    },
+    {
+      "at": 1788922591.4949074,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 59282.25
+    },
+    {
+      "at": 1788922595.6033773,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 4260.45,
+      "outcome": "ok",
+      "since_start_ms": 63390.8
+    },
+    {
+      "at": 1788922595.6069393,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 5055.56,
+      "outcome": "ok",
+      "since_start_ms": 63394.46
+    },
+    {
+      "at": 1788922595.6079233,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 14951.38,
+      "since_start_ms": 63395.74
+    },
+    {
+      "at": 1788922595.7311108,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 63519.29
+    },
+    {
+      "at": 1788922596.3324084,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 721.17,
+      "outcome": "ok",
+      "since_start_ms": 64120.37
+    },
+    {
+      "at": 1788922596.5096,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 64297.41
+    },
+    {
+      "at": 1788922597.6472414,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 1255.89,
+      "outcome": "ok",
+      "since_start_ms": 65434.92
+    },
+    {
+      "at": 1788922597.6482396,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 2039.65,
+      "outcome": "ok",
+      "since_start_ms": 65436.09
+    },
+    {
+      "at": 1788922597.64924,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 14079.42,
+      "since_start_ms": 65437.09
+    },
+    {
+      "at": 1788922597.7624543,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 65550.51
+    },
+    {
+      "at": 1788922598.3998854,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 747.45,
+      "outcome": "ok",
+      "since_start_ms": 66187.62
+    },
+    {
+      "at": 1788922598.5781047,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 66365.86
+    },
+    {
+      "at": 1788922602.1993608,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 3784.99,
+      "outcome": "ok",
+      "since_start_ms": 69986.96
+    },
+    {
+      "at": 1788922602.2630446,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 4612.68,
+      "outcome": "ok",
+      "since_start_ms": 70050.53
+    },
+    {
+      "at": 1788922602.4925992,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 17416.43,
+      "since_start_ms": 70280.01
+    },
+    {
+      "at": 1788922602.681923,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 70469.77
+    },
+    {
+      "at": 1788922603.2205696,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 709.75,
+      "outcome": "ok",
+      "since_start_ms": 71008.58
+    },
+    {
+      "at": 1788922603.4036305,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 71190.91
+    },
+    {
+      "at": 1788922604.1016169,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 71889.2
+    },
+    {
+      "at": 1788922606.942143,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 74729.89
+    },
+    {
+      "at": 1788922609.123608,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 5901.87,
+      "outcome": "ok",
+      "since_start_ms": 76911.25
+    },
+    {
+      "at": 1788922609.1266217,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 6619.75,
+      "outcome": "ok",
+      "since_start_ms": 76914.33
+    },
+    {
+      "at": 1788922609.1276178,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 22190.78,
+      "since_start_ms": 76915.11
+    },
+    {
+      "at": 1788922609.2556126,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 77043.3
+    },
+    {
+      "at": 1788922609.8329122,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 703.49,
+      "outcome": "ok",
+      "since_start_ms": 77620.92
+    },
+    {
+      "at": 1788922609.9615707,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 77748.96
+    },
+    {
+      "at": 1788922610.162403,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 77950.7
+    },
+    {
+      "at": 1788922612.964284,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 3129.56,
+      "outcome": "ok",
+      "since_start_ms": 80751.75
+    },
+    {
+      "at": 1788922612.967298,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 3839.26,
+      "outcome": "ok",
+      "since_start_ms": 80754.76
+    },
+    {
+      "at": 1788922612.9692998,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 8866.15,
+      "since_start_ms": 80756.6
+    },
+    {
+      "at": 1788922613.1145086,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 80901.92
+    },
+    {
+      "at": 1788922613.7575197,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 785.04,
+      "outcome": "ok",
+      "since_start_ms": 81545.38
+    },
+    {
+      "at": 1788922615.0426693,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 82830.59
+    },
+    {
+      "at": 1788922615.6261985,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 83414.41
+    },
+    {
+      "at": 1788922617.9214036,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 85709.22
+    },
+    {
+      "at": 1788922618.1111379,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.generate",
+      "elapsed_ms": 28925.82,
+      "input_tokens": 2738,
+      "output_tokens": 192,
+      "tools": true,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 85899.02
+    },
+    {
+      "at": 1788922618.1131387,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.call",
+      "elapsed_ms": 28948.73,
+      "outcome": "ok",
+      "since_start_ms": 85900.77
+    },
+    {
+      "at": 1788922618.11753,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.queue_wait",
+      "elapsed_ms": 0.02,
+      "worker": "architect",
+      "acquired": true,
+      "since_start_ms": 85905.19
+    },
+    {
+      "at": 1788922618.1185238,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.ensure_loaded",
+      "elapsed_ms": 0.01,
+      "since_start_ms": 85906.42
+    },
+    {
+      "at": 1788922618.1200302,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "before_chat",
+      "free_mb": 3980,
+      "allocated_mb": 2617,
+      "reserved_mb": 3418,
+      "since_start_ms": 85907.52
+    },
+    {
+      "at": 1788922618.1364121,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.tokenize",
+      "elapsed_ms": 15.33,
+      "input_tokens": 2435,
+      "since_start_ms": 85923.67
+    },
+    {
+      "at": 1788922619.330592,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.first_token",
+      "elapsed_ms": 1193.6,
+      "since_start_ms": 87118.6
+    },
+    {
+      "at": 1788922619.4516637,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "gpu.memory",
+      "elapsed_ms": 0,
+      "phase": "after_prefill",
+      "free_mb": 3978,
+      "allocated_mb": 2885,
+      "reserved_mb": 3420,
+      "since_start_ms": 87239.66
+    },
+    {
+      "at": 1788922621.6201658,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.sentence_ready",
+      "elapsed_ms": 0,
+      "since_start_ms": 89407.47
+    },
+    {
+      "at": 1788922621.7798452,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.generate",
+      "elapsed_ms": 3642.66,
+      "input_tokens": 2435,
+      "output_tokens": 21,
+      "tools": false,
+      "prefill_chunk_size": 1024,
+      "since_start_ms": 89567.68
+    },
+    {
+      "at": 1788922621.7823539,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "model.call",
+      "elapsed_ms": 3664.9,
+      "outcome": "ok",
+      "since_start_ms": 89569.99
+    },
+    {
+      "at": 1788922621.7874215,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "conversation.completion",
+      "elapsed_ms": 3670.81,
+      "completion": "done",
+      "chunks": 2,
+      "since_start_ms": 89575.11
+    },
+    {
+      "at": 1788922621.7894242,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "tools.turn",
+      "elapsed_ms": 88299.26,
+      "outcome": "ok",
+      "since_start_ms": 89576.86
+    },
+    {
+      "at": 1788922621.7989478,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "brain.turn",
+      "elapsed_ms": 88396.08,
+      "outcome": "ok",
+      "since_start_ms": 89586.96
+    },
+    {
+      "at": 1788922621.8009334,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "chat.return_words",
+      "elapsed_ms": 0.2,
+      "outcome": "ok",
+      "since_start_ms": 89588.28
+    },
+    {
+      "at": 1788922621.80194,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "memory.capture_lock_wait",
+      "elapsed_ms": 0.0,
+      "outcome": "ok",
+      "since_start_ms": 89589.94
+    },
+    {
+      "at": 1788922621.8109615,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "memory.capture_write",
+      "elapsed_ms": 8.44,
+      "outcome": "ok",
+      "since_start_ms": 89598.94
+    },
+    {
+      "at": 1788922621.8119643,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "conversation.archive",
+      "elapsed_ms": 9.65,
+      "outcome": "ok",
+      "since_start_ms": 89599.4
+    },
+    {
+      "at": 1788922621.8134713,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "conversation.append",
+      "elapsed_ms": 0.38,
+      "outcome": "ok",
+      "since_start_ms": 89601.66
+    },
+    {
+      "at": 1788922621.9112196,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "chat.persist",
+      "elapsed_ms": 109.87,
+      "outcome": "ok",
+      "since_start_ms": 89699.14
+    },
+    {
+      "at": 1788922621.9135644,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.delivery",
+      "elapsed_ms": 0,
+      "characters": 1089,
+      "completion": "done",
+      "since_start_ms": 89700.86
+    },
+    {
+      "at": 1788922621.9190862,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.finalize",
+      "elapsed_ms": 7.04,
+      "outcome": "ok",
+      "since_start_ms": 89706.98
+    },
+    {
+      "at": 1788922621.9200869,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "http.chat",
+      "elapsed_ms": 89708.08,
+      "outcome": "ok",
+      "since_start_ms": 89708.1
+    },
+    {
+      "at": 1788922639.6729236,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 24755.47,
+      "outcome": "ok",
+      "since_start_ms": 107461.46
+    },
+    {
+      "at": 1788922639.6754391,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 26705.65,
+      "outcome": "ok",
+      "since_start_ms": 107463.32
+    },
+    {
+      "at": 1788922639.6754391,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 32733.06,
+      "since_start_ms": 107464.12
+    },
+    {
+      "at": 1788922639.8047867,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 107592.63
+    },
+    {
+      "at": 1788922640.381192,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 701.19,
+      "outcome": "ok",
+      "since_start_ms": 108168.99
+    },
+    {
+      "at": 1788922640.491223,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 108278.64
+    },
+    {
+      "at": 1788922645.9142241,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 5532.2,
+      "outcome": "ok",
+      "since_start_ms": 113702.08
+    },
+    {
+      "at": 1788922645.9167387,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.play_sentence",
+      "elapsed_ms": 6239.27,
+      "outcome": "ok",
+      "since_start_ms": 113704.02
+    },
+    {
+      "at": 1788922645.9177492,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.queue_wait",
+      "elapsed_ms": 35753.22,
+      "since_start_ms": 113704.98
+    },
+    {
+      "at": 1788922646.1152015,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 113902.76
+    },
+    {
+      "at": 1788922646.6882403,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.audio_playback",
+      "elapsed_ms": 765.82,
+      "outcome": "ok",
+      "since_start_ms": 114476.13
+    },
+    {
+      "at": 1788922646.8005261,
+      "trace": "dfffbdebb5f64f5da8a93e1be9898091",
+      "stage": "speech.playback_started",
+      "elapsed_ms": 0,
+      "since_start_ms": 114588.16
+    }
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "question": "Read your body learning records again. For the latest episode, did the action complete and did it update the learner? Distinguish its observation from a completed learning update. Explain what remains unproven. Do not move or edit anything.",
+  "started": 1789397196.1667142,
+  "elapsed_s": 21.38736581802368,
+  "result": {
+    "reply_complete": true,
+    "response": "The latest episode of the \"stroll\" action completed (marked as `completed: true`), and it updated the learner (marked as `updated: true`). This episode included a measured observation of peak effort (1.0) and mean balance deficit (0.9615), which were not predicted accurately before the update (predicted peak effort 0.26, mean balance deficit 0.13). The error between observed and predicted values (0.74 and 0.8315) indicates a significant discrepancy, but this does not invalidate the update\u2014it simply reflects the raw measurement before refinement. What remains unproven:\n- The causal relationship between this specific episode and broader learning improvements (e.g., generalization to similar actions). - The long-term impact of this update on future prediction accuracy or posture adaptation. The contextual validity of the simulated stroll episode\u2019s observation remains unproven, as it was recorded in a simulated environment without external verification.",
+    "speech_completion": "done",
+    "status": "success"
+  },
+  "after": {
+    "skeletal": {
+      "available": true,
+      "sampled_at": 1789397216.243,
+      "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+      "age_s": 1.31,
+      "posture": {
+        "name": "standing",
+        "height": 1.47,
+        "lean": 0.008,
+        "twist": 0,
+        "side": 0.003,
+        "hip_height": 0.969,
+        "trunk_upright": 1
+      },
+      "load": {
+        "effort": 0.233,
+        "effortRaw": 0.5,
+        "effortUnclamped": 0.5,
+        "tone": 0.478,
+        "comSpeed": 0.035,
+        "reachMiss": 0.01
+      },
+      "fatigue": {
+        "leftShoulder": 1,
+        "rightShoulder": 1,
+        "leftElbow": 1,
+        "rightElbow": 1
+      },
+      "support": {
+        "left": 0.607,
+        "right": 0.393,
+        "margin": 0.637,
+        "xcomMargin": 0.58,
+        "contactCount": 2,
+        "stable": true,
+        "on": "her feet"
+      },
+      "joints": {
+        "leftArmCross": {
+          "at": 29.9,
+          "rate": -0.28,
+          "strain": 0
+        },
+        "leftElbow": {
+          "at": 31.5,
+          "rate": 0.39,
+          "strain": 0
+        },
+        "rightArmElev": {
+          "at": 15.7,
+          "rate": 0.3,
+          "strain": 0
+        },
+        "rightElbow": {
+          "at": 40.4,
+          "rate": 0.48,
+          "strain": 0
+        }
+      },
+      "prediction": {
+        "predictedness": 0.377,
+        "confidence": 1,
+        "unanswered": 0,
+        "prediction_accuracy": 0.053
+      },
+      "recent_change": {
+        "over_s": 4.17,
+        "delta": {
+          "effort": 0.006,
+          "tone": 0.003,
+          "comSpeed": 0.031,
+          "margin": -0.044
+        }
+      },
+      "self_contact": [],
+      "learning": {
+        "measurement_version": 6,
+        "retired_estimate_count": 11,
+        "pooled_estimates": [
+          {
+            "action": "walk",
+            "effort": 0.877,
+            "risk": 0.906,
+            "times": 13,
+            "prediction_error": {
+              "samples": 13,
+              "effort_error_ema": 0.158,
+              "risk_error_ema": 0.09
+            }
+          },
+          {
+            "action": "speak",
+            "effort": 0.404,
+            "risk": 0.252,
+            "times": 10,
+            "prediction_error": {
+              "samples": 10,
+              "effort_error_ema": 0.12,
+              "risk_error_ema": 0.191
+            }
+          },
+          {
+            "action": "stroll",
+            "effort": 0.445,
+            "risk": 0.338,
+            "times": 1,
+            "prediction_error": {
+              "samples": 1,
+              "effort_error_ema": 0.74,
+              "risk_error_ema": 0.831
+            }
+          }
+        ],
+        "current_posture_estimates": [
+          {
+            "action": "speak",
+            "effort": 0.404,
+            "risk": 0.252,
+            "times": 10,
+            "prediction_error": {
+              "samples": 10,
+              "effort_error_ema": 0.12,
+              "risk_error_ema": 0.191
+            },
+            "starting_posture": "standing"
+          }
+        ],
+        "last_episode": {
+          "action": "stroll",
+          "starting_posture": "walking",
+          "seconds": 38.02,
+          "coverage": 1,
+          "age_s": 54.2,
+          "updated": true,
+          "completed": true,
+          "predicted": {
+            "effort": 0.26,
+            "risk": 0.13
+          },
+          "observed": {
+            "effort": 1,
+            "risk": 0.9615,
+            "peak_risk": 1
+          },
+          "error": {
+            "effort": 0.74,
+            "risk": 0.8315
+          }
+        },
+        "meaning": "Effort is estimated peak effort during a pose, not current effort. Risk is mean normalized balance-margin deficit; peak_risk is the worst sample, not injury probability. Retired estimates use older measurement rules and are not current predictions. Errors are measured before updating the estimate. Practice counts alone do not establish accuracy. These observations are not isolated causal effects."
+      },
+      "joint_loads": {
+        "raw_geometry": {
+          "leftShoulder": 0.771,
+          "rightShoulder": 0.374,
+          "leftElbow": 0.936,
+          "rightElbow": 0.673,
+          "leftHip": 0.061,
+          "rightHip": 0.061,
+          "leftKnee": 0.078,
+          "rightKnee": 0.078,
+          "neck": 0.133
+        },
+        "after_estimated_support": {
+          "leftShoulder": 0.771,
+          "rightShoulder": 0.374,
+          "leftElbow": 0.936,
+          "rightElbow": 0.673,
+          "leftWrist": 0,
+          "rightWrist": 0,
+          "leftHip": 0.061,
+          "rightHip": 0.061,
+          "leftKnee": 0.078,
+          "rightKnee": 0.078,
+          "neck": 0.133,
+          "trunk": 0.038
+        }
+      }
+    },
+    "internal": {
+      "available": true,
+      "sampled_at": 1789397216.24,
+      "publisher_id": "43180370-e8aa-4fba-8df1-48748045ebd8",
+      "age_s": 1.32,
+      "levels": {
+        "heart": 0.375,
+        "heartInstant": 0.452,
+        "hrv": 0.44,
+        "breathRate": 0.277,
+        "breathDepth": 0.467,
+        "gut": 0.637,
+        "muscle": 0.596,
+        "skin": 0.529,
+        "vestibular": 0.103,
+        "energy": 0,
+        "pain": 0,
+        "pleasure": 0.089
+      },
+      "regulation": {
+        "sleepPressure": 0.0739,
+        "alertness": 0.708,
+        "worn": 0.611,
+        "thermalComfort": -0.005
+      },
+      "recent_change": {
+        "over_s": 4.17,
+        "delta": {
+          "muscle": 0.048
+        }
+      },
+      "recent_contact": [],
+      "thermal_source": "load-proxy"
+    },
+    "scales": {
+      "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+      "internal_levels": "energy is simulated reserve; muscle is activation, not joint fatigue; vestibular is motion/tilt, not alertness. Alertness is a separate regulation field.",
+      "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+    },
+    "provenance": {
+      "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+      "internal": "Internal body simulation; values are not human medical measurements.",
+      "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+    }
+  }
+}

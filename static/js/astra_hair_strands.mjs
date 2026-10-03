@@ -28,6 +28,12 @@
  */
 
 /** Region profiles. Values carried over from the source's per-strand table. */
+import * as THREE from "three";
+import {
+  VRMSpringBoneCollider,
+  VRMSpringBoneColliderShapeSphere,
+} from "/static/js/vendor/three-vrm.module.min.js";
+
 export const HAIR_REGIONS = {
   //                    stiff  drag  grav  hit   freeFrom tipDrop tipDrag
   fringe:     { stiffMul: 1.19, dragMul: 1.09, gravMul: 0.70, hitMul: 0.95, freeFrom: 0.71, tipDropExtra: -0.045, tipDragExtra: 0.02 },
@@ -144,6 +150,71 @@ export function analyseHairStrands(vrm, headBone) {
     s.profile = HAIR_REGIONS[s.region] || HAIR_REGIONS.default;
   }
   return out;
+}
+
+/** Regions whose locks are long enough to lie on the body and on each other. */
+const SELF_REGIONS = new Set(["longBack", "rearSide", "crownSide", "temple"]);
+
+/**
+ * Hair that does not pass through itself (2026-09-04).
+ *
+ * three-vrm springs collide with colliders and never with one another, so
+ * the long locks went through each other whenever she turned. The engine
+ * cannot be told to collide joints; it can be given colliders ON the joints.
+ * Every joint of every long or side lock gets a small sphere, half-way along
+ * its segment; one collider group per strand; and every OTHER such strand
+ * is given that group. A lock is pushed by its neighbours and never by its
+ * own spheres. The fringe is left out: fringe strands overlap by design.
+ *
+ * A collider parented to a spring bone is moved by the solver's own child
+ * update after that joint steps, so a strand solved later in the frame sees
+ * its neighbour where it is now, and one solved earlier sees it where it was
+ * a frame ago. Idempotent.
+ */
+export function attachHairSelfColliders(vrm, headBone, radius = 0.024) {
+  const mgr = vrm && vrm.springBoneManager;
+  if (!mgr) return { ok: false, strands: 0, colliders: 0 };
+  for (const j of mgr.joints) {
+    if (j.colliderGroups?.some((g) => String(g.name || "").startsWith("astra-hair-self-"))) {
+      return { ok: true, strands: 0, colliders: 0, already: true };
+    }
+  }
+  const info = analyseHairStrands(vrm, headBone);
+  if (!info.count) return { ok: false, strands: 0, colliders: 0 };
+  const sceneScale = vrm.scene?.scale?.x || 1;
+  const rMul = sceneScale > 0.05 && sceneScale < 0.95 ? 1 / sceneScale * 0.92 : 1;
+  const groups = new Map();
+  let colliders = 0;
+  for (const s of info.strands.values()) {
+    if (!SELF_REGIONS.has(s.region)) continue;
+    const list = [];
+    for (const j of s.joints) {
+      const bone = j.bone || j.node;
+      if (!bone) continue;
+      const child = bone.children.find((c) => c && c.isBone);
+      const off = child ? child.position.clone().multiplyScalar(0.5) : new THREE.Vector3();
+      const c = new VRMSpringBoneCollider(
+        new VRMSpringBoneColliderShapeSphere({ radius: radius * rMul, offset: off })
+      );
+      c.name = `astra-collider-hair-${s.id}`;
+      bone.add(c);
+      list.push(c);
+      colliders++;
+    }
+    if (list.length) groups.set(s.id, { name: "astra-hair-self-" + s.id, colliders: list });
+  }
+  if (!groups.size) return { ok: false, strands: 0, colliders: 0 };
+  for (const s of info.strands.values()) {
+    if (!SELF_REGIONS.has(s.region)) continue;
+    for (const j of s.joints) {
+      if (!j.colliderGroups) j.colliderGroups = [];
+      for (const [id, g] of groups) {
+        if (id === s.id) continue;
+        if (!j.colliderGroups.includes(g)) j.colliderGroups.push(g);
+      }
+    }
+  }
+  return { ok: true, strands: groups.size, colliders };
 }
 
 /**

@@ -1,0 +1,11 @@
+{
+  "request": "What colour is a clear daytime sky usually?",
+  "seconds": 9.39,
+  "http_status": 200,
+  "response": {
+    "reply_complete": true,
+    "response": "A clear daytime sky is usually a shade of **blue**, often described as a deep, rich blue or a lighter, more luminous hue depending on the time of day and atmospheric conditions. This is due to the scattering of sunlight by the Earth's atmosphere, a phenomenon known as Rayleigh scattering.",
+    "speech_completion": "done",
+    "status": "success"
+  }
+}

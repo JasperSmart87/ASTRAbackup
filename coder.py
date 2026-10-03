@@ -364,8 +364,10 @@ class Coder:
         try:
             if workspace and os.path.commonpath([workspace, os.path.abspath(path)]) == workspace:
                 cwd = workspace
-        except ValueError:
-            pass
+        except ValueError as _cpe:
+            log.debug(f"RUN {target}: shares no common path with the "
+                      f"workspace (different drive on Windows), so it runs "
+                      f"from its own directory instead: {_cpe}")
         try:
             proc = subprocess.run(
                 argv, capture_output=True, text=True,
@@ -395,8 +397,10 @@ class Coder:
             _dream = getattr(_CFG, "dream", None)
             _stderr_cap = getattr(_dream, "max_stderr_chars", 4096)
             _max_lines = int(getattr(_dream, "max_stdout_lines", 20) or 20)
-        except Exception:
-            pass
+        except Exception as _cce:  # noqa: BLE001
+            log.debug(f"RUN output caps unreadable from CONFIG.dream; keeping "
+                      f"{_stderr_cap} stderr chars / {_max_lines} stdout "
+                      f"lines: {_cce}")
         # ADVICE_FOR_GROK_RUN12/13: STDERR first; cap STDOUT lines (prefill OOM).
         if err:
             parts.append("STDERR:\n" + self._excerpt_output(err, limit=_stderr_cap))
@@ -459,8 +463,10 @@ class Coder:
         try:
             if workspace and os.path.commonpath([workspace, os.path.abspath(path)]) == workspace:
                 cwd = workspace
-        except ValueError:
-            pass
+        except ValueError as _dbe:
+            log.debug(f"DEBUG {target}: shares no common path with the "
+                      f"workspace (different drive on Windows), so the "
+                      f"traceback run happens in its own directory: {_dbe}")
         try:
             proc = subprocess.run(
                 argv, capture_output=True, text=True,

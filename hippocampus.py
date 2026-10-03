@@ -39,8 +39,9 @@ def _load() -> None:
         if isinstance(d, dict):
             _state["rates"] = dict(d.get("rates") or {})
             _state["last_fire"] = dict(d.get("last_fire") or {})
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as _e:
+        log.debug("[HPC] state load skipped (" + str(_e)
+                  + ") - firing rates and refractory clocks start empty")
 
 
 def _save() -> None:
@@ -168,8 +169,9 @@ def step(cue: Dict[str, Any], events: Optional[List[Dict[str, Any]]] = None
                 try:
                     import skills as _sk  # noqa: PLC0415
                     _sk.observe_method("map_old_to_new", now_t[:80], ok=True)
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug("[HPC] skills.observe_method(map_old_to_new) "
+                              "skipped: " + str(_e))
         _save()
     _last_fired = fired
     return fired
@@ -248,8 +250,9 @@ def remind(text: str, events: Optional[List[Dict[str, Any]]] = None
                     "fragment": "earlier we said: " + h,
                     "title": "conversation",
                 })
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug("[HPC] conversation_log fallback skipped (" + str(_e)
+                      + ") - remind() answers with no trace at all")
     if out:
         log.info("[HPC] remind hits=" + str(len(out)) + " cue=" + str(text)[:40])
     return out
@@ -262,6 +265,20 @@ def rates() -> Dict[str, float]:
 
 def replay_sleep(vessel: Any = None, events: Optional[List[Dict[str, Any]]] = None
                  ) -> str:
+    daily = ''
+    if events is None:
+        try:
+            import turn_journal
+            result = turn_journal.replay()
+            if result['indexed']:
+                daily = f"daily replay: {result['indexed']} action episodes indexed; learning not evaluated. "
+        except Exception as error:
+            log.warning(f'[HPC] daily action replay failed: {error}')
+            daily = 'daily replay failed; source episodes retained. '
+    return daily + _replay_watch(vessel, events)
+
+
+def _replay_watch(vessel: Any = None, events: Optional[List[Dict[str, Any]]] = None) -> str:
     """Pass 4: if two sittings share a title token, one semantic line."""
     if events is None:
         try:
@@ -295,8 +312,10 @@ def replay_sleep(vessel: Any = None, events: Optional[List[Dict[str, Any]]] = No
                     vessel.add_memory(line, source="Watch", status="TRUE",
                                       kind="replay")
                     written += 1
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug("[HPC] replay line not written to the vessel ("
+                              + str(_e) + ") - written stays 0 so the next "
+                              "repeated pair is still tried")
             if written >= 1:
                 extra = ""
                 try:

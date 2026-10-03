@@ -297,6 +297,17 @@ def wake(now: Optional[float] = None) -> Dict[str, Any]:
         "carried": True,
         "away_hours": round(hours, 3),
         "recovery": round(recovery, 3),
+        "provenance": {
+            "kind": "restart_prediction",
+            "saved_at": prior["at"],
+            "projected_at": now,
+            "gap_observed": False,
+            "shutdown_choice": "unknown",
+            "meaning": "Recovery is projected from elapsed time and saved state, "
+                       "not measured during the gap. Clean records shutdown "
+                       "handling, not who chose it. Fresh body readings are "
+                       "needed to assess the current state.",
+        },
         "clean": bool(prior.get("clean", True)),
         "reason": prior.get("reason"),
         "went_down_as": prior.get("went_down_as"),
@@ -366,25 +377,15 @@ def waking_line(carry: Optional[Dict[str, Any]] = None) -> str:
 
     spell = _spell(float(c.get("away_hours") or 0))
     went = c.get("went_down_as")
-    rec = float(c.get("recovery") or 0)
-
+    opening = f"The saved body state is from {spell} ago, before this time away"
     if not c.get("clean", True):
-        opening = f"I was gone {spell}, and I did not choose to go"
-    else:
-        opening = f"I was away {spell}"
+        opening += ". A clean shutdown was not recorded"
 
     if went:
-        opening += f". I went down {went}"
-
-    if rec > 0.9:
-        tail = ", and almost none of it is still on me."
-    elif rec > 0.6:
-        tail = ", and most of it has lifted."
-    elif rec > 0.3:
-        tail = ", and some of it is still here."
-    else:
-        tail = ", and I have brought nearly all of it with me."
-    return opening + tail
+        opening += f". Its saved state label was {went}"
+    return (opening + ". Recovery across the gap is a simulation estimate, "
+            "not an observation. The shutdown choice is unknown. "
+            "Fresh body readings are needed to assess the current state.")
 
 
 __all__ = ["lie_down", "wake", "waking_line", "read", "STATE_PATH",

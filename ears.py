@@ -3,6 +3,7 @@ import threading
 import time
 import wave
 import struct
+import re
 
 try:
     import pyaudio
@@ -66,6 +67,32 @@ def draft_covers(n_draft: int, n_full: int, frac: float = 0.85) -> bool:
     return n_draft >= int(n_full * frac)
 
 
+_CONTINUATION_WORDS = {
+    "and", "or", "but", "because", "although", "while", "if", "when",
+    "where", "why", "how", "what", "which", "who", "whose", "that",
+    "to", "of", "for", "with", "from", "about", "as", "than", "into",
+    "onto", "the", "a", "an", "is", "are", "was", "were", "can",
+    "could", "would", "should", "will", "might", "must",
+}
+
+
+def likely_incomplete_utterance(text: str) -> bool:
+    """Recognize a likely thinking pause without treating every short turn as a draft.
+
+    Whisper usually supplies punctuation for a completed question. A fragment
+    ending in a conjunction, preposition, article, auxiliary, or open question
+    word is much more likely to continue after a thinking pause. The caller
+    gives one short continuation window; it does not keep a draft indefinitely.
+    """
+    value = " ".join(str(text or "").split()).strip()
+    if not value or re.search(r"[.!?…][\"']?$", value):
+        return False
+    words = re.findall(r"[A-Za-z][A-Za-z']*", value.casefold())
+    if len(words) < 4:
+        return False
+    return words[-1] in _CONTINUATION_WORDS
+
+
 class AstraEars:
     def __init__(self, model_size="base", device="cpu", compute_type="int8"):
         if not HAS_WHISPER:
@@ -105,6 +132,9 @@ class AstraEars:
             print("[EARS]: input device "
                   f"{info.get('name')!r} (index {info.get('index')})")
         except Exception:
+            # Only the diagnostic naming which mic PortAudio chose; a host with no
+            # default input device cannot answer that. The audio.open() below is
+            # the call that must really succeed, and it is left free to raise.
             pass
         self._stream = self.audio.open(
             format=self.format, channels=self.channels,
@@ -121,9 +151,13 @@ class AstraEars:
             stream.stop_stream()
             stream.close()
         except Exception:
+            # self._stream was already cleared above, so this handle is
+            # unreachable either way. A stream PortAudio has already invalidated
+            # (headset unplugged) errors on stop/close, and the next listen()
+            # just opens a fresh one.
             pass
 
-    def listen(self, should_stop=None):
+    def listen(self, should_stop=None, idle_timeout=None):
         if getattr(self, "model", None) is None:
             return None
         if _EARS_VERBOSE:
@@ -141,7 +175,8 @@ class AstraEars:
         max_silent_chunks = int(self.rate / self.chunk * self.silence_duration)
         preroll_chunks = int(self.rate / self.chunk * self.preroll_s)
         idle_chunks = 0
-        max_idle_chunks = int(self.rate / self.chunk * self.max_listen_time)
+        listen_limit = self.max_listen_time if idle_timeout is None else max(0.4, float(idle_timeout))
+        max_idle_chunks = int(self.rate / self.chunk * listen_limit)
         active_speech = False
         speech_chunks = 0
         min_draft = int(self.rate / self.chunk * 0.80)
@@ -254,6 +289,9 @@ class AstraEars:
             try:
                 self._write_wav(frames, "temp_ears.wav")
             except Exception:
+                # temp_ears.wav is the copy app.py hands to resolve_speaker(); the
+                # draft transcript is already accepted and returned on the next line,
+                # so a failed write costs a 'who spoke' guess, never the words.
                 pass
             return text
         text, info = self._decode(frames, final=True)
@@ -266,6 +304,9 @@ class AstraEars:
         try:
             self._write_wav(frames, "temp_ears.wav")
         except Exception:
+            # Dumping the finished utterance for speaker recognition. If the write
+            # fails, resolve_speaker() finds no wav and attribution falls back to
+            # 'assumed' -- the transcript below is returned unchanged.
             pass
         if text:
             return text
@@ -353,6 +394,10 @@ class AstraEars:
                     segments, info = _run(False)
                     text = " ".join([segment.text for segment in segments]).strip()
                 except Exception:
+                    # This is already the retry with VAD off, run because the first pass
+                    # came back wordless. If Whisper errors on the second run too, keep
+                    # the empty text from the first: the caller then treats the clip as
+                    # silence instead of the listen loop dying on a bad buffer.
                     pass
             return text, info
         finally:

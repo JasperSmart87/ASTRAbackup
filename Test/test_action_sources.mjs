@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {ActionSources} from '../static/js/astra_action_sources.mjs';
+import {ActionQueue} from '../static/js/astra_vessel_queue.mjs';
+
+const sources = new ActionSources();
+const starts = [];
+const queue = new ActionQueue(op => starts.push(op), () => sources.context);
+sources.run('body_automatic', 'urge', () => queue.enqueue({op: 'pose', id: 'wave'}));
+assert.equal(queue.q[0].source, 'body_automatic');
+assert.equal(sources.context, null);
+let pose;
+queue._start({op: 'pose', id: 'vi9', pose: 'wave', source: 'astra_choice'}, {setPose: p => pose = p});
+assert.equal(pose, 'wave');
+queue._start({op: 'pose', id: 'vi11', pose: null}, {setPose: p => pose = p});
+assert.equal(pose, null);
+let passed;
+queue._start({op: 'attend', id: 'vi10', target: 'ball', source: 'astra_choice'}, {attend: (...args) => passed = args});
+assert.equal(passed[0], 'ball');
+assert.equal(passed[2].source, 'astra_choice');
+assert.equal(sources.add('move').source, 'unknown');
+assert.equal(sources.add('move', {source: 'invalid'}).source, 'unknown');
+assert.notEqual(sources.events[0].event_id, sources.events[1].event_id);
+console.log('Action source and queue checks passed.');

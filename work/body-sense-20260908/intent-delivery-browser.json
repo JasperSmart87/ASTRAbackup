@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "transports": [
+    "SSE",
+    "iframe message",
+    "state poll"
+  ],
+  "admissions": 1,
+  "replayed_after_reload": 0,
+  "explicit_new_command_admitted": true,
+  "errors": []
+}

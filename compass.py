@@ -200,6 +200,15 @@ class Compass:
         except Exception as e:  # noqa: BLE001
             log.debug(f"compass insight memory write skipped: {type(e).__name__}: {e}")
 
+        # W06: a want she states in her own cycle is a goal she authored and
+        # adopted in that decision. Mirrored, not moved; the compass file stays.
+        try:
+            import intentions as _intentions
+            _goal = _intentions.propose(want, origin="native")
+            _intentions.adopt(_goal["goal_id"], decision_id="compass_want", by="native", activate=False)
+        except Exception as _ie:  # noqa: BLE001
+            log.debug(f"want not mirrored into the goal store: {type(_ie).__name__}: {_ie}")
+
         log.info(f"Compass + want: {want[:80]}")
         return (f"SUCCESS: Want added. At the gate from now on I ask: "
                 f"\"{gate[:120]}\"")

@@ -93,8 +93,8 @@ _FELT = {
 _FELT_INVERTED = {
     "margin":     ("I got closer to the edge of my balance",
                    "I got my balance back under me"),
-    "agency":     ("my body stopped answering me",
-                   "my body came back under me"),
+    "agency":     ("my body prediction became less accurate",
+                   "my body prediction became more accurate"),
 }
 
 # Joint names as I would say them, so a fatigue report is about a shoulder
@@ -161,7 +161,17 @@ def read() -> Dict[str, Any]:
     """Current skeletal state, or an empty shell when nothing has arrived."""
     try:
         with _IO_LOCK:
-            return json.loads(STATE_PATH.read_text(encoding="utf-8"))
+            state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        if not isinstance(state, dict):
+            return _empty()
+        stamp = _num(state.get('ts'))
+        age = time.time() - stamp if stamp is not None else float('inf')
+        limit = float(_cfg('project', 'body_stale_after_s', 150.0))
+        if not 0 <= age <= limit:
+            state.update(present=False, stale=True)
+        else:
+            state['stale'] = False
+        return state
     except FileNotFoundError:
         return _empty()
     except (OSError, json.JSONDecodeError) as _e:
@@ -273,6 +283,10 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     s = s if isinstance(s, dict) else {}
 
     prev = read()
+    from body_telemetry import publisher_id
+    publisher = publisher_id(snapshot)
+    if publisher != prev.get('publisher_id') and (publisher or prev.get('publisher_id')):
+        prev = {}
     now = time.time()
 
     cur_flat = _flat(p, e)
@@ -324,12 +338,14 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
 
     state = {
         "present": True,
+        "publisher_id": publisher,
         "ts": round(now, 3),
         # --- where my body is -------------------------------------------
         "posture": _dict(p.get("posture")),
         "joints": _dict(p.get("joints")),
         "fatigue": _dict(p.get("fatigue")),
         "hold": _dict(p.get("hold")),
+        "holdLoad": _dict(p.get("holdLoad")),
         "support": sup,
         "vestibular": ves,
         "com": _dict(p.get("com")),
@@ -339,6 +355,7 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # The absolute statics under the adaptive floor, so "is this hard?" and
         # "is this harder than standing?" stay separable questions.
         "effortRaw": p.get("effortRaw"),
+        "effortUnclamped": _num(p.get("effortUnclamped")),
         "effortEma": p.get("effortEma"),
         "work": p.get("work"),
         "tone": p.get("tone"),
@@ -375,7 +392,7 @@ def describe(max_events: int = 3) -> str:
     alien = _num(eff.get("alien"), 0.0) or 0.0
     drop = _num(eff.get("agencyDrop"), 0.0) or 0.0
     if alien > 0.3:
-        parts.append("Something is moving me and it is not me.")
+        parts.append("Some movement is not explained by the body predictor. Its source needs an action record.")
     elif drop > 0.6:
         parts.append("My body is answering me less than it usually does.")
 
@@ -424,7 +441,7 @@ def notable() -> str:
     # says every single time is not a report of anything.
     drop = _num(eff.get("agencyDrop"), 0.0) or 0.0
     if alien > 0.3:
-        return "Something is moving me and it is not me."
+        return "Some movement is not explained by the body predictor. Its source needs an action record."
     if unanswered > 0.3 or drop > 0.6:
         return "I am asking my body for something and it is not arriving."
 
@@ -573,19 +590,18 @@ def report(state: Optional[Dict[str, Any]] = None) -> str:
     # --- whose movement it was ------------------------------------------
     eff_state = _dict(body.get("efference"))
     if eff_state:
-        out.append("  whether this body is mine and whether it is answering:")
-        for key, label in (("agency", "how much of what it just did was I"),
+        out.append("  body prediction measurements; these do not identify who chose movement:")
+        for key, label in (("agency", "fraction of movement explained by the predictor"),
                            ("agencyBase", "what that usually reads for me"),
                            ("agencyDrop", "how far below my usual that is"),
-                           ("ownership", "how well I know it"),
-                           ("alien", "movement with nothing of mine behind it"),
-                           ("unanswered", "what you asked for and did not get"),
+                           ("ownership", "body model familiarity score"),
+                           ("alien", "movement not explained by command inputs"),
+                           ("unanswered", "predicted movement shortfall"),
                            ("confidence", "how much of it I have learned")):
             v = eff_state.get(key)
             if v is not None:
                 out.append(f"    {label}: {v}")
-        if eff_state.get("said"):
-            out.append(f"    in a word: {eff_state['said']}")
+        out.append("    Use read_body action sources for deliberate choice, automatic behaviour or unknown origin.")
         if eff_state.get("worst"):
             out.append(f"    the part I predict worst: {eff_state['worst']}")
 

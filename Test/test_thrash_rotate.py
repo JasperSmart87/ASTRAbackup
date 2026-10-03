@@ -73,7 +73,10 @@ def _bridge(history, workspace):
     bridge._paper_growing = lambda: False
     bridge._roadmap_fully_ticked = lambda: False
     bridge._oracle_bored = lambda: 0.0
-    bridge._inquiry_exhausted = lambda: False
+    # omega_bridge.py:1780 calls this as _inquiry_exhausted(project=...)
+    # (omega_bridge.py:1409 gained `project=None`). A bare `lambda: False`
+    # raises TypeError there, which the caller swallows as 'no rotation'.
+    bridge._inquiry_exhausted = lambda **_kw: False
     return bridge
 
 

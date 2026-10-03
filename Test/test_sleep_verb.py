@@ -80,7 +80,11 @@ class SleepVerb(unittest.TestCase):
         t = _make_exec(self.td)
         out = t._execute_architect_command("SLEEP:")
         self.assertTrue(out.startswith("ERROR"), out)
-        self.assertIn("note to your waking self", out)
+        # Her emitted copy was rewritten into the first person ("a note
+        # to your waking self" -> "...to my waking self").  The invariant
+        # is that the refusal names the missing thing -- a note addressed
+        # to whoever wakes up -- so match the shape, not the pronoun.
+        self.assertRegex(out, r"note to (?:my|your) waking self")
         self.assertFalse(os.path.exists(self.note))
         self.assertFalse(os.path.exists(self.ledger))
         self.assertFalse(getattr(t, "_sleep_requested", False))

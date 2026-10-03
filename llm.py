@@ -24,15 +24,42 @@ from typing import List, Optional, Dict
 from openai import OpenAI
 
 from config import CONFIG
+from local_runtime import local_only
 from log import get_logger, heartbeat
 
 log = get_logger("LLM")
 
 OFFLINE_REPLY = "I lost that thought. Say it again?"
 
+# Everything this module can return INSTEAD of the model's answer.
+# "Cognitive error: neural link severed." is curator.py's and dream.py's
+# offline reply rather than this module's, but it is the same kind of thing and
+# every caller has to refuse all of them together.
+_STAND_IN_PREFIXES = ("[CACHED", "Cognitive error", OFFLINE_REPLY)
+
+
+def is_stand_in(text) -> bool:
+    """True when this is the machinery answering, not her.
+
+    Three call sites each kept their own hand-written list of these, and every
+    list was missing something -- app.py's lacked OFFLINE_REPLY, and both
+    acceptance.py's and dream.py's lacked [CACHED and OFFLINE_REPLY. The
+    dream.py one gates whether a reply is written into her CHARTER, the file
+    read at the start of every thought she has. A cached string could have
+    become her stated self.
+
+    So the test lives here, beside the strings it tests for, and callers ask
+    rather than remember. Empty counts as a stand-in: nothing said is not
+    something she said.
+    """
+    s = str(text or "").strip()
+    if not s:
+        return True
+    return any(s.startswith(p) for p in _STAND_IN_PREFIXES)
+
 # gemma-4-e4b cannot have its thinking disabled (the LM Studio toggle never
 # binds), and thinking spends OUTPUT tokens without ever entering the working
-# context. A budget clipped to the 2048 working law therefore starves the
+# context. A budget clipped to the working-context law therefore starves the
 # answer: live 2026-08-23 21:21, three calls in a row spent the whole budget
 # reasoning and she had nothing to say. Thought gets its own transient room,
 # ceilinged by what is actually loaded in VRAM (checked live, never assumed).
@@ -62,6 +89,42 @@ _THINKING_PAT = _re_think.compile(
 import re as _re_channel
 
 _CHANNEL_MARKER = _re_channel.compile(r"<\|?channel\|?>(?:thought\b)?")
+
+
+def _is_client_error(exc: Exception) -> bool:
+    """True when the server rejected OUR request rather than being unreachable.
+
+    4xx means the link is fine and the payload was not. 408 and 429 are
+    excluded: a timeout or a rate limit is worth backing off from and is
+    closer to an outage than to a malformed body.
+    """
+    code = getattr(exc, "status_code", None)
+    if code is None:
+        code = getattr(getattr(exc, "response", None), "status_code", None)
+    if code is None:
+        import re as _re_ce
+        m = _re_ce.search(r"[Ee]rror code:\s*(\d{3})", str(exc))
+        if m:
+            code = int(m.group(1))
+    try:
+        code = int(code)
+    except (TypeError, ValueError):
+        return False
+    return 400 <= code < 500 and code not in (408, 429)
+
+
+def _ta_working() -> int:
+    """The working-context budget actually in force, for log lines.
+
+    Read at call time rather than baked into the message: these warnings fire
+    when something was cut, and a stale number sends the reader hunting for a
+    limit that never applied.
+    """
+    try:
+        import token_account as _ta_w  # noqa: PLC0415
+        return int(_ta_w.WORKING)
+    except Exception:  # noqa: BLE001
+        return 0
 
 
 def _strip_thought_channel(text):
@@ -132,8 +195,9 @@ def _prompt_type(system: str) -> str:
     return "generic"
 
 
-def _cache_key(prompt_type: str, system: str, prompt: str) -> str:
-    raw = f"{prompt_type}|{(system or '')[:200]}|{(prompt or '')[:400]}"
+def _cache_key(prompt_type: str, system: str, prompt: str, history=None) -> str:
+    raw = json.dumps([prompt_type, system or '', prompt or '', history or []],
+                     ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
@@ -189,6 +253,8 @@ _HEADROOM_WARN_EVERY_S = 300.0
 
 def _loaded_context(base_url: str) -> tuple:
     """(loaded, max) token capacity of whatever is in VRAM. (0, 0) if unknown."""
+    if local_only():
+        return 0, 0  # No server context query in direct mode.
     now = time.time()
     if _CTX["at"] and (now - _CTX["at"]) < _CTX_TTL_S:
         return _CTX["loaded"], _CTX["max"]
@@ -267,7 +333,8 @@ class LLMClient:
         if _local_on and _local_path:
             log.info(
                 f"Neural interface: LOCAL disk model first "
-                f"({_local_path}) | remote fallback {cfg.llm.base_url} "
+                f"({_local_path}) | "
+                f"{'server fallback disabled' if local_only() else 'remote fallback ' + cfg.llm.base_url} "
                 f"(model id: {cfg.llm.model[:32]}…)"
             )
         else:
@@ -292,14 +359,25 @@ class LLMClient:
         block a caller for the 20-minute request timeout. It sets _online
         exactly as a real call does, so nothing else needs new state.
         """
+        if local_only():
+            try:
+                import local_architect
+                self._online = bool(local_architect.generate(
+                    [{"role": "user", "content": "Say hello."}], temp=0.0, max_tokens=4))
+            except Exception as exc:
+                log.warning(f"[LLM] local probe failed: {exc}")
+                self._online = False
+            return self._online
         if timeout_s is None:
             timeout_s = float(getattr(getattr(self.cfg, "project", None),
                                       "link_probe_timeout_s", 45.0) or 45.0)
         try:
             timeout_s = float(os.environ.get("ASTRA_LINK_PROBE_TIMEOUT_S",
                                              timeout_s))
-        except (TypeError, ValueError):
-            pass
+        except (TypeError, ValueError) as _te:
+            log.debug(f"[LLM] ASTRA_LINK_PROBE_TIMEOUT_S is not a number ({_te}); the "
+                      f"assignment never happened, so the probe keeps the {timeout_s}s "
+                      f"from config.project.link_probe_timeout_s.")
         try:
             r = self._client.chat.completions.create(
                 model=self.cfg.llm.model,
@@ -328,6 +406,8 @@ class LLMClient:
         max_tokens: Optional[int] = None,
         allow_type_fallback: bool = True,
         on_delta=None,
+        cancelled=None,
+        reasoning_tokens=None,
     ) -> str:
         """
         Core text completion. Returns the assistant text, or a cached/sentinel
@@ -341,6 +421,10 @@ class LLMClient:
         The exact-key cache above it is unaffected: replaying the answer to
         THIS question is honest.
         """
+        # Capture only one successful terminal local text generation. Remote,
+        # cache, and retry results never produce a persona input anchor.
+        import persona_context_capture as _persona_capture
+        _persona_capture.note_text_attempt()
         if system:
             _sys = system
         else:
@@ -353,7 +437,7 @@ class LLMClient:
                 _sys = self.cfg.system_prompt
         _ptype = _prompt_type(_sys)
         _mdl = _model_for(_ptype)
-        _key = _cache_key(_ptype, _sys, prompt)
+        _key = _cache_key(_ptype, _sys, prompt, history)
 
         messages: List[Dict[str, str]] = [{"role": "system", "content": _sys}]
         if history:
@@ -380,39 +464,61 @@ class LLMClient:
         # ASTRA_ARCHITECT_LOCAL=1 + ASTRA_ARCHITECT_LOCAL_ALL=1 (defaults) route all
         # prompt types here. ASTRA_LLM_LOCAL_ONLY=1 skips the remote endpoint entirely
         # when the local model is enabled (user does not need LM Studio open).
-        _local_only = os.environ.get("ASTRA_LLM_LOCAL_ONLY", "0") == "1"
+        _local_only = local_only()
         try:
             import local_architect as _la
             if _la.should_route_local(_ptype) or _local_only:
                 # even if should_route is false, local_only still tries local when enabled
                 if _la.architect_local_enabled() or _local_only:
                     # force route when local_only: temporarily allow all types
+                    _streamed = [False]
+                    def _local_delta(delta):
+                        _streamed[0] = True
+                        on_delta(delta)
                     _local = _la.generate(
                         messages, temp=temp,
-                        max_tokens=max_tokens or self.cfg.llm.max_tokens)
+                        max_tokens=max_tokens or self.cfg.llm.max_tokens,
+                        **({'on_delta':_local_delta} if on_delta is not None else {}),
+                        **({'reasoning_tokens': reasoning_tokens} if reasoning_tokens is not None else {}),
+                        **({'cancelled': cancelled} if cancelled else {}))
+                    if cancelled and cancelled():
+                        return ''
                     if _local:
+                        if _persona_capture.active():
+                            _persona_capture.note_text_result(
+                                _la._plain_messages(messages), _local)
                         if not self._online:
                             log.info("[LLM] Neural link online via on-disk model (no LM Studio).")
                         self._online = True
                         try:
                             import token_account as _tal  # noqa: PLC0415
+                            _exact = _la.last_budget()
                             _tal.record(
                                 _ptype,
-                                prompt=int(_pest or 0) or _tal.estimate_messages(messages),
+                                prompt=int(_exact.get("input") or 0) or int(_pest or 0) or _tal.estimate_messages(messages),
                                 completion=_tal.estimate(_local),
-                                max_out=int(max_tokens or 0),
+                                max_out=int(_exact.get("allowed_out") or max_tokens or 0),
                                 source="local")
-                        except Exception:
-                            pass
+                        except Exception as _ae:  # noqa: BLE001
+                            log.debug(f"[LLM] token accounting for the on-disk architect "
+                                      f"reply skipped: {_ae} - the reply is already in hand; "
+                                      f"only this call is missing from the budget ledger.")
                         _cache_put(self._cache, _key, _local, _ptype, self._cache_size)
                         _save_cache(self._cache)
-                        if on_delta is not None:
+                        if on_delta is not None and not _streamed[0]:
                             try:
                                 on_delta(_local)
-                            except Exception:
-                                pass
+                            except Exception as _de:  # noqa: BLE001
+                                log.debug(f"[LLM] on_delta sink rejected the on-disk "
+                                          f"architect reply: {_de} - the whole text is "
+                                          f"returned on the next line, so the caller loses "
+                                          f"the live echo, not the answer.")
                         return _local
                     if _local_only:
+                        status = _la.last_call_status()
+                        if status in ('busy', 'preempted', 'timed_out', 'cancelled'):
+                            log.info(f"[LLM] local request {status}; preserving model health for the next request.")
+                            return OFFLINE_REPLY
                         log.warning(
                             "[LLM] LOCAL_ONLY set but on-disk model returned nothing "
                             f"for {_ptype} — check ASTRA_ARCHITECT_MODEL_PATH / VRAM."
@@ -458,8 +564,11 @@ class LLMClient:
                         if content and on_delta:
                             try:
                                 on_delta(content)
-                            except Exception:
-                                pass
+                            except Exception as _de:  # noqa: BLE001
+                                log.debug(f"[LLM] on_delta sink rejected the one-shot text "
+                                          f"used after streaming failed: {_de} - `content` "
+                                          f"still carries the reply to the caller and to "
+                                          f"the cache below.")
                 else:
                     _kw = dict(
                         model=self.cfg.llm.model,
@@ -511,8 +620,11 @@ class LLMClient:
                     if content and on_delta:
                         try:
                             on_delta(content)
-                        except Exception:
-                            pass
+                        except Exception as _de:  # noqa: BLE001
+                            log.debug(f"[LLM] on_delta sink rejected the speak-now retry "
+                                      f"text: {_de} - this pass exists to salvage an empty "
+                                      f"reply, and `content` is salvaged whether or not the "
+                                      f"sink accepts it.")
                 except Exception as _re:
                     log.debug(f"[LLM] retry failed: {_re}")
                     content = None
@@ -573,16 +685,27 @@ class LLMClient:
             return ""
 
         except Exception as e:  # noqa: BLE001 — deliberately broad; LLM must never crash the agent
-            log.error(f"Text completion failed: {e}")
-            self._online = False
+            # A 4xx is not an outage. The server answered; it rejected what we
+            # sent. Calling that OFFLINE hid a malformed-request bug behind a
+            # connectivity story for days, complete with "Neural link restored"
+            # one second later.
+            _bad_request = _is_client_error(e)
+            if _bad_request:
+                log.error(f"[LLM] REQUEST REJECTED (link is up, we sent "
+                          f"something the server would not accept): {e}")
+            else:
+                log.error(f"Text completion failed: {e}")
+                self._online = False
+            _why = "request rejected" if _bad_request else "API offline"
+            _tag = "[CACHED — bad request]" if _bad_request else "[CACHED — API offline]"
             # Try to serve a cached response
             cached = _cache_get(self._cache, _key)
             if cached:
-                log.warning(f"[LLM] OFFLINE — serving cached {_ptype} response.")
-                return f"[CACHED — API offline] {cached}"
+                log.warning(f"[LLM] {_why} — serving cached {_ptype} response.")
+                return f"{_tag} {cached}"
             # type-wide cache fallback: last successful reply of same prompt type
             if not allow_type_fallback:
-                log.warning(f"[LLM] OFFLINE — {_ptype} may not borrow another "
+                log.warning(f"[LLM] {_why} — {_ptype} may not borrow another "
                             f"answer; saying so instead.")
                 return OFFLINE_REPLY
             try:
@@ -594,19 +717,19 @@ class LLMClient:
                 if _typed:
                     _typed.sort(key=lambda x: x[0], reverse=True)
                     log.warning(
-                        f"[LLM] OFFLINE — serving type-wide cached {_ptype} response."
+                        f"[LLM] {_why} — serving type-wide cached {_ptype} response."
                     )
-                    return f"[CACHED — API offline / type-fallback] {_typed[0][1]}"
+                    return f"{_tag[:-1]} / type-fallback] {_typed[0][1]}"
             except Exception as _cf:  # noqa: BLE001
                 log.debug(f"[LLM] type-wide cache fallback skipped: {_cf}")
-            log.warning("[LLM] OFFLINE — no cache hit. Returning sentinel.")
+            log.warning(f"[LLM] {_why} — no cache hit. Returning sentinel.")
             return OFFLINE_REPLY
 
     # -------------------------------------------------------------- vision
-    def vision(self, prompt: str, base64_jpeg: str, temp: Optional[float] = None,
+    def vision(self, prompt: str, base64_jpeg: str | dict, temp: Optional[float] = None,
                max_tokens: Optional[int] = None) -> str:
         """
-        Multimodal completion over a single base64 JPEG. Returns a description
+        Multimodal completion over one base64 image or a bounded frame payload. Returns a description
         string, or a 'SYSTEM ERROR:' string the caller can surface.
         """
         # P5.6: local eyes first. When ASTRA_VISION_LOCAL=1 + a model path is set,
@@ -626,22 +749,38 @@ class LLMClient:
         # No DEDICATED vision model configured: resolved_vision_model() would fall back
         # to the main TEXT model, which rejects image payloads. Degrade cleanly instead
         # of shipping an image at a text model and erroring. (audit 2026-07-08)
+        if local_only():
+            return ("VISION UNAVAILABLE: direct local vision did not return an image description. "
+                    "Check the local checkpoint, vision flag, and available GPU memory.")
         if not self.cfg.llm.vision_model:
             return ("VISION UNAVAILABLE: no dedicated vision model is configured. Load a "
                     "small VLM in LM Studio (e.g. Qwen2-VL-2B-Instruct or moondream2) and "
                     "set ASTRA_VISION_MODEL to its model id. Text cognition is unaffected.")
         try:
             _cap = int(max_tokens or 768)
+            if isinstance(base64_jpeg, dict):
+                import base64 as _b64, io as _io
+                from vision_frames import images as _images
+                _encoded = []
+                for _img in _images(base64_jpeg):
+                    _buf = _io.BytesIO()
+                    _img.save(_buf, format='JPEG', quality=80)
+                    _encoded.append(_b64.b64encode(_buf.getvalue()).decode('ascii'))
+            else:
+                _encoded = [base64_jpeg]
             try:
-                base64_jpeg = _shrink_vision_jpeg(base64_jpeg, max_edge=384, quality=65)
-            except Exception:
-                pass
+                if not isinstance(base64_jpeg, dict):
+                    _encoded = [_shrink_vision_jpeg(base64_jpeg, max_edge=384, quality=65)]
+            except Exception as _ze:  # noqa: BLE001
+                log.debug(f"[LLM] vision JPEG downscale skipped: {_ze} - the name stays "
+                          f"bound to the original frame, which is a valid (just larger and "
+                          f"slower) payload for the VLM.")
             _messages = [{
                 "role": "user",
                 "content": [
                     {"type": "text", "text": prompt},
-                    {"type": "image_url",
-                     "image_url": {"url": f"data:image/jpeg;base64,{base64_jpeg}"}},
+                    *[{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{_frame}"}}
+                      for _frame in _encoded],
                 ],
             }]
             response = self._client.chat.completions.create(
@@ -715,12 +854,20 @@ class LLMClient:
                 try:
                     import token_account as _ta_t  # noqa: PLC0415
                     _ta_t.mark("first_token")
-                except Exception:
-                    pass
+                except Exception as _me:  # noqa: BLE001
+                    log.debug(f"[LLM] first_token latency mark skipped: {_me} - the ms "
+                              f"figure was already logged on the line above; this only "
+                              f"feeds token_account's stage timeline.")
             parts.append(delta)
             try:
                 on_delta(delta)
             except Exception:
+                # Deliberately silent, unlike the other on_delta guards in this
+                # file: this one runs once per streamed token, so a sink that is
+                # broken is broken for every token of every reply and a log line
+                # here would be thousands of identical lines. The token is
+                # already in `parts`, so the joined text below is complete and
+                # only the live echo to the mouth/UI is lost.
                 pass
         text = "".join(parts)
         return _strip_thought_channel(text) if text else None
@@ -733,6 +880,11 @@ class LLMClient:
         tools: Optional[List[dict]] = None,
         temp: float = 0.4,
         max_tokens: Optional[int] = None,
+        history: Optional[List[dict]] = None,
+        raise_errors: bool = False,
+        cancelled=None,
+        reasoning_tokens=None,
+        on_delta=None,
     ):
         """One completion with native tool definitions. Returns
         (content_str, tool_calls_list). Deliberately LEAN: no cache,
@@ -742,6 +894,8 @@ class LLMClient:
         _sys = system or self.cfg.system_prompt
         messages = [{"role": "system", "content": _sys},
                     {"role": "user", "content": prompt}]
+        if history is not None:
+            messages = [{"role": "system", "content": _sys}] + list(history)
         want = int(max_tokens or self.cfg.llm.max_tokens)
         try:
             import json as _json
@@ -750,11 +904,37 @@ class LLMClient:
             # here so cap_output sees the real prompt cost (plan A5)
             _schema_cost = _ta.estimate(_json.dumps(tools or []))
             messages, _pest = _ta.fit_messages(
-                messages, reserve=max(_ta.RESERVE_MIN, min(want, 512)))
+                messages, reserve=_schema_cost + 320 + max(_ta.RESERVE_MIN, want))
             _cap = _ta.cap_output(_pest + _schema_cost, want)
             want = max(_ta.RESERVE_MIN, _cap)
         except Exception:  # noqa: BLE001
             pass
+        import persona_context_capture as _persona_capture
+        _persona_capture.note_attempt()
+        if local_only():
+            try:
+                import local_architect
+                result = local_architect.generate_tools(
+                    messages, tools or [], temp=temp, max_tokens=want, cancelled=cancelled,
+                    **({'on_delta':on_delta} if on_delta is not None else {}),
+                    **({'reasoning_tokens': reasoning_tokens} if reasoning_tokens is not None else {}))
+                if cancelled and cancelled():
+                    return '', []
+                if raise_errors and not any(result):
+                    raise RuntimeError('The local model returned no usable tool response.')
+                if any(result) and _persona_capture.active():
+                    # LocalArchitect applies this pure normalization after
+                    # message fitting and immediately before its chat template.
+                    # Hash that same ordered input; never persist its text.
+                    _persona_capture.note_native_result(
+                        local_architect._plain_messages(messages), tools or [],
+                        result[0], result[1])
+                return result
+            except Exception as exc:
+                log.warning(f"[LLM] local tools call failed: {exc}")
+                if raise_errors:
+                    raise
+                return "", []
         try:
             resp = self._client.chat.completions.create(
                 model=_model_for(_prompt_type(_sys)),
@@ -766,6 +946,8 @@ class LLMClient:
             )
         except Exception as _e:  # noqa: BLE001
             log.warning(f"[LLM] tools call failed: {_e}")
+            if raise_errors:
+                raise
             return "", []
         try:
             choice = resp.choices[0]
@@ -775,6 +957,8 @@ class LLMClient:
             return _strip_thought_channel(content) or "", calls
         except Exception as _e:  # noqa: BLE001
             log.warning(f"[LLM] tools response unreadable: {_e}")
+            if raise_errors:
+                raise
             return "", []
 
     # ------------------------------------------------------------- helpers
@@ -825,7 +1009,7 @@ class LLMClient:
                     f"[LLM] TRUNCATED MID-THOUGHT: the whole output budget "
                     f"went on reasoning ({len(str(_reasoning))} chars of "
                     f"thinking, no answer). request prompt={_pt} tok "
-                    f"out={_ct} tok (working 2048). "
+                    f"out={_ct} tok (working {_ta_working()}). "
                     f"LM Studio loaded={_ld or '?'} of {_mx or '?'} "
                     f"(VRAM window, not this request).")
             elif _finish == "length":
@@ -833,7 +1017,7 @@ class LLMClient:
                 _ld, _mx = _loaded_context(CONFIG.llm.base_url)
                 log.warning(
                     f"[LLM] TRUNCATED: request prompt={_pt} tok out={_ct} tok "
-                    f"(working 2048). LM Studio loaded={_ld or '?'} of "
+                    f"(working {_ta_working()}). LM Studio loaded={_ld or '?'} of "
                     f"{_mx or '?'} (VRAM window, not this request).")
             return None
         return _strip_thought_channel(content)

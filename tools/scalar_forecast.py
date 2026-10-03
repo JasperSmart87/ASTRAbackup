@@ -52,6 +52,10 @@ def extract_json_object(text: str) -> Any:
     try:
         return json.loads(s)
     except json.JSONDecodeError:
+        # The whole string was not itself valid JSON -- the ordinary case for
+        # an LLM that wrapped its object in prose. That is exactly what the
+        # balanced-brace scan below is for, so fall through to it; a genuinely
+        # JSON-free string still raises JSONDecodeError a few lines down.
         pass
     start = -1
     for i, ch in enumerate(s):

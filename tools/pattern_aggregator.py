@@ -822,12 +822,17 @@ def emit_queue(top_n: int = 3) -> Dict[str, Any]:
                 return False
             return target in set(_CE._si_effective_whitelist(probe))
         except Exception as _we:  # noqa: BLE001
-            # Unknown is not permission, but it is not a reason to drop work on
-            # the floor either: say so loudly and let the executor decide.
+            # Unknown is NOT permission. The old code said exactly that in this
+            # comment and then returned True anyway, which queued a
+            # self-modification target whose whitelist status was never
+            # established. This gate decides which files she may rewrite; if it
+            # cannot answer, the answer is no. The work is not lost -- the
+            # target stays out of the queue and the warning says why, so the
+            # whitelist can be fixed and the next pass picks it up.
             _warn_once(f"[pattern_aggregator.py] cannot check SI whitelist "
-                       f"({type(_we).__name__}: {_we}); queueing {target!r} "
-                       f"unchecked")
-            return True
+                       f"({type(_we).__name__}: {_we}); REFUSING {target!r} -- "
+                       f"an unverifiable target is not an approved one")
+            return False
 
     appended = []
     skipped_blocked = []

@@ -1,0 +1,149 @@
+{
+  "skeletal": {
+    "available": true,
+    "sampled_at": 1788902636.576,
+    "age_s": 0.83,
+    "posture": {
+      "name": "standing",
+      "height": 1.466,
+      "lean": 0.061,
+      "twist": -0.012,
+      "side": -0.016
+    },
+    "load": {
+      "effort": 0.662,
+      "effortRaw": 0.828,
+      "tone": 0.909,
+      "comSpeed": 0.05,
+      "reachMiss": 0.01
+    },
+    "fatigue": {
+      "leftShoulder": 1,
+      "rightShoulder": 1,
+      "leftElbow": 1,
+      "rightElbow": 1,
+      "leftHip": 0.1696,
+      "leftKnee": 0.4309,
+      "rightKnee": 0.5046,
+      "neck": 1
+    },
+    "support": {
+      "left": 0.5,
+      "right": 0.5,
+      "margin": 0.012,
+      "xcomMargin": 0.123,
+      "contactCount": 2,
+      "stable": true
+    },
+    "joints": {
+      "leftArmElev": {
+        "at": 29.4,
+        "rate": 1.33,
+        "strain": 0
+      },
+      "leftArmCross": {
+        "at": -7.8,
+        "rate": -2.88,
+        "strain": 0
+      },
+      "leftArmPlane": {
+        "at": 48.5,
+        "rate": 8.5,
+        "strain": 0
+      },
+      "leftWrist": {
+        "at": -30.8,
+        "rate": -0.77,
+        "strain": 0
+      },
+      "leftHipAbd": {
+        "at": -21.4,
+        "rate": -0.18,
+        "strain": 0.299
+      },
+      "leftAnkle": {
+        "at": 4.8,
+        "rate": 0.93,
+        "strain": 0
+      },
+      "rightArmElev": {
+        "at": 23.7,
+        "rate": 0.9,
+        "strain": 0
+      },
+      "rightWrist": {
+        "at": 14.6,
+        "rate": 0.5,
+        "strain": 0
+      },
+      "rightHipAbd": {
+        "at": -14.9,
+        "rate": -0.15,
+        "strain": 0.246
+      },
+      "rightAnkle": {
+        "at": -6.9,
+        "rate": 0.84,
+        "strain": 0
+      }
+    },
+    "prediction": {
+      "predictedness": 1,
+      "confidence": 1,
+      "unanswered": 0.264,
+      "prediction_accuracy": 0.215
+    },
+    "recent_change": {
+      "over_s": 4.12,
+      "delta": {
+        "effort": 0.176,
+        "tone": 0.117,
+        "comSpeed": 0.041,
+        "margin": 0.037
+      }
+    },
+    "self_contact": []
+  },
+  "internal": {
+    "available": true,
+    "sampled_at": 1788902636.575,
+    "age_s": 0.83,
+    "levels": {
+      "heart": 0.543,
+      "heartInstant": 0.499,
+      "hrv": 0.259,
+      "breathRate": 0.397,
+      "breathDepth": 0.316,
+      "gut": 0.535,
+      "muscle": 0.909,
+      "skin": 0.54,
+      "vestibular": 0.228,
+      "energy": 0,
+      "pain": 0,
+      "pleasure": 0.11
+    },
+    "regulation": {
+      "sleepPressure": 0.7736,
+      "alertness": 0.388,
+      "worn": 0.787,
+      "thermalComfort": -0.073
+    },
+    "recent_change": {
+      "over_s": 4.12,
+      "delta": {
+        "muscle": 0.053
+      }
+    },
+    "recent_contact": [],
+    "thermal_source": "load-proxy"
+  },
+  "scales": {
+    "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+    "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+  },
+  "provenance": {
+    "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+    "internal": "Internal body simulation; values are not human medical measurements.",
+    "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+  }
+}

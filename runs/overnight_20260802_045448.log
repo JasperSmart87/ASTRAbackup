@@ -1,268 +1,0 @@
-
-==== overnight launch 20260802_045448 ====
-[04:55:13] INFO  [APP] [APP] Local-only neural link | repeng=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-1.5b | architect=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-coder-7b | vision=C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2-vl-2b
-[04:55:13] INFO  [APP] Glass Mind mounted at /omega/introspect and /omega/glassmind.
-[04:55:13] INFO  [APP] [sleep_ledger] wake recorded (prev_end=unclean).
-[04:55:13] INFO  [APP] [sleep_ledger] clean-exit handlers installed.
-
-========================================
-  INITIALIZING ASTRA CORE - v3-Omega
-========================================
-  [BUILD] LLMClient ...
-[04:55:14] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-coder-7b) | remote fallback http://localhost:1234/v1 (model id: qwen2.5-coder-7b-instruct...)
-  [BUILD] StateManager ...
-  [BUILD] Vessel (ChromaDB) ...
-[04:55:15] INFO  [VESSEL] Short-term memory hydrated.
-  [BUILD] AffectManager ...
-  [BUILD] AstraEyes ...
-  [BUILD] Artificer ...
-[04:55:16] INFO  [ARTIFICER] Sandbox ready at C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\astra_workspace
-  [BUILD] Coder (coding cortex) ...
-  [BUILD] InterlocutorTrust ...
-  [BUILD] TrustGate ...
-  [BUILD] FrontierGroup ...
-  [BUILD] Persona ...
-  [BUILD] Jurist ...
-  [BUILD] BackgroundReasoner ...
-[04:55:16] INFO  [REASONER] Meta-cognitive supervisor online (0 historical entries).
-  [BUILD] Brain ...
-  [BUILD] Subconscious (dream.py) ...
-[04:55:16] INFO  [EFFICACY] renormalized saturated arms to max_evidence=12.
-[04:55:16] INFO  [CRITIC] [CRITIC] loaded 101 cells across 40 contexts (327 lifetime resolutions).
-[04:55:16] INFO  [EFFICACY] policy warm-started from v2 heuristics.
-[04:55:16] INFO  [OMEGA] v3-Omega attached: oracle + beliefs + efficacy online.
-[04:55:16] INFO  [DREAM] v3-Omega organs wired: omega=<omega.Omega object at 0x0000018FA18CF250> loom=<loom.Loom object at 0x0000018FA3765780> counterfactual=<counterfactual.CounterfactualDreamer object at 0x0000018FA37657B0>
-  [BUILD] Omega core ...
-  [BUILD] Loom ...
-  [BUILD] CounterfactualDreamer ...
-  [BUILD] Curator (lesson-writer) ...
-  [BUILD] Coping strategies ...
-[04:55:16] INFO  [COPING] Coping strategies loaded (18 on file).
-  [BUILD] Whisper (note-channel to Jasper) ...
-  [BUILD] Compass (value gate) ...
-[04:55:16] INFO  [COMPASS] Compass loaded (7 wants on file).
-  [BUILD] Omega-bridge activate ...
-[04:55:16] INFO  [STEERING] [STEERING] Cognitive steering ENABLED (persisted state).
-[04:55:16] INFO  [BRIDGE] [OMEGA_BRIDGE] SteeringEngine auto-booted (Layer 2 RepE active).
-
-============================================================
-  Omega-bridge active: cycles bracketed, loom every 4, counterfactual every 6, hard verb enforcement on
-============================================================
-  [BUILD] ComfyUI visual cortex ...
-[04:55:16] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=2001e0b3...)
-[04:55:18] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
-  [BUILD] AstraMouth (Piper) ...
-  [BUILD] AstraEars (Whisper) ...
-[EARS]: Initializing Whisper (base) on cpu...
-  [BUILD] Participant ...
-
-======================
-  ASTRA CORE READY
-======================
-[04:55:21] INFO  [V4] [V4] foresight wrapper active: falsifiable forecasts, directional surprise, calibrated confidence.
-[04:55:21] INFO  [V4] [V4] Cognitive SteeringEngine mode_fn upgraded to Arbiter-aware (Qwen reuse).
-[04:55:21] INFO  [V4] [V4] Trust gate + FrontierGroup wired into persona.
-
-============================================================
-  ASTRA v4 CORE ACTIVE - single arbiter law, honesty tagging, research budget, sanitized execution
-============================================================
-[04:55:21] INFO  [COMFY] ComfyBridge bound to http://127.0.0.1:8188 (client_id=ffdd7273...)
-[04:55:23] INFO  [COMFY_TOOL] ComfyUI not reachable at http://127.0.0.1:8188 - visual cortex dormant (optional).
-[04:55:23] INFO  [APP] Audio sensorium online - listening.
-
-====================================================
-  ASTRA DASHBOARD ONLINE - http://127.0.0.1:5000
-====================================================
- * Serving Flask app 'app'
- * Debug mode: off
-[04:55:45] INFO  [DREAM] Subconscious cycle initiated
-[04:55:45] INFO  [EFFICACY] choose[0|steady|low|nominal] -> BREAK_LOOP (theta~0.84)
-[04:56:00] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-coder-7b ...
-Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights:   0%|          | 1/339 [00:03<17:46,  3.16s/it]Loading weights:   1%|          | 2/339 [00:05<16:24,  2.92s/it]Loading weights:   1%|          | 4/339 [00:06<07:33,  1.35s/it]Loading weights:   1%|▏         | 5/339 [00:07<05:47,  1.04s/it]Loading weights:   2%|▏         | 6/339 [00:07<04:38,  1.20it/s]Loading weights:   4%|▎         | 12/339 [00:07<01:21,  4.00it/s]Loading weights:   5%|▍         | 16/339 [00:08<01:00,  5.38it/s]Loading weights:   5%|▌         | 18/339 [00:08<01:13,  4.36it/s]Loading weights:   7%|▋         | 24/339 [00:08<00:41,  7.63it/s]Loading weights:   8%|▊         | 28/339 [00:09<00:37,  8.35it/s]Loading weights:   9%|▉         | 30/339 [00:10<00:51,  5.99it/s]Loading weights:  11%|█         | 36/339 [00:10<00:31,  9.57it/s]Loading weights:  12%|█▏        | 40/339 [00:10<00:31,  9.52it/s]Loading weights:  12%|█▏        | 42/339 [00:11<00:42,  6.94it/s]Loading weights:  14%|█▍        | 48/339 [00:11<00:27, 10.71it/s]Loading weights:  15%|█▌        | 52/339 [00:11<00:27, 10.62it/s]Loading weights:  16%|█▌        | 54/339 [00:12<00:41,  6.94it/s]Loading weights:  18%|█▊        | 60/339 [00:12<00:26, 10.44it/s]Loading weights:  19%|█▉        | 64/339 [00:13<00:27, 10.04it/s]Loading weights:  19%|█▉        | 66/339 [00:14<00:42,  6.39it/s]Loading weights:  21%|██        | 70/339 [00:14<00:30,  8.71it/s]Loading weights:  22%|██▏       | 74/339 [00:14<00:22, 11.58it/s]Loading weights:  23%|██▎       | 77/339 [00:15<00:36,  7.23it/s]Loading weights:  23%|██▎       | 79/339 [00:15<00:42,  6.19it/s]Loading weights:  24%|██▍       | 82/339 [00:15<00:31,  8.06it/s]Loading weights:  25%|██▍       | 84/339 [00:15<00:27,  9.13it/s]Loading weights:  26%|██▌       | 88/339 [00:16<00:27,  9.27it/s]Loading weights:  27%|██▋       | 90/339 [00:17<00:42,  5.91it/s]Loading weights:  28%|██▊       | 96/339 [00:17<00:32,  7.44it/s]Loading weights:  29%|██▉       | 100/339 [00:18<00:29,  8.04it/s]Loading weights:  30%|███       | 102/339 [00:18<00:39,  5.95it/s]Loading weights:  32%|███▏      | 108/339 [00:18<00:24,  9.53it/s]Loading weights:  33%|███▎      | 112/339 [00:19<00:22, 10.27it/s]Loading weights:  34%|███▎      | 114/339 [00:19<00:30,  7.49it/s]Loading weights:  35%|███▌      | 120/339 [00:20<00:18, 11.62it/s]Loading weights:  37%|███▋      | 124/339 [00:20<00:18, 11.54it/s]Loading weights:  37%|███▋      | 126/339 [00:21<00:29,  7.24it/s]Loading weights:  39%|███▉      | 132/339 [00:21<00:18, 10.91it/s]Loading weights:  40%|████      | 136/339 [00:21<00:17, 11.43it/s]Loading weights:  41%|████      | 138/339 [00:22<00:27,  7.36it/s]Loading weights:  42%|████▏     | 144/339 [00:22<00:16, 11.48it/s]Loading weights:  44%|████▎     | 148/339 [00:22<00:16, 11.74it/s]Loading weights:  45%|████▍     | 151/339 [00:23<00:21,  8.77it/s]Loading weights:  46%|████▌     | 156/339 [00:23<00:15, 12.02it/s]Loading weights:  47%|████▋     | 160/339 [00:23<00:14, 12.43it/s]Loading weights:  48%|████▊     | 162/339 [00:24<00:22,  7.96it/s]Loading weights:  50%|████▉     | 168/339 [00:24<00:14, 12.12it/s]Loading weights:  51%|█████     | 172/339 [00:25<00:13, 12.29it/s]Loading weights:  51%|█████▏    | 174/339 [00:25<00:19,  8.56it/s]Loading weights:  53%|█████▎    | 180/339 [00:25<00:12, 13.19it/s]Loading weights:  54%|█████▍    | 184/339 [00:26<00:12, 12.80it/s]Loading weights:  55%|█████▌    | 187/339 [00:26<00:16,  9.29it/s]Loading weights:  57%|█████▋    | 192/339 [00:26<00:11, 12.89it/s]Loading weights:  58%|█████▊    | 196/339 [00:27<00:11, 12.81it/s]Loading weights:  59%|█████▊    | 199/339 [00:27<00:15,  9.09it/s]Loading weights:  60%|██████    | 204/339 [00:27<00:10, 12.33it/s]Loading weights:  61%|██████▏   | 208/339 [00:28<00:10, 12.32it/s]Loading weights:  62%|██████▏   | 210/339 [00:28<00:15,  8.14it/s]Loading weights:  64%|██████▎   | 216/339 [00:29<00:09, 12.42it/s]Loading weights:  65%|██████▍   | 220/339 [00:29<00:09, 12.35it/s]Loading weights:  65%|██████▌   | 222/339 [00:29<00:13,  8.65it/s]Loading weights:  67%|██████▋   | 228/339 [00:30<00:08, 13.09it/s]Loading weights:  68%|██████▊   | 232/339 [00:30<00:08, 12.61it/s]Loading weights:  69%|██████▉   | 234/339 [00:31<00:12,  8.47it/s]Loading weights:  71%|███████   | 240/339 [00:31<00:07, 12.83it/s]Loading weights:  72%|███████▏  | 244/339 [00:31<00:07, 12.81it/s]Loading weights:  73%|███████▎  | 247/339 [00:32<00:09,  9.24it/s]Loading weights:  74%|███████▍  | 252/339 [00:32<00:06, 12.80it/s]Loading weights:  76%|███████▌  | 256/339 [00:32<00:06, 12.78it/s]Loading weights:  76%|███████▋  | 259/339 [00:33<00:08,  9.13it/s]Loading weights:  78%|███████▊  | 264/339 [00:33<00:05, 12.57it/s]Loading weights:  79%|███████▉  | 268/339 [00:33<00:05, 12.68it/s]Loading weights:  80%|███████▉  | 270/339 [00:34<00:08,  8.54it/s]Loading weights:  81%|████████▏ | 276/339 [00:34<00:04, 13.09it/s]Loading weights:  83%|████████▎ | 280/339 [00:34<00:04, 13.22it/s]Loading weights:  83%|████████▎ | 283/339 [00:35<00:06,  9.04it/s]Loading weights:  85%|████████▍ | 288/339 [00:35<00:04, 12.31it/s]Loading weights:  86%|████████▌ | 292/339 [00:35<00:03, 12.44it/s]Loading weights:  87%|████████▋ | 294/339 [00:36<00:05,  8.45it/s]Loading weights:  88%|████████▊ | 300/339 [00:36<00:02, 13.13it/s]Loading weights:  90%|████████▉ | 304/339 [00:36<00:02, 12.65it/s]Loading weights:  91%|█████████ | 307/339 [00:37<00:03,  9.18it/s]Loading weights:  92%|█████████▏| 312/339 [00:37<00:02, 12.56it/s]Loading weights:  93%|█████████▎| 316/339 [00:37<00:01, 12.50it/s]Loading weights:  94%|█████████▍| 318/339 [00:38<00:02,  7.62it/s]Loading weights:  95%|█████████▍| 322/339 [00:38<00:01,  9.91it/s]Loading weights:  96%|█████████▌| 324/339 [00:38<00:01, 10.53it/s]Loading weights:  97%|█████████▋| 328/339 [00:39<00:01,  8.84it/s]Loading weights:  97%|█████████▋| 330/339 [00:40<00:01,  5.98it/s]Loading weights:  99%|█████████▉| 336/339 [00:40<00:00,  9.97it/s]Loading weights: 100%|██████████| 339/339 [00:40<00:00,  8.38it/s]
-[04:56:45] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] attaching TRUSTED architect adapter: adapters\architect_7b\command_emission_20260801_123426 (basename match)
-[04:56:47] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] architect adapter ATTACHED (4-bit base kept) - she writes commands with her own gate-verified experience.
-[04:56:47] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
-[04:56:47] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=1.55G total=8.59G
-[transformers] The attention mask is not set and cannot be inferred from input because pad token is same as eos token. As a consequence, you may observe unexpected behavior. Please pass your input's `attention_mask` to obtain reliable results.
-[04:56:54] INFO  [ORACLE] forecast[cyc-1785642945.291717] conf=0.95 :: The next Architect command will successfully issue and execute.
-[04:56:55] INFO  [REPENG] [REPENG] ASTRA_REPENG_MODEL_PATH='C:\\Users\\Jaspe\\.grok\\worktrees\\astra-virgin-start-final-astra-virgin\\astra\\models\\qwen2.5-1.5b'
-[04:56:55] INFO  [REPENG] [REPENG] Found model at: C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\qwen2.5-1.5b
-[04:56:55] INFO  [REPENG] [REPENG] model_type='qwen2', 28 layers; steering layers 5-25 (21 total).
-[04:56:55] INFO  [REPENG] [REPENG] Importing transformers.models.qwen2.modeling_qwen2.Qwen2ForCausalLM ...
-[04:56:55] INFO  [REPENG] [REPENG] Qwen2ForCausalLM resolved: <class 'transformers.models.qwen2.modeling_qwen2.Qwen2ForCausalLM'>
-[04:56:55] INFO  [REPENG] [REPENG] Loading tokenizer ...
-[04:56:55] INFO  [REPENG] [REPENG] Loading model on cpu (may take 30-90s on CPU, longer for larger models) ...
-[04:56:55] INFO  [REPENG] [REPENG] Using dtype=torch.float32 for device=cpu.
-Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:01<07:22,  1.31s/it]Loading weights:  47%|████▋     | 159/338 [00:01<00:01, 147.15it/s]Loading weights:  64%|██████▍   | 218/338 [00:01<00:00, 159.88it/s]Loading weights:  77%|███████▋  | 259/338 [00:02<00:00, 122.70it/s]Loading weights:  85%|████████▍ | 287/338 [00:03<00:00, 68.30it/s] Loading weights:  91%|█████████ | 306/338 [00:03<00:00, 67.55it/s]Loading weights:  95%|█████████▍| 321/338 [00:04<00:00, 64.45it/s]Loading weights:  99%|█████████▊| 333/338 [00:04<00:00, 49.66it/s]Loading weights: 100%|██████████| 338/338 [00:04<00:00, 73.00it/s]
-[04:57:01] INFO  [REPENG] [REPENG] torch CPU threads: 8
-[04:57:01] INFO  [REPENG] [REPENG] Attaching TRUSTED adapter: adapters\command_emission_20260727_234557 (basename match)
-[04:57:04] INFO  [REPENG] [REPENG] Adapter merged into live weights (command_emission_20260727_234557). She wakes changed -- by her own gate-verified experience.
-[04:57:04] INFO  [REPENG] [REPENG] Model loaded on cpu. Layer 2 activation steering ONLINE.
-[04:57:04] INFO  [STEERING] [STEERING] Layer 2 (RepE activation steering) ONLINE.
-[04:57:04] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[04:57:05] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[04:57:05] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-<All keys matched successfully>
-[04:57:10] INFO  [EMBEDDER] Embeddings IN-PROCESS via 'C:\Users\Jaspe\.grok\worktrees\astra-virgin-start-final-astra-virgin\astra\models\nomic-embed-text-v1.5' on cpu -- fully independent of LM Studio.
-[transformers] Detected the usage of `get_extended_attention_mask`: This function is deprecated and will be removed in v5.12.0. Please use the new API in `transformers.masking_utils`
-[04:57:22] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='FINAL COMMAND: EXPERIMENT: box_dim_scaling -> from astra_tools.fractal' -> pass
-[04:57:22] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[04:57:24] INFO  [ORACLE] surprise=0.87 valence=-0.91 regime=confused
-[04:57:24] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[04:57:24] INFO  [EFFICACY] update[0|steady|low|nominal] BREAK_LOOP reward=0.30 -> Beta(1.44,1.90)
-[04:57:24] INFO  [V4] [V4] project rotated - cleared committed next_step latch
-[04:57:24] INFO  [V4] [V4] project rotated - kept 14 measured signature(s) across rotation.
-[04:57:24] INFO  [V4] [V4] project rotated - kept 2 tool fact(s) across rotation.
-[04:57:25] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[04:57:27] INFO  [DREAM] Subconscious cycle initiated
-[04:57:27] INFO  [EFFICACY] choose[0|stalled|low|confused] -> EXPLORE (theta~0.99)
-[04:57:30] INFO  [ORACLE] forecast[cyc-1785643047.316702] conf=1.00 :: The next Architect command will successfully issue and execute.
-[04:57:31] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[04:57:31] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[04:57:39] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='FINAL COMMAND: EXPERIMENT: sierp_n_dim | from astra_tools.fractals imp' -> pass
-[04:57:39] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[04:57:42] INFO  [ORACLE] surprise=0.88 valence=-0.92 regime=confused
-[04:57:42] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[04:57:42] INFO  [EFFICACY] update[0|stalled|low|confused] EXPLORE reward=0.30 -> Beta(10.69,1.31)
-[04:57:42] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[04:57:58] INFO  [DREAM] Subconscious cycle initiated
-[04:57:58] INFO  [EFFICACY] choose[0|stalled|low|confused] -> EXPLORE (theta~0.93)
-[04:58:01] INFO  [ORACLE] forecast[cyc-1785643078.352430] conf=1.00 :: The next Architect command will issue successfully.
-[04:58:02] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[04:58:02] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[04:58:10] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals' -> pass
-[04:58:10] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[04:58:12] INFO  [ORACLE] surprise=0.88 valence=-0.92 regime=confused
-[04:58:12] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[04:58:12] INFO  [EFFICACY] update[0|stalled|low|confused] EXPLORE reward=0.30 -> Beta(10.08,1.92)
-[04:58:12] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[04:58:28] INFO  [DREAM] Subconscious cycle initiated
-[04:58:28] INFO  [EFFICACY] choose[1|stalled|low|confused] -> BREAK_LOOP (theta~0.94)
-[04:58:32] INFO  [ORACLE] forecast[cyc-1785643108.755550] conf=1.00 :: The next Architect command will successfully issue and execute.
-[04:58:32] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[04:58:32] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[04:58:40] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='FINAL COMMAND: EXPERIMENT: sierp_n_box | from astra_tools.fractals imp' -> pass
-[04:58:40] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[04:58:42] INFO  [ORACLE] surprise=0.88 valence=-0.92 regime=confused
-[04:58:42] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[04:58:42] INFO  [EFFICACY] update[1|stalled|low|confused] BREAK_LOOP reward=0.30 -> Beta(10.69,1.31)
-[04:58:53] INFO  [LOOM] Loom wove 3 concept(s) from 60 episodes.
-[04:58:53] INFO  [LOOM] Loom theme scan: hot themes 'encountering' (14x), 'importerror' (10x), 'proceeding' (8x) - storing SELF_IMPROVE signal.
-[04:58:55] INFO  [LOOM] Loom gap scan: signalled uncovered pattern [verb_mismatch:EXPERIMENT->PATCH].
-[04:58:55] INFO  [LOOM] Loom gap scan: signalled uncovered pattern [verb_mismatch:EXPERIMENT->RECORD].
-[04:58:56] INFO  [LOOM] Loom gap scan: signalled uncovered pattern [verb_mismatch:EXPERIMENT->META].
-[04:58:56] INFO  [BRIDGE] Loom: distilled 3 concept(s) this consolidation.
-[04:58:58] INFO  [CALIBRATION] source[self] +0.50 -> trust=0.98
-[04:58:58] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[04:59:00] INFO  [DREAM] Subconscious cycle initiated
-[04:59:00] INFO  [EFFICACY] choose[1|stalled|low|confused] -> EXPLORE (theta~1.00)
-[04:59:04] INFO  [ORACLE] forecast[cyc-1785643140.715727] conf=1.00 :: The next Architect command will issue a valid, executable instruction.
-[04:59:04] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[04:59:04] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[04:59:13] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='FINAL COMMAND: EXPERIMENT: box_dimension_scaling | from astra_tools.fr' -> pass
-[04:59:13] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[04:59:15] INFO  [ORACLE] surprise=0.81 valence=-0.87 regime=confused
-[04:59:15] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[04:59:15] INFO  [EFFICACY] update[1|stalled|low|confused] EXPLORE reward=0.32 -> Beta(10.65,1.35)
-[04:59:15] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[04:59:31] INFO  [DREAM] Subconscious cycle initiated
-[04:59:31] INFO  [EFFICACY] choose[1|stalled|low|confused] -> BREAK_LOOP (theta~0.95)
-[04:59:35] INFO  [ORACLE] forecast[cyc-1785643171.630579] conf=1.00 :: The next Architect command will successfully issue and execute.
-[04:59:35] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[04:59:35] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[04:59:35] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[04:59:41] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='DRAFT QUESTION: EXPERIMENT: Measure box_count_dimension(sierpinski(500' -> pass
-[04:59:41] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[04:59:43] INFO  [ORACLE] surprise=0.88 valence=-0.92 regime=confused
-[04:59:43] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[04:59:43] INFO  [EFFICACY] update[1|stalled|low|confused] BREAK_LOOP reward=0.30 -> Beta(10.02,1.98)
-[04:59:43] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[04:59:47] INFO  [EFFICACY] update[0|stalled|low|confused] CONCEIVE_NEW reward=0.57 -> Beta(1.57,1.43)
-[04:59:47] INFO  [COUNTERFACTUAL] counterfactual: 'CONCEIVE_NEW' imagined reward 0.80 (applied 0.57).
-[04:59:51] INFO  [EFFICACY] update[0|stalled|low|confused] APPLY_LESSON reward=0.57 -> Beta(1.57,1.43)
-[04:59:51] INFO  [COUNTERFACTUAL] counterfactual: 'APPLY_LESSON' imagined reward 0.80 (applied 0.57).
-[04:59:51] INFO  [BRIDGE] Counterfactual: rehearsed 2 alternative(s).
-[05:00:01] INFO  [DREAM] Subconscious cycle initiated
-[05:00:01] INFO  [EFFICACY] choose[1|stalled|low|confused] -> BREAK_LOOP (theta~0.89)
-[05:00:05] INFO  [ORACLE] forecast[cyc-1785643201.962725] conf=1.00 :: The next Architect command will successfully issue and execute.
-[05:00:05] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[05:00:05] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[05:00:15] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='FINAL COMMAND: EXPERIMENT: sierp_n20 -> from astra_tools.fractals impo' -> pass
-[05:00:15] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[05:00:17] INFO  [ORACLE] surprise=0.88 valence=-0.92 regime=confused
-[05:00:17] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[05:00:17] INFO  [EFFICACY] update[1|stalled|low|confused] BREAK_LOOP reward=0.28 -> Beta(9.46,2.54)
-[05:00:17] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[05:00:33] INFO  [DREAM] Subconscious cycle initiated
-[05:00:33] INFO  [EFFICACY] choose[1|stalled|low|confused] -> APPLY_LESSON (theta~0.89)
-[05:00:37] INFO  [ORACLE] forecast[cyc-1785643233.720333] conf=1.00 :: The next Architect command will successfully issue and execute.
-[05:00:37] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[05:00:37] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[05:00:46] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='FINAL COMMAND: EXPERIMENT: sierp_n_box -> from astra_tools.fractals im' -> pass
-[05:00:46] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[05:00:48] INFO  [ORACLE] surprise=0.88 valence=-0.92 regime=confused
-[05:00:48] INFO  [V4] [V4] foresight calibration: 352/440 calls right (acc=0.80)
-[05:00:48] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[05:00:48] INFO  [EFFICACY] update[1|stalled|low|confused] APPLY_LESSON reward=0.30 -> Beta(1.43,1.98)
-[05:00:58] INFO  [LOOM] Loom wove 3 concept(s) from 60 episodes.
-[05:00:58] INFO  [BRIDGE] Loom: distilled 3 concept(s) this consolidation.
-[05:00:59] INFO  [CALIBRATION] source[self] +0.50 -> trust=0.98
-[05:00:59] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[05:01:05] INFO  [DREAM] Subconscious cycle initiated
-[05:01:05] INFO  [EFFICACY] choose[1|stalled|low|confused] -> EXPLORE (theta~0.91)
-[05:01:09] INFO  [ORACLE] forecast[cyc-1785643265.587883] conf=1.00 :: The next Architect command will issue successfully.
-[05:01:09] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[05:01:09] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[05:01:17] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='FINAL COMMAND: EXPERIMENT: sierp_n_dim | from astra_tools.fractals imp' -> pass
-[05:01:17] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[05:01:19] INFO  [ORACLE] surprise=0.88 valence=-0.91 regime=confused
-[05:01:19] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[05:01:19] INFO  [EFFICACY] update[1|stalled|low|confused] EXPLORE reward=0.30 -> Beta(9.16,1.99)
-[05:01:19] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[05:01:37] INFO  [DREAM] Subconscious cycle initiated
-[05:01:37] INFO  [EFFICACY] choose[1|stalled|low|confused] -> EXPLORE (theta~0.96)
-[05:01:40] INFO  [ORACLE] forecast[cyc-1785643297.299685] conf=1.00 :: The next Architect command will issue a valid and executable instructi
-[05:01:40] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[05:01:40] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[05:01:49] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='FINAL COMMAND: EXPERIMENT: sierp_n250_box | from astra_tools.fractals ' -> pass
-[05:01:49] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[05:01:51] INFO  [ORACLE] surprise=0.81 valence=-0.87 regime=confused
-[05:01:51] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[05:01:51] INFO  [EFFICACY] update[1|stalled|low|confused] EXPLORE reward=0.32 -> Beta(9.07,2.62)
-[05:01:51] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[05:02:07] INFO  [DREAM] Subconscious cycle initiated
-[05:02:07] INFO  [EFFICACY] choose[1|stalled|low|confused] -> PUSH_FORWARD (theta~0.89)
-[05:02:11] INFO  [ORACLE] forecast[cyc-1785643327.842970] conf=1.00 :: The next Architect command will successfully issue and execute.
-[05:02:11] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[05:02:11] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[05:02:18] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='FINAL COMMAND: EXPERIMENT: box_dim_scaling | from astra_tools.fractals' -> pass
-[05:02:18] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[05:02:20] INFO  [ORACLE] surprise=0.88 valence=-0.91 regime=confused
-[05:02:20] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[05:02:20] INFO  [EFFICACY] update[1|stalled|low|confused] PUSH_FORWARD reward=0.30 -> Beta(1.30,1.70)
-[05:02:20] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[05:02:38] INFO  [DREAM] Subconscious cycle initiated
-[05:02:38] INFO  [EFFICACY] choose[1|stalled|low|confused] -> EXPLORE (theta~0.93)
-[05:02:42] INFO  [ORACLE] forecast[cyc-1785643358.688296] conf=1.00 :: The next Architect command will successfully issue and execute.
-[05:02:42] INFO  [STEERING] [STEERING] hard-disable: CPU reflection gen skipped by default (set ASTRA_REPENG_PROBE=1 to measure, ASTRA_REPENG_FORCE=1 to always try)
-[05:02:42] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[05:02:42] INFO  [DREAM] No active project found. Synthesizing a new grand design.
-[05:02:49] INFO  [DREAM] [NUMERIC_SYNTH] veto=ON (env=1) title='FINAL COMMAND: EXPERIMENT: box_dimension_scaling | from astra_tools.fr' -> pass
-[05:02:49] WARN  [DREAM] [SYNTH] rejected command-dump title; will retry later
-[05:02:52] INFO  [ORACLE] surprise=0.88 valence=-0.91 regime=confused
-[05:02:52] INFO  [CRITIC] [CRITIC] resolve skipped: no pending prediction (cycle ran no architect command).
-[05:02:52] INFO  [EFFICACY] update[1|stalled|low|confused] EXPLORE reward=0.28 -> Beta(8.57,3.18)
-[05:02:59] INFO  [LOOM] Loom wove 3 concept(s) from 60 episodes.
-[05:02:59] INFO  [BRIDGE] Loom: distilled 3 concept(s) this consolidation.
-[05:03:01] INFO  [CALIBRATION] source[self] +0.50 -> trust=0.98
-[05:03:01] INFO  [COPING] [COPING] lesson gate has no advantage signal this cycle (critic absent or no command ran) -- allowing legacy adjacency learning.
-[05:03:05] INFO  [EFFICACY] update[0|stalled|low|confused] BUILD_TOOL reward=0.60 -> Beta(1.60,1.40)
-[05:03:05] INFO  [COUNTERFACTUAL] counterfactual: 'BUILD_TOOL' imagined reward 0.90 (applied 0.60).
-[05:03:09] INFO  [DREAM] Subconscious cycle initiated
-[05:03:09] INFO  [EFFICACY] choose[1|stalled|low|confused] -> CONCEIVE_NEW (theta~0.98)
-[05:03:10] INFO  [EFFICACY] update[0|stalled|low|confused] DOCUMENT reward=0.60 -> Beta(1.60,1.40)
-[05:03:10] INFO  [COUNTERFACTUAL] counterfactual: 'DOCUMENT' imagined reward 0.90 (applied 0.60).
-[05:03:10] INFO  [BRIDGE] Counterfactual: rehearsed 2 alternative(s).
-[05:03:13] INFO  [ORACLE] forecast[cyc-1785643389.157139] conf=1.00 :: The next Architect command will successfully issue and execute.
-[05:03:13] INFO  [DREAM] No real project yet - skipping hobby roll, going straight to project synthesis.
-[05:03:13] INFO  [DREAM] No active project found. Synthesizing a new grand design.

@@ -1,4 +1,5 @@
 import time
+import threading
 
 try:
     import cv2
@@ -52,6 +53,7 @@ class AstraEyes:
         self._last_small = None
         self.last_diff = None
         self.last_changed = True
+        self._capture_lock = threading.RLock()
 
     def _open(self):
         if not HAS_CV2:
@@ -81,7 +83,21 @@ class AstraEyes:
         g = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         return cv2.resize(g, (64, 64), interpolation=cv2.INTER_AREA)
 
-    def snap_view(self, still_mean_bar: float = 5.0, encode: bool = True) -> dict:
+    def snap_view(self, still_mean_bar: float = 5.0, encode: bool = True, include_frame: bool = False) -> dict:
+        # The camera switch is enforced here, at acquisition: with it off the
+        # device is released and no frame is read. Not a flag downstream.
+        try:
+            import commissioning
+            if not commissioning.allowed('sensing_camera'):
+                with self._capture_lock:
+                    self._close()
+                return {"ok": False, "changed": False, "diff": None, "b64": None, "sensing": "camera_off"}
+        except ImportError:
+            pass
+        with self._capture_lock:
+            return self._snap_view(still_mean_bar, encode, include_frame)
+
+    def _snap_view(self, still_mean_bar: float = 5.0, encode: bool = True, include_frame: bool = False) -> dict:
         """One camera frame. JPEG only if it differs from the last frame.
 
         Returns ok / changed / diff / b64. Unchanged views skip encode and
@@ -106,7 +122,9 @@ class AstraEyes:
         self.last_changed = changed
         self._last_small = small
         if not encode:
-            return {"ok": True, "changed": changed, "diff": diff, "b64": None}
+            result = {"ok": True, "changed": changed, "diff": diff, "b64": None}
+            if include_frame: result['frame'] = frame
+            return result
         if not changed:
             print(f"[EYES]: still frame (diff={diff:.1f}) -- no encode")
             return {"ok": True, "changed": False, "diff": diff, "b64": None}

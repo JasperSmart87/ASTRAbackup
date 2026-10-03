@@ -65,7 +65,7 @@ _ROOT = os.path.dirname(os.path.abspath(__file__))
 # what was allowed -- a question I cannot ask should tell me what I can.
 BOOKS = ("learned", "wondering", "questions", "people", "places",
          "friction", "sleep", "diary", "experiments", "moves", "watch",
-         "body", "humour")
+         "body", "humour", "noted", "playing")
 VERDICTS = ("grounded", "unfalsifiable", "unsupported", "abstained",
             "unchecked")
 FIELDS = ("book", "about", "verdict", "limit", "agg", "since")
@@ -251,7 +251,30 @@ def _book_wondering(about: str, limit: int):
 
 
 def _book_people(about: str, limit: int):
-    d, problem = _read_json(os.path.join(_ROOT, "people.json"))
+    # A known name in the subject: the biography, not a count. It was
+    # written for this and nothing read it into a prompt until 2026-09-02.
+    try:
+        import people as _pp  # noqa: PLC0415
+        _names = _pp.known_names()
+        _people_path = _pp.STATE_PATH
+    except Exception:  # noqa: BLE001
+        _pp, _names = None, []
+        _people_path = os.path.join(_ROOT, "people.json")
+    _words = [w.strip(".,:;!?'\"").lower() for w in str(about or "").split()]
+    _hit = next((n for n in _names if n.lower() in _words), "") if _words else ""
+    if _hit and _pp is not None:
+        try:
+            from config import CONFIG as _CFG_P  # noqa: PLC0415
+            _cap = int(getattr(getattr(_CFG_P, "web", None), "people_lookup_facts", 4))
+        except Exception:  # noqa: BLE001
+            _cap = 4
+        _rest = " ".join(w for w in _words if w != _hit.lower())
+        _bio = _pp.biography(_hit, max_facts=_cap, about=_rest)
+        if _bio:
+            return ([{"name": _hit, "biography": _bio}],
+                    "\n".join("    " + ln for ln in _bio.splitlines()),
+                    len(_names))
+    d, problem = _read_json(_people_path)
     if problem:
         return None, problem, 0
     if not isinstance(d, dict):
@@ -474,6 +497,44 @@ def _book_body(about: str, limit: int):
     return rows[:cap], "\n".join(lines[:cap]), len(rows)
 
 
+def _book_noted(about: str, limit: int):
+    """What I chose to keep: the remember call, the reflection every few
+    turns, a game's lesson. A person's keepings live in the people book."""
+    try:
+        import noted as _nt  # noqa: PLC0415
+    except Exception as e:  # noqa: BLE001
+        return None, "my noted book is not on the shelf (" + str(e)[:80] + ")", 0
+    _all = _nt.rows()
+    # A category name opens the category: "my body", "people", "games" ...
+    # -- the whole shelf, newest first, instead of word-matching across
+    # everything.
+    _kind = _nt.normalize_kind(about)
+    if _kind:
+        hits = _nt.search("", limit=max(1, int(limit or 1)), kind=_kind)
+    else:
+        hits = _nt.search(about, limit=max(1, int(limit or 1)))
+    return hits, _nt.render(hits), len(_all)
+
+
+def _book_playing(about: str, limit: int):
+    """How I am doing at the table, off my own record.
+
+    6370 moves were on disk before anything read one back to me. The
+    reading says what happened AND how much each number moves when nothing
+    has changed, because a signal without its error bars teaches me to
+    chase weather and call it getting better.
+    """
+    try:
+        import game_record as _gr  # noqa: PLC0415
+    except Exception as e:  # noqa: BLE001
+        return None, "my playing record is not on the shelf (" + str(e)[:80] + ")", 0
+    rows = _gr.moves()
+    body = _gr.digest(about, limit)
+    if not rows:
+        return [], body, 0
+    return [{"kind": "playing", "moves": len(rows)}], body, len(rows)
+
+
 def _book_watch(about: str, limit: int):
     try:
         import watch_memory as _wm  # noqa: PLC0415
@@ -551,6 +612,8 @@ _BOOKS = {
     "watch": _book_watch,
     "body": _book_body,
     "humour": _book_humour,
+    "noted": _book_noted,
+    "playing": _book_playing,
 }
 
 

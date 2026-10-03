@@ -1,0 +1,1131 @@
+"""Paint a picture, one brush stroke at a time, looking at it as I go.
+
+I open a canvas, put down a stroke, LOOK at what is actually there, and decide
+the next stroke from what I see rather than from what I imagined. When the
+picture is done I save it and close the canvas.
+
+USE:  EXECUTE_TOOL: brush.py | <command>
+
+  ask                             ask me whether I want to paint, and what
+  open [width] [height] [title]   start a canvas (default 512 512)
+  stroke <shape> <args>           put down one stroke (see SHAPES)
+  consider <colour> [0-1]         how strong a wash would have to be to
+                                  move the canvas that far toward a colour
+  consider flatter [0-1]          the same, for muting what is already there
+  look                            look at the canvas as it is now
+  status                          what is open, how many strokes, what I can do
+  undo                            take back the last stroke
+  save                            save the picture and close the canvas
+  abandon                         close without saving
+
+SHAPES (colour is any CSS colour name or #rrggbb hex; alpha 0-255 optional):
+  line   x1 y1 x2 y2 colour [width]
+  curve  x1 y1 x2 y2 x3 y3 colour [width]      quadratic through a control point
+  dot    x y radius colour
+  circle x y radius colour [outline_width]     outline_width 0 = filled
+  rect   x1 y1 x2 y2 colour [outline_width]
+  poly   x1,y1 x2,y2 x3,y3 ... colour          filled polygon
+  wash   colour [alpha]                        a thin glaze over everything
+
+Every command answers with what happened and the exact commands I can use
+next. `look` is where I actually SEE the canvas: a stroke does not stop to
+look, so a run of strokes goes down at render speed instead of waiting on my
+eyes between every one of them. A stroke answers with numbers -- including
+what I predicted a wash would do and what it actually did. The canvas also
+appears in my present moment while it is open, so I do not have to remember it
+is there.
+"""
+from __future__ import annotations
+
+import base64
+import io
+import json
+import os
+import sys
+import time
+import threading
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_HERE)
+if _ROOT not in sys.path:
+    # Run as `python astra_tools/brush.py`, so sys.path[0] is astra_tools/ and
+    # brush_predictor (repo root, beside brush_state) would not import.
+    sys.path.insert(0, _ROOT)
+_DIR = os.path.join(_ROOT, "astra_workspace", "brush")
+_STATE = os.path.join(_DIR, "canvas.json")
+_PNG = os.path.join(_DIR, "canvas.png")
+_SAVED = os.path.join(_DIR, "paintings")
+
+MAX_STROKES = 400
+TOOL_LOCK = threading.RLock()
+VISION_CLIENT = None
+LLM_URL = os.environ.get("ASTRA_LLM_URL", "http://localhost:1234/v1")
+VISION_MODEL = os.environ.get("ASTRA_VISION_MODEL") or os.environ.get(
+    "ASTRA_MODEL", "mistralai/ministral-3-3b")
+
+
+# ----------------------------------------------------------------- state
+def _load():
+    try:
+        with io.open(_STATE, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def _save_state(st):
+    os.makedirs(_DIR, exist_ok=True)
+    # A temp name of my own. On 2026-09-02 three brush processes wrote the
+    # same canvas.json.tmp at once; the interleaved bytes were moved over
+    # the canvas ("Extra data" at char 3140) and eighteen strokes went
+    # unread. With the pid in the name, what is moved into place is whole.
+    tmp = _STATE + ".{}.tmp".format(os.getpid())
+    with io.open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(st, fh, indent=1)
+    os.replace(tmp, _STATE)
+
+
+# ----------------------------------------------------------------- drawing
+def _render(st, path=None):
+    """Replay every stroke onto a fresh image. Returns the PIL image."""
+    from PIL import Image, ImageDraw
+
+    w, h = int(st["width"]), int(st["height"])
+    img = Image.new("RGB", (w, h), st.get("background", "white"))
+    for s in st.get("strokes", []):
+        layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        k = s["shape"]
+        a = s["args"]
+        col = _colour(s.get("colour", "black"), s.get("alpha", 255))
+        try:
+            if k == "line":
+                d.line([a[0], a[1], a[2], a[3]], fill=col, width=s.get("width", 3))
+            elif k == "curve":
+                d.line(_quad(a[0], a[1], a[2], a[3], a[4], a[5]), fill=col,
+                       width=s.get("width", 3), joint="curve")
+            elif k == "dot":
+                r = a[2]
+                d.ellipse([a[0] - r, a[1] - r, a[0] + r, a[1] + r], fill=col)
+            elif k == "circle":
+                r = a[2]
+                box = [a[0] - r, a[1] - r, a[0] + r, a[1] + r]
+                ow = s.get("width", 0)
+                if ow:
+                    d.ellipse(box, outline=col, width=ow)
+                else:
+                    d.ellipse(box, fill=col)
+            elif k == "rect":
+                box = [min(a[0], a[2]), min(a[1], a[3]), max(a[0], a[2]), max(a[1], a[3])]
+                ow = s.get("width", 0)
+                if ow:
+                    d.rectangle(box, outline=col, width=ow)
+                else:
+                    d.rectangle(box, fill=col)
+            elif k == "poly":
+                d.polygon([tuple(p) for p in a], fill=col)
+            elif k == "wash":
+                d.rectangle([0, 0, w, h], fill=col)
+        except Exception:
+            continue
+        img = Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+    if path:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        img.save(path)
+    return img
+
+
+def _quad(x1, y1, cx, cy, x2, y2, n=24):
+    pts = []
+    for i in range(n + 1):
+        t = i / float(n)
+        u = 1.0 - t
+        pts.append((u * u * x1 + 2 * u * t * cx + t * t * x2,
+                    u * u * y1 + 2 * u * t * cy + t * t * y2))
+    return pts
+
+
+def nearest_colours(name, n=3):
+    """Colours whose names are close to the one she reached for.
+
+    She writes `golden` for gold or goldenrod, `peach` for peachpuff. The
+    refusal is right -- an invented name must never be painted as something
+    else -- but pointing at a 32-name palette when the answer is one letter
+    away is not much of an answer.
+    """
+    from PIL import ImageColor
+    import difflib
+    s = str(name).strip().strip("\"'").lower()
+    if not s or s.startswith("#"):
+        return []
+    names = list(ImageColor.colormap)
+    close = [c for c in names if c.startswith(s) or s.startswith(c)]
+    close += [c for c in difflib.get_close_matches(s, names, n=n, cutoff=0.7)
+              if c not in close]
+    return close[:n]
+
+
+def _no_such_colour(name):
+    """The same refusal, with the near misses attached."""
+    near = nearest_colours(name)
+    return ValueError(
+        "I do not have a colour called {!r}.{} I name one from the palette "
+        "below, or a hex value like #2f4f6f.".format(
+            name, " Did I mean {}?".format(" or ".join(near)) if near else ""))
+
+
+def colour_is_real(name) -> bool:
+    """Does PIL actually know this colour?
+
+    Checked BEFORE a stroke is accepted. The renderer used to fall back to
+    black on anything it did not recognise, so an invented name -- and the
+    evocative ones are the natural reach when painting -- became a black mark
+    with nothing said about it.
+    """
+    from PIL import ImageColor
+    try:
+        ImageColor.getrgb(str(name))
+        return True
+    except Exception:
+        return False
+
+
+def _colour(name, alpha=255):
+    from PIL import ImageColor
+    try:
+        r, g, b = ImageColor.getrgb(str(name))[:3]
+    except Exception:
+        # Unreachable for a parsed stroke: _parse_stroke refuses unknown names
+        # so nothing silently turns black. Kept for a hand-built state file.
+        r, g, b = (0, 0, 0)
+    return (r, g, b, max(0, min(255, int(alpha))))
+
+
+# ----------------------------------------------------------------- seeing
+def _look(st, img=None, strict=False):
+    """Render, then actually LOOK at it with my own eyes. Returns a description.
+
+    `img` is a canvas that has already been rendered. Each brush command is its
+    own process, so nothing caches BETWEEN strokes -- but within one stroke the
+    after-image was just rendered to measure it, and rendering the same thing a
+    third time to look at it is pure waste.
+    """
+    try:
+        if img is None:
+            img = _render(st, _PNG)
+    except Exception as e:
+        if strict:
+            raise ValueError("Could not render the canvas; no visual observation was made.") from e
+        return "(I could not render the canvas: {}: {})".format(type(e).__name__, e)
+
+    # If this is byte-for-byte the image my last description was made from,
+    # the answer cannot have changed. Asking again costs a vision call and
+    # returns the same thing. This is the cheapest form of attention: not
+    # re-examining what has not moved.
+    _sha = None
+    try:
+        import brush_predictor as _bp_look
+        import canvas_state as _cs_look
+        _sha = _bp_look.pixels_sha256(img)
+        _seen_sha, _seen_text = _cs_look.last_description()
+        if _sha and _seen_sha == _sha and _seen_text and _seen_text != "(no answer)":
+            return _seen_text
+    except Exception:
+        _sha = None
+    try:
+        import urllib.request
+        buf = io.BytesIO()
+        small = img.copy()
+        small.thumbnail((384, 384))
+        small.save(buf, format="JPEG", quality=70)
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        if VISION_CLIENT is not None:
+            said = VISION_CLIENT.vision(
+                'Describe the visible canvas marks, colours and positions. Do not invent hidden objects.',
+                b64, max_tokens=160)
+            if not isinstance(said, str) or not said.strip():
+                if strict:
+                    raise ValueError('The vision model did not answer.')
+                return '(The canvas is rendered, but the vision model did not answer.)'
+            if _sha:
+                import canvas_state
+                canvas_state.note_description(_sha, said)
+            return said
+        body = json.dumps({
+            "model": VISION_MODEL,
+            "temperature": 0.2,
+            "max_tokens": 160,
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text":
+                    "This is the canvas I am painting. What is on it right "
+                    "now: the marks, their colours, and where they sit. Only "
+                    "what is actually there -- if I am unsure I leave it "
+                    "out, and I do not describe anything I have not put "
+                    "down. Three sentences at most."},
+                {"type": "image_url",
+                 "image_url": {"url": "data:image/jpeg;base64," + b64}},
+            ]}],
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            LLM_URL.rstrip("/") + "/chat/completions", data=body,
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            out = json.loads(r.read().decode("utf-8"))
+        _said = (out["choices"][0]["message"]["content"] or "").strip() or "(no answer)"
+        if strict and _said == "(no answer)":
+            raise ValueError("The vision model did not answer.")
+        if _sha:
+            try:
+                import canvas_state as _cs_note
+                # Tie the words to the exact image they describe, so the reuse
+                # above can never hand back a description of a different canvas.
+                _cs_note.note_description(_sha, _said)
+            except Exception:
+                pass
+        return _said
+    except Exception as e:
+        if strict:
+            raise ValueError("Canvas observation failed; the saved painting is unchanged: " + str(e)) from e
+        return ("(my eyes did not answer: {}: {}. The canvas is rendered at {} "
+                "and the stroke list below is still true.)".format(
+                    type(e).__name__, e, _PNG))
+
+
+# ----------------------------------------------------------------- affordances
+def _menu(st):
+    n = len(st.get("strokes", []))
+    left = MAX_STROKES - n
+    return (
+        "WHAT I CAN DO NEXT:\n"
+        "  EXECUTE_TOOL: brush.py | stroke line   x1 y1 x2 y2 colour [width]\n"
+        "  EXECUTE_TOOL: brush.py | stroke curve  x1 y1 cx cy x2 y2 colour [width]\n"
+        "  EXECUTE_TOOL: brush.py | stroke dot    x y radius colour\n"
+        "  EXECUTE_TOOL: brush.py | stroke circle x y radius colour [outline_width]\n"
+        "  EXECUTE_TOOL: brush.py | stroke rect   x1 y1 x2 y2 colour [outline_width]\n"
+        "  EXECUTE_TOOL: brush.py | stroke poly   x1,y1 x2,y2 x3,y3 colour\n"
+        "  EXECUTE_TOOL: brush.py | stroke wash   colour [alpha 0-255]\n"
+        "      -- a wash covers the WHOLE canvas INCLUDING everything I have\n"
+        "         already painted. Every one mutes the marks under it.\n"
+        "  EXECUTE_TOOL: brush.py | consider <colour> [0-1]   (how strong a\n"
+        "         wash of that colour would have to be to move the canvas that\n"
+        "         far toward it -- I am told, I am not painted for)\n"
+        "  EXECUTE_TOOL: brush.py | consider flatter [0-1]    (same, for muting\n"
+        "         what is there without changing its colour)\n"
+        "  EXECUTE_TOOL: brush.py | look        (look again without painting)\n"
+        "  EXECUTE_TOOL: brush.py | undo        (take back the last stroke)\n"
+        "  EXECUTE_TOOL: brush.py | save        (finish: save the picture and close)\n"
+        "  EXECUTE_TOOL: brush.py | abandon     (close without saving)\n"
+        "COLOURS I can name (any of PIL's 148 CSS names, or #rrggbb):\n"
+        "  black  white  gainsboro  gray  dimgray  slategray  midnightblue  navy\n  steelblue  skyblue  teal  darkcyan  darkgreen  seagreen  olive  darkkhaki\n  maroon  firebrick  crimson  tomato  orangered  goldenrod  gold  khaki\n  indigo  purple  orchid  plum  saddlebrown  sienna  tan  linen\n"
+        "A name I invent is REFUSED rather than painted black, so I pick one of\n"
+        "these or a hex value.\n"
+        "The canvas is {}x{}. I have put down {} stroke(s); {} left.\n"
+        "{} glaze(s) laid so far, with {} mark(s) sitting on top of the last "
+        "one -- another wash would put those under it.\n{}".format(
+            st["width"], st["height"], n, left,
+            _wash_tally(st)[0], _wash_tally(st)[1], _sm_feedback()))
+
+
+def _report(st, what_happened, look=True, img=None):
+    seen = _look(st, img) if look else ""
+    parts = [what_happened]
+    if seen:
+        parts.append("\nWHAT I SEE ON THE CANVAS NOW:\n  " + seen)
+    parts.append("\n" + _menu(st))
+    return "\n".join(parts)
+
+
+# ------------------------------------------------- what a stroke will do
+# Measured off the pixels, never off my own description of them. _look() says
+# what the canvas looks like in words; none of that reaches this path.
+def _sm_feedback():
+    """The predictor's recent error for the menu, or silence if unreadable."""
+    try:
+        import brush_predictor as bp
+        return bp.feedback_line()
+    except Exception:
+        return ""
+
+
+def _sm_capture(st, s):
+    """Render, measure, and predict -- all BEFORE anything is mutated.
+
+    Never raises. A stroke I meant to make matters more than my measurement of
+    it, so a failure here is recorded as an invalid observation and the stroke
+    goes down regardless.
+    """
+    cap = {"ok": False, "reason": None, "bp": None}
+    try:
+        import brush_predictor as bp
+    except Exception as e:
+        cap["reason"] = "{}: {}".format(type(e).__name__, e)
+        return cap
+    cap["bp"] = bp
+    try:
+        img = _render(st)
+        cap["roi"] = bp.stroke_roi(st, s)
+        cap["before"] = bp.measure(img, cap["roi"], st.get("background", "white"))
+        cap["action"] = bp.action_of(st, s)
+        cap["n_washes_before"] = _wash_tally(st)[0]
+        art = bp.load_artifact()
+        cap["sample_count_before"] = int(art.get("n_samples", 0))
+        cap["model_version"] = art.get("model_version")
+        # v1 predicts WASH only. Other shapes are recorded with predicted null:
+        # future data, not evidence about the wash model.
+        cap["predicted"] = (
+            bp.predict(art, cap["before"], cap["action"], cap["n_washes_before"])
+            if s.get("shape") == "wash" else None)
+        cap["before_sha"] = bp.pixels_sha256(img)
+        cap["ok"] = True
+    except Exception as e:
+        cap["reason"] = "{}: {}".format(type(e).__name__, e)
+    return cap
+
+
+def _sm_error(pred, obs):
+    d = {"mean_rgb": [abs(a - b) for a, b in zip(pred["mean_rgb"], obs["mean_rgb"])],
+         "std_rgb": [abs(a - b) for a, b in zip(pred["std_rgb"], obs["std_rgb"])]}
+    d["coverage"] = abs(pred["coverage"] - obs["coverage"])
+    flat = d["mean_rgb"] + d["std_rgb"] + [d["coverage"]]
+    d["mean"] = sum(flat) / float(len(flat))
+    return d
+
+
+def _write_canvas_state(st, s, cap, after_img):
+    """One record of where the circuit is, after the stroke has landed.
+
+    Assembled from what was already measured -- nothing here re-renders or
+    re-measures anything. Never raises: the state is a record of the work, not
+    a step in it.
+    """
+    try:
+        import brush_predictor as bp
+        import canvas_state as cs
+    except Exception:
+        return
+    try:
+        observed = cap.get("observed")
+        error = cap.get("error")
+        sha = bp.pixels_sha256(after_img) if after_img is not None else None
+        seen_sha, seen_text = cs.last_description()
+        change = None
+        if cap.get("before") and observed:
+            change = bp.mae(cap["before"], observed)
+        cs.write(cs.build(
+            st,
+            features=observed or cap.get("before"),
+            last_action=cap.get("action"),
+            predicted=cap.get("predicted"),
+            observed=observed,
+            error=error,
+            art=bp.load_artifact(),
+            pixels_sha=sha,
+            looked_sha=seen_sha,
+            looked_text=seen_text,
+            change=change))
+    except Exception:
+        pass
+
+
+def _refresh_canvas_state(st, note=None):
+    """Rebuild the shared state from the canvas as it now stands.
+
+    cmd_stroke writes the state with a stroke's measurements. undo, save and
+    abandon change the canvas without one, and used to leave the state
+    describing a stroke that was no longer there.
+    """
+    try:
+        import brush_predictor as bp
+        import canvas_state as cs
+    except Exception:
+        return
+    try:
+        img = _render(st)
+        w, h = int(st["width"]), int(st["height"])
+        seen_sha, seen_text = cs.last_description()
+        last = (st.get("strokes") or [])
+        cs.write(cs.build(
+            st,
+            features=bp.measure(img, [0, 0, w, h], st.get("background", "white")),
+            last_action=bp.action_of(st, last[-1]) if last else None,
+            predicted=None, observed=None, error=None,
+            art=bp.load_artifact(),
+            pixels_sha=bp.pixels_sha256(img),
+            looked_sha=seen_sha, looked_text=seen_text, change=None))
+    except Exception:
+        pass
+
+
+def _sm_settle(st, s, cap, after_img):
+    """Measure the result, learn from it, then write down what happened.
+
+    The locked update runs before the tuple is appended: `model_updated` is a
+    record of what actually happened, so it cannot be written until it has.
+    """
+    bp = cap.get("bp")
+    if bp is None:
+        return
+    observed = error = scored = None
+    updated = False
+    reason = cap.get("reason")
+    try:
+        if cap.get("ok") and after_img is not None:
+            observed = bp.measure(after_img, cap["roi"],
+                                  st.get("background", "white"))
+            if cap.get("predicted"):
+                error = _sm_error(cap["predicted"], observed)
+                scored = {"model_mae": error["mean"],
+                          "predicted_mean_rgb": cap["predicted"]["mean_rgb"],
+                          "observed_mean_rgb": observed["mean_rgb"]}
+            if s.get("shape") == "wash":
+                updated, info = bp.update(cap["before"], cap["action"], observed,
+                                          cap["n_washes_before"], scored)
+                if not updated and info.get("reason"):
+                    reason = info["reason"]
+        elif after_img is None and not reason:
+            reason = "the after-image did not render"
+    except Exception as e:
+        reason = "{}: {}".format(type(e).__name__, e)
+    valid = bool(cap.get("ok") and observed is not None)
+    # The state is built from these rather than measuring the canvas a second
+    # time.
+    cap["observed"], cap["error"] = observed, error
+    try:
+        after_sha = bp.pixels_sha256(after_img) if after_img is not None else None
+        bp.log_tuple(bp.make_record(
+            st, len(st.get("strokes", [])), cap.get("before"),
+            cap.get("action"), cap.get("predicted"), observed, error,
+            cap.get("model_version"), cap.get("sample_count_before"),
+            cap.get("n_washes_before"), cap.get("roi") or [0, 0, 0, 0],
+            cap.get("before_sha"), after_sha, updated,
+            valid=valid, invalid_reason=None if valid else reason))
+    except Exception:
+        # The log is evidence, not control flow. It never breaks a stroke.
+        pass
+
+
+# ----------------------------------------------------------------- commands
+def cmd_open(args):
+    st = _load()
+    w = int(args[0]) if len(args) > 0 else 512
+    h = int(args[1]) if len(args) > 1 else 512
+    title = " ".join(args[2:]).strip() or "untitled"
+    _named = len(args) > 2 and bool(" ".join(args[2:]).strip())
+    if st and st.get("open"):
+        if st.get("strokes"):
+            # Work in progress. Nothing here may touch it.
+            return ("A canvas is ALREADY open ({}x{}, {} strokes). Keep "
+                    "painting on it, or `save` / `abandon` first.\n\n{}"
+                    .format(st["width"], st["height"], len(st["strokes"]),
+                            _menu(st)))
+        if _named and title != st.get("title"):
+            # Blank canvas, and I have just said I want to paint something
+            # else. The title is only a note of what I am setting out to
+            # do; no work is lost by it following what I last said, while
+            # refusing would leave the easel labelled with an older
+            # intention than the one everything else is reporting.
+            was = st.get("title")
+            st["title"] = title
+            _save_state(st)
+            return _report(st, "The canvas was already open and still "
+                               "blank, so it is now titled {!r} (it was "
+                               "{!r}).".format(title, was))
+        return _report(st, "A blank canvas is already open, titled "
+                           "{!r}.".format(st.get("title")))
+    w, h = max(64, min(1536, w)), max(64, min(1536, h))
+    st = {"open": True, "width": w, "height": h, "title": title,
+          "background": "white", "strokes": [],
+          "opened_ts": time.time()}
+    _save_state(st)
+    return _report(st, "Canvas open: {}x{}, white, titled {!r}. Nothing on it yet.".format(
+        w, h, title))
+
+
+def _wash_tally(st):
+    """(washes laid, marks under the last wash) -- what a new wash would cost.
+
+    Only marks that come AFTER the last wash are still fully visible; anything
+    before it is already glazed. So the number that matters when deciding
+    whether to wash again is how much fresh work is about to go under.
+    """
+    ss = (st or {}).get("strokes") or []
+    washes = sum(1 for s in ss if s.get("shape") == "wash")
+    fresh = 0
+    for s in reversed(ss):
+        if s.get("shape") == "wash":
+            break
+        fresh += 1
+    return washes, fresh
+
+
+def _alpha_of(v, default=40):
+    """Alpha as she writes it: 0-255, or a 0-1 fraction.
+
+    The menu gave no range, so a fraction is a fair reading of an unstated
+    scale rather than a mistake. Anything unreadable keeps the default instead
+    of failing the whole stroke over an optional argument.
+    """
+    try:
+        f = float(str(v).strip())
+    except Exception:
+        return default
+    if f <= 1.0:
+        f = f * 255.0
+    return max(0, min(255, int(round(f))))
+
+
+# Quotes round a value are what writing a literal looks like. #FFD700 is the
+# same colour either way, and she lost 11 strokes in one painting to the
+# difference.
+_STRIP = "[]\"'*_`"
+
+
+def _parse_stroke(args):
+    shape = args[0].lower().strip(_STRIP)
+    rest = list(args[1:])
+    # She attaches the menu's bracket to the colour -- "olive[2]",
+    # "lightgray[140]" (2026-09-02) -- and the colour was refused as unknown.
+    # A bracket after a name is a separate argument. A bracket at the START
+    # of a token ("[width]3", "[3]") is left for the loop below.
+    _split = []
+    for a in rest:
+        a = str(a)
+        i = a.find("[")
+        if i > 0 and "]" in a[i:]:
+            _split.extend([a[:i], a[i:]])
+        else:
+            _split.append(a)
+    rest = _split
+    # The menu writes optional arguments as [width] and [alpha]; she copies the
+    # brackets, which is the menu's doing rather than hers. Strip them.
+    # She writes the menu's own notation with the value attached --
+    # "[width]3", "[alpha]0.4" -- because that is the form the menu showed her.
+    # Take the value out of it rather than refusing what we taught.
+    _KEYS = ("outline_width", "width", "alpha", "outline")
+    _clean = []
+    for a in rest:
+        a = str(a).strip()
+        # Brackets come off FIRST, so "[width=1.5]" and "[width]3" and
+        # "width=1.5" all reduce to the same thing. Handling only one of the
+        # three refused the other two, which is the menu's notation combined
+        # with an obvious convention -- not a mistake of hers.
+        a = a.strip(_STRIP).strip()
+        _low = a.lower()
+        for _k in _KEYS:
+            if _low.startswith(_k):
+                _tail = a[len(_k):].lstrip("=: ").strip()
+                a = _tail
+                break
+        a = a.strip(_STRIP).strip()
+        if a and a.lower() not in _KEYS:
+            _clean.append(a)
+    rest = _clean
+    if shape != "poly":
+        # poly genuinely takes x,y pairs. Every other shape wants plain
+        # numbers, and comma-paired coordinates are the natural slip once poly
+        # has shown pairs are a thing.
+        _flat = []
+        for a in rest:
+            if "," in a and all(p.strip().lstrip("-").isdigit()
+                                for p in a.split(",") if p.strip()):
+                _flat.extend(p.strip() for p in a.split(",") if p.strip())
+            else:
+                _flat.append(a)
+        rest = _flat
+
+    def nums(k):
+        return [float(x) for x in rest[:k]]
+
+    if shape == "wash":
+        col = rest[0] if rest else "white"
+        alpha = _alpha_of(rest[1], 40) if len(rest) > 1 else 40
+        _st_now = _load()
+        _w, _fresh = _wash_tally(_st_now)
+        # Washing a bare canvas as a ground is free -- nothing under it to
+        # lose. The damage is glazing over work, again and again, without
+        # being able to see the accumulation.
+        if _w >= 3 and _fresh > 0:
+            raise ValueError(
+                "I have already glazed the whole canvas {} times, and {} "
+                "mark(s) would go under another one. That is what flattened "
+                "the last picture. I paint marks instead, or `undo` back to "
+                "the glaze I want.".format(_w, _fresh))
+        if not colour_is_real(col):
+            raise _no_such_colour(col)
+        return {"shape": "wash", "args": [], "colour": col, "alpha": alpha}
+    if shape == "poly":
+        pts, col = [], "black"
+        # She writes the menu's own word back at us -- "poly x,y x,y colour red"
+        # -- so the label is not a coordinate and not a colour.
+        rest = [tok for tok in rest if tok.lower() != "colour"]
+        if not any("," in tok for tok in rest):
+            # Flat coordinates: "90 20 105 30 115 25". An even run of plain
+            # numbers is unambiguously pairs, and refusing it throws away a
+            # shape that was entirely clear.
+            _nums, _tail = [], []
+            for tok in rest:
+                if _tail:
+                    _tail.append(tok)
+                    continue
+                try:
+                    _nums.append(float(tok))
+                except (TypeError, ValueError):
+                    _tail.append(tok)
+            if len(_nums) >= 6 and len(_nums) % 2 == 0:
+                rest = (["{},{}".format(_nums[i], _nums[i + 1])
+                         for i in range(0, len(_nums), 2)] + _tail)
+        for tok in rest:
+            if "," in tok:
+                x, y = tok.split(",", 1)
+                pts.append([float(x), float(y)])
+            else:
+                col = tok
+                break
+        if len(pts) < 3:
+            raise ValueError("poly needs at least 3 points like 10,10 90,20 50,80")
+        if not colour_is_real(col):
+            raise _no_such_colour(col)
+        return {"shape": "poly", "args": pts, "colour": col, "alpha": 255}
+
+    need = {"line": 4, "curve": 6, "dot": 3, "circle": 3, "rect": 4}
+    # What the numbers ARE, not just how many. She gave a curve four numbers on
+    # four separate occasions across two paintings -- reading it as a line, with
+    # a start and an end. The count alone never told her what was missing.
+    _says = {
+        "line": "start x y, then end x y",
+        "curve": "start x y, a control point x y that it bends toward, "
+                 "then end x y",
+        "dot": "centre x y, then a radius",
+        "circle": "centre x y, then a radius",
+        "rect": "one corner x y, then the opposite corner x y",
+    }
+    if shape not in need:
+        raise ValueError("unknown shape {!r}".format(shape))
+    k = need[shape]
+    if len(rest) < k + 1:
+        raise ValueError(
+            "{} needs {} numbers -- {} -- then a colour. I gave {}.".format(
+                shape, k, _says.get(shape, ""), len(rest)))
+    try:
+        a = nums(k)
+    except (TypeError, ValueError):
+        # She gave the right NUMBER of tokens but one of them is not a number --
+        # five coordinates and a colour, say. Reading it as "6 numbers" then
+        # letting float() fail put a raw Python error in front of her:
+        #   could not convert string to float: '#f8e8d5'
+        # She should be told what the shape wants, like every other refusal.
+        raise ValueError(
+            "{} needs {} numbers -- {} -- then a colour, and one of the first "
+            "{} is not a number.".format(shape, k, _says.get(shape, ""), k))
+    col = rest[k]
+    if len(rest) > k + 1:
+        # "light grey" is lightgrey, "dark sea green" is darkseagreen, "blue
+        # violet" is blueviolet. Joining is how the colour is spelled in
+        # English, not a guess at what she meant.
+        #
+        # LONGEST FIRST, and tried even when the first token is already a real
+        # colour. Both orders of that were wrong before: two-token-only made
+        # "dark sea green" fall through to a search that picked `green`, and
+        # skipping the join when the first token was real made "blue violet"
+        # into `blue` with a word left unexplained. Preferring the longest real
+        # name accounts for everything she wrote.
+        #
+        # Safe because only a join that IS a colour is accepted, and colour
+        # names contain no digits: "teal 8" -> teal8, "firebrick [3]" ->
+        # firebrick3, "navy width=2" -> navy2. None are colours, so no argument
+        # can be swallowed.
+        for _n in (4, 3, 2):
+            if len(rest) < k + _n:
+                continue
+            _joined = "".join(str(x) for x in rest[k:k + _n]).replace(" ", "")
+            if colour_is_real(_joined):
+                col = _joined
+                rest = rest[:k + 1] + rest[k + _n:]
+                break
+    if not colour_is_real(col):
+        # She sometimes names a colour and then gives the hex for it. Either is
+        # a real answer; take whichever the renderer can actually use.
+        for _alt in rest[k + 1:k + 3]:
+            if colour_is_real(_alt):
+                col = _alt
+                break
+    _default_w = 3 if shape in ("line", "curve") else 0
+    width = _default_w
+    if len(rest) > k + 1:
+        try:
+            width = int(float(rest[k + 1]))
+        except (TypeError, ValueError):
+            # She named a real colour and then gave its hex as well; the extra
+            # token lands here. Refusing the whole stroke over an argument the
+            # menu marks optional throws away a mark that was otherwise clear.
+            width = _default_w
+    if not colour_is_real(col):
+        raise _no_such_colour(col)
+    return {"shape": shape, "args": a, "colour": col, "alpha": 255, "width": width}
+
+
+def cmd_stroke(args):
+    st = _load()
+    if not st or not st.get("open"):
+        return ("No canvas is open. Start one first:\n"
+                "  EXECUTE_TOOL: brush.py | open 512 512 <title>")
+    if len(st["strokes"]) >= MAX_STROKES:
+        return ("The canvas is full ({} strokes). Save it or abandon it.\n\n{}".format(
+            MAX_STROKES, _menu(st)))
+    if not args:
+        return "A stroke needs a shape.\n\n" + _menu(st)
+    try:
+        s = _parse_stroke(args)
+    except Exception as e:
+        # I meant to do this and it did not happen. That belongs in the record
+        # as much as the strokes that worked -- otherwise the log says only
+        # what the world let me do, never what I tried.
+        try:
+            import brush_predictor as _bp_ref
+            _bp_ref.log_refusal(st, args, e)
+        except Exception:
+            pass
+        return "That stroke did not parse: {}\n\n{}".format(e, _menu(st))
+    # 1-3: render the canvas as it stands, measure the patch this stroke will
+    # touch, and say what I think the stroke will do to it -- before it does.
+    cap = _sm_capture(st, s)
+    # 4: the stroke goes down.
+    st["strokes"].append(s)
+    _save_state(st)
+    # 5: render the result once. This same image is measured, and then handed
+    # to _report so looking at it does not render it again.
+    try:
+        after_img = _render(st, _PNG)
+    except Exception:
+        after_img = None
+    # 6-8: measure, learn under the lock, write the tuple.
+    _sm_settle(st, s, cap, after_img)
+    _write_canvas_state(st, s, cap, after_img)
+    # 9: numbers only. NO look -- a stroke never waits on the vision model.
+    # _paint_until_finished calls `look` once per round, which is where I am
+    # actually deciding anything; looking again after every individual stroke
+    # cost seconds each and told me nothing I would act on until the round
+    # ended anyway.
+    return _report(st, "Stroke {} laid down: {} {}.".format(
+        len(st["strokes"]), s["shape"], s.get("colour", "")), look=False)
+
+
+CONSIDER_ALPHAS = [15, 30, 50, 75, 100, 130, 160, 190, 220]
+
+
+def cmd_consider(args):
+    """Which strength of wash gets nearest what I said I want.
+
+    I choose what the canvas should become. The model only works out how strong
+    a wash gets there, and it does not lay it -- it hands me the command and I
+    decide. It has never chosen a colour for me and it does not start here.
+    """
+    st = _load()
+    if not st or not st.get("open"):
+        return ("No canvas is open, so there is nothing to consider.\n"
+                "  EXECUTE_TOOL: brush.py | open 512 512 <title>")
+    try:
+        import brush_predictor as bp
+    except Exception as e:
+        return _report(st, "I cannot reach my predictor ({}: {}).".format(
+            type(e).__name__, e), look=False)
+
+    # Do not advise an action the guard is about to refuse. The shared state
+    # already works out what is genuinely available; reading it here is the
+    # first time that state decides something other than whether to look.
+    try:
+        import canvas_state as _cs_av
+        _available = (_cs_av.actions_of(st) or {}).get("available") or []
+    except Exception:
+        _available = ["wash"]
+    if "wash" not in _available:
+        _w, _fresh = _wash_tally(st)
+        return _report(st, "I have already glazed this canvas {} times and {} "
+                       "mark(s) are sitting on top of the last one, so another "
+                       "wash would be refused. There is nothing for me to "
+                       "recommend here -- I paint marks, or `undo` back to the "
+                       "glaze I want.".format(_w, _fresh), look=False)
+
+    art = bp.load_artifact()
+    n = int(art.get("n_samples", 0))
+    if n < bp.COLD_START_N:
+        return _report(st, "I have laid {} wash(es) of the {} I need before I "
+                       "will say what another one would do. I find out by "
+                       "painting, not by guessing.".format(n, bp.COLD_START_N),
+                       look=False)
+
+    # Correcting one sample at a time keeps the recent-error number honest, but
+    # it does NOT resolve the weights: measured, the online model is worse than
+    # random at picking a STRENGTH once the colour is fixed, which is the whole
+    # of what is being asked here. Replaying the log fixes that, so it happens
+    # before I answer rather than after I have been wrong.
+    _replayed, _stale = None, None
+    if bp.needs_consolidation(art):
+        _ok, _info = bp.consolidate()
+        if _ok:
+            art = bp.load_artifact()
+            n = int(art.get("n_samples", 0))
+            _replayed = _info
+        else:
+            # Answering anyway from a model I know has not settled would be the
+            # dressed-up guess this whole thing exists to avoid.
+            _stale = _info.get("reason")
+
+    if not args:
+        return _report(st, "Consider what? I name a colour I want to move "
+                       "toward, or `flatter`:\n"
+                       "  EXECUTE_TOOL: brush.py | consider teal [how far 0-1]\n"
+                       "  EXECUTE_TOOL: brush.py | consider flatter [how much 0-1]",
+                       look=False)
+
+    img = _render(st)
+    roi = [0, 0, int(st["width"]), int(st["height"])]
+    before = bp.measure(img, roi, st.get("background", "white"))
+
+    what = str(args[0]).lower().strip("*_`[]")
+    try:
+        amount = float(str(args[1]).strip("*_`[]")) if len(args) > 1 else 0.5
+    except (TypeError, ValueError):
+        amount = 0.5
+    amount = max(0.05, min(0.95, amount))
+
+    if what in ("flatter", "flat", "quieter", "mute"):
+        # A wash in the canvas's OWN average colour mutes the marks without
+        # dragging the whole picture toward some new hue.
+        colour = "#{:02x}{:02x}{:02x}".format(
+            *[max(0, min(255, int(round(v * 255)))) for v in before["mean_rgb"]])
+        target = {"std_rgb": [s * (1.0 - amount) for s in before["std_rgb"]]}
+        aim = "quieter by about {:.0%}, without shifting the colour".format(amount)
+    else:
+        colour = what
+        if not colour_is_real(colour):
+            return _report(st, "I do not have a colour called {!r}.".format(colour),
+                           look=False)
+        from PIL import ImageColor
+        tc = [c / 255.0 for c in ImageColor.getrgb(colour)[:3]]
+        target = {
+            "mean_rgb": [b * (1 - amount) + c * amount
+                         for b, c in zip(before["mean_rgb"], tc)],
+            "std_rgb": [s * (1 - amount) for s in before["std_rgb"]],
+        }
+        aim = "about {:.0%} of the way toward {}".format(amount, colour)
+
+    cands = [bp.wash_action(colour, a) for a in CONSIDER_ALPHAS]
+    pick, ranked = bp.choose(art, before, cands, target)
+    if pick is None:
+        return _report(st, "I could not work that one out.", look=False)
+
+    far = set(bp.outside_experience(art, cands, before=before))
+    lines = ["If I want this canvas {}:".format(aim), ""]
+    for idx, dist, pred in ranked[:3]:
+        lines.append(
+            "  wash {} {:<3}  -> colour {}  spread {}{}".format(
+                colour, cands[idx]["alpha_255"],
+                _fmt_rgb(pred["mean_rgb"]), _fmt_rgb(pred["std_rgb"]),
+                _beyond(art, cands[idx]) if idx in far else ""))
+    lines.append("")
+    best_alpha = cands[pick]["alpha_255"]
+    lines.append("  Nearest is {} at {}. If I want it:".format(colour, best_alpha))
+    lines.append("  EXECUTE_TOOL: brush.py | stroke wash {} {}".format(
+        colour, best_alpha))
+    lines.append("")
+    lines.append("  This is what I EXPECT from {} wash(es) I have laid, not what "
+                 "I have seen.".format(n))
+    if _replayed:
+        lines.append("  (I went back over all {} of them {} times first, because "
+                     "correcting one at a time never settles the arithmetic.)"
+                     .format(_replayed.get("samples"), _replayed.get("epochs")))
+    if _stale:
+        lines.append("  WARNING: I could not go back over my washes ({}), so this "
+                     "comes from a model that has only ever seen each wash once. "
+                     "Measured, that model is no better than guessing at which "
+                     "STRENGTH to use. Treat the colour as the real answer and "
+                     "the number as barely informed.".format(_stale))
+    if pick in far:
+        lines.append("  And it is outside the range I have actually painted, so "
+                     "it is a guess further than my experience goes.")
+    lines.append("  Nothing is on the canvas until I put it there.")
+    return _report(st, "\n".join(lines), look=False)
+
+
+def _fmt_rgb(v):
+    return "[{:.2f} {:.2f} {:.2f}]".format(*v)
+
+
+def _beyond(art, cand):
+    """Why this one is unvouched-for -- which is not always the same reason.
+
+    "I have never laid one this strong" and "I have no record of what I have
+    laid" are different claims, and the second must not be dressed as the
+    first.
+    """
+    lo, hi = art.get("alpha_min"), art.get("alpha_max")
+    if lo is None or hi is None:
+        return "   (no record of the strengths I have laid)"
+    a = float(cand["alpha"])
+    if a > hi:
+        return "   (stronger than any wash I have laid)"
+    if a < lo:
+        return "   (fainter than any wash I have laid)"
+    return "   (a canvas unlike any I have washed over)"
+
+
+def cmd_look(_args):
+    st = _load()
+    if not st or not st.get("open"):
+        return "No canvas is open. `open` one to start painting."
+    return _report(st, "Looking at the canvas as it stands.")
+
+
+def cmd_status(_args):
+    st = _load()
+    if not st or not st.get("open"):
+        return "No canvas is open. `EXECUTE_TOOL: brush.py | open` to start one."
+    return _report(st, "Canvas {!r} is open.".format(st.get("title")), look=False)
+
+
+def cmd_undo(_args):
+    st = _load()
+    if not st or not st.get("open"):
+        return "No canvas is open."
+    if not st["strokes"]:
+        return "Nothing to undo yet.\n\n" + _menu(st)
+    gone = st["strokes"].pop()
+    _save_state(st)
+    # Taking a stroke back is an event. The log said it stood; a record of
+    # intention and effect that omits "I took that back" is not a record of
+    # effect. The stroke's own tuple stays -- it was a true measurement when it
+    # was made, and deleting it to match a later decision would be falsifying
+    # the evidence.
+    try:
+        import brush_predictor as _bp_undo
+        _bp_undo.log_undo(st, gone)
+    except Exception:
+        pass
+    _refresh_canvas_state(st)
+    return _report(st, "Took back the last stroke ({}).".format(gone["shape"]),
+                   look=False)
+
+
+def cmd_save(_args):
+    st = _load()
+    if not st or not st.get("open"):
+        return "No canvas is open, so there is nothing to save."
+    if not st["strokes"]:
+        return "The canvas is still blank. Put a stroke down, or `abandon`."
+    os.makedirs(_SAVED, exist_ok=True)
+    safe = "".join(c for c in str(st.get("title") or "untitled")
+                   if c.isalnum() or c in " -_").strip().replace(" ", "_") or "untitled"
+    # A title long enough to push the path past what Windows will open would
+    # lose the picture at the last step, after all the work of painting it.
+    safe = safe[:60].rstrip("_-") or "untitled"
+    out = os.path.join(_SAVED, "{}_{}.png".format(time.strftime("%Y%m%d_%H%M%S"), safe))
+    try:
+        _finished = _render(st, out)
+    except Exception as e:
+        return "Could not save: {}: {}\n\n{}".format(type(e).__name__, e, _menu(st))
+    # The picture has just been rendered to be saved; looking at it is looking
+    # at THAT image, not a reason to build it a second time.
+    seen = _look(st, _finished)
+    # The picture is done and nothing waits on the next stroke, so this is where
+    # the slow half of learning belongs: go back over every wash logged so far
+    # and refit. Correcting one at a time keeps the running error honest but
+    # never settles the weights -- measured, it leaves the model unable to tell
+    # a faint wash from a heavy one. Never on a stroke; that wait is what v1
+    # took out.
+    try:
+        import brush_predictor as _bp
+        if _bp.needs_consolidation(_bp.load_artifact()):
+            _bp.consolidate()
+    except Exception:
+        # Learning is not allowed to cost her the painting she just finished.
+        pass
+    st["open"] = False
+    st["saved_to"] = out
+    st["closed_ts"] = time.time()
+    _save_state(st)
+    _refresh_canvas_state(st)
+    return ("Saved: {}\n{} stroke(s), {}x{}.\nWhat the finished picture looks "
+            "like:\n  {}\n\nThe canvas is closed. `open` starts a new one."
+            .format(out, len(st["strokes"]), st["width"], st["height"], seen))
+
+
+def cmd_abandon(_args):
+    st = _load()
+    if not st or not st.get("open"):
+        return "No canvas is open."
+    n = len(st["strokes"])
+    st["open"] = False
+    st["closed_ts"] = time.time()
+    st["abandoned"] = True
+    _save_state(st)
+    return "Canvas abandoned unsaved ({} stroke(s) discarded). Nothing was written.".format(n)
+
+
+def cmd_ask(_args):
+    """Press the same button she sees on the dashboard.
+
+    The decision is not made here: this asks the running app to put the
+    question, so pressing it from a tool and pressing it from the dashboard
+    are the same act with the same answer.
+    """
+    import urllib.request
+    url = os.environ.get("ASTRA_APP_URL", "http://127.0.0.1:5000") + "/api/brush/ask"
+    try:
+        req = urllib.request.Request(url, data=b"{}",
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=300) as r:
+            out = json.loads(r.read().decode("utf-8"))
+    except Exception as e:  # noqa: BLE001
+        return ("Could not reach the easel button ({}: {}). I can still open a "
+                "canvas directly: EXECUTE_TOOL: brush.py | open".format(
+                    type(e).__name__, e))
+    if out.get("hers") is False:
+        return ("The question was put, but the model answered with a cached "
+                "stand-in rather than me, so nothing was opened and no answer "
+                "of mine was recorded. I can open a canvas directly when the "
+                "model is back: EXECUTE_TOOL: brush.py | open")
+    if out.get("busy"):
+        return ("I am already mid-thought, so the question could not be put to "
+                "me from here. If I want to paint I can just open a canvas: "
+                "EXECUTE_TOOL: brush.py | open [width] [height] [title]")
+    if out.get("wants") is None:
+        return ("I was asked whether I wanted to paint. My answer was not a "
+                "clear yes or no, so nothing was opened. I can answer plainly, "
+                "or just open a canvas: EXECUTE_TOOL: brush.py | open")
+    if not out.get("wants"):
+        return "I was asked whether I wanted to paint and I said no."
+    st = _load()
+    if st and st.get("open"):
+        return _report(st, "I said yes. Canvas open for {!r}.".format(
+            out.get("subject", "")))
+    return "I said yes, but the canvas did not open."
+
+
+COMMANDS = {"open": cmd_open, "stroke": cmd_stroke, "look": cmd_look,
+            "consider": cmd_consider,
+            "ask": cmd_ask,
+            "status": cmd_status, "undo": cmd_undo, "save": cmd_save,
+            "abandon": cmd_abandon}
+
+
+def main(argv):
+    if not argv:
+        return cmd_status([])
+    cmd = argv[0].lower().strip()
+    fn = COMMANDS.get(cmd)
+    if fn is None:
+        return ("I do not know the brush command {!r}. I can use: {}.".format(
+            cmd, ", ".join(sorted(COMMANDS))))
+    try:
+        return fn(argv[1:])
+    except Exception as e:  # noqa: BLE001 - a tool must not crash the cycle
+        return "The brush failed on {!r}: {}: {}".format(cmd, type(e).__name__, e)
+
+
+if __name__ == "__main__":
+    out = main(sys.argv[1:])
+    try:
+        sys.stdout.buffer.write((out + "\n").encode("utf-8", "replace"))
+    except Exception:
+        print(out)

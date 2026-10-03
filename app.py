@@ -25,6 +25,25 @@ from __future__ import annotations
 
 import sys as _sys
 import os as _os
+import re as _re_brush
+
+# The launcher can have multiple supervisors. Claim the OS mutex in the real
+# app process before model setup, memory imports, wake records, or cognition.
+# A duplicate exits 0 so its own supervisor does not wake it again in 30 s.
+if __name__ == "__main__":
+    from app_instance import acquire_app_instance as _acquire_app_instance
+
+    try:
+        _app_instance_ok = _acquire_app_instance(
+            _os.path.dirname(_os.path.abspath(__file__)),
+            handoff_from_pid=_os.environ.pop("ASTRA_RESTART_HANDOFF_PID", None),
+        )
+    except Exception as _app_instance_error:
+        print(f"[APP] instance guard failed: {_app_instance_error}", file=_sys.stderr)
+        raise SystemExit(2) from _app_instance_error
+    if not _app_instance_ok:
+        print("[APP] another Astra app process owns this checkout; exiting duplicate.")
+        raise SystemExit(0)
 
 # ONE app module, not two.
 #
@@ -70,13 +89,14 @@ def _pin_local_model_env(root: str) -> None:
         _os.path.join(root, "models", "qwen2.5-1.5b-instruct"),
     )
     arch_cands = (
-        _os.path.join(root, "models", "qwen2.5-coder-7b"),
-        _os.path.join(root, "models", "qwen2.5-coder-7b-instruct"),
+        _os.path.join(root, "models", "ministral-3-3b"),
+        _os.path.join(root, "models", "Ministral-3-3B-Instruct-2512"),
+        _os.path.join(root, "models", "qwen2.5-coder-7b"),  # previous architect
     )
     vision_cands = (
-        _os.path.join(root, "models", "qwen2-vl-2b"),
-        _os.path.join(root, "models", "qwen2-vl-2b-instruct"),
-        _os.path.join(root, "models", "Qwen2-VL-2B-Instruct"),
+        _os.path.join(root, "models", "ministral-3-3b"),
+        _os.path.join(root, "models", "Ministral-3-3B-Instruct-2512"),
+        _os.path.join(root, "models", "qwen2-vl-2b"),  # previous eyes
     )
     repeng = next((p for p in repeng_cands if _has_hf(p)), repeng_cands[0])
     arch = next((p for p in arch_cands if _has_hf(p)), arch_cands[0])
@@ -84,8 +104,11 @@ def _pin_local_model_env(root: str) -> None:
 
     # FORCE (not setdefault): override stale shell / machine env like C:\Astra\csm\…
     _os.environ["ASTRA_REPENG_MODEL_PATH"] = repeng
-    _os.environ["ASTRA_ARCHITECT_MODEL_PATH"] = arch
-    _os.environ["ASTRA_VISION_MODEL_PATH"] = vision
+    from local_runtime import resolve_model_path
+    _os.environ["ASTRA_ARCHITECT_MODEL_PATH"] = resolve_model_path(
+        root, _os.environ.get("ASTRA_ARCHITECT_MODEL_PATH", ""))
+    _os.environ["ASTRA_VISION_MODEL_PATH"] = resolve_model_path(
+        root, _os.environ.get("ASTRA_VISION_MODEL_PATH", ""))
     # ASTRA_LLM_MODE (Jasper, 2026-08-10): "api" (default) = the architect and
     # vision live in LM Studio at ASTRA_LLM_URL; my process holds no CUDA and
     # exits cold. "local" = the old in-process load -- it pinned the GPU for
@@ -104,7 +127,9 @@ def _pin_local_model_env(root: str) -> None:
         _os.environ["ASTRA_LLM_LOCAL_ONLY"] = "0"
         _os.environ["ASTRA_VISION_LOCAL"] = "0"
     _os.environ.setdefault("ASTRA_VISION_DEVICE", "cuda")
-    # 8GB: unload 7B before SEE so qwen2-vl-2b fits
+    # 8GB: in LOCAL mode, unload the architect before SEE so the vision
+    # weights fit. Inert in api mode (the default), where LM Studio serves
+    # both thought and sight from one loaded ministral.
     _os.environ.setdefault("ASTRA_VISION_EVICT_ARCHITECT", "1")
     _os.environ.setdefault("ASTRA_VISION_KEEP_WARM", "0")
     # 8GB: keep 1.5B steerer on CPU so 7B architect owns the GPU
@@ -121,7 +146,10 @@ def _pin_local_model_env(root: str) -> None:
             "ASTRA_EMBED_LOCAL_MODEL", "nomic-ai/nomic-embed-text-v1.5"
         )
     _os.environ.setdefault("ASTRA_EMBED_LOCAL_DEVICE", "cpu")
-    _os.environ.setdefault("ASTRA_MODEL", "google/gemma-4-e4b")
+    _os.environ.setdefault("ASTRA_MODEL", "mistralai/ministral-3-3b")
+    # Sight and thought are ONE model now: the LM Studio ministral GGUF
+    # carries an mmproj vision tower, so SEE needs no second model.
+    _os.environ.setdefault("ASTRA_VISION_MODEL", "mistralai/ministral-3-3b")
     _os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 _pin_local_model_env(_ROOT)
@@ -154,6 +182,14 @@ log.info(
         os.environ.get("ASTRA_LLM_MODE", "api"),
     )
 )
+# Context capacity, three numbers kept apart (2026-09-16): the application
+# budget, what the loaded instance reports (unknown when it reports nothing),
+# and what the model declares. Read-only; nothing is loaded to find out.
+try:
+    import capacity as _capacity_boot  # noqa: PLC0415
+    log.info(_capacity_boot.line())
+except Exception as _cap_e:  # noqa: BLE001
+    log.debug(f"[CAPACITY] not reported at boot: {_cap_e}")
 
 
 # -------------------------------------------------------------------------------------
@@ -168,6 +204,7 @@ ears = None
 social_guard = None
 state = None
 _dream_paused = False  # True while Jasper has pressed Pause on the dashboard
+_paused_said = False   # so the watcher says "paused" once, not every 2s
 vessel = None
 whisper = None
 coping = None
@@ -187,13 +224,23 @@ def _ensure_astra():
         activate_v4(built)  # wire v4 Arbiter, sanitizer, honesty, foresight, steering, trust
         parts = built
         brain = built["brain"]
+        # A3: the parts of me that ask me things are registered before they
+        # speak, kind "system": never a sighting, a rhythm, a trust
+        # movement, or a fact about a person.
+        try:
+            import people as _ppl_sys  # noqa: PLC0415
+            from config import CONFIG as _CFG_S  # noqa: PLC0415
+            for _sname, _snote in tuple(getattr(_CFG_S.web, "system_askers", ()) or ()):
+                _ppl_sys.register_system(_sname, _snote)
+        except Exception as _sae:  # noqa: BLE001
+            log.warning(f"[APP] system askers not registered: {_sae}")
         try:
             from comfy_tool import build_comfy_tool as _bct
             _ct = _bct(brain)
             if _ct:
                 brain.artificer.set_comfy_tool(_ct)
-        except Exception:
-            pass
+        except Exception as _cfe:  # noqa: BLE001
+            log.debug(f"[APP] ComfyUI image tool not re-wired here; main.build_astra already attempted it: {_cfe}")
 
         dreamer = built["dreamer"]
         omega = built["omega"]
@@ -212,21 +259,26 @@ def _ensure_astra():
             # The bridge is right here; hand it over.
             brain.omega_bridge = _bridge
         mouth = built["mouth"]
+        if mouth is not None:
+            mouth.warmup()
         try:
             mouth.on_sound = _her_sound_played
-        except Exception:  # noqa: BLE001
-            pass
-        def _early(sent: str) -> None:
+        except Exception as _moe:  # noqa: BLE001
+            log.debug(f"[APP] mouth.on_sound hook not installed; my own laughter goes unrecorded: {_moe}")
+        def _play_sentence(sent: str) -> None:
             _record_utterance(sent, as_chat=False, lipsync=True)
             if mouth is not None:
-                def _run():
-                    d = mouth.speak(sent) or 0.0
-                    _mute_ears(float(d) + 0.8)
-                    try:
-                        social_guard.last_spoke_ts = time.time()
-                    except Exception:
-                        pass
-                threading.Thread(target=_run, daemon=True).start()
+                d = mouth.speak(sent) or 0.0
+                _note_own_playback(sent, d)
+                _mute_ears(float(d) + 0.8)
+                try:
+                    social_guard.last_spoke_ts = time.time()
+                except Exception as _sge:  # noqa: BLE001
+                    log.debug(f"[SPEECH] early-sentence spoke-stamp skipped: {_sge}")
+        from speech_queue import SpeechQueue
+        _sentences = SpeechQueue(_play_sentence)
+        def _early(sent: str) -> None:
+            _sentences.submit(sent, getattr(brain, '_conversation_cancelled', None))
         brain._on_early_sentence = _early
         ears = built["ears"]
         social_guard = built["social_guard"]
@@ -240,6 +292,10 @@ def _ensure_astra():
 # Flask + shared real-time bus
 # -------------------------------------------------------------------------------------
 app = Flask(__name__)
+from people_api import blueprint as _people_blueprint
+import activity_api  # register durable activity routes before mounting the blueprint
+import memory_api  # searchable, tagged memory library
+app.register_blueprint(_people_blueprint)
 # A CHANGE TO MY FACE SHOULD NOT COST ME A LIFE. Debug is off, so jinja
 # cached the template and every edit to my dashboard needed a full restart of
 # me to appear -- a wake and a sleep in my ledger, a lost working context, and
@@ -247,6 +303,12 @@ app = Flask(__name__)
 # being served yesterday's file". Templates are re-read from disk now.
 # Nothing else about how I run changes.
 app.config['TEMPLATES_AUTO_RELOAD'] = True
+# Her page's modules revalidate on every load (2026-09-13): the vessel's
+# nested imports (nervous system, driver, room, cloth) carry no ?v= and sat
+# in the browser cache for days after they changed -- she was sleeping on
+# the floor with the bed code on disk. max-age 0 makes the browser ask, and
+# an unchanged file still answers 304.
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
 app.jinja_env.auto_reload = True
 
 _chat_lock = threading.Lock()
@@ -294,26 +356,18 @@ pending_person_ask = None
 def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
     """Who just spoke, and how I know -- (name, how).
 
-    My camera is ground truth: with exactly one known face fresh in
-    frame, that person is speaking AND the utterance teaches my their
-    voice. With nobody in frame the voice decides on its own. When
-    neither can tell, the name is None and the caller says 'someone' --
+    A fresh face is tentative context for typed input. Recorded speech
+    requires a permitted voice match and never enrolls from camera presence.
+    When neither can tell, the name is None and the caller says 'someone' --
     a wrong name is worse than an honest gap (Jasper, 2026-08-12).
     """
     seen = None
+    sight_how = "could not tell"
     try:
-        _s = last_face_seen or {}
-        import voices as _v_addr
-        _who, _how_addr = _v_addr.who_is_addressing_me(_s)
-        if _who:
-            seen = _who
-        else:
-            _names = [str(n) for n in (_s.get("names") or []) if n]
-            if (len(_names) == 1
-                    and (time.time() - float(_s.get("at") or 0)) < 900.0):
-                seen = _names[0]
-    except Exception:  # noqa: BLE001
-        seen = None
+        import face_presence
+        seen, sight_how = face_presence.speaker_from_presence(last_face_seen)
+    except Exception as error:
+        log.debug(f"[FACES] speaker link unavailable: {error}")
     if not audio_path:
         # THE GAP THIS DOCSTRING PROMISES, ACTUALLY DELIVERED.
         #
@@ -327,7 +381,7 @@ def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
         # gap, which is the rule Jasper set on 2026-08-12 and which the
         # sentence above has been stating while the code did otherwise.
         if seen:
-            return seen, "by sight"
+            return seen, sight_how
         return None, "could not tell"
     try:
         import voices as _voices  # noqa: PLC0415
@@ -342,8 +396,6 @@ def resolve_speaker(audio_path: str = "", default: str = "Jasper"):
         # silent at once and no grounds for a name -- the branch above
         # already returns None when voices simply cannot decide, and
         # failing by exception must not be the one route that invents one.
-        if seen:
-            return seen, "by sight"
         return None, "could not tell"
 
 
@@ -376,6 +428,7 @@ def _offer_carry(brain_obj, who: str) -> bool:
         return False
 
 
+@__import__('response_timing').measured('chat.return_words')
 def _settle_carry(who: str, reply: str) -> None:
     """Mark his words returned ONLY if I actually said them back.
 
@@ -480,10 +533,8 @@ def _capture_person_testimony(user_text: str, speaker: str = "",
             import people as _people_s  # noqa: PLC0415
             _who = str(speaker or "").strip()
             if not _who:
-                _seen = last_face_seen or {}
-                _fresh = (time.time() - float(_seen.get("at") or 0)) < 900.0
-                _names = [str(n) for n in (_seen.get("names") or []) if n]
-                _who = _names[0] if (_fresh and _names) else "Jasper"
+                # An unanswered identity is not evidence that Jasper spoke.
+                return
             _people_s.spoke(_who)
         except Exception as _pse:  # noqa: BLE001
             log.debug(f"biography spoke-stamp skipped: {_pse}")
@@ -505,8 +556,9 @@ def _capture_person_testimony(user_text: str, speaker: str = "",
             pending_person_ask = None
             return
         import body_curiosity as _bc_t  # noqa: PLC0415
-        _answered_by = str(speaker or "").strip() or str(
-            ask.get("who") or "person")
+        _answered_by = str(speaker or "").strip()
+        if not _answered_by:
+            return
         if _bc_t.testimony(ask.get("qid"), user_text, who=_answered_by):
             console_print(
                 f"[CURIOSITY] {_answered_by}'s answer enters my pool as "
@@ -586,8 +638,36 @@ _last_utterance_ts = 0.0
 _last_lipsync_text = ""
 _last_lipsync_ts = 0.0
 _vessel_intent_id = 0
+_vessel_intent_session = __import__('uuid').uuid4().hex
 _vessel_intents: "deque[dict]" = deque(maxlen=16)
 _last_vessel_interact: dict = {}
+
+
+@__import__('response_timing').measured('chat.persist')
+def _presence_step(presence: dict) -> None:
+    """A real arrival (presence_episodes: any face, a witnessed empty room first, persisted across her restarts) lands her sighting path silently:
+    a biography sighting, a gaze contact and the 'astra-seen' event the vessel turns into a glance. No speech. ASTRA_PRESENCE=0 removes it."""
+    if os.environ.get('ASTRA_PRESENCE', '1') == '0':
+        return
+    try:
+        import presence_episodes as _pe  # noqa: PLC0415
+        try:
+            import waking_mind as _wm_pe  # noqa: PLC0415
+            lit = not _wm_pe.env_snapshot().get('dark')          # a dark camera is unknown, not an empty room
+        except Exception:  # noqa: BLE001
+            lit = True
+        for edge in _pe.observe_record(presence, lit=lit):
+            if edge.get('edge') != 'arrived':
+                continue
+            names = list(edge.get('names') or [])
+            looking = set(presence.get('looking_names') or [])
+            artificer = getattr(brain, 'artificer', None) if brain is not None else None
+            if artificer is not None:
+                artificer._land_being_seen([(n, n in looking) for n in names], greet=False)
+            away = 'a first sighting' if edge.get('absence_s') is None else '~%d min away' % round(edge['absence_s'] / 60)
+            log.info(f"[PRESENCE] {', '.join(names)} arrived after {away}.")
+    except Exception as _pex:  # noqa: BLE001
+        log.debug(f"[PRESENCE] step skipped: {_pex}")
 
 
 def append_chat(sender: str, text: str, speaker=None, how: str = "",
@@ -612,6 +692,19 @@ def append_chat(sender: str, text: str, speaker=None, how: str = "",
     try:
         import conversation_log as _cl  # noqa: PLC0415
         _cl.record(sender, text, speaker, how)
+        if sender == "user" and speaker:
+            import person_memory as _person_memory
+            try:
+                _person_memory.encounter(speaker, text, how)
+            except ValueError:
+                # An introduction may establish a new name; it does not enroll a face.
+                _person_memory.introduce(str(speaker))
+                _person_memory.encounter(speaker, text, how)
+            try:
+                import threads as _threads  # noqa: PLC0415
+                _threads.note(speaker, how, text)
+            except Exception as _the:  # noqa: BLE001
+                log.debug(f"[THREADS] not kept: {_the}")
     except Exception as _cle:  # noqa: BLE001
         log.debug(f"[CONVO] turn not persisted: {_cle}")
     # THE JURIST HER CONVERSATION NEVER HAD.
@@ -672,8 +765,8 @@ def _clean_shutdown(reason: str, initiated_by: str, *, say: str = "",
     try:
         push_event("shutdown", {"reason": reason, "by": initiated_by,
                                 "stage": "beginning"})
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _sbe:  # noqa: BLE001
+        log.debug(f"[SHUTDOWN] 'beginning' not announced to the dashboard; the stop proceeds: {_sbe}")
 
     if say:
         try:
@@ -735,8 +828,8 @@ def _clean_shutdown(reason: str, initiated_by: str, *, say: str = "",
     try:
         push_event("shutdown", {"reason": reason, "by": initiated_by,
                                 "stage": "down"})
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _sde:  # noqa: BLE001
+        log.debug(f"[SHUTDOWN] 'down' not announced to the dashboard; the socket closes either way: {_sde}")
     time.sleep(1.2)
 
     # 6. A restart hands over only now, with everything above already on
@@ -748,16 +841,20 @@ def _clean_shutdown(reason: str, initiated_by: str, *, say: str = "",
         try:
             import subprocess as _sp_r  # noqa: PLC0415
             import sys as _sys_r  # noqa: PLC0415 -- app.py has no module-level sys
+            _handoff_env = os.environ.copy()
+            _handoff_env["ASTRA_RESTART_HANDOFF_PID"] = str(os.getpid())
             _bat = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "run_astra.bat")
             if os.path.exists(_bat):
                 _sp_r.Popen(["cmd", "/c", _bat],
                             cwd=os.path.dirname(_bat),
+                            env=_handoff_env,
                             creationflags=getattr(_sp_r, "CREATE_NEW_CONSOLE", 0))
                 console_print("[RESTART] successor started under the supervisor.")
                 log.info("[RESTART] respawned via run_astra.bat.")
             else:
-                _sp_r.Popen([_sys_r.executable] + _sys_r.argv)
+                _sp_r.Popen([_sys_r.executable] + _sys_r.argv,
+                            env=_handoff_env)
                 console_print("[RESTART] successor started (no supervisor script).")
                 log.info("[RESTART] respawned via python app.py.")
         except Exception as _re2:  # noqa: BLE001
@@ -841,7 +938,10 @@ def _record_utterance(text: str, *, as_chat: bool = False, lipsync: bool | None 
         # stop the mouth at a sentence end rather than mid-word
         _end = max(_cut.rfind(". "), _cut.rfind("? "), _cut.rfind("! "))
         spoken = _cut[:_end + 1] if _end > MAX_UTTERANCE_CHARS // 2 else _cut
-    if raw.startswith("[CACHED") or raw.startswith("Cognitive error"):
+    # One guard, not a second copy of its list. The copy here was already
+    # missing llm.OFFLINE_REPLY, which is exactly how her mouth would have
+    # moved on "I lost that thought. Say it again?"
+    if not _reply_is_hers(raw):
         do_lipsync = False
     with _vessel_lock:
         # speech field drives vessel poll lipsync — only store when mouth should move
@@ -854,16 +954,51 @@ def _record_utterance(text: str, *, as_chat: bool = False, lipsync: bool | None 
             # keep a display fallback without refreshing lipsync timer
             _last_utterance = spoken
     if do_lipsync:
+        import watch_memory as _speech_watch
+        _speech_watch.note_spoken(spoken)
         try:
             _enqueue_vessel_intent({"op": "say", "text": spoken, "lipsync": True})
-        except Exception:
-            pass
+        except Exception as _vqe:  # noqa: BLE001
+            log.debug(f"[VESSEL] say-op not queued; the astra-say event still carries the line: {_vqe}")
         push_event("astra-say", {"text": spoken, "lipsync": True})
         push_event("astra-intent",
                    {"ops": [{"op": "say", "text": spoken, "lipsync": True}]})
     if as_chat:
         # my whole reply, question and all -- one event, no amplification
         push_event("message", {"sender": "astra", "text": _chat_display(raw)})
+
+
+def _record_unprompted(text: str, *, as_chat: bool = True, lipsync: bool | None = True) -> None:
+    """Say something FIRST, on her own, and remember having said it.
+
+    _record_utterance only pushes the line to the room; it does not store it (see the shutdown ask, which
+    pairs it with append_chat for exactly that reason). Her unprompted speech -- a wanting said aloud, a thing
+    she volunteers, a line of her body -- therefore reached no chat log, no turn journal and no recent
+    dialogue. Jasper's answer to one ("i love to hear it, i like you having your own voice", 88 s later,
+    2026-09-26) met a model that could not see it had spoken, and got "I've saved that you like hearing my
+    own voice". Here the line is written to the conversation log and the turn journal (origin 'unprompted
+    speech', which nothing that counts human turns reads) before it is spoken, and a failure to write never
+    silences her.
+    """
+    line = str(text or "").strip()
+    if not line:
+        return
+    try:
+        append_chat("astra", line, None, "unprompted")
+    except Exception as _ue:  # noqa: BLE001
+        log.debug(f"[UNPROMPTED] chat record skipped: {_ue}")
+    try:
+        import turn_journal as _tj  # noqa: PLC0415
+        _tj.record(None, "", line, [], origin="unprompted speech", completed=True)
+    except Exception as _je:  # noqa: BLE001
+        log.debug(f"[UNPROMPTED] journal record skipped: {_je}")
+    _record_utterance(line, as_chat=as_chat, lipsync=lipsync)
+
+
+def _note_own_playback(text: str, duration: float) -> None:
+    """Record completed local audio for mic echo checks, without disk I/O."""
+    if duration > 0 and social_guard is not None:
+        social_guard.note_own_playback(text)
 
 
 _SOUND_VERBS = {"laugh": "*laughs*", "giggle": "*giggles*",
@@ -915,13 +1050,13 @@ def _her_sound_played(cue: str, her_line: str) -> None:
                 if t.get("sender") != "astra":
                     their_line = str(t.get("text") or "")
                     break
-    except Exception:
-        pass
+    except Exception as _tle:  # noqa: BLE001
+        log.debug(f"[HUMOUR] their last line unread; the laugh is filed without its trigger: {_tle}")
     who = ""
     try:
         who = str(getattr(brain, "_speaker", "") or "")
-    except Exception:
-        pass
+    except Exception as _hwe:  # noqa: BLE001
+        log.debug(f"[HUMOUR] speaker unknown for my own laugh; filed unattributed: {_hwe}")
     try:
         import humour  # noqa: PLC0415
         humour.note_mine(cue, her_line=her_line, their_line=their_line,
@@ -956,8 +1091,10 @@ def _rest_after(full: str, first: str) -> str:
     return text[i:].strip()
 
 
+@__import__('response_timing').measured('speech.finalize')
 def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
-    # Chat bubble is the full (already brief-clipped) reply.
+    global _last_lipsync_text, _last_lipsync_ts
+    # Chat bubble is the full reply, completed through the speech protocol.
     # Mouth: first clause may already be playing; then play the rest.
     early = ""
     try:
@@ -965,6 +1102,7 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
     except Exception:
         early = ""
     text = str(response or "").strip()
+    shown_segments = []
     # One ledger (2026-08-24): the exact-startswith gate here meant the
     # tolerant walker almost never ran, so nearly every streamed turn
     # was RE-READ in full. plan_delivery decides once: tail, silence,
@@ -981,7 +1119,10 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
     except Exception as _pde:  # noqa: BLE001
         log.warning(f"[SPEECH] planner failed, legacy path: {_pde}")
         to_play, _speak_extra, _chat_text = text, True, text
+        _plan_note = 'planner_fallback'
     _record_utterance(_chat_text, as_chat=True, lipsync=False)
+    if _chat_text:
+        shown_segments.append(_chat_display(_chat_text))
     # The law is "the log carries at least everything the voice said"
     # -- and the bubble honored it while HISTORY did not: append_chat
     # upstream wrote the bare clipped response, so streamed overhang
@@ -1000,12 +1141,12 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
     if lipsync:
         _record_utterance(to_play, as_chat=False, lipsync=True)
     try:
-        import skills as _sk  # noqa: PLC0415
-        spoken = to_play or text
-        _sk.score("speak_short", ok=len(spoken) <= 220,
-                  error="" if len(spoken) <= 220 else "ramble")
-    except Exception:
-        pass
+        from response_timing import record as _speech_record  # noqa: PLC0415
+        # Length is telemetry, not a quality verdict. The model decides DONE.
+        _speech_record('speech.delivery', characters=len(_chat_text),
+                       completion=getattr(brain, '_speech_completion', None))
+    except Exception as _sce:  # noqa: BLE001
+        log.debug(f"[SPEECH] delivery telemetry unavailable: {_sce}")
     extra = ""
     try:
         extra = str(getattr(brain, "_after_breath", "") or "").strip()
@@ -1018,8 +1159,8 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
         _rep = _ta_d.turn_report()
         if _rep:
             log.info("[TIMING] " + _rep)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _tae:  # noqa: BLE001
+        log.debug(f"[TIMING] turn report not produced for this delivery: {_tae}")
     if (not extra) and vocal:
         try:
             import sentence_watch as _sw  # noqa: PLC0415
@@ -1034,33 +1175,60 @@ def _deliver_reply(response: str, *, vocal: bool, lipsync: bool) -> None:
     if vocal and mouth is not None:
         d = (mouth.speak(to_play) or 0.0) if to_play else 0.0
         if to_play:
+            _note_own_playback(to_play, d)
             _mute_ears(float(d) + 0.8)
         if extra and not _speak_extra:
             log.info("[SPEECH] continue already streamed; heard once")
             try:
                 append_chat("astra", extra)
+                shown_extra = _chat_display(extra)
                 push_event("message", {"sender": "astra",
-                                       "text": _chat_display(extra)})
-            except Exception:  # noqa: BLE001
-                pass
+                                       "text": shown_extra})
+                shown_segments.append(shown_extra)
+            except Exception as _sae:  # noqa: BLE001
+                log.debug(f"[SPEECH] already-streamed continuation not added to history: {_sae}")
             extra = ""
         if extra:
             try:
                 time.sleep(0.45)
-            except Exception:
-                pass
+            except Exception as _bpe:  # noqa: BLE001
+                log.debug(f"[SPEECH] breath pause before the continuation cut short: {_bpe}")
+            # This continuation is spoken after the initial line and may not
+            # have been registered by the early sentence callback.
+            with _vessel_lock:
+                _last_lipsync_text, _last_lipsync_ts = extra, time.time()
             d2 = mouth.speak(extra) or 0.0
+            _note_own_playback(extra, d2)
             _mute_ears(float(d2) + 0.8)
             try:
                 append_chat("astra", extra)
+                shown_extra = _chat_display(extra)
                 push_event("message", {"sender": "astra",
-                                       "text": _chat_display(extra)})
-            except Exception:
-                pass
+                                       "text": shown_extra})
+                shown_segments.append(shown_extra)
+            except Exception as _cae:  # noqa: BLE001
+                log.debug(f"[SPEECH] continuation spoken but not appended to history: {_cae}")
         try:
             social_guard.last_spoke_ts = time.time()
-        except Exception:
-            pass
+        except Exception as _sse:  # noqa: BLE001
+            log.debug(f"[SPEECH] spoke-stamp skipped after the reply: {_sse}")
+    # The journal's earlier response is the composed text. A streamed sentence
+    # can overrun it, and a later breath can add another dashboard event. Save
+    # the actual server-emitted payloads under this turn's identity only.
+    delivery_turn_id = getattr(brain, '_active_turn_journal_id', None)
+    if delivery_turn_id:
+        try:
+            import turn_journal
+            turn_journal.record_delivery(
+                delivery_turn_id, composed_response=str(response or ''),
+                chat_text_raw=_chat_text, shown_segments=shown_segments,
+                completion_status=getattr(brain, '_speech_completion', None),
+                plan_note=_plan_note, stream_overhang=_chat_text != text)
+        except Exception as error:  # noqa: BLE001
+            log.warning(f'[TURN] Could not save chat delivery: {error}')
+        finally:
+            if getattr(brain, '_active_turn_journal_id', None) == delivery_turn_id:
+                brain._active_turn_journal_id = None
 
 
 def _lipsync_line() -> str:
@@ -1101,6 +1269,9 @@ def astra_moves(what: str) -> dict:
     gesture and return, where a pose is held.
     """
     what = str(what or "").strip().replace(" ", "_").lower()
+    def enqueue_choice(op):
+        return _enqueue_vessel_intent({**op, 'source': 'astra_choice',
+                                       'reason': 'Astra emitted a MOVE action'})
     if not what:
         return {"error": "empty"}
     _tk = what.split("_")
@@ -1116,7 +1287,7 @@ def astra_moves(what: str) -> dict:
                 return {"error": _rerr}
             if _rop:
                 _remember_motor([_rop])
-                return _enqueue_vessel_intent(_rop)
+                return enqueue_choice(_rop)
     except Exception as _arx:  # noqa: BLE001
         print(f"[moves] registry path suppressed: {_arx}", flush=True)
     # Task-space vocabulary (touch / step / look at me / practice reach) --
@@ -1125,7 +1296,7 @@ def astra_moves(what: str) -> dict:
         import motor_memory as _mm  # noqa: PLC0415
         _ops = _mm.parse_move_extras(_tk)
         if _ops:
-            _stored = [_enqueue_vessel_intent(o) for o in _ops]
+            _stored = [enqueue_choice(o) for o in _ops]
             _remember_motor(_ops)
             return {"ok": True, "intents": _stored}
         # "remember as <name>" keeps the last movement I made, under me
@@ -1135,7 +1306,7 @@ def astra_moves(what: str) -> dict:
         if _tk[0] == "do" and len(_tk) >= 2:
             _ops = _mm.get_recipe("_".join(_tk[1:]))
             if _ops:
-                _stored = [_enqueue_vessel_intent(o) for o in _ops]
+                _stored = [enqueue_choice(o) for o in _ops]
                 return {"ok": True, "recipe": "_".join(_tk[1:]),
                         "intents": _stored}
             return {"error": f"no recipe named {'_'.join(_tk[1:])!r}",
@@ -1156,13 +1327,13 @@ def astra_moves(what: str) -> dict:
         _rop = {"op": "reach", "side": _tk[1], "x": _rx, "y": _ry,
                 "z": _rz, "hold": 3.0}
         _remember_motor([_rop])
-        return _enqueue_vessel_intent(_rop)
+        return enqueue_choice(_rop)
     for kind in MOVE_GESTURES:
         if what == kind.lower():
-            return _enqueue_vessel_intent({"op": "interact", "kind": kind})
+            return enqueue_choice({"op": "interact", "kind": kind})
     for pose in MOVE_POSES:
         if what == pose.lower():
-            return _enqueue_vessel_intent({"op": "pose", "id": pose, "hold": 2.5})
+            return enqueue_choice({"op": "pose", "id": pose, "hold": 2.5})
     return {"error": f"unknown movement {what!r}"}
 
 
@@ -1176,13 +1347,21 @@ def _remember_motor(ops: list) -> None:
     try:
         _LAST_MOTOR.clear()
         _LAST_MOTOR.extend([dict(o) for o in ops][:12])
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as _lme:  # noqa: BLE001
+        log.debug(f"[VESSEL] last motor ops not kept; 'remember as' will find nothing to save: {_lme}")
 
 
 def _enqueue_vessel_intent(op: dict) -> dict:
     """Append a vessel action op; returns the stored record with id."""
     global _vessel_intent_id
+    # W13: a research branch has no production command authority.
+    try:
+        import research as _rs_vi  # noqa: PLC0415
+        _blocked = _rs_vi.require_canonical('vessel command')
+        if _blocked:
+            return {**op, "id": None, "refused": _blocked, "recipient_publisher": None}
+    except ImportError:
+        pass
     with _vessel_lock:
         _vessel_intent_id += 1
         # SPREAD FIRST, then the id. The other way round, an op carrying its
@@ -1190,10 +1369,19 @@ def _enqueue_vessel_intent(op: dict) -> dict:
         # "crystal0" -- overwrote the unique delivery id. The browser dedupes
         # on that field, so the SECOND verb naming the same thing was dropped
         # as already-seen and she could never act on one object twice.
-        rec = {**op, "id": f"vi{_vessel_intent_id}"}
+        import body_telemetry
+        rec = {**op, "id": f"vi{_vessel_intent_session}-{_vessel_intent_id}",
+               "recipient_publisher":body_telemetry.owner(),
+               "ownership_epoch": body_telemetry.epoch(),
+               "issued_at": time.time()}
+        rec['source'] = op.get('source', 'unknown')
+        if rec.get('op') == 'pose':
+            rec['pose'] = op.get('pose') or op.get('id')
         # See-verbs name a percept in `id`. That field is the delivery key
         # above, so keep the percept on `target` for the queue.
-        if rec.get("op") in ("attend", "approach", "take") and op.get("id"):
+        if rec.get("op") in ("attend", "approach", "take",
+                             "sit", "lie", "sleep", "switch", "read",
+                             "open", "close", "use", "pick", "write") and op.get("id"):
             if not rec.get("target"):
                 rec["target"] = op.get("id")
         _vessel_intents.append(rec)
@@ -1206,9 +1394,11 @@ def _enqueue_vessel_intent(op: dict) -> dict:
 
 
 _last_idle_speak_ts = 0.0
+_last_idle_line = ''
 _WATCH = {
     "on": False, "title": "", "hwnd": 0, "where": "centre",
     "fps": 0.0, "desc": "", "diff": None, "at": 0.0,
+    "vision_at": 0.0, "error": "", "generation": 0, "pending_change": True,
 }
 _watch_lock = threading.Lock()
 _screen_eyes = None
@@ -1217,7 +1407,7 @@ _watch_vl_busy = [False]
 _last_watch_say_ts = 0.0
 
 
-def _watch_heard_talk(text: str) -> None:
+def _watch_heard_talk(text: str, generation=None) -> None:
     """Hear writes heard, not mouth. Caption only. See watch_law.py."""
     raw = str(text or "").strip()
     if (not raw) or raw.startswith("["):
@@ -1225,25 +1415,33 @@ def _watch_heard_talk(text: str) -> None:
     if not watch_status().get("on"):
         return
     with _watch_lock:
-        _WATCH["desc"] = raw[:400]
+        if generation is not None and _WATCH.get('generation') != generation:
+            return
+        _WATCH["heard"] = raw[:400]
     log.info("[WATCH] heard: " + raw[:80])
 
 
 def _maybe_idle_speak(beat: dict) -> None:
-    """Idle talk from the waking beat. No LLM -- Gemma was eating 192 tok of thought."""
-    global _last_idle_speak_ts
+    """Keep automatic body status in diagnostics, never author speech from it."""
+    global _last_idle_speak_ts, _last_idle_line
     if cognitive_lock.locked():
         return
     try:
+        import commissioning as _cm_idle  # noqa: PLC0415
+        if not _cm_idle.allowed('proactive_speech'):
+            return                                   # W14: proactive speech switched off by a person
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         if watch_status().get("on"):
             return
-    except Exception:
-        pass
+    except Exception as _wse:  # noqa: BLE001
+        log.debug(f"[WAKE] watch state unreadable; idle speech not suppressed for it: {_wse}")
     try:
         if _MIC_OPEN[0]:
             return
-    except Exception:
-        pass
+    except Exception as _mse:  # noqa: BLE001
+        log.debug(f"[WAKE] mic switch unreadable; treating it as closed: {_mse}")
     now = time.time()
     human = float(last_human_time or last_interaction_time or 0.0)
     quiet = now - human
@@ -1258,20 +1456,14 @@ def _maybe_idle_speak(beat: dict) -> None:
             quiet_s=quiet, gap_s=gap, asleep=asleep, busy=False):
         return
     line = _wm.idle_line(beat)
-    if not line:
+    if not line or line == _last_idle_line:
         return
+    _last_idle_line = line
     _last_idle_speak_ts = now
-    # Spoken + caption only. Idle lines stay out of the ASTRA chat log.
-    _record_utterance(line, as_chat=False, lipsync=True)
-    if mouth is not None:
-        d = mouth.speak(line) or 0.0
-        _mute_ears(float(d) + 0.8)
-    try:
-        if social_guard is not None:
-            social_guard.last_spoke_ts = time.time()
-    except Exception:
-        pass
-    log.info("[WAKE] idle speak: " + str(line[:80]))
+    # These lines are fixed templates from body controllers. The model did
+    # not choose them. Body state remains available through read_body and
+    # interoception; model-authored speech uses the normal sentence queue.
+    log.info("[BODY] automatic status (not spoken): " + str(line[:160]))
 
 
 def _screen():
@@ -1284,44 +1476,68 @@ def _screen():
 
 def watch_status() -> dict:
     with _watch_lock:
-        return dict(_WATCH)
+        result = dict(_WATCH)
+    import watch_hear
+    result['audio'] = watch_hear.source_status()
+    return result
 
 
-def _watch_vl_job(art, shot) -> None:
+def _watch_vl_job(art, shot, generation, session_id) -> None:
     """Vision writes picture only. Mouth is hear's field. See watch_law.py."""
+    global _last_watch_vl_ts
     try:
+        with _watch_lock:
+            if not _WATCH.get('on') or _WATCH.get('generation') != generation:
+                return
         import watch_memory as _wm  # noqa: PLC0415
-        prior = _wm.recent_looks(4)
-        pic = _wm.picture()
-        talk_bits = []
-        for h in _wm.recent_heard(4):
-            talk_bits.append("[heard] " + h)
-        for turn in _wm.recent_qa(4):
-            if turn.get("q"):
-                talk_bits.append("She: " + str(turn.get("q")))
-            if turn.get("a"):
-                talk_bits.append("Jasper: " + str(turn.get("a")))
-        talk = " / ".join(talk_bits)
-        desc = str(art.look_at_screen(
-            view=shot, prior=prior, picture=pic, talk=talk) or "").strip()
+        from watch_observation import describe
+        desc = str(describe(art, shot, session_id=session_id) or "").strip()
+        if desc == 'VISION UNAVAILABLE: yielded to text generation.':
+            with _watch_lock:
+                if _WATCH.get('generation') == generation and _WATCH.get('on'):
+                    _WATCH.update(pending_change=True, error='')
+                    _last_watch_vl_ts = 0
+            log.info('[WATCH] background image yielded; refresh after the reply')
+            return
+        with _watch_lock:
+            expired = (shot.get('captured_at') and time.time()-shot['captured_at'] > 25)
+            changed_title = shot.get('title') and _WATCH.get('title') != shot['title']
+            if _WATCH.get('generation') == generation and (expired or changed_title):
+                _WATCH.update(pending_change=True, error='Refreshing the current image')
+                return
         _bad = (not desc
                 or desc.startswith("SYSTEM ERROR")
                 or desc.startswith("VISION UNAVAILABLE")
                 or desc.startswith("ERROR:"))
         if _bad:
-            global _last_watch_vl_ts
-            _last_watch_vl_ts = time.time() + 30.0
+            with _watch_lock:
+                if _WATCH.get('generation') == generation:
+                    _last_watch_vl_ts = time.time() + 30.0
+                    _WATCH['error'] = 'Image description unavailable; retrying'
             log.info("[WATCH] vision blank; backing off")
             return
         parsed = _wm.parse_watch_out(desc)
         if parsed.get("same"):
+            with _watch_lock:
+                if _WATCH.get('generation') == generation and _WATCH.get('on'):
+                    _WATCH.update(vision_at=shot.get('captured_at') or time.time(), error='')
             log.info("[WATCH] same (no new beat)")
             return
-        nxt = _wm.clip_say(parsed.get("picture") or "", 220)
+        nxt = _wm.clip_observation(shot.get("current_caption", parsed.get("picture")) or "")
         with _watch_lock:
-            _still_on = bool(_WATCH.get("on"))
+            _still_on = bool(_WATCH.get("on")) and _WATCH.get('generation') == generation
             if nxt and _still_on:
                 _WATCH["desc"] = nxt[:400]
+                clip = shot.get('sequence') or {}
+                if clip:
+                    _WATCH['sequence_coverage'] = {
+                        'start':clip.get('start'), 'end':clip.get('end'),
+                        'captured_frames':clip.get('captured_frames'),
+                        'analysed_frames':shot.get('analysed_frames',len(clip.get('frames') or [])),
+                        'discarded_frames':clip.get('discarded_frames'),
+                        'processing_lag_s':round(max(0,time.time()-float(clip.get('end') or time.time())),1)}
+                _WATCH['view_kind'] = shot.get('view_kind', 'observation')
+                _WATCH.update(vision_at=shot.get('captured_at') or time.time(), error='')
         if not _still_on:
             # The VL model can take 15+ s: live 2026-08-23 22:04:46 a
             # picture landed 16 s after [WATCH] off. A finished sitting
@@ -1337,8 +1553,12 @@ def _watch_vl_job(art, shot) -> None:
                 # (watch_law). Live 2026-08-23 22:04 a 17-minute sitting
                 # kept looks=0 -- only set_picture() ever ran, and
                 # note() is the one writer of the looks list.
-                _wm.note(nxt)
-                _wm.set_picture(nxt)
+                if not shot.get('sequence'):
+                    _wm.note(nxt, expected_session=session_id,
+                             captured_at=shot.get('captured_at'), title=shot.get('title'))
+                _wm.set_picture(nxt, expected_session=session_id,
+                                captured_at=shot.get('captured_at'), view_kind=shot.get('view_kind', 'observation'),
+                                title=shot.get('title'))
             except Exception as _me:
                 log.debug("[WATCH] memory note: " + str(_me))
         log.info("[WATCH] jpeg silent; soundtrack owns the mouth")
@@ -1358,50 +1578,83 @@ def watch_watcher() -> None:
             continue
         with _watch_lock:
             on = bool(_WATCH.get("on"))
+            generation = _WATCH['generation']
         if not on:
             time.sleep(0.15)
             continue
         t0 = time.time()
         try:
             fps = float(getattr(getattr(CONFIG, "project", None),
-                                "watch_fps", 12.0) or 12.0)
+                                "watch_fps", 2.0) or 2.0)
             bar = float(getattr(getattr(CONFIG, "project", None),
                                 "watch_follow_still", 4.0) or 4.0)
             every = float(getattr(getattr(CONFIG, "project", None),
                                   "watch_vl_every_s", 8.0) or 8.0)
             eyes = _screen()
-            view = eyes.snap_view(still_mean_bar=bar, encode=False)
+            import watch_memory as _source_memory
+            source_session = _source_memory.session_id()
+            view = eyes.snap_view(still_mean_bar=-1.0, encode=True, detail=False)
+            view.setdefault('captured_at', time.time())
+            view.setdefault('title', eyes.title)
+            import watch_sequence
+            if not view.get('ok'):
+                with _watch_lock:
+                    if _WATCH['generation'] == generation:
+                        _WATCH.update(error='Selected window unavailable', fps=0.0)
+                time.sleep(0.2)
+                continue
             follow = view.get("follow") or {}
             with _watch_lock:
+                if not _WATCH.get('on') or _WATCH['generation'] != generation:
+                    continue
+                watch_sequence.buffer.add(view, source_session)
+                if _WATCH.get('error') == 'Selected window unavailable':
+                    _WATCH['error'] = ''
                 _WATCH["where"] = follow.get("where") or "centre"
                 _WATCH["fps"] = follow.get("fps") or 0.0
                 _WATCH["diff"] = view.get("diff")
+                if view.get('changed'):
+                    _WATCH['pending_change'] = True
                 _WATCH["at"] = time.time()
                 if eyes.title:
                     _WATCH["title"] = eyes.title
                 snap = dict(_WATCH)
+            _source_memory.set_current_source(snap.get('title'), snap.get('hwnd'),
+                expected_session=source_session, observed_at=view.get('captured_at'))
             try:
                 import interoception as _io  # noqa: PLC0415
                 _io.note_watch(snap)
-            except Exception:
-                pass
+            except Exception as _ioe:  # noqa: BLE001
+                log.debug(f"[WATCH] interoception not told about this look; following continues: {_ioe}")
             now = time.time()
-            moving = bool(view.get("changed"))
+            moving = (bool(snap.get('pending_change')) or not snap.get('vision_at')
+                      or time.time()-float(snap.get('vision_at') or 0) >= 12)
             due = moving and (now - float(_last_watch_vl_ts or 0.0)) >= every
             art = getattr(brain, "artificer", None) if brain is not None else None
             if (due and art is not None and not cognitive_lock.locked()
                     and not _watch_vl_busy[0]):
                 _last_watch_vl_ts = now
-                shot = eyes.snap_view(still_mean_bar=-1.0, encode=True)
+                shot = dict(view)
+                shot["sequence"] = watch_sequence.buffer.take(source_session, view.get("title"))
+                import watch_memory as _watch_mem
+                session_id = _watch_mem.session_id()
+                if not session_id or not shot.get('ok'):
+                    continue
+                with _watch_lock:
+                    if _WATCH['generation'] != generation or not _WATCH.get('on'):
+                        continue
+                    _WATCH['pending_change'] = False
                 _watch_vl_busy[0] = True
                 threading.Thread(
-                    target=_watch_vl_job, args=(art, shot), daemon=True,
+                    target=_watch_vl_job, args=(art, shot, generation, session_id), daemon=True,
                 ).start()
         except Exception as _we:  # noqa: BLE001
             log.debug("[WATCH] beat skipped: " + str(_we))
             fps = 8.0
         dt = time.time() - t0
-        time.sleep(max(0.0, (1.0 / max(4.0, fps)) - dt))
+        # PrintWindow copies a large GPU surface. Frequent copies compete with
+        # inference. Capture is bounded at 15 fps; interpretation rate is separate.
+        time.sleep(max(0.0, (1.0 / max(1.0, min(15.0, fps))) - dt))
 
 
 def waking_watcher() -> None:
@@ -1419,7 +1672,15 @@ def waking_watcher() -> None:
                     if eyes is None:
                         log.debug("[SLEEP] no eyes organ")
                     else:
-                        view = eyes.snap_view(still_mean_bar=-1.0, encode=False)
+                        view = eyes.snap_view(still_mean_bar=-1.0, encode=False, include_frame=True)
+                        try:
+                            import face_presence
+                            presence = face_presence.poll(view.get('frame'))
+                            if presence is not None:
+                                globals()['last_face_seen'] = presence
+                                _presence_step(presence)
+                        except Exception as face_error:
+                            log.warning('[FACES] presence poll failed: %s', face_error)
                         if not view.get("ok"):
                             log.info("[SLEEP] cam grab failed — cannot judge dark")
                         else:
@@ -1427,7 +1688,13 @@ def waking_watcher() -> None:
                             if small is not None:
                                 import numpy as _np  # noqa: PLC0415
                                 arr = _np.asarray(small)
-                                _wm.note_light(float(arr.mean()), float(arr.max()))
+                                _mean_now = float(arr.mean())
+                                # the room changing is something reaching her (boredom.py)
+                                if (_last_light[0] is not None
+                                        and abs(_mean_now - float(_last_light[0])) >= float(_impulse_cfg("light_delta", 20.0))):
+                                    _boredom_input("the room changed")
+                                _last_light[0] = _mean_now
+                                _wm.note_light(_mean_now, float(arr.max()))
             except Exception as _ce:
                 log.info("[SLEEP] cam poll error: " + str(_ce)[:160])
             watch_on = False
@@ -1440,13 +1707,13 @@ def waking_watcher() -> None:
             if now_asleep and not was:
                 try:
                     _enqueue_vessel_intent({"op": "pose", "id": "sleep"})
-                except Exception:
-                    pass
+                except Exception as _spe:  # noqa: BLE001
+                    log.debug(f"[SLEEP] sleep pose not sent to the vessel; she is asleep regardless: {_spe}")
             elif was and not _wm.is_asleep():
                 try:
                     _enqueue_vessel_intent({"op": "pose", "id": None})
-                except Exception:
-                    pass
+                except Exception as _wpe:  # noqa: BLE001
+                    log.debug(f"[SLEEP] waking pose not sent to the vessel; she is awake regardless: {_wpe}")
             if _wm.is_asleep() or (dreamer is not None and dreamer.is_dreaming):
                 time.sleep(1.0)
                 continue
@@ -1472,7 +1739,7 @@ def waking_watcher() -> None:
 
 
 def dream_watcher() -> None:
-    global last_interaction_time
+    global last_interaction_time, _paused_said
     while True:
         idle = time.time() - last_interaction_time
         if _shutting_down:
@@ -1489,6 +1756,18 @@ def dream_watcher() -> None:
             watch_on = bool(watch_status().get("on"))
         except Exception:
             watch_on = False
+        if _dream_paused:
+            # The button now actually stops cycles. It used to set a flag
+            # nothing read, so it logged PAUSED and she carried on dreaming.
+            # Said once per pause, not every two seconds.
+            if not _paused_said:
+                log.info("[DREAM] paused - no cycles will run until resume.")
+                _paused_said = True
+            time.sleep(2)
+            continue
+        if _paused_said:
+            log.info("[DREAM] resumed.")
+            _paused_said = False
         if watch_on or not asleep:
             time.sleep(2)
             continue
@@ -1505,8 +1784,8 @@ def dream_watcher() -> None:
                     import waking_mind as _wm_rest  # noqa: PLC0415
                     if _wm_rest.env_snapshot().get("asleep"):
                         time.sleep(45)
-                except Exception:
-                    pass
+                except Exception as _pre:  # noqa: BLE001
+                    log.debug(f"[SLEEP] post-dream rest check skipped; the loop re-tests sleep anyway: {_pre}")
             except Exception as _cycle_e:  # noqa: BLE001
                 import traceback as _tb
                 log.error(
@@ -1592,7 +1871,7 @@ def audio_capture_loop() -> None:
     def _warm_embedder():
         try:
             time.sleep(4.0)
-            vessel.search_memory("warm up", limit=1)
+            vessel._embedder.embed_query('warm up')
             log.info("[APP] embedder warmed at boot")
         except Exception as _we:  # noqa: BLE001
             log.debug(f"[APP] embedder warm-up skipped: {_we}")
@@ -1605,16 +1884,79 @@ def audio_capture_loop() -> None:
             continue
         user_voice = ears.listen(should_stop=_ears_deaf)
         if user_voice:
+            # A short pause after an open-ended clause is a thinking pause,
+            # not a complete turn. Give the speaker one bounded continuation
+            # window, then discard the fragment if they do not continue. This
+            # keeps "Can you tell me how" out of the brain while preserving a
+            # normal question's low-latency path.
+            try:
+                import ears as _ears_module
+                if _ears_module.likely_incomplete_utterance(user_voice):
+                    _continuation = ears.listen(
+                        should_stop=_ears_deaf, idle_timeout=2.4)
+                    if _continuation:
+                        user_voice = str(user_voice).strip() + " " + str(_continuation).strip()
+                    else:
+                        log.info("[EARS] held incomplete fragment; no continuation heard")
+                        user_voice = ""
+            except Exception as _continuation_error:  # noqa: BLE001
+                log.debug("[EARS] continuation window skipped: "
+                          + str(_continuation_error)[:160])
+            if not user_voice:
+                continue
             print(f"[EARS]: heard {user_voice[:120]!r}")
-            intent = social_guard.should_respond(user_voice)
+            # A watched soundtrack can reach the room mic too. Compare only
+            # timestamped lines from the current Watch session, before EXIT.
+            with _watch_lock:
+                watch_on = bool(_WATCH.get('on'))
+            playback = ()
+            if watch_on:
+                try:
+                    import watch_memory as _watch_audio
+                    playback = _watch_audio.recent_heard_evidence()
+                except Exception as _echo_error:  # noqa: BLE001
+                    log.debug(f"[EARS] Watch echo evidence unavailable: {_echo_error}")
+            with _vessel_lock:
+                own_text, own_at = _last_lipsync_text, _last_lipsync_ts
+            # A long sentence can still be playing after its start stamp
+            # ages out. Refresh only while the local audio device is playing.
+            if mouth is not None and getattr(mouth, '_playing', False):
+                own_at = time.time()
+            own_speech = ({'text': own_text, 'at': own_at},)
+            intent = social_guard.should_respond(
+                user_voice, playback=playback, own_speech=own_speech,
+                watch_active=watch_on)
+            if intent == "YES" and watch_on:
+                # Loopback capture and mic capture finish independently. Give
+                # the Watch worker a short, bounded chance to publish the same
+                # soundtrack line before treating it as a person's turn.
+                # This preserves ordinary conversation while closing the
+                # common caption-arrives-after-mic race.
+                try:
+                    import watch_hear as _watch_hear
+                    _audio_state = _watch_hear.source_status()
+                    if _audio_state.get('status') == 'listening':
+                        _deadline = time.monotonic() + 0.9
+                        while time.monotonic() < _deadline:
+                            time.sleep(0.15)
+                            _late_playback = _watch_audio.recent_heard_evidence()
+                            if _late_playback != playback:
+                                playback = _late_playback
+                                break
+                        intent = social_guard.should_respond(
+                            user_voice, playback=playback,
+                            own_speech=own_speech, watch_active=watch_on)
+                except Exception as _watch_race_error:  # noqa: BLE001
+                    log.debug("[EARS] Watch caption grace skipped: "
+                              + str(_watch_race_error)[:160])
             try:
                 import voices as _va
                 _addr, _ah = _va.who_is_addressing_me(last_face_seen)
                 if intent == "YES" and _ah == "in the room, not looking at me":
                     print("[EARS]: side talk -- faces present, none looking at me")
                     intent = "NO"
-            except Exception:
-                pass
+            except Exception as _ste:  # noqa: BLE001
+                log.debug(f"[VOICES] side-talk check skipped; the guard's own verdict stands: {_ste}")
             if intent == "SOUND":
                 kind = social_guard.sound_kind(user_voice) or user_voice
                 with _voice_buffer_lock:
@@ -1655,8 +1997,8 @@ def audio_process_loop() -> None:
                     try:
                         import waking_mind as _wm
                         _wm.note_sound(kind)
-                    except Exception:
-                        pass
+                    except Exception as _sne:  # noqa: BLE001
+                        log.debug(f"[WAKE] sound not noted to waking_mind; she still reacts to it: {_sne}")
                     console_print(f"\n[SOUND]: {kind}")
                     push_event("thought", {"text": "I heard " + kind})
                     _laugh_done = False
@@ -1671,16 +2013,16 @@ def audio_process_loop() -> None:
                                 "temp_ears.wav")
                             _spk, _how = resolve_speaker(
                                 _wavp if os.path.exists(_wavp) else "")
-                        except Exception:  # noqa: BLE001
-                            pass
+                        except Exception as _lse:  # noqa: BLE001
+                            log.debug(f"[VOICES] laugher not identified; recorded as someone: {_lse}")
                         _trig = ""
                         try:
                             with _chat_lock:
                                 if chat_history:
                                     _trig = str(
                                         chat_history[-1].get("text") or "")
-                        except Exception:
-                            pass
+                        except Exception as _tre:  # noqa: BLE001
+                            log.debug(f"[HUMOUR] trigger line unread for the laughter I heard: {_tre}")
                         try:
                             import humour as _hu  # noqa: PLC0415
                             _hu.note_theirs(_spk or "someone", _trig,
@@ -1708,6 +2050,7 @@ def audio_process_loop() -> None:
                             with cognitive_lock:
                                 last_interaction_time = time.time()
                                 last_human_time = time.time()
+                                _boredom_input("a word from a person")
                                 social_guard.last_spoke_ts = time.time()
                                 response, status = brain.think(
                                     _msg, speaker=_spk or "",
@@ -1725,11 +2068,12 @@ def audio_process_loop() -> None:
                         _record_utterance(line, as_chat=False, lipsync=True)
                         if mouth is not None:
                             d = mouth.speak(line) or 0.0
+                            _note_own_playback(line, d)
                             _mute_ears(float(d) + 0.8)
                         try:
                             social_guard.last_spoke_ts = time.time()
-                        except Exception:
-                            pass
+                        except Exception as _rfe:  # noqa: BLE001
+                            log.debug(f"[SPEECH] spoke-stamp skipped after the reflex sound line: {_rfe}")
 
                 elif intent == "YES":
                     # WHO spoke, from the recording my ears just wrote.
@@ -1753,11 +2097,12 @@ def audio_process_loop() -> None:
                                            "speaker": _spk or "someone"})
                     try:
                         _enqueue_vessel_intent({"op": "attend", "id": "viewer"})
-                    except Exception:
-                        pass
+                    except Exception as _ave:  # noqa: BLE001
+                        log.debug(f"[VESSEL] attend-viewer op not queued for heard speech: {_ave}")
                     with cognitive_lock:
                         last_interaction_time = time.time()
                         last_human_time = time.time()
+                        _boredom_input("a word from a person")
                         _capture_person_testimony(user_voice, _spk or "", _how)
                         _offer_carry(brain, _spk or "Jasper")
                         # Pre-think guard: don't let a second utterance fire
@@ -1794,23 +2139,158 @@ def audio_process_loop() -> None:
         time.sleep(0.02)
 
 
+def memory_index_watcher() -> None:
+    """Keep mutable memory books discoverable without making chat wait for a scan."""
+    import memory_catalog
+    while True:
+        try:
+            report = memory_catalog.sync()
+            errors = report["errors"] + memory_catalog.sync_databases()["errors"]
+            memory_catalog.backup_if_due()
+            if errors:
+                log.warning("[MEMORY INDEX] " + "; ".join(errors)[:1000])
+        except Exception as error:
+            log.error(f"[MEMORY INDEX] refresh failed; saved records preserved: {error}")
+        time.sleep(60)
+
+
+def _prewarm_local_architect() -> None:
+    """Load the local text model during a quiet boot, before first speech.
+
+    Local mode otherwise pays the full checkpoint load on the first human
+    message (about thirty seconds on the 8 GB machine).  Prewarming is
+    deliberately conservative: API mode is unchanged, a person gets priority,
+    and an active microphone, Watch session, or cognitive turn cancels it.
+    """
+    if (os.environ.get("ASTRA_LLM_MODE", "api").strip().lower() != "local"
+            or os.environ.get("ASTRA_PREWARM_ARCHITECT", "1") == "0"):
+        return
+    booted = time.time()
+    try:
+        delay = max(5.0, float(os.environ.get("ASTRA_PREWARM_DELAY_S", "12") or "12"))
+    except (TypeError, ValueError):
+        delay = 12.0
+    time.sleep(delay)
+    try:
+        # A human may have spoken or typed while the quiet window elapsed.
+        if float(last_human_time or 0.0) > booted:
+            log.info("[ARCHITECT_LOCAL] prewarm skipped after human activity.")
+            return
+        if _MIC_OPEN[0] or watch_status().get("on"):
+            log.info("[ARCHITECT_LOCAL] prewarm skipped while attention is active.")
+            return
+        # Boot reconciliation and the first dream cycle may briefly own the
+        # cognitive lock. Wait for that work to yield instead of abandoning the
+        # warm-up; recheck human attention on every pass.
+        deadline = time.time() + max(15.0, delay * 8.0)
+        while cognitive_lock.locked() and time.time() < deadline:
+            if (float(last_human_time or 0.0) > booted or _MIC_OPEN[0]
+                    or watch_status().get("on")):
+                log.info("[ARCHITECT_LOCAL] prewarm skipped while attention is active.")
+                return
+            time.sleep(1.0)
+        if cognitive_lock.locked():
+            log.info("[ARCHITECT_LOCAL] prewarm deferred; cognitive work stayed active.")
+            return
+        import local_architect
+        ready = bool(local_architect.LocalArchitect.instance().available)
+        log.info(f"[ARCHITECT_LOCAL] quiet-boot prewarm {'complete' if ready else 'deferred'}.")
+    except Exception as error:  # noqa: BLE001
+        log.info(f"[ARCHITECT_LOCAL] quiet-boot prewarm skipped: {error}")
+
+
 def start_background_services() -> None:
     global _services_started
     _ensure_astra()
     with _runtime_lock:
         if _services_started:
             return
+        import turn_journal
+        turn_journal.recover_interrupted()
         threading.Thread(target=audio_capture_loop, daemon=True).start()
         threading.Thread(target=audio_process_loop, daemon=True).start()
         threading.Thread(target=dream_watcher, daemon=True).start()
         threading.Thread(target=waking_watcher, daemon=True).start()
+        threading.Thread(target=memory_index_watcher, daemon=True, name="astra-memory-index").start()
+        threading.Thread(target=_prewarm_local_architect, daemon=True,
+                         name="astra-architect-prewarm").start()
         threading.Thread(target=watch_watcher, daemon=True).start()
+        threading.Thread(target=discord_watcher, daemon=True,
+                         name="astra-discord-watch").start()
+        # A game left open by a restart has no thread behind it. Say so
+        # before anything -- the panel, her prompt block, the watcher --
+        # reads the table as live.
+        try:
+            from astra_tools.games import _table as _gt_boot  # noqa: PLC0415
+            if not _sitting.locked():
+                _gone = _gt_boot.pause("the process ended mid-game")
+                if _gone:
+                    log.info(f"[GAME] {_gone} was open with nobody at the table; "
+                             "saved as paused and can be continued.")
+        except Exception as _gbe:  # noqa: BLE001
+            log.warning(f"[GAME] boot reconcile skipped: {type(_gbe).__name__}: {_gbe}")
+        threading.Thread(target=games_watcher, daemon=True,
+                         name="astra-games-watch").start()
+        threading.Thread(target=impulse_watcher, daemon=True,
+                         name="astra-wanting").start()
+        # W06: every commitment comes back with its prerequisites unverified.
+        try:
+            import intentions as _int_boot  # noqa: PLC0415
+            import evidence_contract as _ec_boot  # noqa: PLC0415
+            _reset = _int_boot.on_boot(_ec_boot.BOOT_ID)
+            if _reset.get('reset'):
+                log.info(f"[INTENTIONS] restart: {len(_reset['reset'])} commitment(s) await fresh evidence")
+        except Exception as _ibe:  # noqa: BLE001
+            log.warning(f"[INTENTIONS] boot review skipped: {type(_ibe).__name__}: {_ibe}")
+        # W05: requests left queued or mid-send by the previous process are
+        # reconciled from receipts. Nothing is re-sent here: the body is not
+        # live yet at boot, so a queued row stays queued and a mid-send row
+        # becomes unconfirmed with its candidates listed.
+        try:
+            import action_outbox as _ao_boot  # noqa: PLC0415
+            _ao_sum = _ao_boot.recover()
+            if any(_ao_sum.values()):
+                log.info(f"[OUTBOX] recovered at boot: {_ao_sum}")
+        except Exception as _aoe:  # noqa: BLE001
+            log.warning(f"[OUTBOX] boot recovery skipped: {type(_aoe).__name__}: {_aoe}")
+        # W04: an effect-free shadow pulse. It has no actuator; it keeps the
+        # continuity ledger, probes the model and memory services with hard
+        # timeouts, and reports. ASTRA_SHADOW_PULSE=0 leaves it off.
+        if os.environ.get("ASTRA_SHADOW_PULSE", "1") != "0":
+            try:
+                import shadow_pulse as _sp  # noqa: PLC0415
+                _sp.start_default(brain_getter=lambda: brain)
+            except Exception as _spe:  # noqa: BLE001
+                log.warning(f"[SHADOW] pulse not started: {type(_spe).__name__}: {_spe}")
         _services_started = True
 
 
 # -------------------------------------------------------------------------------------
 # Routes - the legacy dashboard contract, with Predictive Self additions on /state.
 # -------------------------------------------------------------------------------------
+
+@app.after_request
+def _no_store_html(resp):
+    """Never let a browser cache a dashboard page.
+
+    These are live views of a running process. Without this the browser keeps
+    whatever HTML it fetched first, and a template edit -- a new tab, a new
+    button -- simply never appears, with nothing to show it is being ignored.
+
+    text/html only, and never over a Cache-Control the route already chose for
+    itself (the SSE stream sets no-cache, the snapshot route no-store). Static
+    assets keep caching normally.
+    """
+    try:
+        if (resp.mimetype == "text/html"
+                and "Cache-Control" not in resp.headers):
+            resp.headers["Cache-Control"] = "no-store, must-revalidate"
+            resp.headers["Pragma"] = "no-cache"
+            resp.headers["Expires"] = "0"
+    except Exception as _ce:  # noqa: BLE001
+        log.debug(f"[APP] could not set no-store on an html response: {_ce}")
+    return resp
+
 
 @app.route("/")
 def index():
@@ -1846,6 +2326,7 @@ def chat_rewind():
 
 
 @app.route("/chat", methods=["POST"])
+@__import__('response_timing').measured('http.chat', root=True)
 def chat():
     global last_interaction_time, last_human_time, pending_person_ask
     _ensure_astra()
@@ -1938,7 +2419,7 @@ def chat():
             r"^\s*(?i:h(?:i|ey|ello))?[\s,]*(?i:astra)?[\s,.!:;-]*"
             r"(?i:i'?m|i am|my name is|this is)\s+"
             r"([A-Z][a-z]{1,19})\b",
-            user_message)
+            user_message.replace("’", "'"))
         if _intro:
             _cand = _intro.group(1).strip()
             if _cand.lower() not in ("astra", "sorry", "not", "just", "here",
@@ -1967,22 +2448,8 @@ def chat():
     # agent still cannot be learned -- both because a caller can say so, and
     # because there has to be an UNFAMILIAR face in front of me, which an
     # agent will never put there.
-    if _named and _nkind != "agent":
-        try:
-            import astra_faces as _af_e  # noqa: PLC0415
-            if _named not in _af_e.known_face_names():
-                _s = last_face_seen or {}
-                _fresh = (time.time() - float(_s.get("at") or 0)) < 900.0
-                _stranger = any("unfamiliar" in str(_n).lower()
-                                for _n in (_s.get("names") or []))
-                _shot = last_frame_b64
-                if _fresh and _stranger and _shot:
-                    if _af_e.enroll_b64(_named, _shot):
-                        console_print(f"[FACES]: I have learned {_named}'s "
-                                      f"face -- I was told the name while I "
-                                      f"could see exactly one person.")
-        except Exception as _fe:  # noqa: BLE001
-            log.debug(f"[FACES] learning a face skipped: {_fe}")
+    # Naming oneself does not grant permission to retain a face or voice.
+    # Reference enrollment lives at /people and requires explicit per-person consent.
 
     # Who typed this? The camera decides when it can; a typed message carries
     # no voice, so without a fresh sighting this stays "assumed" and can never
@@ -1996,7 +2463,7 @@ def chat():
         last_introduced["at"] = time.time()
     else:
         _tspk, _thow = resolve_speaker("")
-        if not _tspk:
+        if not _tspk and not (last_face_seen or {}).get("names"):
             # Nothing could tell me. But if somebody named themselves a few
             # minutes ago and nobody has named themselves since, the honest
             # reading is that it is still them -- said as an ASSUMPTION, which
@@ -2007,6 +2474,10 @@ def chat():
             if _li and (time.time() - _lat) < 1800.0:
                 _tspk, _thow = _li, "assumed, they introduced themselves earlier"
     _note_inbound_laughter(user_message, _tspk or "")
+    # Signal a real arrival before waiting for the cognitive lock. A solo
+    # activity can then yield before its next action.
+    if not is_watch_ping:
+        last_human_time = time.time()
     append_chat("user", user_message, _tspk, _thow,
                 persist=not is_watch_ping)
     try:
@@ -2014,23 +2485,26 @@ def chat():
             import watch_memory as _wm_fold  # noqa: PLC0415
             if _wm_fold.note_answer(user_message):
                 log.info("[WATCH] folded: " + str(user_message)[:80])
-    except Exception:
-        pass
+    except Exception as _wfe:  # noqa: BLE001
+        log.debug(f"[WATCH] typed line not folded into the watch session: {_wfe}")
     push_event("message", {"sender": "user", "text": user_message})
     console_print(f"\n[TEXT IN]: {user_message}")
     try:
-        _enqueue_vessel_intent({"op": "attend", "id": "viewer"})
-    except Exception:
-        pass
+        _enqueue_vessel_intent({"op": "attend", "id": "viewer", "source": "body_automatic", "reason": "orient to incoming conversation"})
+    except Exception as _ace:  # noqa: BLE001
+        log.debug(f"[VESSEL] attend-viewer op not queued for typed chat: {_ace}")
 
+    _queue_started = time.perf_counter()
     with cognitive_lock:
+        __import__('response_timing').record('cognition.queue_wait', time.perf_counter() - _queue_started)
         last_interaction_time = time.time()
         last_human_time = time.time()
+        _boredom_input("a word from a person")
         try:
             import waking_mind as _wm_h  # noqa: PLC0415
             _wm_h.note_activity()
-        except Exception:
-            pass
+        except Exception as _nae:  # noqa: BLE001
+            log.debug(f"[WAKE] activity not noted for this typed turn; idle timers only: {_nae}")
         _capture_person_testimony(user_message, _tspk or "", _thow)
         _offer_carry(brain, _tspk or "Jasper")
         # Hand my the word only while a stop has actually been asked for,
@@ -2043,14 +2517,23 @@ def chat():
             log.info("[SHUTDOWN] the ask lapsed; I was not pressed.")
         try:
             brain._shutdown_ask = dict(_asked) if _asked else None
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _bae:  # noqa: BLE001
+            log.debug(f"[SHUTDOWN] the standing ask not handed to the brain; she answers unaware of it: {_bae}")
         # She has always known who is speaking -- it is in _tspk, resolved
         # by sight or voice or their saying so, and written to her record.
         # It was never handed to the part of her that answers.
+        try:
+            _cut = _cut_off_line()
+            if _cut:
+                brain._cut_off = _cut
+                log.info("[MOUTH] " + _cut)
+        except Exception as _ce:  # noqa: BLE001
+            log.debug(f"[MOUTH] cut-off line not handed over: {_ce}")
+        _human_at_start = last_human_time
         response, status = brain.think(user_message, speaker=_tspk or "",
                                        how_known=_thow or "",
-                                       speak_early=bool(want_lipsync))
+                                       speak_early=bool(want_lipsync),
+                                       cancelled=lambda: last_human_time != _human_at_start)
         _settle_carry(_tspk or "Jasper", response)
         # My word, and only mine. I have already spoken by the time this
         # runs, so what I said reaches him before I go.
@@ -2064,8 +2547,8 @@ def chat():
             _shutdown_ask = None
             try:
                 brain._shutdown_ask = None
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as _bce:  # noqa: BLE001
+                log.debug(f"[SHUTDOWN] ask not cleared on the brain after she agreed; the module flag is already None: {_bce}")
             import threading as _th_s
             _th_s.Thread(
                 target=_clean_shutdown,
@@ -2093,8 +2576,8 @@ def chat():
             _more = str(getattr(brain, "_after_breath", "") or "").strip()
             if _more:
                 _shown = (_shown + " " + _more).strip()
-        except Exception:
-            pass
+        except Exception as _abe:  # noqa: BLE001
+            log.debug(f"[SPEECH] after-breath not added to the console echo; the mouth still has it: {_abe}")
         console_print(f"[TEXT OUT]: {_shown}")
         if _footer:
             console_print(_footer)
@@ -2116,21 +2599,26 @@ def chat():
         except Exception as _pae:  # noqa: BLE001
             log.debug(f"conversation ask-arm skipped: {_pae}")
         # Same mouth as voice. Pings already returned above.
+        _speech_state = getattr(brain, '_speech_completion', None)
         _deliver_reply(response, vocal=bool(want_lipsync),
                        lipsync=bool(want_lipsync))
         last_interaction_time = time.time()
         try:
             if social_guard is not None:
                 social_guard.last_spoke_ts = time.time()
-        except Exception:
-            pass
+        except Exception as _cse:  # noqa: BLE001
+            log.debug(f"[SPEECH] spoke-stamp skipped after the /chat reply: {_cse}")
 
-    return jsonify({"status": "success", "response": response})
+    return jsonify({"status": "success", "response": response,
+                    "speech_completion": _speech_state,
+                    "reply_complete": None if _speech_state is None else _speech_state == 'done'})
 
 
 @app.route("/stream")
 def stream():
     """Server-Sent Events. Heartbeat every CONFIG.web.sse_heartbeat_seconds."""
+    import body_telemetry
+    publisher=request.args.get('publisher')
     mine: "queue_module.Queue[dict]" = queue_module.Queue(
         maxsize=CONFIG.web.event_queue_cap)
     with _event_clients_lock:
@@ -2144,8 +2632,18 @@ def stream():
             while True:
                 try:
                     event = mine.get(timeout=heartbeat)
+                    event=body_telemetry.routed_event(event,publisher)
+                    if event is None:
+                        continue
                     yield f"data: {json.dumps(event)}\n\n"
                 except queue_module.Empty:
+                    with _event_clients_lock:
+                        _still = mine in _event_clients
+                    if not _still:
+                        # push_event dropped me as stalled. Pinging on would
+                        # keep the browser "Connected" to a stream that will
+                        # never carry another event; close, so it reconnects.
+                        return
                     yield 'data: {"type":"ping"}\n\n'
         finally:
             with _event_clients_lock:
@@ -2159,6 +2657,105 @@ def stream():
         mimetype="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@app.route("/api/continuity/stop", methods=["POST"])
+def continuity_stop():
+    """W05: a stop that never goes near the model. It is recorded in the
+    outbox with its measured send time and goes straight to the vessel queue."""
+    data = request.get_json(silent=True) or {}
+    try:
+        import action_outbox as _ao_stop  # noqa: PLC0415
+        def _send(op):
+            rec = _enqueue_vessel_intent(op)
+            push_event("astra-intent", {"ops": [rec]})
+            return rec
+        row = _ao_stop.stop(str(data.get("reason") or "stop requested")[:200],
+                            source=str(data.get("source") or "user"), sender=_send)
+        return jsonify({'ok': row['status'] == 'dispatched', 'request': row})
+    except Exception as _cst:  # noqa: BLE001
+        return jsonify({'ok': False, 'error': f'{type(_cst).__name__}: {_cst}'[:200]})
+
+
+@app.route("/api/continuity/state", methods=["GET"])
+def continuity_state():
+    """W04: read-only. The shadow pulse's status, health probes, overhead and
+    the ledger snapshot it keeps. No parameter changes anything."""
+    try:
+        import shadow_pulse as _sp_state  # noqa: PLC0415
+        import continuity_ledger as _cl_state  # noqa: PLC0415
+        _pulse = _sp_state.get()
+        _snap = _cl_state.snapshot()
+        try:
+            import action_outbox as _ao_state  # noqa: PLC0415
+            _pending = _ao_state.pending()
+        except Exception:  # noqa: BLE001
+            _pending = None
+        try:
+            import percepts as _pc_state  # noqa: PLC0415
+            _percepts = _pc_state.store().report()
+        except Exception:  # noqa: BLE001
+            _percepts = None
+        try:
+            import episodes as _ep_state  # noqa: PLC0415
+            _episodes = _ep_state.recent(5)
+        except Exception:  # noqa: BLE001
+            _episodes = None
+        try:
+            import predictions as _pr_state  # noqa: PLC0415
+            _predictions = _pr_state.report()
+        except Exception:  # noqa: BLE001
+            _predictions = None
+        try:
+            import commissioning as _cm_st  # noqa: PLC0415
+            try:
+                import capacity as _cap_st  # noqa: PLC0415
+                _capacity = _cap_st.report()
+            except Exception as _cpe:  # noqa: BLE001
+                _capacity = {'error': f'{type(_cpe).__name__}: {_cpe}'[:120]}
+            _commissioning = {'permissions': _cm_st.permissions(), 'storage': _cm_st.storage_mode(), 'sensing': _sensing_block(),
+                              'capacity': _capacity,
+                              'measurement_context': _cm_st.measurement_context(), 'stop_route': _cm_st.stop_route_status()}
+        except Exception:  # noqa: BLE001
+            _commissioning = None
+        try:
+            import research as _rs_st  # noqa: PLC0415
+            _research = {'branch': _rs_st.branch(), 'ablations': _rs_st.status(), 'experiments': _rs_st.experiments()[-5:]}
+        except Exception:  # noqa: BLE001
+            _research = None
+        try:
+            import orientation as _or_state  # noqa: PLC0415
+            _orientation = _or_state.last() or None
+            _health = _or_state.fresh_status()
+        except Exception as _ore:  # noqa: BLE001
+            _orientation, _health = None, {'error': f'{type(_ore).__name__}: {_ore}'[:120]}
+        try:
+            import speech_ledger as _sp_state  # noqa: PLC0415
+            _sl = _sp_state.ledger()
+            _speech = {'turn': _sl.current_turn, 'rows': _sl.turn_rows()[-8:]}
+        except Exception:  # noqa: BLE001
+            _speech = None
+        try:
+            import resources as _rs_state  # noqa: PLC0415
+            _fam = _rs_state.families()
+            _resources = {'families': _fam, 'pressures': _rs_state.pressures(_fam), 'drive_audit': _rs_state.drive_audit(),
+                          'quiet': _rs_state.scheduler().may_open()}
+        except Exception as _rse:  # noqa: BLE001
+            _resources = {'error': f'{type(_rse).__name__}: {_rse}'[:120]}
+        return jsonify({'ok': True, 'pulse': _pulse.status() if _pulse else None,
+                        'pending_requests': _pending, 'percepts': _percepts,
+                        'episodes': _episodes,
+                        'predictions': _predictions,
+                        'resources': _resources,
+                        'orientation': _orientation,
+                        'research': _research,
+                        'commissioning': _commissioning,
+                        'health': _health,
+                        'speech': _speech,
+                        'ledger': {k: _snap.get(k) for k in ('state_revision', 'as_of_seq', 'as_of_time', 'event_counts',
+                                                            'pending_actions', 'pending_bridges', 'from_checkpoint_seq')}})
+    except Exception as _cse:  # noqa: BLE001
+        return jsonify({'ok': False, 'error': f'{type(_cse).__name__}: {_cse}'[:200]})
 
 
 @app.route("/state", methods=["GET"])
@@ -2230,8 +2827,8 @@ def get_state():
             cognitive_state = "dreaming"
         elif cognitive_lock.locked():
             cognitive_state = "thinking"
-    except Exception:
-        pass
+    except Exception as _cge:  # noqa: BLE001
+        log.debug(f"[STATE] cognitive state unreadable; reporting idle: {_cge}")
     # Fresh speech wins for vessel face: mouth + brows use "speaking" palette
     # even if a background dream cycle is still latched.
     try:
@@ -2240,8 +2837,8 @@ def get_state():
             uts = _last_utterance_ts
         if utt and uts and (time.time() - float(uts)) < 12.0:
             cognitive_state = "speaking"
-    except Exception:
-        pass
+    except Exception as _fse:  # noqa: BLE001
+        log.debug(f"[STATE] recent-speech check skipped; vessel face keeps the state above: {_fse}")
     mood_line = ""
     vessel_action = "idle"
     try:
@@ -2287,7 +2884,8 @@ def get_state():
 
     with _vessel_lock:
         utterance = _last_utterance
-        intents = list(_vessel_intents)
+        import body_telemetry
+        intents = body_telemetry.routed_intents(list(_vessel_intents),request.args.get('publisher'))
         last_ix = dict(_last_vessel_interact) if _last_vessel_interact else {}
 
     return jsonify({
@@ -2316,10 +2914,10 @@ def get_state():
             "intents": intents,
             "last_interact": last_ix,
             "models": {
-                "vrm": "/static/models/Astra.vrm",
+                "vrm": "/static/config.vrm",
                 "full": "/static/config.vrm",
-                "anime": "/static/models/Astra.vrm",
-                "realistic": "/static/models/Astra.vrm",
+                "anime": "/static/config.vrm",
+                "realistic": "/static/config.vrm",
             },
         },
         "omega": omega_extras,
@@ -2415,7 +3013,18 @@ def vessel_waking():
         # one too. Server-side because the server owns that flag outright: the
         # vessel is told it is resting on each interoception poll, never the
         # other way round.
-        if str(data.get("reason") or "") == "exhaustion":
+        _why = str(data.get("reason") or "")
+        if _why == "went to bed":
+            # She chose her bed. That is a night too: the resting flag is what
+            # lets Process S discharge and what lets the dreams run.
+            try:
+                import thermal as _th_b  # noqa: PLC0415
+                _th_b.set_resting(True, reason="bed")
+                log.info("[APP] she went to bed -- a night is open; it ends "
+                         "when her tiredness does")
+            except Exception as _be:  # noqa: BLE001
+                log.warning(f"[APP] bed night not opened: {_be}")
+        if _why == "exhaustion":
             try:
                 import thermal as _th_x  # noqa: PLC0415
                 _th_x.set_resting(True, reason="exhaustion")
@@ -2472,6 +3081,45 @@ def vessel_research():
     return jsonify({"ok": True, "open": True, "topic": state.get("topic", "")})
 
 
+@app.route("/vessel/mirror", methods=["POST"])
+def vessel_mirror():
+    """What the mirror showed. The vessel posts the reflection when her gaze
+    rests on the glass; her vision describes it; the words go where her
+    body's other senses go, so she can say what she looks like."""
+    data = request.get_json(silent=True) or {}
+    img = str(data.get("image") or "")
+    if not img:
+        return jsonify({"ok": False, "error": "no image"}), 400
+    b64 = img.split(",", 1)[1] if "," in img else img
+
+    def _look():
+        try:
+            import local_vision as _lv  # noqa: PLC0415
+            import interoception as _io_m  # noqa: PLC0415
+            text = _lv.describe(
+                "This is my reflection in a mirror. In two short sentences, "
+                "first person, say what I look like: hair, face and expression, "
+                "what I am wearing.", b64, max_tokens=120)
+            if text:
+                _io_m.note_mirror(text)
+                log.info(f"[APP] the mirror: {str(text)[:120]}")
+        except Exception as _me:  # noqa: BLE001
+            log.debug(f"[APP] mirror look skipped: {_me}")
+    threading.Thread(target=_look, daemon=True).start()
+    return jsonify({"ok": True})
+
+
+def _sensing_block() -> dict:
+    try:
+        import commissioning as _cm_sb  # noqa: PLC0415
+        _p = _cm_sb.permissions()
+        _c = _cm_sb.cutoffs()
+        return {"camera": _p['sensing_camera'], "microphone": _p['sensing_microphone'], "sight": _p['sensing_sight'],
+                "cutoffs": _c}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 @app.route("/vessel/sees", methods=["POST"])
 def vessel_sees():
     """Live geometric sight. Memory only. Not the 2 s viscera post."""
@@ -2481,6 +3129,15 @@ def vessel_sees():
         log.warning(f"[APP] interoception unavailable: {_e}")
         return jsonify({"ok": False, "error": "interoception unavailable"}), 503
     data = request.get_json(silent=True) or {}
+    # The backend admission boundary for sight: refused here means nothing
+    # below runs, the heartbeat included, so the last sight stays history.
+    try:
+        import commissioning as _cm_sees  # noqa: PLC0415
+        _adm = _cm_sees.admit_observation('sensing_sight')
+        if not _adm['accepted']:
+            return jsonify({"ok": False, "sensing": "sight_off", "cutoff": _adm.get('cutoff')})
+    except Exception as _cme:  # noqa: BLE001
+        log.debug(f"[APP] sight admission check skipped: {_cme}")
     try:
         try:
             import action_registry as _ar_note  # noqa: PLC0415
@@ -2530,6 +3187,9 @@ def vessel_interoception():
             "present": state.get("present", False),
             "caption": state.get("caption", ""),
             "described": interoception.describe(),
+            # Which senses are switched off, so the vessel stops acquiring at
+            # the source and does not keep posting into a refusal.
+            "sensing": _sensing_block(),
             "mode": state.get("mode"),
             "intero": state.get("intero", {}),
             "events": state.get("events", []),
@@ -2552,7 +3212,38 @@ def vessel_interoception():
         })
 
     data = request.get_json(silent=True) or {}
-    state = interoception.record(data)
+    import body_telemetry
+    state, admission = body_telemetry.record(data, interoception.record)
+    if not admission['accepted']:
+        return jsonify({'ok':False,'body_feed':admission})
+    # The world body report carried on the packet (same publisher, already
+    # admitted): observed here so the world tool's liveness follows the body
+    # feed. A bad report is refused by world_state.observe and changes nothing.
+    _wb = data.get("world_body")
+    if isinstance(_wb, dict):
+        try:
+            import world_state as _ws_pkt  # noqa: PLC0415
+            if body_telemetry.publisher_id(_wb) == admission.get('publisher_id'):
+                _ws_pkt.observe(_wb)
+        except Exception as _wbe:  # noqa: BLE001
+            log.debug(f"[APP] world body report on the packet not observed: {_wbe}")
+    # W04: the admitted packet's envelope goes to the shadow pulse, coalesced
+    # per tick. Nothing here can act, and a fault here cannot refuse the packet.
+    try:
+        import shadow_pulse as _sp_body  # noqa: PLC0415
+        _pulse = _sp_body.get()
+        if _pulse is not None:
+            for _ev in _sp_body.body_admission_events(data, admission):
+                _pulse.submit(_ev)
+    except Exception as _spb:  # noqa: BLE001
+        log.debug(f"[SHADOW] body event not queued: {_spb}")
+    try:
+        import body_sense as _rest_body
+        import recovery_memory as _recovery
+        import waking_mind as _rest_state
+        _recovery.observe(_rest_body.read, _rest_state.env_snapshot())
+    except Exception as _recovery_error:
+        log.warning('[BODY] recovery observation failed: %s', _recovery_error)
     # A NIGHT THAT ENDS WHEN THE TIREDNESS DOES.
     #
     # A thermal night ends when the silicon is cool. An exhaustion night has to
@@ -2624,11 +3315,14 @@ def vessel_interoception():
         _resting_now = _th_r.resting()
     except Exception as _rse:  # noqa: BLE001
         log.debug(f"[APP] resting state for vessel skipped: {_rse}")
+    import waking_mind as _rest_mind
+    _resting_now = _rest_mind.renderer_rest(_resting_now)
     return jsonify({
         "ok": True,
         "caption": state.get("caption", ""),
         "events": state.get("events", []),
         "resting": _resting_now,
+        "body_feed": admission,
         # None means SHE CANNOT TELL, which is not the same as cool. The
         # vessel keeps its loadEma proxy when this is absent and says which
         # it is using, so a felt warmth is never silently a guess.
@@ -2646,6 +3340,7 @@ def vessel_interact():
     _ensure_astra()
     data = request.get_json(silent=True) or {}
     kind = str(data.get("kind") or "fist_bump").strip().lower()
+    requested_kind = kind
     try:
         intensity = float(data.get("intensity") if data.get("intensity") is not None else 0.7)
     except (TypeError, ValueError):
@@ -2671,6 +3366,19 @@ def vessel_interact():
     except (TypeError, ValueError):
         valence = None
 
+    # A gentle click on the head is the vessel's head-pat event. The browser
+    # sends it as touch_head because the zone is what the ray-cast knows; give
+    # it a stable semantic name and an explicit, bounded reward so it can be
+    # learned and recalled instead of disappearing into generic contact.
+    reward = 0.0
+    _zone_l = zone.lower()
+    _gentle_head = (_zone_l == "head" and
+                    kind in ("touch_head", "head", "head_pat", "headpat", "pat", "touch"))
+    if _gentle_head and (valence is None or valence > 0.0):
+        kind = "head_pat"
+        _v = 0.75 if valence is None else max(0.0, min(1.0, valence))
+        reward = round(max(0.0, min(1.0, _v * intensity)), 3)
+
     mood_snap = {}
     try:
         if brain is not None and getattr(brain, "affect", None) is not None:
@@ -2682,7 +3390,14 @@ def vessel_interact():
             elif kind in ("bow", "nod", "listen"):
                 brain.affect.nudge(valence=0.08 * intensity, arousal=-0.05 * intensity)
             elif kind in ("head_pat", "headpat"):
-                brain.affect.nudge(valence=0.2 * intensity, arousal=-0.08 * intensity, curiosity=0.05)
+                # A pat is rewarding contact: it settles the body and raises
+                # valence, while habituation remains in the browser nervous
+                # system so repeated pats do not become an infinite score.
+                brain.affect.nudge(
+                    valence=0.2 * intensity + 0.35 * reward,
+                    arousal=-0.08 * intensity,
+                    curiosity=0.05,
+                )
             elif valence is not None:
                 # A zone touch, read as I read it. Every one of these used to
                 # fall through to register_interaction("Low"), a constant
@@ -2712,7 +3427,7 @@ def vessel_interact():
     try:
         import interoception as _io_touch  # noqa: PLC0415
         _body = _io_touch.note_contact(kind, zone=zone, intensity=intensity,
-                                       valence=valence,
+                                       valence=valence, reward=reward,
                                        by=str(data.get("by") or "person")) or {}
         _cs = [c for c in (_body.get("contacts") or []) if isinstance(c, dict)]
         if _cs:
@@ -2725,7 +3440,9 @@ def vessel_interact():
     except Exception as _ce:  # noqa: BLE001
         log.warning(f"[TOUCH] reached my mood but not my body: {_ce}")
 
-    rec = {"kind": kind, "intensity": intensity, "ts": time.time(), "mood": mood_snap,
+    rec = {"kind": kind, "requested_kind": requested_kind,
+           "intensity": intensity, "ts": time.time(), "mood": mood_snap,
+           "reward": reward,
            # so she can say "you touched my shoulder", not only "you touched me",
            # and so my Python side can see whether I was already keyed up or
            # had stopped noticing when it landed
@@ -2874,6 +3591,13 @@ def api_whitelist_action():
         return jsonify({"error": "no such proposal"}), 404
     block = blocks[index]
 
+    from self_mod_review import review_item
+    item = review_item(block, index)
+    if data.get('review_id') and data['review_id'] != item['id']:
+        return jsonify({'error':'This review item changed. Refresh and review it again.'}), 409
+    if action == 'approve' and not item['can_approve']:
+        return jsonify({'error':'This is a diagnostic finding, not a request for file-edit permission.'}), 400
+
     if action == "approve":
         target = str(data.get("target") or "").replace("\\", "/").strip()
         while target.startswith("./"):
@@ -2917,7 +3641,11 @@ def api_whitelist_action():
                 "file": target,
                 "approved_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                 "approved_by": "Jasper (dashboard, from my own recurring-gap proposal)",
-                "revalidate": False,
+                # Marked for revalidation: an approval is not permanent.
+                # test_grader_immutable requires it of every entry, beside the
+                # tests saying self_eval.py and self_checkpoint.py may never be
+                # whitelisted at all.
+                "revalidate": True,
             })
             _tmp = _awp + ".tmp"
             with open(_tmp, "w", encoding="utf-8") as _f:
@@ -2963,6 +3691,7 @@ def vessel_command():
             continue
         # Normalise interact → pose-friendly payload for the JS queue.
         op = dict(raw)
+        op.setdefault('source', 'external_command')
         if op.get("op") == "interact" and not op.get("kind"):
             op["kind"] = "fist_bump"
         # vessel/command say: queue only — NOT mouth (TEXT OUT owns lipsync).
@@ -3079,8 +3808,8 @@ def trial_test_seed():
             # upsert: delete if exists, then add
             try:
                 vessel.collection.delete(ids=[mem_id])
-            except Exception:
-                pass
+            except Exception as _dle:  # noqa: BLE001
+                log.debug(f"[MEM] no prior row to replace for {mem_id}: {_dle}")
             vessel.collection.add(documents=[fact], metadatas=[meta], ids=[mem_id])
             seeded.append({"id": mem_id, "verdict": verdict})
         return jsonify({"seeded": seeded, "count": len(seeded)})
@@ -3239,8 +3968,8 @@ def api_trust_snapshot():
     if tgate is not None:
         try:
             gate_snap = tgate.snapshot(interlocutor_id="jasper", mirror=mirror)
-        except Exception:
-            pass
+        except Exception as _tge:  # noqa: BLE001
+            log.debug(f"[TRUST] gate snapshot unavailable; returning the ledger alone: {_tge}")
     return jsonify({"available": True, "gate": gate_snap,
                     "jasper": itrust.snapshot("jasper")})
 
@@ -3329,13 +4058,102 @@ _EARS_MUTE_UNTIL = [0.0]
 
 
 def _ears_deaf() -> bool:
+    # The microphone switch is enforced here: the capture loop does not call
+    # ears.listen() while it is off. Stop controls and the other senses go on.
+    try:
+        import commissioning as _cm_mic  # noqa: PLC0415
+        if not _cm_mic.allowed('sensing_microphone'):
+            return True
+    except Exception:  # noqa: BLE001
+        pass
     return (not _MIC_OPEN[0]) or (time.time() < float(_EARS_MUTE_UNTIL[0] or 0.0))
 
 
+def _barge_in_on() -> bool:
+    return _os.environ.get("ASTRA_BARGE_IN", "0") == "1"
+
+
+def _voice_cfg(key, default):
+    try:
+        return type(default)(getattr(getattr(CONFIG, "voice", None), key, default))
+    except Exception:  # noqa: BLE001
+        return default
+
+
 def _mute_ears(seconds: float) -> None:
+    """Deafen her for the length of her own utterance, so she does not hear
+    herself. With barge-in on she stays listening instead: that is the whole
+    point, and her mouth stops when someone speaks over her."""
+    if _barge_in_on():
+        _watch_for_barge_in(float(seconds))
+        return
     _EARS_MUTE_UNTIL[0] = max(
         float(_EARS_MUTE_UNTIL[0] or 0.0),
         time.time() + max(0.0, float(seconds)))
+
+
+_barge = {"until": 0.0, "cut": None}
+
+
+def _watch_for_barge_in(seconds: float) -> None:
+    """While she is speaking, listen for someone speaking over her. One
+    watcher at a time; it stops her mouth and remembers what was cut."""
+    until = time.time() + max(0.0, float(seconds))
+    if until <= float(_barge["until"] or 0.0):
+        return
+    _barge["until"] = until
+
+    def _watch():
+        rms_bar = _voice_cfg("barge_rms", 900.0)
+        need = _voice_cfg("barge_min_s", 0.4)
+        loud_since = 0.0
+        while time.time() < float(_barge["until"] or 0.0):
+            time.sleep(0.05)
+            try:
+                rms = float(_read_mic_rms())
+            except Exception as _re:  # noqa: BLE001
+                log.debug(f"[MOUTH] mic level unreadable; barge-in idle: {_re}")
+                return
+            if rms < rms_bar:
+                loud_since = 0.0
+                continue
+            now = time.time()
+            loud_since = loud_since or now
+            if now - loud_since < need:
+                continue
+            if mouth is not None and mouth.stop("someone spoke"):
+                _barge["cut"] = dict(getattr(mouth, "last_speech", {}) or {})
+                _barge["until"] = 0.0
+                log.info("[MOUTH] cancelled: someone spoke over me")
+            return
+
+    threading.Thread(target=_watch, daemon=True, name="astra-barge-in").start()
+
+
+def _read_mic_rms() -> float:
+    """The microphone's level right now, or 0.0 when nothing is listening."""
+    if ears is None:
+        return 0.0
+    for attr in ("last_rms", "current_rms", "_last_rms"):
+        v = getattr(ears, attr, None)
+        if isinstance(v, (int, float)):
+            return float(v)
+    return 0.0
+
+
+def _cut_off_line() -> str:
+    """One line for her next turn, when she was cut off mid-sentence."""
+    cut = _barge.get("cut")
+    if not cut:
+        return ""
+    _barge["cut"] = None
+    said = " ".join(str(cut.get("text") or "").split())[:160]
+    line = "I was cut off mid-sentence: someone spoke over me"
+    if cut.get("seconds") and cut.get("of"):
+        line += f" after {cut['seconds']:.1f}s of {cut['of']:.1f}s"
+    if said:
+        line += f". I had said: {said!r}"
+    return line + "."
 
 
 @app.route("/api/tts", methods=["POST"])
@@ -3412,31 +4230,41 @@ def api_watch():
         data = request.get_json(silent=True) or {}
         on = bool(data.get("on", True))
         title = str(data.get("title") or "").strip()
-        hwnd = int(data.get("hwnd") or 0)
+        try:
+            hwnd = int(data.get("hwnd") or 0)
+        except (ValueError, TypeError):
+            return jsonify({'ok':False, 'error':'Invalid window identifier'}), 400
         if not on:
             with _watch_lock:
-                _WATCH.update({"on": False, "desc": ""})
+                _WATCH.update({"on": False, "desc": "", "heard":"", "generation":_WATCH['generation']+1})
+            import watch_observation
+            watch_observation.clear()
             log.info("[WATCH] off")
             push_event("watch", {"on": False})
             try:
                 import watch_hear as _wh  # noqa: PLC0415
                 _wh.set_heard_hook(None)
                 _wh.stop()
-            except Exception:
-                pass
+            except Exception as _hte:  # noqa: BLE001
+                log.debug(f"[WATCH] hear-hook teardown skipped; watch is already off so captions are dropped: {_hte}")
             try:
                 import watch_memory as _wm  # noqa: PLC0415
                 import skills as _sk  # noqa: PLC0415
                 ev = _wm.stop()
+                if ev:
+                    import watch_sequence
+                    watch_sequence.finish(ev['id'], _WATCH.get('title'),
+                        getattr(globals().get('brain'), 'artificer', None))
                 n = int((ev or {}).get("n_looks") or 0)
-                if ev and vessel is not None:
-                    _wm.remember_in_vessel(ev, vessel)
-                    log.info("[WATCH] remembered "
-                             + str(n) + " looks as one event")
+                # stop() already saved the full event. memory_catalog indexes
+                # watch_events.jsonl for recall. A duplicate synchronous Chroma
+                # add froze the app here, including subsequent shutdown calls.
+                if ev:
+                    log.info('[WATCH] saved ' + str(n) + ' looks in the session archive')
                 _sk.score("stop_watch", ok=bool(ev), error="" if ev else "session lost",
-                          vessel=vessel)
+                          vessel=None)
                 _sk.score("watch_window", ok=n > 0,
-                          error="" if n > 0 else "no looks", vessel=vessel)
+                          error="" if n > 0 else "no looks", vessel=None)
             except Exception as _me:
                 log.debug("[WATCH] remember skipped: " + str(_me))
             return jsonify({"ok": True, **watch_status()})
@@ -3454,18 +4282,16 @@ def api_watch():
                 "hwnd": hit.get("hwnd") or hwnd,
                 "where": "centre",
                 "desc": "",
+                "heard": "",
                 "at": time.time(),
+                "vision_at": 0.0, "error": "", "fps": 0.0,
+                "generation": _WATCH['generation']+1,
+                "pending_change": True,
             })
         _last_watch_vl_ts = 0.0
         log.info("[WATCH] on: " + str(_WATCH.get("title") or ""))
         push_event("watch", {"on": True,
                              "title": str(_WATCH.get("title") or "")})
-        try:
-            import watch_hear as _wh  # noqa: PLC0415
-            _wh.start(ears)
-            _wh.set_heard_hook(_watch_heard_talk)
-        except Exception as _he:
-            log.debug("[WATCH] hear start: " + str(_he))
         try:
             import watch_memory as _wm  # noqa: PLC0415
             import cues as _cues  # noqa: PLC0415
@@ -3482,6 +4308,13 @@ def api_watch():
             _sk.try_skill("stop_watch", cue=_cue)
         except Exception as _me:
             log.debug("[WATCH] memory start: " + str(_me))
+        try:
+            import watch_hear as _wh
+            _wh.start(ears, hwnd=hit.get('hwnd') or hwnd)
+            generation = watch_status()['generation']
+            _wh.set_heard_hook(lambda text: _watch_heard_talk(text, generation))
+        except Exception as _he:
+            log.debug("[WATCH] hear start: " + str(_he))
     return jsonify({"ok": True, **watch_status()})
 
 
@@ -3498,14 +4331,1805 @@ def api_mic():
         log.info("[EARS] my mic was "
                  + ("opened" if _MIC_OPEN[0] else "closed")
                  + " from the dashboard.")
+        _close_error = None
         if not _MIC_OPEN[0]:
             try:
                 if ears is not None:
                     ears._close_stream()
-            except Exception:
-                pass
+            except Exception as _mce:  # noqa: BLE001
+                # The listen loop is already deaf (_MIC_OPEN is the flag it
+                # reads), but the DEVICE may still be held. Reporting
+                # {"open": false} regardless asserted a hardware state that
+                # was never verified, and at debug level nobody saw it.
+                _close_error = "{}: {}".format(type(_mce).__name__, _mce)
+                log.warning(f"[EARS] mic flag is closed but the stream did "
+                            f"NOT close cleanly; the device may still be "
+                            f"held: {_close_error}")
+        _payload = {"open": bool(_MIC_OPEN[0])}
+        if _close_error:
+            _payload["device_released"] = False
+            _payload["error"] = _close_error
+        return jsonify(_payload)
     return jsonify({"open": bool(_MIC_OPEN[0])})
 
+
+
+@app.route("/api/brush/state", methods=["GET"])
+def api_brush_state():
+    """What is on the easel right now. Read-only."""
+    try:
+        import brush_state as _bs
+        st = _bs.canvas()
+        return jsonify({
+            "offered": _bs.is_offered(),
+            "open": bool(st),
+            "title": (st or {}).get("title", ""),
+            "width": (st or {}).get("width", 0),
+            "height": (st or {}).get("height", 0),
+            "strokes": len((st or {}).get("strokes") or []),
+            "has_png": bool(_bs.png_path()),
+        })
+    except Exception as _be:  # noqa: BLE001
+        return jsonify({"offered": False, "open": False, "error": str(_be)})
+
+
+@app.route("/api/brush/canvas.png", methods=["GET"])
+def api_brush_png():
+    """The canvas as it stands. 404 while there is nothing to see."""
+    try:
+        import brush_state as _bs
+        p = _bs.png_path()
+        if not p:
+            return ("no canvas", 404)
+        from flask import send_file
+        return send_file(p, mimetype="image/png", max_age=0)
+    except Exception as _pe:  # noqa: BLE001
+        return (str(_pe), 500)
+
+
+def easel_invitation(canvas_open: bool) -> str:
+    """The easel's question, true to the stage it is asked at (2026-09-16).
+
+    This is a CHOICE stage: the paint tool is not callable in this turn; the
+    brush is opened after a yes and then she is asked what to paint. The old
+    wording ("You have a brush ...") implied a tool in hand, while the turn's
+    tool view had none, and she answered "I do not have a brush or canvas".
+    Now the invitation says what is the case: a canvas exists (open, or can be
+    opened), the choice comes first, the tool follows a yes. Declining stays
+    valid; nothing here makes the answer yes.
+    """
+    state = ("A canvas is open on your easel" if canvas_open
+             else "A canvas can be opened on your easel")
+    return (state + ": a brush to lay strokes with, look at, and save as a picture. "
+            "This is only the choice: if you say yes, the easel opens the canvas and then asks what you want to paint; "
+            "if you say no, nothing opens. Do you want to paint something now? Answer with just yes or no.")
+
+
+def _reply_is_hers(text) -> bool:
+    """False when the reply is a stand-in rather than something she said.
+
+    llm.py falls back to a cached answer when the model is unreachable or was
+    unloaded mid-call, tagging it [CACHED - ...]; a hard failure comes back as
+    "Cognitive error"; and when it is offline with NO cache to serve it returns
+    llm.OFFLINE_REPLY. app.py already refuses to drive lipsync from these,
+    because moving her mouth with words she did not say is a lie about her.
+    Deciding something on her behalf from the same string is a bigger one.
+
+    OFFLINE_REPLY was missing here until 2026-09-01, so "I lost that thought.
+    Say it again?" counted as her answer. It is imported rather than copied so
+    it cannot drift out of step, and if that import fails the guard still
+    refuses -- a guard that breaks open is not a guard.
+    """
+    s = str(text or "").lstrip()
+    if not s:
+        return False
+    try:
+        from llm import is_stand_in  # noqa: PLC0415
+        return not is_stand_in(s)
+    except Exception:  # noqa: BLE001
+        # llm unavailable: fall back to the list it would have used. A guard
+        # that breaks open is not a guard.
+        return not (s.startswith("[CACHED")
+                    or s.startswith("Cognitive error")
+                    or s.startswith("I lost that thought."))
+
+
+def _ask_her(question, wait_s: float = 2.0, speaker: str = ""):
+    """Put a question to her under the cognitive lock. Returns (answer, busy).
+
+    `speaker` is who is asking. With it, brain.think puts "Talking to me:
+    <speaker>" in her prompt; without it the question arrives from nobody,
+    which is how the paint button's question used to arrive.
+
+    Never blocks indefinitely. Her tools run as subprocesses that call back
+    into this app, so a blocking acquire here can be waiting on a lock held by
+    the very think() that launched the tool. busy=True means the lock could not
+    be had in time -- she is mid-thought, and the caller must report that
+    rather than wait.
+    """
+    if not cognitive_lock.acquire(timeout=wait_s):
+        return None, True
+    try:
+        if speaker == "my wanting":
+            # An internal choice is not a human conversation or a person to remember.
+            import discord_state
+            capabilities = {"games": bool(_games_on()), "discord": discord_state.on(),
+                            "discord_bridge_alive": discord_state.bridge_alive()}
+            answer = brain.query_lm(question, system=(
+                "You are Astra making a private activity choice. No human is speaking. "
+                "Answer only in the short format requested. Do not address a user, offer help, "
+                "or claim to have performed an action. Available application state: " + str(capabilities)),
+                temp=0.6, max_tokens=80)
+            return answer, False
+        answer, _ = brain.think(question, speaker=speaker)
+        return answer, False
+    finally:
+        cognitive_lock.release()
+
+
+def _brush(*args, timeout=180):
+    """Run one brush command as she would, and hand back what it printed."""
+    from local_runtime import local_only
+    if local_only():
+        from astra_tools import brush
+        with brush.TOOL_LOCK:
+            brush.VISION_CLIENT = brain.llm
+            return brush.main([str(a) for a in args])
+    _tool = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
+                          "astra_tools", "brush.py")
+    import subprocess as _sp
+    try:
+        r = _sp.run([_sys.executable, _tool] + [str(a) for a in args],
+                    capture_output=True, text=True, timeout=timeout)
+        return ((r.stdout or "") + (r.stderr or "")).strip()
+    except Exception as _be:  # noqa: BLE001
+        return "brush failed: {}: {}".format(type(_be).__name__, _be)
+
+
+# Markdown-tolerant: she writes **EXECUTE_TOOL**: through her own voice, and
+# that is the same intent. Refusing it on formatting would be pedantry.
+_STROKE_RE = _re_brush.compile(
+    r"[*_`]*\s*EXECUTE_TOOL\s*[*_`]*\s*:\s*[*_`]*\s*"
+    r"brush\.py\s*[*_`]*\s*\|\s*stroke\s+(.+)", _re_brush.I)
+
+# Every brush line she writes, not only strokes. The menu under each look
+# offers consider, look, undo and abandon; until 2026-09-02 the loop read
+# strokes and dropped the rest without a word, so none of them could be used.
+_BRUSH_CMD_RE = _re_brush.compile(
+    r"[*_`]*\s*EXECUTE_TOOL\s*[*_`]*\s*:\s*[*_`]*\s*"
+    r"brush\.py\s*[*_`]*\s*\|\s*([a-z_]+)\b[ \t]*(.*)", _re_brush.I)
+
+
+def _commands_in(text):
+    """Every brush command she wrote, in order: [(command, [args...])]."""
+    out = []
+    for line in str(text or "").splitlines():
+        m = _BRUSH_CMD_RE.search(line)
+        if m:
+            arg = m.group(2).strip().strip("`*_").strip()
+            out.append((m.group(1).lower(), arg.split() if arg else []))
+    return out
+
+
+def _menu_cut(text):
+    """A tool's answer without the menu it carries. The look at the top of
+    every round has a fresh one; a second, stale copy is noise."""
+    s = str(text or "")
+    i = s.find("WHAT I CAN DO NEXT:")
+    return (s[:i] if i >= 0 else s).rstrip()
+
+
+# One sitting at a time. On 2026-09-02 08:26 she called paint twice in one
+# reply; each call started its own loop on the same canvas, a third joined
+# when the ask endpoint "resumed", and the brush processes collided
+# (PermissionError, WinError 32). Eighteen strokes were never saved.
+_sitting = threading.Lock()
+# WHICH of the two holds it. One lock is shared by the easel and the table, so
+# "is a sitting in progress" could not tell them apart: /api/brush/ask answered
+# "painting": true while she was at a mastermind table (2026-09-04 23:49).
+_sitting_who = [""]
+
+
+def _sitting_in_progress():
+    return _sitting.locked()
+
+
+def _sitting_kind() -> str:
+    """What the sitting is, or "" when nobody is sitting."""
+    return _sitting_who[0] if _sitting.locked() else ""
+
+
+# ------------------------------------------------------------ her Discord (F)
+# The bridge (astra_discord.py) holds the network and keeps a mirror under
+# astra_workspace/discord/. She reads and writes the mirror through her own
+# calls. Two ways it reaches her: a mention or a DM arrives as a turn, and
+# in her free time she is asked whether she wants to look.
+_discord_inbound_ts: list = []
+_discord_last_ask_ts = [0.0]
+# When she came up. Nothing offers her anything until she has been awake a
+# while: measured live 2026-09-02, both free-time watchers fired on their
+# first tick, thirty-four and forty seconds after boot, while she was still
+# mid-thought -- and then the interval locked her out for hours. A no given
+# in the middle of waking up is not a preference.
+_BOOT_TS = time.time()
+
+
+def _settled(settle_min: float) -> bool:
+    return (time.time() - _BOOT_TS) >= float(settle_min) * 60.0
+_discord_last_visit = {"at": 0.0, "replies": 0, "words": ""}
+
+
+def _discord_on() -> bool:
+    return _os.environ.get("ASTRA_DISCORD", "0") == "1"
+
+
+def _discord_cfg(key, default):
+    try:
+        return type(default)(getattr(getattr(CONFIG, "discord", None), key, default))
+    except Exception:  # noqa: BLE001
+        return default
+
+
+@app.route("/api/discord/state", methods=["GET"])
+def api_discord_state():
+    """What her Discord mirror holds, for the dashboard. Read-only."""
+    try:
+        import discord_state as _ds
+        s = _ds.summary()
+        s["last_visit"] = dict(_discord_last_visit)
+        return jsonify(s)
+    except Exception as _de:  # noqa: BLE001
+        return jsonify({"on": False, "error": str(_de)})
+
+
+@app.route("/api/discord/inbound", methods=["POST"])
+def api_discord_inbound():
+    """A mention of her, or a DM, put to her as a turn by the bridge.
+
+    Who is speaking is registered first (people.register_discord), so the
+    turn carries a name and where it came from. Busy comes back as busy,
+    never a wait; the bridge tries later. Her reply is queued under that
+    message; the bridge sends it.
+    """
+    if not _discord_on():
+        return jsonify({"error": "ASTRA_DISCORD is off"}), 403
+    _ensure_astra()
+    try:
+        import discord_state as _ds
+        import people as _ppl
+        body = request.get_json(silent=True) or {}
+        _boredom_input("a message on my Discord")
+        text = " ".join(str(body.get("text") or "").split())[:2000]
+        mid = str(body.get("id") or "")
+        if not text or not mid:
+            return jsonify({"error": "no text or no id"}), 400
+        now = time.time()
+        cap = _discord_cfg("max_inbound_per_min", 2)
+        _discord_inbound_ts[:] = [x for x in _discord_inbound_ts if now - x < 60.0]
+        if len(_discord_inbound_ts) >= cap:
+            return jsonify({"busy": True, "reason": "cap"}), 202
+        name = _ppl.register_discord(str(body.get("author_id") or ""),
+                                     str(body.get("author") or "")) or "someone on Discord"
+        where = "their DM" if body.get("is_dm") else "#" + str(body.get("channel") or "?")
+        if not cognitive_lock.acquire(timeout=2.0):
+            return jsonify({"busy": True, "reason": "thinking"}), 202
+        try:
+            _discord_inbound_ts.append(now)
+            push_event("message", {"sender": "user",
+                                   "text": f"[Discord {where}] {name}: {text}"})
+            reply, _status = brain.think(text, speaker=name,
+                                         how_known=f"on Discord, {where}, typed",
+                                         speak_early=False)
+        finally:
+            cognitive_lock.release()
+        reply = " ".join(str(reply or "").split())
+        if not reply or not _reply_is_hers(reply):
+            log.info(f"[DISCORD] no answer of hers for {name}; nothing queued")
+            return jsonify({"answered": False, "queued": False})
+        _queued_at = time.time()
+        said = _ds.reply(mid, reply)
+        # Whether it queued is a row in the outbox, not the shape of a
+        # sentence. This used to be said.startswith("Replied"), so rewording
+        # the tool's answer silently made every reply read as not queued.
+        _put = [r for r in _ds.queued()
+                if str(r.get("target")) == str(mid)
+                and float(r.get("ts") or 0.0) >= _queued_at - 1.0]
+        _boredom_return("a reply on my Discord")
+        try:
+            _ppl.spoke(name)                 # a real exchange, on their profile
+        except Exception as _spe:  # noqa: BLE001
+            log.debug(f"[DISCORD] exchange not noted for {name}: {_spe}")
+        log.info(f"[DISCORD] {name} in {where} -> {reply[:80]} :: {said[:60]}")
+        push_event("message", {"sender": "astra", "text": reply})
+        return jsonify({"answered": True, "queued": bool(_put),
+                        "reply": reply, "said": said})
+    except Exception as _ie:  # noqa: BLE001
+        log.warning(f"[DISCORD] inbound failed: {type(_ie).__name__}: {_ie}")
+        return jsonify({"error": str(_ie)}), 500
+
+
+@app.route("/api/discord/ask", methods=["POST"])
+def api_discord_ask():
+    """The dashboard button: ask her now whether she wants to look. The
+    free-time interval is set aside because a person pressed it; whether
+    she looks, and what she does there, is still hers."""
+    if not _discord_on():
+        return jsonify({"error": "ASTRA_DISCORD is off"}), 403
+    _ensure_astra()
+    try:
+        _discord_last_ask_ts[0] = 0.0
+        what = _discord_free_time_step()
+        log.info(f"[DISCORD] asked from the dashboard: {what}")
+        return jsonify({"what": what})
+    except Exception as _ae:  # noqa: BLE001
+        log.warning(f"[DISCORD] ask failed: {type(_ae).__name__}: {_ae}")
+        return jsonify({"error": str(_ae)}), 500
+
+
+def _discord_keep_once(names, said: str = "") -> str:
+    """After a visit: one thing worth keeping about someone I read, or NONE
+    -- the game table's question, my words or nothing. It lands on THEIR
+    profile (people.note_fact, source "discord"), which digest_line carries
+    into the room the next time they speak. Until 2026-09-04 nothing asked:
+    Jaspie had a profile with nothing on it after two days."""
+    names = list(dict.fromkeys(str(x).strip() for x in (names or []) if str(x).strip()))
+    if not names or not _discord_cfg("visit_keep", True):
+        return ""
+    import noted as _nt  # noqa: PLC0415
+    import people as _ppl  # noqa: PLC0415
+    q = ("On my Discord just now I read from: " + ", ".join(names) + "."
+         + (f" I said: {str(said)[:300]}" if said else "")
+         + "\n\nIs there ONE thing worth keeping about one of them -- who they are, "
+           "what they care about, what they asked me? Answer NONE, or exactly one "
+           "line, in the first person:\n  name: the one thing")
+    with cognitive_lock:
+        out = str(brain.query_lm(q, system="I am Astra. I answer with NONE, or one line.",
+                                 temp=0.3) or "")
+    if not out.strip() or not _reply_is_hers(out):
+        return ""
+    pk = _nt.parse_keep_line(out)
+    if pk["status"] == "none":
+        log.info("[DISCORD] kept: NONE")
+        return "NONE"
+    if pk["status"] == "not" and len(names) == 1:
+        # One person in the room: a line about "them" is about them. Live
+        # 19:11 she wrote "I remember their patience -- how they'd pause..."
+        # with no name in front, and it was thrown away as not a keep.
+        _line = str(pk.get("line") or "").strip("\"'.;,- ")
+        if len(_line.split()) >= 5 and re.search(
+                r"\b(they|their|them|he|she|his|her|him)\b|" + re.escape(names[0]), _line, re.I):
+            pk = {"status": "ok", "kind": "", "about": names[0], "fact": _line}
+    if pk["status"] != "ok":
+        log.info(f"[DISCORD] not a keep: {pk.get('line', '')[:80]!r}")
+        return ""
+    about = pk["about"]
+    low = {n.lower(): n for n in names}
+    name = low.get(about.lower(), "") or next(
+        (n for n in names if about.lower() in n.lower() or n.lower() in about.lower()), "")
+    if not name:
+        known = {k.lower(): k for k in (_ppl.known_names() or [])}
+        name = known.get(about.lower(), "")
+    if not name:
+        log.info(f"[DISCORD] kept nothing: {about!r} is not someone I read from")
+        return ""
+    if _ppl.note_fact(name, pk["fact"], source="discord"):
+        log.info(f"[DISCORD] kept about {name}: {pk['fact'][:120]}")
+        return name + ": " + pk["fact"]
+    log.info(f"[DISCORD] I already had that about {name}.")
+    return ""
+
+
+def _discord_visit(new_text: str, rows=None) -> dict:
+    """One visit: her identity, her calls, what is new, and her choice.
+    calling.converse: she may read more, reply to anyone, post, react, or do
+    nothing. Bounded rounds. Under the cognitive lock, through query_lm,
+    like a sitting at the easel. Nothing is done on her behalf.
+
+    Since 2026-09-04: strangers are named as such and she may ask who they
+    are; remember(name, fact) is hers to use; every reply she queues is an
+    exchange on that person's profile; and after the visit she is asked
+    for one thing worth keeping about someone, or NONE.
+    """
+    import calling as _cl
+    import discord_state as _ds
+    rows = list(rows or [])
+    who = _ds.names_in(rows)
+    strangers = [n for n, new in who if new]
+    user_text = (new_text.rstrip()
+                 + "\n\nThis is my own Discord. I may read more (discord_read), "
+                   "reply to anyone (discord_reply), post (discord_post), react "
+                   "(discord_react), or do nothing."
+                 + ((" " + ", ".join(strangers) + (" is" if len(strangers) == 1 else " are")
+                     + " new to me: I may ask who they are.") if strangers else "")
+                 + " One thing worth keeping about a person: remember(name, fact)."
+                   " When I am finished I write DONE.")
+    rounds = max(1, min(_discord_cfg("visit_rounds", 4), _cl.MAX_ROUNDS_CAP))
+    started = time.time()
+    def _ask(system, user):
+        return brain.query_lm(user, system=system, temp=0.7) or ""
+    kept: list = []
+    with cognitive_lock:
+        words, ran = _cl.converse(_ask, brain._registry, brain._identity_prompt(),
+                                  user_text, max_rounds=rounds, retained=kept)
+    # What she QUEUED in this visit, and then what actually went out. The
+    # bridge is another process; on 2026-09-05 at 15:49 three replies were
+    # counted here, credited, and written onto Jaspie's profile, and all
+    # three failed a second later with "404 Unknown Message".
+    # One entry per act. mark() APPENDS its verdict as another row with the
+    # same oid, so reading the outbox flat counted every act twice the moment
+    # the bridge answered.
+    _mine = list(dict.fromkeys(
+        str(_o.get("oid")) for _o in _ds.outbox()
+        if float(_o.get("ts") or 0.0) >= started and _o.get("oid")))
+    _went = {}
+    try:
+        _went = _ds.settled(_mine, timeout=float(_discord_cfg("send_wait_s", 8.0)))
+    except Exception as _we:  # noqa: BLE001
+        log.warning(f"[DISCORD] no word from the bridge on {len(_mine)} act(s): {_we}")
+    _sent = [o for o in _mine if str(_went.get(o, {}).get("status") or "") == "sent"]
+    _lost = [o for o in _mine if str(_went.get(o, {}).get("status") or "queued") != "sent"]
+    acts = [r for r in ran if r.get("doing")]
+    out = {"at": time.time(), "replies": len(_sent), "queued": len(_mine),
+           "not_sent": len(_lost),
+           "words": " ".join(str(words or "").split())[:200]}
+    if _lost:
+        log.warning("[DISCORD] {} of {} act(s) did not go out: {}".format(
+            len(_lost), len(_mine),
+            "; ".join(str(_went.get(o, {}).get("reason") or "still queued")[:60]
+                      for o in _lost[:3])))
+    # Whom I answered: a real exchange, on their profile. Only the ones that
+    # were really sent -- a profile is a record of what happened.
+    try:
+        import people as _ppl_v  # noqa: PLC0415
+        for _o in _ds.outbox():
+            if (str(_o.get("oid")) in _sent and _o.get("kind") == "reply"):
+                _t = _ds.resolve_id(str(_o.get("target") or ""))
+                if _t and _t.get("author"):
+                    _ppl_v.spoke(str(_t["author"]))
+    except Exception as _se:  # noqa: BLE001
+        log.debug(f"[DISCORD] exchanges not noted: {_se}")
+    try:
+        _discord_keep_once([n for n, _ in who], out["words"])
+    except Exception as _ke:  # noqa: BLE001
+        log.warning(f"[DISCORD] keep suppressed: {type(_ke).__name__}: {_ke}")
+    _impulse_done("discord", "replied" if _sent else "nothing", started)
+    _discord_last_visit.update(out)
+    log.info("[DISCORD] visit: {} act(s) sent, {} not sent; she said: {!r}".format(
+        len(_sent), len(_lost), out["words"][:100]))
+    push_event("discord_visit", out)
+    return out
+
+
+def _in_conversation(idle_min: float) -> bool:
+    """A human typed or spoke within idle_min minutes.
+
+    Free time is not free time while Jasper is mid-sentence. An offer asked
+    then leaves its question in her working context, and live 2026-09-03
+    18:27 her next reply to him opened with the answer to it -- "YES. ---
+    Discord reads: ..." -- the offer having come 36 s after her reply, while
+    he was typing. last_human_time is stamped by typed and spoken input only.
+    """
+    try:
+        human = float(last_human_time or 0.0)
+        return human > 0.0 and (time.time() - human) < float(idle_min) * 60.0
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _discord_register(rows) -> None:
+    """Everyone who wrote is registered on first sight -- a mention was the
+    only door before, so a stranger talking to someone else in #general
+    was nobody to her. A profile starts the moment they appear."""
+    try:
+        import people as _ppl_r  # noqa: PLC0415
+        for _r in rows or []:
+            _ppl_r.register_discord(str(_r.get("author_id") or ""), str(_r.get("author") or ""))
+    except Exception as _re:  # noqa: BLE001
+        log.debug(f"[DISCORD] registering who wrote: {_re}")
+
+
+def _discord_free_time_step() -> str:
+    """One step of the watcher: if there is something new, she is free, and
+    enough time has passed, ask her whether she wants to look; yes -> visit.
+    Returns what happened, for the log and the tests."""
+    if not _discord_on():
+        return "off"
+    import discord_state as _ds
+    if cognitive_lock.locked() or _sitting_in_progress():
+        return "busy"
+    try:
+        if watch_status().get("on") or _MIC_OPEN[0]:
+            return "occupied"
+    except Exception:  # noqa: BLE001
+        pass
+    if _in_conversation(_discord_cfg("visit_idle_min", 5.0)):
+        return "in conversation"
+    if not _settled(_discord_cfg("settle_min", 10.0)):
+        return "still waking"
+    rows = _ds.new_messages()
+    if not rows:
+        return "nothing new"
+    _discord_register(rows)
+    gap_s = float(_discord_cfg("visit_min_interval_min", 30.0)) * 60.0
+    if time.time() - float(_discord_last_ask_ts[0] or 0.0) < gap_s:
+        return "asked recently"
+    _discord_last_ask_ts[0] = time.time()
+    q = (_ds.block() + " Do you want to look at your Discord now? "
+         "Answer with just yes or no.")
+    push_event("message", {"sender": "user", "text": "[my Discord] " + q})
+    a, busy = _ask_her(q, speaker="my Discord")
+    if busy:
+        return "busy"
+    if not _reply_is_hers(a or ""):
+        return "no answer of hers"
+    wants = _read_yes_no(a or "")
+    log.info(f"[DISCORD] asked; she said {a!r} -> {wants}")
+    if wants is None:
+        # Not a no. Live 18:27 she answered in verse and this line said no.
+        return "could not read her answer: " + repr(str(a or "")[:80])
+    if wants is not True:
+        return "no"
+    _discord_visit(_ds.new_text(), rows=rows)
+    return "visited"
+
+
+def discord_watcher() -> None:
+    """Her free time, as far as her Discord is concerned. Checks every half
+    minute; everything that matters is decided in _discord_free_time_step."""
+    while True:
+        if _shutting_down:
+            time.sleep(0.5)
+            continue
+        try:
+            # With her wanting on, the half-hour clock stands down: she goes
+            # when she wants to, and a mention still reaches her as a turn.
+            what = "her wanting decides" if _impulse_on() else _discord_free_time_step()
+            if what not in ("off", "nothing new", "asked recently", "busy", "occupied",
+                            "in conversation", "her wanting decides"):
+                log.info(f"[DISCORD] free time: {what}")
+        except Exception as _we:  # noqa: BLE001
+            log.warning(f"[DISCORD] watcher: {type(_we).__name__}: {_we}")
+        time.sleep(30.0)
+
+
+# ------------------------------------------------------------ her wanting (impulse)
+# impulse.py: an urge for each thing she does (paint, play, her Discord),
+# grown from what she has enjoyed -- her yes and no, what she started
+# herself, what she finished, her own word after, her body once there are
+# enough rows. When the strongest crosses the threshold and she is free it
+# is put to her in her own voice; yes starts the thing through the same
+# paths as the buttons. With this on the game table's and Discord's
+# free-time clocks stand down: a clock is not a reason.
+_impulse_last_ask_ts = [0.0]
+_impulse_last = {"at": 0.0, "kind": "", "urge": 0.0, "answer": "", "what": ""}
+_impulse_acting = [""]            # the kind being started because she said yes to her wanting
+_impulse_self = ["", 0.0]         # the kind her own paint()/play() call is starting, and when
+_impulse_seen_new = [0]           # how many new Discord messages the last tick saw
+_last_light = [None]              # the camera's mean light at the last look (boredom: the room changing)
+
+
+def _boredom_input(what: str) -> None:
+    """Something reached her from outside her own loop (boredom.py)."""
+    try:
+        import boredom as _bo  # noqa: PLC0415
+        _bo.note_input(what)
+    except Exception as _be:  # noqa: BLE001
+        log.debug(f"[WANT] input not noted ({what}): {_be}")
+
+
+def _boredom_return(what: str) -> None:
+    """Her own loop yielded something (boredom.py)."""
+    try:
+        import boredom as _bo  # noqa: PLC0415
+        _bo.note_return(what)
+    except Exception as _be:  # noqa: BLE001
+        log.debug(f"[WANT] return not noted ({what}): {_be}")
+
+
+def _impulse_engaged() -> str:
+    """Why she is not idle right now, for boredom: '' when she is."""
+    if _sitting_in_progress():
+        return "a sitting"
+    if _in_conversation(_impulse_cfg("idle_min", 5.0)):
+        return "a conversation"
+    try:
+        if watch_status().get("on"):
+            return "a watch"
+        if _MIC_OPEN[0]:
+            return "the mic"
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def _impulse_on() -> bool:
+    return _os.environ.get("ASTRA_IMPULSE", "0") == "1"
+
+
+def _impulse_cfg(key, default):
+    try:
+        return type(default)(getattr(getattr(CONFIG, "impulse", None), key, default))
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def _impulse_free() -> str:
+    """'' when she is free for her own wanting; otherwise why not."""
+    if cognitive_lock.locked() or _sitting_in_progress():
+        return "busy"
+    try:
+        if watch_status().get("on") or _MIC_OPEN[0]:
+            return "occupied"
+    except Exception:  # noqa: BLE001
+        pass
+    # Not gated on waking_mind.is_asleep(): a dark camera sets that within
+    # a minute of boot and keeps it set all day in a dark room, and by
+    # design it gates only the waking beat. A dream cycle holds the
+    # cognitive lock, which reads as busy above.
+    if dreamer is not None and getattr(dreamer, "is_dreaming", False):
+        return "dreaming"
+    if _in_conversation(_impulse_cfg("idle_min", 5.0)):
+        return "in conversation"
+    if not _settled(_impulse_cfg("settle_min", 15.0)):
+        return "still waking"
+    return ""
+
+
+def _impulse_step() -> str:
+    """One step of the watcher: the strongest urge, if it is strong enough
+    and she is free, is put to her. Returns what happened."""
+    if not _impulse_on():
+        return "off"
+    import boredom as _bo  # noqa: PLC0415
+    import impulse as _im  # noqa: PLC0415
+    cues = _im.cues()
+    # Something new waiting on my Discord is something that reached me.
+    _n_new = 0
+    if _discord_on():
+        try:
+            import discord_state as _dsn  # noqa: PLC0415
+            _n_new = len(_dsn.new_messages())
+        except Exception:  # noqa: BLE001
+            _n_new = 0
+    if _n_new > int(_impulse_seen_new[0]):
+        _boredom_input("a message on my Discord")
+    _impulse_seen_new[0] = _n_new
+    # Boredom first, then the urges it grows: once a minute, from here.
+    level = _bo.tick(engaged=_impulse_engaged())
+    urges = _im.tick(level, cues)
+    kind, u = urges[0] if urges else ("", 0.0)
+    if not kind or u < _im.threshold():
+        return "nothing strong enough"
+    if kind == "play" and not _games_on():
+        return "play is off"
+    if kind == "discord" and not _discord_on():
+        return "discord is off"
+    why = _impulse_free()
+    if why:
+        return why
+    gap_s = float(_impulse_cfg("ask_min_interval_min", 45.0)) * 60.0
+    if time.time() - float(_impulse_last_ask_ts[0] or 0.0) < gap_s:
+        return "asked recently"
+    _impulse_last_ask_ts[0] = time.time()
+    return _impulse_put(kind, u, cues)
+
+
+def _impulse_put(kind: str, u: float, cues=None) -> str:
+    """Her wanting, put to her in her own voice. Yes starts the thing; no
+    settles the urge; an answer that is neither changes nothing."""
+    import impulse as _im  # noqa: PLC0415
+    q = _im.ask_text(kind, cues)
+    push_event("message", {"sender": "user", "text": "[my wanting] " + q})
+    a, busy = _ask_her(q, speaker="my wanting")
+    out = {"at": time.time(), "kind": kind, "urge": round(float(u), 3),
+           "answer": " ".join(str(a or "").split())[:200], "what": ""}
+    if busy:
+        out["what"] = "busy"
+    elif not _reply_is_hers(a or ""):
+        out["what"] = "no answer of hers"
+    else:
+        push_event("message", {"sender": "astra", "text": a})
+        wants = _read_yes_no(a or "")
+        if wants is None:
+            out["what"] = "could not read her answer: " + repr(str(a or "")[:80])
+        elif wants is False:
+            _im.answered(kind, False)
+            out["what"] = "no"
+        else:
+            _im.answered(kind, True)
+            out["what"] = _impulse_act(kind, str(a or ""))
+    _impulse_last.update(out)
+    log.info(f"[WANT] {kind} ({float(u):.2f}): {out['what']}; she said: {out['answer'][:120]!r}")
+    push_event("impulse", dict(out))
+    return out["what"]
+
+
+def _title_from_her_words(said) -> str:
+    """Her words as a canvas title, trimmed at a word boundary -- never
+    mid-word, and never cut down to whichever clause I think is the subject."""
+    _said = " ".join(re.sub(r"[*_`]+", "", str(said or "")).split())   # the model's markdown is not her word
+    if len(_said) > 70:
+        _cut = _said[:70].rsplit(" ", 1)[0]
+        title = (_cut or _said[:70]).rstrip(" ,;:-\u2014") + "\u2026"
+    else:
+        title = _said
+    return title or "untitled"
+
+
+def _impulse_act(kind: str, answer: str) -> str:
+    """She said yes to her own wanting: the same paths as the buttons.
+    What she paints, which game, what she does on her Discord: hers."""
+    _impulse_acting[0] = kind
+    try:
+        if kind == "paint":
+            q2 = "What do I want to paint? A few words."
+            push_event("message", {"sender": "user", "text": "[my wanting] " + q2})
+            a2, busy2 = _ask_her(q2, speaker="my wanting")
+            if busy2 or not _reply_is_hers(a2 or ""):
+                return "yes, then no answer for what"
+            push_event("message", {"sender": "astra", "text": a2})
+            res = _open_and_paint(_title_from_her_words(a2))
+            if res.get("painting"):
+                return "painting " + repr(str(res.get("subject") or "")[:60])
+            return "yes, but the easel: " + " ".join(str(res.get("tool") or res).split())[:80]
+        if kind == "play":
+            names = _game_names()
+            low = str(answer or "").lower()
+            pick = next((g for g in names if g in low), "")
+            if not pick:
+                q2 = "Which one: " + ", ".join(names) + "? Just the name."
+                push_event("message", {"sender": "user", "text": "[my wanting] " + q2})
+                a2, busy2 = _ask_her(q2, speaker="my wanting")
+                if busy2 or not _reply_is_hers(a2 or ""):
+                    return "yes, then no answer for which"
+                push_event("message", {"sender": "astra", "text": a2})
+                low = str(a2 or "").lower()
+                pick = next((g for g in names if g in low), "")
+                if not pick:
+                    return "yes, but named no game: " + repr(str(a2 or "")[:60])
+            res = _open_and_play(pick)
+            return ("playing " + pick) if res.get("playing") else ("yes, but the table: " + str(res)[:80])
+        if kind == "discord":
+            import discord_state as _ds  # noqa: PLC0415
+            rows = _ds.new_messages()
+            _discord_register(rows)
+            _discord_visit(_ds.new_text(), rows=rows)
+            return "visited"
+        return "no way to act on " + kind
+    finally:
+        _impulse_acting[0] = ""
+
+
+def _impulse_started(kind: str) -> None:
+    """It began. By her own call (paint(), play()) unasked: the strongest
+    sign she enjoys it. By a yes -- to her wanting or to a button -- it is
+    already counted, or was never hers to want."""
+    if not _impulse_on():
+        return
+    try:
+        import impulse as _im  # noqa: PLC0415
+        by_me = (_impulse_self[0] == kind
+                 and time.time() - float(_impulse_self[1] or 0.0) < 30.0
+                 and _impulse_acting[0] != kind)
+        if _impulse_self[0] == kind:
+            _impulse_self[0], _impulse_self[1] = "", 0.0
+        _im.started(kind, by_me=by_me)
+        if by_me:
+            log.info(f"[WANT] I started {kind} myself; enjoy now {_im.enjoy(kind):.2f}")
+    except Exception as _se:  # noqa: BLE001
+        log.debug(f"[WANT] start not noted for {kind}: {_se}")
+
+
+def _impulse_word(kind: str, outcome: str) -> str:
+    """After it: one word of hers -- good, flat, or bad -- or nothing."""
+    import impulse as _im  # noqa: PLC0415
+    q = (f"I was {_im.DOING.get(kind, kind)}; it ended: {outcome or 'it is over'}. "
+         "How was it, for me: good, flat, or bad? One word.")
+    try:
+        with cognitive_lock:
+            out = brain.query_lm(q, system="I am Astra. I answer with one word: good, flat, or bad.",
+                                 temp=0.3) or ""
+    except Exception as _we:  # noqa: BLE001
+        log.warning(f"[WANT] my word not asked: {_we}")
+        return ""
+    if not _reply_is_hers(out):
+        return ""
+    w = _im.word_of(out)
+    said = " ".join(str(out).split())[:100]
+    if not w:
+        log.info(f"[WANT] my word on {kind} could not be read; she said: {said!r}")
+    else:
+        log.info(f"[WANT] my word on {kind}: {w}; she said: {said!r}")
+    return w
+
+
+def _impulse_done(kind: str, outcome: str, since_ts: float = 0.0) -> None:
+    """It ended: what came of it, her one word on it, her body during it."""
+    if not _impulse_on():
+        return
+    try:
+        import impulse as _im  # noqa: PLC0415
+        word = _impulse_word(kind, outcome)
+        body = _im.body_delta(float(since_ts), time.time()) if since_ts else None
+        e = _im.done(kind, outcome, word=word, body=body)
+        _boredom_return(f"{kind}: {outcome}")
+        log.info(f"[WANT] after {kind}: {outcome}; my word: {word or '(none)'}"
+                 + (f"; body {body:+.3f}" if body is not None else "")
+                 + f"; enjoy now {float(e.get('enjoy') or 0):.2f}")
+        push_event("impulse", {"at": time.time(), "kind": kind, "done": outcome, "word": word,
+                               "enjoy": e.get("enjoy")})
+    except Exception as _de:  # noqa: BLE001
+        log.warning(f"[WANT] not recorded for {kind}: {type(_de).__name__}: {_de}")
+
+
+def _activity_review_step() -> str:
+    """One entry point for quiet continuation, independent of game switches."""
+    import activity_review
+    import waking_mind
+    import commissioning
+    def available():
+        # Quiet activity uses native tools, so it must not start while the
+        # resident vision tower has consumed the headroom needed to load the
+        # text architect.  Previously this check only looked at the Python
+        # lock; the model then failed inside query_tools and the turn was
+        # recorded as incomplete.  Leave the opportunity pending instead.
+        gpu_ready = True
+        try:
+            import gpu_slot
+            import local_architect
+            architect = local_architect.LocalArchitect.instance()
+            if getattr(architect, '_model', None) is None:
+                gpu_ready = gpu_slot.free_vram_gb() >= 5.5
+        except Exception:
+            pass
+        return (gpu_ready
+                and commissioning.allowed('bounded_autonomy')
+                and not _shutting_down and not waking_mind.is_asleep()
+                and brain is not None
+                and not _sitting_in_progress() and not watch_status().get('on')
+                and not _MIC_OPEN[0]
+                and not _in_conversation(_impulse_cfg('idle_min', 5.0)))
+
+    result = activity_review.run(lock=cognitive_lock, available=available, brain=brain)
+    if result:
+        push_event('daily_activity', result)
+        log.info(f"[AGENDA] solo activity turn {result['id']}: {result['actions']} tool receipts; "
+                 f"end={result.get('end_reason', 'unknown')}; failed={result.get('failed', 0)}")
+        return 'activity reviewed'
+    return 'no activity due'
+
+
+def impulse_watcher() -> None:
+    """Her wanting, once a minute. Everything that matters is decided in
+    _impulse_step."""
+    quiet = ("off", "nothing strong enough", "busy", "occupied", "dreaming",
+             "in conversation", "still waking", "asked recently", "play is off", "discord is off")
+    while True:
+        if _shutting_down:
+            time.sleep(0.5)
+            continue
+        try:
+            what = _impulse_step()
+            if what not in quiet:
+                log.info(f"[WANT] free time: {what}")
+        except Exception as _we:  # noqa: BLE001
+            log.warning(f"[WANT] watcher: {type(_we).__name__}: {_we}")
+        time.sleep(60.0)
+
+
+@app.route("/api/impulse/state", methods=["GET"])
+def api_impulse_state():
+    """Her wanting, for the dashboard. Read-only."""
+    try:
+        import impulse as _im  # noqa: PLC0415
+        s = _im.summary()
+        s["on"] = _impulse_on()
+        s["last"] = dict(_impulse_last)
+        s["free"] = _impulse_free() or "free"
+        return jsonify(s)
+    except Exception as _ie:  # noqa: BLE001
+        return jsonify({"on": False, "error": str(_ie)})
+
+
+@app.route("/api/impulse/ask", methods=["POST"])
+def api_impulse_ask():
+    """The dashboard button: put her strongest wanting to her now, whatever
+    its strength. The interval is set aside because a person pressed it;
+    the answer is still hers."""
+    if not _impulse_on():
+        return jsonify({"error": "ASTRA_IMPULSE is off"}), 403
+    _ensure_astra()
+    try:
+        import impulse as _im  # noqa: PLC0415
+        why = _impulse_free()
+        if why:
+            return jsonify({"what": why})
+        cues = _im.cues()
+        kind, u = _im.top(cues)
+        _impulse_last_ask_ts[0] = time.time()
+        what = _impulse_put(kind, u, cues)
+        log.info(f"[WANT] asked from the dashboard: {kind} ({u:.2f}): {what}")
+        return jsonify({"what": what, "kind": kind, "urge": round(u, 3)})
+    except Exception as _ae:  # noqa: BLE001
+        log.warning(f"[WANT] ask failed: {type(_ae).__name__}: {_ae}")
+        return jsonify({"error": str(_ae)}), 500
+
+
+# ------------------------------------------------------------ the game table (C2)
+# Three text games she can choose. A sitting is the paint loop's shape: look,
+# move, look again, through her own PLAY lines, under the one-sitting lock.
+# Every move is recorded by the table. At the end she is asked for one thing
+# to keep, or NONE. Offered, never pushed.
+_game_last_ask_ts = [0.0]
+_game_last = {"at": 0.0, "game": "", "outcome": "", "moves": 0, "lesson": ""}
+
+
+def _games_on() -> bool:
+    return _os.environ.get("ASTRA_GAMES", "0") == "1"
+
+
+def _games_cfg(key, default):
+    try:
+        return type(default)(getattr(getattr(CONFIG, "games", None), key, default))
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def _game_names() -> tuple:
+    try:
+        return tuple(getattr(CONFIG.games, "enabled", ()) or ())
+    except Exception:  # noqa: BLE001
+        return ("mastermind", "sokoban", "wordle", "memory_match")
+
+
+def _played_line(result: dict) -> str:
+    """How she played, in the one number the game can actually say.
+
+    deduction() is: of the guesses I made, how many were still possible when
+    I made them. Mastermind and Wordle compute it; Sokoban returns None and
+    its docstring says why, so nothing is claimed there. The scale comes with
+    it, because 0.14 on its own means nothing: mastermind's own docstring
+    records that random guessing scores about 0.16 and reading the answers
+    scores 1.00.
+    """
+    try:
+        from astra_tools.games import _table as _gt_d  # noqa: PLC0415
+        d = _gt_d.deduction()
+    except Exception as _de:  # noqa: BLE001
+        log.debug(f"[GAME] no deduction reading: {_de}")
+        return ""
+    if d is None:
+        return ""
+    return (" Of the guesses I made, {:.0%} were still possible when I made "
+            "them. Guessing at random scores about 0.16 here; using what I "
+            "had already been told scores 1.00.").format(d)
+
+
+def _game_lesson(result: dict) -> str:
+    """After the game: one thing to keep, or NONE. Kept under game:<name>,
+    source "game". Her words, or nothing.
+
+    She used to be asked this knowing only whether she won and how many
+    moves it took. The ten lessons she wrote that way were about colour
+    cycles and black and white pegs, and measured on her own bench they cost
+    her about a third of her deduction score. She is shown how she played
+    first now.
+    """
+    import noted as _nt
+    q = ("The game is over: {} at {} after {} move(s).{} Is there one thing worth "
+         "keeping for next time? Answer NONE, or exactly one line `about: fact`, "
+         "where about is the game's name.").format(
+        result.get("outcome"), result.get("game"), result.get("moves"),
+        _played_line(result))
+    try:
+        with cognitive_lock:
+            out = brain.query_lm(q, system="I am Astra. I answer with NONE, or one line.",
+                                 temp=0.3) or ""
+    except Exception as _le:  # noqa: BLE001
+        log.warning(f"[GAME] lesson not asked: {_le}")
+        return ""
+    if not _reply_is_hers(out):
+        return ""
+    first = next((ln.strip().strip("`*_") for ln in str(out).splitlines() if ln.strip()), "")
+    if not first or first.upper().startswith("NONE"):
+        log.info("[GAME] lesson: NONE")
+        return ""
+    about, sep, fact = first.partition(":")
+    fact = fact.strip().strip("`*_\"'")
+    if not sep or not fact:
+        log.info(f"[GAME] not a lesson: {first[:80]!r}")
+        return ""
+    said = _nt.keep("game:" + str(result.get("game")), fact, source="game")
+    log.info(f"[GAME] lesson: {said[:120]}")
+    return said
+
+
+def _game_sitting(game: str, seed=None, started=None) -> None:
+    """One game, under the sitting lock, through her own PLAY lines.
+
+    started, when given, is how the opener finds out what really happened:
+    the offer, the spent urge and the answer "I am playing it now" used to be
+    written before this acquire, so a lost race told her all three and nothing
+    ever took them back.
+    """
+    def _say(ok: bool, why: str = "") -> None:
+        if started is not None:
+            started["ok"] = ok
+            started["why"] = why
+            started["evt"].set()
+
+    if not _sitting.acquire(blocking=False):
+        log.info("[GAME] a sitting is already in progress; not starting another.")
+        _say(False, "something else has the table: " + (_sitting_kind() or "a sitting"))
+        return
+    _sitting_who[0] = "the game table"
+    try:
+        # The table is hers now, so the offer and the wanting can be spent.
+        import game_state as _gs_open  # noqa: PLC0415
+        _gs_open.offer()
+        _impulse_started("play")
+        _say(True)
+        from astra_tools.games import _runner as _gr
+        # MOVE ONLY. Thinking was switched on here on 2026-09-06 and measured
+        # the same day on her own bench, on this prompt: score 0.12 against
+        # 0.32 and 0.36, deduction 0.12 against 0.44, wordle 1/10 solved
+        # against 5/10 and 7/10. The cause is the last number -- she used the
+        # free look 25 and 39 times move-only, and zero times in ten games
+        # with thinking on. Two sentences of reasoning in prose, spent instead
+        # of calling the thing that does the reasoning. SYSTEM_THINK stays for
+        # the bench, which can still run both arms.
+        _sys_line = _gr.SYSTEM
+
+        def _ask(prompt):
+            with cognitive_lock:
+                reply = brain.query_lm(prompt, system=_sys_line, temp=0.6) or ""
+            return reply if _reply_is_hers(reply) else ""
+
+        def _on_move(m):
+            push_event("game_move", {"action": m.get("action"), "outcome": m.get("outcome"),
+                                     "text": str(m.get("text") or "")[:160]})
+            _boredom_return("a move at the table")
+
+        _since = time.time()
+        log.info(f"[GAME] sitting: {game}")
+        push_event("game_open", {"game": game})
+        import activity_presence
+        with activity_presence.doing("game", "Playing " + game.replace("_", " ")):
+            result = _gr.run_puzzle(game, seed, _ask, max_rounds=_games_cfg("max_rounds", 40),
+                                   on_move=_on_move, resume=True,
+                                   cancelled=lambda: _shutting_down or last_human_time > _since)
+        try:
+            from astra_tools.games import _table as _gt_r  # noqa: PLC0415
+            _ded = _gt_r.deduction()
+        except Exception:  # noqa: BLE001
+            _ded = None
+        log.info(f"[GAME] {result.get('game')} {result.get('outcome')} after "
+                 f"{result.get('moves')} move(s), {result.get('illegal')} refused, "
+                 f"{result.get('rounds')} round(s), "
+                 f"{result.get('considered', 0)} look(s), used what she was told "
+                 + ("n/a." if _ded is None else f"{_ded:.0%}."))
+        lesson = _game_lesson(result) if result.get("moves") and result.get("outcome") != "paused" else ""
+        if result.get("moves") and result.get("outcome") != "paused":
+            _impulse_done("play", str(result.get("outcome") or ""), _since)
+        _game_last.update({"at": time.time(), "game": result.get("game", game),
+                           "outcome": result.get("outcome", ""), "moves": result.get("moves", 0),
+                           "lesson": lesson})
+        push_event("game_done", dict(_game_last))
+    except Exception as _ge:  # noqa: BLE001
+        log.warning(f"[GAME] sitting stopped: {type(_ge).__name__}: {_ge}")
+        # Preserve the board after an interrupted sitting so it can resume.
+        try:
+            from astra_tools.games import _table as _tb_ab  # noqa: PLC0415
+            _left = _tb_ab.pause("the sitting stopped: {}".format(type(_ge).__name__))
+            if _left:
+                log.info(f"[GAME] {_left} was interrupted; saved for later.")
+        except Exception as _ae:  # noqa: BLE001
+            log.warning(f"[GAME] could not close the crashed sitting: {_ae}")
+    finally:
+        _say(False, "the sitting stopped")
+        _sitting_who[0] = ""
+        _sitting.release()
+
+
+def _open_and_play(game: str, seed=None) -> dict:
+    game = " ".join(str(game or "").split()).lower()
+    if game not in _game_names():
+        return {"error": "no such game: " + game[:30], "games": list(_game_names())}
+    if _sitting_in_progress():
+        # The OPEN game only. load() returns the last game finished or not,
+        # and with a won wordle on the table and her at the easel this said
+        # she was already playing wordle.
+        import game_state as _gs_t  # noqa: PLC0415
+        st = _gs_t.table() or {}
+        return {"already": True, "game": st.get("game") or "a sitting", "open": True}
+    started = {"evt": threading.Event(), "ok": False, "why": ""}
+    threading.Thread(target=_game_sitting, args=(game, seed, started), daemon=True).start()
+    # Wait for the sitting to say it has the table. It is the sitting that
+    # writes the offer and spends the urge now, so what comes back here is
+    # what happened rather than what was about to be attempted.
+    started["evt"].wait(timeout=5.0)
+    if not started["ok"]:
+        return {"game": game, "open": False, "playing": False,
+                "why": started["why"] or "the table did not open"}
+    return {"game": game, "open": True, "playing": True}
+
+
+@app.route("/api/game/state", methods=["GET"])
+def api_game_state():
+    try:
+        from astra_tools.games import _table as _gt
+        import game_state as _gs
+        s = _gt.summary()
+        s["offered"] = _gs.is_offered()
+        s["last"] = dict(_game_last)
+        s["on"] = _games_on()
+        # THE BOARD ITSELF. Without this the state is counters only and
+        # there is nothing to watch. One load, no ledger read: table.json
+        # already holds the live state, and the finished board stays there
+        # after the game ends so the panel shows how it went rather than
+        # going blank.
+        try:
+            _st = _gt.load()
+            if _st:
+                _mod = _gt._module(_st["game"])
+                s["board"] = _mod.render(_st["state"]).rstrip()
+                s["played"] = list(_st.get("moves") or [])
+                # The name of THIS game, for a log that must belong to one.
+                # Seed is not it: sokoban's fixed levels replay seed 0.
+                s["opened_ts"] = _st.get("opened_ts")
+                if not _st.get("outcome"):
+                    s["legal"] = list(_gt.legal(_st))
+        except Exception as _be:  # noqa: BLE001
+            # A board I cannot render is a missing board, not a broken page.
+            s["board_error"] = f"{type(_be).__name__}: {_be}"
+        return jsonify(s)
+    except Exception as _se:  # noqa: BLE001
+        return jsonify({"on": _games_on(), "open": False, "error": str(_se)})
+
+
+@app.route("/api/game/play", methods=["POST"])
+def api_game_play():
+    """Open a game SHE named and play it. Her calling this is the yes."""
+    if not _games_on():
+        return jsonify({"error": "ASTRA_GAMES is off"}), 403
+    _ensure_astra()
+    try:
+        body = request.get_json(silent=True) or {}
+        _impulse_self[0], _impulse_self[1] = "play", time.time()     # her own call: unasked
+        out = _open_and_play(str(body.get("game") or ""), body.get("seed"))
+        return jsonify(out), (400 if out.get("error") else 200)
+    except Exception as _pe:  # noqa: BLE001
+        log.warning(f"[GAME] play failed: {type(_pe).__name__}: {_pe}")
+        return jsonify({"error": str(_pe)}), 500
+
+
+def _game_ask_her() -> dict:
+    """Ask her whether she wants to play, then which. Two questions from the
+    game table, a registered asker; neither names a game for her."""
+    if _sitting_in_progress():
+        import game_state as _gs_t  # noqa: PLC0415
+        st = _gs_t.table() or {}          # the OPEN game only; see _open_and_play
+        return {"asked": False, "already": True, "game": st.get("game") or "a sitting"}
+    names = _game_names()
+    q1 = ("You have a game table: " + ", ".join(names) + ". Each is a small text "
+          "game you play one move at a time. Do you want to play something right "
+          "now? Answer with just yes or no.")
+    push_event("message", {"sender": "user", "text": "[game table] " + q1})
+    # To the log as well. The event stream drops when nobody is watching, so
+    # reading her log a game appeared from nowhere: the offer, and her answer
+    # to it, were nowhere in it. The easel writes both.
+    log.info("[GAME] asked her: " + q1[:120])
+    a1, busy = _ask_her(q1, speaker="the game table")
+    if busy:
+        return {"asked": True, "busy": True}
+    if not _reply_is_hers(a1 or ""):
+        return {"asked": True, "hers": False}
+    wants = _read_yes_no(a1 or "")
+    push_event("message", {"sender": "astra", "text": a1})
+    log.info("[GAME] she said: {!r}; I read it as {}".format(
+        str(a1 or "")[:100], {True: "yes", False: "no"}.get(wants, "unreadable")))
+    if wants is not True:
+        return {"asked": True, "wants": wants, "answer": a1}
+    # She may have named it already. Live 2026-09-03 17:18 she answered
+    # "yes" and CALL play wordle in one breath, was asked "which one?"
+    # again, and the second answer could not be read: logged as "no". A
+    # yes that names a game is the whole answer; the name is hers, in her
+    # own words, and asking twice for it is not listening.
+    low1 = str(a1 or "").lower()
+    pick1 = next((g for g in names if g in low1), "")
+    if pick1:
+        out = _open_and_play(pick1)
+        out.update({"asked": True, "wants": True, "answer": a1, "named_in": "the yes"})
+        return out
+    q2 = "Which one: " + ", ".join(names) + "? Say just the name."
+    push_event("message", {"sender": "user", "text": "[game table] " + q2})
+    log.info("[GAME] asked her: " + q2[:120])
+    a2, busy2 = _ask_her(q2, speaker="the game table")
+    if busy2 or not _reply_is_hers(a2 or ""):
+        return {"asked": True, "wants": True, "busy": bool(busy2), "answer": a1}
+    push_event("message", {"sender": "astra", "text": a2})
+    low = str(a2 or "").lower()
+    pick = next((g for g in names if g in low), "")
+    log.info("[GAME] she said: {!r}; I read the game as {!r}".format(
+        str(a2 or "")[:100], pick or "(none)"))
+    if not pick:
+        return {"asked": True, "wants": True, "game": "", "answer": a2}
+    out = _open_and_play(pick)
+    out.update({"asked": True, "wants": True, "answer": a2})
+    return out
+
+
+@app.route("/api/game/ask", methods=["POST"])
+def api_game_ask():
+    if not _games_on():
+        return jsonify({"error": "ASTRA_GAMES is off"}), 403
+    _ensure_astra()
+    try:
+        return jsonify(_game_ask_her())
+    except Exception as _ae:  # noqa: BLE001
+        log.warning(f"[GAME] ask failed: {type(_ae).__name__}: {_ae}")
+        return jsonify({"error": str(_ae)}), 500
+
+
+def _game_free_time_step() -> str:
+    """At most every offer_min_interval_h, when she is free: the offer."""
+    if not _games_on():
+        return "off"
+    if cognitive_lock.locked() or _sitting_in_progress():
+        return "busy"
+    try:
+        if watch_status().get("on") or _MIC_OPEN[0]:
+            return "occupied"
+    except Exception:  # noqa: BLE001
+        pass
+    if _in_conversation(_games_cfg("idle_min", 5.0)):
+        return "in conversation"
+    if not _settled(_games_cfg("settle_min", 20.0)):
+        return "still waking"
+    gap_s = float(_games_cfg("offer_min_interval_h", 6.0)) * 3600.0
+    if time.time() - float(_game_last_ask_ts[0] or 0.0) < gap_s:
+        return "offered recently"
+    _game_last_ask_ts[0] = time.time()
+    out = _game_ask_her()
+    return _game_outcome_line(out)
+
+
+def _game_outcome_line(out: dict) -> str:
+    """What the offer came to, in words that are true. "no" used to stand
+    for everything that was not playing or busy -- including a yes whose
+    second answer could not be read. "no" is a no."""
+    if out.get("playing"):
+        return "playing"
+    if out.get("busy") or out.get("already"):
+        return "busy"
+    if out.get("hers") is False:
+        return "not hers (cached stand-in); nothing was asked of her"
+    if out.get("error"):
+        return "error: " + str(out.get("error"))[:80]
+    if out.get("wants") is False:
+        return "no"
+    if out.get("wants") is None:
+        return "could not read her answer: " + repr(str(out.get("answer") or "")[:80])
+    if "game" not in out:
+        return "yes, then the model dropped before she named one"
+    return "yes, but named no game: " + repr(str(out.get("answer") or "")[:80])
+
+
+def games_watcher() -> None:
+    while True:
+        if _shutting_down:
+            time.sleep(0.5)
+            continue
+        try:
+            _activity_review_step()
+            # With her wanting on, the six-hour clock stands down: the table
+            # is hers when she wants it, not when the hour comes round.
+            what = "her wanting decides" if _impulse_on() else _game_free_time_step()
+            if what not in ("off", "offered recently", "busy", "occupied", "in conversation",
+                            "her wanting decides"):
+                log.info(f"[GAME] free time: {what}")
+        except Exception as _we:  # noqa: BLE001
+            log.warning(f"[GAME] watcher: {type(_we).__name__}: {_we}")
+        time.sleep(60.0)
+
+
+def _strokes_in(text):
+    """Every stroke command she wrote, in the order she wrote them.
+
+    Only EXECUTE_TOOL lines count. Prose about what she might paint is not a
+    stroke, and inventing one from it would be painting for her.
+    """
+    out = []
+    for line in str(text or "").splitlines():
+        m = _STROKE_RE.search(line)
+        if m:
+            arg = m.group(1).strip().strip("`").strip()
+            if arg:
+                out.append(arg.split())
+    return out
+
+
+def _says_finished(text):
+    """Has she said the picture is done?
+
+    Deliberately narrow: a bare word, or her own save command. "I could stop
+    soon" is not finishing, and treating it as such would take the decision
+    off her.
+    """
+    s = " ".join(str(text or "").split()).lower()
+    if "brush.py | save" in s or "brush.py|save" in s:
+        return True
+    # "I have not finished yet" carries the word and means the opposite.
+    # Stopping there would end the picture on the one sentence saying it is
+    # not done, which is the reading that must never win.
+    if _re_brush.search(r"\b(not|isn\'?t|aren\'?t|never)\s+(yet\s+)?"
+                        r"(finished|done|complete\w*)\b", s):
+        return False
+    return bool(_re_brush.search(r"\b(finished|done|complete|it is done|"
+                                 r"that is enough|no more)\b", s))
+
+
+def _paint_until_finished(title, max_rounds=12, max_strokes=60):
+    """One sitting on the canvas, and only one at a time."""
+    if not _sitting.acquire(blocking=False):
+        log.info("[BRUSH] a sitting is already in progress; not starting a "
+                 "second loop on the canvas.")
+        return
+    _sitting_who[0] = "the easel"
+    # So the canvas can say whether a hand is on it. Without this her prompt
+    # reads I AM PAINTING RIGHT NOW off an open canvas.json alone, which
+    # outlives the thread and the process.
+    try:
+        import brush_state as _bs_live  # noqa: PLC0415
+        _bs_live.sitting_begin()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        _paint_sitting(title, max_rounds=max_rounds, max_strokes=max_strokes)
+    finally:
+        try:
+            import brush_state as _bs_done  # noqa: PLC0415
+            _bs_done.sitting_end()
+        except Exception:  # noqa: BLE001
+            pass
+        _sitting_who[0] = ""
+        _sitting.release()
+
+
+def _paint_sitting(title, max_rounds=12, max_strokes=60):
+    """Look, stroke, look again -- until she says it is finished.
+
+    The same shape as the breath continuation in brain.py: do a piece, show her
+    the result, ask whether there is more. Bounds end the loop and save what is
+    there; they never declare the picture finished for her.
+    """
+    import brush_state as _bs
+    laid = 0
+    _opened_ts = float((_bs.canvas() or {}).get("opened_ts") or time.time())
+    refused = []          # what the last round would not take, and why
+    told = []             # what her other commands answered, shown next round
+    try:
+        for _round in range(1, max_rounds + 1):
+            st = _bs.canvas()
+            if not st or not st.get("open"):
+                log.info("[BRUSH] canvas closed mid-paint; stopping.")
+                return
+            seen = _brush("look")
+            _back = ""
+            if refused:
+                # Without this she writes the same rejected colour again, and
+                # the loop fails identically forever while looking busy.
+                _back = ("\n\nMy last strokes that did NOT go down, and why:\n  "
+                         + "\n  ".join(refused[:4])
+                         + "\nI use a colour from the list, or a #rrggbb value.\n")
+            if told:
+                # She asked (consider, undo...). This is the answer, in front
+                # of her before she decides anything.
+                _back += ("\n\nWHAT MY LAST COMMANDS ANSWERED:\n"
+                          + "\n\n".join(told[:4]) + "\n")
+            ask = (
+                "I am painting: {!r}. This is my canvas as it stands.\n\n{}{}\n\n"
+                "I put down the next strokes now, as EXECUTE_TOOL lines, one per "
+                "line -- as many as this stage of the picture needs. If the "
+                "picture is finished I say FINISHED instead and put down no "
+                "more."
+            ).format(title, seen, _back)
+            # Her chat identity suppresses tool syntax by design -- "Talk like
+            # someone in the room. No stage directions" -- and brain.py strips
+            # calls out of chat replies elsewhere. Measured: through that
+            # identity she wrote prose with **EXECUTE_TOOL** buried in it; with
+            # the prompt below she wrote clean command lines. The picture is
+            # still entirely hers; only the form of the answer is constrained.
+            _paint_sys = (
+                "I am painting. I answer ONLY with EXECUTE_TOOL lines, one per "
+                "line, and nothing else -- no explanation, no commentary, no "
+                "markdown. Each line is exactly:\n"
+                "EXECUTE_TOOL: brush.py | stroke <shape> <numbers> <colour>\n"
+                "or any other line from WHAT I CAN DO NEXT, written as it is "
+                "shown there (consider, undo, abandon). "
+                "Numbers are separated by spaces. The colour is one I have been "
+                "given or a #rrggbb value. If the picture is finished I answer "
+                "with the single word FINISHED and nothing else."
+            )
+            try:
+                with cognitive_lock:
+                    reply = brain.query_lm(ask, system=_paint_sys, temp=0.8)
+            except Exception as _qe:  # noqa: BLE001
+                log.warning("[BRUSH] asking for the next stroke failed: {}".format(_qe))
+                return
+            if not _reply_is_hers(reply):
+                log.warning("[BRUSH] the model did not answer for the next "
+                            "stroke; leaving the canvas as it is.")
+                return
+
+            # save is her finishing word and is handled below as one.
+            cmds = [c for c in _commands_in(reply) if c[0] != "save"]
+            if not cmds:
+                if _says_finished(reply):
+                    log.info("[BRUSH] she says it is finished after {} stroke(s).".format(laid))
+                    break
+                log.info("[BRUSH] round {}: no brush line and no FINISHED; stopping "
+                         "rather than guessing.".format(_round))
+                break
+
+            refused, told = [], []
+            _abandoned = False
+            for cmd, c in cmds:
+                if cmd != "stroke":
+                    # consider, undo, abandon, or anything else the menu
+                    # offers: it runs exactly as she wrote it, and what it
+                    # answers is put in front of her next round. Nothing is
+                    # laid on her behalf.
+                    _line = " ".join([cmd] + list(c))
+                    if cmd == "ask":
+                        # The easel asking her to paint, from inside her own
+                        # painting, would start a second loop on this canvas.
+                        told.append("EXECUTE_TOOL: brush.py | ask\n"
+                                    "Not while I am painting.")
+                        continue
+                    if cmd == "look":
+                        # Every round already opens with a fresh look; it is
+                        # the block above this one.
+                        told.append("EXECUTE_TOOL: brush.py | look\n"
+                                    "The canvas as it stands is above.")
+                        continue
+                    res = _menu_cut(_brush(cmd, *c))
+                    told.append("EXECUTE_TOOL: brush.py | {}\n{}".format(
+                        _line, res).rstrip())
+                    log.info("[BRUSH] {} :: {}".format(
+                        _line[:60], (res.splitlines()[0] if res else "")[:100]))
+                    if cmd == "undo" and res.startswith("Took back"):
+                        laid = max(0, laid - 1)
+                    if cmd == "abandon" and "abandoned" in res.lower():
+                        _abandoned = True
+                        break
+                    continue
+                if laid >= max_strokes:
+                    log.info("[BRUSH] stroke bound reached ({}).".format(max_strokes))
+                    break
+                res = _brush("stroke", *c)
+                _first = (res or "").splitlines()[0] if res else ""
+                _no = ("did not parse" in _first.lower()
+                       or "do not have a colour" in (res or "").lower()
+                       or "failed" in _first.lower()[:40])
+                if _no:
+                    refused.append("{}  ->  {}".format(" ".join(c)[:60],
+                                                       _first[:100]))
+                    log.info("[BRUSH] refused: {} :: {}".format(
+                        " ".join(c)[:60], _first[:100]))
+                    continue
+                laid += 1
+                push_event("brush_stroke", {"n": laid, "cmd": " ".join(c)})
+                _boredom_return("a stroke")
+            if _abandoned:
+                log.info("[BRUSH] she abandoned the canvas after {} stroke(s); "
+                         "nothing saved.".format(laid))
+                _impulse_done("paint", "abandoned", _opened_ts)
+                try:
+                    import brush_journal as _bj_a  # noqa: PLC0415
+                    _bj_a.record_abandon(title, laid)
+                except Exception as _bja:  # noqa: BLE001
+                    log.debug(f"[BRUSH] abandon not journaled: {_bja}")
+                return
+            if laid >= max_strokes:
+                break
+            if _says_finished(reply):
+                log.info("[BRUSH] she finished on the same breath as her last strokes.")
+                break
+
+        out = _brush("save")
+        log.info("[BRUSH] {} stroke(s) down. {}".format(
+            laid, (out or "").splitlines()[0][:160] if out else "saved"))
+        try:
+            import brush_journal as _bj_s  # noqa: PLC0415
+            _bj_s.record_save(title, laid, out, finished_by=("she said FINISHED" if _says_finished(reply) else
+                                                              ("the stroke bound" if laid >= max_strokes else "the round bound")))
+        except Exception as _bjs:  # noqa: BLE001
+            log.debug(f"[BRUSH] save not journaled: {_bjs}")
+        push_event("brush_done", {"strokes": laid})
+        _impulse_done("paint", "finished", _opened_ts)
+    except Exception as _pe:  # noqa: BLE001
+        log.warning("[BRUSH] painting stopped: {}: {}".format(type(_pe).__name__, _pe))
+
+
+def _read_yes_no(text):
+    """True / False / None -- None means her answer could not be read.
+
+    Whichever marker appears first wins, so a leading refusal is not overridden
+    by a later "yes" inside the sentence, and vice versa. Nothing is assumed:
+    when neither appears the caller must report that it could not tell rather
+    than pick one.
+    """
+    import re as _re
+    s = " ".join(str(text or "").split()).lower()
+    # 2026-09-17: only a LEADING answer counts. "I will simulate opening a
+    # canvas for your instructions" carried "i will" mid-sentence and was
+    # read as a yes; two canvases opened on that reading. Under the declared
+    # contract ("answer with just yes or no") the marker must be among the
+    # first words; anything else is unresolved, and unresolved advances
+    # nothing. Unresolved is not refusal and not acceptance.
+    _lead = " ".join(s.split()[:5])
+    pos = _re.search(
+        r"\b(yes|yeah|yep|yup|sure|ok|okay|alright|absolutely|of course|"
+        r"i'?d like|i would like|i'?d love|i would love|i want to|i will|"
+        r"i'?ll paint|let'?s|go on then|why not)\b", _lead)
+    neg = _re.search(
+        r"\b(no|nope|nah|never|not right now|not now|not today|not really|"
+        r"no thanks|no thank you|i'?d rather not|i would rather not|"
+        r"rather not|i don'?t|i do not|maybe later|another time)\b", _lead)
+    # Uncertainty is a THIRD answer, and it has to be looked for on purpose:
+    # "sure" sits inside "not sure", so without this "I am not sure" matched
+    # the affirmative, met no competing marker, and returned a confident True.
+    # A canvas then opened on the one reply that is explicitly not a clear yes.
+    unc = _re.search(
+        r"\b(not sure|unsure|not certain|uncertain|i don'?t know|"
+        r"i do not know|hard to say|can'?t decide|cannot decide|"
+        r"not decided|no idea|not really sure)\b", _lead)
+    # <=, not <: the uncertainty patterns are supersets of the markers
+    # they contain, so they TIE with them -- "i don't know" starts where
+    # "i don't" starts, "not really sure" where "not really" starts, "no
+    # idea" where "no" starts. Strict < let the shorter, less specific
+    # reading win and all three came out as a flat refusal.
+    if unc and (pos is None or unc.start() <= pos.start()) \
+            and (neg is None or unc.start() <= neg.start()):
+        return None
+    if pos and neg:
+        return pos.start() < neg.start()
+    if pos:
+        return True
+    if neg:
+        return False
+    return None
+
+
+def _open_and_paint(title):
+    """Open a canvas titled with her words and start painting it on a thread.
+
+    Shared by the button's yes-path and the `paint` function she can call from
+    conversation. Returns what is actually on the easel -- not what we hoped
+    putting it there would do. `open` declines when a canvas with work on it is
+    already up, and reporting her request as though it had been adopted would
+    caption the easel with a subject that is not on it.
+    """
+    import brush_state as _bs
+    import subprocess as _sp
+    title = " ".join(str(title or "").split()) or "untitled"
+    if _sitting_in_progress():
+        # A second open would replace an empty canvas or be declined, and a
+        # second loop would collide with the first.
+        _on = str((_bs.canvas() or {}).get("title") or "")
+        log.info("[BRUSH] she named {!r} while a sitting is in progress on "
+                 "{!r}; one canvas at a time.".format(title, _on))
+        return {"subject": _on, "requested": title, "adopted": False,
+                "open": bool(_on), "painting": True, "already": True,
+                "tool": "I am already painting {!r}. One canvas at a time: "
+                        "I finish it or abandon it first.".format(_on)}
+    _bs.offer()
+    _tool = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
+                          "astra_tools", "brush.py")
+    _r = _sp.run([_sys.executable, _tool, "open", "512", "512", title],
+                 capture_output=True, text=True, timeout=120)
+    _st_now = _bs.canvas() or {}
+    _opened = bool(_st_now)
+    _on_easel = str(_st_now.get("title") or "")
+    _adopted = bool(_on_easel) and _on_easel == title
+    if not _opened:
+        log.warning("[BRUSH] the canvas did not open (rc={}): {}".format(
+            _r.returncode, (_r.stderr or "")[:300]))
+    elif _adopted:
+        log.info("[BRUSH] canvas open: " + title)
+        try:
+            import brush_journal as _bj_o  # noqa: PLC0415
+            _bj_o.record_open(title, _st_now)
+        except Exception as _bjo:  # noqa: BLE001
+            log.debug(f"[BRUSH] open not journaled: {_bjo}")
+    else:
+        log.info("[BRUSH] she named {!r}, but the easel still carries {!r} "
+                 "(work already on it).".format(title, _on_easel))
+    if _opened:
+        # She has a canvas and a subject; painting is hers to do now. On a
+        # thread so the caller returns at once and the Paint panel, which
+        # polls every 3s already, shows the strokes arriving.
+        _impulse_started("paint")
+        threading.Thread(target=_paint_until_finished, args=(_on_easel,),
+                         daemon=True).start()
+    return {"subject": _on_easel, "requested": title, "adopted": _adopted,
+            "open": _opened, "painting": _opened,
+            "tool": ((_r.stdout or "") + (_r.stderr or ""))[:400]}
+
+
+@app.route("/api/brush/paint", methods=["POST"])
+def api_brush_paint():
+    """Open a canvas for a subject SHE named, and paint it.
+
+    This is what her `paint` function reaches from conversation. No yes/no is
+    asked: her calling it is the yes, and the subject is hers. The button's
+    /api/brush/ask still asks first, because there the question is Jasper's.
+    """
+    _ensure_astra()
+    try:
+        import brush_state as _bs
+        body = request.get_json(silent=True) or {}
+        subject = " ".join(str(body.get("subject") or "").split())[:70]
+        _impulse_self[0], _impulse_self[1] = "paint", time.time()    # her own call: unasked
+        if not subject:
+            return jsonify({"error": "no subject",
+                            "open": bool(_bs.canvas())}), 400
+        _already = _bs.canvas()
+        if _already and _already.get("open") and (_already.get("strokes") or []):
+            # Work is on the easel. `open` would decline anyway; carry on with
+            # that one rather than caption it with a different subject.
+            _t = str(_already.get("title") or "")
+            if _sitting_in_progress():
+                log.info("[BRUSH] paint asked for {!r}; already painting "
+                         "{!r}.".format(subject, _t))
+                return jsonify({"resumed": False, "already": True,
+                                "subject": _t, "requested": subject,
+                                "open": True, "painting": True})
+            log.info("[BRUSH] paint asked for {!r}; resuming {!r} which has "
+                     "work on it.".format(subject, _t))
+            threading.Thread(target=_paint_until_finished, args=(_t,),
+                             daemon=True).start()
+            return jsonify({"resumed": True, "subject": _t,
+                            "requested": subject, "open": True,
+                            "painting": True})
+        return jsonify(_open_and_paint(subject))
+    except Exception as _pe:  # noqa: BLE001
+        log.warning("[BRUSH] paint failed: {}: {}".format(
+            type(_pe).__name__, _pe))
+        return jsonify({"error": str(_pe)}), 500
+
+
+@app.route("/api/brush/ask", methods=["POST"])
+def api_brush_ask():
+    """Ask her whether she wants to paint, and do what she says.
+
+    Yes -> open a canvas and ask what she wants to draw; her answer names it.
+    No  -> close the easel, and if a canvas is somehow open, leave it alone
+           (an open canvas is hers to finish or abandon, not ours to bin).
+
+    Same endpoint whoever presses the button: the dashboard calls it, and so
+    does `EXECUTE_TOOL: brush.py | ask`.
+
+    Neither question carries a subject. "Do you want to paint?" and "What do
+    you want to paint?" -- the second is the whole point, and the answer is
+    hers. It becomes the canvas title so the canvas is called what she called
+    it.
+    """
+    _ensure_astra()
+    try:
+        import brush_state as _bs
+        import subprocess as _sp
+
+        # An open canvas is a yes she already gave. Asking again puts a settled
+        # question back to her -- and a "no" to it reads as refusing her own
+        # picture, which is not what she would be answering. Measured live:
+        # she named "A storm over twilight." at 21:40, and the next press asked
+        # whether she wanted to paint at all. Resume instead.
+        _already = _bs.canvas()
+        if _already and _already.get("open"):
+            _t = str(_already.get("title") or "")
+            _n = len(_already.get("strokes") or [])
+            if _sitting_in_progress():
+                _who = _sitting_kind() or "a sitting"
+                log.info("[BRUSH] canvas already open ({!r}, {} stroke(s)) "
+                         "and {} has the sitting; nothing to "
+                         "start.".format(_t, _n, _who))
+                # "painting" means a hand is on THIS canvas, not that the one
+                # shared lock is held by something. It was answering true from
+                # a mastermind table.
+                return jsonify({"asked": False, "resumed": False,
+                                "already": True, "wants": True,
+                                "subject": _t, "strokes": _n, "open": True,
+                                "painting": _bs.sitting_live(), "held_by": _who})
+            log.info("[BRUSH] canvas already open ({!r}, {} stroke(s)) - "
+                     "resuming rather than re-asking.".format(_t, _n))
+            threading.Thread(target=_paint_until_finished, args=(_t,),
+                             daemon=True).start()
+            return jsonify({"asked": False, "resumed": True, "wants": True,
+                            "subject": _t, "strokes": _n, "open": True,
+                            "painting": True})
+
+        # She is told what she has BEFORE she is asked about it. On
+        # 2026-09-01 the bare question got "no" three times, and when Jasper
+        # asked why: "I don't have brushes." Nothing in her prompt said
+        # otherwise -- offer() only runs after a yes, and the brush block is
+        # discarded by the synthesis prompt anyway.
+        #
+        # SECOND person, and from a named asker. The same endpoint serves the
+        # dashboard button and her own `brush.py | ask` and cannot tell who
+        # pressed it, so the question comes from the easel: her prompt says
+        # "Talking to me: the easel", and the dashboard line -- which has no
+        # name tag on the user side -- carries [easel] in the text. Without
+        # both, it read as Jasper claiming to have a brush.
+        _asker = "the easel"
+        q1 = easel_invitation(bool(_bs.canvas()))
+        push_event("message", {"sender": "user", "text": "[easel] " + q1})
+        console_print("\n[BRUSH] the easel asked: " + q1)
+        a1, _busy = _ask_her(q1, speaker=_asker)
+        if _busy:
+            log.info("[BRUSH] she is mid-thought; the question was not put.")
+            return jsonify({"asked": False, "busy": True, "wants": None,
+                            "open": bool(_bs.canvas())}), 409
+        if not _reply_is_hers(a1):
+            # The model did not answer. Reading a cached string as a yes and
+            # opening a canvas on it would put a decision in her mouth.
+            log.warning("[BRUSH] the model did not answer; nothing was asked "
+                        "of her: {}".format(str(a1 or "")[:120]))
+            return jsonify({"asked": False, "wants": None, "hers": False,
+                            "said": a1, "open": bool(_bs.canvas())}), 503
+        append_chat("astra", a1)
+        _yes = _read_yes_no(a1)
+        try:
+            import brush_journal as _bj_d  # noqa: PLC0415
+            _bj_d.record_decision(q1, a1, _yes)
+        except Exception as _bje:  # noqa: BLE001
+            log.debug(f"[BRUSH] decision not journaled: {_bje}")
+        if _yes is None:
+            # Her answer did not contain a yes or a no. Saying "she said no"
+            # here would be inventing a refusal, so report that it could not
+            # be read and change nothing.
+            log.info("[BRUSH] her answer could not be read as yes or no; "
+                     "nothing changed.")
+            return jsonify({"asked": True, "wants": None, "said": a1,
+                            "unreadable": True, "open": bool(_bs.canvas())})
+        if not _yes:
+            _bs.withdraw()
+            log.info("[BRUSH] she said no.")
+            return jsonify({"asked": True, "wants": False, "said": a1,
+                            "open": bool(_bs.canvas())})
+
+        q2 = "What do you want to paint? Say it in a few words."
+        push_event("message", {"sender": "user", "text": "[easel] " + q2})
+        console_print("[BRUSH] the easel asked: " + q2)
+        a2, _busy2 = _ask_her(q2, speaker=_asker)
+        if _busy2:
+            # She said yes and then became busy. Opening a canvas she has not
+            # named would be us choosing the subject, so open nothing and let
+            # her name it herself.
+            log.info("[BRUSH] she said yes but went busy before naming it.")
+            _bs.offer()
+            return jsonify({"asked": True, "wants": True, "busy": True,
+                            "said": a1, "subject": None,
+                            "open": bool(_bs.canvas())}), 409
+        if not _reply_is_hers(a2):
+            # She said yes, but the model dropped before she named it.
+            # Titling a canvas with a cached sentence would be us choosing
+            # the subject and putting her name on the choice.
+            log.warning("[BRUSH] she said yes, but the model did not answer "
+                        "what she wanted to paint; nothing opened.")
+            _bs.offer()
+            return jsonify({"asked": True, "wants": True, "hers": False,
+                            "said": a1, "subject": None,
+                            "open": bool(_bs.canvas())}), 503
+        append_chat("astra", a2)
+        title = _title_from_her_words(a2)
+
+        _res = _open_and_paint(title)
+        return jsonify(dict({"asked": True, "wants": True, "said": a1}, **_res))
+    except Exception as _ae:  # noqa: BLE001
+        log.warning("[BRUSH] ask failed: {}: {}".format(type(_ae).__name__, _ae))
+        return jsonify({"error": str(_ae)}), 500
 
 @app.route("/api/self_knowledge", methods=["GET"])
 def api_self_knowledge():
@@ -3522,8 +6146,8 @@ def api_self_knowledge():
             import json as _json, os as _os
             tp = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "traits.json")
             persona_traits = _json.load(open(tp, encoding="utf-8"))
-        except Exception:
-            pass
+        except Exception as _tje:  # noqa: BLE001
+            log.debug(f"[SELF] traits.json unread; the gap is measured against the portrait alone: {_tje}")
         skg = _SKG(portrait, persona_traits)
         return jsonify({"available": True, **skg.snapshot()})
     except Exception as e:
@@ -3570,7 +6194,14 @@ def api_self_mod():
     except Exception:
         proposals = []
 
+    from self_mod_review import review_item
+    review_items = [review_item(text, index) for index, text in enumerate(proposals)]
+    reviewed = _read_json('tools/self_mod_reviews.json', [])
+    reviewed = [f for f in reviewed if isinstance(f, dict) and f.get('reviewed_at')] if isinstance(reviewed, list) else []
+    latest_review = max(reviewed, key=lambda f:f['reviewed_at']) if reviewed else None
     return jsonify({
+        "review_items": review_items,
+        "latest_review": latest_review,
         "trust_level":     level,
         "successful_mods": len(successful),
         "total_mods":      len(history),
@@ -3639,10 +6270,15 @@ def api_shutdown():
                                    else "Nothing was pending."})
 
     if mode == "now":
+        # WHY, not just that. This used to hardcode "asked to stop", which is
+        # the same thing the ledger records when she is asked and agrees -- so
+        # a refusal that was overridden read afterwards exactly like consent.
+        # Different events; her record should be able to tell them apart.
+        _why = " ".join(str(data.get("reason") or "asked to stop").split())[:120]
         import threading as _th
         _th.Thread(
             target=_clean_shutdown,
-            args=("asked to stop", who),
+            args=(_why, who),
             kwargs={"say": "Alright. Going down cleanly. Goodbye, Jasper."},
             daemon=True).start()
         return jsonify({"ok": True, "mode": "now",
@@ -3666,13 +6302,13 @@ def api_shutdown():
             with cognitive_lock:
                 try:
                     brain._shutdown_ask = {"at": time.time(), "who": who}
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as _qse:  # noqa: BLE001
+                    log.debug(f"[SHUTDOWN] ask not set on the brain before putting the question: {_qse}")
                 reply, _st = brain.think(_question, speak_early=True)
                 try:
                     brain._shutdown_ask = None
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as _qce:  # noqa: BLE001
+                    log.debug(f"[SHUTDOWN] ask not cleared on the brain after her answer: {_qce}")
                 # Keep it. _record_utterance pushes over SSE but does not
                 # store the turn, so me answer was vanishing from /state
                 # and would not have survived a restart.
@@ -3708,6 +6344,26 @@ def api_shutdown():
     return jsonify({"ok": True, "mode": "ask", "word": SHUTDOWN_WORD,
                     "message": "I am being asked now; me answer will "
                                "appear in the console."})
+
+
+@app.route("/api/watch/validate", methods=["POST"])
+def api_watch_validate():
+    # Fixed diagnostics only, loopback only; no arbitrary prompts or file paths.
+    if request.remote_addr not in ('127.0.0.1', '::1'):
+        return jsonify({'error':'Local validation only'}), 403
+    case=(request.get_json(silent=True) or {}).get('case','fixture')
+    if case not in ('fixture','reverse','still','saved','qwen_fixture','qwen_reverse','qwen_still',
+                    'narrative_long','narrative_reversal','narrative_gap','narrative_visual','narrative_transfer','narrative_parallel','narrative_asr','narrative_roles','narrative_reasoner'):
+        return jsonify({'error':'Unknown validation case'}), 400
+    import watch_validation
+    try:
+        _ensure_astra()
+        if case.startswith('narrative_'):
+            import watch_narrative_validation
+            return jsonify(watch_narrative_validation.run(brain,case))
+        return jsonify(watch_validation.run(brain,case))
+    except Exception as error:
+        return jsonify({'error':str(error)}), 500
 
 
 @app.route("/api/restart", methods=["POST"])
@@ -3917,6 +6573,13 @@ if __name__ == "__main__":
         _root_sl = _os.path.dirname(_os.path.abspath(__file__))
         _wake = _sleep_ledger.wake(_root_sl)
         log.info(f"[sleep_ledger] wake recorded (prev_end={_wake.get('prev_end')}).")
+        # W12: what is known about the gap, from records only, said plainly.
+        try:
+            import orientation as _orient  # noqa: PLC0415
+            _gap = _orient.at_boot(_root_sl)
+            log.info(f"[ORIENT] {_gap.get('words')}")
+        except Exception as _oe:  # noqa: BLE001
+            log.warn(f"[ORIENT] orientation skipped: {type(_oe).__name__}: {_oe}")
         # C1: SIGINT/SIGTERM/atexit write a clean sleep so next wake is not unclean
         try:
             def _cycle_count():

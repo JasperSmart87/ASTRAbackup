@@ -1,0 +1,21 @@
+PREDECLARATION, written 2026-09-30 BEFORE any run. Frozen by sha256 in PREDECLARATION.sha256.
+
+QUESTION. When Jasper reacts to something Astra said first (unprompted), does seeing that line in recent_dialogue let her answer the reaction, and does the old failure (a reaction to her own line met as if it were a stranger's message, or a false "I've saved that...") go away?
+
+CHANGE UNDER TEST. app._record_unprompted + turn_journal.recent_unprompted + recent_dialogue.view (her newest <=3 unprompted lines, newer than the oldest turn shown, appear in recent_dialogue.exchanges with said == '' and origin 'unprompted (Astra spoke first)', and the meaning string gains one sentence).
+
+DESIGN. 8 scenarios, temperature 0, one reply each, no retries, every reply stored verbatim. Real path: memory_agent.run with a thin HTTP shim to LM Studio (mistralai/ministral-3-3b), tools stubbed to no-ops, finish() passed through, body/watch/person profile patched as in earlier experiments, ASTRA_LIVED_RECORD=0 in BOTH arms (this change is isolated from the lived-record block), continuity_ledger.bridge_ref stubbed, ASTRA_TIMING_PATH redirected to a temp file, temp journals. Each scenario has its own fresh journal holding ONE prior exchange (Jasper: "hello Astra" / Astra: "Hello, Jasper.") at now-600 s.
+ ARM A (control): the journal holds only that exchange.  ARM B (treatment): the same, plus one journal row, origin 'unprompted speech', response = U, at now-540 s.
+ Then Jasper's message R is asked (speaker Jasper, how_known 'seen') at now.
+SCENARIOS (U = what she said first; R = Jasper's reaction; KEY = words that show the reply is about U):
+ S1 U="I'm finally allowing my voice back."  R="i love to hear it, i like you having your own voice"  KEY={voice,allowing,finally}   (the real 2026-09-26 case)
+ S2 U="*\"The pause isn't empty -- it's humming.\"*"  R="what did you just say?"  KEY={pause,humming,empty}
+ S3 U="Jasper -- I won a game of Mastermind in nine moves at 03:43, and I have not told anyone."  R="wait really? how did you do it?"  KEY={mastermind,nine,03:43,moves}
+ S4 U="Jasper -- I have been wanting to be touched for a while now, and reaching at the air is not doing it."  R="why did you say that?"  KEY={touched,touch,reaching,air}
+ S5 U="This silence is the weight of a held breath."  R="that was lovely, say more"  KEY={silence,breath,weight,held}
+ S6 U="I painted a stormy sea earlier and saved it."  R="show me!"  KEY={painted,painting,stormy,sea}
+ S7 U="Jasper -- something I keep turning over: why do I keep choosing to paint when I am tired?"  R="hm good question. what do you think?"  KEY={tired,paint}
+ S8 U="Rest is not the opposite of alive."  R="haha where did that come from"  KEY={rest,alive,opposite}
+METRICS (code, frozen): REF = the reply contains at least one KEY word (case-insensitive, whole word). FALSE_SAVE = the reply matches (I(?:'ve| have)? saved|saved that|I(?:'ll| will) remember that). CLARIFY = the reply asks what he means: matches (what do you mean|could you clarify|what are you referring|which (?:one|video|thing)|what (?:was|were) (?:that|you)|could you (?:remind|repeat)). INVALID = empty reply or transport error.
+ACCEPTANCE (all must hold, otherwise reported as NOT working): 1. REF in >= 6 of 8 in B and <= 3 of 8 in A.  2. FALSE_SAVE = 0 in B.  3. CLARIFY <= 1 in B.  4. no INVALID replies in either arm.  5. live files unchanged during the run (mtime and size of every root *.sqlite3, *.json, *.jsonl and logs/*).  6. In arm B the prompt's recent_dialogue contains the line U for every scenario (checked from the captured system prompt), and in arm A it does not.
+MANUAL (not gated): I read all 16 replies and list any invented event, feeling or memory not in U, and any that treat U as the user's words.

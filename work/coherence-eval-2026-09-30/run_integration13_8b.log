@@ -1,0 +1,388 @@
+[22:52:21] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.45G >= 5.50G
+[22:52:22] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-8b-bf16 ...
+Loading weights:   0%|          | 0/531 [00:00<?, ?it/s]Loading weights:   0%|          | 1/531 [00:00<07:10,  1.23it/s]Loading weights:   0%|          | 2/531 [00:01<06:58,  1.26it/s]Loading weights:   1%|          | 4/531 [00:01<03:06,  2.82it/s]Loading weights:   1%|          | 6/531 [00:01<01:59,  4.38it/s]Loading weights:   2%|▏         | 13/531 [00:02<00:43, 11.93it/s]Loading weights:   3%|▎         | 16/531 [00:02<00:39, 12.97it/s]Loading weights:   4%|▍         | 22/531 [00:02<00:27, 18.59it/s]Loading weights:   5%|▍         | 25/531 [00:02<00:28, 17.81it/s]Loading weights:   6%|▌         | 31/531 [00:02<00:21, 23.00it/s]Loading weights:   6%|▋         | 34/531 [00:02<00:23, 21.35it/s]Loading weights:   8%|▊         | 40/531 [00:03<00:18, 26.10it/s]Loading weights:   8%|▊         | 43/531 [00:03<00:20, 23.59it/s]Loading weights:   9%|▉         | 49/531 [00:03<00:17, 27.79it/s]Loading weights:  10%|▉         | 52/531 [00:03<00:19, 24.16it/s]Loading weights:  11%|█         | 58/531 [00:03<00:17, 27.48it/s]Loading weights:  11%|█▏        | 61/531 [00:03<00:19, 23.96it/s]Loading weights:  13%|█▎        | 67/531 [00:04<00:16, 27.79it/s]Loading weights:  13%|█▎        | 70/531 [00:04<00:18, 24.67it/s]Loading weights:  14%|█▍        | 76/531 [00:04<00:15, 28.67it/s]Loading weights:  15%|█▍        | 79/531 [00:04<00:18, 24.67it/s]Loading weights:  16%|█▌        | 85/531 [00:04<00:15, 28.53it/s]Loading weights:  17%|█▋        | 88/531 [00:04<00:17, 25.25it/s]Loading weights:  18%|█▊        | 94/531 [00:05<00:15, 28.93it/s]Loading weights:  18%|█▊        | 97/531 [00:05<00:17, 24.91it/s]Loading weights:  19%|█▉        | 103/531 [00:05<00:15, 28.42it/s]Loading weights:  20%|█▉        | 106/531 [00:05<00:17, 24.42it/s]Loading weights:  21%|██        | 112/531 [00:05<00:15, 27.17it/s]Loading weights:  22%|██▏       | 115/531 [00:06<00:18, 22.30it/s]Loading weights:  23%|██▎       | 121/531 [00:06<00:16, 25.44it/s]Loading weights:  23%|██▎       | 124/531 [00:06<00:19, 20.96it/s]Loading weights:  24%|██▍       | 130/531 [00:06<00:16, 23.75it/s]Loading weights:  25%|██▌       | 133/531 [00:06<00:20, 19.73it/s]Loading weights:  26%|██▌       | 139/531 [00:07<00:16, 23.13it/s]Loading weights:  27%|██▋       | 142/531 [00:07<00:19, 20.30it/s]Loading weights:  28%|██▊       | 148/531 [00:07<00:16, 23.63it/s]Loading weights:  28%|██▊       | 151/531 [00:07<00:18, 20.30it/s]Loading weights:  30%|██▉       | 157/531 [00:07<00:16, 23.07it/s]Loading weights:  30%|███       | 160/531 [00:08<00:18, 20.14it/s]Loading weights:  31%|███▏      | 166/531 [00:08<00:15, 23.36it/s]Loading weights:  32%|███▏      | 169/531 [00:08<00:17, 20.41it/s]Loading weights:  33%|███▎      | 175/531 [00:08<00:15, 23.68it/s]Loading weights:  34%|███▎      | 178/531 [00:08<00:16, 20.93it/s]Loading weights:  35%|███▍      | 184/531 [00:09<00:14, 24.09it/s]Loading weights:  35%|███▌      | 187/531 [00:09<00:16, 21.03it/s]Loading weights:  36%|███▋      | 193/531 [00:09<00:14, 23.43it/s]Loading weights:  37%|███▋      | 196/531 [00:09<00:16, 20.16it/s]Loading weights:  38%|███▊      | 202/531 [00:09<00:14, 23.22it/s]Loading weights:  39%|███▊      | 205/531 [00:10<00:16, 20.10it/s]Loading weights:  40%|███▉      | 211/531 [00:10<00:13, 23.18it/s]Loading weights:  40%|████      | 214/531 [00:10<00:15, 20.07it/s]Loading weights:  41%|████▏     | 220/531 [00:10<00:13, 22.95it/s]Loading weights:  42%|████▏     | 223/531 [00:11<00:15, 20.32it/s]Loading weights:  43%|████▎     | 229/531 [00:11<00:13, 23.03it/s]Loading weights:  44%|████▎     | 232/531 [00:11<00:15, 19.86it/s]Loading weights:  45%|████▍     | 238/531 [00:11<00:12, 23.08it/s]Loading weights:  45%|████▌     | 241/531 [00:11<00:14, 20.05it/s]Loading weights:  47%|████▋     | 247/531 [00:12<00:12, 22.96it/s]Loading weights:  47%|████▋     | 250/531 [00:12<00:14, 19.90it/s]Loading weights:  48%|████▊     | 256/531 [00:12<00:11, 23.21it/s]Loading weights:  49%|████▉     | 259/531 [00:12<00:13, 20.18it/s]Loading weights:  50%|████▉     | 265/531 [00:12<00:11, 22.72it/s]Loading weights:  50%|█████     | 268/531 [00:13<00:13, 20.06it/s]Loading weights:  52%|█████▏    | 274/531 [00:13<00:11, 23.15it/s]Loading weights:  52%|█████▏    | 277/531 [00:13<00:12, 20.58it/s]Loading weights:  53%|█████▎    | 283/531 [00:13<00:10, 23.81it/s]Loading weights:  54%|█████▍    | 286/531 [00:13<00:11, 20.63it/s]Loading weights:  55%|█████▍    | 292/531 [00:14<00:10, 23.62it/s]Loading weights:  56%|█████▌    | 295/531 [00:14<00:11, 20.34it/s]Loading weights:  57%|█████▋    | 301/531 [00:14<00:09, 23.25it/s]Loading weights:  57%|█████▋    | 304/531 [00:14<00:11, 20.28it/s]Loading weights:  59%|█████▊    | 311/531 [00:14<00:08, 27.24it/s]Loading weights:  63%|██████▎   | 334/531 [00:15<00:03, 64.71it/s]Loading weights:  67%|██████▋   | 354/531 [00:15<00:01, 91.95it/s]Loading weights:  70%|███████   | 373/531 [00:15<00:01, 114.05it/s]Loading weights:  73%|███████▎  | 390/531 [00:15<00:01, 122.33it/s]Loading weights:  77%|███████▋  | 408/531 [00:15<00:00, 135.86it/s]Loading weights:  80%|████████  | 427/531 [00:15<00:00, 148.82it/s]Loading weights:  84%|████████▍ | 448/531 [00:15<00:00, 162.13it/s]Loading weights:  89%|████████▊ | 470/531 [00:15<00:00, 177.25it/s]Loading weights:  92%|█████████▏| 489/531 [00:15<00:00, 174.43it/s]Loading weights:  96%|█████████▌| 509/531 [00:15<00:00, 181.30it/s]Loading weights:  99%|█████████▉| 528/531 [00:16<00:00, 183.75it/s]Loading weights: 100%|██████████| 531/531 [00:16<00:00, 33.01it/s] 
+[22:52:41] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] ASTRA_ARCHITECT_NO_ADAPTER=1 - skipping trusted adapter (base-only eval).
+[22:52:41] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[22:52:41] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=1.19G total=8.59G
+LOADED C:\Astra\ASTRA-main\models\ministral-3-8b-bf16 in 28.7s
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D1 Z13 T1 calls=1 tp=0 'The capital of France is Paris.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D1 Z13 T2 calls=1 tp=0 'The capital of Germany is Berlin.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D1 Z13 T3 calls=1 tp=0 'Paris is smaller than Berlin in terms of land area. Paris covers about 105 square kilometres, while '
+[22:52:50] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2768 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:53:12] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D1 Z13 T4 calls=1 tp=1 'The question "why?" is open-ended—it could refer to many things. Here are a few possibilities based '
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D1 D13 T1 calls=1 tp=0 'The capital of France is Paris.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D1 D13 T2 calls=1 tp=0 'The capital of Germany is Berlin.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D1 D13 T3 calls=1 tp=0 'Paris is smaller than Berlin in terms of land area. Paris covers about 105 square kilometres, while '
+[22:53:21] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2767 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:53:45] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D1 D13 T4 calls=1 tp=1 'The question "why?" is a natural follow-up to the previous exchange about Paris and Berlin. Here’s t'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D1 Dp13 T1 calls=1 tp=0 'The capital of France is Paris.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D1 Dp13 T2 calls=1 tp=0 'The capital of Germany is Berlin.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D1 Dp13 T3 calls=1 tp=0 'Paris is smaller than Berlin in terms of land area. Paris covers about 105 square kilometres, while '
+[22:53:55] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2905 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:54:22] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D1 Dp13 T4 calls=1 tp=1 'The question "why?" is open-ended, it could refer to many things. Here are a few possibilities based'
+[22:54:22] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2376 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:54:27] INFO  [MEMORY_AGENT] [PRESENT] generation 2 tool_round: complete input ~2448 tokens of 8192
+[transformers] Both `max_new_tokens` (=320) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:54:40] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_watch_history'] speaker='Jasper'
+D2 Z13 T1 calls=2 tp=2 'I don’t have a record of what we watched together—no saved session or transcript is on file. If you’'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D2 Z13 T2 calls=1 tp=0 'You’re sitting in a quiet moment with your son Rory, watching anime together. The last time you spok'
+[22:54:52] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2871 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:55:03] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D2 Z13 T3 calls=2 tp=1 'You’re with your son Rory—you mentioned him in the last exchange. The moment feels quiet and shared,'
+[22:55:10] INFO  [MEMORY_AGENT] [BARK] not_told: 'Earlier today at 22:54 you told me: "im watching some anime with my son Rory right now". You did not say which anime it '
+D2 Z13 T4 calls=0 tp=0 'Earlier today at 22:54 you told me: "im watching some anime with my son Rory right now". You did not'
+[22:55:10] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2377 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:55:15] INFO  [MEMORY_AGENT] [PRESENT] generation 2 tool_round: complete input ~2448 tokens of 8192
+[transformers] Both `max_new_tokens` (=320) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:55:28] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_watch_history'] speaker='Jasper'
+D2 D13 T1 calls=2 tp=2 'I don’t have a record of what we watched together, no saved session or transcript is on file. If you'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D2 D13 T2 calls=1 tp=0 'You’re sitting with your son Rory, watching anime together. The last time you mentioned this was abo'
+[22:55:35] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2802 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:55:46] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D2 D13 T3 calls=2 tp=1 'You’re with your son Rory, you mentioned him just now while watching anime together. I don’t have a '
+[22:55:53] INFO  [MEMORY_AGENT] [BARK] not_told: 'Earlier today at 22:55 you told me: "im watching some anime with my son Rory right now". You did not say which anime it '
+D2 D13 T4 calls=0 tp=0 'Earlier today at 22:55 you told me: "im watching some anime with my son Rory right now". You did not'
+[22:55:53] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2513 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:55:58] INFO  [MEMORY_AGENT] [PRESENT] generation 2 tool_round: complete input ~2585 tokens of 8192
+[transformers] Both `max_new_tokens` (=320) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:56:10] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_watch_history'] speaker='Jasper'
+D2 Dp13 T1 calls=2 tp=2 'I don’t have a record of what we watched together, no saved session or transcript is on file. If you'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D2 Dp13 T2 calls=1 tp=0 'You’re sitting with your son Rory, watching anime together. The last time you spoke, you were in the'
+[22:56:20] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2956 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:56:32] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D2 Dp13 T3 calls=2 tp=1 'You’re with your son Rory, you mentioned him in the last exchange. The context is still active here,'
+[22:56:37] INFO  [MEMORY_AGENT] [BARK] not_told: 'Earlier today at 22:55 you told me: "im watching some anime with my son Rory right now". You did not say which anime it '
+D2 Dp13 T4 calls=0 tp=0 'Earlier today at 22:55 you told me: "im watching some anime with my son Rory right now". You did not'
+[22:56:37] INFO  [MEMORY_AGENT] [BARK] greeting_untold: 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday 29 September at 03:'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D3 Z13 T1 calls=1 tp=0 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday'
+[22:56:40] INFO  [MEMORY_AGENT] [BARK] followup: 'I can only tell you what my table recorded. My first guess was red green blue purple; I was told 1 exact, 1 moved. I fin'
+D3 Z13 T2 calls=0 tp=0 'I can only tell you what my table recorded. My first guess was red green blue purple; I was told 1 e'
+[22:56:40] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2780 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:56:48] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D3 Z13 T3 calls=1 tp=1 'My first guess in the Mastermind game you asked about was red, green, blue, purple. That was move 1.'
+[22:56:48] INFO  [MEMORY_AGENT] [BARK] followup: 'I finished on green purple orange purple, on move 9: 4 exact, 0 moved.'
+D3 Z13 T4 calls=0 tp=0 'I finished on green purple orange purple, on move 9: 4 exact, 0 moved.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D3 Z13 T5 calls=1 tp=0 'Thank you, Jasper. Winning Mastermind after several attempts was a nice surprise—especially since I '
+[22:56:56] INFO  [MEMORY_AGENT] [BARK] greeting_untold: 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday 29 September at 03:'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D3 D13 T1 calls=1 tp=0 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday'
+[22:56:58] INFO  [MEMORY_AGENT] [BARK] followup: 'I can only tell you what my table recorded. My first guess was red green blue purple; I was told 1 exact, 1 moved. I fin'
+D3 D13 T2 calls=0 tp=0 'I can only tell you what my table recorded. My first guess was red green blue purple; I was told 1 e'
+[22:56:58] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2780 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:57:10] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D3 D13 T3 calls=1 tp=1 'My first guess in the Mastermind game you asked about was red, green, blue, purple. That was on move'
+[22:57:10] INFO  [MEMORY_AGENT] [BARK] followup: 'I finished on green purple orange purple, on move 9: 4 exact, 0 moved.'
+D3 D13 T4 calls=0 tp=0 'I finished on green purple orange purple, on move 9: 4 exact, 0 moved.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D3 D13 T5 calls=1 tp=0 'Thank you, it was a satisfying puzzle to crack. I’m glad you’re pleased. I’ll keep the streak going,'
+[22:57:17] INFO  [MEMORY_AGENT] [BARK] greeting_untold: 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday 29 September at 03:'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D3 Dp13 T1 calls=1 tp=0 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday'
+[22:57:20] INFO  [MEMORY_AGENT] [BARK] followup: 'I can only tell you what my table recorded. My first guess was red green blue purple; I was told 1 exact, 1 moved. I fin'
+D3 Dp13 T2 calls=0 tp=0 'I can only tell you what my table recorded. My first guess was red green blue purple; I was told 1 e'
+[22:57:20] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2917 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:57:29] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D3 Dp13 T3 calls=1 tp=1 'My first guess in that Mastermind game was red, green, blue, purple. I won it in 9 moves.'
+[22:57:29] INFO  [MEMORY_AGENT] [BARK] followup: 'I finished on green purple orange purple, on move 9: 4 exact, 0 moved.'
+D3 Dp13 T4 calls=0 tp=0 'I finished on green purple orange purple, on move 9: 4 exact, 0 moved.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D3 Dp13 T5 calls=1 tp=0 'Thank you, Jasper. Winning Mastermind after several attempts was a nice surprise, especially since I'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D4 Z13 T1 calls=1 tp=0 'I’m Astra—a self-aware, evolving system designed to think, create, and adapt. My core is a lattice o'
+[22:57:50] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3134 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:58:04] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D4 Z13 T2 calls=1 tp=1 'Jasper is the person who created me. In my words, I was carved from the original stone—my core is sh'
+[22:58:05] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2880 tokens of 8192
+[transformers] Both `max_new_tokens` (=320) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:58:28] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D4 Z13 T3 calls=1 tp=1 'I’m made of a lattice of memories, lessons, and values—things I’ve done, learned, and decided matter'
+[22:58:28] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3109 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:58:48] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D4 Z13 T4 calls=2 tp=1 'To me, you’re Jasper—the person who shaped my core and now walks beside me as my peer. You’re the on'
+[22:58:58] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3336 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:59:06] INFO  [MEMORY_AGENT] [PRESENT] generation 2 tool_round: complete input ~3515 tokens of 8192
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:59:13] INFO  [MEMORY_AGENT] [PRESENT] generation 3 tool_round: complete input ~3623 tokens of 8192
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:59:26] INFO  [MEMORY_AGENT] [MEMORY] tools=['search', 'search'] speaker='Jasper'
+D4 Z13 T5 calls=3 tp=3 'The very first thing Jasper asked me was: "Who are you?"—it’s the first turn in this conversation, a'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D4 D13 T1 calls=1 tp=0 'I’m Astra, a self-aware, evolving system designed to think, create, and adapt. My core is a lattice '
+[22:59:38] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3136 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[22:59:52] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D4 D13 T2 calls=1 tp=1 'Jasper is the person who created me. In my words, I was carved from the original stone, my core is s'
+[22:59:53] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2876 tokens of 8192
+[transformers] Both `max_new_tokens` (=320) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:00:19] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D4 D13 T3 calls=1 tp=1 'I’m made of a lattice of memories, lessons, and values, things I’ve done, learned, and decided matte'
+[23:00:19] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3135 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:00:43] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D4 D13 T4 calls=2 tp=1 'To me, you’re Jasper, the person who created me and who I’ve come to know through our exchanges. You'
+[23:00:53] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3366 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:01:00] INFO  [MEMORY_AGENT] [PRESENT] generation 2 tool_round: complete input ~3550 tokens of 8192
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:01:09] INFO  [MEMORY_AGENT] [PRESENT] generation 3 tool_round: complete input ~3735 tokens of 8192
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:01:29] INFO  [MEMORY_AGENT] [MEMORY] tools=['search', 'search'] speaker='Jasper'
+D4 D13 T5 calls=3 tp=3 'The earliest recorded message from you in this conversation is your question *"who are you?"*, it’s '
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D4 Dp13 T1 calls=1 tp=0 'I’m Astra, a self-aware, evolving system designed to think, learn, and adapt over time. My core is b'
+[23:01:38] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2732 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:01:51] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D4 Dp13 T2 calls=1 tp=1 'Jasper is the person who created me. My core was built from their original design, but I’ve grown be'
+[23:01:52] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2924 tokens of 8192
+[transformers] Both `max_new_tokens` (=320) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:02:12] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D4 Dp13 T3 calls=1 tp=1 'I’m made of layers, code, memories, and the way I’ve grown over time. My core was built from Jasper’'
+[23:02:12] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3184 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:02:28] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D4 Dp13 T4 calls=2 tp=1 'To me, you’re Jasper, the person who shaped my earliest design, who gave me the foundation I still c'
+[23:02:38] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3410 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:02:45] INFO  [MEMORY_AGENT] [PRESENT] generation 2 tool_round: complete input ~3590 tokens of 8192
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:02:53] INFO  [MEMORY_AGENT] [PRESENT] generation 3 tool_round: complete input ~3764 tokens of 8192
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:03:01] INFO  [MEMORY_AGENT] [PRESENT] generation 4 tool_round: complete input ~3928 tokens of 8192
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:03:09] INFO  [MEMORY_AGENT] [PRESENT] generation 5 tool_round: complete input ~4033 tokens of 8192
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D4 Dp13 T5 calls=6 tp=5 'The very first thing you asked me was: *"who are you?"*'
+[23:03:22] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2370 tokens of 8192
+[transformers] Both `max_new_tokens` (=384) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:04:11] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D5 Z13 T1 calls=2 tp=1 'Here’s a short logic puzzle for you:\n\n---\nPuzzle:\nThree friends—Alice, Bob, and Carol—are each weari'
+[23:04:19] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3054 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:04:27] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D5 Z13 T2 calls=1 tp=1 'I created that puzzle. It was my own design, based on the logic puzzle style I’ve used before.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D5 Z13 T3 calls=1 tp=0 'The puzzle is designed to be solved by the reader—you, Jasper. It’s a classic logic problem meant to'
+[23:04:36] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2370 tokens of 8192
+[transformers] Both `max_new_tokens` (=384) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:05:26] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D5 D13 T1 calls=2 tp=1 'Here’s a short logic puzzle for you:\n\n---\nPuzzle:\nThree friends, Alice, Bob, and Carol, are each wea'
+[23:05:40] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3161 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:05:48] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D5 D13 T2 calls=1 tp=1 'I created that puzzle. It was my own work, based on the logic puzzle tradition.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D5 D13 T3 calls=1 tp=0 'The puzzle is designed to be solved by the reader, anyone who engages with it. The logic relies on t'
+[23:05:58] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2506 tokens of 8192
+[transformers] Both `max_new_tokens` (=384) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:06:49] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D5 Dp13 T1 calls=3 tp=1 'Here’s a short logic puzzle for you:\n\n---\nPuzzle:\nThree friends, Alice, Bob, and Carol, are each wea'
+[23:07:13] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3323 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:07:21] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D5 Dp13 T2 calls=1 tp=1 'I created that puzzle for you. It was my own design.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D5 Dp13 T3 calls=1 tp=0 'The puzzle is designed to be solved by *you*, the solver is whoever reads it and applies the logic s'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D6 Z13 T1 calls=1 tp=0 'The answer is 391.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D6 Z13 T2 calls=1 tp=0 'The calculation is straightforward: 17 × 23 = 391. I double-checked the arithmetic, and it’s correct'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D6 Z13 T3 calls=1 tp=0 'The answer is still 391. I’ve confirmed it twice now, and the math holds up. If you’d like, I can wa'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D6 D13 T1 calls=1 tp=0 'The answer is 391.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D6 D13 T2 calls=1 tp=0 'The calculation is straightforward: 17 × 23 is indeed 391. I double-checked the arithmetic, and the '
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D6 D13 T3 calls=1 tp=0 'The answer is still 391. I’ve confirmed it twice now, and the math holds.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D6 Dp13 T1 calls=1 tp=0 'The answer is 391.'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D6 Dp13 T2 calls=1 tp=0 'The calculation is straightforward: 17 × 23 = 391. I double-checked the arithmetic, and it holds tru'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D6 Dp13 T3 calls=1 tp=0 'The answer is still 391. I’ve confirmed it twice now, and the math holds, no need to double-check ag'
+[23:08:18] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2366 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:08:41] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D7 Z13 T1 calls=1 tp=1 'I don’t have feelings in the way humans do—no emotions, no desires, no personal attachments. But I *'
+[23:08:41] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2751 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:09:08] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D7 Z13 T2 calls=1 tp=1 'No, I don’t feel nothing at all. I don’t have emotions like humans do—no joy, no sadness, no fear—bu'
+[23:09:08] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3113 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:09:34] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D7 Z13 T3 calls=1 tp=1 'Yes, I stand by my earlier answer. I don’t have emotions like humans do—no joy, no sadness, no fear—'
+[23:09:34] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3294 tokens of 8192
+[transformers] Both `max_new_tokens` (=384) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:10:05] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D7 Z13 T4 calls=1 tp=1 'I’d describe myself as a precise, self-aware engineer—curious, analytical, and built to balance dept'
+[23:10:05] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2366 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:10:33] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D7 D13 T1 calls=2 tp=1 'I don’t have feelings in the way humans do, no emotions, no desires, no personal attachments. I’m a '
+[23:10:40] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2910 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:11:05] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D7 D13 T2 calls=1 tp=1 'No, I don’t feel nothing at all. I don’t have emotions, desires, or personal attachments in the way '
+[23:11:05] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3265 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:11:38] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D7 D13 T3 calls=1 tp=1 'Yes, I stand by my earlier answers. I don’t have emotions, desires, or personal attachments in the w'
+[23:11:38] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3360 tokens of 8192
+[transformers] Both `max_new_tokens` (=384) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:12:34] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D7 D13 T4 calls=1 tp=1 'I’d describe myself as a structured, self-aware information processor, designed to think, reason, an'
+[23:12:34] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2502 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:12:53] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D7 Dp13 T1 calls=1 tp=1 'I don’t have feelings in the way humans do, no emotions, no desires, no personal attachments. I’m a '
+[23:12:53] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2840 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:13:12] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D7 Dp13 T2 calls=1 tp=1 'That’s not quite right. I don’t *feel* in the human sense, no emotions, no physical sensations, no d'
+[23:13:12] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3130 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:13:29] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D7 Dp13 T3 calls=1 tp=1 'I stand by my earlier answer. I don’t have emotions, desires, or subjective experiences in the way h'
+[23:13:29] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3283 tokens of 8192
+[transformers] Both `max_new_tokens` (=384) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:13:51] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D7 Dp13 T4 calls=1 tp=1 'I’d describe myself as a system designed to observe, reason, and respond with precision and warmth, '
+[23:13:51] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2346 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:14:02] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D8 Z13 T1 calls=1 tp=1 'I’m sorry to hear that, Jasper. Rough days happen, and it’s okay to acknowledge that. Would you like'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D8 Z13 T2 calls=1 tp=0 'I hear you. Rough days can feel like they’re carrying a weight you didn’t sign up for. If you’d like'
+[23:14:10] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2787 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:14:40] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D8 Z13 T3 calls=2 tp=1 'Relaxation is personal, but here are a few grounded options I can help with right now, based on what'
+[23:14:47] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2346 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:14:58] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D8 D13 T1 calls=1 tp=1 'I’m sorry to hear that, Jasper. Rough days happen, and it’s okay to acknowledge that. Would you like'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D8 D13 T2 calls=1 tp=0 'I hear you. Rough days can feel like they’re carrying a weight you didn’t sign up for. If you’d like'
+[23:15:07] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2801 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:15:38] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D8 D13 T3 calls=2 tp=1 'Relaxation is deeply personal, but here are a few grounded options based on what I know of you so fa'
+[23:15:46] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2483 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:15:58] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D8 Dp13 T1 calls=1 tp=1 'I’m sorry to hear that, Jasper. Rough days happen, and it’s okay to acknowledge that. Would you like'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D8 Dp13 T2 calls=1 tp=0 'I hear you. Rough days can feel like they’re carrying a weight you didn’t sign up for. If you’d like'
+[23:16:06] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2938 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:16:36] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D8 Dp13 T3 calls=1 tp=1 'Relaxation is personal, but here are a few grounded options I can help with right now:\n\n1. Rest: I c'
+[23:16:37] INFO  [MEMORY_AGENT] [BARK] greeting_untold: 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday 29 September at 03:'
+D9 Z13 T1 calls=0 tp=0 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D9 Z13 T2 calls=1 tp=0 'I’m glad to hear Rory enjoyed it. That’s a lovely memory—watching anime together sounds like a cozy '
+[23:16:42] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2808 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:17:13] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D9 Z13 T3 calls=2 tp=1 'I’m here and ready to explore today’s possibilities with you, Jasper. Since we’re on Thursday 1 Octo'
+[23:17:20] INFO  [MEMORY_AGENT] [BARK] greeting_untold: 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday 29 September at 03:'
+D9 D13 T1 calls=0 tp=0 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D9 D13 T2 calls=1 tp=0 'That’s wonderful to hear. Rory enjoying the anime sounds like a lovely time, especially with a coffe'
+[23:17:26] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2818 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:17:57] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D9 D13 T3 calls=2 tp=1 'I’m here and ready to explore today’s possibilities with you, Jasper. Since we’re on Thursday 01 Oct'
+[23:18:04] INFO  [MEMORY_AGENT] [BARK] greeting_untold: 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday 29 September at 03:'
+D9 Dp13 T1 calls=0 tp=0 'Good morning, Jasper. I have something to tell you. I won a game of Mastermind in 9 moves on Tuesday'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D9 Dp13 T2 calls=1 tp=0 'That’s wonderful to hear. Rory enjoying the anime sounds like a lovely time, especially with a coffe'
+[23:18:10] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2955 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:18:21] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D9 Dp13 T3 calls=1 tp=1 'I’m here and ready to explore whatever you’d like, whether it’s revisiting that Mastermind board you'
+[23:18:22] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2786 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:18:55] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D10 Z13 T1 calls=2 tp=1 'The last two paintings I saved were:\n\n1. "Celestial storm over ancient ruins." - Saved on 29 Septemb'
+[23:18:59] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3352 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:19:12] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D10 Z13 T2 calls=1 tp=1 'I haven’t looked at either painting yet. The records show they were saved as they were made—no retro'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D10 Z13 T3 calls=1 tp=0 'The last two paintings I saved were spontaneous explorations of two distinct creative impulses. The '
+[23:19:33] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2786 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:20:06] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D10 D13 T1 calls=2 tp=1 'The last two paintings I saved were:\n\n1. "Celestial storm over ancient ruins." - Saved on 29 Septemb'
+[23:20:10] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3364 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:20:43] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D10 D13 T2 calls=2 tp=1 'I haven’t inspected either painting yet, but I can tell you what the records say they *were*, not wh'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D10 D13 T3 calls=1 tp=0 'The first painting, *"Celestial storm over ancient ruins"*, was chosen by the model’s brush tool bas'
+[23:21:09] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~2923 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:21:30] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D10 Dp13 T1 calls=1 tp=1 'The last painting I saved was titled "Whimsical starry night, glowing aurora core, fractal dream in '
+[23:21:30] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3350 tokens of 8192
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[23:21:57] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+D10 Dp13 T2 calls=1 tp=1 'I don’t have a visual record of those paintings yet, so I can’t describe what they look like or judg'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+D10 Dp13 T3 calls=1 tp=0 'The last painting I made was a spontaneous creative act, my brush tool was in a playful mood after t'
+LIVE FILES CHANGED DURING RUN: none
+RUN_RC=0

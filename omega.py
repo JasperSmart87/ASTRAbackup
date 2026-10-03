@@ -189,8 +189,11 @@ class Omega:
                 try:
                     with open(_marker, "w", encoding="utf-8") as _mf:
                         _mf.write("search soft-reset v1\n")
-                except OSError:
-                    pass
+                except OSError as _mark_e:
+                    log.debug(
+                        "[NOVELTY] could not write the soft-reset marker; the "
+                        f"reset will simply run again next attach: {_mark_e}"
+                    )
         except Exception as _sre:  # noqa: BLE001
             log.debug(f"[NOVELTY] search soft-reset skipped: {_sre}")
         log.info("v3-Ω attached: oracle + beliefs + efficacy online.")
@@ -357,7 +360,22 @@ class Omega:
             advantage = None
             if self.critic is not None:
                 try:
-                    advantage = self.critic.resolve_pending(base)
+                    # THE CRISP OUTCOME, not the shaped reward. `good` is two
+                    # lines up: whether the command actually worked, read off
+                    # the action log. Measured 2026-09-06, replaying this very
+                    # algorithm over her 3,176 logged forecasts: on the shaped
+                    # reward its mean absolute error is 0.4867 against 0.4808
+                    # for guessing the average, so it LOSES to a constant; on
+                    # the binary outcome the same code scores 0.2275 and beats
+                    # the constant by 0.119. Its cells differ by 0.05 on the
+                    # reward and the noise inside them is 0.5, so there was
+                    # never anything there to learn.
+                    #
+                    # advantage now means "this worked more often than expected
+                    # here", not "this earned more than expected". The bandit
+                    # still reinforces on eff_reward below; only the advantage
+                    # term changes.
+                    advantage = self.critic.resolve_pending(1.0 if good else 0.0)
                 except Exception as e:  # noqa: BLE001
                     log.warn(f"[CRITIC] resolve failed (no advantage this "
                              f"cycle -- policy falls back to raw reward): {e}")
@@ -515,8 +533,11 @@ class Omega:
                             _portrait = self.mirror.self_portrait()
                             _surprise = float(_portrait.get("recent_self_surprise", 0.0) or 0.0)
                             _self_trust = max(0.0, 1.0 - _surprise)
-                        except Exception:
-                            pass
+                        except Exception as _trust_e:  # noqa: BLE001
+                            log.debug(
+                                "[OMEGA] mirror self-trust unavailable; identity "
+                                f"drift counts at full weight: {_trust_e}"
+                            )
                     _effective_drift = _drift * _self_trust
                     p = p + self._DRIFT_EXPLORATION_GAIN * max(0.0, min(1.0, _effective_drift))
         except Exception:  # noqa: BLE001
@@ -534,8 +555,12 @@ class Omega:
                     _raw.decode("utf-8", errors="replace").rstrip("\x00"))
                 _skg = _SKG(self.mirror.self_portrait(), _pt)
                 p = p + _skg.gap_exploration_nudge()
-        except Exception:
-            pass  # graceful — Phase C is enrichment, never load-bearing
+        except Exception as _gap_e:  # noqa: BLE001
+            # graceful — Phase C is enrichment, never load-bearing
+            log.debug(
+                "[OMEGA] self-knowledge-gap nudge skipped; exploration "
+                f"pressure keeps its first three tributaries: {_gap_e}"
+            )
         return round(max(lo, min(hi, p)), 4)
 
     # ── HOOK E — epistemic humility during the consolidation pass ──────────────────
@@ -564,8 +589,11 @@ class Omega:
                         _raw.decode("utf-8", errors="replace").rstrip("\x00"))
                     _skg = _SKG(self.mirror.self_portrait(), _pt)
                     out["self_knowledge"] = _skg.snapshot()
-            except Exception:
-                pass
+            except Exception as _snap_e:  # noqa: BLE001
+                log.debug(
+                    "[OMEGA] self-knowledge panel omitted from introspect(); "
+                    f"the rest of the read-out is still valid: {_snap_e}"
+                )
             out["value_relevance"] = round(getattr(self, "_last_value_relevance", 0.0), 4)
             try:
                 out["source_trust"] = self.source_ledger.snapshot()

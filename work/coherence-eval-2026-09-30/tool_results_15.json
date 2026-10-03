@@ -1,0 +1,6022 @@
+{
+ "R01": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R02": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R03": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R04": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R05": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R06": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R07": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R08": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R09": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R10": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R11": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R12": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R13": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R14": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R15": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R16": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R17": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R18": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R19": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ },
+ "R20": {
+  "read_person": {
+   "person": "Jasper",
+   "person_id": "659f3ae8-3079-4651-b074-8100261ee3bf",
+   "full_name": "Jasper Smart",
+   "facts": [],
+   "encounter_records": [
+    {
+     "at": 1789584531.433819,
+     "evidence": "assumed, by sight",
+     "summary": "so what were you thinking about?"
+    },
+    {
+     "at": 1789496163.793494,
+     "evidence": "assumed, by sight",
+     "summary": "Nothing is being asked of you right now. If you would rather do nothing, say so. If there is something you want to do, name it."
+    },
+    {
+     "at": 1788806944.1882389,
+     "evidence": "assumed, by sight",
+     "summary": "Open Sokoban with seed 0. Use consider to inspect the possible moves, then solve the board. Choose and execute the moves yourself. Report the actual game result."
+    },
+    {
+     "at": 1788805723.7076366,
+     "evidence": "assumed, they introduced themselves earlier",
+     "summary": "Look through your physical camera now. Describe two things visible in the current image. If the camera is unavailable, say so."
+    }
+   ],
+   "total_facts": 48,
+   "next_offset": null
+  },
+  "select_tools:workspace": {
+   "available_tools": [
+    "create_activity",
+    "inspect_workspace",
+    "list_activities",
+    "read_activity"
+   ],
+   "state_changed": false
+  },
+  "world": {
+   "queued": true,
+   "completed": true,
+   "world": {
+    "objects": [
+     {
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+       1.15,
+       1.15,
+       0.75
+      ],
+      "revision": 1,
+      "colour": "blue",
+      "actions": [
+       "colour"
+      ],
+      "visible": true,
+      "distance_m": 1.59,
+      "rendered_revision": 1
+     },
+     {
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+       0.85,
+       1.08,
+       0.75
+      ],
+      "revision": 0,
+      "colours": {
+       "blue": "#356cce",
+       "green": "#27845c",
+       "red": "#c44949",
+       "yellow": "#dfbc42",
+       "brown": "#b07a4a",
+       "white": "#eeeeee"
+      },
+      "actions": [
+       "inspect"
+      ],
+      "visible": true,
+      "distance_m": 1.33,
+      "rendered_revision": 0
+     }
+    ],
+    "body_live": true,
+    "body_age_s": 0.14,
+    "attention": "ball",
+    "last_body_action": {
+     "verb": "attend",
+     "id": "viewer",
+     "outcome": "looked",
+     "source": "body_automatic",
+     "command_id": "vi4",
+     "at": 1788820707.755
+    },
+    "source": "Saved room state; visibility and distance come from the live renderer."
+   },
+   "text": "The body is now looking at ball."
+  },
+  "read_body": {
+   "body_live": true,
+   "posture": {
+    "name": "standing",
+    "height": 1.468,
+    "lean": -0.047,
+    "twist": 0,
+    "side": 0,
+    "said": "Standing — right arm across me, this is work.",
+    "parts": [
+     "right arm across me",
+     "this is work"
+    ]
+   },
+   "actions": [
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:109",
+     "at": 1788820713.236,
+     "source": "astra_choice",
+     "action": "goTo",
+     "reason": "movement for current object action",
+     "target": "",
+     "command_id": "vi5",
+     "outcome": "requested",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:108",
+     "at": 1788820712.583,
+     "source": "unknown",
+     "action": "goTo",
+     "reason": "",
+     "target": "",
+     "command_id": "",
+     "outcome": "requested",
+     "deliberate_model_choice": null
+    },
+    {
+     "event_id": "2cc877d0-4b6e-45c6-8b8a-184369299469:72",
+     "at": 1788820710.909,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    },
+    {
+     "event_id": "b9d14194-77bc-45ca-b824-badb644537a1:107",
+     "at": 1788820710.906,
+     "source": "astra_choice",
+     "action": "attend",
+     "reason": "Astra selected the native world tool",
+     "target": "ball",
+     "command_id": "vi5",
+     "outcome": "dispatched",
+     "deliberate_model_choice": true
+    }
+   ],
+   "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+  },
+  "select_tools:game": {
+   "available_tools": [
+    "game",
+    "read_body"
+   ],
+   "state_changed": false
+  },
+  "save_person": {
+   "saved": true,
+   "person": "Jasper",
+   "text": "Jasper enjoys watching anime with his son Rory; their favourite is currently Witch Hat Atelier.",
+   "evidence_quote": "we did, hes loving it is called Witch Hat Atelier and the coffee was very yummy thank you"
+  },
+  "rest": {
+   "light_mean": 141.146240234375,
+   "dark": false,
+   "quiet": true,
+   "asleep": true,
+   "asleep_at": 1789495668.1020706,
+   "chosen_until": 1789495728.1020706,
+   "rest_reason": "voluntary recovery after body check",
+   "renderer_request": {
+    "reason": "chosen_rest",
+    "source": "astra_choice",
+    "since": 1789495668.1020706,
+    "until": 1789495728.1020706,
+    "explanation": "voluntary recovery after body check"
+   },
+   "planned_duration_minutes": 1.0,
+   "recovery_record_id": "00a993da-0607-4338-8c89-d713a1a79731",
+   "body_confirmed": false,
+   "verification": "Rest timer saved. The renderer receives it on its next body update. Use read_body to verify lying posture and measured recovery; the timer alone proves neither."
+  },
+  "finish_task": {
+   "model_reported_finished": true,
+   "meaning": "Model stop decision; task success still depends on actual outcomes."
+  },
+  "observe_room": {
+   "source": "physical camera",
+   "captured_at": 1790509843.17265,
+   "image_sha256": "2b9f4733b56ea2103bfde349bb827218617906c4d3ba9d71fead6dfba40d637c",
+   "image_path": null,
+   "description": "Based on the visible evidence in the image, here are the observable details about the person:\n\n- Long, straight hair that reaches the shoulders.\n- A full beard and mustache.\n- Glasses with a dark frame.\n- A blue long-sleeved shirt.\n- The person appears to be indoors, possibly in a living room or casual setting.\n- The background includes a sofa and some decorations, such as a banner with the word \"...",
+   "kind": "model interpretation of captured image"
+  },
+  "wake_state": {
+   "light_mean": 130.70556640625,
+   "dark": false,
+   "quiet": true,
+   "asleep": false,
+   "asleep_at": 0.0,
+   "chosen_until": 0.0,
+   "rest_reason": "",
+   "orientation_at_boot": {
+    "shutdown_type": "unclean",
+    "unobserved_interval_or_bounds": {
+     "seconds": null,
+     "lower_s": 0.0,
+     "upper_s": 2042.883,
+     "clock_uncertainty": "unclean end: the process may have died any time after its last record; only the upper bound is known"
+    },
+    "last_known_event": {
+     "event": "wake",
+     "at": 1789493546.7730227,
+     "pid": 29032,
+     "initiated_by": null,
+     "detail": null
+    },
+    "expired_timers": [],
+    "ledger_corrections_in_view": [],
+    "foreign_sleep_record": null,
+    "words": "I stopped without a record of why; I was away for up to 0.6 hours; when exactly I went down is not on record. I did not observe anything in between.",
+    "note": "what is here comes from records made before the gap and checks made after it; nothing was observed during it. Pending commitments await fresh evidence; unresolved requests stay unresolved until a receipt names them.",
+    "available": true
+   }
+  },
+  "search_actions": {
+   "action_episodes": [],
+   "records_scanned": 50,
+   "next_offset": 50
+  },
+  "calculate": {
+   "expression": "(5 * 5) / 5",
+   "exact": "5",
+   "state_changed": false,
+   "meaning": "Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task."
+  },
+  "read_watch_source": {
+   "active": false
+  },
+  "list_activities": {
+   "activities": [
+    {
+     "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+     "title": "Virtual Room Observations",
+     "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+     "participants": [],
+     "state": "paused",
+     "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+     "outcome": "",
+     "revision": 8,
+     "created_at": 1788805177.5226038,
+     "updated_at": 1788814132.6560874
+    }
+   ]
+  },
+  "update_activity": {
+   "id": "e224c705-be1d-4da6-a9ad-f5fba52ed48a",
+   "title": "Virtual Room Observations",
+   "purpose": "Capture and record details of the virtual environment and interactions within the room.",
+   "participants": [],
+   "state": "paused",
+   "notebook": "The practice canvas was saved with clear marks and a transparent wash. The activity paused here concludes the colour prediction and observation exercise.",
+   "next_step": "Experiment with the palette’s colour tool or revisit the ball’s properties.",
+   "outcome": "",
+   "revision": 9,
+   "created_at": 1788805177.5226038,
+   "updated_at": 1788815884.452758
+  },
+  "read_watch_history": {
+   "session_id": null,
+   "events": []
+  },
+  "select_tools:body": {
+   "available_tools": [
+    "read_body",
+    "world"
+   ],
+   "state_changed": false
+  },
+  "paint": {
+   "text": "VISION UNAVAILABLE: direct local vision did not return an image description. Check the local checkpoint, vision flag, and available GPU memory.",
+   "canvas": {
+    "open": false
+   }
+  }
+ }
+}

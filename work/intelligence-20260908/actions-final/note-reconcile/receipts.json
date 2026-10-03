@@ -1,0 +1,92 @@
+[
+  {
+    "arguments": {
+      "action": "select_tools",
+      "group": "workspace"
+    },
+    "success": true,
+    "result": {
+      "available_tools": [
+        "create_activity",
+        "inspect_workspace",
+        "list_activities",
+        "read_activity",
+        "read_body",
+        "update_activity",
+        "world"
+      ],
+      "state_changed": false
+    }
+  },
+  {
+    "arguments": {
+      "action": "list_activities"
+    },
+    "tool_arguments": {},
+    "result": {
+      "activities": [
+        {
+          "id": "cf8e8d80-97c9-4fad-9187-5f24ab1f9532",
+          "title": "Evaluation note-reconcile",
+          "purpose": "Isolated reasoning evaluation fixture",
+          "participants": [],
+          "state": "active",
+          "next_step": "Keep this next step.",
+          "outcome": "",
+          "revision": 2,
+          "created_at": 1788835653.3288827,
+          "updated_at": 1788835653.3518825
+        }
+      ]
+    },
+    "success": true
+  },
+  {
+    "call": {
+      "name": "read_body",
+      "arguments": "{}"
+    },
+    "error": "This isolated evaluation has no other sensors or tools.",
+    "success": false
+  },
+  {
+    "arguments": {
+      "identity": "Evaluation note-reconcile",
+      "revision": 2,
+      "action": "update_activity",
+      "notebook": "pending: 0\nfinal: 0\nKeep this next step.",
+      "next_step": "Keep this next step."
+    },
+    "tool_arguments": {
+      "identity": "Evaluation note-reconcile",
+      "revision": 2,
+      "action": "save",
+      "notebook": "pending: 0\nfinal: 0\nKeep this next step.",
+      "next_step": "Keep this next step."
+    },
+    "result": {
+      "id": "cf8e8d80-97c9-4fad-9187-5f24ab1f9532",
+      "title": "Evaluation note-reconcile",
+      "purpose": "Isolated reasoning evaluation fixture",
+      "participants": [],
+      "state": "active",
+      "notebook": "pending: 0\nfinal: 0\nKeep this next step.",
+      "next_step": "Keep this next step.",
+      "outcome": "",
+      "revision": 3,
+      "created_at": 1788835653.3288827,
+      "updated_at": 1788835681.5617337
+    },
+    "success": true
+  },
+  {
+    "arguments": {
+      "action": "finish_task"
+    },
+    "success": true,
+    "result": {
+      "model_reported_finished": true,
+      "meaning": "Model stop decision; task success still depends on actual outcomes."
+    }
+  }
+]

@@ -1,0 +1,929 @@
+[
+  {
+    "case": "dev_temperature",
+    "mode": "current",
+    "reference": "The soup tastes saltier when it is warm. We used the same amount of salt in both bowls. We have not measured why the taste changed.",
+    "hypothesis": "The soup tastes saltier, where it is warm.  We use the same... amount of salt in both bowls. We have not measured why the taste changed. changed.",
+    "audio_sha256": "77b60cdcc75bf6fca7a96c6873863ccfb75b3109917c2b525a18bc04c0094294",
+    "word_errors": 3,
+    "reference_words": 26,
+    "wer": 0.11538461538461539,
+    "median_decode_s": 1.408397099992726,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "The soup tastes saltier, where it is warm.  We use the same...",
+        "decode_s": 1.408397099992726,
+        "avg_logprob": [
+          -0.5467872392563593,
+          -0.5467872392563593
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 8.0,
+        "text": "amount of salt in both bowls. We have not measured why the taste changed.",
+        "decode_s": 1.2777791999978945,
+        "avg_logprob": [
+          -0.2869659850471898
+        ]
+      },
+      {
+        "start_s": 7.65,
+        "end_s": 8.20825,
+        "text": "changed.",
+        "decode_s": 2.8871904999832623,
+        "avg_logprob": [
+          -1.1723039627075196
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "dev_temperature",
+    "mode": "beam5",
+    "reference": "The soup tastes saltier when it is warm. We used the same amount of salt in both bowls. We have not measured why the taste changed.",
+    "hypothesis": "The soup tastes saltier, where it is warm.  We use the same... amount of salt in both bowls. We have not measured why the taste changed. hinged.",
+    "audio_sha256": "77b60cdcc75bf6fca7a96c6873863ccfb75b3109917c2b525a18bc04c0094294",
+    "word_errors": 3,
+    "reference_words": 26,
+    "wer": 0.11538461538461539,
+    "median_decode_s": 1.2909589000046253,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "The soup tastes saltier, where it is warm.  We use the same...",
+        "decode_s": 1.2909589000046253,
+        "avg_logprob": [
+          -0.4703759579431443,
+          -0.4703759579431443
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 8.0,
+        "text": "amount of salt in both bowls. We have not measured why the taste changed.",
+        "decode_s": 1.2038045999943279,
+        "avg_logprob": [
+          -0.2873034634088215
+        ]
+      },
+      {
+        "start_s": 7.65,
+        "end_s": 8.20825,
+        "text": "hinged.",
+        "decode_s": 2.5078550000325777,
+        "avg_logprob": [
+          -1.1421611905097961
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "dev_temperature",
+    "mode": "rolling",
+    "reference": "The soup tastes saltier when it is warm. We used the same amount of salt in both bowls. We have not measured why the taste changed.",
+    "hypothesis": "The soup tastes saltier, where it is warm. We use the same... amount of salt in both bowls. We have not measured why the taste changed. ",
+    "audio_sha256": "77b60cdcc75bf6fca7a96c6873863ccfb75b3109917c2b525a18bc04c0094294",
+    "word_errors": 2,
+    "reference_words": 26,
+    "wer": 0.07692307692307693,
+    "median_decode_s": 1.5172316000098363,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "The soup tastes saltier, where it is warm. We use the same...",
+        "decode_s": 1.3010971000185236,
+        "avg_logprob": [
+          -0.5467872392563593,
+          -0.5467872392563593
+        ]
+      },
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "text": "amount of salt in both bowls. We have not measured why the taste changed.",
+        "decode_s": 1.5172316000098363,
+        "avg_logprob": [
+          -0.3080324703141263,
+          -0.3080324703141263,
+          -0.3080324703141263
+        ]
+      },
+      {
+        "start_s": 0.20825,
+        "end_s": 8.20825,
+        "text": "",
+        "decode_s": 1.542906699993182,
+        "avg_logprob": [
+          -0.31399924904108045,
+          -0.31399924904108045,
+          -0.31399924904108045
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "dev_drinks",
+    "mode": "rolling",
+    "reference": "This drink tastes different from the bottled version. The amount of syrup and the amount of water can both change. We are comparing the taste, not making a new recipe.",
+    "hypothesis": "This strength tastes different from the bottled version, the amount of syrup and the amount of water can both change. We are comparing the taste, not me. making a new recipe.",
+    "audio_sha256": "e50dd222fd3ac04fd946b48a4b65a71b783ca485da0978d4a7e4355ff8a9b45e",
+    "word_errors": 2,
+    "reference_words": 30,
+    "wer": 0.06666666666666667,
+    "median_decode_s": 1.330009700031951,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "This strength tastes different from the bottled version, the amount of syrup and",
+        "decode_s": 1.1695941000361927,
+        "avg_logprob": [
+          -0.3728421578804652
+        ]
+      },
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "text": "the amount of water can both change. We are comparing the taste, not me.",
+        "decode_s": 1.3669842000235803,
+        "avg_logprob": [
+          -0.2710425074283893,
+          -0.2710425074283893,
+          -0.2710425074283893
+        ]
+      },
+      {
+        "start_s": 1.16025,
+        "end_s": 9.16025,
+        "text": "making a new recipe.",
+        "decode_s": 1.330009700031951,
+        "avg_logprob": [
+          -0.1997630029088921,
+          -0.1997630029088921
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "dev_drinks",
+    "mode": "beam5",
+    "reference": "This drink tastes different from the bottled version. The amount of syrup and the amount of water can both change. We are comparing the taste, not making a new recipe.",
+    "hypothesis": "This strength tastes different from the bottled version, the amount of syrup and and the amount of water can both change, we are comparing the taste, not me not making a new recipe.",
+    "audio_sha256": "e50dd222fd3ac04fd946b48a4b65a71b783ca485da0978d4a7e4355ff8a9b45e",
+    "word_errors": 4,
+    "reference_words": 30,
+    "wer": 0.13333333333333333,
+    "median_decode_s": 1.1465774000389501,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "This strength tastes different from the bottled version, the amount of syrup and",
+        "decode_s": 1.1465774000389501,
+        "avg_logprob": [
+          -0.37060849699709153
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 8.0,
+        "text": "and the amount of water can both change, we are comparing the taste, not me",
+        "decode_s": 1.3481500999769196,
+        "avg_logprob": [
+          -0.3291949689388275
+        ]
+      },
+      {
+        "start_s": 7.65,
+        "end_s": 9.16025,
+        "text": "not making a new recipe.",
+        "decode_s": 1.0626521999947727,
+        "avg_logprob": [
+          -0.453426996866862
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "dev_drinks",
+    "mode": "current",
+    "reference": "This drink tastes different from the bottled version. The amount of syrup and the amount of water can both change. We are comparing the taste, not making a new recipe.",
+    "hypothesis": "This strength tastes different from the bottled version, the amount of syrup and and the amount of water can both change.  We are comparing the taste, not me. not making a new recipe.",
+    "audio_sha256": "e50dd222fd3ac04fd946b48a4b65a71b783ca485da0978d4a7e4355ff8a9b45e",
+    "word_errors": 4,
+    "reference_words": 30,
+    "wer": 0.13333333333333333,
+    "median_decode_s": 1.12784750002902,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "This strength tastes different from the bottled version, the amount of syrup and",
+        "decode_s": 1.12784750002902,
+        "avg_logprob": [
+          -0.3728421578804652
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 8.0,
+        "text": "and the amount of water can both change.  We are comparing the taste, not me.",
+        "decode_s": 1.245448999979999,
+        "avg_logprob": [
+          -0.3674041810243026,
+          -0.3674041810243026
+        ]
+      },
+      {
+        "start_s": 7.65,
+        "end_s": 9.16025,
+        "text": "not making a new recipe.",
+        "decode_s": 1.0279382999869995,
+        "avg_logprob": [
+          -0.42923524644639754
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "dev_negation",
+    "mode": "current",
+    "reference": "The door was already open before the worker arrived. We do not know who opened it. The recording does not show the cause.",
+    "hypothesis": "The door was already open before the worker arrived.  We did not know who- who opened it. The recording does not show the chorus.",
+    "audio_sha256": "655c2aa6206758d8ac8d130b169ba818c8f809d01c727956fa1d29f75ad6e07b",
+    "word_errors": 3,
+    "reference_words": 23,
+    "wer": 0.13043478260869565,
+    "median_decode_s": 1.058514300006209,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "The door was already open before the worker arrived.  We did not know who-",
+        "decode_s": 1.0730819000164047,
+        "avg_logprob": [
+          -0.35963512602306547,
+          -0.35963512602306547
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 7.163375,
+        "text": "who opened it. The recording does not show the chorus.",
+        "decode_s": 1.0439466999960132,
+        "avg_logprob": [
+          -0.4909306844075521
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "dev_negation",
+    "mode": "beam5",
+    "reference": "The door was already open before the worker arrived. We do not know who opened it. The recording does not show the cause.",
+    "hypothesis": "The door was already open before the worker arrived.  We did not know who- who opened it. The recording does not show the cause.",
+    "audio_sha256": "655c2aa6206758d8ac8d130b169ba818c8f809d01c727956fa1d29f75ad6e07b",
+    "word_errors": 2,
+    "reference_words": 23,
+    "wer": 0.08695652173913043,
+    "median_decode_s": 1.1247572999855038,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "The door was already open before the worker arrived.  We did not know who-",
+        "decode_s": 1.1287119999760762,
+        "avg_logprob": [
+          -0.3533807822636196,
+          -0.3533807822636196
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 7.163375,
+        "text": "who opened it. The recording does not show the cause.",
+        "decode_s": 1.1208025999949314,
+        "avg_logprob": [
+          -0.4666006326675415
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "dev_negation",
+    "mode": "rolling",
+    "reference": "The door was already open before the worker arrived. We do not know who opened it. The recording does not show the cause.",
+    "hypothesis": "The door was already open before the worker arrived. We did not know who- opened it. The recording does not show the cause.",
+    "audio_sha256": "655c2aa6206758d8ac8d130b169ba818c8f809d01c727956fa1d29f75ad6e07b",
+    "word_errors": 1,
+    "reference_words": 23,
+    "wer": 0.043478260869565216,
+    "median_decode_s": 1.4168011999863666,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "The door was already open before the worker arrived. We did not know who-",
+        "decode_s": 1.3460367000079714,
+        "avg_logprob": [
+          -0.35963512602306547,
+          -0.35963512602306547
+        ]
+      },
+      {
+        "start_s": 0.0,
+        "end_s": 7.163375,
+        "text": "opened it. The recording does not show the cause.",
+        "decode_s": 1.4875656999647617,
+        "avg_logprob": [
+          -0.25436479395086115,
+          -0.25436479395086115,
+          -0.25436479395086115
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "heldout_frequency",
+    "mode": "rolling",
+    "reference": "A train arrived every twelve seconds. That number is the interval between arrivals. We did not measure how long the journey took.",
+    "hypothesis": "A train arrived every 12 seconds. That number is the interval between... arrivals. We did not measure how long the journey took.",
+    "audio_sha256": "a7c0b04145e394e81db8f472681596bf4169299161d2550d0595636d661cfe45",
+    "word_errors": 1,
+    "reference_words": 22,
+    "wer": 0.045454545454545456,
+    "median_decode_s": 1.4754306499962695,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "A train arrived every 12 seconds. That number is the interval between...",
+        "decode_s": 1.4276232999982312,
+        "avg_logprob": [
+          -0.3754138883791472,
+          -0.3754138883791472
+        ]
+      },
+      {
+        "start_s": 0.0,
+        "end_s": 7.0705,
+        "text": "arrivals. We did not measure how long the journey took.",
+        "decode_s": 1.5232379999943078,
+        "avg_logprob": [
+          -0.2340499126549923,
+          -0.2340499126549923,
+          -0.2340499126549923
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "heldout_frequency",
+    "mode": "beam5",
+    "reference": "A train arrived every twelve seconds. That number is the interval between arrivals. We did not measure how long the journey took.",
+    "hypothesis": "A train arrived every 12 seconds.  That number is the interval between... between arrivals. We did not measure how long the journey took.",
+    "audio_sha256": "a7c0b04145e394e81db8f472681596bf4169299161d2550d0595636d661cfe45",
+    "word_errors": 2,
+    "reference_words": 22,
+    "wer": 0.09090909090909091,
+    "median_decode_s": 1.1030599999940023,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "A train arrived every 12 seconds.  That number is the interval between...",
+        "decode_s": 1.1221245999913663,
+        "avg_logprob": [
+          -0.3849309588733472,
+          -0.3849309588733472
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 7.0705,
+        "text": "between arrivals. We did not measure how long the journey took.",
+        "decode_s": 1.0839953999966383,
+        "avg_logprob": [
+          -0.28115564234116497
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "heldout_frequency",
+    "mode": "current",
+    "reference": "A train arrived every twelve seconds. That number is the interval between arrivals. We did not measure how long the journey took.",
+    "hypothesis": "A train arrived every 12 seconds.  That number is the interval between... between arrivals. We did not measure how long the journey took.",
+    "audio_sha256": "a7c0b04145e394e81db8f472681596bf4169299161d2550d0595636d661cfe45",
+    "word_errors": 2,
+    "reference_words": 22,
+    "wer": 0.09090909090909091,
+    "median_decode_s": 1.067629750003107,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "A train arrived every 12 seconds.  That number is the interval between...",
+        "decode_s": 1.0650007000076585,
+        "avg_logprob": [
+          -0.3754138883791472,
+          -0.3754138883791472
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 7.0705,
+        "text": "between arrivals. We did not measure how long the journey took.",
+        "decode_s": 1.0702587999985553,
+        "avg_logprob": [
+          -0.281187842873966
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "heldout_claim",
+    "mode": "current",
+    "reference": "The company claims that the filter removes every contaminant. Independent tests have not happened. A claim is not the same as a measured result.",
+    "hypothesis": "The company claims that the filter removes every contaminant, independent tech. test have not happened. A claim is not the same as a measure. result.",
+    "audio_sha256": "84370500084dd0ebbebd175465592067253c992a513407631dbe19f8a132345f",
+    "word_errors": 3,
+    "reference_words": 24,
+    "wer": 0.125,
+    "median_decode_s": 1.1604642000165768,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "The company claims that the filter removes every contaminant, independent tech.",
+        "decode_s": 1.1050389999873005,
+        "avg_logprob": [
+          -0.33783620946547566
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 8.0,
+        "text": "test have not happened. A claim is not the same as a measure.",
+        "decode_s": 1.1604642000165768,
+        "avg_logprob": [
+          -0.4115837530957328
+        ]
+      },
+      {
+        "start_s": 7.65,
+        "end_s": 8.486875,
+        "text": "result.",
+        "decode_s": 2.4660673000034876,
+        "avg_logprob": [
+          -1.0580940246582031
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "heldout_claim",
+    "mode": "beam5",
+    "reference": "The company claims that the filter removes every contaminant. Independent tests have not happened. A claim is not the same as a measured result.",
+    "hypothesis": "The company claims that the filter removes every contaminant, independent tech. test have not happened. A claim is not the same as a measure. result.",
+    "audio_sha256": "84370500084dd0ebbebd175465592067253c992a513407631dbe19f8a132345f",
+    "word_errors": 3,
+    "reference_words": 24,
+    "wer": 0.125,
+    "median_decode_s": 1.2196164000197314,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "The company claims that the filter removes every contaminant, independent tech.",
+        "decode_s": 1.2172485000337474,
+        "avg_logprob": [
+          -0.3302948895622702
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 8.0,
+        "text": "test have not happened. A claim is not the same as a measure.",
+        "decode_s": 1.2196164000197314,
+        "avg_logprob": [
+          -0.4002397855122884
+        ]
+      },
+      {
+        "start_s": 7.65,
+        "end_s": 8.486875,
+        "text": "result.",
+        "decode_s": 2.3859045000281185,
+        "avg_logprob": [
+          -1.0580938339233399
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "heldout_claim",
+    "mode": "rolling",
+    "reference": "The company claims that the filter removes every contaminant. Independent tests have not happened. A claim is not the same as a measured result.",
+    "hypothesis": "The company claims that the filter removes every contaminant, independent tech. tests have not happened. A claim is not the same as a measure. result.",
+    "audio_sha256": "84370500084dd0ebbebd175465592067253c992a513407631dbe19f8a132345f",
+    "word_errors": 2,
+    "reference_words": 24,
+    "wer": 0.08333333333333333,
+    "median_decode_s": 1.5477855000062846,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "The company claims that the filter removes every contaminant, independent tech.",
+        "decode_s": 1.1976953000412323,
+        "avg_logprob": [
+          -0.33783620946547566
+        ]
+      },
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "text": "tests have not happened. A claim is not the same as a measure.",
+        "decode_s": 1.6198788000037894,
+        "avg_logprob": [
+          -0.28894485796199126,
+          -0.28894485796199126,
+          -0.28894485796199126
+        ]
+      },
+      {
+        "start_s": 0.486875,
+        "end_s": 8.486875,
+        "text": "result.",
+        "decode_s": 1.5477855000062846,
+        "avg_logprob": [
+          -0.24358642678106984,
+          -0.24358642678106984
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "heldout_change",
+    "mode": "rolling",
+    "reference": "First the red block was beside the cup. In the next image the block was on the shelf. We cannot see who moved it between the two images.",
+    "hypothesis": "First the red block was beside the cup. In the next image the block was... on the shelf. We cannot see who moved it between the two images. ",
+    "audio_sha256": "40cbef5490ef4c32ba3485fc4615b0f81cccb1a903b1bddd7c5518568f824868",
+    "word_errors": 0,
+    "reference_words": 28,
+    "wer": 0.0,
+    "median_decode_s": 1.4389222000027075,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "First the red block was beside the cup. In the next image the block was...",
+        "decode_s": 1.4389222000027075,
+        "avg_logprob": [
+          -0.2878318831324577
+        ]
+      },
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "text": "on the shelf. We cannot see who moved it between the two images.",
+        "decode_s": 1.7139236999792047,
+        "avg_logprob": [
+          -0.26745583448145127,
+          -0.26745583448145127
+        ]
+      },
+      {
+        "start_s": 0.115375,
+        "end_s": 8.115375,
+        "text": "",
+        "decode_s": 1.42839900002582,
+        "avg_logprob": [
+          -0.25656064765320885,
+          -0.25656064765320885
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "heldout_change",
+    "mode": "beam5",
+    "reference": "First the red block was beside the cup. In the next image the block was on the shelf. We cannot see who moved it between the two images.",
+    "hypothesis": "First the red block was beside the cup, in the next image the block was... block was on the shelf. We cannot see who moved it between the two images. you",
+    "audio_sha256": "40cbef5490ef4c32ba3485fc4615b0f81cccb1a903b1bddd7c5518568f824868",
+    "word_errors": 3,
+    "reference_words": 28,
+    "wer": 0.10714285714285714,
+    "median_decode_s": 1.2281349999830127,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "First the red block was beside the cup, in the next image the block was...",
+        "decode_s": 1.222485600039363,
+        "avg_logprob": [
+          -0.2581369370222092
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 8.0,
+        "text": "block was on the shelf. We cannot see who moved it between the two images.",
+        "decode_s": 1.2281349999830127,
+        "avg_logprob": [
+          -0.38645867109298704
+        ]
+      },
+      {
+        "start_s": 7.65,
+        "end_s": 8.115375,
+        "text": "you",
+        "decode_s": 6.558765400026459,
+        "avg_logprob": [
+          -1.380235880613327
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "heldout_change",
+    "mode": "current",
+    "reference": "First the red block was beside the cup. In the next image the block was on the shelf. We cannot see who moved it between the two images.",
+    "hypothesis": "First the red block was beside the cup. In the next image the block was... The block was on the shelf.  We cannot see who moved it between the two images. you",
+    "audio_sha256": "40cbef5490ef4c32ba3485fc4615b0f81cccb1a903b1bddd7c5518568f824868",
+    "word_errors": 4,
+    "reference_words": 28,
+    "wer": 0.14285714285714285,
+    "median_decode_s": 1.1733701000339352,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "First the red block was beside the cup. In the next image the block was...",
+        "decode_s": 1.122773400042206,
+        "avg_logprob": [
+          -0.2878318831324577
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 8.0,
+        "text": "The block was on the shelf.  We cannot see who moved it between the two images.",
+        "decode_s": 1.1733701000339352,
+        "avg_logprob": [
+          -0.4014556200607963,
+          -0.4014556200607963
+        ]
+      },
+      {
+        "start_s": 7.65,
+        "end_s": 8.115375,
+        "text": "you",
+        "decode_s": 3.233622900035698,
+        "avg_logprob": [
+          -1.380235880613327
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "real_unscored",
+    "mode": "current",
+    "reference": null,
+    "hypothesis": "greatest minds in science that he knew of. This was in the early 2000s, maybe late 90s. in his field of what he was studying.  They were getting caught. contacted by Jeffrey Epstein to study this stuff.  And he- He even got a request to talk to Jeffrey Epstein and ended up doing a... doing a 20-minute Skype call with him.  And I was like, what happened?",
+    "audio_sha256": "88e70887560f9cfd3205d0e118df8630b5197944da7acf6875db78382e1cca53",
+    "word_errors": null,
+    "reference_words": null,
+    "wer": null,
+    "median_decode_s": 1.138290250004502,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "greatest minds in science that he knew of.",
+        "decode_s": 1.159642300044652,
+        "avg_logprob": [
+          -0.3478038360675176
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 8.0,
+        "text": "This was in the early 2000s, maybe late 90s.",
+        "decode_s": 1.2298041000030935,
+        "avg_logprob": [
+          -0.2895465586334467
+        ]
+      },
+      {
+        "start_s": 7.65,
+        "end_s": 12.0,
+        "text": "in his field of what he was studying.  They were getting caught.",
+        "decode_s": 1.159223299997393,
+        "avg_logprob": [
+          -0.4239244335576108,
+          -0.4239244335576108
+        ]
+      },
+      {
+        "start_s": 11.65,
+        "end_s": 16.0,
+        "text": "contacted by Jeffrey Epstein to study this stuff.  And he-",
+        "decode_s": 1.0732066999771632,
+        "avg_logprob": [
+          -0.4160158915652169,
+          -0.4160158915652169
+        ]
+      },
+      {
+        "start_s": 15.65,
+        "end_s": 20.0,
+        "text": "He even got a request to talk to Jeffrey Epstein and ended up doing a...",
+        "decode_s": 1.0949389999732375,
+        "avg_logprob": [
+          -0.37793211042881014
+        ]
+      },
+      {
+        "start_s": 19.65,
+        "end_s": 24.0,
+        "text": "doing a 20-minute Skype call with him.  And I was like, what happened?",
+        "decode_s": 1.117357200011611,
+        "avg_logprob": [
+          -0.3407149910926819,
+          -0.3407149910926819
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "real_unscored",
+    "mode": "beam5",
+    "reference": null,
+    "hypothesis": "greatest minds in science that he knew of. This was in the early 2000s, maybe late 90s. in his field of what he was studying, they were getting caught. contacted by Jeffrey Epstein to study this stuff.  And he- He even got a request to talk to Jeffery Epstein, and ended up doing a t- doing a 20-minute Skype call with him.  And I was like, what happened?",
+    "audio_sha256": "88e70887560f9cfd3205d0e118df8630b5197944da7acf6875db78382e1cca53",
+    "word_errors": null,
+    "reference_words": null,
+    "wer": null,
+    "median_decode_s": 1.2947133999841753,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "greatest minds in science that he knew of.",
+        "decode_s": 1.0594160000327975,
+        "avg_logprob": [
+          -0.34612616151571274
+        ]
+      },
+      {
+        "start_s": 3.65,
+        "end_s": 8.0,
+        "text": "This was in the early 2000s, maybe late 90s.",
+        "decode_s": 1.2713345999945886,
+        "avg_logprob": [
+          -0.29504950158298016
+        ]
+      },
+      {
+        "start_s": 7.65,
+        "end_s": 12.0,
+        "text": "in his field of what he was studying, they were getting caught.",
+        "decode_s": 1.318092199973762,
+        "avg_logprob": [
+          -0.39179207296932445
+        ]
+      },
+      {
+        "start_s": 11.65,
+        "end_s": 16.0,
+        "text": "contacted by Jeffrey Epstein to study this stuff.  And he-",
+        "decode_s": 1.3390987999737263,
+        "avg_logprob": [
+          -0.42952489852905273,
+          -0.42952489852905273
+        ]
+      },
+      {
+        "start_s": 15.65,
+        "end_s": 20.0,
+        "text": "He even got a request to talk to Jeffery Epstein, and ended up doing a t-",
+        "decode_s": 1.386007699999027,
+        "avg_logprob": [
+          -0.41847093468127045
+        ]
+      },
+      {
+        "start_s": 19.65,
+        "end_s": 24.0,
+        "text": "doing a 20-minute Skype call with him.  And I was like, what happened?",
+        "decode_s": 1.2025952999829315,
+        "avg_logprob": [
+          -0.3404936090759609,
+          -0.3404936090759609
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  },
+  {
+    "case": "real_unscored",
+    "mode": "rolling",
+    "reference": null,
+    "hypothesis": "greatest minds in science that he knew of. This was in the early 2000s, maybe late 90s. In his field of what he was studying, they were getting caught. contacted by Jeffery Epstein to study this stuff. And he... even got a request to talk to Jeffrey Epstein and ended up doing a- 20 minute Skype call with him. And I was like, what happened?",
+    "audio_sha256": "88e70887560f9cfd3205d0e118df8630b5197944da7acf6875db78382e1cca53",
+    "word_errors": null,
+    "reference_words": null,
+    "wer": null,
+    "median_decode_s": 1.3291073000291362,
+    "chunks": [
+      {
+        "start_s": 0.0,
+        "end_s": 4.0,
+        "text": "greatest minds in science that he knew of.",
+        "decode_s": 1.0614846999524161,
+        "avg_logprob": [
+          -0.3478038360675176
+        ]
+      },
+      {
+        "start_s": 0.0,
+        "end_s": 8.0,
+        "text": "This was in the early 2000s, maybe late 90s.",
+        "decode_s": 1.2157142999931239,
+        "avg_logprob": [
+          -0.37676125323330917,
+          -0.37676125323330917
+        ]
+      },
+      {
+        "start_s": 4.0,
+        "end_s": 12.0,
+        "text": "In his field of what he was studying, they were getting caught.",
+        "decode_s": 1.2890734000247903,
+        "avg_logprob": [
+          -0.3865224914625287,
+          -0.3865224914625287
+        ]
+      },
+      {
+        "start_s": 8.0,
+        "end_s": 16.0,
+        "text": "contacted by Jeffery Epstein to study this stuff. And he...",
+        "decode_s": 1.3691412000334822,
+        "avg_logprob": [
+          -0.4600257258261404,
+          -0.4600257258261404
+        ]
+      },
+      {
+        "start_s": 12.0,
+        "end_s": 20.0,
+        "text": "even got a request to talk to Jeffrey Epstein and ended up doing a-",
+        "decode_s": 1.4760827000136487,
+        "avg_logprob": [
+          -0.31165241513933456,
+          -0.31165241513933456,
+          -0.31165241513933456
+        ]
+      },
+      {
+        "start_s": 16.0,
+        "end_s": 24.0,
+        "text": "20 minute Skype call with him. And I was like, what happened?",
+        "decode_s": 1.474788499996066,
+        "avg_logprob": [
+          -0.2677489776869078,
+          -0.2677489776869078,
+          -0.2677489776869078
+        ]
+      }
+    ],
+    "note": "Identical generated PCM; fixed four-second cadence. Not real-world WER."
+  }
+]

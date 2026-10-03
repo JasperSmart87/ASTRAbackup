@@ -100,6 +100,13 @@ def _lib():
             # (raising SystemExit, NOT Exception) when its face_recognition_models
             # package is missing; catch BaseException so a missing recogniser goes
             # DORMANT instead of crashing my whole observe/vision cycle.
+            try:
+                from face_backend import OpenCVFaces
+                _fr = OpenCVFaces()
+                log.info("[FACES] OpenCV YuNet/SFace online (CPU).")
+                return _fr
+            except Exception as fallback_error:
+                log.warning(f"[FACES] OpenCV backend unavailable: {fallback_error}")
             _fr_failed = True
             log.info(
                 f"[FACES] face_recognition unavailable ({type(e).__name__}: {e}) -- "
@@ -116,36 +123,40 @@ def _load_known() -> None:
         return
     _loaded = True
     fr = _lib()
-    if fr is None or not os.path.isdir(KNOWN_DIR):
+    if fr is None:
         return
-    for fn in sorted(os.listdir(KNOWN_DIR)):
-        if not fn.lower().endswith((".jpg", ".jpeg", ".png")):
-            continue
+    import person_memory
+    import numpy as np
+    from PIL import Image
+    references = []
+    if os.path.isdir(KNOWN_DIR):
+        for filename in sorted(os.listdir(KNOWN_DIR)):
+            name, ext = os.path.splitext(filename)
+            if ext.lower() in (".jpg", ".jpeg", ".png") and person_memory.permitted(name, "face"):
+                references.append((name, os.path.join(KNOWN_DIR, filename)))
+    references.extend(person_memory.face_references())
+    grouped = {}
+    for name, path in references:
         try:
-            path = os.path.join(KNOWN_DIR, fn)
-            # Prefer PIL RGB convert so CMYK/RGBA/16-bit become 8-bit RGB.
-            try:
-                from PIL import Image as _Image
-                img = _to_rgb_uint8(_Image.open(path).convert("RGB"))
-            except Exception:
-                img = _to_rgb_uint8(fr.load_image_file(path))
-            if img is None:
-                log.warning(f"[FACES] could not learn {fn}: unreadable image")
+            rgb = _to_rgb_uint8(Image.open(path).convert("RGB"))
+            boxes = fr.face_locations(rgb)
+            encs = fr.face_encodings(rgb, boxes)
+            if len(boxes) != 1 or len(encs) != 1:
+                log.warning(f"[FACES] skipped ambiguous or unusable reference for {name}")
                 continue
-            encs = fr.face_encodings(img)
-            if encs:
-                _known_encodings.append(encs[0])
-                _known_names.append(os.path.splitext(fn)[0])
-            else:
-                log.warning(
-                    f"[FACES] could not learn {fn}: no face detected in photo "
-                    f"(use a clear front-facing face crop)."
-                )
-        except Exception as e:  # noqa: BLE001
-            log.warning(f"[FACES] could not learn {fn}: {e}")
-    if _known_names:
-        log.info(f"[FACES] knows {len(_known_names)} face(s): "
-                 f"{', '.join(_known_names)}")
+            grouped.setdefault(name, []).append(encs[0])
+        except Exception as error:
+            log.warning(f"[FACES] reference unavailable for {name}: {error}")
+    _known_names.clear()
+    _known_encodings.clear()
+    for name, encodings in grouped.items():
+        mean = np.mean(encodings, axis=0)
+        # SFace features use cosine; dlib features use Euclidean distance.
+        if type(fr).__name__ == "OpenCVFaces":
+            mean = mean / max(float(np.linalg.norm(mean)), 1e-9)
+        _known_names.append(name)
+        _known_encodings.append(mean)
+    log.info(f"[FACES] loaded {len(_known_names)} permitted person reference(s).")
 
 
 def gaze_centered(left_eye, right_eye, nose_tip) -> bool:

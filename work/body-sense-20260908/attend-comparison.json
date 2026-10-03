@@ -1,0 +1,62 @@
+{
+  "attend-before-turn": {
+    "travel_m": 1.4499,
+    "target_sharp_samples": 71,
+    "samples": 150,
+    "final": {
+      "verb": "attend",
+      "id": "ball",
+      "outcome": "looked",
+      "source": "unknown",
+      "command_id": null,
+      "at": 1788919096.197
+    },
+    "errors": []
+  },
+  "attend-after-turn": {
+    "travel_m": 0.0,
+    "target_sharp_samples": 143,
+    "samples": 150,
+    "final": {
+      "verb": "attend",
+      "id": "ball",
+      "outcome": "looked",
+      "source": "unknown",
+      "command_id": null,
+      "at": 1788919139.49
+    },
+    "errors": []
+  },
+  "attend-after-periphery": {
+    "travel_m": 0.7191,
+    "target_sharp_samples": 130,
+    "samples": 150,
+    "final": {
+      "verb": "attend",
+      "id": "ball",
+      "outcome": "looked",
+      "source": "unknown",
+      "command_id": null,
+      "at": 1788919162.617
+    },
+    "errors": []
+  },
+  "attend-memory-stop": {
+    "travel_m": 0.797,
+    "target_sharp_samples": 126,
+    "samples": 150,
+    "final": {
+      "verb": "attend",
+      "id": "ball",
+      "outcome": "looked",
+      "source": "unknown",
+      "command_id": null,
+      "at": 1788919602.764,
+      "used_visual_memory": true,
+      "focused_seconds": 12.55,
+      "final_error_degrees": 2,
+      "reason": "Sharp gaze observed for 12.550 s; visual memory used: true; final focus confirmed: true"
+    },
+    "errors": []
+  }
+}

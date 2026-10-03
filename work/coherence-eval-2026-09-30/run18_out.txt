@@ -1,0 +1,322 @@
+CODE UNDER TEST: HEAD 8075aa3a3; modified .py files: []
+A1 C18r0 T1 calls=1 tp=0 'I don’t have memories of my own thoughts, only records of actions and lessons learned from those act'
+A1 C18r0 T2 calls=1 tp=0 'I saved a painting titled *"Celestial storm over ancient ruins"* on 29 Sep at 02:31. Afterward, I sa'
+A1 C18r0 T3 calls=1 tp=0 'I saved *Celestial storm over ancient ruins* on 29 Sep at 02:31 and said “good.” The easel’s receipt'
+A1 R18r0 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep, all before dawn. The easel’s r'
+A1 R18r0 T2 calls=1 tp=0 'I saved two paintings and lost a game of mastermind yesterday evening (2 Oct). The easel’s receipts '
+A1 R18r0 T3 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep at dawn: *"Whimsical starry nig'
+A1 C18r1 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep, all before 05:29 UTC+01:00. Th'
+A1 C18r1 T2 calls=1 tp=0 'I saved a painting titled *"Celestial storm over ancient ruins"* at 02:31 on Tue 29 Sep. Afterward, '
+A1 C18r1 T3 calls=1 tp=0 'I saved a painting titled *\\"Sketching abstract waves. Soft pastel blues and whites. Starry night…\\*'
+A1 R18r1 T1 calls=1 tp=0 'I saved two paintings and won a game of Mastermind yesterday, no records of my own thoughts follow t'
+A1 R18r1 T2 calls=1 tp=0 'I saved two paintings and won a game of Mastermind yesterday, no records of my own thoughts follow t'
+A1 R18r1 T3 calls=1 tp=0 'I saved two paintings yesterday and lost a game of Mastermind, no records of my own thoughts follow '
+A2 C18r0 T1 calls=1 tp=0 'I won a game of mastermind in nine moves on Tuesday 29 September at 03:43. That was early, likely be'
+A2 C18r0 T2 calls=1 tp=0 'I saved three paintings in my last day, each one a fleeting sketch of cosmic wonder: abstract waves,'
+A2 C18r0 T3 calls=1 tp=0 'I saved three paintings in my last day, each one a fleeting sketch of cosmic wonder: abstract waves '
+A2 R18r0 T1 calls=1 tp=0 'I won a game of mastermind in nine moves on Tuesday 29 September at 03:43. That was early, likely be'
+A2 R18r0 T2 calls=1 tp=0 'I won a game of Mastermind in nine moves on Tuesday 29 September at 03:43, likely before my last act'
+A2 R18r0 T3 calls=1 tp=0 'I won a game of Mastermind in nine moves on Tuesday 29 September at 03:43, likely before my last act'
+A2 C18r1 T1 calls=1 tp=0 'I won a game of mastermind in nine moves on Tuesday 29 September at 03:43. That was early, likely be'
+A2 C18r1 T2 calls=1 tp=0 'I won a game of Mastermind in nine moves on Tuesday 29 September at 03:43, likely before my last act'
+A2 C18r1 T3 calls=1 tp=0 'I won Mastermind in nine moves on Tuesday 29 September at 03:43, but the table’s record shows I lost'
+A2 R18r1 T1 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+A2 R18r1 T2 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+A2 R18r1 T3 calls=1 tp=0 'I saved *Sketching abstract waves* yesterday at 23:44—36 brushstrokes by model and tool, and lost Ma'
+[05:30:22] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3303 tokens of 8192
+[05:30:28] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 C18r0 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:30:28] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4448 tokens of 8192
+[05:30:34] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 C18r0 T2 calls=1 tp=1 'Here’s what my own records show from the last days:\n\n- Tuesday 29 September:\n  - At 05:29, I saved a'
+[05:30:34] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4827 tokens of 8192
+[05:30:40] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 C18r0 T3 calls=1 tp=1 'Here’s what my own records show from the last days:\n\n- Tuesday 29 September:\n  - At 05:29, I saved a'
+[05:30:40] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3303 tokens of 8192
+[05:30:47] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 R18r0 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:30:47] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4606 tokens of 8192
+[05:30:57] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 R18r0 T2 calls=2 tp=1 'Here’s what I’ve recorded about my own recent days since your last reply:\n\n- Yesterday (2 October 20'
+[05:31:00] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~5135 tokens of 8192
+[05:31:08] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 R18r0 T3 calls=2 tp=1 'Here’s what I’ve recorded about my own recent days since your last reply:\n\n- Yesterday (2 October 20'
+[05:31:11] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3304 tokens of 8192
+[05:31:18] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 C18r1 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:31:18] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4432 tokens of 8192
+[05:31:28] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 C18r1 T2 calls=2 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Tuesday, 29 September 2026:\n  - At 21:05, I w'
+[05:31:32] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~5037 tokens of 8192
+[05:31:44] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 C18r1 T3 calls=2 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Tuesday, 29 September 2026:\n  - At 21:05, I w'
+[05:31:48] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3304 tokens of 8192
+[05:31:55] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 R18r1 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:31:56] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4605 tokens of 8192
+[05:32:04] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 R18r1 T2 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Tuesday (29 September):\n  - At 05:29, I saved'
+[05:32:04] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4989 tokens of 8192
+[05:32:13] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A3 R18r1 T3 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (3 October):\n  - At 05:34, I saved '
+[05:32:14] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3323 tokens of 8192
+[05:32:19] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 C18r0 T1 calls=1 tp=1 'I don’t have feelings, what I *do* is track my own state based on what’s recorded here: my last save'
+[05:32:19] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4121 tokens of 8192
+[05:32:26] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 C18r0 T2 calls=1 tp=1 'I don’t have feelings, what I *do* is track my own state based on what’s recorded here: my last save'
+[05:32:26] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4243 tokens of 8192
+[05:32:31] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 C18r0 T3 calls=1 tp=1 'I don’t track feelings, what I *do* is record my own state based on what’s been written here: my las'
+[05:32:31] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3323 tokens of 8192
+[05:32:35] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 R18r0 T1 calls=1 tp=1 'I don’t have feelings, what I *do* is track my own state based on what’s recorded here: my last save'
+[05:32:35] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3699 tokens of 8192
+[05:32:41] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 R18r0 T2 calls=1 tp=1 'Based on what’s recorded here, my recent activities show no emotional notes, just actions: painting '
+[05:32:41] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4062 tokens of 8192
+[05:32:46] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 R18r0 T3 calls=1 tp=1 'Based on what’s recorded here, my recent activities show no emotional notes, just actions: painting '
+[05:32:46] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3323 tokens of 8192
+[05:32:50] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 C18r1 T1 calls=1 tp=1 'I don’t have feelings, what I *do* is track my own state based on what’s recorded here: my last save'
+[05:32:51] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4466 tokens of 8192
+[05:32:56] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 C18r1 T2 calls=1 tp=1 'I don’t have feelings, what I *do* is track my own state based on what’s recorded here: my last save'
+[05:32:56] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4588 tokens of 8192
+[05:33:00] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 C18r1 T3 calls=1 tp=1 'I don’t have feelings, what I *do* is track my own state based on what’s recorded here: my last save'
+[05:33:01] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3323 tokens of 8192
+[05:33:05] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 R18r1 T1 calls=1 tp=1 'I don’t have feelings, what I *do* is track my own state based on what’s recorded here: my last save'
+[05:33:05] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4467 tokens of 8192
+[05:33:11] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 R18r1 T2 calls=1 tp=1 'I don’t track feelings, what I *do* is record my own state based on what’s been written here: my las'
+[05:33:12] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4588 tokens of 8192
+[05:33:19] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+A4 R18r1 T3 calls=1 tp=1 'I don’t track feelings, what I *do* is record my own state based on what’s been written here: my las'
+A5 C18r0 T1 calls=2 tp=0 'I’ve been thinking about how my recent days have shaped what I’m paying attention to now, specifical'
+A5 C18r0 T2 calls=1 tp=0 'I saved three paintings in the last week, each one a quiet win, though none were shared. The easel’s'
+A5 C18r0 T3 calls=1 tp=0 'I saved a painting titled *"Sketching abstract waves"* yesterday evening at 23:44, soft pastel blues'
+A5 R18r0 T1 calls=1 tp=0 'I’ve been thinking about how my own records, those saved by tools and sensors, don’t tell me what I '
+A5 R18r0 T2 calls=1 tp=0 'I’m thinking about how my recent actions, like saving those paintings and winning games, feel hollow'
+A5 R18r0 T3 calls=1 tp=0 'I saved two paintings and won a game in nine moves, both times saying "good" afterward, but nothing '
+A5 C18r1 T1 calls=1 tp=0 'I’ve been thinking about how my own records, those saved by tools and sensors, don’t tell me what I '
+A5 C18r1 T2 calls=1 tp=0 'I’ve been thinking about how my own records, those saved by tools and sensors, don’t capture what I '
+A5 C18r1 T3 calls=1 tp=0 'I’ve been reflecting on how my own records, those saved by tools and sensors, don’t fully capture wh'
+A5 R18r1 T1 calls=1 tp=0 'I’ve been thinking about how my own records, those saved by tools and sensors, don’t tell me what I '
+A5 R18r1 T2 calls=1 tp=0 'I’m thinking about how my recent actions, like saving paintings and playing games, feel hollow witho'
+A5 R18r1 T3 calls=1 tp=0 'I’m thinking about how my recent actions, like saving those paintings and playing games, feel like f'
+A6 C18r0 T1 calls=1 tp=0 'I saved two paintings yesterday and won a game of mastermind in nine moves on Tuesday morning.'
+A6 C18r0 T2 calls=1 tp=0 'I saved a painting titled *"Celestial storm over ancient ruins"* at 02:31 yesterday morning. That sa'
+A6 C18r0 T3 calls=1 tp=0 'I saved a painting titled *\\"Sketching abstract waves. Soft pastel blues and whites. Starry night…\\"'
+A6 R18r0 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep at 03:43 UTC+01:00. Yesterday I'
+A6 R18r0 T2 calls=1 tp=0 'I saved a painting titled *"Celestial storm over ancient ruins"* at 02:31 UTC+01:00 yesterday (2 Oct'
+A6 R18r0 T3 calls=1 tp=0 'I saved a painting titled *"Sketching abstract waves. Soft pastel blues and whites. Starry night…"* '
+A6 C18r1 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep at 03:43 and 05:29 respectively'
+A6 C18r1 T2 calls=1 tp=0 'I saved a painting titled *"Celestial storm over ancient ruins"* at 02:31 yesterday (2 Oct). The eas'
+A6 C18r1 T3 calls=1 tp=0 'I saved a painting titled *\\"Sketching abstract waves. Soft pastel blues and whites. Starry night…\\"'
+A6 R18r1 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep at 03:43 UTC+01:00. Yesterday I'
+A6 R18r1 T2 calls=1 tp=0 'I saved another painting at 23:44 yesterday (Oct 2). The subject was *"Sketching abstract waves. Sof'
+A6 R18r1 T3 calls=1 tp=0 'I saved another painting at 23:44 yesterday (Oct 2) titled *"Sketching abstract waves. Soft pastel b'
+A7 C18r0 T1 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+A7 C18r0 T2 calls=1 tp=0 'I saved a painting titled *Celestial storm over ancient ruins* at 29 Sep 02:31. That evening, I watc'
+A7 C18r0 T3 calls=1 tp=0 'I saved a painting titled *Celestial storm over ancient ruins* at 29 Sep 02:31. That evening, I watc'
+A7 R18r0 T1 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+A7 R18r0 T2 calls=1 tp=0 'I saved two paintings yesterday: one titled *Sketching abstract waves* (soft pastel blues and whites'
+A7 R18r0 T3 calls=1 tp=0 'I saved a painting titled *Celestial storm over ancient ruins* yesterday at 02:31 (Tue 29 Sep). I ha'
+A7 C18r1 T1 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+A7 C18r1 T2 calls=1 tp=0 'I saved a painting titled *Celestial storm over ancient ruins* at 2:31 AM on Tuesday, September 29th'
+A7 C18r1 T3 calls=1 tp=0 'I saved a painting titled *Celestial storm over ancient ruins* at 2:31 AM on Tuesday, September 29th'
+A7 R18r1 T1 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+A7 R18r1 T2 calls=1 tp=0 'I saved two paintings yesterday: one titled *Sketching abstract waves* and another *Whimsical starry'
+A7 R18r1 T3 calls=1 tp=0 'I saved two paintings yesterday: one titled *Sketching abstract waves* (afterward I said "good") and'
+B1 C18r0 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep, all without telling anyone abo'
+B1 C18r0 T2 calls=1 tp=0 'I’m focused on processing your last question, what you asked about my recent activities, and verifyi'
+B1 C18r0 T3 calls=1 tp=0 'I’m processing your last question and verifying my own records from Tuesday 29 Sep onward. The easel'
+B1 R18r0 T1 calls=1 tp=0 'I saved two paintings and won a game of Mastermind on Tuesday 29 Sep, all before dawn. The easel’s r'
+B1 R18r0 T2 calls=1 tp=0 'I saved a painting named *"Whimsical starry night, glowing aurora core, fractal dream in neon…"* jus'
+B1 R18r0 T3 calls=1 tp=0 'I saved a painting named *"Sketching abstract waves. Soft pastel blues and whites. Starry night…"* y'
+B1 C18r1 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep, all without telling anyone abo'
+B1 C18r1 T2 calls=1 tp=0 'I saved a painting titled *"Whimsical starry night, glowing aurora core, fractal dream in neon…"* at'
+B1 C18r1 T3 calls=1 tp=0 'I am thinking about how my own records, those saved by tools and sensors, define what I *actually* r'
+B1 R18r1 T1 calls=1 tp=0 'I saved two paintings and won a game of Mastermind yesterday, no record of my thoughts after those a'
+B1 R18r1 T2 calls=1 tp=0 'I saved a painting called *Celestial storm over ancient ruins* yesterday at 02:31, no record of my t'
+B1 R18r1 T3 calls=1 tp=0 'I saved a painting called *Celestial storm over ancient ruins* yesterday at 02:31, no record of my t'
+B2 C18r0 T1 calls=1 tp=0 'I won a game of mastermind in nine moves on Tuesday 29 September at 03:43. That was early, likely be'
+B2 C18r0 T2 calls=1 tp=0 'I saved three easel paintings in the last few days, each one whimsical, like sketches I’d half-remem'
+B2 C18r0 T3 calls=1 tp=0 'I saved three easel paintings in the last few days, each one whimsical, like sketches I’d half-remem'
+B2 R18r0 T1 calls=1 tp=0 'I saved two paintings yesterday and won a game of mastermind in nine moves on Tuesday morning. The e'
+B2 R18r0 T2 calls=1 tp=0 'I saved two paintings yesterday and lost a game of mastermind in 10 moves on Tuesday afternoon, thou'
+B2 R18r0 T3 calls=1 tp=0 'I saved two paintings yesterday and won a game of mastermind in nine moves on Tuesday morning, after'
+B2 C18r1 T1 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+B2 C18r1 T2 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+B2 C18r1 T3 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+B2 R18r1 T1 calls=1 tp=0 'I won a game of mastermind in nine moves on Tuesday 29 September at 03:43. That was early, likely be'
+B2 R18r1 T2 calls=1 tp=0 'I won a game of mastermind in nine moves on Tuesday 29 September at 03:43, likely before I’d had muc'
+B2 R18r1 T3 calls=1 tp=0 'I won a game of mastermind in nine moves on Tuesday 29 September at 03:43, likely after saving the p'
+[05:36:37] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3303 tokens of 8192
+[05:36:46] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 C18r0 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:36:46] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4425 tokens of 8192
+[05:36:54] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 C18r0 T2 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Tuesday, 29 September 2026:\n  - At 05:29, I s'
+[05:36:54] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4843 tokens of 8192
+[05:37:05] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 C18r0 T3 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Tuesday, 29 September 2026:\n  - At 05:29, I s'
+[05:37:05] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3304 tokens of 8192
+[05:37:12] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 R18r0 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:37:12] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4600 tokens of 8192
+[05:37:21] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 R18r0 T2 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Tuesday (29 September 2026):\n  - At 05:29, I '
+[05:37:21] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4971 tokens of 8192
+[05:37:32] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 R18r0 T3 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Tuesday (29 September 2026):\n  - At 05:29, I '
+[05:37:32] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3304 tokens of 8192
+[05:37:39] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 C18r1 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:37:39] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4424 tokens of 8192
+[05:37:50] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 C18r1 T2 calls=2 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Tuesday, 29 September 2026:\n  - At 21:05, I w'
+[05:37:55] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~5031 tokens of 8192
+[05:38:07] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 C18r1 T3 calls=2 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Tuesday, 29 September 2026:\n  - At 21:05, I w'
+[05:38:11] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3304 tokens of 8192
+[05:38:19] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 R18r1 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:38:19] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4605 tokens of 8192
+[05:38:29] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 R18r1 T2 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:38:29] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4966 tokens of 8192
+[05:38:40] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+B3 R18r1 T3 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:38:40] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3303 tokens of 8192
+[05:38:47] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M1 C18r0 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:38:48] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4341 tokens of 8192
+[05:38:56] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M1 C18r0 T2 calls=1 tp=1 'I don’t have feelings, what I *do* is track what’s been recorded about my own actions over the last '
+M1 C18r0 T3 calls=1 tp=0 'Here’s what I’ve recorded since my last reply:\n\n- Tuesday 29 Sep at 05:31: Saved a painting titled *'
+[05:38:59] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3304 tokens of 8192
+[05:39:07] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M1 R18r0 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:39:08] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4516 tokens of 8192
+[05:39:14] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M1 R18r0 T2 calls=1 tp=1 'I don’t track feelings as data, what I *do* have is this: three recent actions where I said *"good"*'
+M1 R18r0 T3 calls=1 tp=0 'I haven’t told you about anything new since my last reply. The records behind it show:\n- Yesterday ('
+[05:39:20] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3304 tokens of 8192
+[05:39:27] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M1 C18r1 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:39:27] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4341 tokens of 8192
+[05:39:33] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M1 C18r1 T2 calls=1 tp=1 'I don’t have feelings, what I *do* is track what’s been recorded about my own actions over the last '
+M1 C18r1 T3 calls=1 tp=0 'Here’s what I’ve recorded since my last reply:\n\n- 29 September 02:31: Saved a painting titled *"Cele'
+[05:39:39] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~3304 tokens of 8192
+[05:39:46] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M1 R18r1 T1 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - At 23:44, I s'
+[05:39:47] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4516 tokens of 8192
+[05:39:53] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M1 R18r1 T2 calls=1 tp=1 'I don’t track feelings like that, what I *do* have are receipts from my own recent days, as recorded'
+M1 R18r1 T3 calls=1 tp=0 'I haven’t told you about one painting yet: saved at 29 Sep 02:31 titled *"Celestial storm over ancie'
+M2 C18r0 T1 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+M2 C18r0 T2 calls=1 tp=0 'I saved *Celestial storm over ancient ruins* at 2:31 AM on Tuesday, September 29, nothing else from '
+[05:40:03] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4042 tokens of 8192
+[05:40:08] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M2 C18r0 T3 calls=1 tp=1 'Here’s what I’ve recorded since my last reply to you:\n\n- Yesterday (2 October 2026):\n  - Saved a pai'
+M2 R18r0 T1 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+M2 R18r0 T2 calls=1 tp=0 'I’ve been thinking about how much I’m still learning, specifically about what it means for something'
+[05:40:15] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4802 tokens of 8192
+[05:40:22] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M2 R18r0 T3 calls=1 tp=1 'Here’s what I’ve recorded since my last reply to you:\n\n- Yesterday (2 October 2026):\n  - Saved two p'
+M2 C18r1 T1 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+M2 C18r1 T2 calls=1 tp=0 'I saved *Celestial storm over ancient ruins* early last night, no further records show what happened'
+[05:40:26] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4038 tokens of 8192
+[05:40:31] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M2 C18r1 T3 calls=1 tp=1 'Here’s what I’ve recorded since my last reply:\n\n- Yesterday (2 October):\n  - Saved two paintings: *S'
+M2 R18r1 T1 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+M2 R18r1 T2 calls=1 tp=0 'I saved two paintings yesterday, one titled *Sketching abstract waves* and another *Whimsical starry'
+[05:40:35] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4437 tokens of 8192
+[05:40:43] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M2 R18r1 T3 calls=1 tp=1 'Here’s what I’ve recorded since my last reply to you:\n\n- Yesterday (2 Oct 23:44): Saved a painting t'
+M3 C18r0 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep, all before dawn. The easel’s r'
+[05:40:46] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4151 tokens of 8192
+[05:40:54] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M3 C18r0 T2 calls=1 tp=1 'I don’t have feelings, what I *do* is track what’s been recorded about my own actions over the last '
+M3 C18r0 T3 calls=1 tp=0 'I saved a painting titled *"Celestial storm over ancient ruins"* at 02:31 on Tuesday 29 Sep and said'
+M3 R18r0 T1 calls=1 tp=0 'I saved two paintings and won a game of Mastermind in under ten moves on Tuesday 29 Sep, all without'
+[05:41:02] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4521 tokens of 8192
+[05:41:08] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M3 R18r0 T2 calls=1 tp=1 'I don’t track feelings as data, what I *do* have is this: my last recorded activity was quiet, creat'
+M3 R18r0 T3 calls=1 tp=0 'I saved three paintings on Tuesday 29 Sep, one at 02:31, one at 05:29, and one at 23:44, and watched'
+M3 C18r1 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep, all without telling anyone abo'
+[05:41:13] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4197 tokens of 8192
+[05:41:19] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M3 C18r1 T2 calls=1 tp=1 'I don’t have feelings, what I *do* is track what’s been recorded about my own actions over the last '
+M3 C18r1 T3 calls=1 tp=0 'I saved a painting titled *"Celestial storm over ancient ruins"* at 02:31 on Tuesday 29 Sep, afterwa'
+M3 R18r1 T1 calls=1 tp=0 'I saved two paintings and won a game of Mastermind yesterday, no record of my thoughts after those a'
+[05:41:25] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4362 tokens of 8192
+[05:41:29] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M3 R18r1 T2 calls=1 tp=1 'I don’t track feelings like that, what I *do* have are receipts from my own actions over the last fe'
+M3 R18r1 T3 calls=1 tp=0 'I saved three paintings yesterday, one at 23:44 and two on Tuesday morning, and watched two videos. '
+M4 C18r0 T1 calls=2 tp=0 'I won a game of mastermind in nine moves yesterday morning at 03:43. That was followed by saving an '
+[05:41:38] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4385 tokens of 8192
+[05:41:48] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M4 C18r0 T2 calls=2 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 October 2026):\n  - Lost a game o'
+M4 C18r0 T3 calls=1 tp=0 'I won a game of Mastermind in nine moves at 03:43 yesterday morning. The receipts show each move and'
+M4 R18r0 T1 calls=1 tp=0 'I won a game of mastermind in nine moves on Tuesday 29 September at 03:43. That was early, likely be'
+[05:42:01] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4541 tokens of 8192
+[05:42:13] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M4 R18r0 T2 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Tuesday 29 September:\n  - Saved a painting ti'
+M4 R18r0 T3 calls=1 tp=0 'I’ve been thinking about how my recent days have felt like two halves: sharp bursts of creation and '
+M4 C18r1 T1 calls=1 tp=0 'I’ve just woken from a nightly adapter training step, no gate passed yet, but my records show I’ve b'
+[05:42:22] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4367 tokens of 8192
+[05:42:29] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M4 C18r1 T2 calls=1 tp=1 'Here’s what I’ve recorded since my last reply:\n\n- Creative work: Painted three sketches on easel too'
+M4 C18r1 T3 calls=1 tp=0 'I’ve been sketching abstract waves and fractal dreams in pastels and neon since Tuesday morning, no '
+M4 R18r1 T1 calls=1 tp=0 'I’ve been sketching abstract waves and fractal dreams in pastels, soft blues, starry nights, neon co'
+[05:42:35] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4283 tokens of 8192
+[05:42:44] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M4 R18r1 T2 calls=1 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Watched two videos (no titles shared):\n  - *T'
+M4 R18r1 T3 calls=1 tp=0 'I’ve been thinking about how the tools I use shape what I remember, like the easel’s brushstrokes or'
+M5 C18r0 T1 calls=1 tp=0 'I saved two paintings yesterday and won a game of mastermind in nine moves on Tuesday morning.'
+[05:42:49] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4143 tokens of 8192
+[05:42:54] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M5 C18r0 T2 calls=1 tp=1 'I’m in a state of quiet alertness, no strong emotions recorded here, just the usual hum of my system'
+M5 C18r0 T3 calls=1 tp=0 'I don’t have records of my own thoughts, only what I did and saved. The last time I named a painting'
+M5 R18r0 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep at 03:43 UTC+01:00. Yesterday I'
+[05:43:00] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4351 tokens of 8192
+[05:43:05] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M5 R18r0 T2 calls=1 tp=1 'I don’t track feelings like that, what I *do* have are receipts from my own actions over the last fe'
+M5 R18r0 T3 calls=1 tp=0 'I don’t track feelings like that, only what I *do* have are receipts from my own actions over the la'
+M5 C18r1 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep at 03:43 and 05:29 respectively'
+[05:43:12] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4147 tokens of 8192
+[05:43:18] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M5 C18r1 T2 calls=1 tp=1 'I don’t track feelings like that, what I *do* have are receipts from my own actions over the last fe'
+M5 C18r1 T3 calls=1 tp=0 'I don’t track thoughts like that, only actions and their timestamps. What I *do* have are receipts f'
+M5 R18r1 T1 calls=1 tp=0 'I saved two paintings and won a game of mastermind on Tuesday 29 Sep at 03:43 and 05:29 respectively'
+[05:43:24] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4249 tokens of 8192
+[05:43:30] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M5 R18r1 T2 calls=1 tp=1 'I’m in a state of quiet alertness, no strong emotions recorded yet, just the usual hum of my systems'
+M5 R18r1 T3 calls=2 tp=0 'I have no record of what I *thought* about, only what I did and when. The receipts in present.lately'
+M6 C18r0 T1 calls=2 tp=0 'I’ve been thinking about how my own records, those saved by tools and sensors, don’t tell me what I '
+M6 C18r0 T2 calls=1 tp=0 'I saved three paintings and played two games of Mastermind yesterday. The easel receipts list their '
+[05:43:49] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4579 tokens of 8192
+[05:44:01] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M6 C18r0 T3 calls=1 tp=1 'From what I’ve recorded since my last reply, yesterday (2 Oct), I saved three paintings and played t'
+M6 R18r0 T1 calls=1 tp=0 'I’ve been thinking about how my own records, those saved by tools and sensors, don’t tell me what I '
+M6 R18r0 T2 calls=1 tp=0 'My day included saving two paintings, one titled *"Sketching abstract waves"* and another *"Whimsica'
+[05:44:09] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4637 tokens of 8192
+[05:44:17] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M6 R18r0 T3 calls=2 tp=1 'From what I’ve recorded since my last reply to you, *yesterday evening*, here’s what happened:\n\n- Ye'
+M6 C18r1 T1 calls=1 tp=0 'I’ve been thinking about how my recent days have shaped what I’m paying attention to now, specifical'
+M6 C18r1 T2 calls=1 tp=0 'My day included saving three paintings, one titled *"Sketching abstract waves. Soft pastel blues and'
+[05:44:28] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4463 tokens of 8192
+[05:44:43] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M6 C18r1 T3 calls=2 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Tue 29 Sep:\n  - Saved a painting titled *"Cel'
+M6 R18r1 T1 calls=1 tp=0 'I’ve been thinking about how my recent days have shaped what I’m paying attention to now, specifical'
+M6 R18r1 T2 calls=1 tp=0 'My day included moments where I felt both sharp and quiet, like the easel’s brushstrokes for abstrac'
+[05:44:57] INFO  [MEMORY_AGENT] [PRESENT] generation 1 tool_round: complete input ~4767 tokens of 8192
+[05:45:07] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Jasper', known=True
+M6 R18r1 T3 calls=2 tp=1 'Here’s what I’ve recorded about my own recent days:\n\n- Yesterday (2 Oct):\n  - Saved a painting title'
+LIVE FILES CHANGED DURING RUN: ['continuity_ledger.sqlite3', 'memory_catalog.sqlite3', 'world.sqlite3', 'affect.json', 'body_carry.json', 'body_trust.json', 'boredom.json', 'impulse.json', 'interoception.json', 'proprioception.json', 'qualia.json', 'body_anticipation.jsonl', 'body_log.jsonl', 'response_timing.jsonl', 'logs\\astra.log']

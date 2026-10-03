@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import os
 import threading
+import time
+from response_timing import measured, record, FirstToken
 from typing import Dict, List, Optional
 
 from log import get_logger
@@ -31,11 +33,54 @@ from log import get_logger
 log = get_logger("ARCHITECT_LOCAL")
 
 _MODEL_PATH_ENV = "ASTRA_ARCHITECT_MODEL_PATH"
+_call_state = threading.local()
+
+
+def last_call_status():
+    """Outcome of this thread's last generation, never another worker's."""
+    return getattr(_call_state, 'status', 'unknown')
 
 # prompt-types that should be served by the (adaptable) local architect when the
 # flag is on. Command emission is the architect's job; everything else (oracle,
 # jurist, persona, vision...) stays on LM Studio unless ARCHITECT_LOCAL_ALL=1.
 _LOCAL_PROMPT_TYPES = frozenset({"architect"})
+
+
+def plan_budget(input_len, requested_out, reasoning_tokens=0, marker_tokens=0,
+                working=None, margin=None, max_in=None):
+    """Exact headroom for one generation: prompt + answer + margin must fit WORKING.
+
+    input_len is the fully rendered chat template (system text, tool schemas,
+    history, evidence), already tokenized. The answer allowance is the requested
+    tokens plus any reasoning budget and its marker tokens, because those are
+    generated too. If the allowance left after the prompt and the safety margin is
+    below token_account.RESERVE_MIN the call is refused rather than run with a
+    reply that cannot finish a sentence."""
+    import token_account as _ta
+    working = int(_ta.WORKING if working is None else working)
+    margin = int(os.environ.get("ASTRA_LOCAL_BUDGET_MARGIN", "256") if margin is None else margin)
+    max_in = int(os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "8192") if max_in is None else max_in)
+    input_len = int(input_len)
+    asked = int(requested_out or 0) + int(reasoning_tokens or 0) + int(marker_tokens or 0)
+    room = working - input_len - margin
+    plan = {"working": working, "margin": margin, "max_in": max_in, "input": input_len,
+            "asked": asked, "room": room, "allowed_out": None, "refused": None}
+    if input_len > max_in:
+        plan["refused"] = f"prompt {input_len} tokens exceeds the input cap {max_in}"
+    elif room < _ta.RESERVE_MIN:
+        plan["refused"] = (f"prompt {input_len} + margin {margin} leaves {room} tokens of a "
+                           f"{working} working context; at least {_ta.RESERVE_MIN} are needed for an answer")
+    else:
+        plan["allowed_out"] = min(asked, room) if asked else room
+    return plan
+
+
+_LAST_BUDGET = {}
+
+
+def last_budget():
+    """The exact plan of the most recent local generation (prompt count is the rendered template)."""
+    return dict(_LAST_BUDGET)
 
 
 def architect_local_enabled() -> bool:
@@ -68,8 +113,9 @@ def _log_vram(tag: str) -> None:
             return
         free, total = torch.cuda.mem_get_info()
         log.info(f"[ARCHITECT_LOCAL] VRAM {tag}: free={free/1e9:.2f}G total={total/1e9:.2f}G")
-    except Exception:
-        pass
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[ARCHITECT_LOCAL] VRAM probe ({tag}) unavailable: {_e} - torch/CUDA "
+                  f"missing or busy; this line only narrates VRAM, it never changes it.")
 
 
 class LocalArchitect:
@@ -99,21 +145,10 @@ class LocalArchitect:
 
     @staticmethod
     def _resolve_model_path() -> str:
-        """Prefer <repo>/models/qwen2.5-coder-7b over stale env absolutes."""
-        root = os.path.dirname(os.path.abspath(__file__))
-        cands = []
-        for rel in (
-            os.path.join("models", "qwen2.5-coder-7b"),
-            os.path.join("models", "qwen2.5-coder-7b-instruct"),
-        ):
-            cands.append(os.path.join(root, rel))
-        env = (os.environ.get(_MODEL_PATH_ENV) or "").strip()
-        if env:
-            cands.append(env)
-        for p in cands:
-            if p and os.path.isfile(os.path.join(p, "config.json")):
-                return p
-        return env or (cands[0] if cands else "")
+        """Respect configured weights; otherwise prefer the local BF16 checkpoint."""
+        from local_runtime import resolve_model_path
+        return resolve_model_path(os.path.dirname(os.path.abspath(__file__)),
+                                  os.environ.get(_MODEL_PATH_ENV, ""))
 
     @classmethod
     def instance(cls) -> "LocalArchitect":
@@ -164,14 +199,18 @@ class LocalArchitect:
                      "— staying on LM Studio.")
             return False
         try:
+            from local_runtime import prepare_dependencies
+            prepare_dependencies()
             import torch
-            from transformers import AutoModelForCausalLM, AutoTokenizer
+            from transformers import AutoTokenizer
+            from local_runtime import load_model
         except Exception as e:  # noqa: BLE001
             log.warn(f"[ARCHITECT_LOCAL] deps missing (need torch/transformers): {e} "
                      "— staying on LM Studio.")
             return False
         try:
-            self._tokenizer = AutoTokenizer.from_pretrained(self._model_path, trust_remote_code=True)
+            self._tokenizer = AutoTokenizer.from_pretrained(self._model_path, trust_remote_code=True,
+                                                           local_files_only=True, fix_mistral_regex=True)
             if self._tokenizer.pad_token is None:
                 self._tokenizer.pad_token = self._tokenizer.eos_token
             has_cuda = bool(getattr(torch, "cuda", None) and torch.cuda.is_available())
@@ -196,6 +235,18 @@ class LocalArchitect:
                 import gpu_slot as _gpu_slot
                 min_gb = float(os.environ.get("ASTRA_ARCHITECT_MIN_FREE_GB", "5.5") or "5.5")
                 wait_s = float(os.environ.get("ASTRA_ARCHITECT_VRAM_WAIT_S", "90") or "90")
+                # Vision and text share the same checkpoint on 8GB cards. A
+                # completed SEE call may leave the vision wrapper resident,
+                # which used to make every later curiosity/tool call return
+                # offline instead of yielding the slot to the architect.
+                # We hold the process GPU slot here, so evicting an idle
+                # vision wrapper cannot race an active caption generation.
+                try:
+                    from local_vision import LocalVision
+                    if LocalVision._instance is not None:
+                        LocalVision._instance._free()
+                except Exception as _ve:
+                    log.debug(f"[ARCHITECT_LOCAL] idle vision eviction skipped: {_ve}")
                 if not _gpu_slot.wait_free_gb(min_gb, timeout_s=wait_s, tag="architect_load"):
                     log.warn(
                         f"[ARCHITECT_LOCAL] defer load — need {min_gb:.1f}G free VRAM "
@@ -228,11 +279,12 @@ class LocalArchitect:
                     # Wait-for-free above must leave ~5.5G+ so the whole 4-bit 7B fits.
                     bnb = BitsAndBytesConfig(
                         load_in_4bit=True, bnb_4bit_quant_type="nf4",
-                        bnb_4bit_compute_dtype=torch.float16,
+                        bnb_4bit_compute_dtype=(torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16),
                         bnb_4bit_use_double_quant=True)
                     log.info(f"[ARCHITECT_LOCAL] loading 4-bit architect from {self._model_path} …")
-                    self._model = AutoModelForCausalLM.from_pretrained(
+                    self._model = load_model(
                         self._model_path, quantization_config=bnb,
+                        dtype=(torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16),
                         device_map={"": 0}, trust_remote_code=True,
                         low_cpu_mem_usage=True,
                     )
@@ -276,7 +328,7 @@ class LocalArchitect:
                 log.info(
                     f"[ARCHITECT_LOCAL] loading {dtype} architect from {self._model_path} …"
                 )
-                self._model = AutoModelForCausalLM.from_pretrained(
+                self._model = load_model(
                     self._model_path,
                     torch_dtype=dtype,
                     device_map={"": 0},
@@ -286,6 +338,7 @@ class LocalArchitect:
 
             self._maybe_merge_trusted_adapter()
             self._model.eval()
+            torch.cuda.empty_cache()
             log.info("[ARCHITECT_LOCAL] local adaptable architect ONLINE.")
             _log_vram("after_load")
             return True
@@ -374,10 +427,13 @@ class LocalArchitect:
                 f"({type(e).__name__}: {e}) — base architect retained."
             )
 
+    @measured('model.call')
     def generate(self, messages: List[Dict[str, str]], *, temp: float = 0.7,
-                 max_tokens: int = 512) -> Optional[str]:
+                 max_tokens: int = 512, tools: Optional[list] = None, cancelled=None,
+                 reasoning_tokens=None, on_delta=None) -> Optional[str]:
         """Chat-template generate. Returns text, or None on ANY problem so the
         caller falls back to LM Studio. Never raises."""
+        _call_state.status = 'failed'
         try:
             import gpu_slot as _gpu_slot
         except Exception:
@@ -385,16 +441,48 @@ class LocalArchitect:
         if _gpu_slot is not None:
             with _gpu_slot.hold("architect") as _got:
                 if not _got:
+                    _call_state.status = 'busy'
                     return None
-                return self._generate_locked(messages, temp=temp, max_tokens=max_tokens)
-        return self._generate_locked(messages, temp=temp, max_tokens=max_tokens)
+                preempted = False
+                # Cooperative stop at a token boundary; discard timed-out output.
+                try:
+                    allowance = max(10.0, float(os.environ.get('ASTRA_GENERATION_TIMEOUT_S', '300')))
+                except ValueError:
+                    allowance = 300.0
+                deadline = time.monotonic() + allowance
+                def should_stop():
+                    nonlocal preempted
+                    if not _gpu_slot.is_foreground() and _gpu_slot.foreground_requested():
+                        preempted = True
+                    return preempted or time.monotonic() >= deadline or bool(cancelled and cancelled())
+                result = self._generate_locked(messages, temp=temp, max_tokens=max_tokens, tools=tools,
+                                               cancelled=should_stop, reasoning_tokens=reasoning_tokens, on_delta=on_delta)
+                if should_stop():
+                    _call_state.status = ('preempted' if preempted else
+                                          'timed_out' if time.monotonic() >= deadline else 'cancelled')
+                    if preempted:
+                        log.info("[ARCHITECT_LOCAL] background generation yielded to a conversation; partial output discarded.")
+                    elif _call_state.status == 'timed_out':
+                        log.warning(f"[ARCHITECT_LOCAL] generation timed out after {allowance:g}s; partial output discarded; model remains available.")
+                    return None
+                _call_state.status = 'ok' if result else 'failed'
+                return result
+        return self._generate_locked(messages, temp=temp, max_tokens=max_tokens, tools=tools,
+                                     cancelled=cancelled, reasoning_tokens=reasoning_tokens, on_delta=on_delta)
 
     def _generate_locked(self, messages: List[Dict[str, str]], *, temp: float = 0.7,
-                         max_tokens: int = 512) -> Optional[str]:
+                         max_tokens: int = 512, tools: Optional[list] = None, cancelled=None,
+                         reasoning_tokens=None, on_delta=None) -> Optional[str]:
+        if cancelled and cancelled():
+            return None
+        load_started = time.perf_counter()
         if not self.available:
             return None
+        record('model.ensure_loaded', time.perf_counter() - load_started)
         try:
             import torch
+            from local_runtime import release_inference_cache, PrefillCacheRelease
+            release_inference_cache('before_chat')
             # Soft guard: if free VRAM is near-zero, empty cache once before prefill.
             try:
                 if torch.cuda.is_available():
@@ -403,38 +491,97 @@ class LocalArchitect:
                         import gc as _gc
                         _gc.collect()
                         torch.cuda.empty_cache()
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001
+                log.debug(f"[ARCHITECT_LOCAL] pre-prefill VRAM reclaim skipped: {_e} - this "
+                          f"is a rescue for a near-full card, not a precondition; generate() "
+                          f"below still runs and a genuine OOM lands in its own handler.")
             # transformers 5.x: apply_chat_template returns a BatchEncoding (dict),
             # not a bare tensor -- enc.shape then raised a *bare* AttributeError
             # (empty message). Ask for the dict explicitly, move each tensor to the
             # model's device, and feed generate() via **enc so input_ids AND
             # attention_mask both go through. Robust across transformers versions.
+            tokenize_started = time.perf_counter()
+            messages = _plain_messages(messages)
             enc = self._tokenizer.apply_chat_template(
                 messages, add_generation_prompt=True,
-                return_tensors="pt", return_dict=True)
+                return_tensors="pt", return_dict=True, **({"tools": tools} if tools else {}))
             dev = next(self._model.parameters()).device
             ids = enc["input_ids"]
             # Hard-cap the prompt length: attention prefill is ~O(seq^2), so a
             # runaway context (memory dumps can push the architect prompt past 10k
             # tokens) tries to allocate >8GB and OOMs the 4060. Keep the TAIL, where
             # the operative HARD CONSTRAINT + FINAL COMMAND instructions live.
-            max_in = int(os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "2048"))
-            if ids.shape[1] > max_in:
-                ids = ids[:, -max_in:]
+            reasoning_tokens = max(0, min(2048, int(os.environ.get('ASTRA_LOCAL_REASONING_TOKENS', '0')
+                                                   if reasoning_tokens is None else reasoning_tokens)))
+            marker_tokens = 0
+            reasoner = None
+            if reasoning_tokens:
+                from local_runtime import ReasoningBudget
+                reasoner = ReasoningBudget(self._tokenizer, int(ids.shape[1]), reasoning_tokens)
+                marker_tokens = int(reasoner.marker_tokens)
+            # Exact accounting on the rendered template: prompt + answer + margin
+            # must fit the working context, and the answer includes any reasoning
+            # budget. The input cap alone let a full prompt run past the context.
+            plan = plan_budget(int(ids.shape[1]), max_tokens, reasoning_tokens, marker_tokens)
+            _LAST_BUDGET.clear(); _LAST_BUDGET.update(plan)
+            if plan["refused"]:
+                # Do not slice away tool schemas or identity instructions.
+                log.warning(f"[ARCHITECT_LOCAL] refused: {plan['refused']}")
+                return None
+            if plan["allowed_out"] < plan["asked"]:
+                log.info(f"[ARCHITECT_LOCAL] answer allowance clipped {plan['asked']} -> {plan['allowed_out']} "
+                         f"(prompt {plan['input']} of {plan['working']}, margin {plan['margin']})")
+            allowed_new = max(1, plan["allowed_out"] - reasoning_tokens - marker_tokens) if reasoning_tokens else plan["allowed_out"]
             ids = ids.to(dev)
             input_len = ids.shape[1]
+            record('model.tokenize', time.perf_counter() - tokenize_started, input_tokens=int(input_len))
             do_sample = temp is not None and temp > 0
             gen_kwargs = dict(
-                max_new_tokens=max_tokens, do_sample=do_sample,
+                max_new_tokens=allowed_new, do_sample=do_sample,
                 pad_token_id=(self._tokenizer.pad_token_id or self._tokenizer.eos_token_id))
+            # Keep temporary prompt activations below the 8 GB card's headroom
+            # while both text and vision models are resident. Transformers keeps
+            # the full KV history across chunks; this does not shorten context.
+            try:
+                chunk_size = max(0, min(1024, int(os.environ.get('ASTRA_PREFILL_CHUNK_SIZE', '1024'))))
+            except ValueError:
+                chunk_size = 1024
+            if chunk_size and input_len > max(1024, chunk_size):
+                gen_kwargs['prefill_chunk_size'] = max(128, chunk_size)
+            if reasoning_tokens:
+                from transformers import LogitsProcessorList
+                gen_kwargs['max_new_tokens'] += reasoning_tokens + reasoner.marker_tokens
+                gen_kwargs['logits_processor'] = LogitsProcessorList([reasoner])
             if do_sample:
                 gen_kwargs["temperature"] = temp
+            native_stop = None
+            from transformers import StoppingCriteriaList
+            generation_started = time.perf_counter()
+            criteria = [FirstToken(generation_started), PrefillCacheRelease()]
+            if on_delta is not None:
+                from local_runtime import FinalTextStream
+                criteria.append(FinalTextStream(self._tokenizer, input_len, on_delta, cancelled))
+            if cancelled:
+                criteria.append(lambda input_ids, scores, **kwargs: bool(cancelled()))
+            if tools:
+                from local_runtime import NativeToolStop
+                native_stop = NativeToolStop(self._tokenizer, input_len, tools)
+                criteria.append(native_stop)
+            gen_kwargs['stopping_criteria'] = StoppingCriteriaList(criteria)
             # Single ungapped sequence (batch=1): omit attention_mask so SDPA takes
             # the memory-efficient causal path, not a seq x seq materialised bias.
             with torch.no_grad():
                 out = self._model.generate(input_ids=ids, **gen_kwargs)
-            text = self._tokenizer.decode(out[0][input_len:], skip_special_tokens=True)
+            record('model.generate', time.perf_counter() - generation_started,
+                   input_tokens=int(input_len), output_tokens=int(out.shape[-1] - input_len), tools=bool(tools),
+                   prefill_chunk_size=gen_kwargs.get('prefill_chunk_size'))
+            text = self._tokenizer.decode(out[0][input_len:], skip_special_tokens=not bool(tools))
+            if reasoning_tokens and not tools:
+                from local_runtime import final_content
+                raw = self._tokenizer.decode(out[0][input_len:], skip_special_tokens=False)
+                text = final_content(raw).removesuffix(self._tokenizer.eos_token or '</s>').strip()
+            if native_stop is not None and native_stop.text is not None:
+                text = native_stop.text
             # Hand the KV cache back to the DRIVER, not just to torch's pool.
             #
             # There was already an empty_cache above, but only when free VRAM had
@@ -479,12 +626,17 @@ class LocalArchitect:
                 if getattr(torch, "cuda", None) and torch.cuda.is_available():
                     try:
                         torch.cuda.synchronize()
-                    except Exception:
-                        pass
+                    except Exception as _se:  # noqa: BLE001
+                        log.debug(f"[ARCHITECT_LOCAL] synchronize after a failed generate "
+                                  f"skipped: {_se} - a context already poisoned by the OOM/"
+                                  f"CUBLAS fault above commonly refuses it, and the "
+                                  f"unload+retry_after branch below is the real recovery.")
                     torch.cuda.empty_cache()
                 _log_vram("after_generate_fail")
-            except Exception:
-                pass
+            except Exception as _ce:  # noqa: BLE001
+                log.debug(f"[ARCHITECT_LOCAL] post-failure VRAM cleanup skipped: {_ce} - "
+                          f"generate has already failed and we return None to fall back to "
+                          f"LM Studio; the cuda_poison branch below still drops the weights.")
             # After CUDA OOM / CUBLAS poison the resident weights are unsafe.
             # Drop them so the next call reloads clean (or fails soft).
             if cuda_poison:
@@ -519,16 +671,24 @@ class LocalArchitect:
             if getattr(torch, "cuda", None) and torch.cuda.is_available():
                 try:
                     torch.cuda.synchronize()
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[ARCHITECT_LOCAL] synchronize during unload skipped: {_e} - "
+                              f"unload also runs on already-poisoned contexts (post-OOM, and "
+                              f"before a SEE borrows the card), where it is expected to fail; "
+                              f"self._model was dereferenced before this try either way.")
                 try:
                     torch.cuda.empty_cache()
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[ARCHITECT_LOCAL] empty_cache during unload skipped: {_e} - "
+                              f"the 7B's blocks stay cached in torch, so the vision model "
+                              f"borrowing this GPU may find too little and return None "
+                              f"rather than take the process down.")
                 try:
                     torch.cuda.ipc_collect()
-                except Exception:
-                    pass
+                except Exception as _e:  # noqa: BLE001
+                    log.debug(f"[ARCHITECT_LOCAL] ipc_collect during unload skipped: {_e} - "
+                              f"it reclaims cross-process handles this single-process load "
+                              f"never makes; the weights are already dereferenced above.")
             log.info("[ARCHITECT_LOCAL] architect unloaded (GPU freed); will reload on next use.")
             _log_vram("after_unload")
         except Exception as e:  # noqa: BLE001
@@ -543,10 +703,59 @@ def unload() -> None:
 
 
 def generate(messages: List[Dict[str, str]], *, temp: float = 0.7,
-             max_tokens: int = 512) -> Optional[str]:
+             max_tokens: int = 512, cancelled=None, reasoning_tokens=None, on_delta=None) -> Optional[str]:
     """Module-level convenience over the singleton. None => caller falls back."""
+    _call_state.status = 'failed'
     try:
-        return LocalArchitect.instance().generate(messages, temp=temp, max_tokens=max_tokens)
+        return LocalArchitect.instance().generate(messages, temp=temp, max_tokens=max_tokens,
+                                                  **({'on_delta':on_delta} if on_delta is not None else {}),
+                                                  **({'reasoning_tokens': reasoning_tokens} if reasoning_tokens is not None else {}),
+                                                  **({'cancelled': cancelled} if cancelled else {}))
     except Exception as e:  # noqa: BLE001
         log.warn(f"[ARCHITECT_LOCAL] top-level generate suppressed: {e}")
         return None
+
+
+def _plain_messages(messages):
+    """What the ministral chat template will render (measured 2026-09-13
+    against the tokenizer on disk): an assistant turn must carry a non-empty
+    string, a list of text chunks, or tool_calls. None, a missing key AND
+    the empty string all raise "Assistant message must have a string or a
+    list of chunks...", which failed every generate for the verifier and
+    left her speaking the fallback lines. An empty assistant turn says
+    nothing, so it is dropped; any other odd content becomes its text."""
+    out = []
+    for m in messages or []:
+        if not isinstance(m, dict):
+            out.append(m); continue
+        c = m.get("content")
+        if m.get("role") == "assistant":
+            empty = c is None or (isinstance(c, str) and not c.strip()) or (isinstance(c, list) and not c)
+            if empty and not m.get("tool_calls"):
+                continue
+            if empty:
+                out.append({k: v for k, v in m.items() if k != "content"}); continue
+        if c is None:
+            out.append({**m, "content": " "}); continue
+        if not isinstance(c, (str, list)):
+            out.append({**m, "content": str(c)}); continue
+        out.append(m)
+    return out
+
+
+def generate_tools(messages, tools, *, temp=0.4, max_tokens=512, cancelled=None, reasoning_tokens=None, on_delta=None):
+    """Native tool generation through the same local weights and GPU lock."""
+    from local_runtime import parse_tool_response
+    inst = LocalArchitect.instance()
+    raw = inst.generate(messages, temp=temp, max_tokens=max_tokens, tools=tools, cancelled=cancelled,
+                        **({'on_delta':on_delta} if on_delta is not None else {}),
+                        **({'reasoning_tokens': reasoning_tokens} if reasoning_tokens is not None else {}))
+    if cancelled and cancelled():
+        return '', []
+    if not raw:
+        return "", []
+    try:
+        return parse_tool_response(raw, tools, getattr(inst._tokenizer, "eos_token", "</s>"))
+    except ValueError as error:
+        error.raw_response = raw[:6000]
+        raise

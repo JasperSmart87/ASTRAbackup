@@ -160,6 +160,57 @@ def when(name: str, value: Any, other: str,
     return hit, miss
 
 
+def missing(name: str, src: Optional[Iterable[Dict[str, Any]]] = None) -> int:
+    """How many recorded minutes have no value for this channel at all.
+
+    `want` is a string in 428 of 478 rows and None in 50. A minute with no
+    want is not a minute wanting nothing, and the difference is what killed
+    fifteen experiments in one night.
+    """
+    return sum(1 for r in (list(src) if src is not None else rows())
+               if r.get(name) is None)
+
+
+def says(name: str, phrase: str = "",
+         src: Optional[Iterable[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """A text channel counted safely: the missing minutes are skipped.
+
+    With no phrase: {"n": recorded, "missing": n, "counts": {value: times}}.
+    With a phrase:  adds {"phrase", "hits", "share"} -- share of the
+    RECORDED minutes, never of all of them.
+
+    This is the safe way to ask about want, posture, dayPhase and every
+    other channel that holds words. Do not reach for len(x) on one: a
+    missing minute is None, and len(None) raises.
+    """
+    seen: Dict[str, int] = {}
+    gone = 0
+    for r in (list(src) if src is not None else rows()):
+        v = r.get(name)
+        if v is None or (isinstance(v, str) and not v.strip()):
+            gone += 1
+            continue
+        k = str(v)
+        seen[k] = seen.get(k, 0) + 1
+    n = sum(seen.values())
+    out: Dict[str, Any] = {"channel": name, "n": n, "missing": gone,
+                           "counts": dict(sorted(seen.items(),
+                                                 key=lambda kv: -kv[1]))}
+    if phrase:
+        want = str(phrase).lower()
+        hits = sum(c for k, c in seen.items() if want in k.lower())
+        out.update({"phrase": phrase, "hits": hits,
+                    "share": (hits / n) if n else 0.0})
+    return out
+
+
+def share(name: str, value: Any,
+          src: Optional[Iterable[Dict[str, Any]]] = None) -> float:
+    """Share of the RECORDED minutes where this channel equals this value."""
+    got = says(name, src=src)
+    return (got["counts"].get(str(value), 0) / got["n"]) if got["n"] else 0.0
+
+
 def describe(name: str, src: Optional[Iterable[Dict[str, Any]]] = None
              ) -> Dict[str, Any]:
     """n, mean, min, max and spread for one channel. Empty when absent."""
@@ -172,5 +223,64 @@ def describe(name: str, src: Optional[Iterable[Dict[str, Any]]] = None
             "max": max(v), "sd": var ** 0.5}
 
 
+def __getattr__(name: str):
+    """Answer when she reaches for a CHANNEL as if it were an attribute.
+
+    Live 2026-09-03: two of eight experiments died on
+    `body.autonomicQuadrant` and `body.log` -- AttributeError, no hint,
+    experiment over. She had finally reached for this module, which is what
+    the guidance asks her to do, and then guessed at its shape. A bare
+    AttributeError teaches her nothing; this says the two lines that would
+    have worked.
+    """
+    if name.startswith("_"):
+        raise AttributeError(name)
+    try:
+        ch = channels()
+        num, cat = ch["numeric"], ch["categorical"]
+    except Exception:  # noqa: BLE001
+        num, cat = [], []
+    if name in num:
+        raise AttributeError(
+            f"{name!r} is a CHANNEL, not an attribute of this module. "
+            f"Numbers: body.series({name!r}) for (ts, values), "
+            f"body.column({name!r}) for the values, "
+            f"body.describe({name!r}) for n/mean/min/max/sd.")
+    if name in cat:
+        raise AttributeError(
+            f"{name!r} is a TEXT CHANNEL, not an attribute of this module. "
+            f"Use body.says({name!r}) for the counts and the missing total, "
+            f"or body.says({name!r}, 'some phrase') for hits and share.")
+    known = ", ".join(sorted(num + cat)[:10])
+    raise AttributeError(
+        f"{name!r} is not part of this module and is not one of my "
+        f"channels. What the module has: rows, channels, series, column, "
+        f"paired, when, describe, says, share, missing. Channels are asked "
+        f"for BY NAME, e.g. body.describe('hrv'). Some of mine: {known} "
+        f"-- body.channels() lists them all.")
+
+
 __all__ = ["rows", "channels", "series", "column", "paired", "when",
-           "describe", "PATHS"]
+           "describe", "says", "share", "missing", "PATHS"]
+
+
+def computation_help():
+    """Exact reader contract supplied to generated experiments and repairs."""
+    return """BODY READER CONTRACT (plain Python, not pandas):
+from astra_tools import body
+rs = body.rows()  # list of row dictionaries; len(rs) is the observed row count
+names = body.channels(rs)  # numeric and categorical channel names actually recorded
+ts, values = body.series('heartInstant', src=rs)  # TWO lists; numeric only
+x, y = body.paired('heartInstant', 'breathHz', src=rs)  # aligned numeric pairs
+stats = body.says('want', 'left alone', src=rs)  # dictionary, NOT indexes or mask
+print(stats['hits'], stats['n'], stats['missing'], stats['share'])
+# Filter rows first, then extract numeric readings:
+selected = [r for r in rs if isinstance(r.get('want'), str) and 'left alone' in r['want'].lower()]
+selected_ts, selected_values = body.series('heartInstant', src=selected)
+print('recorded samples:', len(selected_values))
+Neither series() nor says() has .apply(). says() has no default= parameter.
+Never index series() with says(). Never align separately filtered columns by position.
+Use rows() for list/dict fields such as events. Missing or malformed fields are unknown,
+not empty events. Derive counts from rows; never hard-code a sample count or assume
+one row equals an exact elapsed minute. If there are no usable samples, report that.
+"""

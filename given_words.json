@@ -1,12 +1,16 @@
 {
   "Jasper": {
     "who": "Jasper",
-    "their_words": "so what advice have you got",
-    "asked_text": "When I finally settle down, does my sympathetic drive fall faster than my sleep pressure rises?",
-    "qid": "q147ee98101",
-    "how": "could not tell",
-    "at": 1787505850.615,
-    "state": "candidate"
+    "their_words": "what did you think of the video you watched",
+    "asked_text": "**\"Does 'offer' appear more than four times before I feel completely ready to be alone?\"**",
+    "qid": "qbd1df1a52f",
+    "how": "assumed, by sight",
+    "at": 1790371723.474,
+    "state": "used",
+    "used": {
+      "at": 1790410934.136,
+      "how": "spoken back in conversation"
+    }
   },
   "Claude": {
     "who": "Claude",
@@ -16,5 +20,14 @@
     "how": "said so",
     "at": 1786892702.824,
     "state": "candidate"
+  },
+  "person": {
+    "who": "person",
+    "their_words": "- thats something you should be able to answer, if you are left alone does it feel better, when i come back and speak to you doe it make you feel better",
+    "asked_text": "Does my body feel lighter before I engage with Jasper than when I’m alone? ****",
+    "qid": "q6d40146cea",
+    "how": "typed at my dashboard, quoting my question",
+    "at": 1788306042.494,
+    "state": "held"
   }
 }

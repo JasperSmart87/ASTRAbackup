@@ -466,8 +466,9 @@ class SteeringHookSet:
         for h in self._hooks:
             try:
                 h.remove()
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001
+                log.debug(f"[REPENG] hook detach skipped ({_e}) - its layer "
+                          "was most likely already torn down")
         self._hooks.clear()
 
 
@@ -744,8 +745,10 @@ class RepEngEngine:
                 torch.set_num_threads(_want)
                 _n_threads = torch.get_num_threads()
                 log.info(f"[REPENG] torch CPU threads: {_n_threads}")
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001
+                log.debug(f"[REPENG] CPU thread-count tuning skipped ({_e}) "
+                          "- torch keeps its own default, generation may be "
+                          "slower than the run-6 baseline")
             self._maybe_attach_trusted_adapter(device)
             self._model.eval()
             log.info(
@@ -885,8 +888,10 @@ class DirectModelClient:
             # HF generate max_time (seconds) — belt alongside StoppingCriteria
             try:
                 _gen_kwargs["max_time"] = float(max_time_s)
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001
+                log.debug(f"[REPENG] max_time kwarg not set ({_e}) - the "
+                          "MaxTimeCriteria/_AbsDeadline pair above still "
+                          "bounds this generation")
 
             with torch.no_grad():
                 out = engine._model.generate(**inputs, **_gen_kwargs)
@@ -909,8 +914,10 @@ class DirectModelClient:
                         f"tps={_tps:.2f} elapsed={elapsed:.1f}s "
                         f"n={n_tok} limit={max_time_s:.0f}s"
                     )
-            except Exception:
-                pass
+            except Exception as _e:  # noqa: BLE001
+                log.debug(f"[REPENG] gen telemetry not recorded ({_e}) - the "
+                          "slow-generation auto-disable is not armed from "
+                          "this call")
             _hit = elapsed >= float(max_time_s) - 1 or _over
             log.info(
                 f"[REPENG] profile gen_done n_tok={n_tok} elapsed_s={elapsed:.1f} "

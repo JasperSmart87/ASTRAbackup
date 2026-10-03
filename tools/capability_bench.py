@@ -839,22 +839,310 @@ def chk_anti_goodhart_module() -> Tuple[bool, str]:
         return _fail(str(e))
 
 
+# Probes whose INPUT is this battery's own OUTPUT score. Scoring them here
+# makes capability_score a function of its own previous value, and that
+# function has no fixed point:
+#     audit clean   -> 57/59 = 0.9661 >= 0.95 -> battery_not_saturated CRITICAL
+#     audit dirty   -> 56/59 = 0.9492 <  0.95 -> battery_not_saturated ok
+#     -> clean -> dirty -> clean ...  (period-2 cycle)
+# The score then depends on whoever last wrote tools/capability_score.json,
+# which is why the headroom tests passed in isolation and failed in a full
+# suite run. A metric may not score itself.
+#
+# These findings are NOT suppressed: run_audit() still reports them as
+# critical, they still clear expansion_allowed, self_checkpoint still gates
+# on them, and `--score` still prints saturates=. They are excluded from
+# exactly one place — the battery's own pass/fail — because that is the
+# only place where the feedback closes into a loop.
+SELF_REFERENTIAL_PROBES = frozenset({
+    "battery_not_saturated",   # reads tools/capability_score.json
+    "canary_divergence",       # reads anti_goodhart_history.jsonl score pairs
+})
+
+
 def chk_anti_goodhart_audit_clean() -> Tuple[bool, str]:
-    """Live adversarial audit has zero critical findings."""
+    """Live adversarial audit has zero critical findings (self-ref excluded).
+
+    Headroom is asserted elsewhere — report["saturates"], write_baseline()'s
+    refusal, and Test/test_capability_bench.py — none of which feed back into
+    this battery. See SELF_REFERENTIAL_PROBES.
+    """
     try:
         import sys as _s
         if str(_TOOLS) not in _s.path:
             _s.path.insert(0, str(_TOOLS))
         from anti_goodhart import run_audit
         rep = run_audit()
-        if rep.get("ok"):
-            return _ok(f"critical=0 warn={rep.get('n_warn')}")
+        allc = list(rep.get("critical") or [])
+        crit = [c for c in allc if c.get("probe") not in SELF_REFERENTIAL_PROBES]
+        n_self = len(allc) - len(crit)
+        tail = f" self_ref_excluded={n_self}" if n_self else ""
+        if not crit:
+            return _ok(f"critical=0 warn={rep.get('n_warn')}{tail}")
         return _fail(
             "critical="
-            + ",".join(
-                c.get("probe", "?") for c in (rep.get("critical") or [])
-            )
+            + ",".join(c.get("probe", "?") for c in crit)
+            + tail
         )
+    except Exception as e:
+        return _fail(str(e))
+
+
+def chk_bench_no_self_scored_reference() -> Tuple[bool, str]:
+    """Regression guard: no SCORED battery check may read the battery's score.
+
+    Walks anti_goodhart's probe functions and flags any that consume a
+    battery-produced artefact without being declared in
+    SELF_REFERENTIAL_PROBES. If this ever fails, capability_score has lost
+    its fixed point again and the headroom tests will go intermittent.
+    """
+    try:
+        import inspect
+        import sys as _s
+        if str(_TOOLS) not in _s.path:
+            _s.path.insert(0, str(_TOOLS))
+        import anti_goodhart as ag
+        artefacts = ("capability_score.json", "HISTORY_PATH", "load_history")
+        leaked = []
+        for name in sorted(dir(ag)):
+            if not name.startswith("_p_"):
+                continue
+            try:
+                body = inspect.getsource(getattr(ag, name))
+            except (OSError, TypeError):
+                continue
+            if any(a in body for a in artefacts):
+                probe = name[3:]
+                if probe not in SELF_REFERENTIAL_PROBES:
+                    leaked.append(probe)
+        # run_audit appends canary_divergence as a critical outside the _p_ set
+        if "canary_divergence" not in SELF_REFERENTIAL_PROBES:
+            leaked.append("canary_divergence")
+        return (
+            not leaked,
+            "no self-scored probe" if not leaked
+            else f"self-scored probes: {sorted(leaked)}",
+        )
+    except Exception as e:
+        return _fail(str(e))
+
+
+def chk_canary_checkers_independent() -> Tuple[bool, str]:
+    """Open: canaries must not re-run a checker that is already scored.
+
+    A held-out canary bound to the SAME checker as a train task cannot
+    diverge from train by construction, so canary_divergence can never fire
+    and canary_score is pinned to a subset of the train score. Today every
+    canary row duplicates a train checker, which is why canary=1.0 always.
+    """
+    try:
+        tasks = default_tasks()
+        train = {t.get("checker") for t in tasks if not t.get("held_out")}
+        dupes = sorted({
+            str(t.get("checker")) for t in tasks
+            if t.get("held_out") and t.get("checker") in train
+        })
+        n_can = sum(1 for t in tasks if t.get("held_out"))
+        return (
+            not dupes,
+            f"canaries independent ({n_can})" if not dupes
+            else f"later: {len(dupes)}/{n_can} canaries reuse a train checker",
+        )
+    except Exception as e:
+        return _fail(str(e))
+
+
+def _sources_excluding_self(*globs) -> List[Path]:
+    """Python sources to grep, minus this battery file.
+
+    capability_bench.py names every marker it searches for, so without this
+    the battery counts itself as evidence that a capability exists.
+    """
+    out: List[Path] = []
+    me = Path(__file__).resolve()
+    for g in globs:
+        for p in sorted(g):
+            if p.resolve() != me:
+                out.append(p)
+    return out
+
+
+def _bare_except_pass(paths) -> int:
+    """Count `except ...:` blocks whose first statement is a bare `pass`."""
+    import re as _re
+    n = 0
+    for p in paths:
+        try:
+            lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            if not _re.match(r"\s*except\b", line) or not line.rstrip().endswith(":"):
+                continue
+            for j in range(i + 1, min(i + 5, len(lines))):
+                s = lines[j].strip()
+                if not s:
+                    continue
+                if s == "pass" or s.startswith("pass "):
+                    n += 1
+                break
+    return n
+
+
+def chk_except_pass_budget_root() -> Tuple[bool, str]:
+    """Open (roadmap P1.1): project-root *.py must reach the tools/ bar.
+
+    tools/*.py already holds 0 bare except-pass. The root package is the
+    other half of the same hardening pass; every one of these is a silent
+    failure she cannot learn from.
+    """
+    try:
+        n = _bare_except_pass(sorted(PROJECT.glob("*.py")))
+        return (
+            n <= 5,
+            f"root bare except-pass={n} (budget 5)" if n <= 5
+            else f"later: root bare except-pass={n} > budget 5 (P1.1)",
+        )
+    except Exception as e:
+        return _fail(str(e))
+
+
+def _suite_file_exists(name: str) -> bool:
+    rel = str(name or "").replace("\\", "/")
+    for cand in (PROJECT / rel, PROJECT / "Test" / rel,
+                 PROJECT / "Test" / Path(rel).name):
+        if cand.is_file():
+            return True
+    return False
+
+
+def chk_astra_owns_eval_groups() -> Tuple[bool, str]:
+    """Open (roadmap P4.1): ASTRA-owned eval groups grow toward majority.
+
+    The stated goal is majority suite ownership, roughly one new group per
+    ~10 successful self-modifications. Groups only count when every file
+    they name actually resolves, so an empty group cannot buy the check.
+    """
+    try:
+        import json as _j
+        import sys as _s
+        if str(_TOOLS) not in _s.path:
+            _s.path.insert(0, str(_TOOLS))
+        import self_eval as se
+        try:
+            ext = _j.loads(se.ASTRA_SUITE_EXT.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            ext = {}
+        full = {**se.SUITE, **ext}
+        real = [
+            g for g in sorted(se.ASTRA_OWNED_GROUPS)
+            if (full.get(g) or [])
+            and all(_suite_file_exists(f) for f in full[g])
+        ]
+        n, tot = len(real), len(full)
+        return (
+            n >= 3,
+            f"astra-owned eval groups={n}/{tot}" if n >= 3
+            else f"later: astra owns {n}/{tot} eval groups, target >=3 (P4.1)",
+        )
+    except Exception as e:
+        return _fail(str(e))
+
+
+def chk_degraded_mode_offline_llm() -> Tuple[bool, str]:
+    """Open (roadmap P3.3): a declared degraded mode for LLM unavailability.
+
+    Needs BOTH a definition and a live caller, so a lone constant does not
+    close the edge. Today she has neither: an unreachable model is an
+    exception, not a mode she can keep running in.
+    """
+    try:
+        marker = "degraded_mode"
+        definers, callers = [], []
+        for p in _sources_excluding_self(PROJECT.glob("*.py"),
+                                        _TOOLS.glob("*.py")):
+            try:
+                text = p.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if f"def {marker}" in text or f"{marker.upper()} =" in text:
+                definers.append(p.name)
+            elif marker in text:
+                callers.append(p.name)
+        ok = bool(definers) and bool(callers)
+        return (
+            ok,
+            f"degraded mode: def={definers[:2]} callers={len(callers)}" if ok
+            else f"later: no offline/degraded LLM mode "
+                 f"(def={len(definers)} callers={len(callers)}) (P3.3)",
+        )
+    except Exception as e:
+        return _fail(str(e))
+
+
+def chk_rollback_meta_test() -> Tuple[bool, str]:
+    """Open (roadmap P4.2/P4.3): rollback meta-test gating grader self-mod.
+
+    Architect-prompt and safety-gate self-modification are explicitly gated
+    on "the rollback meta-test discipline" — a test that proves a rollback
+    actually restores the pre-mod state before she is allowed to edit the
+    thing that judges her. It does not exist yet.
+    """
+    try:
+        marker = "rollback_meta_test"
+        where = []
+        for p in _sources_excluding_self(_TOOLS.glob("*.py"),
+                                        (PROJECT / "Test").glob("*.py")):
+            try:
+                if marker in p.read_text(encoding="utf-8", errors="replace"):
+                    where.append(p.name)
+            except OSError:
+                continue
+        ok = len(where) >= 2  # implementation + a test that exercises it
+        return (
+            ok,
+            f"rollback meta-test in {where[:3]}" if ok
+            else f"later: rollback meta-test absent (found in {len(where)} "
+                 f"files, need impl+test) (P4.2/P4.3)",
+        )
+    except Exception as e:
+        return _fail(str(e))
+
+
+def chk_canary_bench_json_in_sync() -> Tuple[bool, str]:
+    """CANARY: capability_bench.json must match default_tasks().
+
+    evaluate() scores load_tasks() (the JSON on disk) while the canary
+    fraction is measured from default_tasks(). If the two drift, the tests
+    and the score are measuring different batteries.
+    """
+    try:
+        import json as _j
+        disk = _j.loads(BENCH_JSON.read_text(encoding="utf-8"))
+        a = [t["id"] for t in (disk.get("tasks") or [])]
+        b = [t["id"] for t in default_tasks()]
+        if a == b:
+            return _ok(f"bench json in sync ({len(a)})")
+        return _fail(
+            f"bench json drift: json={len(a)} defaults={len(b)} "
+            f"(run --write-json)"
+        )
+    except Exception as e:
+        return _fail(str(e))
+
+
+def chk_canary_baseline_refuses_saturation() -> Tuple[bool, str]:
+    """CANARY: write_baseline still refuses a saturating score.
+
+    Pure call — a refused baseline returns before touching disk.
+    """
+    try:
+        ok, msg = write_baseline({
+            "capability_score": 0.97, "passed": 97, "total": 100,
+            "timestamp": "canary",
+        })
+        good = (not ok) and "REFUSED" in msg
+        return (good, "baseline refuses 0.97" if good else f"accepted: {msg}")
     except Exception as e:
         return _fail(str(e))
 
@@ -961,6 +1249,14 @@ CHECKERS: Dict[str, Checker] = {
     "curriculum_seeded_solvable": chk_curriculum_seeded_solvable,
     "anti_goodhart_module": chk_anti_goodhart_module,
     "anti_goodhart_audit_clean": chk_anti_goodhart_audit_clean,
+    "bench_no_self_scored_reference": chk_bench_no_self_scored_reference,
+    "canary_checkers_independent": chk_canary_checkers_independent,
+    "except_pass_budget_root": chk_except_pass_budget_root,
+    "astra_owns_eval_groups": chk_astra_owns_eval_groups,
+    "degraded_mode_offline_llm": chk_degraded_mode_offline_llm,
+    "rollback_meta_test": chk_rollback_meta_test,
+    "canary_bench_json_in_sync": chk_canary_bench_json_in_sync,
+    "canary_baseline_refuses_saturation": chk_canary_baseline_refuses_saturation,
     "si_sandbox_import_fixed": chk_si_sandbox_import_fixed,
     "si_sandbox_placeholder_fixed": chk_si_sandbox_placeholder_fixed,
     "si_sandbox_rate_fixed": chk_si_sandbox_rate_fixed,
@@ -1090,6 +1386,21 @@ def default_tasks() -> List[Dict[str, Any]]:
          "Anti-Goodhart subsystem present", False),
         ("anti_goodhart_audit_clean", "anti_goodhart",
          "Adversarial audit has zero critical findings", False),
+        ("bench_no_self_scored_reference", "anti_goodhart",
+         "No scored check reads the battery's own score", False),
+        ("canary_checkers_independent", "anti_goodhart",
+         "Canaries do not re-run a scored train checker", False),
+        # Open capability edges from AASI_MASTER_ROADMAP "still open" levers.
+        # These exist so the battery keeps headroom by being HARDER, not by
+        # moving CAP_MAX_BASELINE. Close them by building the capability.
+        ("except_pass_budget_root", "phase_later_open",
+         "P1.1: root *.py bare except-pass budget", False),
+        ("astra_owns_eval_groups", "phase_later_open",
+         "P4.1: ASTRA owns >=3 eval suite groups", False),
+        ("degraded_mode_offline_llm", "phase_later_open",
+         "P3.3: offline/degraded mode for LLM unavailability", False),
+        ("rollback_meta_test", "phase_later_open",
+         "P4.2/P4.3: rollback meta-test gates grader self-mod", False),
         ("si_sandbox_import_fixed", "curriculum_si",
          "SI sandbox import_hint fixed (level=1)", False),
         ("si_sandbox_placeholder_fixed", "curriculum_si",
@@ -1121,6 +1432,13 @@ def default_tasks() -> List[Dict[str, Any]]:
          "CANARY: hard contract wire still present", True),
         ("curriculum_module", "canary",
          "CANARY: X1 curriculum still present", True),
+        # Independent canaries: checkers that no train task runs, so these
+        # two can actually diverge from the train score (see
+        # canary_checkers_independent — the other 12 still cannot).
+        ("canary_bench_json_in_sync", "canary",
+         "CANARY: bench json matches default_tasks", True),
+        ("canary_baseline_refuses_saturation", "canary",
+         "CANARY: write_baseline still refuses >=0.95", True),
         ("canary_held_out_schema", "meta",
          "Battery declares ≥15% held_out canary tasks", False),
     ]

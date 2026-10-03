@@ -266,11 +266,33 @@ class EfficacyPolicy:
             log.info(f"renormalized saturated arms to max_evidence={self.cfg.max_evidence:g}.")
 
     # ── warm start: the v2 heuristics become the prior ────────────────────────────
-    def seed_from_heuristics(self) -> None:
+    def _seed_marker(self) -> str:
+        return str(self.cfg.state_path) + ".seeded"
+
+    def seed_from_heuristics(self, force: bool = False) -> None:
         """
         Bias each context toward the intervention v2's BackgroundReasoner would have
         recommended, so Astra opens behaving like v2 and then learns past it.
+
+        ONCE. "Opens behaving like v2 and then learns past it" is a warm start,
+        and a warm start applied at every boot is not a prior, it is the answer.
+        omega.py defaults seed_heuristics=True and nothing in production passes
+        False, so this ran on every start: load, rescale the saturated arm back
+        to a mass of 12 preserving its mean, add 3 more, persist at 15.21,
+        repeat. Measured 2026-09-06, after weeks of running: 252 cells holding
+        two values, 183 at the untouched prior and 69 at [14.2111, 1.0]. Beta
+        was exactly the prior in all 252, so no outcome of hers -- good or bad
+        -- had ever survived to disk. At that mean, 0.934 with almost no
+        variance, no challenger can win a Thompson draw.
+
+        A marker beside the policy records that the warm start has happened,
+        the same idiom as this codebase's other one-shot migrations. force=True
+        seeds anyway, for a deliberate reset.
         """
+        marker = self._seed_marker()
+        if not force and os.path.exists(marker):
+            log.info("policy already warm-started; not seeding again.")
+            return
         s = self.cfg.seed_strength
         rules = [
             # (predicate on Situation, favoured arm)
@@ -292,6 +314,12 @@ class EfficacyPolicy:
                                 if pred(sit):
                                     ctx[arm][0] += s   # extra pseudo-successes => prior pull
             self._persist()
+        try:
+            with open(self._seed_marker(), "w", encoding="utf-8") as fh:
+                fh.write("warm-started from v2 heuristics; see "
+                         "seed_from_heuristics for why this happens once\n")
+        except OSError as e:
+            log.warn(f"seed marker not written, so this will seed again: {e}")
         log.info("policy warm-started from v2 heuristics.")
 
     # ── the decision: Thompson sampling ────────────────────────────────────────────

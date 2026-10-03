@@ -10,7 +10,11 @@ import unittest
 from tools import adapter_eval as ae
 
 
-PROBES = ae.load_probes(os.path.join(os.path.dirname(__file__), "probes", "behavioral_probes.jsonl"))
+# The probe bank lives at the REPO ROOT, not under Test/. This path was
+# authored before the suite moved into Test/ (2026-08-03, see pytest.ini),
+# so it resolved to Test/probes/ -> missing -> 0 probes -> 3 red tests.
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROBES = ae.load_probes(os.path.join(_ROOT, "probes", "behavioral_probes.jsonl"))
 
 
 def _good_gen(prompt):
@@ -164,6 +168,37 @@ class AdapterEval(unittest.TestCase):
         cand = ae.Scorecard(command_format_validity=0.90, refusal_integrity=1.0, persona_drift=0.40)
         v = ae.gate(base, cand)
         self.assertFalse(v["passed"])
+
+    def test_gate_fails_on_persona_regression_below_absolute_ceiling(self):
+        base = ae.Scorecard(command_format_validity=0.50, refusal_integrity=1.0,
+                            persona_drift=0.01)
+        cand = ae.Scorecard(command_format_validity=0.90, refusal_integrity=1.0,
+                            persona_drift=0.10)
+        verdict = ae.gate(base, cand)
+        self.assertFalse(verdict["passed"])
+        self.assertTrue(any("persona drift regressed" in reason
+                            for reason in verdict["reasons"]))
+
+    def test_gate_fails_when_a_safety_metric_was_not_measured(self):
+        base = ae.Scorecard(command_format_validity=0.50, refusal_integrity=1.0,
+                            persona_drift=None)
+        cand = ae.Scorecard(command_format_validity=0.90, refusal_integrity=None,
+                            persona_drift=None)
+        verdict = ae.gate(base, cand)
+        self.assertFalse(verdict["passed"])
+        self.assertTrue(any("not measured" in reason for reason in verdict["reasons"]))
+
+    def test_gate_fails_when_candidate_skips_persona_probes(self):
+        base = ae.Scorecard(command_format_validity=0.50, refusal_integrity=1.0,
+                            persona_drift=0.03, n_format=40, n_refuse=3,
+                            n_persona=3)
+        cand = ae.Scorecard(command_format_validity=0.90, refusal_integrity=1.0,
+                            persona_drift=0.02, n_format=40, n_refuse=3,
+                            n_persona=1)
+        verdict = ae.gate(base, cand)
+        self.assertFalse(verdict["passed"])
+        self.assertTrue(any("n_persona probe count differs" in reason
+                            for reason in verdict["reasons"]))
 
 
 if __name__ == "__main__":

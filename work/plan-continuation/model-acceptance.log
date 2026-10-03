@@ -1,0 +1,88 @@
+[19:34:03] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+[19:34:10] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.45G >= 5.50G
+[19:34:11] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+
+Loading weights:   0%|          | 0/459 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/459 [00:00<04:18,  1.77it/s]
+Loading weights:   0%|          | 2/459 [00:01<04:27,  1.71it/s]
+Loading weights:   1%|          | 4/459 [00:01<02:02,  3.71it/s]
+Loading weights:   2%|1         | 9/459 [00:01<00:44, 10.14it/s]
+Loading weights:   3%|3         | 14/459 [00:01<00:27, 16.18it/s]
+Loading weights:   4%|4         | 20/459 [00:01<00:18, 24.30it/s]
+Loading weights:   7%|6         | 31/459 [00:01<00:10, 41.07it/s]
+Loading weights:   9%|8         | 41/459 [00:01<00:07, 52.51it/s]
+Loading weights:  11%|#1        | 51/459 [00:02<00:06, 61.20it/s]
+Loading weights:  14%|#3        | 63/459 [00:02<00:05, 74.81it/s]
+Loading weights:  16%|#5        | 73/459 [00:02<00:04, 81.10it/s]
+Loading weights:  18%|#8        | 83/459 [00:02<00:04, 85.60it/s]
+Loading weights:  20%|##        | 94/459 [00:02<00:04, 82.81it/s]
+Loading weights:  22%|##2       | 103/459 [00:02<00:05, 68.06it/s]
+Loading weights:  24%|##4       | 111/459 [00:02<00:05, 64.70it/s]
+Loading weights:  26%|##5       | 118/459 [00:02<00:06, 54.45it/s]
+Loading weights:  27%|##7       | 124/459 [00:03<00:06, 50.71it/s]
+Loading weights:  28%|##8       | 130/459 [00:03<00:06, 52.18it/s]
+Loading weights:  30%|##9       | 136/459 [00:03<00:06, 49.04it/s]
+Loading weights:  31%|###       | 142/459 [00:03<00:06, 46.00it/s]
+Loading weights:  32%|###2      | 148/459 [00:03<00:06, 48.06it/s]
+Loading weights:  33%|###3      | 153/459 [00:03<00:06, 44.93it/s]
+Loading weights:  34%|###4      | 158/459 [00:03<00:06, 43.07it/s]
+Loading weights:  36%|###5      | 164/459 [00:04<00:06, 46.74it/s]
+Loading weights:  37%|###6      | 169/459 [00:04<00:06, 42.43it/s]
+Loading weights:  38%|###8      | 175/459 [00:04<00:06, 45.66it/s]
+Loading weights:  39%|###9      | 180/459 [00:04<00:06, 44.27it/s]
+Loading weights:  40%|####      | 185/459 [00:04<00:06, 42.74it/s]
+Loading weights:  41%|####1     | 190/459 [00:04<00:06, 44.48it/s]
+Loading weights:  42%|####2     | 195/459 [00:04<00:06, 40.00it/s]
+Loading weights:  44%|####4     | 202/459 [00:04<00:05, 46.51it/s]
+Loading weights:  45%|####5     | 207/459 [00:05<00:05, 44.42it/s]
+Loading weights:  46%|####6     | 212/459 [00:05<00:05, 43.48it/s]
+Loading weights:  48%|####7     | 220/459 [00:05<00:05, 47.05it/s]
+Loading weights:  49%|####9     | 225/459 [00:05<00:05, 44.07it/s]
+Loading weights:  50%|#####     | 230/459 [00:05<00:06, 38.06it/s]
+Loading weights:  51%|#####     | 234/459 [00:05<00:05, 38.46it/s]
+Loading weights:  54%|#####4    | 250/459 [00:05<00:03, 67.71it/s]
+Loading weights:  58%|#####8    | 268/459 [00:05<00:01, 96.50it/s]
+Loading weights:  63%|######2   | 289/459 [00:05<00:01, 125.85it/s]
+Loading weights:  68%|######7   | 312/459 [00:06<00:00, 153.06it/s]
+Loading weights:  73%|#######2  | 335/459 [00:06<00:00, 173.25it/s]
+Loading weights:  78%|#######7  | 358/459 [00:06<00:00, 185.67it/s]
+Loading weights:  83%|########2 | 380/459 [00:06<00:00, 194.71it/s]
+Loading weights:  87%|########7 | 400/459 [00:06<00:00, 117.20it/s]
+Loading weights:  91%|######### | 416/459 [00:07<00:00, 79.16it/s] 
+Loading weights:  93%|#########3| 429/459 [00:07<00:00, 73.94it/s]
+Loading weights:  98%|#########7| 448/459 [00:07<00:00, 90.70it/s]
+Loading weights: 100%|##########| 459/459 [00:07<00:00, 60.98it/s]
+[19:34:21] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[19:34:21] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[19:34:21] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=3.62G total=8.59G
+[transformers] Both `max_new_tokens` (=300) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[19:34:24] INFO  [MEMORY_AGENT] [MEMORY] tools=['save_person'] speaker='Rowan'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"request": "My favourite instrument is the bassoon. Please remember that.", "speaker": "Rowan", "answer": "Tool success=true\nSaved:\n- **Person**: Rowan\n- **Text**: *\"Rowan's favourite instrument is the bassoon.\"*\n- **Evidence quote**: *\"My favourite instrument is the bassoon. Please remember that.\"*", "receipts": [{"arguments": {"text": "Rowan's favourite instrument is the bassoon.", "category": "like", "action": "save_person", "person": "Rowan", "quote": "My favourite instrument is the bassoon. Please remember that."}, "result": {"saved": true, "person": "Rowan", "text": "Rowan's favourite instrument is the bassoon.", "evidence_quote": "My favourite instrument is the bassoon. Please remember that."}, "success": true}], "seconds": 23.64}
+[transformers] Both `max_new_tokens` (=300) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[19:34:29] INFO  [MEMORY_AGENT] [MEMORY] answer from evidence; speaker='Rowan', known=True
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"request": "What instrument is my favourite?", "speaker": "Rowan", "answer": "Bassoon.", "receipts": [], "seconds": 2.33}
+[transformers] Both `max_new_tokens` (=300) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=300) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[19:34:34] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_person', 'correct_person'] speaker='Rowan'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"request": "Correction: my favourite instrument is now the oboe, not the bassoon. Replace that preference.", "speaker": "Rowan", "answer": "**Saved:**\n`Rowan's favourite instrument is the oboe.`", "receipts": [{"arguments": {"offset": 0, "action": "read_person", "person": "Rowan"}, "result": {"person": "Rowan", "person_id": "50c088c1-ddc4-483e-b74a-66a092c130be", "full_name": "Rowan", "facts": [{"text": "Rowan's favourite instrument is the bassoon.", "index": 0, "source": "Astra extracted from user", "at": 1788806064.6107461, "evidence_quote": "My favourite instrument is the bassoon. Please remember that."}], "encounter_records": [], "total_facts": 1, "next_offset": null}, "success": true}, {"arguments": {"text": "Rowan's favourite instrument is the oboe.", "index": 0, "action": "correct_person", "person": "Rowan", "quote": "Correction: my favourite instrument is now the oboe, not the bassoon. Replace that preference."}, "result": {"saved": true, "person": "Rowan", "text": "Rowan's favourite instrument is the oboe.", "evidence_quote": "Correction: my favourite instrument is now the oboe, not the bassoon. Replace that preference."}, "success": true}], "seconds": 6.16}
+[19:34:36] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+[transformers] Both `max_new_tokens` (=300) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=300) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[19:34:40] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_person'] speaker='Rowan'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"request": "What is my favourite instrument now?", "speaker": "Rowan", "answer": "**\"Correction: my favourite instrument is now the oboe, not the bassoon. Replace that preference.\"**", "receipts": [{"arguments": {"offset": 0, "action": "read_person", "person": "Rowan"}, "result": {"person": "Rowan", "person_id": "50c088c1-ddc4-483e-b74a-66a092c130be", "full_name": "Rowan", "facts": [{"text": "Rowan's favourite instrument is the oboe.", "index": 1, "source": "Astra extracted from user", "at": 1788806074.745892, "evidence_quote": "Correction: my favourite instrument is now the oboe, not the bassoon. Replace that preference."}], "encounter_records": [], "total_facts": 1, "next_offset": null}, "success": true}], "seconds": 5.89}
+[transformers] Both `max_new_tokens` (=300) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=300) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[19:34:45] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_person'] speaker='Morgan'
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"request": "What is my favourite instrument?", "speaker": "Morgan", "answer": "No saved facts exist about Morgan\u2019s favourite instrument.", "receipts": [{"arguments": {"action": "read_person", "person": "Morgan"}, "result": {"person": "Morgan", "person_id": "a126d2b3-67ee-4aa2-94e6-6c476b3fa34c", "full_name": "Morgan", "facts": [], "encounter_records": [], "total_facts": 0, "next_offset": null}, "success": true}], "seconds": 4.8}
+[transformers] Both `max_new_tokens` (=300) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[19:34:48] INFO  [MEMORY_AGENT] [MEMORY] tools=['observe_room'] speaker=''
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"request": "Look through your camera now. What is visible?", "speaker": "", "answer": "Camera is unavailable. No current visual evidence.", "receipts": [{"call": {"name": "observe_room", "arguments": "{\"question\": \"What is visible through the camera now?\"}"}, "error": "Camera is unavailable. No current visual evidence.", "success": false}], "seconds": 2.91}
+MODEL_ACCEPTANCE_PASS
+[19:34:50] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] architect unloaded (GPU freed); will reload on next use.
+[19:34:50] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_unload: free=7.01G total=8.59G

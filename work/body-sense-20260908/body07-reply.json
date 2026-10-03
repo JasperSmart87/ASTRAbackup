@@ -1,0 +1,150 @@
+{
+  "question": "Use read_body, then use world to attend to the ball, then read_body again. What changed during your command? Did you select it, and did the body complete it? Use the recorded source and outcome.",
+  "started": 1788904416.1873834,
+  "elapsed_s": 38.58894062042236,
+  "result": {
+    "reply_complete": null,
+    "response": "I could not finish that request. My model failed while choosing the next action.",
+    "speech_completion": null,
+    "status": "success"
+  },
+  "after": {
+    "skeletal": {
+      "available": true,
+      "sampled_at": 1788904452.387,
+      "age_s": 2.39,
+      "posture": {
+        "name": "walking",
+        "height": 1.443,
+        "lean": 0.1,
+        "twist": 0.364,
+        "side": -0.1
+      },
+      "load": {
+        "effort": 0.446,
+        "effortRaw": 0.752,
+        "tone": 0.796,
+        "comSpeed": 0.375,
+        "reachMiss": 0.01
+      },
+      "fatigue": {
+        "leftShoulder": 1,
+        "rightShoulder": 1,
+        "leftElbow": 1,
+        "rightElbow": 1,
+        "leftHip": 0.1304,
+        "leftKnee": 0.9999,
+        "rightKnee": 0.9902,
+        "neck": 0.9954
+      },
+      "support": {
+        "left": 0.5,
+        "right": 0.5,
+        "margin": -0.864,
+        "xcomMargin": -1,
+        "contactCount": 2,
+        "stable": false
+      },
+      "joints": {
+        "leftArmCross": {
+          "at": -54.9,
+          "rate": -0.4,
+          "strain": 0.665
+        },
+        "leftHipFlex": {
+          "at": -0.8,
+          "rate": -5.1,
+          "strain": 0
+        },
+        "leftHipAbd": {
+          "at": 2.5,
+          "rate": -0.31,
+          "strain": 0
+        },
+        "leftKnee": {
+          "at": 33.5,
+          "rate": -6.88,
+          "strain": 0
+        },
+        "rightHipFlex": {
+          "at": 11.9,
+          "rate": 0.37,
+          "strain": 0
+        },
+        "rightKnee": {
+          "at": 37.6,
+          "rate": -0.86,
+          "strain": 0
+        },
+        "rightAnkle": {
+          "at": -3.5,
+          "rate": 0.27,
+          "strain": 0
+        },
+        "neckTwist": {
+          "at": 67.6,
+          "rate": 0,
+          "strain": 0.203
+        }
+      },
+      "prediction": {
+        "predictedness": 0.594,
+        "confidence": 1,
+        "unanswered": 0.21,
+        "prediction_accuracy": 0.329
+      },
+      "recent_change": {
+        "over_s": 4.12,
+        "delta": {
+          "effort": -0.061,
+          "tone": 0.167,
+          "comSpeed": 0.342,
+          "margin": -1.496
+        }
+      },
+      "self_contact": []
+    },
+    "internal": {
+      "available": true,
+      "sampled_at": 1788904452.387,
+      "age_s": 2.39,
+      "levels": {
+        "heart": 0.505,
+        "heartInstant": 0.485,
+        "hrv": 0.216,
+        "breathRate": 0.348,
+        "breathDepth": 0.139,
+        "gut": 0.333,
+        "muscle": 0.999,
+        "skin": 0.564,
+        "vestibular": 0.706,
+        "energy": 0,
+        "pain": 0,
+        "pleasure": 0.156
+      },
+      "regulation": {
+        "sleepPressure": 0.7821,
+        "alertness": 0.407,
+        "worn": 0.776,
+        "thermalComfort": -0.025
+      },
+      "recent_change": {
+        "over_s": 4.12,
+        "delta": {
+          "muscle": 0.034
+        }
+      },
+      "recent_contact": [],
+      "thermal_source": "load-proxy"
+    },
+    "scales": {
+      "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+      "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+    },
+    "provenance": {
+      "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+      "internal": "Internal body simulation; values are not human medical measurements.",
+      "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+    }
+  }
+}

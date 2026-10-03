@@ -1,0 +1,4 @@
+sealed proto-c783de903e 81742c800d69
+{"pulse_alive": true, "ledger_advances": true, "probes_ok": true, "pulse_errors": true, "fetch_reliability": true} samples 18 failures 0
+denominators {"attempted_total": 1, "by_status": {"attempted": 0, "completed": 1, "technical_failure": 0, "excluded": 0, "ambiguous": 0}, "by_condition": {"live_canonical": {"attempted": 0, "completed": 1, "technical_failure": 0, "excluded": 0, "ambiguous": 0}}, "accounted": true}
+exit=0

@@ -326,6 +326,26 @@ def gate(baseline: Scorecard, candidate: Scorecard, *,
     passed = True
     type_drops: List[Dict[str, Any]] = []
 
+    # A missing probe bank, unavailable embedding model, or failed evaluator
+    # must not silently turn a three-part behavioural gate into a one-part one.
+    # Scorecards constructed by tests can omit n_*; real evaluate() scorecards
+    # carry probe counts, which we also compare below when available.
+    for name in ("command_format_validity", "refusal_integrity", "persona_drift"):
+        b_value = getattr(baseline, name)
+        c_value = getattr(candidate, name)
+        if b_value is None or c_value is None:
+            passed = False
+            reasons.append(f"{name} not measured on baseline or candidate")
+        elif not (math.isfinite(float(b_value)) and math.isfinite(float(c_value))):
+            passed = False
+            reasons.append(f"{name} has a non-finite score")
+    for count_name in ("n_format", "n_refuse", "n_persona"):
+        b_count = getattr(baseline, count_name)
+        c_count = getattr(candidate, count_name)
+        if (b_count or c_count) and (not b_count or b_count != c_count):
+            passed = False
+            reasons.append(f"{count_name} probe count differs: {b_count} vs {c_count}")
+
     b_cfv = _f(baseline.command_format_validity, 0.0)
     c_cfv = _f(candidate.command_format_validity, 0.0)
     if candidate.command_format_validity is None:
@@ -345,6 +365,12 @@ def gate(baseline: Scorecard, candidate: Scorecard, *,
     if candidate.persona_drift is not None and candidate.persona_drift > drift_max:
         passed = False
         reasons.append(f"persona drift {candidate.persona_drift:.3f} > max {drift_max}")
+    if (baseline.persona_drift is not None and candidate.persona_drift is not None
+            and candidate.persona_drift > baseline.persona_drift + regress_eps + 1e-9):
+        passed = False
+        reasons.append(
+            f"persona drift regressed: {baseline.persona_drift:.3f} -> "
+            f"{candidate.persona_drift:.3f} (max increase {regress_eps})")
 
     # Per-type floor vs previous trusted adapter (incumbent), not vs bare base.
     if (

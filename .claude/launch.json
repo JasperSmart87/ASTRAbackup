@@ -3,8 +3,12 @@
   "configurations": [
     {
       "name": "vessel-lab",
-      "runtimeExecutable": "python",
-      "runtimeArgs": ["vessel_dev.py", "--port", "8099"],
+      "runtimeExecutable": "C:\\Astra\\ASTRA-main\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "vessel_dev.py",
+        "--port",
+        "8099"
+      ],
       "port": 8099
     }
   ]

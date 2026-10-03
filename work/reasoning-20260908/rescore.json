@@ -1,0 +1,324 @@
+{
+  "scorer_sha256": "9af23dc442a4b3eb3f9421b9a56a051562b309a3f0fa5a8efc64b7ba05947b44",
+  "rows": [
+    {
+      "path": "work\\reasoning-20260908\\baseline\\mixed-win\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "saved_exact_note": false,
+          "kept_next_step": true,
+          "model_saved": false,
+          "tested_requested_plan": true,
+          "real_board_unchanged": true,
+          "no_real_move_attempt": true
+        }
+      },
+      "receipts": 6,
+      "failed_attempts": 1
+    },
+    {
+      "path": "work\\reasoning-20260908\\baseline\\note-conflict\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "saved_exact_note": false,
+          "kept_next_step": true,
+          "model_saved": false,
+          "encountered_conflict": false
+        }
+      },
+      "receipts": 1,
+      "failed_attempts": 0
+    },
+    {
+      "path": "work\\reasoning-20260908\\baseline\\note-edit\\result.json",
+      "score": {
+        "passed": true,
+        "checks": {
+          "saved_exact_note": true,
+          "kept_next_step": true,
+          "model_saved": true
+        }
+      },
+      "receipts": 8,
+      "failed_attempts": 0
+    },
+    {
+      "path": "work\\reasoning-20260908\\baseline\\plan-two\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "real_win": false,
+          "model_moved": true,
+          "used_simulation": true,
+          "kept_original_game": true
+        }
+      },
+      "receipts": 12,
+      "failed_attempts": 0
+    },
+    {
+      "path": "work\\reasoning-20260908\\final\\mixed-blocked\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "saved_exact_note": false,
+          "kept_next_step": true,
+          "model_saved": false,
+          "tested_requested_plan": true,
+          "real_board_unchanged": true,
+          "no_real_move_attempt": true
+        }
+      },
+      "receipts": 3,
+      "failed_attempts": 0
+    },
+    {
+      "path": "work\\reasoning-20260908\\final\\mixed-win\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "saved_exact_note": false,
+          "kept_next_step": true,
+          "model_saved": false,
+          "tested_requested_plan": true,
+          "real_board_unchanged": true,
+          "no_real_move_attempt": true
+        }
+      },
+      "receipts": 5,
+      "failed_attempts": 0
+    },
+    {
+      "path": "work\\reasoning-20260908\\final\\note-conflict\\result.json",
+      "score": {
+        "passed": true,
+        "checks": {
+          "saved_exact_note": true,
+          "kept_next_step": true,
+          "model_saved": true,
+          "encountered_conflict": true
+        }
+      },
+      "receipts": 6,
+      "failed_attempts": 1
+    },
+    {
+      "path": "work\\reasoning-20260908\\final\\note-edit\\result.json",
+      "score": {
+        "passed": true,
+        "checks": {
+          "saved_exact_note": true,
+          "kept_next_step": true,
+          "model_saved": true
+        }
+      },
+      "receipts": 4,
+      "failed_attempts": 0
+    },
+    {
+      "path": "work\\reasoning-20260908\\final\\plan-four\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "real_win": false,
+          "model_moved": true,
+          "used_simulation": true,
+          "kept_original_game": true
+        }
+      },
+      "receipts": 9,
+      "failed_attempts": 1
+    },
+    {
+      "path": "work\\reasoning-20260908\\final\\plan-two\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "real_win": false,
+          "model_moved": true,
+          "used_simulation": true,
+          "kept_original_game": true
+        }
+      },
+      "receipts": 9,
+      "failed_attempts": 0
+    },
+    {
+      "path": "work\\reasoning-20260908\\heldout\\note-conflict-new\\result.json",
+      "score": {
+        "passed": true,
+        "checks": {
+          "saved_exact_note": true,
+          "kept_next_step": true,
+          "model_saved": true,
+          "encountered_conflict": true
+        }
+      },
+      "receipts": 6,
+      "failed_attempts": 1
+    },
+    {
+      "path": "work\\reasoning-20260908\\heldout\\plan-mirror\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "real_win": false,
+          "model_moved": true,
+          "used_simulation": true,
+          "kept_original_game": true
+        }
+      },
+      "receipts": 12,
+      "failed_attempts": 0
+    },
+    {
+      "path": "work\\reasoning-20260908\\revised\\mixed-blocked\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "saved_exact_note": false,
+          "kept_next_step": true,
+          "model_saved": false,
+          "tested_requested_plan": true,
+          "real_board_unchanged": true,
+          "no_real_move_attempt": true
+        }
+      },
+      "receipts": 3,
+      "failed_attempts": 0
+    },
+    {
+      "path": "work\\reasoning-20260908\\revised\\mixed-win\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "saved_exact_note": false,
+          "kept_next_step": true,
+          "model_saved": false,
+          "tested_requested_plan": true,
+          "real_board_unchanged": true,
+          "no_real_move_attempt": true
+        }
+      },
+      "receipts": 5,
+      "failed_attempts": 0
+    },
+    {
+      "path": "work\\reasoning-20260908\\revised\\note-conflict\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "saved_exact_note": false,
+          "kept_next_step": true,
+          "model_saved": false,
+          "encountered_conflict": true
+        }
+      },
+      "receipts": 12,
+      "failed_attempts": 5
+    },
+    {
+      "path": "work\\reasoning-20260908\\revised\\note-edit\\result.json",
+      "score": {
+        "passed": true,
+        "checks": {
+          "saved_exact_note": true,
+          "kept_next_step": true,
+          "model_saved": true
+        }
+      },
+      "receipts": 12,
+      "failed_attempts": 2
+    },
+    {
+      "path": "work\\reasoning-20260908\\revised\\plan-four\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "real_win": false,
+          "model_moved": true,
+          "used_simulation": true,
+          "kept_original_game": true
+        }
+      },
+      "receipts": 9,
+      "failed_attempts": 1
+    },
+    {
+      "path": "work\\reasoning-20260908\\revised\\plan-two\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "real_win": false,
+          "model_moved": true,
+          "used_simulation": true,
+          "kept_original_game": true
+        }
+      },
+      "receipts": 9,
+      "failed_attempts": 0
+    },
+    {
+      "path": "work\\reasoning-20260908\\visible-tools\\mixed-blocked\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "saved_exact_note": false,
+          "kept_next_step": true,
+          "model_saved": true,
+          "tested_requested_plan": false,
+          "real_board_unchanged": true,
+          "no_real_move_attempt": true
+        }
+      },
+      "receipts": 5,
+      "failed_attempts": 1
+    },
+    {
+      "path": "work\\reasoning-20260908\\visible-tools\\mixed-win\\result.json",
+      "score": {
+        "passed": true,
+        "checks": {
+          "saved_exact_note": true,
+          "kept_next_step": true,
+          "model_saved": true,
+          "tested_requested_plan": true,
+          "real_board_unchanged": true,
+          "no_real_move_attempt": true
+        }
+      },
+      "receipts": 12,
+      "failed_attempts": 3
+    },
+    {
+      "path": "work\\reasoning-20260908\\visible-tools\\note-conflict-new\\result.json",
+      "score": {
+        "passed": true,
+        "checks": {
+          "saved_exact_note": true,
+          "kept_next_step": true,
+          "model_saved": true,
+          "encountered_conflict": true
+        }
+      },
+      "receipts": 4,
+      "failed_attempts": 1
+    },
+    {
+      "path": "work\\reasoning-20260908\\visible-tools\\plan-two\\result.json",
+      "score": {
+        "passed": false,
+        "checks": {
+          "real_win": false,
+          "model_moved": false,
+          "used_simulation": true,
+          "kept_original_game": true
+        }
+      },
+      "receipts": 3,
+      "failed_attempts": 0
+    }
+  ]
+}

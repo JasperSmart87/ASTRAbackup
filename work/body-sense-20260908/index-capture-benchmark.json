@@ -1,0 +1,110 @@
+{
+  "before": {
+    "sync_and_capture_s": 0.819,
+    "captures": [
+      {
+        "started_during_index": true,
+        "ms": 285.314
+      },
+      {
+        "started_during_index": false,
+        "ms": 8.235
+      },
+      {
+        "started_during_index": false,
+        "ms": 9.188
+      },
+      {
+        "started_during_index": false,
+        "ms": 9.01
+      },
+      {
+        "started_during_index": false,
+        "ms": 9.402
+      },
+      {
+        "started_during_index": false,
+        "ms": 8.697
+      },
+      {
+        "started_during_index": false,
+        "ms": 8.28
+      },
+      {
+        "started_during_index": false,
+        "ms": 9.087
+      },
+      {
+        "started_during_index": false,
+        "ms": 9.835
+      },
+      {
+        "started_during_index": false,
+        "ms": 9.242
+      },
+      {
+        "started_during_index": false,
+        "ms": 9.948
+      },
+      {
+        "started_during_index": false,
+        "ms": 9.364
+      }
+    ],
+    "current_records": 8001
+  },
+  "after": {
+    "sync_and_capture_s": 0.909,
+    "captures": [
+      {
+        "started_during_index": true,
+        "ms": 14.044
+      },
+      {
+        "started_during_index": true,
+        "ms": 12.547
+      },
+      {
+        "started_during_index": true,
+        "ms": 14.618
+      },
+      {
+        "started_during_index": true,
+        "ms": 15.08
+      },
+      {
+        "started_during_index": true,
+        "ms": 12.973
+      },
+      {
+        "started_during_index": true,
+        "ms": 14.765
+      },
+      {
+        "started_during_index": true,
+        "ms": 14.912
+      },
+      {
+        "started_during_index": true,
+        "ms": 15.022
+      },
+      {
+        "started_during_index": true,
+        "ms": 18.316
+      },
+      {
+        "started_during_index": true,
+        "ms": 13.002
+      },
+      {
+        "started_during_index": true,
+        "ms": 13.53
+      },
+      {
+        "started_during_index": true,
+        "ms": 15.252
+      }
+    ],
+    "current_records": 8001
+  }
+}

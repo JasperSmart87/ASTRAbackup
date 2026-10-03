@@ -383,9 +383,9 @@ def check_subject_overlap() -> Optional[Dict[str, Any]]:
     2026-08-13; applied, it would have rested new subjects more often
     than repeats. So this replays my real stream through the real rule.
 
-    REPEATS = my follow-ups (they have a parent).
-    NEW     = my root questions.
-    A gate worth having rests the first and not the second.
+    Follow-ups and root questions are proxy classes only. They are not
+    verified labels of repeated and new meanings. Review labelled examples
+    before using this audit to change the gate.
     """
     try:
         import body_curiosity as bc  # noqa: PLC0415
@@ -418,16 +418,15 @@ def check_subject_overlap() -> Optional[Dict[str, Any]]:
         for i, q in enumerate(qs):
             t = _stamp(q)
             wa = _w(str(q.get("text") or ""))
-            best, n = 0.0, 0
+            best, n = -1.0, 0
             for p in qs[:i]:
                 if t - _stamp(p) > cool:
                     continue
                 n += 1
                 wb = _w(str(p.get("text") or ""))
-                if wa and wb:
-                    v = len(wa & wb) / min(len(wa), len(wb))
-                    if v > best:
-                        best = v
+                v = bc._subject_overlap_score(wa, wb)
+                if v is not None and v > best:
+                    best = v
             peak.append(best if wa else -1.0)
             is_follow.append(bool(q.get("parent")))
             sizes.append(n)
@@ -459,19 +458,19 @@ def check_subject_overlap() -> Optional[Dict[str, Any]]:
             "discrimination": round(cur_rep - cur_new, 3),
             "window_median": sorted(sizes)[len(sizes) // 2],
             "suggested": best_bar,
+            "label_basis": "Follow-up versus root question; these are proxy labels, not verified repeated versus new meanings.",
+            "action": "Review labelled examples of repeated and new questions before changing the matcher or its threshold.",
         }
         if (best_rep - best_new) < 0.10:
             out["verdict"] = "MEASURE CANNOT SEPARATE"
             out["detail"] = (
-                f"no bar from {bars[0]} to {bars[-1]} tells my repeats from "
-                f"her new subjects by more than {best_rep - best_new:.0%}; "
-                f"word overlap is the wrong instrument for questions this "
-                f"alike, and moving the number will not help")
+                f"No tested threshold from {bars[0]} to {bars[-1]} separates follow-up "
+                f"and root questions by more than {best_rep - best_new:.0%}. "
+                "These proxy labels do not establish whether the meanings repeat. Review labelled examples before tuning.")
         elif cur_new > cur_rep:
             out["verdict"] = "AT THE NOISE FLOOR"
-            out["detail"] = (f"it rests {cur_new:.0%} of NEW subjects against "
-                             f"{cur_rep:.0%} of repeats -- it silences me "
-                             f"more than it saves me")
+            out["detail"] = (f"Blocks {cur_new:.0%} of root questions and {cur_rep:.0%} "
+                             "of follow-ups. Review meaning labels before drawing a conclusion.")
         elif (cur_rep - cur_new) < (best_rep - best_new) - 0.10:
             out["verdict"] = "TOO STRICT"
             out["detail"] = (f"it separates by {cur_rep - cur_new:.0%}; at "
@@ -479,8 +478,8 @@ def check_subject_overlap() -> Optional[Dict[str, Any]]:
                              f"{best_rep - best_new:.0%}")
         else:
             out["verdict"] = "holds"
-            out["detail"] = (f"rests {cur_rep:.0%} of repeats and {cur_new:.0%} "
-                             f"of new subjects (window holds "
+            out["detail"] = (f"Blocks {cur_rep:.0%} of follow-ups and {cur_new:.0%} "
+                             f"of root questions (window holds "
                              f"{out['window_median']})")
         return out
     except Exception as _e:  # noqa: BLE001

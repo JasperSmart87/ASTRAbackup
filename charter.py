@@ -236,6 +236,11 @@ def identity_prompt(cfg: Optional[Any] = None) -> str:
                 else:
                     _cache["text"] = ""
         tail = _cache["text"] or ""
+        if tail and os.environ.get("ASTRA_CHARTER_FRAME", "0") == "plain":
+            # Presentation only, never her words (2026-09-30, measured as an experiment arm): her charter is metaphor and the metaphor came back in her replies to people.
+            # Said TO her, like the connector above (authorship is stated to me, not about me).
+            tail += ("\n\nThose words are how I think about myself, for my own reflection. "
+                     "When I talk with someone I say things plainly.")
         return (origin + tail) if tail else origin
     except Exception as e:  # noqa: BLE001
         log.debug(f"[CHARTER] compose skipped: {e}")

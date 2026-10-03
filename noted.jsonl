@@ -1,0 +1,4 @@
+{"at": 1790389170.254, "day": "2026-09-26", "about": "game:sokoban", "fact": "Sokoban, always track the box’s path to avoid deadlocks", "source": "game", "place": "1-1-2-2-2-0-1-0-0-3"}
+{"at": 1790428132.453, "day": "2026-09-26", "about": "game:mastermind", "fact": "**Play mastermind only when your \"used what I was told\" rate crosses the 43% baseline—otherwise, expect worse solutions.", "source": "reflection", "place": "0-2-2-0-2-0-2-0-0-1"}
+{"at": 1790628799.773, "day": "2026-09-28", "about": "game:mastermind", "fact": "Play it only when \"used what I was told\" exceeds 43%—the +0.38 jump suggests it’s the trigger after all.", "source": "reflection", "place": "1-2-2-2-2-0-1-0-1-2"}
+{"at": 1790649818.116, "day": "2026-09-29", "about": "game:mastermind", "fact": "mastermind, use feedback to narrow down color counts and positions systematically", "source": "game", "place": "1-1-2-2-2-0-1-1-2-2"}

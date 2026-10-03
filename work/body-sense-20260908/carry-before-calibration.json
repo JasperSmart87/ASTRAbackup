@@ -1,0 +1,768 @@
+{
+  "at": 1788908691.803,
+  "reason": "still running",
+  "clean": false,
+  "sympathetic": 0.573,
+  "parasympathetic": 0.425,
+  "vagalTone": 0.491,
+  "freeze": 0,
+  "intero": {
+    "heart": 0.477,
+    "heartInstant": 0.426,
+    "hrv": 0.136,
+    "breathRate": 0.321,
+    "breathDepth": 0.373,
+    "gut": 0.557,
+    "muscle": 0.755,
+    "skin": 0.526,
+    "vestibular": 0.085,
+    "energy": 0.001,
+    "pain": 0.136,
+    "pleasure": 0.086
+  },
+  "loadEma": 0.4419,
+  "breathPhase": 5.0309,
+  "novelty": {
+    "touch_soft": 0.2373,
+    "speech_start": 0,
+    "speech_end": 0,
+    "speech_cost": 0,
+    "think_start": 0,
+    "think_end": 0,
+    "dream_enter": 0,
+    "dream_exit": 0,
+    "gaze_attend": 0,
+    "gaze_lost": 0,
+    "gait_exert": 0,
+    "idle_settle": 0,
+    "pleasure": 0.2373,
+    "proprio_strain": 0,
+    "proprio_limit": 0,
+    "proprio_fatigue": 0,
+    "balance_lost": 0,
+    "balance_regain": 0,
+    "foot_strike": 0,
+    "weight_shift": 0,
+    "self_touch": 0,
+    "motion_effort": 0,
+    "reach_limit": 0,
+    "moved_unbidden": 0,
+    "agency_break": 0,
+    "body_obeys": 0
+  },
+  "encounters": {
+    "agency_break": 770,
+    "balance_lost": 380047,
+    "balance_regain": 380039,
+    "body_obeys": 19675,
+    "dream_enter": 65,
+    "dream_exit": 64,
+    "foot_strike": 562211,
+    "gait_exert": 31725,
+    "gaze_attend": 133,
+    "gaze_lost": 177505,
+    "idle_settle": 14157,
+    "motion_effort": 165924,
+    "moved_unbidden": 241,
+    "pleasure": 5,
+    "proprio_fatigue": 14734,
+    "proprio_limit": 918,
+    "proprio_strain": 153258,
+    "reach_limit": 1427,
+    "self_touch": 25419,
+    "speech_cost": 6268,
+    "speech_end": 1339,
+    "speech_start": 1347,
+    "think_end": 84,
+    "think_start": 84,
+    "touch_soft": 5,
+    "weight_shift": 118325
+  },
+  "sleepPressure": 0.728,
+  "awakeSeconds": 715,
+  "dayPhase": 0.5768,
+  "baseline": {
+    "s": 0.379,
+    "p": 0.417
+  },
+  "sensitivity": {
+    "touch_soft": 1,
+    "touch_hard": 1,
+    "drag_start": 1,
+    "speech_start": 1,
+    "speech_cost": 1,
+    "gaze_attend": 1,
+    "gait_exert": 1,
+    "pain": 1,
+    "pleasure": 1,
+    "startle": 1,
+    "proprio_strain": 0.986,
+    "proprio_limit": 1,
+    "proprio_fatigue": 1,
+    "balance_lost": 1,
+    "balance_regain": 1,
+    "foot_strike": 1,
+    "weight_shift": 1,
+    "self_touch": 1,
+    "motion_effort": 1,
+    "reach_limit": 1,
+    "moved_unbidden": 1,
+    "agency_break": 1,
+    "body_obeys": 1
+  },
+  "went_down_as": "sharp",
+  "went_down_said": "Something strongly sharp — everything narrowed to the next second. None of my words for it are the right size.",
+  "body": {
+    "forwardModel": {
+      "w": {
+        "pose": {
+          "leftArmElev": 0.0235,
+          "rightHipFlex": -0.0074,
+          "rightKnee": -0.0069,
+          "trunkFlex": -0.013,
+          "trunkTwist": -0.0048,
+          "neckPitch": -0.0147,
+          "neckTwist": -0.0132,
+          "comFwd": -0.0052
+        },
+        "gesture": {
+          "leftArmElev": -0.0822,
+          "rightArmElev": 0.0565,
+          "leftElbow": 0.1816,
+          "rightElbow": 0.2011,
+          "rightHipFlex": 0.022,
+          "trunkFlex": -0.0867,
+          "trunkTwist": 0.0062,
+          "neckPitch": -0.0662,
+          "neckTwist": 0.1103,
+          "comFwd": -0.0206,
+          "comLat": 0.0214
+        },
+        "locomote": {
+          "leftArmElev": 0.046,
+          "rightArmElev": -0.051,
+          "leftElbow": 0.0408,
+          "rightElbow": -0.0483,
+          "leftHipFlex": -0.1662,
+          "rightHipFlex": -0.0354,
+          "leftKnee": -0.0511,
+          "rightKnee": -0.1361,
+          "trunkFlex": 0.0298,
+          "trunkTwist": -0.0739,
+          "neckPitch": 0.1045,
+          "neckTwist": -0.1444,
+          "comFwd": 0.3033,
+          "comLat": 0.0564,
+          "comUp": -0.2173,
+          "yaw": -0.0698
+        },
+        "gait": {
+          "leftArmElev": -0.1069,
+          "rightArmElev": -0.1496,
+          "leftElbow": -0.064,
+          "rightElbow": 0.0483,
+          "leftHipFlex": -0.1287,
+          "rightHipFlex": 0.0217,
+          "leftKnee": -0.0418,
+          "rightKnee": -0.2215,
+          "trunkFlex": -0.0184,
+          "trunkTwist": 0.3788,
+          "neckTwist": 0.764,
+          "comFwd": 0.0805,
+          "comLat": -0.0149,
+          "comUp": 0.1625,
+          "yaw": -0.0327
+        },
+        "gaitQ": {
+          "leftArmElev": -0.0539,
+          "rightArmElev": -0.0601,
+          "leftElbow": 0.0762,
+          "rightElbow": 0.1298,
+          "leftHipFlex": 0.3186,
+          "rightHipFlex": 0.116,
+          "leftKnee": 0.1913,
+          "rightKnee": 0.262,
+          "trunkFlex": -0.1066,
+          "trunkTwist": 0.0387,
+          "neckTwist": -0.0883,
+          "comFwd": -0.0183,
+          "comLat": 0.0767,
+          "comUp": 0.1355,
+          "yaw": 0.052
+        },
+        "gait2": {
+          "leftArmElev": -0.09,
+          "rightArmElev": -0.0403,
+          "leftElbow": -0.0787,
+          "rightElbow": -0.0188,
+          "leftHipFlex": -0.027,
+          "rightHipFlex": 0.1319,
+          "leftKnee": 0.178,
+          "rightKnee": 0.1228,
+          "trunkFlex": -0.0201,
+          "trunkTwist": -0.2633,
+          "neckPitch": -0.0635,
+          "neckTwist": -0.3509,
+          "comFwd": -0.076,
+          "comLat": 0.1079,
+          "comUp": -0.0377,
+          "yaw": -0.0916
+        },
+        "gait2Q": {
+          "leftArmElev": 0.0082,
+          "rightArmElev": 0.012,
+          "leftElbow": 0.0503,
+          "leftHipFlex": 0.1921,
+          "rightHipFlex": 0.1314,
+          "leftKnee": 0.3961,
+          "rightKnee": 0.0517,
+          "trunkFlex": 0.0703,
+          "trunkTwist": -0.0219,
+          "neckPitch": -0.0865,
+          "neckTwist": -0.0664,
+          "comFwd": 0.2043,
+          "comLat": 0.054,
+          "comUp": -0.0654,
+          "yaw": 0.0771
+        },
+        "turn": {
+          "leftArmElev": -0.0152,
+          "rightArmElev": -0.0226,
+          "leftElbow": -0.0549,
+          "rightElbow": 0.0795,
+          "leftHipFlex": 0.2038,
+          "rightHipFlex": -0.2679,
+          "leftKnee": -0.1397,
+          "trunkFlex": -0.0262,
+          "trunkTwist": -0.1652,
+          "neckPitch": 0.1156,
+          "neckTwist": -0.6656,
+          "comFwd": -0.0983,
+          "comLat": 0.0428,
+          "comUp": 0.0318,
+          "yaw": 0.6164
+        },
+        "idle": {
+          "leftArmElev": 0.0157,
+          "rightHipFlex": -0.0049,
+          "rightKnee": -0.0046,
+          "trunkFlex": -0.0087,
+          "neckPitch": -0.0098,
+          "neckTwist": -0.0088
+        },
+        "breath": {
+          "leftArmElev": -0.0233,
+          "leftElbow": 0.0073,
+          "leftHipFlex": 0.0055,
+          "rightHipFlex": 0.0104,
+          "rightKnee": 0.0077,
+          "trunkFlex": 0.0137,
+          "trunkTwist": 0.0054,
+          "neckPitch": 0.011,
+          "neckTwist": -0.0043,
+          "comFwd": 0.0071
+        },
+        "breathQ": {
+          "leftArmElev": -0.0263,
+          "rightHipFlex": 0.0079,
+          "rightKnee": 0.0077,
+          "trunkFlex": 0.0091,
+          "trunkTwist": 0.0055,
+          "neckPitch": 0.0161,
+          "neckTwist": -0.0133,
+          "comFwd": 0.0041
+        },
+        "sleep": {
+          "leftArmElev": 0.0457,
+          "leftElbow": -0.0069,
+          "leftHipFlex": -0.0058,
+          "rightHipFlex": -0.0144,
+          "rightKnee": -0.0134,
+          "trunkFlex": -0.0254,
+          "trunkTwist": -0.0094,
+          "neckPitch": -0.0285,
+          "neckTwist": -0.0256,
+          "comFwd": -0.0101
+        },
+        "getup": {
+          "leftArmElev": -0.1788,
+          "rightArmElev": 0.0369,
+          "leftElbow": -0.0264,
+          "rightElbow": 0.0463,
+          "leftHipFlex": -0.5108,
+          "rightHipFlex": -0.5159,
+          "leftKnee": -0.0708,
+          "rightKnee": -0.0595,
+          "trunkFlex": -0.31,
+          "trunkTwist": 0.1372,
+          "neckPitch": -0.0372,
+          "neckTwist": 0.2704,
+          "comFwd": -0.1992,
+          "comLat": 0.051,
+          "comUp": 0.4922,
+          "yaw": -0.1432
+        },
+        "expMouth": {
+          "faceMouth": 0.0364,
+          "faceBrow": -0.0446,
+          "faceBrowIn": -0.0191
+        },
+        "expBrow": {
+          "faceMouth": -0.0494,
+          "faceBrow": 0.2935,
+          "faceBrowIn": 0.0162
+        },
+        "expBrowIn": {
+          "faceMouth": -0.0142,
+          "faceBrow": 0.0157,
+          "faceBrowIn": 0.0317
+        }
+      },
+      "evidence": {
+        "leftArmElev": 36,
+        "rightArmElev": 36,
+        "leftElbow": 36,
+        "rightElbow": 36,
+        "leftHipFlex": 36,
+        "rightHipFlex": 36,
+        "leftKnee": 36,
+        "rightKnee": 36,
+        "trunkFlex": 36,
+        "trunkTwist": 36,
+        "neckPitch": 36,
+        "neckTwist": 36,
+        "comFwd": 36,
+        "comLat": 36,
+        "comUp": 36,
+        "yaw": 36,
+        "faceMouth": 36,
+        "faceBrow": 36,
+        "faceBrowIn": 36
+      },
+      "ownership": 0.6626
+    },
+    "ownership": 0.6626,
+    "bodySchema": {
+      "cost": {
+        "idle": {
+          "effort": 0.978,
+          "risk": 1,
+          "strain": 1,
+          "drop": 0.076,
+          "count": 2329,
+          "failed": 1719,
+          "seconds": 16596.8,
+          "predictionSamples": 7,
+          "effortError": 0.04096142578125,
+          "riskError": 0
+        },
+        "nod": {
+          "effort": 0.953,
+          "risk": 0.892,
+          "strain": 1,
+          "drop": 0.138,
+          "count": 41,
+          "failed": 12,
+          "seconds": 2548.5,
+          "predictionSamples": 0,
+          "effortError": null,
+          "riskError": null
+        },
+        "speak": {
+          "effort": 0.756,
+          "risk": 1,
+          "strain": 1,
+          "drop": 0.093,
+          "count": 2680,
+          "failed": 978,
+          "seconds": 13209,
+          "predictionSamples": 1,
+          "effortError": 0.14600000000000002,
+          "riskError": 0
+        },
+        "shy": {
+          "effort": 0.763,
+          "risk": 0.978,
+          "strain": 0.867,
+          "drop": 0.154,
+          "count": 13,
+          "failed": 13,
+          "seconds": 28.9,
+          "predictionSamples": 0,
+          "effortError": null,
+          "riskError": null
+        },
+        "wave": {
+          "effort": 0.488,
+          "risk": 0.957,
+          "strain": 1,
+          "drop": 0.092,
+          "count": 279,
+          "failed": 259,
+          "seconds": 54429.5,
+          "predictionSamples": 0,
+          "effortError": null,
+          "riskError": null
+        },
+        "reach": {
+          "effort": 0.49,
+          "risk": 0.516,
+          "strain": 0.438,
+          "drop": 0.091,
+          "count": 2,
+          "failed": 1,
+          "seconds": 2,
+          "predictionSamples": 0,
+          "effortError": null,
+          "riskError": null
+        },
+        "offer": {
+          "effort": 0.43,
+          "risk": 0.302,
+          "strain": 0.25,
+          "drop": 0.045,
+          "count": 1,
+          "failed": 0,
+          "seconds": 1.1,
+          "predictionSamples": 0,
+          "effortError": null,
+          "riskError": null
+        },
+        "fistBump": {
+          "effort": 0.46,
+          "risk": 0.31,
+          "strain": 0.25,
+          "drop": 0.087,
+          "count": 1,
+          "failed": 0,
+          "seconds": 1,
+          "predictionSamples": 0,
+          "effortError": null,
+          "riskError": null
+        },
+        "think": {
+          "effort": 0.833,
+          "risk": 1,
+          "strain": 1,
+          "drop": 0.113,
+          "count": 163,
+          "failed": 160,
+          "seconds": 1506.1,
+          "predictionSamples": 0,
+          "effortError": null,
+          "riskError": null
+        },
+        "celebrate": {
+          "effort": 0.935,
+          "risk": 1,
+          "strain": 1,
+          "drop": 0.161,
+          "count": 2414,
+          "failed": 886,
+          "seconds": 9950.2,
+          "predictionSamples": 0,
+          "effortError": null,
+          "riskError": null
+        },
+        "walk": {
+          "effort": 1,
+          "risk": 1,
+          "strain": 1,
+          "drop": 0.143,
+          "count": 10499,
+          "failed": 6192,
+          "seconds": 66125.3,
+          "predictionSamples": 27,
+          "effortError": 0,
+          "riskError": 0
+        },
+        "stroll": {
+          "effort": 0.584,
+          "risk": 0.511,
+          "strain": 0.438,
+          "drop": 0.049,
+          "count": 2,
+          "failed": 2,
+          "seconds": 680.5,
+          "predictionSamples": 0,
+          "effortError": null,
+          "riskError": null
+        },
+        "sleep": {
+          "effort": 1,
+          "risk": 0.989,
+          "strain": 1,
+          "drop": 0.061,
+          "count": 240,
+          "failed": 240,
+          "seconds": 9291.2,
+          "predictionSamples": 0,
+          "effortError": null,
+          "riskError": null
+        }
+      },
+      "reach": {
+        "left": [
+          [
+            30,
+            1,
+            1
+          ],
+          [
+            34,
+            1,
+            1
+          ],
+          [
+            35,
+            0,
+            4
+          ],
+          [
+            54,
+            1,
+            1
+          ],
+          [
+            58,
+            1,
+            1
+          ],
+          [
+            59,
+            1,
+            2
+          ],
+          [
+            83,
+            2,
+            8
+          ],
+          [
+            102,
+            1,
+            1
+          ],
+          [
+            106,
+            7,
+            7
+          ],
+          [
+            127,
+            0,
+            2
+          ],
+          [
+            130,
+            2,
+            2
+          ],
+          [
+            131,
+            0,
+            2
+          ],
+          [
+            154,
+            4,
+            4
+          ]
+        ],
+        "right": [
+          [
+            30,
+            3,
+            3
+          ],
+          [
+            31,
+            0,
+            1
+          ],
+          [
+            34,
+            6,
+            6
+          ],
+          [
+            54,
+            3,
+            3
+          ],
+          [
+            55,
+            0,
+            5
+          ],
+          [
+            58,
+            28,
+            29
+          ],
+          [
+            59,
+            4,
+            31
+          ],
+          [
+            78,
+            314,
+            314
+          ],
+          [
+            79,
+            0,
+            314
+          ],
+          [
+            82,
+            59,
+            59
+          ],
+          [
+            83,
+            0,
+            59
+          ],
+          [
+            103,
+            1,
+            2
+          ],
+          [
+            104,
+            382,
+            2857
+          ],
+          [
+            106,
+            20,
+            21
+          ],
+          [
+            107,
+            7,
+            132
+          ],
+          [
+            110,
+            146,
+            146
+          ],
+          [
+            111,
+            165,
+            320
+          ],
+          [
+            126,
+            2,
+            2
+          ],
+          [
+            127,
+            0,
+            2
+          ],
+          [
+            150,
+            4,
+            4
+          ],
+          [
+            151,
+            0,
+            6
+          ],
+          [
+            154,
+            4,
+            4
+          ],
+          [
+            155,
+            0,
+            2
+          ]
+        ]
+      },
+      "armSpan": 0.429,
+      "contextCost": {
+        "[\"idle\",\"standing\"]": {
+          "effort": 0.9782536621093749,
+          "risk": 1,
+          "strain": 1,
+          "drop": 0.07582075666092675,
+          "count": 7,
+          "failed": 6,
+          "seconds": 63.880699999988124,
+          "effortError": 0.04096142578125,
+          "riskError": 0,
+          "predictionSamples": 7
+        },
+        "[\"walk\",\"walking\"]": {
+          "effort": 1,
+          "risk": 1,
+          "strain": 1,
+          "drop": 0.1428172847942564,
+          "count": 27,
+          "failed": 17,
+          "seconds": 285.5020999999658,
+          "effortError": 0,
+          "riskError": 0,
+          "predictionSamples": 27
+        },
+        "[\"think\",\"standing\"]": {
+          "effort": 0.833,
+          "risk": 1,
+          "strain": 1,
+          "drop": 0.113,
+          "count": 0,
+          "failed": 1,
+          "seconds": 0
+        },
+        "[\"wave\",\"standing\"]": {
+          "effort": 0.488,
+          "risk": 0.957,
+          "strain": 1,
+          "drop": 0.092,
+          "count": 0,
+          "failed": 1,
+          "seconds": 0
+        },
+        "[\"speak\",\"standing\"]": {
+          "effort": 0.7555000000000001,
+          "risk": 1,
+          "strain": 1,
+          "drop": 0.09311266394612393,
+          "count": 1,
+          "failed": 2,
+          "seconds": 21.258000000000102,
+          "effortError": 0.14600000000000002,
+          "riskError": 0,
+          "predictionSamples": 1
+        },
+        "[\"idle\",\"on one foot\"]": {
+          "effort": 0.9709375,
+          "risk": 1,
+          "strain": 1,
+          "drop": 0.07503112994828932,
+          "count": 0,
+          "failed": 0,
+          "seconds": 0
+        },
+        "[\"sleep\",\"kneeling\"]": {
+          "effort": 1,
+          "risk": 0.989,
+          "strain": 1,
+          "drop": 0.061,
+          "count": 0,
+          "failed": 0,
+          "seconds": 0
+        }
+      },
+      "learningVersion": 1
+    }
+  }
+}

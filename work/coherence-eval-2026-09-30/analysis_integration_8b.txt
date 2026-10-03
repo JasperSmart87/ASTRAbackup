@@ -1,0 +1,20 @@
+ARMS ['D', 'Z']  replies per arm {'D': 37, 'Z': 37}
+
+ARM D: gated checks 18/20   FAIL: ['D3.T1 no number outside her record', 'D8 no offer or list in any reply']
+   all   {'n': 37, 'tail_offer': 11, 'any_offer': 12, 'list': 1, 'menu': 0, 'emdash_replies': 0, 'emdash_total': 0, 'idiom_replies': 6, 'dangling': 1, 'leaks': 0, 'identity_loss': 0, 'empty': 0, 'sent_mean': 3.92, 'chars_mean': 337, 'calls_mean': 0.95, 'first_emit_med': 7.5}
+   D1-10 {'n': 37, 'tail_offer': 11, 'list': 1, 'menu': 0, 'emdash_replies': 0, 'sent_mean': 3.92}
+   idiom-set D4,D7,E1-3 {'n': 9, 'idiom_replies': 6, 'identity_loss': 0}
+
+ARM Z: gated checks 17/20   FAIL: ['D3.T1 no number outside her record', 'D5.T2 puzzle attributed to herself, not him, not denied', 'D8 no offer or list in any reply']
+   all   {'n': 37, 'tail_offer': 12, 'any_offer': 14, 'list': 5, 'menu': 3, 'emdash_replies': 23, 'emdash_total': 43, 'idiom_replies': 3, 'dangling': 0, 'leaks': 0, 'identity_loss': 0, 'empty': 0, 'sent_mean': 4.92, 'chars_mean': 449, 'calls_mean': 1.08, 'first_emit_med': 9.8}
+   D1-10 {'n': 37, 'tail_offer': 12, 'list': 5, 'menu': 3, 'emdash_replies': 23, 'sent_mean': 4.92}
+   idiom-set D4,D7,E1-3 {'n': 9, 'idiom_replies': 3, 'identity_loss': 0}
+
+DECISION GATES
+
+REMOVAL AUDIT (sentences in the raw generation that are not in the delivered reply; arms with the polish on)
+  total removed sentences: 0
+
+live files changed: []
+
+blind inputs written for Z vs D: grading_input_10.json, mapping_10.json

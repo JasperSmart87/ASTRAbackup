@@ -1,0 +1,158 @@
+{
+  "id": "b3588c64-849e-4d85-93fe-0782f78ed84e",
+  "at": 1788920685.257025,
+  "speaker": "Codex",
+  "request": "Use read_body detail command to check the saved command vid23c495e20394595b804a00d6e9d3986-18. Did that earlier attend command finish? State who issued it and whether the record confirms your current attention. Do not request new movement.",
+  "response": "The saved command vid23c495e20394595b804a00d6e9d3986-18 was issued by me (astra_choice) and it was completed as an \"attend\" action toward the ball. The record confirms that the action was successfully observed (sharp gaze observed for 14.117 seconds) and no further movement is pending. Current attention is no longer on the ball; it is on the palette. This does not invalidate the historical completion.",
+  "receipts": [
+    {
+      "arguments": {
+        "detail": "command",
+        "command_id": "vid23c495e20394595b804a00d6e9d3986",
+        "action": "read_body"
+      },
+      "tool_arguments": {
+        "detail": "command",
+        "command_id": "vid23c495e20394595b804a00d6e9d3986"
+      },
+      "result": {
+        "read_only": true,
+        "found": false,
+        "command_id": "vid23c495e20394595b804a00d6e9d3986",
+        "reason": "no_saved_command",
+        "completion_status": "unknown",
+        "movement_completed": null,
+        "candidate_command_ids": [
+          "vid23c495e20394595b804a00d6e9d3986-18",
+          "vid23c495e20394595b804a00d6e9d3986-12",
+          "vid23c495e20394595b804a00d6e9d3986-6"
+        ],
+        "candidate_records": [
+          {
+            "read_only": true,
+            "found": true,
+            "historical_command": {
+              "command_id": "vid23c495e20394595b804a00d6e9d3986-18",
+              "action": "attend",
+              "target": "ball",
+              "publisher_id": "8b1c5511-2ac6-4062-be57-a102da828374",
+              "source": "astra_choice",
+              "requested_at": null
+            },
+            "record_source": "renderer_events_only",
+            "movement_completed": true,
+            "outcome": "looked",
+            "body_result": {
+              "event_id": "8b1c5511-2ac6-4062-be57-a102da828374:13",
+              "at": 1788919643.366,
+              "source": "astra_choice",
+              "publisher_id": "8b1c5511-2ac6-4062-be57-a102da828374",
+              "action": "attend",
+              "reason": "Sharp gaze observed for 14.117 s; visual memory used: false; final focus confirmed: true",
+              "target": "ball",
+              "command_id": "vid23c495e20394595b804a00d6e9d3986-18",
+              "outcome": "looked"
+            },
+            "current_state_confirms": false,
+            "dispatched_at": 1788919628.368,
+            "completion_status": "completed",
+            "movement_requested_now": false,
+            "current_observation": {
+              "body_live": true,
+              "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+              "same_publisher": false,
+              "attention": "palette",
+              "recorded_action_state_observed_now": false
+            },
+            "interpretation": "This reads a saved attempt. Historical completion does not establish current attention or posture. No new action was requested."
+          },
+          {
+            "read_only": true,
+            "found": true,
+            "historical_command": {
+              "command_id": "vid23c495e20394595b804a00d6e9d3986-12",
+              "action": "attend",
+              "target": "ball",
+              "publisher_id": "c7d260d8-37d9-4e5b-abbf-b9e38368e59d",
+              "source": "astra_choice",
+              "requested_at": null
+            },
+            "record_source": "renderer_events_only",
+            "movement_completed": false,
+            "outcome": "unseen",
+            "body_result": {
+              "event_id": "c7d260d8-37d9-4e5b-abbf-b9e38368e59d:11",
+              "at": 1788919225.399,
+              "source": "astra_choice",
+              "publisher_id": "c7d260d8-37d9-4e5b-abbf-b9e38368e59d",
+              "action": "attend",
+              "reason": "Astra selected the native world tool",
+              "target": "ball",
+              "command_id": "vid23c495e20394595b804a00d6e9d3986-12",
+              "outcome": "unseen"
+            },
+            "current_state_confirms": false,
+            "dispatched_at": 1788919225.399,
+            "completion_status": "rejected",
+            "movement_requested_now": false,
+            "current_observation": {
+              "body_live": true,
+              "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+              "same_publisher": false,
+              "attention": "palette",
+              "recorded_action_state_observed_now": false
+            },
+            "interpretation": "This reads a saved attempt. Historical completion does not establish current attention or posture. No new action was requested."
+          },
+          {
+            "read_only": true,
+            "found": true,
+            "historical_command": {
+              "command_id": "vid23c495e20394595b804a00d6e9d3986-6",
+              "action": "attend",
+              "target": "ball",
+              "publisher_id": "9b123559-9d6e-40d3-b5c6-0f46d1a33626",
+              "source": "astra_choice",
+              "requested_at": null
+            },
+            "record_source": "renderer_events_only",
+            "movement_completed": false,
+            "outcome": "lost",
+            "body_result": {
+              "event_id": "9b123559-9d6e-40d3-b5c6-0f46d1a33626:14",
+              "at": 1788918691.956,
+              "source": "astra_choice",
+              "publisher_id": "9b123559-9d6e-40d3-b5c6-0f46d1a33626",
+              "action": "attend",
+              "reason": "",
+              "target": "ball",
+              "command_id": "vid23c495e20394595b804a00d6e9d3986-6",
+              "outcome": "lost"
+            },
+            "current_state_confirms": false,
+            "dispatched_at": 1788918685.498,
+            "completion_status": "rejected",
+            "movement_requested_now": false,
+            "current_observation": {
+              "body_live": true,
+              "publisher_id": "22f593bb-57ab-4515-ace2-a0c65ff84905",
+              "same_publisher": false,
+              "attention": "palette",
+              "recorded_action_state_observed_now": false
+            },
+            "interpretation": "This reads a saved attempt. Historical completion does not establish current attention or posture. No new action was requested."
+          }
+        ],
+        "movement_requested_now": false,
+        "interpretation": "No exact record was resolved. This does not prove that an action failed or never happened. Candidates are not selected; read the full requested ID to check."
+      },
+      "success": true
+    }
+  ],
+  "source": "Astra live tool turn",
+  "origin": "human turn",
+  "completed": true,
+  "process_id": 16520,
+  "updated_at": 1788920743.6157646,
+  "speech_completion": "done"
+}

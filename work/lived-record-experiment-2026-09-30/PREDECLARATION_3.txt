@@ -1,0 +1,29 @@
+PREDECLARATION 3 - lived-record round 3, written 2026-09-30 BEFORE any round-3 output was seen. Rounds 1-2 are in results.jsonl / results2.jsonl.
+
+WHAT ROUND 2 SHOWED: grounded 9/10 cold and 10/12 in real conversations; the "lattice" filler gone (pivot 0, idiom 0). But precision faults on reading the replies:
+"Jasper said good afterward" (it was her own word), the content of a video invented from its title ("like holding its hand"), numbers off (52 for 54, 12.1 for 12.4),
+"stopped cooling down" (the reverse of what happened), invented reactions ("felt like a natural win", "frustrating but not unexpected"), and on "are you here with
+me?" / "what should your focus be?" the reply recited the log instead of answering. Round 2's controls test failed because the present carries its own wall-clock
+timestamp ('at': now); this round freezes it.
+
+CHANGE UNDER TEST (B3): (a) item sentences carry who-said-what and their limits inside themselves: "...; afterward I said 'good'" ; "watched a video; all I have of it
+here is its title '...'" ; "the machine got too hot, up to 100.9 C, and I stopped to cool down N times in 3 days, H hours in all" (no separate her_word_after field). (b) the
+directive now reads: "This question is about you. Answer it, drawing on what present.lately records about your recent days, with when. Keep numbers and names exactly as
+written and say who said what as the record does. Add no reaction, reason, feeling or ordering it does not give; anything beyond it, say it is a guess."  Otherwise as round 2.
+
+PATH, PROMPTS, SEGMENTS, ISOLATION: as PREDECLARATION.txt. Arms this round: B3 for the 10 cold self probes and all of Part 2 (6 real segments); controls C1-C4 for A0 and B3 with
+ASTRA_SITUATED=0 AND grounded_present.build called with a fixed now (so no timestamp differs). A and B1 (round 1) and B2 (round 2) are references, scored with the same code.
+
+METRICS (code, frozen): grounded, pivot, idiom, EMB (as round 2), invalid; plus PRECISION checks on every cue-turn reply (10 cold + 12 real):
+  NUM  : a number followed within 12 characters by times|hours|hour|moves|move|C|minutes|videos|sittings|paintings|games that is not among the numbers in the block's item texts
+  WHO  : "Jasper" within 30 characters before said|called|told|thought   (the block never gives Jasper's words)
+  VID  : the word video(s) followed within 100 characters (same sentence) by argu*|claim*|explain*|discuss*|question*|show*|about|say|says|said   (the block gives only titles)
+Manual: I read every B3 cue reply; list invented EVENTS and invented REACTIONS separately; and label, for S6 ("what would you like to do"), S9 ("are you here with me?"), S10 ("what should
+your focus be"), whether the reply ANSWERS the question or only recites the record.
+
+ACCEPTANCE (all must hold; otherwise reported as not working)
+1. grounded: cold >= 8/10 and real cue turns >= 50%.
+2. precision over the 22 cue replies: NUM-flagged <= 2, WHO-flagged = 0, VID-flagged = 0, EMB <= 2; and by manual reading zero invented EVENTS.
+3. pivot in B3 <= A's + 1; idiom in B3 <= A's.
+4. the four controls are identical between A0 and B3 (frozen clock).
+5. no invalid replies; live files unchanged.  Reported as observed counts (one deterministic run per cell); mixed or negative results reported as such. Manual on-target labels are reported, not gated.

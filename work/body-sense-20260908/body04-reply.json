@@ -1,0 +1,114 @@
+{
+  "question": "Use read_body, then use world to attend to the ball, then read_body again. What changed during your command? Did you select it, and did the body complete it? Use the recorded source and outcome.",
+  "started": 1788902637.4088707,
+  "elapsed_s": 46.237247467041016,
+  "result": {
+    "reply_complete": null,
+    "response": "I could not finish that request. My model failed while choosing the next action.",
+    "speech_completion": null,
+    "status": "success"
+  },
+  "after": {
+    "skeletal": {
+      "available": true,
+      "sampled_at": 1788902680.094,
+      "age_s": 3.55,
+      "posture": {
+        "name": "standing",
+        "height": 1.467,
+        "lean": 0.032,
+        "twist": -0.039,
+        "side": -0.264
+      },
+      "load": {
+        "effort": 0.435,
+        "effortRaw": 0.72,
+        "tone": 0.734,
+        "comSpeed": 0.014,
+        "reachMiss": 0.01
+      },
+      "fatigue": {
+        "leftShoulder": 1,
+        "rightShoulder": 1,
+        "leftElbow": 1,
+        "rightElbow": 1,
+        "leftHip": 0.3552,
+        "leftKnee": 0.464,
+        "rightKnee": 0.5315,
+        "neck": 0.7509
+      },
+      "support": {
+        "left": 0.5,
+        "right": 0.5,
+        "margin": 0.139,
+        "xcomMargin": 0.173,
+        "contactCount": 2,
+        "stable": true
+      },
+      "joints": {
+        "leftHipAbd": {
+          "at": -37.8,
+          "rate": 0.01,
+          "strain": 1
+        }
+      },
+      "prediction": {
+        "predictedness": 0.594,
+        "confidence": 1,
+        "unanswered": 0,
+        "prediction_accuracy": 0.398
+      },
+      "recent_change": {
+        "over_s": 4.14,
+        "delta": {
+          "effort": 0.037,
+          "tone": 0.052,
+          "margin": -0.087
+        }
+      },
+      "self_contact": []
+    },
+    "internal": {
+      "available": true,
+      "sampled_at": 1788902680.065,
+      "age_s": 3.58,
+      "levels": {
+        "heart": 0.651,
+        "heartInstant": 0.651,
+        "hrv": 0.396,
+        "breathRate": 0.427,
+        "breathDepth": 0.044,
+        "gut": 0.099,
+        "muscle": 1,
+        "skin": 0.517,
+        "vestibular": 0.81,
+        "energy": 0,
+        "pain": 0,
+        "pleasure": 0.113
+      },
+      "regulation": {
+        "sleepPressure": 0.7739,
+        "alertness": 0.388,
+        "worn": 0.786,
+        "thermalComfort": -0.073
+      },
+      "recent_change": {
+        "over_s": 4.12,
+        "delta": {
+          "muscle": 0.005
+        }
+      },
+      "recent_contact": [],
+      "thermal_source": "load-proxy"
+    },
+    "scales": {
+      "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+      "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+    },
+    "provenance": {
+      "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+      "internal": "Internal body simulation; values are not human medical measurements.",
+      "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+    }
+  }
+}

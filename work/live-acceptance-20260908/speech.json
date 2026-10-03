@@ -1,0 +1,31 @@
+{
+  "request": {
+    "text": "Explain why a remembered observation can become wrong. Give one everyday example and explain how to check it.",
+    "lipsync": true
+  },
+  "expected": null,
+  "response": {
+    "reply_complete": true,
+    "response": "Memories can become wrong because the human brain is not a perfect recorder\u2014it reconstructs information over time, integrates new details, and sometimes fills gaps with assumptions or biases. Even sensory observations, like seeing something, can be misinterpreted due to perception errors, distractions, or changes in conditions after the fact. Everyday example: Suppose you remember seeing a friend\u2019s car parked outside a caf\u00e9 at noon. Later, you realize the car was red, but you might have misjudged its color due to lighting changes or even confused it with another car. If you revisit the scene with fresh eyes (e. g. , checking the caf\u00e9\u2019s parking lot again), you might confirm or correct the observation.",
+    "speech_completion": "done",
+    "status": "success"
+  },
+  "seconds": 11.49,
+  "turns": [
+    {
+      "action_status": "No daily action was recorded.",
+      "at": 1788849904.2877724,
+      "completed": true,
+      "id": "d51446e2-0a74-49f9-88ed-4a5867b486ac",
+      "origin": "human turn",
+      "process_id": 29924,
+      "receipts": [],
+      "request": "Explain why a remembered observation can become wrong. Give one everyday example and explain how to check it.",
+      "response": "Memories can become wrong because the human brain is not a perfect recorder\u2014it reconstructs information over time, integrates new details, and sometimes fills gaps with assumptions or biases. Even sensory observations, like seeing something, can be misinterpreted due to perception errors, distractions, or changes in conditions after the fact. Everyday example: Suppose you remember seeing a friend\u2019s car parked outside a caf\u00e9 at noon. Later, you realize the car was red, but you might have misjudged its color due to lighting changes or even confused it with another car. If you revisit the scene with fresh eyes (e. g. , checking the caf\u00e9\u2019s parking lot again), you might confirm or correct the observation.",
+      "source": "Astra live tool turn",
+      "speaker": null,
+      "speech_completion": "done",
+      "updated_at": 1788849915.7291193
+    }
+  ]
+}

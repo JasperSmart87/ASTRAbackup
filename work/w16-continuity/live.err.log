@@ -1,0 +1,9 @@
+Ignored error while writing commit hash to C:\Users\Jaspe\.cache\huggingface\hub\models--Systran--faster-whisper-base\refs\main: [Errno 13] Permission denied: 'C:\\Users\\Jaspe\\.cache\\huggingface\\hub\\models--Systran--faster-whisper-base\\refs\\main'.
+C:\Astra\ASTRA-main\.venv\Lib\site-packages\face_recognition_models\__init__.py:7: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  from pkg_resources import resource_filename
+<All keys matched successfully>
+'stra_discord' is not recognized as an internal or external command,
+operable program or batch file.
+Ignored error while writing commit hash to C:\Users\Jaspe\.cache\huggingface\hub\models--Systran--faster-whisper-base\refs\main: [Errno 13] Permission denied: 'C:\\Users\\Jaspe\\.cache\\huggingface\\hub\\models--Systran--faster-whisper-base\\refs\\main'.
+C:\Astra\ASTRA-main\.venv\Lib\site-packages\face_recognition_models\__init__.py:7: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  from pkg_resources import resource_filename

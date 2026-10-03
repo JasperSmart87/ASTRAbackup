@@ -1,0 +1,14 @@
+{
+  "dest": "C:\\Astra\\ASTRA-main\\memory_backups\\w16-live-enable-final",
+  "stores": {
+    "activities.sqlite3": "ok",
+    "recovery_memory.sqlite3": "ok",
+    "turn_journal.sqlite3": "ok",
+    "world.sqlite3": "ok",
+    "continuity_ledger.sqlite3": "ok",
+    "action_outbox.sqlite3": "ok",
+    "intentions.sqlite3": "ok",
+    "episodes.sqlite3": "ok",
+    "predictions.sqlite3": "ok"
+  }
+}

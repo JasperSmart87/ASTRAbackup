@@ -457,6 +457,9 @@ class Arbiter:
             self._si_latch_streak = 0
 
         mode = next((m for m in _PRIORITY if m in candidates), None)
+        # Set by the streak cap below. It grants ONE cycle of widened verbs;
+        # it never re-elects a different mode. See the cap body for why.
+        _breath = False
         # Generic mode streak cap (ADVICE run6): no non-free mode may own the
         # law for more than N consecutive cycles. Prevents record_experiment
         # (and future modes) from walling EXPERIMENT forever.
@@ -508,12 +511,18 @@ class Arbiter:
                         )
                     except Exception:  # noqa: BLE001
                         pass
-                    candidates.pop(mode, None)
-                    if mode == "self_improve":
-                        self._si_latch = None
-                        self._si_latch_streak = 0
-                    mode = next((m for m in _PRIORITY if m in candidates), None)
-                    self._mode_streak = {"mode": mode or "free", "n": 0}
+                    # The breath widens the LEGAL VERBS for one cycle; it
+                    # does NOT re-elect a different mode. Popping the winner
+                    # and re-running _PRIORITY flipped the active law while
+                    # the obligation was still unresolved (repair silently
+                    # became gather_evidence on the 4th consecutive cycle) --
+                    # the 20:49 two-organ contradiction this module exists to
+                    # kill. The cap's own log line above states the intent as
+                    # a verb grant ("EXPERIMENT legal this cycle"), not a mode
+                    # swap; the SI latch keeps its own bounded release (TTL +
+                    # hard-release + science breath) a few blocks above.
+                    _breath = True
+                    self._mode_streak = {"mode": mode, "n": 0}
         except Exception:  # noqa: BLE001
             pass
 
@@ -553,6 +562,11 @@ class Arbiter:
         if (mode in ("gather_evidence", "verify_claim")
                 and self._recent_exp_failure(entries)):
             allowed = allowed | frozenset({"PATCH"})
+        # Streak-cap breath: the mode stands, but science is legal this cycle
+        # so no obligation can wall EXPERIMENT forever.
+        if _breath:
+            allowed = allowed | frozenset({"EXPERIMENT", "RESEARCH",
+                                           "SEARCH", "HYPOTHESIZE"})
         d = Directive(
             mode=mode,
             required=required,
@@ -682,6 +696,14 @@ class Arbiter:
                     continue
             try:
                 src = open(path, "r", encoding="utf-8", errors="replace").read()
+                # CPython 3.11 raises SyntaxError ("source code string cannot
+                # contain null bytes") for NULs, older builds raised
+                # ValueError. Detecting the corruption ourselves keeps the
+                # dedicated NUL branch below reachable on every version --
+                # without this it was dead code and an interrupted write was
+                # reported as an ordinary SyntaxError with no line number.
+                if "\x00" in src:
+                    raise ValueError("source code string cannot contain null bytes")
                 ast.parse(src)
             except SyntaxError as e:
                 rel = os.path.relpath(path, self.workspace)

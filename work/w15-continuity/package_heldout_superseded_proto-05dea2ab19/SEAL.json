@@ -1,0 +1,12 @@
+{
+  "sealed_at": 1789488116.3278782,
+  "protocol_id": "proto-05dea2ab19",
+  "protocol_hash": "c3afa7e3e6eb21eca38fb4b00da992cc0bcd1e3074b0d0f806891cdd0d27d476",
+  "files": {
+    "protocol.json": "9b87da9b13e2243415efa0963fd4fd095e8015f4f9ef4a3782c787836e349b65",
+    "prompts.json": "81e489911d7543a94223721fe6c5a498747ab963dd1a01fb6463a613c4d3fcd3",
+    "OPERATOR_SHEET.md": "b7d86da8cde415ebcd28c48e9b1fee0de5676855e6533e66a9a5098f0c653713"
+  },
+  "storage": "work/w15-continuity/package_heldout/ (researcher-only; outside her retrieval paths)",
+  "trials_dir": "work/w15-continuity/package_heldout/trials/"
+}

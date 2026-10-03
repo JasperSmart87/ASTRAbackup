@@ -161,6 +161,33 @@ export const SOFT_TISSUE = {
    * she actually stands in; measured, 12 mm leaves idle clean while a crossed
    * arm still reads 15%. */
   deadZone: 0.012,
+  /* BUST TISSUE (2026-09-09). The breast is a SURFACE, and this is the
+   * surface. Everything else in this file moves bones: the spring swings
+   * the breast, the squash scales it. Measured on the skinned mesh at shy's
+   * hold that left 45-53 mm of arm inside the breast outline while the
+   * capsule solver read 0-3 mm, and at plain idle the hanging upper arms
+   * already sat 26-33 mm inside the outer edge of each breast. Jasper's
+   * rule: outlines are sovereign, they may squash, never intersect -- and
+   * "rotating the bust bone is lazy". See stepBustTissue. */
+  bustTissue: {
+    on: true,
+    gap: 0.003,            // world m: skin never quite touches skin
+    skinUnderCloth: 0.006, // world m: the skin under the top keeps this much more, so the two never coincide
+    ring: 0.16,            // MODEL units: how far around each breast axis the region reaches (150 verts a side)
+    sigma: 0.03,           // MODEL units: bulge kernel width (~2 cm)
+    bulgeGain: 0.5,        // fraction of displaced volume that reappears around the dent
+    bulgeCap: 0.6,         // no bulge taller than this fraction of the deepest dent
+    omega: 22,             // rad/s: recovery frequency (~3.5 Hz)
+    zeta: 0.35,            // damping ratio: under-damped, so it wobbles once on the way back
+    handLen: 0.08,         // world m: hand capsule from the wrist toward the middle finger
+    handR: 0.040,          // world m
+    shoulderUp: 0.06,      // world m: the upper-arm capsule reaches this far past the joint, over the deltoid
+    maxCompress: 0.09,     // world m: no vertex compresses deeper than a breast; past this the POSE is wrong
+    bandLo: -0.17,         // MODEL units below Bust1: the region's floor -- just past the crop top's hem (-0.154), which a clasped forearm presses. -0.15 left the hem rigid (the arm read 18-27 mm inside it); -0.30 reached the waist and a hanging sleeve dented it 32 mm
+    bandHi: 0.06,          // MODEL units above Bust1: its ceiling -- below the shoulder crease, where the sleeve enters the torso by design
+    reach: 0.08,           // world m: an arm vertex further than this from a breast vertex is not touching it
+    nearArm: 0.13,         // world m: breast vertices further than this from every arm BONE skip the search
+  },
 };
 
 /**
@@ -208,8 +235,11 @@ const REGIONS = [
  * whole reason "interacted with" never did anything.
  */
 const PRESSERS = [
-  { key: "hand-L",  bone: "J_Bip_L_Hand",       radius: 0.038, external: true },
-  { key: "hand-R",  bone: "J_Bip_R_Hand",       radius: 0.038, external: true },
+  /* a capsule along the hand, not a sphere at the wrist (2026-09-09): the
+   * separation solver now pairs it with the bust, and a wrist is not where
+   * a clasped hand meets a breast */
+  { key: "hand-L",  bone: "J_Bip_L_Hand",       radius: 0.040, a0: 0, a1: 0.09, external: true },
+  { key: "hand-R",  bone: "J_Bip_R_Hand",       radius: 0.040, a0: 0, a1: 0.09, external: true },
   /* The cursor. Its absence from the old probe list is the whole reason
    * "interacted with" never did anything. */
   { key: "pointer", bone: "astra-pointer-node", radius: 0.030, external: true },
@@ -1432,4 +1462,563 @@ export function softTissueDebug(state) {
     }
   }
   return out;
+}
+
+/* ------------------------------------------------------------ bust tissue --
+ * THE BREAST IS A SURFACE, NOT A HINGE (Jasper, 2026-09-09: "rotating the
+ * bust bone is lazy"; "bust should deform and move as breast tissue should
+ * and fall back afterwards"; "nothing should be clipping in to anything").
+ *
+ * This pass works on the VERTICES of the breast region -- skin and top, they
+ * share one buffer -- every frame, after every bone write:
+ *   1. skin each vertex from its BASE position (the authored mesh);
+ *   2. a vertex inside an arm volume is pushed out to the arm's surface plus
+ *      a skin gap -- inward and sideways, never forward through the arm,
+ *      because flesh the arm has passed was shoved aside, not carried;
+ *   3. the volume those dents displace reappears as a bulge on the
+ *      neighbours (normalised Gaussian kernel, bulgeGain of it);
+ *   4. a vertex in contact snaps -- an arm is rigid -- but a released one
+ *      recovers on an under-damped spring (omega, zeta), so the breast falls
+ *      back with one visible wobble instead of teleporting home;
+ *   5. the displacement is written into BIND space through the exact inverse
+ *      of that vertex's blended skin matrix, so the GPU lands it where it was
+ *      solved, and the region's normals are rebuilt from the deformed
+ *      triangles (as a delta on the authored normals) so toon shading shows
+ *      the dent and a resting breast shades exactly as authored.
+ * The wall behind the breast stays rigid in the driver's solver
+ * (SEPARATION.bustSink): an arm sinks into breast, never through it. */
+const _btV = new THREE.Vector3();
+const _btW = new THREE.Vector3();
+const _btN = new THREE.Vector3();
+const _btR = new THREE.Vector3();
+const _btQ = new THREE.Vector3();
+const _btD = new THREE.Vector3();
+const _btE = new THREE.Vector3();
+const _btM = new THREE.Matrix4();
+const _btT = new THREE.Matrix4();
+const _btA = new THREE.Matrix4();
+const _btM3 = new THREE.Matrix3();
+const _btI3 = new THREE.Matrix3();
+/* the temporal loop's own: no helper below may touch these */
+const _btS1 = new THREE.Vector3();
+const _btS2 = new THREE.Vector3();
+const _btS3 = new THREE.Vector3();
+
+function bustClosestOnSegment(a, b, p, out) {
+  _btE.subVectors(b, a);
+  const l2 = _btE.lengthSq();
+  let t = 0;
+  if (l2 > 1e-12) {
+    t = ((p.x - a.x) * _btE.x + (p.y - a.y) * _btE.y + (p.z - a.z) * _btE.z) / l2;
+    t = t < 0 ? 0 : (t > 1 ? 1 : t);
+  }
+  out.copy(a).addScaledVector(_btE, t);
+}
+
+/* distance along u (unit) from q, inside a sphere (c, R), to its surface */
+function bustSphereExit(q, c, u, R) {
+  _btD.subVectors(q, c);
+  const b = _btD.dot(u);
+  const disc = b * b - (_btD.lengthSq() - R * R);
+  if (disc <= 0) return 0;
+  return -b + Math.sqrt(disc);
+}
+
+/* Push q out of the ARM MESH: against the three nearest skinned arm vertices
+ * (a point is inside only when it is behind all three planes -- one plane
+ * lies at every crease), along the arm's own surface normal at the contact
+ * with its outward component removed: flesh the arm has passed was shoved
+ * aside, never carried round to its front. Straight in when there is
+ * nowhere sideways. Capped: a vertex asked to go deeper than a breast is a
+ * pose the solver should not have allowed, not a dent. Returns the distance
+ * moved. */
+function bustExitMesh(q, nrmW, B, count, gap, maxMove) {
+  const AP = B.armP, AN = B.armN;
+  const reach2 = B.reach2;
+  let moved = 0;
+  for (let it = 0; it < 3 && moved < maxMove; it++) {
+    let b1 = -1, b2 = -1, b3 = -1, d1 = Infinity, d2 = Infinity, d3 = Infinity;
+    const qx = q.x, qy = q.y, qz = q.z;
+    const cs = B.cell, G = B.grid;
+    const cx = Math.floor(qx / cs), cy = Math.floor(qy / cs), cz = Math.floor(qz / cs);
+    let seen = 0;
+    for (let ix = -1; ix <= 1; ix++) for (let iy = -1; iy <= 1; iy++) for (let iz = -1; iz <= 1; iz++) {
+      const list = G.get(bustCellKey(cx + ix, cy + iy, cz + iz));
+      if (!list) continue;
+      for (let li = 0; li < list.length; li++) {
+        const a = list[li], o = a * 3;
+        const dx = AP[o] - qx, dy = AP[o + 1] - qy, dz = AP[o + 2] - qz;
+        const d = dx * dx + dy * dy + dz * dz;
+        seen++;
+        if (d < d1) { d3 = d2; b3 = b2; d2 = d1; b2 = b1; d1 = d; b1 = a; }
+        else if (d < d2) { d3 = d2; b3 = b2; d2 = d; b2 = a; }
+        else if (d < d3) { d3 = d; b3 = a; }
+      }
+    }
+    if (seen < 3) break;   // nothing of the arm within a cell of here
+    if (b1 < 0 || d1 > reach2) break;
+    let depth = Infinity, nx = 0, ny = 0, nz = 0;
+    for (const b of [b1, b2, b3]) {
+      if (b < 0) continue;
+      const o = b * 3;
+      const dd = -((qx - AP[o]) * AN[o] + (qy - AP[o + 1]) * AN[o + 1] + (qz - AP[o + 2]) * AN[o + 2]);
+      if (dd < depth) { depth = dd; nx = AN[o]; ny = AN[o + 1]; nz = AN[o + 2]; }
+    }
+    const need = depth + gap;
+    if (need <= 1e-4) break;
+    _btR.set(nx, ny, nz);
+    const outward = _btR.dot(nrmW);
+    if (outward > 0) _btR.addScaledVector(nrmW, -outward);
+    if (_btR.lengthSq() < 0.09) _btR.copy(nrmW).negate();
+    _btR.normalize();
+    /* the directed exit can run nearly tangent to the arm; after the third
+     * try the contact normal itself gets the last word */
+    if (it === 2) { _btR.set(nx, ny, nz); }
+    const rate = Math.max(0.3, _btR.x * nx + _btR.y * ny + _btR.z * nz);
+    let t = need / rate;
+    if (moved + t > maxMove) t = maxMove - moved;
+    q.addScaledVector(_btR, t);
+    moved += t;
+  }
+  return moved;
+}
+
+/* Is q anywhere near an arm at all? Bone segments with a generous radius:
+ * most breast vertices are nowhere near an arm most of the time, and the
+ * nearest-vertex search above is the expensive part of this pass. */
+function bustNearArm(q, segs, r) {
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    bustClosestOnSegment(s.p0, s.p1, q, _btQ);
+    if (q.distanceTo(_btQ) < r) return true;
+  }
+  return false;
+}
+
+/* The arms this frame: every second arm-chain vertex, skinned, with its
+ * normal, into B.armP / B.armN; the bone segments for the cull. A side
+ * whose bones are all far from the chest is skipped. Returns the count. */
+function bustArmCloud(state, B) {
+  const vrm = state.vrm;
+  const h = vrm.humanoid;
+  const raw = (nm, fb) => (h && h.getRawBoneNode ? h.getRawBoneNode(nm) : null) || vrm.scene.getObjectByName(fb);
+  const chest = raw("upperChest", "J_Bip_C_UpperChest") || raw("chest", "J_Bip_C_Chest");
+  const cp = chest ? _btE.setFromMatrixPosition(chest.matrixWorld).clone() : null;
+  B.segs.length = 0;
+  let n = 0;
+  for (const s of ["L", "R"]) {
+    const side = s === "L" ? "left" : "right";
+    const ua = raw(`${side}UpperArm`, `J_Bip_${s}_UpperArm`);
+    const la = raw(`${side}LowerArm`, `J_Bip_${s}_LowerArm`);
+    const hd = raw(`${side}Hand`, `J_Bip_${s}_Hand`);
+    if (!ua || !la || !hd) continue;
+    const pu = new THREE.Vector3().setFromMatrixPosition(ua.matrixWorld);
+    const pl = new THREE.Vector3().setFromMatrixPosition(la.matrixWorld);
+    const ph = new THREE.Vector3().setFromMatrixPosition(hd.matrixWorld);
+    if (cp && pu.distanceTo(cp) > 0.45 && pl.distanceTo(cp) > 0.45 && ph.distanceTo(cp) > 0.45) continue;
+    const up = pu.clone().sub(pl);
+    const ps = up.lengthSq() > 1e-8 ? pu.clone().addScaledVector(up.normalize(), 0.08) : pu.clone();
+    B.segs.push({ p0: ps, p1: pl }, { p0: pl, p1: ph }, { p0: ph, p1: ph.clone().addScaledVector(ph.clone().sub(pl).normalize(), 0.1) });
+    const idx = B.armIdx[s];
+    for (let j = 0; j < idx.length; j++) {
+      bustSkinIndex(B, idx[j], _btV, _btN);
+      B.armP[n * 3] = _btV.x; B.armP[n * 3 + 1] = _btV.y; B.armP[n * 3 + 2] = _btV.z;
+      B.armN[n * 3] = _btN.x; B.armN[n * 3 + 1] = _btN.y; B.armN[n * 3 + 2] = _btN.z;
+      n++;
+    }
+  }
+  /* 6 cm grid over the cloud: the nearest-three search reads ~30 candidates
+   * instead of the whole arm */
+  const G = B.grid; G.clear();
+  const cs = B.cell;
+  for (let a = 0; a < n; a++) {
+    const key = bustCellKey(Math.floor(B.armP[a * 3] / cs), Math.floor(B.armP[a * 3 + 1] / cs), Math.floor(B.armP[a * 3 + 2] / cs));
+    let list = G.get(key); if (!list) { list = []; G.set(key, list); }
+    list.push(a);
+  }
+  return n;
+}
+function bustCellKey(ix, iy, iz) { return ((ix + 4096) * 8192 + (iy + 4096)) * 8192 + (iz + 4096); }
+
+/* Skin vertex i (any vertex) from the BASE mesh: world position and normal.
+ * Leaves the blended matrix in _btM. */
+/* per frame, per bone: world * bindMatrixInverse-side product, once */
+function bustBoneMatrix(B, b) {
+  const F = B.frames;
+  if (B.boneStamp[b] !== F) {
+    _btT.multiplyMatrices(B.sk.bones[b].matrixWorld, B.sk.boneInverses[b]);
+    B.boneMats.set(_btT.elements, b * 16);
+    B.boneStamp[b] = F;
+  }
+  return b * 16;
+}
+function bustSkinIndex(B, i, outP, outN) {
+  const e = _btA.elements;
+  for (let q = 0; q < 16; q++) e[q] = 0;
+  const BM = B.boneMats;
+  for (let c = 0; c < 4; c++) {
+    const w = B.sw.getComponent(i, c);
+    if (!w) continue;
+    const o = bustBoneMatrix(B, B.si.getComponent(i, c));
+    for (let q = 0; q < 16; q++) e[q] += BM[o + q] * w;
+  }
+  _btM.multiplyMatrices(_btA, B.body.bindMatrix)
+    .premultiply(B.body.bindMatrixInverse)
+    .premultiply(B.body.matrixWorld);
+  outP.fromArray(B.base, i * 3).applyMatrix4(_btM);
+  outN.fromArray(B.baseN, i * 3).transformDirection(_btM);
+}
+
+/* Skin region vertex k, and keep the 3x3 of its blended skin matrix (forward
+ * and inverse) so a world displacement can be written into bind space
+ * exactly. */
+function bustSkin(B, k, outP, outN) {
+  bustSkinIndex(B, B.idx[k], outP, outN);
+  _btM3.setFromMatrix4(_btM);
+  _btM3.toArray(B.fwd, k * 9);
+  _btI3.copy(_btM3).invert().toArray(B.inv, k * 9);
+}
+
+function bustMul3(arr, o, x, y, z, out) {
+  out.set(arr[o] * x + arr[o + 3] * y + arr[o + 6] * z,
+          arr[o + 1] * x + arr[o + 4] * y + arr[o + 7] * z,
+          arr[o + 2] * x + arr[o + 5] * y + arr[o + 8] * z);
+  return out;
+}
+
+/* Face-normal accumulation over the region's triangles from a position
+ * buffer (only region vertices ever move). */
+function bustAccumulateNormals(B, P, out) {
+  out.fill(0);
+  const T = B.tris, slot = B.slot;
+  for (let t = 0; t < T.length; t += 3) {
+    const a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3;
+    const abx = P[b] - P[a], aby = P[b + 1] - P[a + 1], abz = P[b + 2] - P[a + 2];
+    const acx = P[c] - P[a], acy = P[c + 1] - P[a + 1], acz = P[c + 2] - P[a + 2];
+    const nx = aby * acz - abz * acy, ny = abz * acx - abx * acz, nz = abx * acy - aby * acx;
+    for (let q = 0; q < 3; q++) {
+      const k = slot[T[t + q]];
+      if (k < 0) continue;
+      out[k * 3] += nx; out[k * 3 + 1] += ny; out[k * 3 + 2] += nz;
+    }
+  }
+}
+
+export function setupBustTissue(state) {
+  const C = SOFT_TISSUE.bustTissue;
+  if (!C || !C.on || !state || !state.vrm) return null;
+  const vrm = state.vrm;
+  const all = [];
+  vrm.scene.traverse((o) => {
+    if (o.isSkinnedMesh && o.skeleton && o.geometry && o.geometry.getAttribute("skinIndex")) all.push(o);
+  });
+  if (!all.length) return null;
+  const body = all.find((m) => /^Body/i.test(m.name || "")) || all[0];
+  const g = body.geometry;
+  const pos = g.getAttribute("position"), nrm = g.getAttribute("normal");
+  const si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight");
+  if (!pos || !nrm || !si || !sw || pos.isInterleavedBufferAttribute || nrm.isInterleavedBufferAttribute) return null;
+  const meshes = all.filter((m) => m.geometry.getAttribute("position") === pos);
+  const sk = body.skeleton;
+  const names = sk.bones.map((b) => b.name);
+  const axes = [];
+  for (const s of ["L", "R"]) {
+    const i1 = names.indexOf(`J_Sec_${s}_Bust1`), i2 = names.indexOf(`J_Sec_${s}_Bust2`);
+    if (i1 < 0 || i2 < 0) continue;
+    const b1 = new THREE.Matrix4().copy(sk.boneInverses[i1]).invert();
+    const b2 = new THREE.Matrix4().copy(sk.boneInverses[i2]).invert();
+    const o = new THREE.Vector3().setFromMatrixPosition(b1);
+    const ax = new THREE.Vector3().setFromMatrixPosition(b2).sub(o);
+    const len = ax.length();
+    if (len < 1e-6) continue;
+    axes.push({ o, ax: ax.normalize(), len });
+  }
+  if (!axes.length) return null;
+  const N = pos.count;
+  const base = new Float32Array(pos.array);
+  const baseN = new Float32Array(nrm.array);
+  /* the region: everything around the breast axes that is NOT arm -- the
+   * sleeve and deltoid sit inside the ring near the shoulder and were being
+   * dented against themselves. The arms are the colliders, every second
+   * vertex of each chain, fingers included. */
+  const armRe = { L: /^J_Bip_L_(UpperArm|LowerArm|Hand|Index|Middle|Ring|Little|Thumb)/,
+                  R: /^J_Bip_R_(UpperArm|LowerArm|Hand|Index|Middle|Ring|Little|Thumb)/ };
+  const idx = [];
+  const armIdx = { L: [], R: [] };
+  {
+    const p = new THREE.Vector3(), rel = new THREE.Vector3();
+    for (let i = 0; i < N; i++) {
+      let aL = 0, aR = 0;
+      for (let c = 0; c < 4; c++) {
+        const w = sw.getComponent(i, c);
+        if (!w) continue;
+        const nm = names[si.getComponent(i, c)] || "";
+        if (armRe.L.test(nm)) aL += w; else if (armRe.R.test(nm)) aR += w;
+      }
+      if (aL >= 0.5) { if ((i & 1) === 0) armIdx.L.push(i); continue; }
+      if (aR >= 0.5) { if ((i & 1) === 0) armIdx.R.push(i); continue; }
+      if (aL + aR >= 0.3) continue;
+      p.fromBufferAttribute(pos, i).applyMatrix4(body.bindMatrix);
+      for (const a of axes) {
+        if (p.y < a.o.y + C.bandLo || p.y > a.o.y + C.bandHi) continue;
+        rel.subVectors(p, a.o);
+        const along = rel.dot(a.ax);
+        if (along < -0.06 || along > a.len + 0.09) continue;
+        const perp = rel.addScaledVector(a.ax, -along).length();
+        if (perp < C.ring) { idx.push(i); break; }
+      }
+    }
+  }
+  if (!idx.length || !armIdx.L.length || !armIdx.R.length) return null;
+  const n = idx.length;
+  const slot = new Int32Array(N).fill(-1);
+  for (let k = 0; k < n; k++) slot[idx[k]] = k;
+  const cloth = new Uint8Array(n);
+  const tris = [];
+  for (const m of meshes) {
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const isCloth = mats.some((x) => /CLOTH|Tops|Bottoms/i.test((x && x.name) || ""));
+    const ib = m.geometry.index;
+    if (!ib) continue;
+    for (let t = 0; t < ib.count; t += 3) {
+      const a = ib.getX(t), b = ib.getX(t + 1), c = ib.getX(t + 2);
+      const ka = slot[a], kb = slot[b], kc = slot[c];
+      if (ka < 0 && kb < 0 && kc < 0) continue;
+      tris.push(a, b, c);
+      if (isCloth) { if (ka >= 0) cloth[ka] = 1; if (kb >= 0) cloth[kb] = 1; if (kc >= 0) cloth[kc] = 1; }
+    }
+  }
+  const area = new Float32Array(n);
+  {
+    const pa = new THREE.Vector3(), pb = new THREE.Vector3(), pc = new THREE.Vector3();
+    for (let t = 0; t < tris.length; t += 3) {
+      pa.fromArray(base, tris[t] * 3); pb.fromArray(base, tris[t + 1] * 3); pc.fromArray(base, tris[t + 2] * 3);
+      const A = pb.sub(pa).cross(pc.sub(pa)).length() * 0.5 / 3;
+      for (let q = 0; q < 3; q++) { const k = slot[tris[t + q]]; if (k >= 0) area[k] += A; }
+    }
+  }
+  const sig2 = C.sigma * C.sigma, norm = 1 / (2 * Math.PI * sig2), reach2 = 9 * sig2;
+  const nb = new Array(n);
+  for (let k = 0; k < n; k++) {
+    const list = [];
+    const i = idx[k];
+    const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2];
+    for (let j = 0; j < n; j++) {
+      const jj = idx[j];
+      const dx = base[jj * 3] - x, dy = base[jj * 3 + 1] - y, dz = base[jj * 3 + 2] - z;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > reach2) continue;
+      list.push(j, Math.exp(-d2 / (2 * sig2)) * norm * area[j]);
+    }
+    nb[k] = Float32Array.from(list);
+  }
+  /* a triangle spanning an arm sags L^2 / 8R below the chord: each vertex
+   * carries the sagitta of its longest edge (world metres, R = a 5 cm arm)
+   * as extra gap, so the arm cannot bulge through the middle of a triangle
+   * whose corners are all clear of it */
+  const sag = new Float32Array(n);
+  {
+    const sc = (vrm.scene && vrm.scene.scale && vrm.scene.scale.x) || 1;
+    const maxEdge = new Float32Array(n);
+    for (let t = 0; t < tris.length; t += 3) {
+      for (let q = 0; q < 3; q++) {
+        const ia = tris[t + q], ib = tris[t + ((q + 1) % 3)];
+        const L = Math.hypot(base[ia * 3] - base[ib * 3], base[ia * 3 + 1] - base[ib * 3 + 1], base[ia * 3 + 2] - base[ib * 3 + 2]) * sc;
+        const ka = slot[ia], kb = slot[ib];
+        if (ka >= 0 && L > maxEdge[ka]) maxEdge[ka] = L;
+        if (kb >= 0 && L > maxEdge[kb]) maxEdge[kb] = L;
+      }
+    }
+    for (let k = 0; k < n; k++) sag[k] = Math.min(0.02, (maxEdge[k] * maxEdge[k]) / (8 * 0.05));
+  }
+  const B = {
+    body, meshes, pos, nrm, si, sw, sk, base, baseN, idx, slot, cloth, tris, nb, n, area, sag,
+    boneMats: new Float32Array(sk.bones.length * 16), boneStamp: new Int32Array(sk.bones.length).fill(-1),
+    disp: new Float32Array(n * 3), vel: new Float32Array(n * 3), tgt: new Float32Array(n * 3),
+    dent: new Float32Array(n), touch: new Uint8Array(n),
+    world: new Float32Array(n * 3), wn: new Float32Array(n * 3),
+    fwd: new Float32Array(n * 9), inv: new Float32Array(n * 9),
+    nacc: new Float32Array(n * 3), nrest: new Float32Array(n * 3),
+    armIdx, armP: new Float32Array((armIdx.L.length + armIdx.R.length) * 3), grid: new Map(), cell: 0.06,
+    armN: new Float32Array((armIdx.L.length + armIdx.R.length) * 3), segs: [], reach2: C.reach * C.reach,
+    active: false, maxDent: 0, frames: 0,
+  };
+  bustAccumulateNormals(B, base, B.nrest);
+  for (let k = 0; k < n; k++) {
+    const l = Math.hypot(B.nrest[k * 3], B.nrest[k * 3 + 1], B.nrest[k * 3 + 2]) || 1;
+    B.nrest[k * 3] /= l; B.nrest[k * 3 + 1] /= l; B.nrest[k * 3 + 2] /= l;
+  }
+  try { pos.setUsage(THREE.DynamicDrawUsage); nrm.setUsage(THREE.DynamicDrawUsage); } catch (_u) { /* older three */ }
+  console.info("[bust-tissue] region:", n, "verts,", tris.length / 3, "tris; cloth verts:", cloth.reduce((a, b) => a + b, 0),
+    "; arm verts L/R:", armIdx.L.length, armIdx.R.length);
+  return B;
+}
+
+export function stepBustTissue(state, dt) {
+  if (!state) return;
+  const C = SOFT_TISSUE.bustTissue;
+  if (!C || !C.on) return;
+  if (state.bust === undefined) {
+    try { state.bust = setupBustTissue(state); }
+    catch (e) { state.bust = null; console.warn("[bust-tissue] off:", e && e.message); }
+  }
+  const B = state.bust;
+  if (!B) return;
+  const n = B.n;
+  if (!B.hreq) { B.hreq = new Float32Array(n); B.raw = new Float32Array(n * 3); }
+  const d = Math.max(0.0005, Math.min(SOFT_TISSUE.maxDt, Number(dt) || 0.016));
+  state.vrm.scene.updateMatrixWorld(true);
+  B.frames++;   // stamps this frame's bone matrices (bustBoneMatrix)
+  const count = bustArmCloud(state, B);
+  const near = count > 0;
+  if (!near && !B.active) return;
+  const W = B.world, WN = B.wn, T = B.tgt, RAW = B.raw, disp = B.disp, vel = B.vel, hreq = B.hreq, touch = B.touch;
+  const P = B.pos.array, NA = B.nrm.array, base = B.base;
+  const segs = B.segs, nearR = C.nearArm;
+  let maxDent = 0;
+  // 1: skin from base; the raw exit of each vertex from the arms
+  for (let k = 0; k < n; k++) {
+    bustSkin(B, k, _btV, _btN);
+    W[k * 3] = _btV.x; W[k * 3 + 1] = _btV.y; W[k * 3 + 2] = _btV.z;
+    WN[k * 3] = _btN.x; WN[k * 3 + 1] = _btN.y; WN[k * 3 + 2] = _btN.z;
+    const gap = C.gap + B.sag[k] + (B.cloth[k] ? 0 : C.skinUnderCloth);
+    _btW.copy(_btV);
+    const h = (near && bustNearArm(_btW, segs, nearR)) ? bustExitMesh(_btW, _btN, B, count, gap, C.maxCompress) : 0;
+    hreq[k] = h;
+    touch[k] = h > 0 ? 1 : 0;
+    if (h > maxDent) maxDent = h;
+    RAW[k * 3] = _btW.x - _btV.x; RAW[k * 3 + 1] = _btW.y - _btV.y; RAW[k * 3 + 2] = _btW.z - _btV.z;
+  }
+  // 2 + 3: the field is the blurred raw exit -- neighbours never tear apart --
+  // and the displaced volume bulges the vertices the arm is not touching
+  const cap = C.bulgeCap * maxDent;
+  for (let k = 0; k < n; k++) {
+    let x = 0, y = 0, z = 0, wsum = 0, vol = 0;
+    if (maxDent > 0) {
+      const list = B.nb[k];
+      for (let q = 0; q < list.length; q += 2) {
+        const j = list[q], w = list[q + 1];
+        wsum += w;
+        const hj = hreq[j];
+        if (hj > 0) { x += RAW[j * 3] * w; y += RAW[j * 3 + 1] * w; z += RAW[j * 3 + 2] * w; vol += hj * w; }
+      }
+    }
+    if (wsum > 0) { x /= wsum; y /= wsum; z /= wsum; }
+    const b = (!touch[k] && vol > 0) ? Math.min(C.bulgeGain * vol, cap) : 0;
+    T[k * 3] = x + WN[k * 3] * b; T[k * 3 + 1] = y + WN[k * 3 + 1] * b; T[k * 3 + 2] = z + WN[k * 3 + 2] * b;
+    // the smoothing may have left a vertex inside an arm: the outline wins
+    if (near && (touch[k] || b > 0 || x !== 0 || y !== 0 || z !== 0)) {
+      _btW.set(W[k * 3] + T[k * 3], W[k * 3 + 1] + T[k * 3 + 1], W[k * 3 + 2] + T[k * 3 + 2]);
+      if (bustNearArm(_btW, segs, nearR)) {
+        _btN.set(WN[k * 3], WN[k * 3 + 1], WN[k * 3 + 2]);
+        const gap = C.gap + B.sag[k] + (B.cloth[k] ? 0 : C.skinUnderCloth);
+        if (bustExitMesh(_btW, _btN, B, count, gap, C.maxCompress) > 0) {
+          T[k * 3] = _btW.x - W[k * 3]; T[k * 3 + 1] = _btW.y - W[k * 3 + 1]; T[k * 3 + 2] = _btW.z - W[k * 3 + 2];
+        }
+      }
+    }
+  }
+  // 2b: THE MIDDLE OF A TRIANGLE IS SURFACE TOO. The top's hem triangles are
+  // long; an arm bulged through the middle of one whose corners were all
+  // clear (four forearm vertices 27 mm inside, measured). Each edge midpoint
+  // and centroid is tested against the arm and the push it needs goes to
+  // its corners, then the corners are re-checked.
+  if (near) {
+    if (!B.ex) B.ex = new Float32Array(n * 3);
+    const EX = B.ex; EX.fill(0);
+    const TR = B.tris, slot = B.slot;
+    const give = (k, dx, dy, dz) => { const o = k * 3; if (dx * dx + dy * dy + dz * dz > EX[o] * EX[o] + EX[o + 1] * EX[o + 1] + EX[o + 2] * EX[o + 2]) { EX[o] = dx; EX[o + 1] = dy; EX[o + 2] = dz; } };
+    for (let t = 0; t < TR.length; t += 3) {
+      const ka = slot[TR[t]], kb = slot[TR[t + 1]], kc = slot[TR[t + 2]];
+      if (ka < 0 || kb < 0 || kc < 0) continue;
+      const ks = [ka, kb, kc];
+      const anySkin = !B.cloth[ka] || !B.cloth[kb] || !B.cloth[kc];
+      const gap = C.gap + (anySkin ? C.skinUnderCloth : 0);
+      for (let m = 0; m < 4; m++) {
+        let x = 0, y = 0, z = 0, nx = 0, ny = 0, nz = 0, cnt = 0;
+        const parts = m < 3 ? [ks[m], ks[(m + 1) % 3]] : ks;
+        for (const k of parts) { const o = k * 3; x += W[o] + T[o]; y += W[o + 1] + T[o + 1]; z += W[o + 2] + T[o + 2]; nx += WN[o]; ny += WN[o + 1]; nz += WN[o + 2]; cnt++; }
+        _btW.set(x / cnt, y / cnt, z / cnt);
+        if (!bustNearArm(_btW, segs, nearR)) continue;
+        _btN.set(nx, ny, nz); if (_btN.lengthSq() > 1e-12) _btN.normalize(); else _btN.set(0, 0, 1);
+        const x0 = _btW.x, y0 = _btW.y, z0 = _btW.z;
+        if (bustExitMesh(_btW, _btN, B, count, gap, C.maxCompress) > 0) {
+          for (const k of parts) give(k, _btW.x - x0, _btW.y - y0, _btW.z - z0);
+        }
+      }
+    }
+    for (let k = 0; k < n; k++) {
+      const o = k * 3;
+      if (EX[o] === 0 && EX[o + 1] === 0 && EX[o + 2] === 0) continue;
+      T[o] += EX[o]; T[o + 1] += EX[o + 1]; T[o + 2] += EX[o + 2];
+      touch[k] = 1;
+      if (hreq[k] <= 0) hreq[k] = Math.hypot(EX[o], EX[o + 1], EX[o + 2]);
+      if (hreq[k] > maxDent) maxDent = hreq[k];
+      _btW.set(W[o] + T[o], W[o + 1] + T[o + 1], W[o + 2] + T[o + 2]);
+      _btN.set(WN[o], WN[o + 1], WN[o + 2]);
+      const gap = C.gap + B.sag[k] + (B.cloth[k] ? 0 : C.skinUnderCloth);
+      if (bustExitMesh(_btW, _btN, B, count, gap, C.maxCompress) > 0) { T[o] = _btW.x - W[o]; T[o + 1] = _btW.y - W[o + 1]; T[o + 2] = _btW.z - W[o + 2]; }
+    }
+  }
+  // 4 + 5: contact snaps, release springs back; the outline holds either way
+  const w0 = C.omega, zeta = C.zeta;
+  let active = false;
+  for (let k = 0; k < n; k++) {
+    const o3 = k * 3, o9 = k * 9;
+    /* _btS1 = displacement, _btS2 = velocity, _btS3 = target -- all world;
+     * the helpers below scratch _btD/_btE/_btQ/_btR, never these */
+    bustMul3(B.fwd, o9, disp[o3], disp[o3 + 1], disp[o3 + 2], _btS1);
+    bustMul3(B.fwd, o9, vel[o3], vel[o3 + 1], vel[o3 + 2], _btS2);
+    _btS3.set(T[o3], T[o3 + 1], T[o3 + 2]);
+    if (touch[k]) {
+      _btS1.copy(_btS3); _btS2.set(0, 0, 0);
+    } else {
+      _btQ.subVectors(_btS3, _btS1).multiplyScalar(w0 * w0).addScaledVector(_btS2, -2 * zeta * w0);
+      _btS2.addScaledVector(_btQ, d);
+      _btS1.addScaledVector(_btS2, d);
+      if (near && _btS1.lengthSq() > 1e-10) {
+        _btW.set(W[o3] + _btS1.x, W[o3 + 1] + _btS1.y, W[o3 + 2] + _btS1.z);
+        if (bustNearArm(_btW, segs, nearR)) {
+          _btN.set(WN[o3], WN[o3 + 1], WN[o3 + 2]);
+          const gap = C.gap + B.sag[k] + (B.cloth[k] ? 0 : C.skinUnderCloth);
+          if (bustExitMesh(_btW, _btN, B, count, gap, C.maxCompress) > 0) {
+            _btS1.set(_btW.x - W[o3], _btW.y - W[o3 + 1], _btW.z - W[o3 + 2]);
+            _btS2.set(0, 0, 0);
+          }
+        }
+      }
+    }
+    if (_btS1.lengthSq() < 1e-10 && _btS2.lengthSq() < 1e-8) { _btS1.set(0, 0, 0); _btS2.set(0, 0, 0); }
+    else active = true;
+    bustMul3(B.inv, o9, _btS1.x, _btS1.y, _btS1.z, _btQ);
+    disp[o3] = _btQ.x; disp[o3 + 1] = _btQ.y; disp[o3 + 2] = _btQ.z;
+    bustMul3(B.inv, o9, _btS2.x, _btS2.y, _btS2.z, _btQ);
+    vel[o3] = _btQ.x; vel[o3 + 1] = _btQ.y; vel[o3 + 2] = _btQ.z;
+    const i3 = B.idx[k] * 3;
+    P[i3] = base[i3] + disp[o3]; P[i3 + 1] = base[i3 + 1] + disp[o3 + 1]; P[i3 + 2] = base[i3 + 2] + disp[o3 + 2];
+  }
+  B.active = active;
+  B.maxDent = maxDent;
+  B.pos.needsUpdate = true;
+  // normals: authored + (deformed - rest), so an untouched breast shades exactly as authored
+  bustAccumulateNormals(B, P, B.nacc);
+  for (let k = 0; k < n; k++) {
+    const o3 = k * 3, i3 = B.idx[k] * 3;
+    const l = Math.hypot(B.nacc[o3], B.nacc[o3 + 1], B.nacc[o3 + 2]) || 1;
+    const x = B.baseN[i3] + B.nacc[o3] / l - B.nrest[o3];
+    const y = B.baseN[i3 + 1] + B.nacc[o3 + 1] / l - B.nrest[o3 + 1];
+    const z = B.baseN[i3 + 2] + B.nacc[o3 + 2] / l - B.nrest[o3 + 2];
+    const m = Math.hypot(x, y, z) || 1;
+    NA[i3] = x / m; NA[i3 + 1] = y / m; NA[i3 + 2] = z / m;
+  }
+  B.nrm.needsUpdate = true;
+}
+
+/* Lab readout: deepest dent this frame, region size, whether anything is displaced. */
+export function bustTissueDebug(state) {
+  const B = state && state.bust;
+  if (!B) return null;
+  let touched = 0;
+  for (let k = 0; k < B.n; k++) if (B.touch[k]) touched++;
+  return { verts: B.n, touched, maxDent_mm: +(B.maxDent * 1000).toFixed(1), active: B.active, frames: B.frames };
 }

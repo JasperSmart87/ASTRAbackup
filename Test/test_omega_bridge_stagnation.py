@@ -46,7 +46,10 @@ def _bridge(history=None, workspace="astra_workspace"):
     bridge._paper_growing = lambda: False
     bridge._roadmap_fully_ticked = lambda: False
     bridge._oracle_bored = lambda: 0.0
-    bridge._inquiry_exhausted = lambda: False
+    # omega_bridge.py:1780 calls this as _inquiry_exhausted(project=...)
+    # (signature at omega_bridge.py:1409 gained `project=None`). A bare
+    # `lambda: False` stub raises TypeError there and killed 7 tests.
+    bridge._inquiry_exhausted = lambda **_kw: False
     return bridge
 
 

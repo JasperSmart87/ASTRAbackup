@@ -25,11 +25,9 @@ librosa's) in numpy/scipy. Nothing else was installed.
 
 HOW SHE LEARNS A VOICE
 ----------------------
-No enrollment ritual: when her camera sees exactly one known person and
-that person speaks, the utterance labels their voice, and the centroid
-for that person moves toward it. Faces are the ground truth; voices are
-learned from them. With nobody in frame she falls back to the voice
-alone, and says so honestly (`by voice`) rather than guessing a name.
+Enrollment uses a confirmed, permitted recording from the local People
+page. A visible face does not label room audio. Recognition compares only
+permitted voices; uncertain speech remains unattributed.
 
 State: voices.json beside this file -- {name: {centroid[256], n, updated}}.
 Never raises into the audio path: a body that cannot tell who is speaking
@@ -295,12 +293,13 @@ def _load() -> Dict[str, dict]:
     try:
         with open(STATE_PATH, "r", encoding="utf-8") as fh:
             d = json.load(fh)
-        return d if isinstance(d, dict) else {}
+        if not isinstance(d, dict):
+            raise ValueError('Voice state must contain a JSON object. Existing file was retained.')
+        return d
     except FileNotFoundError:
         return {}
     except (OSError, json.JSONDecodeError) as _e:
-        print(f"[voices] unreadable {STATE_PATH}: {_e}", flush=True)
-        return {}
+        raise ValueError(f'Voice state is unreadable. Restore a checked backup before writing: {STATE_PATH}') from _e
 
 
 def _save(d: Dict[str, dict]) -> None:
@@ -311,13 +310,14 @@ def _save(d: Dict[str, dict]) -> None:
         os.replace(tmp, STATE_PATH)
     except OSError as _e:
         print(f"[voices] could not write {STATE_PATH}: {_e}", flush=True)
+        raise
 
 
 def enroll(name: str, emb: np.ndarray) -> int:
     """Move this person's centroid toward one confirmed utterance.
 
     A running mean, so the voice I know is the average of every time
-    I have heard them with my own eyes on them -- not the last time.
+    they have supplied a confirmed recording -- not the last time.
     """
     name = str(name or "").strip()
     if not name or emb is None:
@@ -340,7 +340,7 @@ def enroll(name: str, emb: np.ndarray) -> int:
         return n + 1
 
 
-def identify(emb: np.ndarray) -> Tuple[Optional[str], float]:
+def identify(emb: np.ndarray, allowed_names=None) -> Tuple[Optional[str], float]:
     """Nearest enrolled voice, or (None, best) when nobody is close enough.
 
     Requires both an absolute similarity and a margin over the runner-up:
@@ -353,6 +353,8 @@ def identify(emb: np.ndarray) -> Tuple[Optional[str], float]:
     d = _load()
     scores: List[Tuple[float, str]] = []
     for name, e in d.items():
+        if allowed_names is not None and name not in allowed_names:
+            continue
         c = e.get("centroid")
         if not c or len(c) != len(emb):
             continue
@@ -416,51 +418,26 @@ def _teach_tone(wav, name: str) -> None:
 
 def who_spoke(wav_path: str, seen_name: Optional[str] = None
               ) -> Tuple[Optional[str], str]:
-    """Who just spoke, and how I know. Returns (name, how).
+    """Recognize an enrolled, consenting speaker; a visible face is context only.
 
-    `seen_name` is the person my camera has just confirmed present -- if
-    exactly one known face is in frame, that is ground truth, and the
-    utterance TEACHES my their voice. With nobody in frame I fall back
-    on the voice alone. Never raises: hearing the words matters more than
-    knowing the mouth.
+    Enrollment is explicit through person_memory, never inferred from presence.
+    A TV or off-camera person must not teach the visible person's voice.
     """
     try:
+        import person_memory
         wav = wav_from_file(wav_path)
         if wav is None:
-            return (seen_name, "by sight") if seen_name else (None, "unknown")
+            return None, "voice sample unavailable"
         emb = embed(wav)
         if emb is None:
-            return (seen_name, "by sight") if seen_name else (None, "unknown")
-        if seen_name:
-            # Reinforce confidently, adopt cautiously. The camera is
-            # ground truth about WHO IS IN THE ROOM, not about who is
-            # speaking: two people in frame, a face on a screen, or a
-            # mis-recognition would otherwise drag this person's voice
-            # permanently, at full weight, in silence. A voice I do
-            # not know yet is taken on faith; once I know it, an
-            # utterance that looks nothing like it is refused.
-            known = _load().get(seen_name) or {}
-            centroid = known.get("centroid")
-            if centroid and int(known.get("n") or 0) >= 3:
-                sim = float(np.dot(np.asarray(centroid, dtype=np.float32), emb)
-                            / (np.linalg.norm(centroid) * np.linalg.norm(emb) + 1e-9))
-                if sim < ADOPT_MIN:
-                    who, score = identify(emb)
-                    if who and who != seen_name:
-                        return who, (f"by voice ({score:.2f}) -- {seen_name} "
-                                     f"is in frame but this is not their voice")
-                    print(f"[voices] refused to teach {seen_name}'s voice from "
-                          f"an utterance unlike it (sim {sim:.2f})", flush=True)
-                    return None, (f"someone in the room with {seen_name}, "
-                                  f"voice unfamiliar (sim {sim:.2f})")
-            n = enroll(seen_name, emb)
-            _teach_tone(wav, seen_name)
-            return seen_name, f"by sight (voice learned, {n} samples)"
-        who, score = identify(emb)
-        if who:
+            return None, "voice encoding unavailable"
+        allowed = {p["canonical_name"] for p in person_memory.list_profiles()
+                   if p.get("biometric_consent", {}).get("voice") is True}
+        who, score = identify(emb, allowed_names=allowed)
+        if who and person_memory.permitted(who, "voice"):
             _teach_tone(wav, who)
             return who, f"by voice ({score:.2f})"
-        return None, f"an unfamiliar voice (closest {score:.2f})"
-    except Exception as _e:  # noqa: BLE001
-        print(f"[voices] who_spoke suppressed: {_e}", flush=True)
-        return (seen_name, "by sight") if seen_name else (None, "unknown")
+        return None, f"unfamiliar or unconfirmed voice (closest {score:.2f})"
+    except Exception as error:
+        print(f"[voices] recognition unavailable: {error}", flush=True)
+        return None, "voice recognition unavailable"

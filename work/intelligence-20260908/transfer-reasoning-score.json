@@ -1,0 +1,64 @@
+{
+  "model": "C:\\Astra\\ASTRA-main\\models\\ministral-3-3b-reasoning-bf16",
+  "total": 8,
+  "content_passed": 6,
+  "strict_passed": 6,
+  "results": [
+    {
+      "case": "inventory_new",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 15.4,
+      "output_tokens": 270
+    },
+    {
+      "case": "trace_new",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 15.27,
+      "output_tokens": 281
+    },
+    {
+      "case": "rule_new",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 11.43,
+      "output_tokens": 214
+    },
+    {
+      "case": "causal_new",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 10.83,
+      "output_tokens": 203
+    },
+    {
+      "case": "correction_new",
+      "content_passed": false,
+      "strict_passed": false,
+      "seconds": 15.05,
+      "output_tokens": 273
+    },
+    {
+      "case": "logic_new",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 13.08,
+      "output_tokens": 243
+    },
+    {
+      "case": "order_new",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 15.52,
+      "output_tokens": 287
+    },
+    {
+      "case": "evidence_new",
+      "content_passed": true,
+      "strict_passed": true,
+      "seconds": 15.07,
+      "output_tokens": 273
+    }
+  ]
+}

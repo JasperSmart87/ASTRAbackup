@@ -92,7 +92,10 @@ def build_continuity_payload(workspace: str, project: Optional[dict] = None) -> 
         except Exception:  # noqa: BLE001
             claims = []
         obligation = (
-            ledger.update_from_project(project, claims=claims)
+            # A state view is a READ. This used to persist on every poll,
+            # so three browser pollers collided on os.replace and her
+            # ledger was renamed aside and continued empty (2026-09-02).
+            ledger.update_from_project(project, claims=claims, persist=False)
             if project is not None else
             ledger.active_obligation()
         )

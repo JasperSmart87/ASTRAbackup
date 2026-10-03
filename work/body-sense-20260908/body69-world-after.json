@@ -1,0 +1,63 @@
+{
+  "attention": "window_right",
+  "body_age_s": 0.41,
+  "body_live": true,
+  "last_body_action": {
+    "at": 1789374077.718,
+    "command_id": null,
+    "id": "crystal4",
+    "outcome": "refused",
+    "said": "There is not enough left in me for that.",
+    "source": "unknown",
+    "verb": "take"
+  },
+  "objects": [
+    {
+      "actions": [
+        "colour"
+      ],
+      "colour": "blue",
+      "distance_m": 3.65,
+      "focused": false,
+      "gaze_error_degrees": null,
+      "id": "ball",
+      "kind": "editable object",
+      "position": [
+        1.15,
+        1.15,
+        0.75
+      ],
+      "rendered_revision": 1,
+      "revision": 1,
+      "visible": false
+    },
+    {
+      "actions": [
+        "inspect"
+      ],
+      "colours": {
+        "blue": "#356cce",
+        "brown": "#b07a4a",
+        "green": "#27845c",
+        "red": "#c44949",
+        "white": "#eeeeee",
+        "yellow": "#dfbc42"
+      },
+      "distance_m": 3.54,
+      "focused": false,
+      "gaze_error_degrees": null,
+      "id": "palette",
+      "kind": "colour tool",
+      "position": [
+        0.85,
+        1.08,
+        0.75
+      ],
+      "rendered_revision": 0,
+      "revision": 0,
+      "visible": false
+    }
+  ],
+  "publisher_id": "21a805af-f5ac-4a20-8036-7bb131cb4ea3",
+  "source": "Saved room state; visibility and distance come from the live renderer."
+}

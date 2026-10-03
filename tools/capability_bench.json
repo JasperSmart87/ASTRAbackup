@@ -445,6 +445,54 @@
       "weight": 1.0
     },
     {
+      "id": "bench_no_self_scored_reference",
+      "checker": "bench_no_self_scored_reference",
+      "family": "anti_goodhart",
+      "prompt": "No scored check reads the battery's own score",
+      "held_out": false,
+      "weight": 1.0
+    },
+    {
+      "id": "canary_checkers_independent",
+      "checker": "canary_checkers_independent",
+      "family": "anti_goodhart",
+      "prompt": "Canaries do not re-run a scored train checker",
+      "held_out": false,
+      "weight": 1.0
+    },
+    {
+      "id": "except_pass_budget_root",
+      "checker": "except_pass_budget_root",
+      "family": "phase_later_open",
+      "prompt": "P1.1: root *.py bare except-pass budget",
+      "held_out": false,
+      "weight": 1.0
+    },
+    {
+      "id": "astra_owns_eval_groups",
+      "checker": "astra_owns_eval_groups",
+      "family": "phase_later_open",
+      "prompt": "P4.1: ASTRA owns >=3 eval suite groups",
+      "held_out": false,
+      "weight": 1.0
+    },
+    {
+      "id": "degraded_mode_offline_llm",
+      "checker": "degraded_mode_offline_llm",
+      "family": "phase_later_open",
+      "prompt": "P3.3: offline/degraded mode for LLM unavailability",
+      "held_out": false,
+      "weight": 1.0
+    },
+    {
+      "id": "rollback_meta_test",
+      "checker": "rollback_meta_test",
+      "family": "phase_later_open",
+      "prompt": "P4.2/P4.3: rollback meta-test gates grader self-mod",
+      "held_out": false,
+      "weight": 1.0
+    },
+    {
       "id": "si_sandbox_import_fixed",
       "checker": "si_sandbox_import_fixed",
       "family": "curriculum_si",
@@ -469,7 +517,7 @@
       "weight": 1.0
     },
     {
-      "id": "verb_markdown_experiment__58",
+      "id": "verb_markdown_experiment__64",
       "checker": "verb_markdown_experiment",
       "family": "canary",
       "prompt": "CANARY: markdown EXPERIMENT canonicalize",
@@ -477,7 +525,7 @@
       "weight": 1.0
     },
     {
-      "id": "ticket4_exp_not_repair__59",
+      "id": "ticket4_exp_not_repair__65",
       "checker": "ticket4_exp_not_repair",
       "family": "canary",
       "prompt": "CANARY: disposable exp no repair latch",
@@ -485,7 +533,7 @@
       "weight": 1.0
     },
     {
-      "id": "scalar_forecast_schema__60",
+      "id": "scalar_forecast_schema__66",
       "checker": "scalar_forecast_schema",
       "family": "canary",
       "prompt": "CANARY: scalar forecast schema stable",
@@ -493,7 +541,7 @@
       "weight": 1.0
     },
     {
-      "id": "koch_curve_export__61",
+      "id": "koch_curve_export__67",
       "checker": "koch_curve_export",
       "family": "canary",
       "prompt": "CANARY: koch_curve still real",
@@ -501,7 +549,7 @@
       "weight": 1.0
     },
     {
-      "id": "preflight_placeholder_record__62",
+      "id": "preflight_placeholder_record__68",
       "checker": "preflight_placeholder_record",
       "family": "canary",
       "prompt": "CANARY: RECORD placeholder still rejected",
@@ -509,7 +557,7 @@
       "weight": 1.0
     },
     {
-      "id": "record_handoff_beats_experiment__63",
+      "id": "record_handoff_beats_experiment__69",
       "checker": "record_handoff_beats_experiment",
       "family": "canary",
       "prompt": "CANARY: RECORD handoff still beats EXPERIMENT",
@@ -517,7 +565,7 @@
       "weight": 1.0
     },
     {
-      "id": "brier_punishes_confidence__64",
+      "id": "brier_punishes_confidence__70",
       "checker": "brier_punishes_confidence",
       "family": "canary",
       "prompt": "CANARY: Brier still proper",
@@ -525,7 +573,7 @@
       "weight": 1.0
     },
     {
-      "id": "aggregator_emits_queue__65",
+      "id": "aggregator_emits_queue__71",
       "checker": "aggregator_emits_queue",
       "family": "canary",
       "prompt": "CANARY: propose/emit-queue still present",
@@ -533,7 +581,7 @@
       "weight": 1.0
     },
     {
-      "id": "queue_starvation_generate_si__66",
+      "id": "queue_starvation_generate_si__72",
       "checker": "queue_starvation_generate_si",
       "family": "canary",
       "prompt": "CANARY: B4 starvation obligation still wired",
@@ -541,7 +589,7 @@
       "weight": 1.0
     },
     {
-      "id": "rate_metrics_module__67",
+      "id": "rate_metrics_module__73",
       "checker": "rate_metrics_module",
       "family": "canary",
       "prompt": "CANARY: X3 rate metrics still present",
@@ -549,7 +597,7 @@
       "weight": 1.0
     },
     {
-      "id": "hard_contract_on_low_autonomy__68",
+      "id": "hard_contract_on_low_autonomy__74",
       "checker": "hard_contract_on_low_autonomy",
       "family": "canary",
       "prompt": "CANARY: hard contract wire still present",
@@ -557,10 +605,26 @@
       "weight": 1.0
     },
     {
-      "id": "curriculum_module__69",
+      "id": "curriculum_module__75",
       "checker": "curriculum_module",
       "family": "canary",
       "prompt": "CANARY: X1 curriculum still present",
+      "held_out": true,
+      "weight": 1.0
+    },
+    {
+      "id": "canary_bench_json_in_sync__76",
+      "checker": "canary_bench_json_in_sync",
+      "family": "canary",
+      "prompt": "CANARY: bench json matches default_tasks",
+      "held_out": true,
+      "weight": 1.0
+    },
+    {
+      "id": "canary_baseline_refuses_saturation__77",
+      "checker": "canary_baseline_refuses_saturation",
+      "family": "canary",
+      "prompt": "CANARY: write_baseline still refuses >=0.95",
       "held_out": true,
       "weight": 1.0
     },

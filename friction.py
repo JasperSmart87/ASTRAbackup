@@ -961,6 +961,62 @@ def _step_synthesis(brain, it) -> Optional[str]:
     return "friction: synthesis"
 
 
+_FM_LABEL = r"[*_`~\s]*{}[*_`~\s]*:[*_`~\s]*"
+_FM_ONE = re.compile(
+    _FM_LABEL.format("CONDITION") + r"(.+?)[|;\u2014-]\s*"
+    + _FM_LABEL.format("CONSEQUENCE") + r"(.+?)[|;\u2014-]\s*"
+    + _FM_LABEL.format("TESTABLE") + r"\s*(yes|no)", re.I)
+_FM_FIELD = {
+    k: re.compile(_FM_LABEL.format(k) + r"(.+)", re.I)
+    for k in ("CONDITION", "CONSEQUENCE", "TESTABLE")}
+
+
+def _failure_rows(out: str) -> list:
+    """Her three fields, however she happened to label them.
+
+    The old parser wanted all three on one physical line joined by two
+    literal pipes. Measured against what a 3B actually writes: markdown
+    bold on a label lost it (her house style -- and the bold only has to be
+    on the SECOND field), three labelled lines lost it, dash separators
+    lost it. Four maps went unparsed in one night and she set the work down.
+
+    Read one-per-line first, then fall back to a block of labelled lines.
+    """
+    rows = []
+    for ln in out.splitlines():
+        m = _FM_ONE.search(ln)
+        if m:
+            rows.append({"condition": m.group(1).strip(" *_`~|;-")[:300],
+                         "consequence": m.group(2).strip(" *_`~|;-")[:300],
+                         "testable": m.group(3).strip().lower() == "yes",
+                         "exp": None, "verdict": None})
+    if rows:
+        return rows
+    # Three labelled lines with no separators at all -- the shape a model
+    # reaches for when told "one per line" and given a three-field form.
+    cur = {}
+    for ln in out.splitlines():
+        for key, rx in _FM_FIELD.items():
+            m = rx.search(ln)
+            if not m:
+                continue
+            val = m.group(1).strip(" *_`~|;-")
+            if key == "CONDITION" and cur.get("condition"):
+                cur = {}
+            if key == "CONDITION":
+                cur["condition"] = val[:300]
+            elif key == "CONSEQUENCE":
+                cur["consequence"] = val[:300]
+            else:
+                cur["testable"] = val.lower().startswith("y")
+            if {"condition", "consequence", "testable"} <= set(cur):
+                cur.update(exp=None, verdict=None)
+                rows.append(cur)
+                cur = {}
+            break
+    return rows
+
+
 def _step_failure_map(brain, it) -> Optional[str]:
     p = (
         "My third layer, and the one that keeps this honest.\n\nC: "
@@ -980,18 +1036,15 @@ def _step_failure_map(brain, it) -> Optional[str]:
     out = _ask(brain, p)
     if not out:
         return None
-    rows = []
-    for ln in out.splitlines():
-        m = re.search(r"CONDITION:\s*(.+?)\|\s*CONSEQUENCE:\s*(.+?)"
-                      r"\|\s*TESTABLE:\s*(yes|no)", ln, re.I)
-        if m:
-            rows.append({"condition": m.group(1).strip()[:300],
-                         "consequence": m.group(2).strip()[:300],
-                         "testable": m.group(3).strip().lower() == "yes",
-                         "exp": None, "verdict": None})
+    rows = _failure_rows(out)
     if not rows:
+        # AND SAY WHAT I WROTE. Four of these in one night (2026-09-03,
+        # 04:20 to 05:24) left no trace of the text at all, so nobody could
+        # see that the reply was fine and the parser was narrow.
         log.info("[FRICTION] my failure map came back unparseable; I would "
-                 "rather have none than a made-up one.")
+                 "rather have none than a made-up one. What I wrote: "
+                 + " / ".join(_l.strip() for _l in out.splitlines()
+                              if _l.strip())[:300])
         return None
     it["failure_map"] = rows[:4]
     n_t = sum(1 for r in it["failure_map"] if r["testable"])

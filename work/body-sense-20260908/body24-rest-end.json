@@ -1,0 +1,44 @@
+{
+  "id": "81a0e6aa-3ae2-40ad-8bbb-259fc0781e60",
+  "started_at": 1788912887.5389495,
+  "planned_until": 1788913487.5389495,
+  "source": "astra_choice",
+  "reason": "High fatigue and low energy reserve require recovery.",
+  "status": "timer_elapsed",
+  "baseline": {
+    "at": 1788912884.514,
+    "measurement_version": 2,
+    "posture": "standing",
+    "energy": 0,
+    "fatigue_reported": {
+      "leftShoulder": 1,
+      "rightShoulder": 1,
+      "leftElbow": 1,
+      "rightElbow": 1,
+      "leftKnee": 0.2198,
+      "rightKnee": 0.1662,
+      "neck": 0.1129
+    }
+  },
+  "latest": {
+    "at": 1788913307.901,
+    "measurement_version": 2,
+    "posture": "lying",
+    "energy": 0.72,
+    "fatigue_reported": {}
+  },
+  "sample_count": 101,
+  "missing_samples": 0,
+  "version_changed": false,
+  "lying_observed_s": 414.87,
+  "cause_established": false,
+  "energy_change": 0.72,
+  "fatigue_changes_reported": {},
+  "observed_span_s": 423.39,
+  "timer_elapsed": true,
+  "ended_at": 1788913487.5389495,
+  "observation_age_s": 188.55,
+  "observations_current": false,
+  "end_sample_gap_s": 179.64,
+  "meaning": "Historical observations, not current state or proof of cause. timer_elapsed means elapsed time, not full recovery. lying_observed_s counts only consecutive lying samples no more than 6 seconds apart. Missing fatigue keys are unreported, not measured zero. Missing or changed calibration prevents an energy comparison."
+}

@@ -132,6 +132,23 @@ export function coordsOf(snap) {
  * each pair is hedonic and tension. That is the whole argument for this module
  * in one row of numbers.
  */
+/* Kept, and the reason is worth recording.
+ *
+ * These were briefly blanked as "supplied phenomenology". That was wrong,
+ * and wrong in a way worth naming: bias is an UNEARNED claim, so deleting a
+ * measured finding because of what it sounds like is not neutrality -- it is
+ * distortion pointing the other way.
+ *
+ * Every row below is a MEASUREMENT: the peak of her actual nervous system
+ * under one named stimulus, at the frame furthest from rest (see the table
+ * at the top of this file). `vitality` exists only because 22h-awake matched
+ * rest on every other axis to within a hundredth -- a discrimination the
+ * data forced. And the naming precondition was measured BEFORE any of this
+ * was built: 1,104 samples, 209 distinct regions, 64 visited five times or
+ * more, 78% of her life inside a region she returns to.
+ *
+ * A label on a measured row is data with a name on it. What must stay out is
+ * the claim nothing here measures. */
 export const QUALITIES = {
   still:       { at: { activation: 0.292, openness: 0.527, tension: 0.210, visceral: 0.381, surface: 0.453, hedonic: 0.585, vitality: 0.723 },
                  character: "still", texture: "quiet, nothing asking for anything" },

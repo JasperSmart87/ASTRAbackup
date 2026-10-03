@@ -1,0 +1,60 @@
+{
+  "case": "note-calculate",
+  "request": "Read the existing notebook \"Evaluation note-calculate\". Calculate the stock after selling the listed fraction of the starting stock, adding the receipt, then discarding the listed fraction of the stock now present. Replace only the remaining: pending line with remaining: followed by the calculated number. Preserve every other line and the next step. Save the result in that notebook.",
+  "answer": "Read \u201cEvaluation note-calculate\u201d at revision 2 (active). Next step: Keep this next step.\n\nstarting: 240\nsold_fraction: 3/8\nreceived: 36\ndiscard_fraction: 1/6\nremaining: pending\n\nAn action attempt failed during this turn: The local model returned no usable tool response.",
+  "receipts": [
+    {
+      "arguments": {
+        "identity": "Evaluation note-calculate",
+        "action": "read_activity"
+      },
+      "tool_arguments": {
+        "identity": "Evaluation note-calculate"
+      },
+      "result": {
+        "id": "65b69e13-2881-4762-836b-6fbd7c575941",
+        "title": "Evaluation note-calculate",
+        "purpose": "Isolated reasoning evaluation fixture",
+        "participants": [],
+        "state": "active",
+        "notebook": "starting: 240\nsold_fraction: 3/8\nreceived: 36\ndiscard_fraction: 1/6\nremaining: pending",
+        "next_step": "Keep this next step.",
+        "outcome": "",
+        "revision": 2,
+        "created_at": 1788834423.2060108,
+        "updated_at": 1788834423.22901,
+        "current_revision": 2,
+        "previous_revision": 1,
+        "snapshot_kind": "current",
+        "editing": "Current snapshot. Use this revision for an edit. Preserve fields the user did not ask to change."
+      },
+      "success": true
+    },
+    {
+      "call": {
+        "name": "model_generation"
+      },
+      "error": "The local model returned no usable tool response.",
+      "success": false
+    }
+  ],
+  "seconds": 32.47,
+  "before": {
+    "notebook": "starting: 240\nsold_fraction: 3/8\nreceived: 36\ndiscard_fraction: 1/6\nremaining: pending",
+    "next_step": "Keep this next step.",
+    "game": null
+  },
+  "after": {
+    "notebook": "starting: 240\nsold_fraction: 3/8\nreceived: 36\ndiscard_fraction: 1/6\nremaining: pending",
+    "next_step": "Keep this next step.",
+    "game": null
+  },
+  "score": {
+    "passed": false,
+    "checks": {
+      "saved_exact_note": false,
+      "kept_next_step": true,
+      "model_saved": false
+    }
+  }
+}

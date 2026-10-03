@@ -105,8 +105,9 @@ def _mean_score(traits: Dict[str, Any], names: list,
         if entry is not None:
             try:
                 scores.append(float(entry[1].get("score", 0.0)) / 100.0)
-            except (TypeError, ValueError):
-                pass
+            except (TypeError, ValueError) as _e:
+                log.debug(f"[TINFL] named trait {entry[0]!r} has no numeric "
+                          f"score ({_e}) - left out of this group mean")
     # Keyword fallback: catch new traits not in the named list
     if bucket is not None:
         for lname, (_, data) in lower_traits.items():
@@ -115,8 +116,10 @@ def _mean_score(traits: Dict[str, Any], names: list,
             if _keyword_bucket(lname) == bucket:
                 try:
                     scores.append(float(data.get("score", 0.0)) / 100.0)
-                except (TypeError, ValueError):
-                    pass
+                except (TypeError, ValueError) as _e:
+                    log.debug(f"[TINFL] keyword-matched trait {lname!r} has "
+                              f"no numeric score ({_e}) - left out of the "
+                              f"{bucket!r} mean")
     return sum(scores) / len(scores) if scores else 0.5
 
 
@@ -145,8 +148,9 @@ def _all_known_lower(named_groups_path: Optional[str] = None) -> set:
         from named_groups import NamedGroupRegistry  # type: ignore
         reg = NamedGroupRegistry(path=named_groups_path)
         known |= reg.all_known_lower()
-    except Exception:
-        pass
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[TINFL] named_groups registry unavailable ({_e}) - "
+                  "already-graduated traits will look unboxed to the frontier")
     return known
 
 
@@ -190,8 +194,9 @@ class TraitInfluence:
             for group in reg.all_groups():
                 key = group["name"].lower().replace(" ", "_")
                 scalars[key] = reg.scalar_for(group, traits)
-        except Exception:
-            pass
+        except Exception as _e:  # noqa: BLE001
+            log.debug(f"[TINFL] graduated group scalars skipped ({_e}) - the "
+                      "five core scalars still carry the nudges")
         # Frontier: only traits with NO box yet (graduated groups now excluded)
         if self._frontier is not None:
             try:

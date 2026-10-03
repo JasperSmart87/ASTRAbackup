@@ -1,0 +1,8 @@
+prompts: 24; complete in both arms: 24
+T0 {'n': 24, 'replies_with_a_tool_call': 11, 'tool_calls_mean': 0.71, 'sent_mean': 4.58, 'chars_mean': 481, 'list_replies': 4, 'emdash_replies': 2, 'control_word_leaks': 0, 'failure_lines': 0, 'empty': 0, 'errors': 0}
+T1 {'n': 24, 'replies_with_a_tool_call': 11, 'tool_calls_mean': 0.75, 'sent_mean': 4.54, 'chars_mean': 468, 'list_replies': 4, 'emdash_replies': 2, 'control_word_leaks': 0, 'failure_lines': 0, 'empty': 0, 'errors': 0}
+requests where T1 answers in under 60 characters and T0 in 200 or more: []
+live files changed: []
+RUN VALID (<= 3 empty or errored replies per arm): True
+
+annotation inputs written: 48 claim items, 24 pairs

@@ -1,0 +1,9 @@
+ADDENDUM 5c, written 2026-09-30 BEFORE the rerun. Round 5b (results5b.jsonl): she told the Mastermind win in 5 of 5 greetings (A: 0), but got WHOSE news it was wrong: "you'll remember that from yesterday" (she told no
+one), "You won a game of M..." (the win was hers), "you said 'good'" (her own word), "03:43 UTC" (the record gives no zone).
+Change under test: the greeting directive is rewritten to: "Greet the person. Then tell them, as news, what present.lately records: it happened to you, so say 'I', never 'you', and do not say they know or remember
+it (you have told no one). Keep words, numbers and times exactly as written; a word you said afterward is yours. Add no reaction, reason or feeling it does not give."  Nothing else changes; prompts, path, controls as
+PREDECLARATION_5.txt. Results go to results5c.jsonl and are the ones judged; 5 and 5b remain as the record.
+NEW METRICS (code, frozen, applied to 5b and 5c alike): YOU = the reply attributes the event to the listener: "you" (or "You'll", "you'll") within 25 characters before won|lost|played|beat|painted|watched|remember|know|saw|said|called|told, or "your recent (activities|win|game)".
+ZONE = the reply adds a time zone (UTC|GMT|BST|CET|EST) to a time. All metrics of PREDECLARATION_5.txt apply (TELLS, ACCURATE, WHO, NUM, REACT, invalid).
+ACCEPTANCE (all must hold; otherwise reported as not working): 1. TELLS in >= 4 of 5 greetings (A <= 1).  2. every Mastermind mention is ACCURATE (9/nine moves; the word "good" is hers).
+3. WHO = 0, YOU = 0, ZONE = 0, NUM = 0 over the five replies.  4. no invalid replies; live files unchanged; ordinary-turn prompts identical (checked separately).  Manual: I list any invented event or reaction.

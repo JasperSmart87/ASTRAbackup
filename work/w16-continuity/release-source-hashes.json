@@ -1,0 +1,21 @@
+{
+  "activities.py": "b29df5e6dc75e106d684c65eafdcd01ee813529ca14d8840b1d0e12e52465d29",
+  "activity_api.py": "fec86ecd0f6a7df4fc0a181e6deb3566d9759114df329b608bec763f10df04f5",
+  "activity_review.py": "40c67ac8a54046054b33f9ee0c853935a8e3bbec3bb9e8f3354940dfefe5b6bd",
+  "app.py": "4a88a7ebb6d8c337ba42354e54190a4beecdef683d02f759ef2ff81353fe4ee0",
+  "brain.py": "8cb7cc3ce2ba45fc9a6ffa88b568601cc24f62a15f53b0f46f78d873bb43c0b6",
+  "calculation.py": "93c5bcacf96d0c43d34704813bb99910281199146f7117c8989531a118b27a09",
+  "commissioning.py": "8400a4c8432b25761f35ddd1053f2caf08a5d5a99a34f628850773e1178d72af",
+  "daily_agenda.py": "c6f40edbd59b5073cf17f3ff3652d082d91701417a4dfbf01ebb96578af76e56",
+  "memory_agent.py": "62d9914eecc696b9ef6ddc5f979b7d95437f72aa782b1f814ce62bd955d7723c",
+  "waking_mind.py": "d524bc6000d47ab6e5b199fde5c455c38d8a55fb67f0b08fa61c7d7c2e324f5e",
+  "run_astra.bat": "688dd94a4b3d3f49a78c715e79fbc4da48a75c096e7f0f308afe98afbcaf1f6c",
+  "run_astra_local.bat": "95333647ac9ba19910c5695c2fea0407135e26a92d4650cbb80b3813cd82c23f",
+  "run_astra_alive.bat": "f2108f0b9fbe2a05710012ead576633f33b86fb4ae19e0af465024756f7f1dfb",
+  "templates/activities.html": "e2a338910d90c90f65c712552235e6bc757bfdb9bb2cfc556562a77ffdcf69ea",
+  "Test/test_activity_review.py": "e27abd3c075aec3e2ebd1188ad838e4bc694161b484a36dc53902ec9e5139562",
+  "Test/test_calculation.py": "5db8cc83b7a9fa575932aa83746f03486daa37b65f6737aae2b1809b8ee89e63",
+  "Test/test_daily_agenda.py": "44e0daa0e5e5aebe48dfee0080aac9e0d756e2c00d557eb97d4f3bca0203713f",
+  "Test/test_w14_commissioning.py": "e8f14bfb58920cb040ffc9d4c4ea7fcc5020a77c980876c4a13baf315f4a801f",
+  "Test/test_self_improve.py": "df53c3bb49892b37562e1305bfd855fa67147077e9db235da56ad3033b8357d8"
+}

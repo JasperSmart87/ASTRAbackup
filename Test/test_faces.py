@@ -109,8 +109,15 @@ class IdentifyWithStub(unittest.TestCase):
         af._loaded = True
         out = af.identify(frame)
         self.assertEqual(out, [("Jasper", True)])
-        self.assertEqual(af.describe(frame),
-                         "FACES: Jasper is present and looking at you.")
+        # astra_faces.py:227/339, voices.py:397 and
+        # Test/test_who_addressing.py all say 'looking at me' -- the
+        # description is written from her side of the camera. The
+        # second-person literal here is the only survivor of the old copy.
+        # The invariant is that describe() NAMES the known face and
+        # reports the gaze in one line, so pin that and free the pronoun.
+        self.assertRegex(
+            af.describe(frame),
+            r"^FACES: Jasper is present and looking at \w+\.$")
 
     def test_unknown_face_honest(self):
         import numpy as np

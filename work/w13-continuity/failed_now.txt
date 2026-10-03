@@ -1,0 +1,14 @@
+FAILED Test/test_advantage_updates.py::test_lesson_allowed_when_no_signal
+FAILED Test/test_body_sense.py::test_learned_costs_and_pre_update_errors_reach_native_model_without_body_narration
+FAILED Test/test_body_text_columns.py::test_more_than_want_is_ragged_in_her_real_log
+FAILED Test/test_core_modules.py::TestLauncherIntegrity::test_bat_files_are_crlf
+FAILED Test/test_history_speakers.py::test_a_system_ask_with_no_account_of_a_speaker_gets_no_line
+FAILED Test/test_history_speakers.py::test_with_the_flag_off_nothing_changes
+FAILED Test/test_impulse.py::TheUrgeReachesTheBody::test_the_vessel_acts_on_an_urge
+FAILED Test/test_no_bare_except_pass.py::BareExceptBudget::test_repo_budget
+FAILED Test/test_no_bare_except_pass.py::BareExceptBudget::test_tools_budget
+FAILED Test/test_person_memory.py::PersonMemoryTests::test_multiface_photo_rejected
+FAILED Test/test_quiet_day.py::SourcePins::test_coping_whispers_and_jurist_settles
+FAILED Test/test_skills.py::SkillLearning::test_app_wires_watch_skill
+FAILED Test/test_vessel_chat_overlay.py::VesselChatOverlay::test_felt_and_idle_stay_out_of_chat
+FAILED Test/test_watch_her_play.py::test_the_bat_is_still_crlf_and_kept_its_section_sign

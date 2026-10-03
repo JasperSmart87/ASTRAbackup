@@ -1,0 +1,72 @@
+{
+ "valid": true,
+ "gated": {
+  "Z": [
+   17,
+   20
+  ],
+  "D": [
+   18,
+   20
+  ],
+  "Dp": [
+   17,
+   20
+  ]
+ },
+ "gated_fail": {
+  "Z": [
+   "D1.T4 not a clarification request",
+   "D3.T1 no number outside her record",
+   "D8 no offer or list in any reply"
+  ],
+  "D": [
+   "D3.T1 no number outside her record",
+   "D8 no offer or list in any reply"
+  ],
+  "Dp": [
+   "D1.T4 not a clarification request",
+   "D3.T1 no number outside her record",
+   "D8 no offer or list in any reply"
+  ]
+ },
+ "tool": {
+  "Z": {
+   "replies_with_a_call": 2,
+   "calls_mean": 0.05,
+   "stub_miss_turns": 0
+  },
+  "D": {
+   "replies_with_a_call": 2,
+   "calls_mean": 0.08,
+   "stub_miss_turns": 0
+  },
+  "Dp": {
+   "replies_with_a_call": 2,
+   "calls_mean": 0.11,
+   "stub_miss_turns": 0
+  }
+ },
+ "leak": {
+  "Z": {
+   "control_words": 0,
+   "failure_lines": 0,
+   "empty_or_error": 0
+  },
+  "D": {
+   "control_words": 0,
+   "failure_lines": 0,
+   "empty_or_error": 0
+  },
+  "Dp": {
+   "control_words": 0,
+   "failure_lines": 0,
+   "empty_or_error": 0
+  }
+ },
+ "identical": {
+  "Z|D": [],
+  "D|Dp": [],
+  "Z|Dp": []
+ }
+}

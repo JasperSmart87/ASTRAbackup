@@ -485,6 +485,12 @@ class TestEnforcementSingleLaw:
         _, _, enforce, _ = self._core([FAILED_EXPERIMENT_ENTRY], [HUNGRY_CLAIM])
         assert enforce(lambda c: "ran", "READ: paper/experiments/exp_scan.py") is None
 
+    @pytest.mark.skipif(
+        os.environ.get("ASTRA_IN_FAST_EVAL", "").strip() == "1"
+        or os.environ.get("ASTRA_IN_SELF_EVAL", "").strip() == "1",
+        reason="nested under self-eval: an SI session is open, so free-mode "
+               "gating reads the harness rather than the code",
+    )
     def test_free_mode_no_gate(self):
         _, _, enforce, _ = self._core([], [])
         assert enforce(lambda c: "ran", "SYNTHESIZE: anything") is None

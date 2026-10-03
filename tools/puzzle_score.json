@@ -1,0 +1,47 @@
+{
+  "model": "mistralai/ministral-3-3b",
+  "prompt_version": 1,
+  "think": false,
+  "date": "2026-09-06 12:55:11",
+  "total": 0.24,
+  "progress": 0.55,
+  "deduction": 0.43,
+  "canary": 0.4,
+  "canary_progress": 0.55,
+  "n": 25,
+  "n_canary": 5,
+  "per_game": {
+    "mastermind": {
+      "n": 10,
+      "solved": 0,
+      "solve_rate": 0.0,
+      "progress": 0.475,
+      "deduction": 0.15,
+      "considered": 27,
+      "mean_moves": 9.5,
+      "illegal_rate": 0.0
+    },
+    "sokoban": {
+      "n": 5,
+      "solved": 2,
+      "solve_rate": 0.4,
+      "progress": 0.4,
+      "deduction": null,
+      "considered": 13,
+      "mean_moves": 13.8,
+      "illegal_rate": 0.2737
+    },
+    "wordle": {
+      "n": 10,
+      "solved": 4,
+      "solve_rate": 0.4,
+      "progress": 0.7,
+      "deduction": 0.71,
+      "considered": 72,
+      "mean_moves": 3.8,
+      "illegal_rate": 0.24
+    }
+  },
+  "seconds": 66.8,
+  "note": "confirm: the ten game lessons removed from her book; she was up and running during this run"
+}

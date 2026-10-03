@@ -1,0 +1,83 @@
+{
+  "passed": true,
+  "failed": [],
+  "gates": {
+    "suite": {
+      "passed": true,
+      "detail": {
+        "found": true,
+        "completed": true,
+        "errors": false,
+        "log": "C:\\Astra\\ASTRA-main\\work\\w16-continuity\\pytest_full.log",
+        "failed": 15,
+        "passed": 3281,
+        "failed_names": [
+          "Test/test_advantage_updates.py::test_lesson_allowed_when_no_signal",
+          "Test/test_body_sense.py::test_learned_costs_and_pre_update_errors_reach_native_model_without_body_narration",
+          "Test/test_body_text_columns.py::test_her_real_log_is_the_case_this_was_built_for",
+          "Test/test_body_text_columns.py::test_more_than_want_is_ragged_in_her_real_log",
+          "Test/test_gate_knows_the_prompt.py::test_every_name_from_her_log_is_placed_somewhere[leftHipAbd]",
+          "Test/test_history_speakers.py::test_a_system_ask_with_no_account_of_a_speaker_gets_no_line",
+          "Test/test_history_speakers.py::test_with_the_flag_off_nothing_changes",
+          "Test/test_impulse.py::TheUrgeReachesTheBody::test_the_vessel_acts_on_an_urge",
+          "Test/test_no_bare_except_pass.py::BareExceptBudget::test_repo_budget",
+          "Test/test_no_bare_except_pass.py::BareExceptBudget::test_tools_budget",
+          "Test/test_person_memory.py::PersonMemoryTests::test_multiface_photo_rejected",
+          "Test/test_quiet_day.py::SourcePins::test_coping_whispers_and_jurist_settles",
+          "Test/test_skills.py::SkillLearning::test_app_wires_watch_skill",
+          "Test/test_vessel_chat_overlay.py::VesselChatOverlay::test_felt_and_idle_stay_out_of_chat",
+          "Test/test_watch_her_play.py::test_the_bat_is_still_crlf_and_kept_its_section_sign"
+        ],
+        "log_mtime": 1790269713.5785353
+      },
+      "new_failures_vs_baseline": []
+    },
+    "ledger_replay": {
+      "passed": true,
+      "detail": {
+        "revision": 40449
+      }
+    },
+    "isolation": {
+      "passed": true,
+      "detail": []
+    },
+    "drives": {
+      "passed": true,
+      "detail": []
+    },
+    "backup": {
+      "passed": true,
+      "detail": "C:\\Astra\\ASTRA-main\\memory_backups\\w16-live-enable-final"
+    },
+    "permissions": {
+      "passed": true,
+      "detail": {
+        "movement": true,
+        "proactive_speech": true,
+        "sensing": true,
+        "retained_recording": true,
+        "watch": false,
+        "bounded_autonomy": false,
+        "sensing_camera": true,
+        "sensing_microphone": true,
+        "sensing_sight": true
+      }
+    },
+    "storage": {
+      "passed": true,
+      "detail": {
+        "mode": "normal",
+        "free_bytes": 582834315264,
+        "checked_at": 1790269736.1673043,
+        "thresholds": {
+          "reduce_diagnostics_below_bytes": 2147483648,
+          "pause_mutations_below_bytes": 536870912
+        },
+        "order": "diagnostics are reduced first; critical history is never trimmed; unsafe storage pauses new mutations"
+      }
+    }
+  },
+  "checked_at": 1790269736.1673043,
+  "configuration_id": "cfg-4b1e2de"
+}

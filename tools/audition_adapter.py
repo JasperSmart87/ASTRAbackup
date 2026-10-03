@@ -79,6 +79,10 @@ def _corpus_prompts(k: int, seed: int = 7) -> list:
                     if r.get("source") == "voice" and len(r.get("prompt", "")) > 30:
                         rows.append(r["prompt"])
     except Exception:
+        # These corpus questions only add variety on top of EVERGREEN, which
+        # the caller always appends. If persona_corpus.jsonl is absent or has
+        # a malformed line, the audition still runs on the evergreen set and
+        # the printed question count shows it was short.
         pass
     random.Random(seed).shuffle(rows)
     return rows[:k]

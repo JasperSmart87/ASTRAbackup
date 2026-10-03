@@ -1,0 +1,105 @@
+{
+  "work_order": {
+    "id": "W00",
+    "title": "Audit, manifest and recoverable baseline",
+    "status": "completed_with_recorded_failures",
+    "depends_on": [],
+    "scope": "Inspect current source, running services, model settings, storage locations, publishers and permissions. Map existing modules to this specification. Preserve the current regression command and representative receipts. Create transaction-consistent backups and perform an isolated restore.",
+    "audit_targets_not_verified_paths": [
+      "actual source tree and launcher",
+      "StateManager/Brain/Compass/Oracle responsibility map",
+      "runtime and storage manifests",
+      "backup and restore utilities"
+    ],
+    "exit_criterion": "a verified responsibility map, no duplicate-owner ambiguity, a reproducible baseline and successful restore of the latest recovery/command history.",
+    "rollback": "no production mutation beyond user-authorised baseline capture.",
+    "implementation_evidence": [
+      "work/w00-continuity/W00_completion.md",
+      "work/w00-continuity/backup_restore_report.json",
+      "memory_backups/w00-20260914-181437/MANIFEST.json",
+      "git aa89ae3"
+    ],
+    "test_results": [
+      "work/w00-continuity/pytest_full.log: 16 failed, 3008 passed, 5 skipped (702 s)"
+    ],
+    "native_results": [
+      "none run"
+    ],
+    "requires_actual_source_audit": true,
+    "required_completion_record": [
+      "code_revision",
+      "files_changed",
+      "configuration_diff",
+      "tests_and_actual_results",
+      "native_failures",
+      "confirmed_runtime_mode",
+      "pending_action_and_intention_ids",
+      "backup_restore_reference",
+      "next_unblocked_order"
+    ],
+    "acceptance_test_ids": [
+      "T001",
+      "T002",
+      "T003",
+      "T004",
+      "T005",
+      "T006"
+    ]
+  },
+  "acceptance_cases": [
+    {
+      "id": "T001",
+      "group": "baseline_and_recovery",
+      "owner": "W00",
+      "name": "Source ownership audit",
+      "expected_observable_result": "Each state field and effect has exactly one identified authoritative owner; unknown ownership blocks migration.",
+      "status": "partial",
+      "evidence_path": "audit message 2026-09-14; duplicate owners named, not resolved"
+    },
+    {
+      "id": "T002",
+      "group": "baseline_and_recovery",
+      "owner": "W00",
+      "name": "Actual runtime manifest",
+      "expected_observable_result": "Model, template, context, dependency, renderer and hardware values are measured rather than copied from old notes.",
+      "status": "done",
+      "evidence_path": "W00_completion.md confirmed_runtime_mode"
+    },
+    {
+      "id": "T003",
+      "group": "baseline_and_recovery",
+      "owner": "W00",
+      "name": "Restore latest recovery",
+      "expected_observable_result": "An isolated restore retains 0.0472 with its earlier timestamp and unknown endpoint.",
+      "status": "pass",
+      "evidence_path": "backup_restore_report.json checks.T003"
+    },
+    {
+      "id": "T004",
+      "group": "baseline_and_recovery",
+      "owner": "W00",
+      "name": "Restore saved commands",
+      "expected_observable_result": "Exact historical request/source/outcome lookup survives restore.",
+      "status": "pass",
+      "evidence_path": "backup_restore_report.json checks.T004"
+    },
+    {
+      "id": "T005",
+      "group": "baseline_and_recovery",
+      "owner": "W00",
+      "name": "Current mode verification",
+      "expected_observable_result": "Watch, rest timer and publisher state are reported only after fresh inspection.",
+      "status": "done",
+      "evidence_path": "W00_completion.md confirmed_runtime_mode"
+    },
+    {
+      "id": "T006",
+      "group": "baseline_and_recovery",
+      "owner": "W00",
+      "name": "Baseline regression reproduction",
+      "expected_observable_result": "The actual current test command and results are saved; overlapping historical counts are not added.",
+      "status": "done, suite red",
+      "evidence_path": "pytest_full.log"
+    }
+  ]
+}

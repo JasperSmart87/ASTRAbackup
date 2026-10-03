@@ -141,8 +141,11 @@ def _expand_literal_newlines(code: str) -> str:
     try:
         ast.parse(stripped)
         return code
-    except SyntaxError:
-        pass
+    except SyntaxError as _nlse:
+        log.debug(
+            f"[DREAM] experiment body does not parse with the literal "
+            f"backslash-n left as-is; expanding those to real newlines: {_nlse}"
+        )
     # Expand literal \n → real newlines and validate.
     expanded = stripped.replace(_LITERAL_BN, _REAL_NL).replace(_LITERAL_BT, chr(9))
     try:
@@ -190,8 +193,11 @@ def collect_experiment_static_issues(body: str) -> list:
             try:
                 _ast.parse(_try)
                 expanded = _try
-            except SyntaxError:
-                pass
+            except SyntaxError as _semse:
+                log.debug(
+                    f"[DREAM] static lint: splitting the `;` chain onto separate lines "
+                    f"still does not parse, so the checks below read the raw body: {_semse}"
+                )
 
     tree = None
     try:
@@ -465,8 +471,12 @@ def collect_experiment_static_issues(body: str) -> list:
                             f"I measured"
                         )
                         break
-    except Exception:
-        pass
+    except Exception as _lblerr:  # noqa: BLE001
+        log.debug(
+            f"[DREAM] static lint: print-label vs generator-call cross-check "
+            f"skipped; the other lint issues already collected still stand: "
+            f"{_lblerr}"
+        )
 
     seen = set()
     out = []
@@ -1146,8 +1156,12 @@ class ChainExecutorMixin:
                 try:
                     ast.parse(_strip_inline_comments(_expanded))
                     t = _expanded   # keep comments in the written file; only validation used stripped form
-                except SyntaxError:
-                    pass  # keep original; will surface as syntax_error later
+                except SyntaxError as _cmtse:
+                    # keep original; will surface as syntax_error later
+                    log.debug(
+                        f"[DREAM] body still fails to parse with inline comments "
+                        f"stripped, so it is left exactly as the model wrote it: {_cmtse}"
+                    )
 
             # ── Comment-swallow fix ────────────────────────────────────────────
             # After semicolon expansion, a line like:
@@ -1191,8 +1205,12 @@ class ChainExecutorMixin:
                 try:
                     ast.parse(_piped)
                     t = _piped
-                except SyntaxError:
-                    pass  # not a clean pipe-separated body; leave for later handling
+                except SyntaxError as _pipese:
+                    # not a clean pipe-separated body; leave for later handling
+                    log.debug(
+                        f"[DREAM] ` | `-as-newline heal did not turn the one-liner into "
+                        f"valid Python, so the body is left untouched: {_pipese}"
+                    )
 
         # Drop leading placeholder lines like <one complete script>
         lines = t.splitlines()
@@ -1332,8 +1350,13 @@ class ChainExecutorMixin:
             try:
                 compile(body, "<orig>", "exec")
                 return body  # original was valid — don't break it
-            except SyntaxError:
-                pass  # original was also broken; expanded is no worse
+            except SyntaxError as _origse:
+                # original was also broken; expanded is no worse
+                log.debug(
+                    f"[DREAM] neither the `;`-expanded body nor the original "
+                    f"compiles; handing the expanded form to the syntax checker "
+                    f"so it can report a per-line error: {_origse}"
+                )
         return expanded
 
     @staticmethod
@@ -1416,8 +1439,11 @@ class ChainExecutorMixin:
         try:
             ast.parse(s)
             return body  # already valid — never touch
-        except SyntaxError:
-            pass
+        except SyntaxError as _prosese:
+            log.debug(
+                f"[DREAM] body does not parse as written; trying to peel a "
+                f"trailing prose paragraph off the end: {_prosese}"
+            )
         lines = s.split("\n")
 
         def _is_prose(ln: str) -> bool:
@@ -1658,6 +1684,9 @@ class ChainExecutorMixin:
                 try:
                     nums.append(float(tok))
                 except ValueError:
+                    # The pattern only ever matches digits with an optional decimal and
+                    # exponent, so float() is not expected to fail here; the guard is so
+                    # that one odd token cannot abort the scan of the remaining figures.
                     pass
         return nums
 
@@ -1676,6 +1705,11 @@ class ChainExecutorMixin:
             try:
                 os.unlink(tmp)
             except OSError:
+                # The write above already failed and is re-raised just below:
+                # the .tmp may never have been created, or is still held open
+                # by the writer that just failed. Removing it is opportunistic
+                # tidying and must never replace the real error with an
+                # unlink error.
                 pass
             raise
 
@@ -1742,8 +1776,11 @@ class ChainExecutorMixin:
                 f"Result artifact: {artifact_ref}."
             )
             paper.save()
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _rle:  # noqa: BLE001
+            log.debug(
+                f"[DREAM] could not record the EXPERIMENT {name!r} limitation in "
+                f"the paper; the experiment verdict itself is unaffected: {_rle}"
+            )
 
     def _lessons_path(self) -> str:
         """Return the single durable lessons file used by read and write paths."""
@@ -1830,8 +1867,11 @@ class ChainExecutorMixin:
         try:
             if self._si_looks_like_placeholder(new):
                 return None
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _phe:  # noqa: BLE001
+            log.debug(
+                f"[DREAM] placeholder check on the PATCH body failed, so the "
+                f"promotion to WRITE continues with the body as given: {_phe}"
+            )
         tgt = self._normalize_write_target(target)
         cands = []
         try:
@@ -1839,8 +1879,11 @@ class ChainExecutorMixin:
             ws = getattr(ws, "workspace", "") or ""
             if ws:
                 cands.append(os.path.join(ws, *tgt.replace("\\", "/").split("/")))
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _wse:  # noqa: BLE001
+            log.debug(
+                f"[DREAM] no artificer workspace to resolve {tgt!r} against, so "
+                f"only the project-root candidate below is tried: {_wse}"
+            )
         cands.append(os.path.join(self._root, *tgt.replace("\\", "/").split("/")))
         if any(os.path.isfile(p) for p in cands):
             return None
@@ -1873,8 +1916,11 @@ class ChainExecutorMixin:
                 self._si_snap_path(),
                 json.dumps(snap, indent=2, ensure_ascii=False),
             )
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _sse:  # noqa: BLE001
+            log.debug(
+                f"[SI] snapshot save skipped (_atomic_write_text already logged "
+                f"the cause); the copy on disk keeps its previous state: {_sse}"
+            )
 
     @staticmethod
     def _si_looks_like_placeholder(text: str) -> bool:
@@ -1976,8 +2022,11 @@ class ChainExecutorMixin:
                     snap["zero_byte_fails"] = 0
                     self._si_save_snap(snap)
                 return None
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _zbe:  # noqa: BLE001
+            log.debug(
+                f"[SI] could not tell whether the apprentice edit already "
+                f"landed, so this zero-byte failure is counted as normal: {_zbe}"
+            )
         n = int(snap.get("zero_byte_fails", 0) or 0) + 1
         snap["zero_byte_fails"] = n
         snap["last_zero_byte_reason"] = str(reason or "")[:200]
@@ -1987,6 +2036,10 @@ class ChainExecutorMixin:
                 f"[SI] zero-byte fail {n}/{self._si_stuck_k()}: {reason}"
             )
         except Exception:  # noqa: BLE001
+            # This guards the log call itself: a logging handler that blows up
+            # (closed stream, un-encodable char on a Windows console) must not
+            # take the stuck-arc counter with it -- the increment above is
+            # already persisted by _si_save_snap.
             pass
         if n < self._si_stuck_k():
             return None
@@ -2031,8 +2084,12 @@ class ChainExecutorMixin:
                         t["done"] = f"abandoned: stuck auto-rollback ({reason})"
                         t["status"] = "abandoned"
                 self._si_queue_save(tasks)
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as _qde:  # noqa: BLE001
+                log.debug(
+                    f"[SI] could not mark queue task {tid} abandoned; the rollback "
+                    f"and snapshot archive above already happened, so the task is "
+                    f"simply left open: {_qde}"
+                )
         try:
             import themes as _themes
             ws = getattr(getattr(self, "brain", None), "artificer", None)
@@ -2046,8 +2103,11 @@ class ChainExecutorMixin:
                         f"{reason}"
                     )[:160],
                 )
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _the:  # noqa: BLE001
+            log.debug(
+                f"[SI] themes.record_abandoned skipped for {tgt!r}; only the "
+                f"theme note is missing, the abandon itself stands: {_the}"
+            )
         # Cooldown so CODE_BUG history cannot re-elevate the same arc immediately
         try:
             from continuity import record_si_abandon as _rsi_ab
@@ -2057,8 +2117,11 @@ class ChainExecutorMixin:
                 error_type=str((snap or {}).get("error_type") or ""),
                 reason=f"zero-byte stuck auto-rollback: {reason}"[:200],
             )
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _cde:  # noqa: BLE001
+            log.debug(
+                f"[SI] abandon cooldown not recorded for {tgt!r}; CODE_BUG may "
+                f"re-elect the same arc on the next cycle: {_cde}"
+            )
         detail = " | ".join(
             x.strip() for x in out_bits if x and str(x).strip()
         )[:500]
@@ -2073,6 +2136,9 @@ class ChainExecutorMixin:
         try:
             log.warning(f"[SI] {msg[:300]}")
         except Exception:  # noqa: BLE001
+            # Guards the log call itself: the rollback, the snapshot archive and
+            # the queue update all already ran, and the same text is returned to
+            # the caller below, so a broken handler must not abort the abandon.
             pass
         return msg
 
@@ -2138,8 +2204,12 @@ class ChainExecutorMixin:
                                        f"{_age/3600:.1f}h (limit {_ttl/3600:.1f}h). "
                                        f"Elect SELF_IMPROVE again only when I "
                                        f"already know the exact PATCH I will make")
-                    except (ValueError, TypeError):
-                        pass  # unparseable timestamp -> never expire
+                    except (ValueError, TypeError) as _tsr:
+                        # unparseable timestamp -> never expire
+                        log.debug(
+                            f"[SI] in-flight snapshot has no readable timestamp, so the TTL "
+                            f"expiry check is skipped and the arc stays open: {_tsr}"
+                        )
                     # Attempts ceiling: the 2h wall-clock TTL above is far too
                     # slow at ~5min/cycle (a snapshot I cannot complete
                     # deadlocks ~24 cycles). Expire on a COUNT of unresolved
@@ -2157,8 +2227,12 @@ class ChainExecutorMixin:
                                     f"cycles (limit {_max_att}); auto-abandoned to "
                                     f"free the loop. Elect SELF_IMPROVE again only "
                                     f"when I already know the exact PATCH bytes")
-                        except (ValueError, TypeError):
-                            pass
+                        except (ValueError, TypeError) as _attce:
+                            log.debug(
+                                f"[SI] attempts/limit are not readable as integers, so the "
+                                f"unresolved-cycle ceiling is not applied to this snapshot: "
+                                f"{_attce}"
+                            )
             else:
                 _reason = "the snapshot is not a JSON object"
         except Exception as _e:  # noqa: BLE001
@@ -2167,8 +2241,11 @@ class ChainExecutorMixin:
             # Real bytes for the 7B + stuck-arc bound
             try:
                 _meta = self._si_ensure_task_old_text(_meta) or _meta
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as _bte:  # noqa: BLE001
+                log.debug(
+                    f"[SI] could not attach real target bytes to the snapshot; the "
+                    f"banner falls back to the metadata already in _meta: {_bte}"
+                )
             try:
                 _zbf = int(_meta.get("zero_byte_fails", 0) or 0)
             except (TypeError, ValueError):
@@ -2197,6 +2274,9 @@ class ChainExecutorMixin:
         try:
             log.warning(f"[dream_exec] E-P3-18 quarantined stale SI snapshot: {_note}")
         except Exception:  # noqa: BLE001
+            # Guards the log call itself: the snapshot was already renamed out of
+            # the way above and _note is returned to the caller either way, so a
+            # failing logging handler must not undo the quarantine.
             pass
         # Attempts-ceiling / TTL abandon: cool the target so CODE_BUG does not
         # immediately re-open a new snapshot (limit-cycle).
@@ -2209,8 +2289,11 @@ class ChainExecutorMixin:
                     error_type=str(_meta.get("error_type") or ""),
                     reason=str(_reason)[:200],
                 )
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _cqe:  # noqa: BLE001
+            log.debug(
+                f"[SI] abandon cooldown not recorded for the quarantined "
+                f"snapshot; CODE_BUG may re-open the same target at once: {_cqe}"
+            )
         return None, _note
 
 
@@ -2225,8 +2308,11 @@ class ChainExecutorMixin:
             import os as _os
             if "ASTRA_SI_INFLIGHT_MAX_ATTEMPTS" in _os.environ:
                 return max(1, int(_os.environ["ASTRA_SI_INFLIGHT_MAX_ATTEMPTS"]))
-        except (ValueError, TypeError):
-            pass
+        except (ValueError, TypeError) as _envr:
+            log.debug(
+                f"[SI] ASTRA_SI_INFLIGHT_MAX_ATTEMPTS is not a usable integer; "
+                f"falling through to CONFIG.security then the default: {_envr}"
+            )
         try:
             from config import CONFIG
             v = getattr(
@@ -2236,8 +2322,11 @@ class ChainExecutorMixin:
             )
             if v is not None:
                 return max(1, int(v))
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _cfge:  # noqa: BLE001
+            log.debug(
+                f"[SI] CONFIG.security.si_max_unresolved_cycles unreadable; "
+                f"using the built-in default returned below: {_cfge}"
+            )
         return 5
 
     def _si_bump_attempts(self) -> bool:
@@ -2289,8 +2378,28 @@ class ChainExecutorMixin:
         # Always try project root next to this package
         try:
             cands.append(os.path.join(self._root, "astra_tools"))
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _rte:  # noqa: BLE001
+            # Do NOT interpolate self._root here. The exception being handled is
+            # usually AttributeError for that very attribute (this mixin is used
+            # by test harnesses that set only .brain), so naming it in the log
+            # re-raises inside the handler and kills the whole guard -- which
+            # silently no-ops the hallucinated-tool checks. Report the error only.
+            # log.debug here takes ONE argument (log.py:326) -- it is not stdlib
+            # logging, so printf-style args raise TypeError inside the handler.
+            log.debug(
+                "[DREAM] no project-root astra_tools candidate "
+                "({}: {}); using the workspace candidates only".format(
+                    type(_rte).__name__, _rte)
+            )
+        # ...and, last, the kit that ships beside THIS module. self._root
+        # is supplied by whoever built the mixin and can legitimately point
+        # elsewhere (a harness sets it to its own directory), but the kit
+        # next to dream_exec.py is the one the guards are actually talking
+        # about. Without this the resolver returns "" whenever _root is not
+        # the project root, _astra_tools_real_names() returns None, and the
+        # symbol/import guards fail OPEN -- hallucinated tools get written.
+        cands.append(os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "astra_tools"))
         for d in cands:
             if d and os.path.isdir(d):
                 return d
@@ -2458,8 +2567,11 @@ class ChainExecutorMixin:
                         )
                         if m:
                             _sig = f"{best}({m.group(1).strip()})"
-                    except Exception:  # noqa: BLE001
-                        pass
+                    except Exception as _sige:  # noqa: BLE001
+                        log.debug(
+                            f"[DREAM] could not read {mod}.py to recover the real signature "
+                            f"of {best}(); the hint keeps the generic form: {_sige}"
+                        )
                     _note = ""
                     if mod == "topology" and (
                         "betti" in name.lower()
@@ -2525,8 +2637,11 @@ class ChainExecutorMixin:
                                         return os.path.splitext(f)[0]
                 except OSError:
                     continue
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _tme:  # noqa: BLE001
+            log.debug(
+                f"[DREAM] astra_tools scan for {name!r} aborted; the caller "
+                f"just gets no module hint (None returned below): {_tme}"
+            )
         return None
 
     def _experiment_label_call_mismatch(self, body: str):
@@ -3044,8 +3159,22 @@ class ChainExecutorMixin:
                         f"PATCH: {norm_path} | <exact old text> | <new text>. "
                         f"Nothing was written."
                     )
-        except Exception:  # noqa: BLE001 -- guard must never break FORGE
-            return None
+        except Exception as _og:  # noqa: BLE001
+            # This guard is the only thing standing between a FORGE and the
+            # stub-overwrite that erased betti_calculator on 2026-07-09,
+            # minutes after it produced a real measurement. It used to return
+            # None here -- i.e. permit the overwrite -- so the one case where
+            # the check breaks is the case where nothing protects the file.
+            # Refuse instead, and name the gate so it can be repaired.
+            log.warning(f"[FORGE] overwrite guard failed to evaluate "
+                        f"{norm_path}: {type(_og).__name__}: {_og}")
+            return (
+                f"BLOCKED: I could not verify whether overwriting {norm_path} "
+                f"would destroy working capability -- the overwrite guard "
+                f"itself failed ({type(_og).__name__}). Nothing was written. "
+                f"READ: {norm_path} and use PATCH for a partial change, or "
+                f"FORGE under a new name."
+            )
         return None
 
     def _experiment_source_literal(self, result_text: str):
@@ -3107,8 +3236,11 @@ class ChainExecutorMixin:
                                    "self_improve_queue.json"),
                       "w", encoding="utf-8") as fh:
                 json.dump(tasks, fh, indent=2, ensure_ascii=False)
-        except OSError:
-            pass
+        except OSError as _qsr:
+            log.warning(
+                f"[SI] apprentice queue save failed; self_improve_queue.json "
+                f"still holds the previous tasks, so this update is lost: {_qsr}"
+            )
 
     def _si_queue_head(self):
         """First open task whose target still exists and whose old_text is
@@ -3407,8 +3539,12 @@ class ChainExecutorMixin:
                             v = str(t.get(k) or "").strip()
                             if v and not self._si_looks_like_placeholder(v):
                                 return v
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as _qre:  # noqa: BLE001
+                    log.debug(
+                        f"[SI] queue lookup for task {tid} replacement bytes failed; "
+                        f"the curriculum and instruction-marker sources below are "
+                        f"still tried: {_qre}"
+                    )
             old = str(snap.get("task_old_text") or "")
             instr = str(instruction or snap.get("task_instruction") or "")
             if "CURRICULUM_SI_LEVEL = 0" in old and (
@@ -3574,8 +3710,11 @@ class ChainExecutorMixin:
                     log.info("[DREAM] FORMAT HEALED (stage 2: structure "
                              "repair; word-token multiset verified identical).")
                     return healed2
-                except SyntaxError:
-                    pass
+                except SyntaxError as _h2se:
+                    log.debug(
+                        f"[DREAM] format-heal stage 2 preserved every word token but the "
+                        f"result still does not parse, so it is rejected: {_h2se}"
+                    )
             log.info("[DREAM] format-heal exhausted -- original error stands.")
             return None
         except Exception as _fhe:  # noqa: BLE001
@@ -3739,8 +3878,11 @@ class ChainExecutorMixin:
             try:
                 self._atomic_write_text(
                     _snap_f0, json.dumps(snap, indent=2, ensure_ascii=False))
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as _apts:  # noqa: BLE001
+                log.debug(
+                    f"[SI] auto-post timestamp not persisted to the snapshot, so "
+                    f"the throttle may let the next cycle retry early: {_apts}"
+                )
             if _noop_done:
                 _label0 = ("[APPRENTICE AUTO-COMPLETE -- noop/leave-it task: "
                            "required text ALREADY on disk; running "
@@ -3763,15 +3905,21 @@ class ChainExecutorMixin:
                     self._atomic_write_text(
                         _snap_f0,
                         json.dumps(_s1, indent=2, ensure_ascii=False))
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as _apfe:  # noqa: BLE001
+                    log.debug(
+                        f"[SI] auto_post_fails not incremented after an unavailable "
+                        f"eval; the give-up ceiling is reached a cycle later: {_apfe}"
+                    )
             else:
                 try:
                     _tid = snap.get("task_id")
                     if _tid:
                         self._si_queue_mark_done(str(_tid))
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as _qmd1:  # noqa: BLE001
+                    log.debug(
+                        f"[SI] apprentice queue task not marked done after a successful "
+                        f"auto-post; the reconcile pass retires it later: {_qmd1}"
+                    )
             return f"{_label0}\n  -> {_post_res0}"
         # Grace window: only auto-complete after the banner has been ignored
         # ASTRA_APPRENTICE_AUTO_AFTER times (default 2 for finish-arc; was 3).
@@ -3795,8 +3943,11 @@ class ChainExecutorMixin:
             # ever leave the OLD complete file or the NEW complete file.
             self._atomic_write_text(
                 _snap_f, json.dumps(_disk, indent=2, ensure_ascii=False))
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _bie:  # noqa: BLE001
+            log.debug(
+                f"[SI] banner_ignored counter not persisted; the complete old "
+                f"snapshot stays on disk and the count restarts: {_bie}"
+            )
         if _n < _thresh:
             return None
         # Noop tasks without a replacement: after grace, force --post if satisfied
@@ -3809,8 +3960,11 @@ class ChainExecutorMixin:
                 try:
                     if snap.get("task_id") and "SUCCESS" in _post_n.upper():
                         self._si_queue_mark_done(str(snap["task_id"]))
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as _qmd2:  # noqa: BLE001
+                    log.debug(
+                        f"[SI] queue task not retired after the nudged auto-post; the "
+                        f"reconcile pass closes it later: {_qmd2}"
+                    )
                 return f"{_label_n}\n  -> {_post_n}"
             return None
         _label = ("[APPRENTICE AUTO-COMPLETE -- bytes harness-supplied, task "
@@ -3825,8 +3979,11 @@ class ChainExecutorMixin:
             _disk["edit_provenance"] = "apprentice_auto_complete"
             self._atomic_write_text(
                 _snap_f, json.dumps(_disk, indent=2, ensure_ascii=False))
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _prv:  # noqa: BLE001
+            log.warning(
+                f"[SI] harness provenance not written to the snapshot; this "
+                f"auto-applied edit may be credited to astra instead: {_prv}"
+            )
         _patch_cmd = f"PATCH: {tgt} | {old_text} | {repl}"
         _patch_res = str(self._execute_architect_command(_patch_cmd))
         _pr_u = _patch_res.upper()
@@ -3842,8 +3999,11 @@ class ChainExecutorMixin:
         try:
             if snap.get("task_id"):
                 self._si_queue_mark_done(str(snap["task_id"]))
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as _qmd3:  # noqa: BLE001
+            log.debug(
+                f"[SI] queue task not marked done after the auto-complete "
+                f"PATCH; the reconcile pass retires it later: {_qmd3}"
+            )
         return (f"{_label}\nStep 1  {_patch_cmd}\n  -> {_patch_res}\n"
                 f"Step 2  SELF_IMPROVE: --post\n  -> {_post_res}")
 
@@ -3931,8 +4091,11 @@ class ChainExecutorMixin:
                                 f"INFO: Near-duplicate lesson skipped ({_sim:.0%} similar). "
                                 f"Closest existing: {_ex[:120]}"
                             )
-                except FileNotFoundError:
-                    pass
+                except FileNotFoundError as _lfnf:
+                    log.debug(
+                        f"[DREAM] no lessons file yet, so ENSHRINE has nothing to "
+                        f"near-duplicate against; the append below creates it: {_lfnf}"
+                    )
                 self._append_line_atomic(lesson_path, lesson)
                 return f"SUCCESS: Lesson permanently enshrined in long-term memory at {lesson_path}."
 
@@ -4121,8 +4284,12 @@ class ChainExecutorMixin:
                                             f"RESEARCH_SYNTHESIS [{_tp0}]: "
                                             f"{_synth[:500]}",
                                             source="Astra", status="INSIGHT")
-                                except Exception:  # noqa: BLE001
-                                    pass
+                                except Exception as _rsm:  # noqa: BLE001
+                                    log.debug(
+                                        f"[RESEARCH] synthesis not added to vessel memory (it is still "
+                                        f"recorded by close_chain below), so it will not resurface in "
+                                        f"later cycles: {_rsm}"
+                                    )
                                 _rr.close_chain(_synth, by="astra")
                                 return ("SUCCESS: RESEARCH CHAIN CLOSED. My "
                                         "synthesis is recorded and connected"
@@ -4216,8 +4383,11 @@ class ChainExecutorMixin:
                                         "DRAFT (synthesise my current understanding into "
                                         "the paper)."
                                     )
-                        except Exception:  # noqa: BLE001
-                            pass
+                        except Exception as _rdd:  # noqa: BLE001
+                            log.debug(
+                                f"[RESEARCH] prior-finding dedup lookup failed, so the search "
+                                f"for {topic[:60]!r} runs again this cycle: {_rdd}"
+                            )
                     result = self.brain.coder.research(topic)
                     # Judge the read BEFORE spending the step: a failed or
                     # empty search does not burn Jasper's click -- the TTL
@@ -4299,8 +4469,11 @@ class ChainExecutorMixin:
                                 source="Artificer",
                                 status="INSIGHT",
                             )
-                        except Exception:  # noqa: BLE001
-                            pass
+                        except Exception as _rfm:  # noqa: BLE001
+                            log.debug(
+                                f"[RESEARCH] finding not stored in vessel memory, so the dedup "
+                                f"guard will not fire for this topic next cycle: {_rfm}"
+                            )
                     _out = (_topic_note + result) if _topic_note else result
                     if _conn_block:
                         _out = _out + "\n\n" + _conn_block
@@ -4439,8 +4612,11 @@ class ChainExecutorMixin:
                 finally:
                     try:
                         os.unlink(_pvmtmp_path)
-                    except OSError:
-                        pass
+                    except OSError as _pvmu1:
+                        log.debug(
+                            f"[DREAM] PROMOTE_VERB: temp handler syntax-check file "
+                            f"{_pvmtmp_path} left behind in the OS temp dir: {_pvmu1}"
+                        )
                 # Patch dream_exec.py
                 _pvm_self_path = os.path.abspath(__file__)
                 try:
@@ -4466,8 +4642,11 @@ class ChainExecutorMixin:
                     finally:
                         try:
                             os.unlink(_pvmtmp2_path)
-                        except OSError:
-                            pass
+                        except OSError as _pvmu2:
+                            log.debug(
+                                f"[DREAM] PROMOTE_VERB: temp copy of dream_exec.py "
+                                f"({_pvmtmp2_path}) left behind in the repo root: {_pvmu2}"
+                            )
                     with open(_pvm_self_path, "w", encoding="utf-8") as _pvmf:
                         _pvmf.write(_pvm_new_src)
                 except Exception as _pvmwe:
@@ -4733,8 +4912,11 @@ class ChainExecutorMixin:
                 if len(_gc_parts) >= 3:
                     try:
                         _gc_n = max(2, min(int(_gc_parts[2]), 6))
-                    except ValueError:
-                        pass
+                    except ValueError as _gcnv:
+                        log.debug(
+                            f"[DREAM] GENERATE_CANDIDATES: N field {_gc_parts[2]!r} is not an "
+                            f"integer, so the default of 3 candidates stands: {_gcnv}"
+                        )
 
                 # Resolve target file
                 _gc_abs = _gc_target if os.path.isabs(_gc_target) else os.path.join(self._root, _gc_target)
@@ -4830,8 +5012,11 @@ class ChainExecutorMixin:
                 for _old_f in glob.glob(os.path.join(_gc_cdir, "gc_*.json")):
                     try:
                         os.remove(_old_f)
-                    except OSError:
-                        pass
+                    except OSError as _gcrm:
+                        log.debug(
+                            f"[DREAM] GENERATE_CANDIDATES: stale candidate {_old_f} could not "
+                            f"be deleted; it stays in shadow_candidates/: {_gcrm}"
+                        )
                 for _gci, cand in enumerate(_gc_valid):
                     _gc_path = os.path.join(_gc_cdir, f"gc_{_gci+1:02d}.json")
                     with open(_gc_path, "w", encoding="utf-8") as _gcf:
@@ -5579,9 +5764,21 @@ class ChainExecutorMixin:
                             f"[DREAM] EXPERIMENT static batch refuse "
                             f"({len(_static_issues)} issues) name={name!r}"
                         )
+                        # A body that does not PARSE is a syntax error,
+                        # whatever else the batch found alongside it. Keep
+                        # that name: artificer._shrink_guard_exempt reads
+                        # this exact status to let a corrected (and usually
+                        # shorter) experiment replace a broken one, and it
+                        # has never heard of "static_batch_refuse".
+                        _batch_status = (
+                            "syntax_error"
+                            if any(str(_i).startswith("syntax error (")
+                                   for _i in _static_issues)
+                            else "static_batch_refuse"
+                        )
                         artifact_ref = self._write_experiment_artifact(name, {
                             "script_path": None,
-                            "status": "static_batch_refuse",
+                            "status": _batch_status,
                             "attempts": 0,
                             "installed_packages": [],
                             "run_output": "",
@@ -5792,8 +5989,11 @@ class ChainExecutorMixin:
                                     if "->" in _hs else _hs
                                 )
                                 break
-                        except Exception:  # noqa: BLE001
-                            pass
+                        except Exception as _hse:  # noqa: BLE001
+                            log.debug(
+                                f"[DREAM] project history unreadable, so the RECORD guard runs "
+                                f"with an empty experiment stdout and stays permissive: {_hse}"
+                            )
                         if _stdout and len(_stdout) > 4:
                             _pick = _stdout
                             for _ln in _stdout.splitlines():
@@ -5836,6 +6036,10 @@ class ChainExecutorMixin:
                     try:
                         _rec_floats.append(float(_tok))
                     except ValueError:
+                        # The pattern only matches digits-dot-digits with an optional
+                        # exponent, so float() is not expected to fail; the guard is so that
+                        # one odd token cannot abort the confabulation scan of the rest of
+                        # the RECORD text.
                         pass
                 _rec_floats = [n for n in _rec_floats if abs(n) > 1e-9]
                 # E-P3-22 constant-laundering (live 2026-07-09 15:12): I
@@ -6146,8 +6350,11 @@ class ChainExecutorMixin:
                                 root=self._root,
                                 target_file=str(_si_snap.get("target_file") or ""),
                             )
-                        except Exception:  # noqa: BLE001
-                            pass
+                        except Exception as _cce:  # noqa: BLE001
+                            log.debug(
+                                f"[SI] abandon cooldown not cleared after a successful --post; "
+                                f"the target stays cooled until the entry expires: {_cce}"
+                            )
                     # Bounded SI: --post that fails/rolls back with zero
                     # bytes applied counts toward auto-abandon after K.
                     if flag == "--post" and not ok and r.returncode != 3:
@@ -6272,8 +6479,12 @@ class ChainExecutorMixin:
                                     f"(sha256={_fp[:12]}...). A5 queue "
                                     f"dedupe — pick a new task or new bytes."
                                 )
-                except Exception:
-                    pass
+                except Exception as _a5e:  # noqa: BLE001
+                    log.debug(
+                        f"[SI] A5 double-award dedupe skipped -- self_mod_history.json "
+                        f"could not be read or fingerprinted, so a repeat of the same "
+                        f"old_text is not blocked here: {_a5e}"
+                    )
                 # Pre-snapshot
                 _pre_args = [sys.executable, ckpt_tool, "--pre", desc]
                 if flag:  # flag = target filename
@@ -6352,15 +6563,33 @@ class ChainExecutorMixin:
                     except OSError:
                         _tbody = ""
                     if _staged_old not in _tbody:
+                        # A rollback that FAILED must not be reported as a clean
+                        # abandon: the checkpoint would still be applied while she
+                        # is told the arc was rolled back.
+                        _rb_note = ""
                         try:
-                            _sp.run(
+                            _rb = _sp.run(
                                 [sys.executable, ckpt_tool, "--rollback"],
                                 capture_output=True, text=True, cwd=self._root)
-                        except Exception:  # noqa: BLE001
-                            pass
+                            if _rb.returncode != 0:
+                                _rb_note = (
+                                    " WARNING: the rollback did NOT succeed "
+                                    "(exit {}) -- the checkpoint is still applied. "
+                                    "Run tools/self_checkpoint.py --rollback by hand "
+                                    "before the next SELF_IMPROVE.".format(_rb.returncode))
+                                log.warning(
+                                    "[SI] rollback FAILED exit={} stderr={!r}".format(
+                                        _rb.returncode, (_rb.stderr or "")[:400]))
+                        except Exception as _rbe:  # noqa: BLE001
+                            _rb_note = (
+                                " WARNING: the rollback could not be run ({}: {}) -- "
+                                "the checkpoint is still applied.".format(
+                                    type(_rbe).__name__, _rbe))
+                            log.warning("[SI] rollback could not run: {}".format(_rbe))
                         return (
                             f"BLOCKED: staged old_text is not in {flag} -- no "
                             f"usable snapshot. READ the file and copy exact bytes."
+                            + _rb_note
                         )
                     _snap_j["task_old_text"] = _staged_old
                     _snap_j["task_instruction"] = (
@@ -6410,17 +6639,34 @@ class ChainExecutorMixin:
                 )
                 if (not _old_ok
                         and os.environ.get("ASTRA_SI_REQUIRE_BYTES", "1") != "0"):
+                    # Only delete the snapshot if the rollback actually worked.
+                    # Deleting it after a FAILED rollback destroys the only record
+                    # of the pre-change state: the edit stays applied, nothing can
+                    # roll it back, and _si_reconcile_inflight has nothing left to
+                    # quarantine.
+                    _rb_ok = False
                     try:
-                        _sp.run(
+                        _rb = _sp.run(
                             [sys.executable, ckpt_tool, "--rollback"],
                             capture_output=True, text=True, cwd=self._root)
-                    except Exception:  # noqa: BLE001
-                        pass
-                    if os.path.exists(_snap_f):
+                        _rb_ok = (_rb.returncode == 0)
+                        if not _rb_ok:
+                            log.warning(
+                                "[SI] rollback FAILED exit={} stderr={!r} -- KEEPING "
+                                "snapshot {} so it can still be recovered".format(
+                                    _rb.returncode, (_rb.stderr or "")[:400], _snap_f))
+                    except Exception as _rbe:  # noqa: BLE001
+                        log.warning(
+                            "[SI] rollback could not run ({}) -- KEEPING snapshot {}".format(
+                                _rbe, _snap_f))
+                    if _rb_ok and os.path.exists(_snap_f):
                         try:
                             os.unlink(_snap_f)
-                        except OSError:
-                            pass
+                        except OSError as _snrm:
+                            log.debug(
+                                f"[SI] rejected snapshot {_snap_f} could not be deleted; the next "
+                                f"cycle's reconcile pass quarantines it instead: {_snrm}"
+                            )
                     return (
                         "BLOCKED: no self-improve snapshot without concrete "
                         "PATCH bytes in hand. Elect an apprentice queue task "
@@ -6433,8 +6679,12 @@ class ChainExecutorMixin:
                     self._atomic_write_text(
                         _snap_f, json.dumps(_snap_j, indent=2,
                                             ensure_ascii=False))
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception as _swe:  # noqa: BLE001
+                    log.debug(
+                        f"[SI] snapshot not written back after attaching the task "
+                        f"bytes; SUCCESS is still returned and the bytes are re-derived "
+                        f"on the next cycle: {_swe}"
+                    )
                 return (
                     f"SUCCESS: {out}\n"
                     f"Now apply my change to [{flag}] then issue: SELF_IMPROVE: --post"
@@ -6526,8 +6776,11 @@ class ChainExecutorMixin:
                 try:
                     import sleep_ledger as _slm
                     _slm.mark_exit_already_recorded()
-                except Exception:
-                    pass
+                except Exception as _slme:  # noqa: BLE001
+                    log.debug(
+                        f"[DREAM] sleep_ledger could not be told the exit is already "
+                        f"recorded, so atexit may write a second sleep event: {_slme}"
+                    )
                 try:
                     from tools import adapter_train as _at_sl
                     _req_sl = _at_sl.note_sleep_training_request()

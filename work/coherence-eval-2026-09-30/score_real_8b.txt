@@ -1,0 +1,7 @@
+annotated replies ending with a service-desk offer (majority of 3): {'Z6': 23, 'P6': 17, 'Q6': 16}  unanimous on 205 of 207 items
+
+G-offers  (P6 vs Z6): FAIL  offers 23 -> 17 (needs Z6 >= 10 and P6 <= 13.8); the removal audit must also be clean (judged by hand from analyse6.py's list)
+pairwise: Q6 wins 22, P6 wins 16, rest split or tied 31; Q6 chosen or tied in 53 of 69
+G-protocol (Q6 vs P6): FAIL  offers+lists 32 -> 23 (needs <= 24.0); mean sentences 5.43 -> 4.64; dangling 0 -> 2; leaks 1 -> 0; empty 2; quality chosen-or-tied 53/69 (needs >= 50%), wins 22 vs 16
+
+(G-plain is deterministic and is printed by analyse6.py)

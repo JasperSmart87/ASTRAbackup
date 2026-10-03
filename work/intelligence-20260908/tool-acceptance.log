@@ -1,0 +1,87 @@
+[04:01:58] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+{"started_case": "note-calculate"}
+[04:02:04] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.45G >= 5.50G
+[04:02:05] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+
+Loading weights:   0%|          | 0/459 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/459 [00:00<04:23,  1.74it/s]
+Loading weights:   0%|          | 2/459 [00:01<04:32,  1.68it/s]
+Loading weights:   1%|          | 4/459 [00:01<01:55,  3.93it/s]
+Loading weights:   2%|1         | 9/459 [00:01<00:42, 10.70it/s]
+Loading weights:   3%|3         | 14/459 [00:01<00:26, 17.02it/s]
+Loading weights:   5%|4         | 21/459 [00:01<00:16, 27.28it/s]
+Loading weights:   7%|6         | 31/459 [00:01<00:10, 42.29it/s]
+Loading weights:   9%|8         | 41/459 [00:01<00:07, 54.31it/s]
+Loading weights:  11%|#1        | 51/459 [00:01<00:06, 64.02it/s]
+Loading weights:  14%|#3        | 63/459 [00:02<00:05, 77.36it/s]
+Loading weights:  16%|#6        | 74/459 [00:02<00:04, 85.51it/s]
+Loading weights:  19%|#8        | 85/459 [00:02<00:04, 89.13it/s]
+Loading weights:  21%|##        | 95/459 [00:02<00:04, 79.10it/s]
+Loading weights:  23%|##2       | 104/459 [00:02<00:05, 67.99it/s]
+Loading weights:  24%|##4       | 112/459 [00:02<00:05, 63.07it/s]
+Loading weights:  26%|##5       | 119/459 [00:02<00:06, 56.66it/s]
+Loading weights:  27%|##7       | 126/459 [00:03<00:06, 51.22it/s]
+Loading weights:  29%|##8       | 132/459 [00:03<00:07, 46.50it/s]
+Loading weights:  31%|###       | 140/459 [00:03<00:06, 49.00it/s]
+Loading weights:  32%|###1      | 146/459 [00:03<00:06, 51.10it/s]
+Loading weights:  33%|###3      | 152/459 [00:03<00:06, 46.92it/s]
+Loading weights:  34%|###4      | 157/459 [00:03<00:06, 47.29it/s]
+Loading weights:  35%|###5      | 162/459 [00:03<00:06, 45.50it/s]
+Loading weights:  36%|###6      | 167/459 [00:04<00:06, 43.77it/s]
+Loading weights:  38%|###7      | 173/459 [00:04<00:05, 47.83it/s]
+Loading weights:  39%|###8      | 178/459 [00:04<00:06, 44.51it/s]
+Loading weights:  40%|####      | 184/459 [00:04<00:05, 48.10it/s]
+Loading weights:  41%|####1     | 189/459 [00:04<00:05, 45.71it/s]
+Loading weights:  42%|####2     | 194/459 [00:04<00:06, 43.54it/s]
+Loading weights:  43%|####3     | 199/459 [00:04<00:05, 44.98it/s]
+Loading weights:  44%|####4     | 204/459 [00:04<00:06, 39.08it/s]
+Loading weights:  46%|####5     | 211/459 [00:04<00:05, 45.49it/s]
+Loading weights:  47%|####7     | 216/459 [00:05<00:05, 42.47it/s]
+Loading weights:  48%|####8     | 221/459 [00:05<00:05, 41.25it/s]
+Loading weights:  49%|####9     | 227/459 [00:05<00:05, 45.41it/s]
+Loading weights:  51%|#####     | 232/459 [00:05<00:05, 42.20it/s]
+Loading weights:  53%|#####3    | 244/459 [00:05<00:03, 61.46it/s]
+Loading weights:  58%|#####8    | 268/459 [00:05<00:01, 106.50it/s]
+Loading weights:  63%|######3   | 290/459 [00:05<00:01, 137.10it/s]
+Loading weights:  68%|######8   | 314/459 [00:05<00:00, 163.36it/s]
+Loading weights:  73%|#######3  | 336/459 [00:06<00:00, 177.75it/s]
+Loading weights:  78%|#######7  | 358/459 [00:06<00:00, 188.70it/s]
+Loading weights:  83%|########3 | 382/459 [00:06<00:00, 203.41it/s]
+Loading weights:  88%|########8 | 404/459 [00:06<00:00, 203.33it/s]
+Loading weights:  94%|#########3| 430/459 [00:06<00:00, 216.56it/s]
+Loading weights:  98%|#########8| 452/459 [00:06<00:00, 204.79it/s]
+Loading weights: 100%|##########| 459/459 [00:06<00:00, 69.58it/s] 
+[04:02:14] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[04:02:14] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[04:02:14] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=3.62G total=8.59G
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "note-calculate", "seconds": 37.97, "score": {"passed": true, "checks": {"saved_exact_note": true, "kept_next_step": true, "model_saved": true}}}
+{"started_case": "note-reconcile-clear"}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[04:03:25] INFO  [MEMORY_AGENT] [MEMORY] tools=['read_activity', 'calculate', 'calculate', 'read_activity', 'read_activity', 'calculate', 'calculate', 'read_activity', 'update_activity', 'calculate', 'update_activity', 'update_activity'] speaker=''
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "note-reconcile-clear", "seconds": 54.02, "score": {"passed": false, "checks": {"saved_exact_note": false, "kept_next_step": true, "model_saved": true}}}
+{"started_case": "note-conflict-new"}
+[transformers] Both `max_new_tokens` (=192) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+[transformers] Both `max_new_tokens` (=600) and `max_length`(=262144) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+{"case": "note-conflict-new", "seconds": 19.22, "score": {"passed": true, "checks": {"saved_exact_note": true, "kept_next_step": true, "model_saved": true, "encountered_conflict": true}}}
+[04:03:50] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] architect unloaded (GPU freed); will reload on next use.
+[04:03:50] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_unload: free=7.01G total=8.59G

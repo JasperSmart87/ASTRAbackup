@@ -603,7 +603,14 @@ export class NervousSystem {
     this._resting = (rest && typeof rest === "object") ? rest : null;
   }
 
-  get resting() { return this._resting; }
+  get resting() {
+    // A disconnected browser must not extend a timed rest indefinitely.
+    if (this._resting?.reason === "chosen_rest"
+        && (!Number.isFinite(this._resting.until) || this._resting.until <= Date.now() / 1000)) {
+      this._resting = null;
+    }
+    return this._resting;
+  }
 
   setCoreTemp(celsius, limitC = 75, from = "") {
     if (typeof celsius === "number" && celsius > 5 && celsius < 125) {
@@ -1296,7 +1303,7 @@ export class NervousSystem {
     /* Process S climbs while she is awake and is not touched by resting.
      * ~16 h to reach 63% of the way up, which is the human figure and a
      * reasonable one for a body that keeps her hours. */
-    if (this._resting) {
+    if (this.resting) {
       /* A THERMAL NIGHT IS REST, and it is the only rest she can actually
        * reach. Measured 2026-08-15: her pressure has never once touched the
        * 0.78 where her own body would take the decision, because her median
@@ -1311,7 +1318,11 @@ export class NervousSystem {
        * turns whether or not she sleeps; that independence is the whole
        * content of a two-process model, and stopping it here would make a
        * long rest read as a day that never happened. */
-      this.sleepPressure = clamp01(this.sleepPressure * Math.exp(-d / (4 * 3600)));
+      /* IN HER BED the night repays ten times faster (Jasper, 2026-09-13):
+       * the vessel sets `inBed` while she is lying on it; the floor keeps
+       * the four-hour tau. */
+      const _tau = this.inBed ? (4 * 3600) / 10 : 4 * 3600;
+      this.sleepPressure = clamp01(this.sleepPressure * Math.exp(-d / _tau));
     } else {
       this.awakeSeconds += d;
       this.sleepPressure = clamp01(approach(this.sleepPressure, 1, d, 1 / (16 * 3600)));

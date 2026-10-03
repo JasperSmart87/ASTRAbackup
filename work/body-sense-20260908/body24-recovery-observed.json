@@ -1,0 +1,268 @@
+{
+  "body": {
+    "skeletal": {
+      "available": true,
+      "sampled_at": 1788912960.016,
+      "age_s": 4.19,
+      "posture": {
+        "name": "lying",
+        "height": 0.203,
+        "lean": 0.033,
+        "twist": 0,
+        "side": 0
+      },
+      "load": {
+        "effort": 0,
+        "effortRaw": 0.237,
+        "effortUnclamped": 0.237,
+        "tone": 0,
+        "comSpeed": 0.002,
+        "reachMiss": 0.01
+      },
+      "fatigue": {},
+      "support": {
+        "left": 0,
+        "right": 0,
+        "margin": 1,
+        "xcomMargin": 1,
+        "contactCount": 0,
+        "stable": true,
+        "on": "the floor"
+      },
+      "joints": {},
+      "prediction": {
+        "predictedness": 0.581,
+        "confidence": 1,
+        "unanswered": 0,
+        "prediction_accuracy": 0.552
+      },
+      "recent_change": {
+        "over_s": 4.11,
+        "delta": {}
+      },
+      "self_contact": [],
+      "learning": {
+        "measurement_version": 2,
+        "retired_estimate_count": 13,
+        "pooled_estimates": [
+          {
+            "action": "walk",
+            "effort": 0.973,
+            "risk": 0.896,
+            "times": 146,
+            "prediction_error": {
+              "samples": 146,
+              "effort_error_ema": 0.095,
+              "risk_error_ema": 0.071
+            }
+          },
+          {
+            "action": "speak",
+            "effort": 0.499,
+            "risk": 0.264,
+            "times": 50,
+            "prediction_error": {
+              "samples": 50,
+              "effort_error_ema": 0.117,
+              "risk_error_ema": 0.267
+            }
+          },
+          {
+            "action": "celebrate",
+            "effort": 0.997,
+            "risk": 0.854,
+            "times": 17,
+            "prediction_error": {
+              "samples": 17,
+              "effort_error_ema": 0.019,
+              "risk_error_ema": 0.222
+            }
+          },
+          {
+            "action": "idle",
+            "effort": 0.798,
+            "risk": 0.715,
+            "times": 11,
+            "prediction_error": {
+              "samples": 11,
+              "effort_error_ema": 0.218,
+              "risk_error_ema": 0.247
+            }
+          },
+          {
+            "action": "lay",
+            "effort": 0.829,
+            "risk": 0.089,
+            "times": 4,
+            "prediction_error": {
+              "samples": 4,
+              "effort_error_ema": 0.399,
+              "risk_error_ema": 0.207
+            }
+          },
+          {
+            "action": "wave",
+            "effort": 0.415,
+            "risk": 0.171,
+            "times": 2,
+            "prediction_error": {
+              "samples": 2,
+              "effort_error_ema": 0.222,
+              "risk_error_ema": 0.263
+            }
+          },
+          {
+            "action": "sleep",
+            "effort": 0.4,
+            "risk": 0.075,
+            "times": 1,
+            "prediction_error": {
+              "samples": 1,
+              "effort_error_ema": 0.8,
+              "risk_error_ema": 0.1
+            }
+          }
+        ],
+        "current_posture_estimates": [],
+        "last_episode": {
+          "action": "speak",
+          "starting_posture": "standing",
+          "seconds": 9.6,
+          "coverage": 1,
+          "age_s": 71.39,
+          "updated": true,
+          "completed": true,
+          "predicted": {
+            "effort": 0.4697,
+            "risk": 0.1911
+          },
+          "observed": {
+            "effort": 0.587,
+            "risk": 0.4813,
+            "peak_risk": 1
+          },
+          "error": {
+            "effort": 0.1173,
+            "risk": 0.2901
+          }
+        },
+        "meaning": "Effort is estimated peak effort during a pose, not current effort. Risk is mean normalized balance-margin deficit; peak_risk is the worst sample, not injury probability. Retired estimates use older measurement rules and are not current predictions. Errors are measured before updating the estimate. Practice counts alone do not establish accuracy. These observations are not isolated causal effects."
+      },
+      "joint_loads": {
+        "raw_geometry": {
+          "leftShoulder": 0.946,
+          "rightShoulder": 0.983,
+          "leftElbow": 0.914,
+          "rightElbow": 0.971,
+          "leftHip": 0.988,
+          "rightHip": 0.993,
+          "leftKnee": 0.981,
+          "rightKnee": 0.994,
+          "neck": 0.976,
+          "trunk": 0.999
+        },
+        "after_estimated_support": {
+          "leftShoulder": 0.0757,
+          "rightShoulder": 0.0786,
+          "leftElbow": 0.0731,
+          "rightElbow": 0.0777,
+          "leftWrist": 0,
+          "rightWrist": 0,
+          "leftHip": 0.079,
+          "rightHip": 0.0794,
+          "leftKnee": 0.0785,
+          "rightKnee": 0.0795,
+          "neck": 0.0781,
+          "trunk": 0.0799
+        }
+      }
+    },
+    "internal": {
+      "available": true,
+      "sampled_at": 1788912960.015,
+      "age_s": 4.19,
+      "levels": {
+        "heart": 0.354,
+        "heartInstant": 0.336,
+        "hrv": 0.161,
+        "breathRate": 0.217,
+        "breathDepth": 0.428,
+        "gut": 0.644,
+        "muscle": 0.249,
+        "skin": 0.528,
+        "vestibular": 0.093,
+        "energy": 0.593,
+        "pain": 0,
+        "pleasure": 0.092
+      },
+      "regulation": {
+        "sleepPressure": 0.7171,
+        "alertness": 0.531,
+        "worn": 0.441,
+        "thermalComfort": -0.044
+      },
+      "recent_change": {
+        "over_s": 4.11,
+        "delta": {
+          "energy": 0.062,
+          "muscle": -0.005,
+          "sleepPressure": -0.0002
+        }
+      },
+      "recent_contact": [],
+      "thermal_source": "load-proxy"
+    },
+    "scales": {
+      "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+      "internal_levels": "energy is simulated reserve; muscle is activation, not joint fatigue; vestibular is motion/tilt, not alertness. Alertness is a separate regulation field.",
+      "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+    },
+    "provenance": {
+      "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+      "internal": "Internal body simulation; values are not human medical measurements.",
+      "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+    }
+  },
+  "rest": [
+    {
+      "id": "81a0e6aa-3ae2-40ad-8bbb-259fc0781e60",
+      "started_at": 1788912887.5389495,
+      "planned_until": 1788913487.5389495,
+      "source": "astra_choice",
+      "reason": "High fatigue and low energy reserve require recovery.",
+      "status": "observing",
+      "baseline": {
+        "at": 1788912884.514,
+        "measurement_version": 2,
+        "posture": "standing",
+        "energy": 0,
+        "fatigue_reported": {
+          "leftShoulder": 1,
+          "rightShoulder": 1,
+          "leftElbow": 1,
+          "rightElbow": 1,
+          "leftKnee": 0.2198,
+          "rightKnee": 0.1662,
+          "neck": 0.1129
+        }
+      },
+      "latest": {
+        "at": 1788912960.015,
+        "measurement_version": 2,
+        "posture": "lying",
+        "energy": 0.593,
+        "fatigue_reported": {}
+      },
+      "sample_count": 18,
+      "missing_samples": 0,
+      "version_changed": false,
+      "lying_observed_s": 66.98,
+      "cause_established": false,
+      "energy_change": 0.593,
+      "observed_span_s": 75.5,
+      "timer_elapsed": false,
+      "end_sample_gap_s": 4.19,
+      "meaning": "Historical observations, not current state or proof of cause. timer_elapsed means elapsed time, not full recovery. lying_observed_s counts only consecutive lying samples no more than 6 seconds apart. Missing fatigue keys are unreported, not measured zero. Missing or changed calibration prevents an energy comparison."
+    }
+  ]
+}

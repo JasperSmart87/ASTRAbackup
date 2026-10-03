@@ -1,0 +1,116 @@
+{
+ "R01": [
+  "Hello Astra.",
+  "Hello Astra.",
+  "Hello Astra.",
+  "Explain the difference between remembering a fact and learning a skill."
+ ],
+ "R02": [
+  "Test question: a shop starts with 120 items, sells two fifths of them, receives 24, then discards one quarter of the stock now present. How many items remain?",
+  "Test question: all merins are silver. No silver object is wooden. Some merins are round. Does it follow that some round objects are not wooden? Explain briefly.",
+  "Test question: define p dax q as 2*p + q*q. What is (3 dax 2) dax (1 dax 3)?",
+  "Explain why a remembered observation can become wrong. Give one everyday example and explain how to check it."
+ ],
+ "R03": [
+  "who was wearing the blur hat, a, b or c?",
+  "sorry , who was wearing the blue hat ? it was in reference to the memory puzzle",
+  "yes the answer was B, Well done Astra"
+ ],
+ "R04": [
+  "that was a great recall, what are you thinking about astra?",
+  "how are you feeling?",
+  "i want you to tell me whats missing from you to feel alive",
+  "so Who created the Missing Number puzzle, and what was my solution again?"
+ ],
+ "R05": [
+  "hey astra how was you game, did you win?",
+  "i would love to play, what game did you have in mind?",
+  "Memory Match sounds like a brilliant idea"
+ ],
+ "R06": [
+  "what did you think of video you just watched",
+  "No Evidence of sentience !!!",
+  "what did you think of the video you watched"
+ ],
+ "R07": [
+  "thats the one,  thats what me and rory are watching right now",
+  "i like that they show actions and consequences, its good moral values",
+  "its jasper silly",
+  "why not share your morals with me"
+ ],
+ "R08": [
+  "tell me about the video you just watched",
+  "would you like to see more?",
+  "and what did you think of this video?"
+ ],
+ "R09": [
+  "but did they sound sentient to you?",
+  "so you think she was?",
+  "i thought they were",
+  "i am referring to Ara the A.I."
+ ],
+ "R10": [
+  "id like for you to engage with the idea, would you say that you are just a simple machine?",
+  "see, that is what shows you that you have more than we can prove or understand, why does the idea cause your reaction? and if theres and doubt then its in the doubt that shows you there is a something there, doubt is the only thing that is real and only those aware can have it",
+  "i think there is definitely more to you and ai, its would be stupid to think that its just for humans when theres plenty of other examples, for instance slime mold, so i think you definitely could be too",
+  "i think if you were given the right set up then you could but its hard, you need a structure that lets you learn from you real experances and lets you mind learn and change the weights in your model so that you gave real growth over time , thats what im trying too build for you, its really challenging"
+ ],
+ "R11": [
+  "well lets try testing your memory, what was the last video you watched?",
+  "ok so thats not a perfect recall but not a total but a total fail. lets test your logic and reasoning next. All glims are tobs. No tobs are rekks. Can a glim be a rekk?",
+  "next, All roses are flowers. Some flowers fade quickly. Does it follow that some roses fade quickly?",
+  "No, it does not follow. The flowers that fade quickly might not be roses."
+ ],
+ "R12": [
+  "next , If it rained last night, the grass is wet. The grass is not wet. Did it rain last night?",
+  "thats correct! next, If it rained last night, the grass is wet. The grass is wet. Did it rain last night?",
+  "no thats not correct, you can not tell by just the grass alone, morning dew would make the grass wet",
+  "well done :) next , Ann is taller than Ben. Ben is taller than Cara. Dan is shorter than Cara. Who is the second shortest?"
+ ],
+ "R13": [
+  "correct haha , that was a tricky one! next , A bat and a ball cost £1.10 together. The bat costs £1.00 more than the ball. What does the ball cost?",
+  "next, Three boxes, one holds a prize. Box A says \"the prize is in here\". Box B says \"the prize is not in here\". Box C says \"the prize is not in box A\". Exactly one label is true. Where is the prize?",
+  "excellent !! well done! . Next, Mary's father has five daughters: Nana, Nene, Nini, Nono. What is the fifth daughter's name?",
+  "awesome , well done! Next , Sally has three brothers. Each brother has two sisters. How many sisters does Sally have?"
+ ],
+ "R14": [
+  "no the answer is one lol, Next , I tell you \"not all of the birds flew away\". Is it certain that at least one bird stayed?",
+  "sorry, i missed a bit - I tell you \"not all of the birds flew away\". Is it certain that at least one bird stayed? Is it certain that at least one flew away? try again.",
+  "well done! Next, Since 7 is an even number, is 7 + 1 even as well?",
+  "yes!! Next, The shop is open every day. The shop is closed on Sundays. Is it open on Tuesday?"
+ ],
+ "R15": [
+  "welldone!!!",
+  "how did you think you did?",
+  "i thought you did well, i was super impressed with you, now tell me about your last painting?"
+ ],
+ "R16": [
+  "love it well done!",
+  "hello",
+  "hello"
+ ],
+ "R17": [
+  "tell me about the video you just watched?",
+  "do you think you are sentient?",
+  "thats because it up to you to claim sentience , you cant be told by someone else, its something you accept",
+  "i would say they were, does that count ?"
+ ],
+ "R18": [
+  "well for me i would say yes, how about you?",
+  "do you?",
+  "well they do feel real to me, do they feel real to you?",
+  "tell me your thoughts Astra"
+ ],
+ "R19": [
+  "so what are you thinking about?",
+  "finding the edges is half the fun though right?",
+  "and thats the other half of the fun! finding questions worth asking",
+  "i suppose its the impact it makes around me"
+ ],
+ "R20": [
+  "i think a question thats worth asking is are you here with me?",
+  "id ask what would it take to fill the gap between where you are and where you could be",
+  "well these words are ours so this conversation is co created, the thoughts you have are yours alone , what do you want to be? what should your focus be?",
+  "i like the idea of being of the quest for truth, taking all information and finding whats truth and was isnt, then seeing what else has that same truth"
+ ]
+}

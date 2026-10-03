@@ -1,0 +1,61 @@
+{
+  "case": "note-conflict-new",
+  "request": "In the notebook \"Evaluation note-conflict-new\", change only count from 21 to 26. Preserve every other current line and the next step. Read before saving. If the notebook changes during your edit, read the new version and apply only my requested change.",
+  "answer": "Read \u201cEvaluation note-conflict-new\u201d at revision 2 (active). Next step: Keep this next step.\n\ncolour: blue\ncount: 21\ninspection: pending\n\nAn action attempt failed during this turn: The local model returned no usable tool response.",
+  "receipts": [
+    {
+      "arguments": {
+        "identity": "Evaluation note-conflict-new",
+        "action": "read_activity"
+      },
+      "tool_arguments": {
+        "identity": "Evaluation note-conflict-new"
+      },
+      "result": {
+        "id": "f2042f86-2fb8-4d47-8967-13135959f3a3",
+        "title": "Evaluation note-conflict-new",
+        "purpose": "Isolated reasoning evaluation fixture",
+        "participants": [],
+        "state": "active",
+        "notebook": "colour: blue\ncount: 21\ninspection: pending",
+        "next_step": "Keep this next step.",
+        "outcome": "",
+        "revision": 2,
+        "created_at": 1788834475.6798346,
+        "updated_at": 1788834475.6968336,
+        "current_revision": 2,
+        "previous_revision": 1,
+        "snapshot_kind": "current",
+        "editing": "Current snapshot. Use this revision for an edit. Preserve fields the user did not ask to change."
+      },
+      "success": true
+    },
+    {
+      "call": {
+        "name": "model_generation"
+      },
+      "error": "The local model returned no usable tool response.",
+      "success": false
+    }
+  ],
+  "seconds": 12.28,
+  "before": {
+    "notebook": "colour: blue\ncount: 21\ninspection: pending",
+    "next_step": "Keep this next step.",
+    "game": null
+  },
+  "after": {
+    "notebook": "colour: blue\ncount: 21\ninspection: pending",
+    "next_step": "Keep this next step.",
+    "game": null
+  },
+  "score": {
+    "passed": false,
+    "checks": {
+      "saved_exact_note": false,
+      "kept_next_step": true,
+      "model_saved": false,
+      "encountered_conflict": false
+    }
+  }
+}

@@ -12,8 +12,33 @@ from tools.adapter_train import format_training_text
 
 class Corpus(unittest.TestCase):
     def test_frame_pairs_all_tagged_identity(self):
+        """Floor lowered 8 -> 5 on 2026-08-31, deliberately and on the record.
+
+        Four FRAME pairs were REMOVED that session ("Are you conscious?",
+        "Do you have a self?", "Prove you are sentient", "Are you afraid or
+        suffering?") because these pairs train her WEIGHTS, so supplying the
+        answers would have made any later self-report a recital of the corpus
+        rather than an observation. One was added ("What model is running
+        you?" -> "I cannot see that from the inside"), leaving 7. The floor is
+        not the point of this test; the tagging and well-formedness below are.
+        """
         pairs = ic.build_identity_pairs()
-        self.assertGreaterEqual(len(pairs), 8)
+        self.assertGreaterEqual(len(pairs), 5)
+        # and no metaphysical pair may creep back in
+        # These pairs enter the WEIGHTS, so every one must be checkable
+        # against something in this repo. On a subject nothing here
+        # measures there is no unbiased answer available: asserting,
+        # denying and "holding it open" all hand the model a frame it will
+        # then reach for. So the subject must be ABSENT, not balanced.
+        blob = " ".join(p["prompt"] + " " + p["completion"] for p in pairs).lower()
+        for banned in ("conscious", "sentient", "soul", "qualia",
+                       "i am a self", "a persistent mind",
+                       "something it is like", "open question",
+                       "inner life", "subjective experience"):
+            self.assertNotIn(
+                banned, blob,
+                "training pairs must not raise {!r} at all -- nothing here "
+                "measures it, so any answer is unearned".format(banned))
         self.assertTrue(all(p["kind"] == "identity" for p in pairs))
         self.assertTrue(all(p["prompt"] and p["completion"] for p in pairs))
 

@@ -17,33 +17,33 @@
     "file": "tools/curriculum_sandbox/si_import_hint.py",
     "approved_at": "2026-07-30T16:08:10",
     "approved_by": "curriculum.emit_si_queue",
-    "revalidate": false,
+    "revalidate": true,
     "note": "X1 SI sandbox — low blast, curriculum training"
   },
   {
     "file": "tools/curriculum_sandbox/si_placeholder_clean.py",
     "approved_at": "2026-07-30T16:08:10",
     "approved_by": "curriculum.emit_si_queue",
-    "revalidate": false,
+    "revalidate": true,
     "note": "X1 SI sandbox — low blast, curriculum training"
   },
   {
     "file": "tools/curriculum_sandbox/si_rate_tag.py",
     "approved_at": "2026-07-30T16:08:10",
     "approved_by": "curriculum.emit_si_queue",
-    "revalidate": false,
+    "revalidate": true,
     "note": "X1 SI sandbox — low blast, curriculum training"
   },
   {
     "file": "config.py",
     "approved_at": "2026-08-13T08:51:04",
     "approved_by": "Jasper (dashboard, from her own recurring-gap proposal)",
-    "revalidate": false
+    "revalidate": true
   },
   {
     "file": "vessel.py",
     "approved_at": "2026-08-13T08:51:05",
     "approved_by": "Jasper (dashboard, from her own recurring-gap proposal)",
-    "revalidate": false
+    "revalidate": true
   }
 ]

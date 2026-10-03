@@ -23,7 +23,9 @@ import numpy as np
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(_HERE)
 sys.path.insert(0, ROOT)
-VIRGIN = r"C:\Astra\ASTRA_virgin_start_FINAL\astra_virgin"
+# Voice assets (piper.exe + the .onnx voice). Repo root by default; point
+# ASTRA_VOICE_ASSETS_DIR elsewhere if they live outside the tree.
+VIRGIN = os.environ.get("ASTRA_VOICE_ASSETS_DIR", "").strip() or ROOT
 PIPER = os.path.join(VIRGIN, "piper", "piper.exe")
 MODEL = os.path.join(VIRGIN, "en_GB-alba-medium.onnx")
 RHY = os.path.join(ROOT, "assets", "rhythms")

@@ -7,8 +7,7 @@
     "instruction": "Set CURRICULUM_SI_LEVEL = 1 in tools/curriculum_sandbox/si_import_hint.py. Keep import_hint() returning 'check local before install: <name>' when level>=1.",
     "new_text_hint": "CURRICULUM_SI_LEVEL = 1",
     "author": "astra",
-    "done": 1786415347.014,
-    "status": "done",
-    "note": "Closed 2026-08-11 as damage repair: she completed this task before 2026-08-05; the golden-path test fixture incident reverted the edit and re-opened the task (Test/test_golden_path.py setup() docstring). The re-opened ghost then claimed mode=self_improve through her free time, where no architect command runs, so it could never complete and blocked her question-tied EXPERIMENTs."
+    "done": "stale: old_text no longer in file",
+    "status": "done"
   }
 ]

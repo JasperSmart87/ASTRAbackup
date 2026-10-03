@@ -1,0 +1,8 @@
+prompts: 45; analysed (the lately block reached the model in every arm): 45; skipped: 0 []
+L0 {'n': 45, 'echo_replies': 16, 'invented_number_replies': 20, 'list_replies': 27, 'emdash_replies': 0, 'empty': 0, 'errors': 0, 'sent_mean': 5.04}
+L1 {'n': 45, 'echo_replies': 15, 'invented_number_replies': 17, 'list_replies': 9, 'emdash_replies': 0, 'empty': 0, 'errors': 0, 'sent_mean': 5.44}
+L2 {'n': 45, 'echo_replies': 15, 'invented_number_replies': 14, 'list_replies': 6, 'emdash_replies': 0, 'empty': 0, 'errors': 0, 'sent_mean': 5.42}
+live files changed: []
+RUN VALID (<= 4 empty or errored replies per arm): True
+
+annotation inputs written: 135 claim items, 90 voice pairs

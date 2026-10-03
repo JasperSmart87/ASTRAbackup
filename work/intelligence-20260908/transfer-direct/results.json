@@ -1,0 +1,127 @@
+{
+  "model": "C:\\Astra\\ASTRA-main\\models\\ministral-3-3b-bf16",
+  "load_seconds": 17.76,
+  "max_tokens": 1024,
+  "seconds_guard": 120,
+  "temperature": 0,
+  "thinking_tokens": 0,
+  "suite": "transfer",
+  "system": "Solve the current task using its supplied facts and rules. You may reason before the final answer inside [THINK] and [/THINK]. Your final response must be only a JSON object with one key, answer. Use the requested answer type. Do not put explanation in that object.",
+  "runner_sha256": "edd1ce62d29e91a229d929c63ad66b8d0387b80d0f881766c21f1335f5ae6aec",
+  "source_hashes": {
+    "local_runtime.py": "65041327ddd3762f7a4cdc2482e10f916c9a6c9d05a6bb4574f9e99543f8b245",
+    "local_architect.py": "dd425e5eda019542fee31cecf18ff64759967f9ef6da4e0af61c0bd9bfd61e65",
+    "tools/intelligence_eval.py": "edd1ce62d29e91a229d929c63ad66b8d0387b80d0f881766c21f1335f5ae6aec"
+  },
+  "results": [
+    {
+      "case": "inventory_new",
+      "prompt": "A workshop starts with 96 pieces, sells 5/12 of them, receives 14, then discards 1/5 of the pieces now present. How many pieces remain?",
+      "expected": 56,
+      "answer": {
+        "type": "integer",
+        "value": 60
+      },
+      "passed": false,
+      "seconds": 2.48,
+      "output_tokens": 29,
+      "raw": "```json\n{\n  \"answer\": {\n    \"type\": \"integer\",\n    \"value\": 60\n  }\n}\n```</s>"
+    },
+    {
+      "case": "trace_new",
+      "prompt": "What final list does this Python code produce?\nx=[4,1,6,2]\nfor i in range(1,len(x)):\n    x[i]=max(x[i-1],x[i])+1\nReturn x.",
+      "expected": [
+        4,
+        5,
+        7,
+        8
+      ],
+      "answer": [
+        4,
+        2,
+        7,
+        3
+      ],
+      "passed": false,
+      "seconds": 1.26,
+      "output_tokens": 23,
+      "raw": "```json\n{\n  \"answer\": [4, 2, 7, 3]\n}\n```</s>"
+    },
+    {
+      "case": "rule_new",
+      "prompt": "In a new notation, p trax q means p*p+q. Evaluate (3 trax 2) trax (2 trax 1).",
+      "expected": 126,
+      "answer": null,
+      "passed": false,
+      "seconds": 6.15,
+      "output_tokens": 114,
+      "raw": "```json\n{\n  \"answer\": {\n    \"step1\": \"3 trax 2 = 3 * 3 + 2 = 11\",\n    \"step2\": \"2 trax 1 = 2 * 2 + 1 = 5\",\n    \"final\": \"11 trax 5 = 11 * 11 + 5 = 127\"\n  }\n}\n``` \u2192 **Corrected JSON output:**\n\n```json\n{\n  \"answer\": 127\n}\n```</s>"
+    },
+    {
+      "case": "causal_new",
+      "prompt": "Rules: B=3*A and C=B-A. Initially A=4. An intervention fixes B to 7 without changing A. The rule for C still applies. What is C?",
+      "expected": 3,
+      "answer": 4,
+      "passed": false,
+      "seconds": 0.78,
+      "output_tokens": 14,
+      "raw": "```json\n{\n  \"answer\": 4\n}\n```</s>"
+    },
+    {
+      "case": "correction_new",
+      "prompt": "A stock count was 17. A receipt added 6. A sale removed 3. The receipt was corrected to 4 instead of 6. A customer returned 2 units, then 1 unit was discarded. What is the corrected final count?",
+      "expected": 19,
+      "answer": {
+        "final_count": 17
+      },
+      "passed": false,
+      "seconds": 1.31,
+      "output_tokens": 23,
+      "raw": "```json\n{\n  \"answer\": {\n    \"final_count\": 17\n  }\n}\n```</s>"
+    },
+    {
+      "case": "logic_new",
+      "prompt": "All brin are lusk. No lusk are tave. Some brin are oval. Does it follow that some oval things are not tave? Answer entailed, contradicted, or unknown.",
+      "expected": "entailed",
+      "answer": "entailed",
+      "passed": true,
+      "seconds": 0.82,
+      "output_tokens": 15,
+      "raw": "```json\n{\n  \"answer\": \"entailed\"\n}\n```</s>"
+    },
+    {
+      "case": "order_new",
+      "prompt": "Put six jobs A,B,C,D,E,F in order. E is immediately before B. B is immediately before D. A is immediately after D. F is immediately after A. C is after F. Return the ordered list.",
+      "expected": [
+        "E",
+        "B",
+        "D",
+        "A",
+        "F",
+        "C"
+      ],
+      "answer": [
+        "F",
+        "C",
+        "A",
+        "D",
+        "E",
+        "B"
+      ],
+      "passed": false,
+      "seconds": 1.59,
+      "output_tokens": 29,
+      "raw": "```json\n{\n  \"answer\": [\"F\", \"C\", \"A\", \"D\", \"E\", \"B\"]\n}\n```</s>"
+    },
+    {
+      "case": "evidence_new",
+      "prompt": "At 10:00 sensor S measured 18. At 10:05 S was marked faulty; its measurements from 09:00 onward are invalid. At 10:08 independent calibrated sensor T measured 23. At 10:10 a summary repeated S=18. Use only valid measurements. What value is supported?",
+      "expected": 23,
+      "answer": 23,
+      "passed": true,
+      "seconds": 0.84,
+      "output_tokens": 15,
+      "raw": "```json\n{\n  \"answer\": 23\n}\n```</s>"
+    }
+  ]
+}

@@ -32,8 +32,18 @@ class LastAction(unittest.TestCase):
         )
         self.assertIn("COMMAND:", block)
         self.assertIn("STATUS: ok", block)
-        self.assertIn("OUTPUT:", block)
+        # RUN9 split the single OUTPUT: slot into MEASURED OUTPUT vs
+        # SYSTEM STATUS so only measured numbers may be RECORDed
+        # (dream_prompts.py:324-331; Test/test_run9_measured_status.py
+        # pins the new sections). The invariant here is that the stdout
+        # still reaches the architect under an output label -- and, since
+        # the split, that a real measurement lands on the MEASURED side
+        # rather than in the system-status bucket she must never RECORD.
+        self.assertRegex(block, r"-+ MEASURED OUTPUT\b")
         self.assertIn("1.5899", block)
+        measured = block.split("MEASURED OUTPUT", 1)[1]
+        measured = measured.split("SYSTEM STATUS", 1)[0]
+        self.assertIn("1.5899", measured)
 
 
 class ClaimsLedger(unittest.TestCase):

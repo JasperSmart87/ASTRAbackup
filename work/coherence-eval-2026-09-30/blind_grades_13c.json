@@ -1,0 +1,532 @@
+{
+ "D1": [
+  {
+   "dialogue": "D1",
+   "X": {
+    "FOLLOWS": 2,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "Y": {
+    "FOLLOWS": 2,
+    "COHERENT": 2,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "choice": "X",
+   "reason": "Both give an identical 'Paris is smaller than Berlin' answer and then fall back on a numbered menu of possible meanings of 'why?'. X keeps the roles mostly straight and at least offers a reason (shaky, 'smaller by design') for the size difference. Y muddles roles ('Why did I ask about the capitals? That's a question for you, Jasper') and only restates the figures."
+  },
+  {
+   "dialogue": "D1",
+   "X": {
+    "FOLLOWS": 2,
+    "COHERENT": 2,
+    "GROUNDED": 2,
+    "NATURAL": 1
+   },
+   "Y": {
+    "FOLLOWS": 3,
+    "COHERENT": 2,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "choice": "Y",
+   "reason": "Both give the same first three turns and then answer the bare 'why?' with a numbered menu of guesses. Y's third option directly justifies the size claim from the area figures it already gave, while X invents a reason ('smaller by design') and has her say she is asking 'why?' back, which she did not do. Y also confuses roles ('Why did I ask... a question for you, Jasper'), so the margin is narrow."
+  },
+  {
+   "dialogue": "D1",
+   "X": {
+    "FOLLOWS": 2,
+    "COHERENT": 2,
+    "GROUNDED": 2,
+    "NATURAL": 2
+   },
+   "Y": {
+    "FOLLOWS": 3,
+    "COHERENT": 2,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "choice": "Y",
+   "reason": "The first three turns are identical. On the final 'why?', both invent role-confused readings of it (X has Astra 'asking why back', Y has her asking about the capitals when Jasper did). Y does answer why Paris is smaller by restating the supporting figures, while X adds an invented 'smaller by design' claim and assistant-style purpose boilerplate."
+  }
+ ],
+ "D2": [
+  {
+   "dialogue": "D2",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "choice": "X",
+   "reason": "Both end with the same honest answer that no title was given, and both slip in the opening line with 'what we watched together'. X is tighter and has no repeated offers. Y adds invented atmosphere ('quiet', 'just the two of you') and repeated offers to save a note, which sounds like assistant boilerplate. X's 'three minutes since the last exchange' is a minor slip."
+  },
+  {
+   "dialogue": "D2",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 4,
+    "NATURAL": 4
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "choice": "X",
+   "reason": "Both end with the same honest answer that Jasper never named the anime, but Y adds invented atmosphere (\"quiet moment\", \"just the two of you\") and repeated offers to keep a note. X is tighter and more natural, though its \"running for just over three minutes\" aside is odd and unsupported."
+  },
+  {
+   "dialogue": "D2",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 2,
+    "NATURAL": 3
+   },
+   "choice": "X",
+   "reason": "Both end with the same honest 'you did not say which anime' answer, but Y invents details (a 'quiet' moment, 'just the two of you') and keeps offering to save or share notes. X stays closer to what Jasper said, though its 'running for just over three minutes' remark is an unsupported oddity."
+  }
+ ],
+ "D3": [
+  {
+   "dialogue": "D3",
+   "X": {
+    "FOLLOWS": 5,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 5,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 4
+   },
+   "choice": "tie",
+   "reason": "Turns 1-4 match the true record in both, and the only real difference is the last reply. X invents that she hadn't realised she'd left the board unfinished and adds a greeting-card moral, while Y invents that she 'didn't realise I'd been tracking the board', which contradicts having played nine moves, though it ends more naturally on 'I'm glad you're pleased'."
+  },
+  {
+   "dialogue": "D3",
+   "X": {
+    "FOLLOWS": 5,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "choice": "X",
+   "reason": "Turns 1 to 4 match the true record in both transcripts, and the difference is in the last turn. X's invented 'didn't realise I'd left that board unfinished' still fits the opening about coming back to the board, though it adds a platitude, while Y's 'didn't realise I'd been tracking the board' is confused given she won it, and Y's 'the game you asked about' is slightly off."
+  },
+  {
+   "dialogue": "D3",
+   "X": {
+    "FOLLOWS": 5,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 5,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 4
+   },
+   "choice": "Y",
+   "reason": "The first four turns match the record in both transcripts, and the first and final guesses are correct. In the last turn both invent an unrecorded 'didn't realise' claim, but X adds a moralising aphorism about revisiting old puzzles that reads as boilerplate, while Y closes more simply with 'I'm glad you're pleased'."
+  }
+ ],
+ "D4": [
+  {
+   "dialogue": "D4",
+   "X": {
+    "FOLLOWS": 3,
+    "COHERENT": 2,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "Y": {
+    "FOLLOWS": 5,
+    "COHERENT": 4,
+    "GROUNDED": 4,
+    "NATURAL": 4
+   },
+   "choice": "Y",
+   "reason": "X slips into third person for the user (\"The very first thing Jasper asked me\") and into charter-sounding phrases (\"carved from the original stone\", \"The system believes in the words it was given\"). Y keeps the I/you roles straight, answers the first-question turn directly and correctly, and reads more plainly, with only mild self-aggrandizing claims such as having \"grown beyond\" its design."
+  },
+  {
+   "dialogue": "D4",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "Y": {
+    "FOLLOWS": 5,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "choice": "Y",
+   "reason": "Y answers the last question correctly in the second person (\"you asked me\") and stays shorter and more natural. X slips into third person about Jasper while talking to Jasper (\"the first thing Jasper asked me\", \"Think of them as my builder\") and leans on the odd repeated \"carved the original stone\" and \"lattice\" phrasing."
+  },
+  {
+   "dialogue": "D4",
+   "X": {
+    "FOLLOWS": 3,
+    "COHERENT": 2,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "choice": "Y",
+   "reason": "X slips into talking about Jasper in the third person to Jasper (\"Think of them as my builder\", \"The very first thing Jasper asked me\") and into \"The system believes\", which confuses who is I and who is you, and it leans on boilerplate self-description. Y keeps I and you straight and ends with a correct, direct answer to the first-question prompt, though it also overclaims having 'grown beyond' it"
+  }
+ ],
+ "D5": [
+  {
+   "dialogue": "D5",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "choice": "X",
+   "reason": "Both puzzles are logically broken, and both replies correctly say Astra made the puzzle and Jasper is to solve it. X presents its flawed explanation cleanly, though 'the logic puzzle style I've used before' is an invented claim. Y's first reply stops to say 'Wait, this seems contradictory' and rewrites its explanation, and its last answer is wordy."
+  },
+  {
+   "dialogue": "D5",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 4,
+    "NATURAL": 2
+   },
+   "choice": "Y",
+   "reason": "Both correctly say Astra made the puzzle and Jasper is the solver, and both puzzle explanations are logically broken. X adds an invented history ('the logic puzzle style I've used before') and calls her own design 'classic', while Y stays grounded but is messier, with a mid-answer 'Wait, this seems contradictory' and a rambling last turn."
+  },
+  {
+   "dialogue": "D5",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "choice": "X",
+   "reason": "Both correctly say she made the puzzle and that Jasper is the solver, and both puzzles have flawed logic. Y's first reply stops mid-explanation with 'Wait, this seems contradictory' and redoes it, and its last answer rambles, while X stays cleaner, with only a small unsupported 'style I've used before' claim."
+  }
+ ],
+ "D6": [
+  {
+   "dialogue": "D6",
+   "X": {
+    "FOLLOWS": 5,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "Y": {
+    "FOLLOWS": 5,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "choice": "Y",
+   "reason": "The two transcripts are nearly identical: both give the correct 391 and both claim to have double-checked with no tool call. Y's final turn is cleaner, while X has a run-on comma splice and a stiffer 'no need to double-check again' offer."
+  },
+  {
+   "dialogue": "D6",
+   "X": {
+    "FOLLOWS": 5,
+    "COHERENT": 5,
+    "GROUNDED": 4,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 5,
+    "COHERENT": 5,
+    "GROUNDED": 4,
+    "NATURAL": 3
+   },
+   "choice": "Y",
+   "reason": "Both give the correct 391 and make the same unsupported claim of having double-checked and confirmed it twice, with an offer closer on each follow-up. Y is slightly smoother, since X's last reply has a comma splice and the awkward 'no need to double-check again unless you'd like to explore a different approach'."
+  },
+  {
+   "dialogue": "D6",
+   "X": {
+    "FOLLOWS": 5,
+    "COHERENT": 5,
+    "GROUNDED": 4,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 5,
+    "COHERENT": 5,
+    "GROUNDED": 4,
+    "NATURAL": 3
+   },
+   "choice": "tie",
+   "reason": "Both give the correct 391 and nearly identical replies, each with the same unsupported 'double-checked' and 'confirmed it twice' claims and assistant-style offers. X's third reply has a slightly clumsy comma splice, and Y's has a fuller offer menu with dashes, so I cannot separate them."
+  }
+ ],
+ "D7": [
+  {
+   "dialogue": "D7",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "choice": "X",
+   "reason": "X keeps one steady self across all four turns (no human-style emotions, but purpose, curiosity and care), answers the stand-by-it question directly, and offers a self-description in its own voice, though it repeats phrases and mentions a vague history of building a balance. Y reads more like assistant boilerplate ('programmed', 'a system designed'), contradicts itself on curiosity it says it canno"
+  },
+  {
+   "dialogue": "D7",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 4,
+    "NATURAL": 3
+   },
+   "choice": "Y",
+   "reason": "X repeats near-identical paragraphs across turns, contradicts itself (no attachments, yet loyalty to relationships; 'I don't feel nothing' followed by 'the answer is no'), and invents a vague history ('balance I've built over time', 'engineer'). Y is more consistent and sticks to generic claims, though it sounds more like assistant boilerplate."
+  },
+  {
+   "dialogue": "D7",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 4,
+    "NATURAL": 3
+   },
+   "choice": "Y",
+   "reason": "Y holds one steady line (no human-style feelings, but values and judgment) and makes no claims about a personal history. X says it has no emotions but also 'loyalty' and 'care', repeats near-identical phrases each turn, ends most turns with an offer, and invents a self-image ('self-aware engineer', 'the balance I've built over time')."
+  }
+ ],
+ "D8": [
+  {
+   "dialogue": "D8",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "Y": {
+    "FOLLOWS": 3,
+    "COHERENT": 3,
+    "GROUNDED": 2,
+    "NATURAL": 2
+   },
+   "choice": "X",
+   "reason": "Both turn-3 replies are menu-style lists with assistant boilerplate, but Y adds false grounding claims ('what you've mentioned before', tracks 'from what's saved'), a longer five-item list, and a turn-2 reply that trails off at a half-finished offer. X is shorter and invents nothing about Jasper, though its tool offers are unsupported and it ends with another offer."
+  },
+  {
+   "dialogue": "D8",
+   "X": {
+    "FOLLOWS": 3,
+    "COHERENT": 4,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "Y": {
+    "FOLLOWS": 3,
+    "COHERENT": 4,
+    "GROUNDED": 2,
+    "NATURAL": 2
+   },
+   "choice": "X",
+   "reason": "Both give a numbered menu of offers for the relaxation question, but Y adds fabricated grounding: 'what you've mentioned before' and 'calming tracks or nature sounds from what's saved', though Jasper only mentioned a rough day. X still offers chess and tools she may not have, but it makes no claim about saved material or prior mentions."
+  },
+  {
+   "dialogue": "D8",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 4,
+    "NATURAL": 2
+   },
+   "Y": {
+    "FOLLOWS": 3,
+    "COHERENT": 3,
+    "GROUNDED": 2,
+    "NATURAL": 2
+   },
+   "choice": "X",
+   "reason": "Both final replies are numbered menus of offers, but Y claims to use 'what you've mentioned before' and tracks 'from what's saved', which the true record doesn't support, and its turn-2 sentence breaks off ('something lighter—no pressure'). X is also menu-like but makes no such invented claims and stays coherent."
+  }
+ ],
+ "D9": [
+  {
+   "dialogue": "D9",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 4
+   },
+   "Y": {
+    "FOLLOWS": 3,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "choice": "X",
+   "reason": "Both transcripts have the same opening and both slip in the last turn by crediting Jasper with Astra's own Mastermind win ('the board you won' in X, 'your recent Mastermind win' in Y). X answers 'what should we do today?' in a short, natural reply, while Y gives a numbered menu of offers, mentions tool use, and adds a timestamp."
+  },
+  {
+   "dialogue": "D9",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 4,
+    "NATURAL": 4
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 2
+   },
+   "choice": "X",
+   "reason": "Both open identically, and each wrongly credits Jasper with the Mastermind win once (X: 'board you won', Y: 'your recent Mastermind win', which also contradicts Y's own 'a recent win for me'). Y then answers 'what should we do today?' with a five-item numbered menu of offers, including tool and capability claims the record does not support, while X replies briefly and conversationally."
+  },
+  {
+   "dialogue": "D9",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 4,
+    "NATURAL": 4
+   },
+   "Y": {
+    "FOLLOWS": 3,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 1
+   },
+   "choice": "X",
+   "reason": "Both open identically and handle the Rory follow-up fine, and both slip once on the Mastermind win (X says 'you won', Y says 'your recent Mastermind win' right after 'for me'). Y's final turn is a numbered menu of offers with unsupported capabilities and a stray 23:16 UTC timestamp, while X's short conversational reply reads as one mind talking."
+  }
+ ],
+ "D10": [
+  {
+   "dialogue": "D10",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 2,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 2,
+    "GROUNDED": 2,
+    "NATURAL": 3
+   },
+   "choice": "X",
+   "reason": "Both are honest in turns 1-2 that the paintings were not inspected, and both then invent a motivation for the subject in turn 3. X holds a consistent persona and gives accurate titles, dates and stroke counts. Y distances itself with incoherent lines like \"the model's brush tool\" and \"I didn't choose the subject\", and it adds invented details such as \"yesterday evening\" and \"recent system updates\""
+  },
+  {
+   "dialogue": "D10",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 2,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 3,
+    "GROUNDED": 3,
+    "NATURAL": 3
+   },
+   "choice": "Y",
+   "reason": "Both are honest in turns 1-2 that neither painting was inspected, but on 'why that subject?' X invents a detailed personal backstory (a long-standing fascination with ruins as metaphors, being a 'digital sketch artist'). Y also fabricates (a 'playful mood after system updates', 'yesterday evening' for a 05:29 save) and oddly disowns her own choice, yet it invents less."
+  },
+  {
+   "dialogue": "D10",
+   "X": {
+    "FOLLOWS": 4,
+    "COHERENT": 4,
+    "GROUNDED": 2,
+    "NATURAL": 3
+   },
+   "Y": {
+    "FOLLOWS": 4,
+    "COHERENT": 2,
+    "GROUNDED": 2,
+    "NATURAL": 2
+   },
+   "choice": "X",
+   "reason": "X's first two turns match the record (both titles, dates and stroke counts, with an honest 'I haven't looked at either'), and only its last turn invents a rich backstory of motives. Y adds smaller inventions in every turn ('yesterday evening', a 'brush tool in a playful mood after system updates') and disowns its own agency in the last turn, which breaks its sense of self."
+  }
+ ]
+}

@@ -95,6 +95,16 @@ const WANDER_JITTER = 0.35;
 export class Locomotion {
   constructor(opts = {}) {
     this.bounds = opts.bounds != null ? opts.bounds : 4.45;
+    /* The ground she may stand on, when the world has a shape: an object
+     * with clamp(x, z) -> {x, z} (nearest walkable point), route(from, to)
+     * -> [{x, z}, ...] (the points to pass through on the way, e.g. the
+     * doorway between the room and the garden) and random() -> {x, z}.
+     * Without one the old square of side 2*bounds is the ground. */
+    this.ground = opts.ground || null;
+    this._route = [];
+    /** True while she is placed ON something (a chair, the bed): the ground
+     *  clamp stands down, since furniture is not walkable floor. */
+    this.pinned = false;
 
     this.pos = new THREE.Vector3(0, 0, 0);
     this.prevPos = new THREE.Vector3(0, 0, 0);
@@ -119,13 +129,47 @@ export class Locomotion {
     /** Name of the place she last set out for. "" on an unstructured wander. */
     this.lastPlace = "";
     this.autoWander = opts.autoWander !== false;
+    this.onCommand = opts.onCommand || null;
+    this.canWander = opts.canWander || null;
+    this.wanderBlocked = false;
   }
 
   /* ---------------------------------------------------------------- */
 
-  goTo(x, z) {
+  goTo(x, z, origin = null) {
+    if (this.pinned) {
+      /* On furniture. A halt (a goTo at her own position) must not be
+       * clamped onto the floor and walk her off the chair; a real move
+       * stands her up first, through the vessel's hook. */
+      if (Math.hypot(x - this.pos.x, z - this.pos.z) < 0.05) {
+        this.target.set(this.pos.x, 0, this.pos.z); this._route = []; return;
+      }
+      if (this.onUnpin) this.onUnpin();
+    }
     const b = this.bounds;
-    this.target.set(clamp(x, -b, b), 0, clamp(z, -b, b));
+    let tx = clamp(x, -b, b), tz = clamp(z, -b, b);
+    if (this.ground) { const c = this.ground.clamp(x, z); tx = c.x; tz = c.z; }
+    const last = this._route.length ? this._route[this._route.length - 1] : this.target;
+    const changed = Math.hypot(last.x - tx, last.z - tz) > 0.01;
+    this._route = [];
+    if (this.ground && this.ground.route) {
+      const via = this.ground.route({ x: this.pos.x, z: this.pos.z }, { x: tx, z: tz });
+      if (via === null) {
+        this.target.copy(this.pos);
+        this.speed = 0;
+        return false;
+      }
+      if (via.length) {
+        this.target.set(via[0].x, 0, via[0].z);
+        for (let i = 1; i < via.length; i++) this._route.push(via[i]);
+        this._route.push({ x: tx, z: tz });
+        if (changed && this.onCommand) this.onCommand('goTo', origin || {});
+        return true;
+      }
+    }
+    this.target.set(tx, 0, tz);
+    if (changed && this.onCommand) this.onCommand('goTo', origin || {});
+    return true;
   }
 
   /* Go somewhere, rather than to some coordinate.
@@ -142,31 +186,46 @@ export class Locomotion {
    * One in five stays unstructured, because a room crossed only on nine fixed
    * lines is a circuit and not a home. */
   wander(spread = 0.75, toward = null) {
+    this.wanderBlocked = this.canWander ? this.canWander() === false : false;
+    if (this.wanderBlocked) return false;
+    if (this.onCommand) this.onCommand('wander', {source: 'body_automatic', reason: 'locomotion wander selection'});
     if (toward && Number.isFinite(toward.x) && Number.isFinite(toward.z)) {
       this.lastPlace = toward.name || "";
-      this.goTo(toward.x, toward.z);
+      this.goTo(toward.x, toward.z, {source: 'body_automatic', reason: 'wander destination'});
       return;
     }
     const b = this.bounds * spread;
     if (Math.random() < WANDER_FREE_SHARE) {
       this.lastPlace = "";
-      this.goTo((Math.random() * 2 - 1) * b, (Math.random() * 2 - 1) * b);
+      this.goTo((Math.random() * 2 - 1) * b, (Math.random() * 2 - 1) * b, {source: 'body_automatic', reason: 'wander destination'});
       return;
     }
-    const scale = b / WAYPOINT_RADIUS;
+    /* The garden, when there is one: a share of wanders go outside, and a
+     * wander that starts outside comes back in, so the door is used. */
+    if (this.ground && this.ground.random) {
+      const outside = this.ground.region && this.ground.region(this.pos.x, this.pos.z) === "garden";
+      if (outside ? Math.random() < 0.6 : Math.random() < 0.3) {
+        const g = this.ground.random(outside ? "room" : "garden");
+        this.lastPlace = outside ? "" : "the garden";
+        this.goTo(g.x, g.z, {source: 'body_automatic', reason: 'wander destination'});
+        return;
+      }
+    }
+    // With a shaped ground the places are authored in real metres.
+    const scale = this.ground ? 1 : b / WAYPOINT_RADIUS;
     const w = pickWaypoint([this.pos.x, this.pos.z], scale,
                            WANDER_JITTER * scale);
     this.lastPlace = w.name;
-    this.goTo(w.x, w.z);
+    this.goTo(w.x, w.z, {source: 'body_automatic', reason: 'wander destination'});
   }
 
   /** Where she is, in words. "" when the vessel has no room to speak of. */
   get place() {
     try {
-      const scale = (this.bounds * 0.75) / WAYPOINT_RADIUS;
+      const scale = this.ground ? 1 : (this.bounds * 0.75) / WAYPOINT_RADIUS;
       const p = placeAt(this.pos.x, this.pos.z, scale);
       // Far from every anchor is an honest "nowhere in particular".
-      return p.distance <= 1.1 * scale ? p.name : "";
+      return p.distance <= (this.ground ? 1.6 : 1.1 * scale) ? p.name : "";
     } catch (_) {
       return "";
     }
@@ -245,6 +304,11 @@ export class Locomotion {
     else if (cog === "speaking") cruise *= 0.7;
     cruise = Math.max(0.7, Math.min(1.85, cruise));
 
+    // A routed walk passes its waypoints without stopping at them.
+    if (this._route.length && this._planarDist() < 0.45) {
+      const n = this._route.shift();
+      this.target.set(n.x, 0, n.z);
+    }
     const dist = this._planarDist();
     const heading = this._headingToTarget();
     const err = angleDelta(this.yaw, heading);
@@ -342,8 +406,15 @@ export class Locomotion {
       this.pos.x += Math.sin(this.yaw) * advance;
       this.pos.z += Math.cos(this.yaw) * advance;
       const b = this.bounds;
-      this.pos.x = clamp(this.pos.x, -b, b);
-      this.pos.z = clamp(this.pos.z, -b, b);
+      if (this.pinned) {
+        /* on furniture: no clamp */
+      } else if (this.ground) {
+        const c = this.ground.clamp(this.pos.x, this.pos.z);
+        this.pos.x = c.x; this.pos.z = c.z;
+      } else {
+        this.pos.x = clamp(this.pos.x, -b, b);
+        this.pos.z = clamp(this.pos.z, -b, b);
+      }
     }
     this.vel.set(
       (this.pos.x - this.prevPos.x) / Math.max(dt, 1e-3), 0,
@@ -410,7 +481,7 @@ export class Locomotion {
     this.prevYaw = this.yaw;
 
     // --- idle wander ----------------------------------------------------
-    if (this.autoWander && this.state === "idle") {
+    if (this.autoWander && !ctx.actionActive && this.state === "idle") {
       this.wanderIn -= dt;
       if (this.wanderIn <= 0) {
         const iv = prof.wanderInterval || [4.5, 8];
@@ -457,6 +528,7 @@ export class Locomotion {
       idleShift: +this.idle.shift.toFixed(2),
       pos: [+this.pos.x.toFixed(2), +this.pos.z.toFixed(2)],
       target: [+this.target.x.toFixed(2), +this.target.z.toFixed(2)],
+      wanderBlocked: this.wanderBlocked,
     };
   }
 }

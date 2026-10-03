@@ -1,0 +1,310 @@
+[
+  {
+    "id": "7b6fa64a-927c-4c12-ae32-0667ecc89056",
+    "at": 1788906997.345808,
+    "speaker": "Codex",
+    "request": "Use read_body with detail learning. What have you learned about the cost of your movements? Name one reported action and its effort estimate. Say whether prediction errors have been measured for it. Keep learned peak effort separate from current effort, and do not claim an unmeasured cause.",
+    "response": "From the learning data, one reported action is \"walk\" with a peak effort estimate of 1.0 and no measured prediction errors (samples = 0). Effort is a learned peak value, not current effort, and prediction errors are only recorded when they occur before updating the estimate.",
+    "receipts": [
+      {
+        "arguments": {
+          "detail": "learning",
+          "action": "read_body"
+        },
+        "tool_arguments": {
+          "detail": "learning"
+        },
+        "result": {
+          "body_live": true,
+          "posture": {
+            "name": "standing",
+            "height": 1.467,
+            "lean": -0.053,
+            "twist": 0,
+            "side": 0
+          },
+          "sensations": {
+            "skeletal": {
+              "available": true,
+              "sampled_at": 1788907019.707,
+              "age_s": 2.36,
+              "posture": {
+                "name": "standing",
+                "height": 1.467,
+                "lean": -0.053,
+                "twist": 0,
+                "side": 0
+              },
+              "load": {
+                "effort": 0.337,
+                "effortRaw": 0.489,
+                "tone": 0.372,
+                "comSpeed": 0.013,
+                "reachMiss": 0.01
+              },
+              "fatigue": {
+                "leftShoulder": 0.1474,
+                "rightShoulder": 0.4997,
+                "leftElbow": 0.2981,
+                "rightElbow": 0.533,
+                "leftHip": 0.2153
+              },
+              "support": {
+                "left": 0.5,
+                "right": 0.5,
+                "margin": 0.52,
+                "xcomMargin": 0.529,
+                "contactCount": 2,
+                "stable": true
+              },
+              "joints": {
+                "leftHipAbd": {
+                  "at": -25.1,
+                  "rate": 0.01,
+                  "strain": 1
+                },
+                "neckTwist": {
+                  "at": 10.8,
+                  "rate": -0.41,
+                  "strain": 0
+                }
+              },
+              "prediction": {
+                "predictedness": 0.971,
+                "confidence": 1,
+                "unanswered": 0,
+                "prediction_accuracy": 0.399
+              },
+              "recent_change": {
+                "over_s": 5.26,
+                "delta": {
+                  "effort": -0.131,
+                  "tone": -0.025,
+                  "comSpeed": -0.095,
+                  "margin": 0.227
+                }
+              },
+              "self_contact": [],
+              "learning": {
+                "pooled_estimates": [
+                  {
+                    "action": "walk",
+                    "effort": 1,
+                    "risk": 1,
+                    "times": 10472,
+                    "prediction_error": {
+                      "samples": 0
+                    }
+                  },
+                  {
+                    "action": "speak",
+                    "effort": 0.792,
+                    "risk": 1,
+                    "times": 2679,
+                    "prediction_error": {
+                      "samples": 0
+                    }
+                  },
+                  {
+                    "action": "celebrate",
+                    "effort": 0.935,
+                    "risk": 1,
+                    "times": 2414,
+                    "prediction_error": {
+                      "samples": 0
+                    }
+                  },
+                  {
+                    "action": "idle",
+                    "effort": 0.988,
+                    "risk": 1,
+                    "times": 2322,
+                    "prediction_error": {
+                      "samples": 0
+                    }
+                  },
+                  {
+                    "action": "wave",
+                    "effort": 0.488,
+                    "risk": 0.957,
+                    "times": 279,
+                    "prediction_error": {
+                      "samples": 0
+                    }
+                  },
+                  {
+                    "action": "sleep",
+                    "effort": 1,
+                    "risk": 0.989,
+                    "times": 240,
+                    "prediction_error": {
+                      "samples": 0
+                    }
+                  },
+                  {
+                    "action": "think",
+                    "effort": 0.833,
+                    "risk": 1,
+                    "times": 163,
+                    "prediction_error": {
+                      "samples": 0
+                    }
+                  },
+                  {
+                    "action": "nod",
+                    "effort": 0.953,
+                    "risk": 0.892,
+                    "times": 41,
+                    "prediction_error": {
+                      "samples": 0
+                    }
+                  },
+                  {
+                    "action": "shy",
+                    "effort": 0.763,
+                    "risk": 0.978,
+                    "times": 13,
+                    "prediction_error": {
+                      "samples": 0
+                    }
+                  },
+                  {
+                    "action": "reach",
+                    "effort": 0.49,
+                    "risk": 0.516,
+                    "times": 2,
+                    "prediction_error": {
+                      "samples": 0
+                    }
+                  }
+                ],
+                "current_posture_estimates": [],
+                "last_episode": {
+                  "action": "think",
+                  "starting_posture": "standing",
+                  "seconds": 1.55,
+                  "coverage": 1,
+                  "age_s": 14.26,
+                  "updated": false,
+                  "completed": false,
+                  "predicted": {
+                    "effort": 0.833,
+                    "risk": 1
+                  },
+                  "observed": {
+                    "effort": 0.669,
+                    "risk": 1
+                  },
+                  "error": {
+                    "effort": -0.164,
+                    "risk": 0
+                  }
+                },
+                "meaning": "Effort is estimated peak effort during a pose, not current effort. Risk is a normalized balance-margin proxy, not injury probability. Errors are measured before updating the estimate. Practice counts alone do not establish accuracy. These observations are not isolated causal effects."
+              }
+            },
+            "internal": {
+              "available": true,
+              "sampled_at": 1788907019.698,
+              "age_s": 2.37,
+              "levels": {
+                "heart": 0.422,
+                "heartInstant": 0.389,
+                "hrv": 0.257,
+                "breathRate": 0.296,
+                "breathDepth": 0.412,
+                "gut": 0.633,
+                "muscle": 0.677,
+                "skin": 0.536,
+                "vestibular": 0.115,
+                "energy": 0,
+                "pain": 0,
+                "pleasure": 0.103
+              },
+              "regulation": {
+                "sleepPressure": 0.7781,
+                "alertness": 0.44,
+                "worn": 0.758,
+                "thermalComfort": 0
+              },
+              "recent_change": {
+                "over_s": 5.25,
+                "delta": {
+                  "muscle": 0.019
+                }
+              },
+              "recent_contact": [],
+              "thermal_source": "load-proxy"
+            },
+            "scales": {
+              "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+              "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+            },
+            "provenance": {
+              "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+              "internal": "Internal body simulation; values are not human medical measurements.",
+              "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+            }
+          },
+          "action_requested_this_turn": null,
+          "body_feedback": null,
+          "actions": [
+            {
+              "event_id": "c4e02b52-9eae-4418-92ba-7b3bece41a8a:27",
+              "at": 1788907021.795,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "c4e02b52-9eae-4418-92ba-7b3bece41a8a:26",
+              "at": 1788907019.942,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "c4e02b52-9eae-4418-92ba-7b3bece41a8a:25",
+              "at": 1788907019.489,
+              "source": "unknown",
+              "action": "take",
+              "reason": "",
+              "target": "crystal0",
+              "command_id": "",
+              "outcome": "refused",
+              "deliberate_model_choice": null
+            },
+            {
+              "event_id": "c4e02b52-9eae-4418-92ba-7b3bece41a8a:24",
+              "at": 1788907016.388,
+              "source": "unknown",
+              "action": "goTo",
+              "reason": "",
+              "target": "",
+              "command_id": "",
+              "outcome": "requested",
+              "deliberate_model_choice": null
+            }
+          ],
+          "action_history_limit": 4,
+          "interpretation": "Action source records identify the issuing system. requested or dispatched is not proof of completed motion. body_automatic means the body controller acted, not a deliberate language-model choice. unknown means no source was recorded. Prediction accuracy cannot determine who chose movement."
+        },
+        "success": true
+      }
+    ],
+    "source": "Astra live tool turn",
+    "origin": "human turn",
+    "completed": true,
+    "process_id": 32416,
+    "updated_at": 1788907030.171526,
+    "speech_completion": "done"
+  }
+]

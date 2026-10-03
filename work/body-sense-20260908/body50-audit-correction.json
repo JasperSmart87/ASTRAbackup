@@ -1,0 +1,16 @@
+{
+  "original": {
+    "kind": "numeric",
+    "channel": "effort",
+    "direction": "low",
+    "value": 0.6403,
+    "percentile": 0.788,
+    "n": 15,
+    "verdict": "contradicted",
+    "why": "I called effort low, and 0.640 is at my 79% percentile",
+    "at": 1788922823.555
+  },
+  "id": "f2e92b6baf9df9797d376c06ba5b98746df4ea885adf3e9bc5ced52abc7bcf45",
+  "correction_appended": true,
+  "still_used_for_feedback": false
+}

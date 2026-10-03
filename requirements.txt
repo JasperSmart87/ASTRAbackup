@@ -16,6 +16,9 @@
 # base_url; no cloud key or network egress is implied. See llm.py / embedder.py.
 openai==2.36.0
 chromadb==1.5.9                # vector memory store (vessel.py)
+httpx==0.28.1                 # bounded local memory-service requests
+filelock==3.32.4              # one Chroma service owner per database
+pywin32==312; sys_platform == "win32"  # stop the memory service when Astra exits
 
 # ---- Web research for the curiosity / Architect loop ----------------------
 ddgs==9.14.2                   # DuckDuckGo search (artificer.py)
@@ -28,6 +31,8 @@ Flask==3.1.3                   # import name: flask
 # them — audio/vision features just disable themselves. Install as needed.
 faster-whisper==1.2.1          # import name: faster_whisper  (ears.py — STT)
 PyAudio==0.2.14                # import name: pyaudio         (ears.py — mic capture)
+PyAudioWPatch==0.2.12.8; sys_platform == "win32"  # Watch: WASAPI computer-output capture
+pycaw==20251023; sys_platform == "win32"  # Watch: selected application audio sessions
 opencv-python==4.13.0.92       # import name: cv2             (eyes.py — webcam)
 pillow==12.1.1                 # import name: PIL             (artificer.py — image handling)
 
@@ -47,16 +52,71 @@ matplotlib==3.10.9             # headless only — plt.savefig(), never plt.show
 sympy==1.14.0
 ripser                         # persistent homology (Vietoris-Rips) — her TDA staple
 
-# ---- Heavy ML / local embeddings (OPTIONAL; large, often GPU) -------------
+# ---- Local embeddings + CUDA (REQUIRED as of 2026-08-31) ------------------
 # Her experiments occasionally reach for these. The CORE app does NOT need them:
 # embeddings come from the LM Studio endpoint (embedder.py), not a local model.
 # torch is a multi-GB, platform/CUDA-specific build — install the matching wheel
 # from pytorch.org rather than pinning the dev box's CUDA build. Uncomment to add:
-# sentence-transformers==5.5.1
-# transformers==5.8.1
-# torch                         # dev .venv has 2.12.0+cu121
+# These stopped being optional. config.py sets ASTRA_EMBED_LOCAL=1, and without
+# sentence-transformers + einops the embedder SILENTLY falls back to LM Studio.
+# That second model then trips LM Studio unloadPreviousJITModelOnLoad, which
+# evicts her CHAT model mid-conversation: her next completion 400s and llm.py
+# serves a "[CACHED - API offline]" reply, which its own comment calls
+# "a lie in a conversation". Keeping embeddings in-process removes the trigger.
+# einops is required too: nomic-embed-text-v1.5 loads via trust_remote_code and
+# without einops that load fails back to the same broken path, silently.
+sentence-transformers
+einops
+transformers
+
+# torch: CPU is enough for embeddings (ASTRA_EMBED_LOCAL_DEVICE=cpu keeps the
+# GPU whole for LM Studio). CUDA is only needed for ASTRA_LLM_MODE=local,
+# tools/adapter_train.py, and the local vision/architect paths.
+#   CPU  : pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   CUDA : pip install "torch==2.6.0+cu124" --index-url https://download.pytorch.org/whl/cu124
+# TRAP: a bare `pip install torch --index-url ...` is a NO-OP when any torch is
+# already installed, and --upgrade does not help because the cu124 index tops out
+# at 2.6.0. Pin the exact version or nothing happens, and it still exits 0.
+torch
+
+# ---- Adapter training / LoRA (needed for the self-improvement arc) ---------
+# Without these tools/adapter_train.py raises TrainingUnavailable, which reads as
+# "training is off" rather than "training was never installed". The arc looked
+# configured for months and could not have run.
+#   peft          LoRA itself                        (verified 0.20.0)
+#   accelerate    transformers Trainer backend       (verified 1.14.0)
+#   bitsandbytes  4-bit QLoRA; without it a 3B base   (verified 0.50.2)
+#                 will not fit in 8GB VRAM
+#   repeng        steering_engine Layer 2 control     (verified 0.4.0)
+#                 vectors -- boot logs "RepE active"
+#                 whether or not this is present
+# Measured 2026-08-31 on an RTX 4060 8.6GB, both bases training:
+#   ministral-3-3b-bf16  peak 4.63 GB   qwen2.5-1.5b  peak 2.34 GB
+# NOTE: repeng pins numpy<2, against opencv-python's declared numpy>=2. Every
+# module ASTRA imports at boot was checked and works at numpy 1.26.4, but her
+# camera runs through opencv -- look here first if vision ever misbehaves.
+peft
+accelerate
+bitsandbytes
+repeng
+
+# ---- Voice (piper TTS) ----------------------------------------------------
+# mouth.py shells out to piper.exe. The pip package installs one into the
+# venv's Scripts dir and aliases every flag mouth.py builds (--model,
+# --config, --length_scale, --noise_scale, --noise_w, --output_file), so it
+# is a drop-in for the standalone binary this code was written against.
+# The VOICE ITSELF is not pip-installable and is gitignored (.gitignore:61):
+# en_GB-alba-medium.onnx + .onnx.json must be placed beside mouth.py, or
+# pointed at with ASTRA_VOICE_ASSETS_DIR. Without them: "Voice offline".
+piper-tts
 
 # ---- Test tooling (dev only; not required to run ASTRA) -------------------
 # Not currently installed in .venv. Needed for test_core_modules.py and the
 # coder TEST: verb. Unpinned — install the current release.
+# pytest-timeout is NOT optional in practice: one hanging test takes the whole
+# 1890-test run with it and reports nothing. Run the suite as
+#   pytest -q --timeout=90 --timeout-method=thread
+# Measured 2026-08-31: a test spinning in dream_watcher swallowed the last ~390
+# tests, so "1455 passed, 58 failed" was a truncated tally, not a result.
 pytest
+pytest-timeout

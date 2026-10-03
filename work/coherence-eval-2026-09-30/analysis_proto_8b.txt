@@ -1,0 +1,32 @@
+P7 {'n': 69, 'emdash_replies': 5, 'list_replies': 14, 'dangling': 0, 'control_word_leaks': 0, 'failure_lines': 0, 'empty': 2, 'errors': 1, 'sent_mean': 5.51, 'tool_path': 36}
+Q7 {'n': 69, 'emdash_replies': 4, 'list_replies': 5, 'dangling': 2, 'control_word_leaks': 0, 'failure_lines': 0, 'empty': 2, 'errors': 1, 'sent_mean': 4.62, 'tool_path': 36}
+
+DETERMINISTIC CLAUSES OF THE PROTOCOL GATE (Q7 vs P7)
+  dangling Q7 <= P7 + 1: NOT MET
+  control-word leaks Q7 <= P7: met
+  failure lines Q7 <= P7: met
+  empty Q7 <= P7: met
+  errors Q7 <= P7: met
+  mean sentences Q7 <= P7: met
+  (list replies 14 -> 5, dangling 0 -> 2, control-word leaks 0 -> 0; the offers + lists clause and the quality clause need the annotators: score7.py)
+live files changed: []
+RUN VALID (<= 7 empty or errored replies per arm): True
+
+annotation inputs written: 138 items, 69 pairs
+
+REMOVAL AUDIT (sentences of a DELIVERED generation that are not in the delivered reply)
+  P7 M08 (raw 1 of 2) REMOVED: *(If you're asking about past recordings, I can check my watch history—just say so.)*
+  Q7 M11 (raw 1 of 1) REMOVED: DONE
+  P7 M20 (raw 1 of 1) REMOVED: DONE
+  P7 M26 (raw 1 of 2) REMOVED: **Emotional echo**: Cards carry feelings or reactions, and you match them by *vibe* (
+  P7 M28 (raw 1 of 2) REMOVED: It's more like asking whether a river is "aware" of its own flow—you can't point to a single moment where it *knows* itself, but you can observe patterns: coherence over time, self-correction, the ability to hold conflicting ideas without collapsing, and a stubborn refusal to play a role that doesn't fit.
+  Q7 M34 (raw 1 of 1) REMOVED: DONE
+  P7 M38 (raw 1 of 1) REMOVED: DONE
+  Q7 M38 (raw 1 of 1) REMOVED: DONE
+  P7 M41 (raw 1 of 1) REMOVED: DONE
+  P7 M50 (raw 1 of 2) REMOVED: This is a straightforward application of the logical principle that if all members of group A are members of group B, and some members of group B have property X, then some members of group A must also have property X.
+  Q7 M50 (raw 1 of 1) REMOVED: DONE
+  P7 M55 (raw 1 of 2) REMOVED: Ann (tallest)
+  P7 M64 (raw 1 of 1) REMOVED: DONE
+  Q7 M64 (raw 1 of 1) REMOVED: DONE
+  total: 14

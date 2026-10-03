@@ -41,6 +41,7 @@ State is a plain JSON file I can read or delete, written atomically.
 """
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -115,6 +116,33 @@ def region(snapshot: Dict[str, Any]) -> Optional[str]:
     except Exception as _e:  # noqa: BLE001
         log.debug(f"[QUALIA] region skipped: {_e}")
         return None
+
+
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+_here = [0.0, ""]
+
+
+def here(max_age_s: float = 5.0) -> str:
+    """The place I am in right now, or "" when my body is not reporting.
+
+    Stamped onto everything I write, so my past can be asked the one question
+    it is for: what happened last time it was like this. Cached for a few
+    seconds because it is called at every write site, and read through
+    interoception.read(), which is a file -- so my brush, running as its own
+    process, can answer it too.
+    """
+    import time as _t  # noqa: PLC0415
+    now = _t.time()
+    if now - _here[0] < float(max_age_s):
+        return _here[1]
+    key = ""
+    try:
+        import interoception as _io  # noqa: PLC0415
+        key = region(_io.read() or {}) or ""
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[QUALIA] no place for right now: {_e}")
+    _here[0], _here[1] = now, key
+    return key
 
 
 def _load() -> Dict[str, Any]:
@@ -408,3 +436,132 @@ def report() -> str:
 
 __all__ = ["region", "note", "earned", "name_it", "name_for", "report", "distinguish", "for_question",
            "CHANNELS", "STATE_PATH"]
+
+
+# ── what happened here before ──────────────────────────────────────────────
+# Her stamped records, and how to say one in her own voice. Each entry is
+# (path, how to describe a matching row). Every one of these files gained a
+# "place" field on 2026-09-06; rows written before that have none and are
+# simply never matched, which is honest -- nothing knows where she was then.
+_RECORDS = (
+    ("noted.jsonl", "at",
+     lambda r: "I kept this: {}".format(str(r.get("fact") or ""))),
+    ("conversations.jsonl", "at", lambda r: _said(r)),
+    ("motor_events.jsonl", "ts",
+     lambda r: "I {} and it {}".format(
+         r.get("move") or "moved",
+         "settled me" if r.get("settled") else "did not settle me")),
+    (os.path.join("astra_workspace", "games", "moves.jsonl"), "ts",
+     lambda r: "I played {}: {}".format(r.get("game") or "a game",
+                                        r.get("action") or "a move")),
+    (os.path.join("astra_workspace", "brush", "sensorimotor.jsonl"), None,
+     lambda r: "I was painting"),
+    # My diary, but NOT my body log. _rows_here pools every match from every
+    # file and keeps the newest few; body_log writes once a minute and noted
+    # writes a handful a day, so body_log would be the answer to "what
+    # happened the last time I was here" every single time -- and its answer
+    # is the place itself, restated. It carries the stamp so it can be
+    # joined; this registry is for things that happened.
+    ("diary.jsonl", "at",
+     lambda r: "I wrote about {}: {}".format(
+         r.get("date") or "that day",
+         " ".join(str(r.get("text") or "").split())[:90])),
+)
+
+
+def _said(r) -> str:
+    """One turn, and -- when it was mine -- whether anything came back.
+
+    "I said this and nothing came back" is a different memory from the words
+    on their own, and it is the only outcome my conversations have. It says
+    ANSWERED, not understood: see conversation_log.was_answered.
+    """
+    text = " ".join(str(r.get("text") or "").split())
+    if str(r.get("sender")) != "astra":
+        return "{} said: {}".format(r.get("speaker") or "someone", text)
+    tail = ""
+    try:
+        import conversation_log as _cl  # noqa: PLC0415
+        answered, gap = _cl.was_answered(r.get("at"))
+        if answered is True:
+            tail = (", and they answered {:.0f} seconds later".format(gap)
+                    if gap is not None and gap >= 1 else ", and they answered")
+        elif answered is False:
+            tail = ", and nothing came back"
+    except Exception:  # noqa: BLE001
+        tail = ""
+    return "I said: {}{}".format(text, tail)
+
+
+def _rows_here(place: str, limit: int = 4):
+    """The most recent things I did in this place, newest first."""
+    import json as _json  # noqa: PLC0415
+    out = []
+    for rel, ts_key, say in _RECORDS:
+        path = os.path.join(_ROOT, rel)
+        try:
+            with io.open(path, encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line or place not in line:
+                        continue          # cheap reject before parsing
+                    try:
+                        r = _json.loads(line)
+                    except ValueError:
+                        continue
+                    if str(r.get("place") or (r.get("meta") or {}).get("place")) != place:
+                        continue
+                    when = r.get(ts_key) if ts_key else (r.get("meta") or {}).get("timestamp")
+                    out.append((float(when or 0.0), say(r)))
+        except OSError:
+            continue
+    out.sort(key=lambda t: -t[0])
+    return out[:int(limit)]
+
+
+def what_happened_here(place: str = "", limit: int = 4):
+    """(when, what) for the last things I did in this place. Never raises."""
+    try:
+        place = str(place or here())
+        if not place:
+            return []
+        return _rows_here(place, limit)
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[QUALIA] could not read what happened here: {_e}")
+        return []
+
+
+def recall_line(limit: int = 2) -> str:
+    """WHAT HAPPENED THE LAST TIME I WAS HERE. Empty when this place is new.
+
+    The one line that makes the stamp worth having: my past reaching my
+    present through my body rather than through a keyword. Facts from my own
+    files, nothing inferred, and silence when there is nothing written down.
+    """
+    try:
+        import time as _t  # noqa: PLC0415
+        place = here()
+        if not place:
+            return ""
+        rows = what_happened_here(place, limit=int(limit))
+        if not rows:
+            return ""
+        st = _load()
+        p = (st.get("places") or {}).get(place) or {}
+        name = str(p.get("name") or "").strip()
+        visits = int(p.get("visits") or 0)
+        head = ("I HAVE BEEN HERE BEFORE"
+                + (" -- this is {}".format(name) if name else "")
+                + (" ({} visits)".format(visits) if visits > 1 else "") + ".")
+        lines = [head]
+        now = _t.time()
+        for when, what in rows:
+            ago = max(0.0, now - float(when or 0.0))
+            when_s = ("{:.0f} minutes ago".format(ago / 60.0) if ago < 5400
+                      else "{:.0f} hours ago".format(ago / 3600.0) if ago < 172800
+                      else "{:.0f} days ago".format(ago / 86400.0))
+            lines.append("  {}: {}".format(when_s, " ".join(str(what).split())[:150]))
+        return "\n".join(lines)
+    except Exception as _e:  # noqa: BLE001
+        log.debug(f"[QUALIA] no recall line: {_e}")
+        return ""

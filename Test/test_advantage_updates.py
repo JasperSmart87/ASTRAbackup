@@ -110,10 +110,10 @@ def test_lesson_allowed_on_high_advantage():
     assert c.state.called is True     # gate let it through to the learner
 
 
-def test_lesson_allowed_when_no_signal():
+def test_coping_does_not_learn_when_outcome_signal_is_missing():
     c = _bare_coping(lambda: None)
     c.record_success_after_failure()
-    assert c.state.called is True     # legacy behavior preserved
+    assert c.state.called is False
 
 
 # ── Run 47: the Curator side door gets the same gate ─────────────────────
@@ -125,21 +125,36 @@ def _bare_curator(provider):
     cu._cycles_since_write = 999
     cu.min_cycles_between_writes = 3
     cu.advantage_provider = provider
-    # _pick_candidate must NOT be reached when the gate fires; make reaching
-    # it observable (and terminal) instead of exploding on missing attrs.
-    cu._pick_candidate = lambda: (_ for _ in ()).throw(RuntimeError("reached picker"))
+    cu.picked = False
+    def pick():
+        cu.picked = True
+        return None
+    cu._pick_candidate = pick
     return cu
 
 
 def test_curator_gated_on_low_advantage():
     cu = _bare_curator(lambda: 0.02)
-    assert cu.tick() is None          # gate fired before the picker
+    assert cu.tick() is None
+    assert not cu.picked
 
 
 def test_curator_passes_on_high_advantage():
-    import pytest as _pt
     cu = _bare_curator(lambda: 0.9)
-    # Gate lets it through -> our sentinel picker raises, which tick()
-    # swallows into a logged no-op (never raises). Reaching that path IS
-    # the assertion that the gate did not block.
     assert cu.tick() is None
+    assert cu.picked
+
+
+@pytest.mark.parametrize('provider', [None, lambda: None, lambda: float('nan')])
+def test_curator_does_not_promote_without_measured_advantage(provider):
+    cu = _bare_curator(provider)
+    assert cu.tick() is None
+    assert not cu.picked
+
+
+def test_curator_does_not_promote_when_advantage_provider_fails():
+    def failed():
+        raise RuntimeError('critic unavailable')
+    cu = _bare_curator(failed)
+    assert cu.tick() is None
+    assert not cu.picked

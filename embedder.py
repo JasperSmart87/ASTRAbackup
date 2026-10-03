@@ -73,6 +73,39 @@ def _hash_embedding(text: str) -> List[float]:
     return out[:_EMBEDDING_DIM]
 
 
+
+_TRANSFORMERS_NOISE = "Detected the usage of `get_extended_attention_mask`"
+
+
+def _silence_transformers_deprecation() -> None:
+    """Drop ONE third-party deprecation line, not transformers logging at large.
+
+    nomic-embed-text-v1.5 loads via trust_remote_code, and its remote module
+    (modeling_hf_nomic_bert.py) calls transformers' deprecated
+    get_extended_attention_mask. transformers logs that with warning_once at
+    every boot. Both files are third party: the remote one is re-downloaded into
+    the HF cache and site-packages is replaced on reinstall, so editing either
+    would not survive.
+
+    A filter on the emitting logger, matched on the message itself, is the only
+    fix that stays fixed. Deliberately NOT set_verbosity_error(): transformers
+    also warns when weights fail to load or are randomly initialised, and losing
+    those would hide a real broken model behind a quiet boot.
+    """
+    import logging as _lg
+
+    class _DropDeprecation(_lg.Filter):
+        def filter(self, record):
+            try:
+                return _TRANSFORMERS_NOISE not in record.getMessage()
+            except Exception:  # noqa: BLE001 - a filter must never break logging
+                return True
+
+    for _name in ("transformers.modeling_utils", "transformers"):
+        _lgr = _lg.getLogger(_name)
+        if not any(isinstance(f, _DropDeprecation) for f in _lgr.filters):
+            _lgr.addFilter(_DropDeprecation())
+
 class LocalEmbedder:
     """
     Drop-in EmbeddingFunction for `chromadb.Collection`.
@@ -115,8 +148,17 @@ class LocalEmbedder:
 
         if self._mode == "local":
             try:
-                vecs = self._local_model.encode(
-                    texts, convert_to_numpy=True, normalize_embeddings=False)
+                # One SentenceTransformer, many threads. _probe holds
+                # this same lock for the whole ~15s model load, so every
+                # caller that asks during it is released together and
+                # enters encode() concurrently -- which is the 'size of
+                # tensor a (48) must match tensor b (4)' at boot on
+                # 2026-09-02: three inside one second, each falling back
+                # to a hash and silently degrading that lookup.
+                with self._lock:
+                    vecs = self._local_model.encode(
+                        texts, convert_to_numpy=True,
+                        normalize_embeddings=False)
                 return [list(map(float, v)) for v in vecs]
             except Exception as e:  # noqa: BLE001
                 log.warn(f"Local embedder failed mid-flight ({e}); hash fallback for this call.")
@@ -210,14 +252,19 @@ class LocalEmbedder:
                                   "nomic-ai/nomic-embed-text-v1.5").strip()
         device = os.environ.get("ASTRA_EMBED_LOCAL_DEVICE", "cpu").strip() or "cpu"
         try:
+            from local_runtime import prepare_dependencies
+            prepare_dependencies()
             from sentence_transformers import SentenceTransformer
         except Exception as e:  # noqa: BLE001
             log.warn(f"ASTRA_EMBED_LOCAL=1 but sentence-transformers unimportable ({e}) "
                      "-- falling back to LM Studio / hash. `pip install sentence-transformers`.")
             return False
+        _silence_transformers_deprecation()
         try:
-            self._local_model = SentenceTransformer(
-                model_id, device=device, trust_remote_code=True)
+            from local_runtime import model_load_slot
+            with model_load_slot():
+                self._local_model = SentenceTransformer(
+                    model_id, device=device, trust_remote_code=True)
             self._mode = "local"
             log.info(f"Embeddings IN-PROCESS via '{model_id}' on {device} "
                      "-- fully independent of LM Studio.")

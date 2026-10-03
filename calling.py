@@ -47,6 +47,7 @@ WHAT I DO WHEN I GET IT WRONG
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -56,12 +57,167 @@ log = get_logger("CALLING")
 
 # One line, a sentinel, then JSON. Deliberately not [[...]] -- that belongs to
 # the old router and the two must never be confused while both exist.
-_CALL_RE = re.compile(r"^\s*CALL\s*:\s*(\{.*\})\s*$", re.MULTILINE)
+#
+# Forgiving about DECORATION, strict about the JSON. She writes markdown: on
+# 2026-09-01 she wrote "**CALL: {...}**" and "*(Call: {...})*", and a
+# case-sensitive whole-line match dropped both without a word -- [DID]
+# nothing, twice. Leading/trailing *, _, `, ( ) and the case of "call" come
+# off. A body that is not JSON still fails, loudly, as it always did.
+_CALL_RE = re.compile(
+    r"^\s*[*_`(\s]*call\s*:\s*(\{.*\})[\s*_`)]*$",
+    re.MULTILINE | re.IGNORECASE)
 
 # A fenced block is the commonest way a model dresses JSON up. Strip the fence
 # rather than fail on it: the intent is unambiguous and refusing it would be
 # pedantry paid for with a whole extra round.
 _FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
+
+# 2026-09-04 19:41, in chat, and posted to her Discord as text:
+#   [[CALL: {"fn": "remember", "args": {"about": "Jaspie", "fact": "..."}}]] And now? ...
+# The old router's [[ ]] around the new form, with prose after it on the
+# same line. _CALL_RE wants a whole line and allows no [ in its decoration,
+# so this neither ran nor was stripped. One level of nesting inside the
+# JSON (the args object) is the shape every call has.
+_CALL_INLINE_RE = re.compile(
+    r"\[\[\s*call\s*:\s*(\{(?:[^{}]|\{[^{}]*\})*\})\s*\]\]",
+    re.IGNORECASE)
+# A reply cut off mid-call leaves "[[CALL: {"fn": "" behind: never speech.
+_CALL_DANGLING_RE = re.compile(r"\[\[\s*call\s*:[^\n]*", re.IGNORECASE)
+
+# The way a person writes a call:  CALL: look_up(book="body", about="...")
+# She wrote exactly that on 2026-09-02, to a real function with a real book,
+# and because only the JSON shape was parsed it neither ran nor was stripped
+# -- she read it out loud to Jasper instead of answering him. Not anchored to
+# the line, because she put two on one line; no nested parentheses inside the
+# arguments, which keeps prose like "I would call it done" from matching.
+_CALL_FN_RE = re.compile(
+    r"[*_`(]*\bcall\s*:\s*`?([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\)`?[*_`)]*",
+    re.IGNORECASE)
+
+# The way she wrote it on 2026-09-04 19:11, with no CALL: at all:
+#     discord_reply(950056, "Work's been a blur...")
+# It was read as prose; nothing was queued, nothing told her, and she called
+# the visit bad believing she had replied. A WHOLE LINE that is a name the
+# registry knows, with parentheses, is a call. Only for registered names
+# (parse_calls gets them from converse), so prose never matches; anchored
+# to the line so "call(ing) it done" inside a sentence never does either.
+_BARE_FN_RE = re.compile(
+    r"^[ \t]*[*_`(]*([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)\)[*_`).;]*[ \t]*$",
+    re.MULTILINE)
+
+
+def _parse_fn_call(name: str, argstr: str, order=None):
+    """(args, complaint). Read with ast so quotes and apostrophes inside
+    values are handled the way Python handles them. Keyword arguments as
+    always; bare values are taken in the order the tool declares its
+    arguments when `order` is given, else refused with the old complaint."""
+    import ast
+    try:
+        node = ast.parse("__f({})".format(argstr), mode="eval").body
+    except SyntaxError as e:
+        return None, (f"I wrote {name}({argstr[:60]}) and I could not read the "
+                      f"arguments ({str(e)[:40]}). Each one is NAME=\"VALUE\".")
+    args = {}
+    bare = list(getattr(node, "args", None) or [])
+    if bare and not order:
+        return None, (f"I wrote {name}(...) with a bare value in it. Every "
+                      f"argument needs its name: NAME=\"VALUE\".")
+    if bare and len(bare) > len(order):
+        return None, (f"I wrote {name}(...) with {len(bare)} values and it takes "
+                      f"{len(order)}: {', '.join(order)}.")
+    for i, a in enumerate(bare):
+        try:
+            args[str(order[i])] = ast.literal_eval(a)
+        except Exception:  # noqa: BLE001
+            return None, (f"I wrote {name}(...) and a value in it is not a plain "
+                          f"string or number.")
+    for kw in getattr(node, "keywords", []) or []:
+        try:
+            args[str(kw.arg)] = ast.literal_eval(kw.value)
+        except Exception:  # noqa: BLE001
+            return None, (f"I wrote {name}({kw.arg}=...) and that value is not "
+                          f"a plain string or number.")
+    return args, None
+
+
+def schemas_on() -> bool:
+    """ASTRA_CALL_SCHEMAS: typed arguments are checked before a call runs and
+    the manual shows the legal values. Off, a bad value reaches the function
+    and fails there, as it always did."""
+    return os.environ.get("ASTRA_CALL_SCHEMAS", "0") == "1"
+
+
+def _arg_label(tool, arg: str) -> str:
+    """One argument as the manual shows it: with its legal values or its
+    range inline when it has them. She cannot pick a value she has never
+    been shown."""
+    rule = (getattr(tool, "schema", None) or {}).get(arg) or {}
+    if not schemas_on() or not rule:
+        return arg
+    if rule.get("enum"):
+        return arg + ": " + "|".join(str(e) for e in rule["enum"])
+    if "min" in rule and "max" in rule:
+        return "{}: {}-{}".format(arg, rule["min"], rule["max"])
+    return arg
+
+
+def validate(tool, args: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """(coerced args, problem).
+
+    The problem is one sentence naming the argument, the rule and the legal
+    values, so she can correct the call in the same turn. Forgiving about
+    form ("3" is 3, "Body" is body, a long subject is cut), strict about what
+    is missing or outside the rule.
+    """
+    schema = getattr(tool, "schema", None) or {}
+    out: Dict[str, Any] = dict(args or {})
+    takes = ", ".join(tool.args) or "(nothing)"
+    for arg, rule in schema.items():
+        rule = rule or {}
+        present = arg in out and str(out[arg]).strip() != ""
+        if not present:
+            if rule.get("required"):
+                return None, (f"I called {tool.name} without {arg}, which it "
+                              f"needs. It takes: {takes}.")
+            continue
+        v = out[arg]
+        kind = str(rule.get("type") or "str")
+        try:
+            if kind == "int":
+                s = str(v).strip()
+                try:
+                    v = int(s)
+                except ValueError:
+                    f = float(s)
+                    if not f.is_integer():
+                        raise ValueError(s)
+                    v = int(f)
+            elif kind == "float":
+                v = float(str(v).strip())
+            elif kind == "bool":
+                v = str(v).strip().lower() in ("1", "true", "yes", "y", "on")
+            else:
+                v = str(v)
+        except (TypeError, ValueError):
+            return None, (f"I called {tool.name} with {arg}={v!r}. It must be "
+                          f"a {'whole number' if kind == 'int' else kind}.")
+        enum = rule.get("enum")
+        if enum:
+            legal = [str(e) for e in enum]
+            match = [e for e in legal if e.lower() == str(v).strip().lower()]
+            if not match:
+                return None, (f"I called {tool.name} with {arg}={v!r}. Legal: "
+                              + ", ".join(legal) + ".")
+            v = match[0]
+        if kind in ("int", "float") and (
+                ("min" in rule and v < rule["min"])
+                or ("max" in rule and v > rule["max"])):
+            return None, (f"I called {tool.name} with {arg}={v!r}. It must be "
+                          f"between {rule.get('min', '')} and {rule.get('max', '')}.")
+        if rule.get("max_chars") and isinstance(v, str) and len(v) > int(rule["max_chars"]):
+            v = v[: int(rule["max_chars"])].rstrip()
+        out[arg] = v
+    return out, None
 
 MAX_ROUNDS_CAP = 4
 
@@ -70,12 +226,22 @@ class Tool:
     """One thing I can call, and what it is for."""
 
     def __init__(self, name: str, fn: Callable[..., str], args: Dict[str, str],
-                 what: str, example: str = ""):
+                 what: str, example: str = "",
+                 schema: Optional[Dict[str, dict]] = None,
+                 retain: bool = False):
         self.name = name
         self.fn = fn
         self.args = args          # arg name -> what it means
         self.what = what          # one line: when to reach for this
         self.example = example
+        # arg name -> rule: {"type": str|int|float|bool, "enum": (...),
+        # "min", "max", "required": bool, "max_chars": int}. Checked by
+        # validate() when ASTRA_CALL_SCHEMAS is on; shown by manual().
+        self.schema: Dict[str, dict] = dict(schema or {})
+        # retain: the first line of what this returned stays in front of
+        # me for the next turn or two (paint, remember, play). Neuro's
+        # ephemeral_context, the other way round: kept, not forgotten.
+        self.retain = bool(retain)
 
 
 class Registry:
@@ -113,7 +279,11 @@ class Registry:
         ]
         for name in self.names():
             t = self._tools[name]
-            lines.append(f"  {name} -- {t.what}")
+            # The argument names, or she has to guess them. She wrote "query"
+            # for grep_code (2026-09-01); the argument is "pattern", and this
+            # line had never told her so.
+            args = ", ".join(_arg_label(t, a) for a in t.args) if t.args else ""
+            lines.append(f"  {name}({args}) -- {t.what}")
         lines.append("")
         return "\n".join(lines)
 
@@ -176,19 +346,42 @@ def breath_manual(have=None):
             pass
     return chr(10).join(lines) + chr(10)
 
-def parse_calls(text: str) -> Tuple[List[Dict[str, Any]], List[str]]:
+def parse_calls(text: str, names=None, arg_order=None) -> Tuple[List[Dict[str, Any]], List[str]]:
     """Every call in a reply, and every thing that looked like one and was not.
 
     Returns (calls, complaints). A complaint is a sentence I will be shown, so
     that a call I wrote badly comes back to me as a correction rather than as
     nothing happening at all.
+
+    `names`: the registry's names; with them a whole line that is
+    name(...) is a call even without CALL: in front. `arg_order`: name ->
+    the tool's argument names in order, so bare values find their names.
     """
     calls: List[Dict[str, Any]] = []
     complaints: List[str] = []
     raw = str(text or "")
+    names = set(names or ())
+    arg_order = dict(arg_order or {})
 
     seen = set()
-    for m in list(_CALL_RE.finditer(raw)) + list(_FENCE_RE.finditer(raw)):
+    # The function-call form first: CALL: name(arg="value"). Converted into
+    # the same {fn, args} the rest of this function already handles.
+    found = [(m.group(1), m.group(2)) for m in _CALL_FN_RE.finditer(raw)]
+    if names:
+        found += [(m.group(1), m.group(2)) for m in _BARE_FN_RE.finditer(raw)
+                  if m.group(1) in names]
+    for name, argstr in found:
+        args, complaint = _parse_fn_call(name, argstr, arg_order.get(name))
+        if complaint:
+            complaints.append(complaint)
+            continue
+        key = name + "|" + json.dumps(args, sort_keys=True, default=str)
+        if key in seen:
+            continue
+        seen.add(key)
+        calls.append({"fn": name, "args": args})
+    for m in (list(_CALL_RE.finditer(raw)) + list(_FENCE_RE.finditer(raw))
+              + list(_CALL_INLINE_RE.finditer(raw))):
         blob = m.group(1).strip()
         if blob in seen:
             continue
@@ -207,15 +400,32 @@ def parse_calls(text: str) -> Tuple[List[Dict[str, Any]], List[str]]:
                 '{"fn": "NAME", "args": {"ARG": "VALUE"}}')
             continue
         args = obj.get("args")
-        calls.append({"fn": str(obj.get("fn")),
-                      "args": args if isinstance(args, dict) else {}})
+        args = args if isinstance(args, dict) else {}
+        # The same key as the function form, so one call written both ways
+        # is one call.
+        key = str(obj.get("fn")) + "|" + json.dumps(args, sort_keys=True,
+                                                    default=str)
+        if key in seen:
+            continue
+        seen.add(key)
+        calls.append({"fn": str(obj.get("fn")), "args": args})
     return calls, complaints
 
 
-def strip_calls(text: str) -> str:
-    """My reply with the call lines taken out, so they are never spoken."""
+def strip_calls(text: str, names=None) -> str:
+    """My reply with the call lines taken out, so they are never spoken.
+
+    All three shapes, and the bare line for a registered name when `names`
+    is given. The function form was missing here, which is how a raw
+    look_up(...) reached her mouth on 2026-09-02."""
     out = _CALL_RE.sub("", str(text or ""))
     out = _FENCE_RE.sub("", out)
+    out = _CALL_FN_RE.sub("", out)
+    out = _CALL_INLINE_RE.sub("", out)
+    out = _CALL_DANGLING_RE.sub("", out)
+    if names:
+        known = set(names)
+        out = _BARE_FN_RE.sub(lambda m: "" if m.group(1) in known else m.group(0), out)
     return out.strip()
 
 
@@ -224,21 +434,46 @@ def run_call(reg: Registry, call: Dict[str, Any]) -> Tuple[str, bool]:
 
     A name that is not in the registry is refused WITH THE LIST -- a refusal
     that does not say what I could have asked is just another silence.
+
+    A TOOL MAY DECLINE. Returning a plain string means it did the thing, as
+    every tool always has. Returning (text, False) means it ran, found it
+    could not, and said so: my easel unreachable, a table already sat at, a
+    reply with no message to reply to. That used to come back as a real act,
+    because "did not raise" was the whole test, and for the tools declared
+    doing=True it then printed as CHANGED in my [DID] line -- which promises
+    the opposite. What I am told I did has to be what happened.
     """
     name = str(call.get("fn") or "")
     tool = reg.get(name)
     if tool is None:
+        # Every refusal below goes to the log. She is told, in the result, and
+        # that was the only record of it: how often her calls are turned away,
+        # and why, could not be read from her log at all.
+        log.info(f"[CALLING] refused {name!r}: no such function")
         return (f"I tried to call {name!r} and there is no such function. "
                 f"What I can call: {', '.join(reg.names())}."), False
     args = call.get("args") or {}
     unknown = [a for a in args if a not in tool.args]
     if unknown:
+        log.info(f"[CALLING] refused {name}: does not take {unknown!r}")
         return (f"I called {name} with {unknown!r}, which it does not take. "
                 f"It takes: {', '.join(tool.args) or '(nothing)'}."), False
+    if schemas_on() and getattr(tool, "schema", None):
+        # The rule and the legal values come back as the result, so the
+        # next round can be the corrected call rather than a guess.
+        args, problem = validate(tool, args)
+        if problem:
+            log.info(f"[CALLING] refused {name}: {str(problem)[:120]}")
+            return problem, False
     try:
         out = tool.fn(**{k: v for k, v in args.items()})
+        if isinstance(out, tuple) and len(out) == 2 and isinstance(out[1], bool):
+            if not out[1]:
+                log.info(f"[CALLING] {name} declined: {str(out[0])[:120]}")
+            return str(out[0]), bool(out[1])
         return str(out), True
     except TypeError as e:
+        log.info(f"[CALLING] refused {name}: called wrongly, {str(e)[:100]}")
         return (f"I called {name} wrongly: {str(e)[:120]}. It takes: "
                 f"{', '.join(tool.args) or '(nothing)'}."), False
     except Exception as e:  # noqa: BLE001
@@ -328,46 +563,62 @@ _SCAFFOLD = (
     "selecting and refining", "choosing attempt",
     "do not mention this budget", "at most 640 characters",
     "finish every sentence you start", "raw json", "format: raw",
-    "psychological shift", "my analysis of", "user's request",
+    "my analysis of", "user's request",
     "self-correction", "drafting strategy", "drafting my",
     "the user wants me", "the user is asking", "previous turn ended",
     "the prompt asks", "the answer needs", "my response needs",
     "my previous response", "keep it brief", "keep the tone",
-    "during generation", "acknowledge the", "extend the concept",
-    "non-corporeal", "i must avoid sounding", "hypothetical day plan",
+    "during generation", "acknowledge the user", "extend the concept",
+    "i must avoid sounding", "hypothetical day plan",
     "my identity is astra", "elite british", "never servile",
     "not servile", "plain words and short", "i must use plain",
     "two short sentences", "ultra-short", "adhering to",
     "all constraints", "executing the final", "state the core action",
-    "focusing on sensory", "focus on senses", "metacognitive",
-    "in disposition", "acknowledging tiredness", "tired but settled",
+    "focusing on sensory", "focus on senses",
+    "acknowledging tiredness", "tired but settled",
     "plain words",
 )
+# plain words that a leaked planning note uses and that her own speech uses too ("... would my reactions show metacognitive awareness ..."): scaffold only for a SHORT clause
+# (2026-10-01: a 60-word substantive sentence containing "metacognitive" was dropped whole, and with it the rest of the reply). NOTE: every marker above is still a bare substring, and an
+# independent review found that 417 of 418 natural sentences written around those words were dropped; the observed rate is low (2 sentences in about 1,000 generations) because she
+# seldom says them, but the list is a standing risk (see work/coherence-eval-2026-09-30/RESULT_SUMMARY_6.txt)
+_SCAFFOLD_SHORT = ("metacognitive", "non-corporeal", "psychological shift", "in disposition")
+_SCAFFOLD_SHORT_WORDS = 10      # an independent review found no cap discriminates well (her median sentence is 13 words); 10 keeps most of her sentences and still catches a short leaked fragment
 
 
-def is_scaffold_text(text: str) -> bool:
+def is_scaffold_text(text: str, preserve_answers: bool = False) -> bool:
     """True when this clause is planning, not speech to him."""
     s = str(text or "").strip()
     if not s:
         return False
     low = s.lower()
+    # Exact leaked control clauses are not spoken answers. Do not match
+    # quoted examples or explanations which merely mention these words.
+    if re.fullmatch(r'(?:finish_task(?:\(\))?|finish your answer)[.!]?', low):
+        return True
     if any(k in low for k in _SCAFFOLD):
         return True
-    if re.match(r"^\s*\d+\.\s+", s):
+    if len(low.split()) <= _SCAFFOLD_SHORT_WORDS and any(k in low for k in _SCAFFOLD_SHORT):
         return True
-    if re.match(r"^\s*\*\*", s) or re.match(r"^\s*plan\s*:", low):
+    # "Acknowledge the tiredness." is a leaked planning line; "it's good to acknowledge them" / "to acknowledge the difficulty" is speech (2026-10-01: the substring
+    # "acknowledge the" matched "acknowledge them" and ate a whole empathic sentence of hers, 8B experiment D8.T1). Only the imperative at the start of a clause is scaffold.
+    if re.match(r"^\W*(?:\d+[.)]\s*)?acknowledge the\b", low):
         return True
-    if re.fullmatch(r"\d+\.", s):
+    if not preserve_answers and re.match(r"^\s*\d+\.\s+", s):
+        return True
+    if (not preserve_answers and re.match(r"^\s*\*\*", s)) or re.match(r"^\s*plan\s*:", low):
+        return True
+    if not preserve_answers and re.fullmatch(r"\d+\.", s):
         return True
     return False
 
 
-def strip_scaffold(text: str) -> str:
+def strip_scaffold(text: str, preserve_answers: bool = False) -> str:
     """Drop leaked budget/planning lines. Those are not speech."""
     out = []
     for line in str(text or "").splitlines():
         low = line.lower()
-        if re.match(r"^\s*(\d+\.\s+)?\*\*", line):
+        if not preserve_answers and re.match(r"^\s*(\d+\.\s+)?\*\*", line):
             continue
         if re.match(r"^\s*\*\s+", line) and is_scaffold_text(line):
             continue
@@ -376,15 +627,24 @@ def strip_scaffold(text: str) -> str:
         out.append(line)
     t = "\n".join(out).strip()
     kept = []
-    for part in re.findall(r"[^.!?]+[.!?]?", t):
+    pattern = (r'''(?s).+?(?:[.!?]["'\u201d\u2019\)\]]*(?=\s|$)|$)'''
+               if preserve_answers else r"[^.!?]+[.!?]?")
+    for part in re.findall(pattern, t):
         sent = part.strip()
         if not sent:
             continue
-        if is_scaffold_text(sent):
+        if is_scaffold_text(sent, preserve_answers=preserve_answers):
             continue
         kept.append(sent)
     t = " ".join(kept).strip()
-    t = re.sub(r"\s+\d+\.\s*$", "", t).rstrip()
+    if not preserve_answers:
+        t = re.sub(r"\s+\d+\.\s*$", "", t).rstrip()
+    if not t and str(text or "").strip():
+        # The whole reply read as scaffold and nothing reached Jasper. Live
+        # 2026-09-03 18:02 eleven tokens came out as an empty TEXT OUT and
+        # nothing recorded what they were. Now the log does.
+        log.info("[SCAFFOLD] the whole reply was dropped as scaffold: "
+                 + repr(str(text or "")[:160]))
     return t
 
 
@@ -473,8 +733,18 @@ def spend(intended, actual_chars):
     }
 
 
+def _retained_line(reg: Registry, call: Dict[str, Any], out: str) -> str:
+    """The first line of a retained tool's result, capped, or ''."""
+    tool = reg.get(str(call.get("fn") or ""))
+    if tool is None or not getattr(tool, "retain", False):
+        return ""
+    first = next((ln.strip() for ln in str(out or "").splitlines() if ln.strip()), "")
+    return first[:200]
+
+
 def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
-             user_text: str, max_rounds: int = 2) -> Tuple[str, List[str]]:
+             user_text: str, max_rounds: int = 2,
+             retained: Optional[List[str]] = None) -> Tuple[str, List[str]]:
     """Ask, let me call, show me the result, ask again. Bounded.
 
     `ask(system, user)` performs one completion -- passed in so this module
@@ -489,10 +759,14 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
     sys_prompt = (system + "\n\n" + manual) if manual else system
     convo = user_text
     ran: List[str] = []
+    # What I can call, so a bare name(...) line of mine is a call and its
+    # bare values find their names in the order the tool declares them.
+    names = list(reg.names())
+    order = {n: list(((reg.get(n) and reg.get(n).args) or {}).keys()) for n in names}
 
     for i in range(rounds):
         reply = ask(sys_prompt, convo) or ""
-        calls, complaints = parse_calls(reply)
+        calls, complaints = parse_calls(reply, names=names, arg_order=order)
         if not calls and not complaints:
             return reply, ran
         if i == rounds - 1:
@@ -505,25 +779,34 @@ def converse(ask: Callable[[str, str], str], reg: Registry, system: str,
                 results.append(out)
                 if real:
                     ran.append(_record(reg, c))
+                    if retained is not None:
+                        _rl = _retained_line(reg, c, out)
+                        if _rl:
+                            retained.append(_rl)
             convo = (user_text + "\n\n=== WHAT MY CALLS RETURNED ===\n"
                      + "\n\n".join(results + complaints)
                      + "\n\nThat is the last look I get this turn. Answer now, "
                        "from what is above. Do not write another CALL line.")
             final = ask(sys_prompt, convo) or ""
-            return strip_calls(final), ran
+            return strip_calls(final, names), ran
         results = []
         for c in calls:
             out, real = run_call(reg, c)
             results.append(out)
             if real:
                 ran.append(_record(reg, c))
+                if retained is not None:
+                    _rl = _retained_line(reg, c, out)
+                    if _rl:
+                        retained.append(_rl)
         convo = (user_text + "\n\n=== WHAT MY CALLS RETURNED ===\n"
                  + "\n\n".join(results + complaints)
                  + "\n\nNow answer, or call again if I genuinely need more.")
-    return strip_calls(convo), ran
+    return strip_calls(convo, names), ran
 
 
 __all__ = ["Tool", "Registry", "parse_calls", "strip_calls", "run_call", "spend",
+           "validate", "schemas_on",
            "parse_breath", "breath_manual", "BREATH_COST",
            "clip_with_remainder", "breath_continue_prompt", "is_done_breath",
            "looks_unfinished", "asks_for_more", "strip_scaffold",

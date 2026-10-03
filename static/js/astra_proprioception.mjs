@@ -265,6 +265,20 @@ function signedAngle(v, ref, axis) {
 }
 const _sgTmp = new THREE.Vector3();
 
+/** Signed angle in the plane normal to axis. Out-of-plane tilt is excluded
+ * from BOTH vectors. Using a full 3D angle after projecting only the thigh
+ * makes pelvic forward tilt appear as hip abduction, with a discontinuous
+ * sign when the thigh crosses the midline. */
+export function jointPlaneAngle(v, ref, axis) {
+  const aa = axis.lengthSq();
+  if (aa < 1e-12) return 0;
+  const va = v.dot(axis), ra = ref.dot(axis);
+  if (v.lengthSq() - va * va / aa < 1e-12
+      || ref.lengthSq() - ra * ra / aa < 1e-12) return 0;
+  return Math.atan2(_sgTmp.crossVectors(ref, v).dot(axis) / Math.sqrt(aa),
+    v.dot(ref) - va * ra / aa);
+}
+
 /** Shortest distance from point `p` to the segment `a`-`b`. */
 function pointSegmentDistance(p, a, b, tmp) {
   tmp.subVectors(b, a);
@@ -760,6 +774,8 @@ export class Proprioception {
     this.strain = {};
     /** Per-joint gravitational hold torque, normalised 0..1. */
     this.hold = {};
+    /** Hold after estimated support by the floor; raw geometry stays in hold. */
+    this.holdLoad = {};
     /** Per-joint accumulated fatigue 0..1 — this is what a held pose costs. */
     this.fatigue = {};
     /* What the HEAT is costing, pushed in from the nervous system by the
@@ -780,6 +796,8 @@ export class Proprioception {
       left: 0, right: 0, base: 0, margin: 1, xcomMargin: 1, stable: true,
       width: 0, contactCount: 0, on: "her feet",
     };
+    this.floorGeometry = {available:false, hipHeight:0, upright:1,
+      pelvisNearFloor:false, kneeNearFloor:false, reclined:false, lowered:false};
     this.vestibular = { linear: 0, angular: 0, tilt: 0, level: 0 };
     this.effort = 0;         // above the cost of standing — what she feels
     // Head-above-hips in WORLD space: 1 upright, 0 flat. What separates a
@@ -792,6 +810,7 @@ export class Proprioception {
     this.effortEma = 0;
     this.work = 0;           // integrated effort — total spend since boot
     this.selfTouch = [];
+    this._floorY = 0;
     this.posture = { name: "unknown", said: "", height: 0, lean: 0, twist: 0 };
 
     /** Whole-body tone: what the muscles are actually doing, 0..1. */
@@ -858,7 +877,7 @@ export class Proprioception {
    * efference-copy layer exists to draw and would quietly destroy.
    *
    * @param {number} dt seconds
-   * @param {object} [ctx] { footPlantL, footPlantR, bodyMode, grounded }
+   * @param {object} [ctx] { footPlantL, footPlantR, bodyMode, floorY }
    */
   measure(dt, ctx = {}) {
     if (!this.root || !this.ready) return null;
@@ -875,6 +894,7 @@ export class Proprioception {
     this._frames();
     this._joints(d);
     this._centreOfMass(d);
+    this._measureFloorGeometry(ctx);
     this._supportBase(ctx);
     this._vestibular(d);
     this._effort(d);
@@ -1112,11 +1132,11 @@ export class Proprioception {
          * read -83 degrees — a posture with the knees up in front of her,
          * reported as 83 degrees of EXTENSION, which is a hip bent backwards
          * past anything a leg does. */
-        dof[C + "HipFlex"] = -signedAngle(this._v2, this._v1, this._right);
+        dof[C + "HipFlex"] = -jointPlaneAngle(this._v2, this._v1, this._right);
         // Frontal: project onto the plane containing down and right.
         this._v3.copy(this._v0);
         this._v3.addScaledVector(this._fwd, -this._v3.dot(this._fwd)).normalize();
-        dof[C + "HipAbd"] = signedAngle(this._v3, this._v1, this._fwd) * -lat;
+        dof[C + "HipAbd"] = jointPlaneAngle(this._v3, this._v1, this._fwd) * -lat;
       }
 
       /* --- knee ----------------------------------------------------
@@ -1353,6 +1373,35 @@ export class Proprioception {
    * step is FOR) but it is the moment the body has to do something about it,
    * and it is exactly the signal that never existed before.
    */
+  _measureFloorGeometry(ctx) {
+    const g=this.floorGeometry, P=this.P;
+    this._floorY=Number.isFinite(ctx.floorY) ? ctx.floorY : 0;
+    let leg=this.rig?.legLength;
+    if (!(leg>0)) {
+      for (const side of ['left','right']) {
+        if (this.have[side+'UpLeg'] && this.have[side+'Leg'] && this.have[side+'Foot']) {
+          leg=P[side+'UpLeg'].distanceTo(P[side+'Leg'])+P[side+'Leg'].distanceTo(P[side+'Foot']);
+          break;
+        }
+      }
+    }
+    g.available=!!(Number.isFinite(leg) && leg>0 && this.have.hips && this.have.head);
+    g.pelvisNearFloor=g.kneeNearFloor=g.reclined=g.lowered=false;
+    if (!g.available) return;
+    const length=P.head.distanceTo(P.hips);
+    g.hipHeight=P.hips.y-this._floorY;
+    g.upright=length>1e-4 ? (P.head.y-P.hips.y)/length : 1;
+    // Skeleton centres sit inside the mesh. These scaled bands approximate
+    // contact, not collision forces. A pose request supplies no contact evidence.
+    g.pelvisNearFloor=g.hipHeight<=leg*.28;
+    g.kneeNearFloor=['left','right'].some(side=>this.have[side+'Leg'] &&
+      P[side+'Leg'].y-this._floorY<=leg*.10);
+    g.reclined=g.pelvisNearFloor && Math.abs(g.upright)<=.5 &&
+      P.head.y-this._floorY<=leg*.5;
+    g.lowered=g.hipHeight<leg*.85;
+    this.trunkUpright=+g.upright.toFixed(3);
+  }
+
   _supportBase(ctx) {
     const P = this.P;
     const pl = ctx.footPlantL, pr = ctx.footPlantR;
@@ -1373,7 +1422,8 @@ export class Proprioception {
      * sits perfectly still on the ground. The honest answer is that there is
      * nothing to fall off.
      */
-    if (ctx.grounded) {
+    if (this.floorGeometry.available &&
+        (this.floorGeometry.pelvisNearFloor || this.floorGeometry.kneeNearFloor)) {
       this.support.left = 0;
       this.support.right = 0;
       this.support.contactCount = 0;
@@ -1400,6 +1450,7 @@ export class Proprioception {
      * foot read 0.98 m in the air whenever she holds a pose. World zero is what
      * _groundClamp and _floorGuard both already treat as the boards. */
     const floorY = typeof ctx.floorY === "number" ? ctx.floorY : 0;
+    this._floorY = floorY;
     /* The ankle bone does not sit on the floor when the sole does.
      *
      * `rig.ankleRestY` is exactly this distance, measured off the model at
@@ -1588,42 +1639,85 @@ export class Proprioception {
     let total = 0;
     const g = 9.81;
 
+    const onFloor = this.support && this.support.on === "the floor";
+    const reclined = Math.abs(this._pelvisUp.y) < 0.5;
+    // The controller supplies whole-body floor support. In a reclined body,
+    // arms resting along the trunk can also be supported by the body itself.
+    // A hand-height cutoff misclassified that rest as a sustained arm lift.
+    // This posture-based load estimate is not a physical contact solver.
     for (const joint in LOAD_SPAN) {
       const [jb, tipBone] = LOAD_SPAN[joint];
-      if (!this.have[jb] || !this.have[tipBone]) { this.hold[joint] = 0; continue; }
+      if (!this.have[jb] || !this.have[tipBone]) {
+        this.hold[joint] = 0; this.holdLoad[joint] = 0; continue;
+      }
       const loads = DISTAL_LOAD[joint] || [];
       let mass = 0;
       for (const key of loads) mass += SEGMENT_MASS[key] || 0;
-      // The loaded chain's centre of mass, approximated at 45% of the way from
-      // the joint to the distal tip — within a couple of centimetres of the
-      // exact value for every two-segment chain in the body, and it costs one
-      // lerp instead of a second pass over the segment table.
-      /* Fraction of THIS joint's own maximum, not of some global unit.
-       *
-       * The loaded chain's centre of mass sits about 45% of the way from the
-       * joint to the distal tip. `lever` is how far that is horizontally --
-       * the moment arm gravity actually has -- and `span` is how far it could
-       * be, which is the same distance held straight out. Their ratio is 0
-       * when the load hangs straight down or stacks straight up, and 1 when it
-       * is horizontal, on any joint and any body.
-       *
-       * The first version divided every joint by one fixed torque taken from
-       * an outstretched arm. Measured live: the trunk carries the head and
-       * both arms as well as itself, so a two-centimetre horizontal offset
-       * between her hips and her chest -- which is just standing -- produced
-       * 1.08 of that unit and clamped to a permanent 1.0. `effortRaw` sat
-       * pinned at 1, the adaptive floor learned 1, and `effort` was 0 for
-       * ever. The whole channel was dead and every individual number in it
-       * looked plausible.
-       */
+      // Non-arm chains retain the endpoint approximation. For arms, use
+      // each segment's mass and position: a bent elbow can carry a moment
+      // even when the hand is directly below the shoulder.
       this._v0.copy(P[jb]).lerp(P[tipBone], 0.45);
-      const lever = Math.hypot(this._v0.x - P[jb].x, this._v0.z - P[jb].z);
-      const span = P[jb].distanceTo(P[tipBone]) * 0.45;
+      let lever = Math.hypot(this._v0.x - P[jb].x, this._v0.z - P[jb].z);
+      let span = P[jb].distanceTo(P[tipBone]) * 0.45;
+      if (/Shoulder|Elbow/.test(joint)) {
+        const side = joint.startsWith("left") ? "left" : "right";
+        const elbow = P[side + "ForeArm"], hand = P[side + "Hand"];
+        if (this.have[side + "ForeArm"]) {
+          const shoulder = /Shoulder/.test(joint);
+          const upperLength = shoulder ? P[jb].distanceTo(elbow) : 0;
+          const foreLength = elbow.distanceTo(hand);
+          // Match the existing whole-body CoM hand proxy. No distal hand
+          // bone is measured, so this extension remains an estimate.
+          const handExtension = foreLength > 1e-4 ? 0.35 * 0.09 : 0;
+          let mx = 0, mz = 0, maxMoment = 0;
+          const add = (a, b, fraction, key, distance) => {
+            const m = SEGMENT_MASS[key];
+            mx += m * (a.x + (b.x-a.x)*fraction - P[jb].x);
+            mz += m * (a.z + (b.z-a.z)*fraction - P[jb].z);
+            maxMoment += m * distance;
+          };
+          if (shoulder) add(P[jb], elbow, SEGMENT_COM.upperArm, "upperArm",
+            upperLength * SEGMENT_COM.upperArm);
+          add(elbow, hand, SEGMENT_COM.foreArm, "foreArm",
+            upperLength + foreLength * SEGMENT_COM.foreArm);
+          add(elbow, hand, 1 + (foreLength ? handExtension/foreLength : 0), "hand",
+            upperLength + foreLength + handExtension);
+          lever = Math.hypot(mx,mz) / mass;
+          // The reference is the same chain held straight horizontally.
+          // Endpoint distance would shrink as the elbow bends.
+          span = maxMoment / mass;
+        }
+      }
       this.hold[joint] = span > 1e-4 ? +clamp01(lever / span).toFixed(3) : 0;
+      let unsupported = 1;
+      if (onFloor && reclined) {
+        unsupported = 0;
+        if (/Shoulder|Elbow|Wrist/.test(joint)) {
+          const side = joint.startsWith("left") ? "left" : "right";
+          const elevation = this.dof[side + "ArmElev"];
+          const elbow = this.dof[side + "Elbow"];
+          // Rest support fades across 30-60 degrees of shoulder elevation or
+          // 45-90 degrees of elbow flexion. An unknown configuration receives
+          // no relief. Joint strain remains charged independently below.
+          unsupported = Number.isFinite(elevation) && Number.isFinite(elbow)
+            ? Math.max(clamp01((elevation - Math.PI / 6) / (Math.PI / 6)),
+                       clamp01((elbow - Math.PI / 4) / (Math.PI / 4))) : 1;
+          // A bent arm can rest on its hand. The existing hand sphere meets
+          // the floor even when shoulder elevation is high. Fade relief over
+          // one hand radius as contact is lost; never infer this while standing.
+          const handKey = side + "Hand";
+          if (this.have[handKey] && Number.isFinite(P[handKey].y)) {
+            const floorUnsupported = clamp01((P[handKey].y - this._floorY - HAND_RADIUS) / HAND_RADIUS);
+            unsupported = Math.min(unsupported, floorUnsupported);
+          }
+        }
+      }
+      this.holdLoad[joint] = this.hold[joint]
+        * (GROUND_RELIEF + (1 - GROUND_RELIEF) * unsupported);
       // ...and its absolute moment, which is what the whole-body sum needs:
       // a trunk folded forward is genuinely far more work than a raised arm,
       // and a ratio-only sum would call them equal.
-      total += this.hold[joint] * mass * g * span;
+      total += this.holdLoad[joint] * mass * g * span;
     }
 
     // The cost of moving, on top of the cost of holding. Weighted by how much
@@ -1686,8 +1780,7 @@ export class Proprioception {
      * term or a posture label that separates kneeling from supine -- not
      * this constant.
      */
-    const onFloor = this.support && this.support.on === "the floor";
-    const held = total * (onFloor ? GROUND_RELIEF : 1);
+    const held = total;
 
     /* WHAT FATIGUE COSTS.
      *
@@ -1786,7 +1879,7 @@ export class Proprioception {
      * holding a pose is a cost at all: a symmetric filter just tracks the load
      * and forgets it the instant the arm comes down. */
     for (const joint in this.hold) {
-      const load = clamp01(this.hold[joint] * 0.8 + _jointStrain(this.strain, joint) * 0.6);
+      const load = clamp01(this.holdLoad[joint] * 0.8 + _jointStrain(this.strain, joint) * 0.6);
       const cur = this.fatigue[joint] || 0;
       const k = FATIGUE_RATE[joint] != null ? FATIGUE_RATE[joint] : 1;
       this.fatigue[joint] = +clamp01(
@@ -1899,35 +1992,12 @@ export class Proprioception {
     const side = dof.trunkSide || 0;
 
     let name;
-    if (ctx.grounded) {
-      /* "grounded" was two postures wearing one label.
-       *
-       * It covers kneeling -- folded legs, joints at their stops -- and
-       * lying supine, flat and unloaded. Measured 2026-08-15 these are not
-       * the same body: grounded effort averaged 0.177 against standing
-       * 0.057, and about ninety-five percent of that came from the joint
-       * strain term, which a kneel generates and a lie-down does not. Under
-       * one label the mean mixed them, and no value of GROUND_RELIEF could
-       * separate them because gravity is only five percent of the reading.
-       *
-       * trunkFlex cannot tell them apart -- a supine spine is as straight as
-       * a kneeling one. The discriminator has to be WORLD orientation: where
-       * her head is relative to her hips in the room, not in the joint.
-       */
-      name = "grounded";
-      if (this.have.hips && this.have.head) {
-        const _tx = P.head.x - P.hips.x;
-        const _ty = P.head.y - P.hips.y;
-        const _tz = P.head.z - P.hips.z;
-        const _tl = Math.hypot(_tx, _ty, _tz);
-        // 1 = head straight above hips; 0 = head level with them.
-        const upright = _tl > 1e-4 ? _ty / _tl : 1;
-        this.trunkUpright = +upright.toFixed(3);
-        // 0.5 is sixty degrees off the floor. A kneel sits near 0.9 and
-        // supine near 0, so nothing she does lives at the boundary.
-        name = upright > 0.5 ? "kneeling" : "lying";
-      }
-    }
+    const geometry=this.floorGeometry;
+    if (!geometry.available) name="unknown";
+    else if (geometry.reclined) name="lying";
+    else if (geometry.pelvisNearFloor) name="sitting";
+    else if (geometry.kneeNearFloor) name="kneeling";
+    else if (geometry.lowered) name="crouching";
     else if (ctx.bodyMode === "walk") name = "walking";
     else if (this.support.contactCount === 0) name = "unsupported";
     else if (this.support.contactCount === 1) name = "on one foot";
@@ -1978,6 +2048,9 @@ export class Proprioception {
 
     this.posture = {
       name,
+      basis:"world_geometry",
+      hip_height:geometry.available ? +geometry.hipHeight.toFixed(3) : null,
+      trunk_upright:geometry.available ? +geometry.upright.toFixed(3) : null,
       height: +height.toFixed(3),
       lean: +lean.toFixed(3),
       twist: +twist.toFixed(3),
@@ -2025,7 +2098,7 @@ export class Proprioception {
       for (const joint in this.hold) {
         const st = _jointStrain(this.strain, joint);
         if (st < 0.5) continue;
-        const s = st * (0.3 + 0.7 * (this.hold[joint] || 0));
+        const s = st * (0.3 + 0.7 * (this.holdLoad[joint] || 0));
         if (s > loaded) { loaded = s; loadedK = joint; }
       }
       if (loaded > 0.55) this._gated("proprio_limit", loaded, loadedK);
@@ -2221,6 +2294,7 @@ export class Proprioception {
       hold: Object.fromEntries(
         Object.entries(this.hold).filter(([, v]) => v > 0.05)
       ),
+      holdLoad: {...this.holdLoad},
       effort: this.effort,
       effortRaw: this.effortRaw,
       effortEma: this.effortEma,

@@ -1,0 +1,27 @@
+[20:59:56] INFO  [LLM] Neural interface: LOCAL disk model first (C:\Astra\ASTRA-main\models\ministral-3-3b-bf16) | server fallback disabled (model id: mistralai/ministral-3-3b...)
+[21:00:06] INFO  [GPU_SLOT] [GPU_SLOT] architect_load: free VRAM 7.45G >= 5.50G
+[21:00:07] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] loading 4-bit architect from C:\Astra\ASTRA-main\models\ministral-3-3b-bf16 ...
+[21:00:19] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] no trusted adapter matching this 7B base (ministral-3-3b-bf16) - base architect.
+[21:00:19] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] local adaptable architect ONLINE.
+[21:00:19] INFO  [ARCHITECT_LOCAL] [ARCHITECT_LOCAL] VRAM after_load: free=3.62G total=8.59G
+[21:00:22] INFO  [MEMORY_AGENT] [MEMORY] tools=['save_person'] speaker='Rowan'
+{"case": 1, "phase": "write", "answer": "Rowan's favourite instrument is the oboe.", "passed": true}
+[21:00:26] INFO  [MEMORY_AGENT] [MEMORY] tools=['save_person'] speaker='Rowan'
+{"case": 2, "phase": "write", "answer": "Tool success=true\nSaved: **Rowan's usual walking route is the canal path.** *(Evidence quote preserved exactly.)*", "passed": true}
+[21:00:30] INFO  [MEMORY_AGENT] [MEMORY] tools=['save_person'] speaker='Rowan'
+{"case": 3, "phase": "write", "answer": "Tool success=true\nSaved fact: **Rowan is reading the book *Earthsea*.**", "passed": true}
+[21:00:34] INFO  [MEMORY_AGENT] [MEMORY] tools=['save_person'] speaker='Rowan'
+{"case": 4, "phase": "write", "answer": "Saved. **Rowan's preferred tea is rooibos.**", "passed": true}
+[21:00:37] INFO  [MEMORY_AGENT] [MEMORY] tools=['save_person'] speaker='Rowan'
+{"case": 5, "phase": "write", "answer": "**Saved:**\n- **Person:** Rowan\n- **Text:** *\"Rowan's current project is named Cedar Lamp.\"*\n- **Evidence Quote:** *\"My current project is named Cedar Lamp. Please remember that.\"*", "passed": true}
+[21:00:43] INFO  [MEMORY_AGENT] [MEMORY] tools=['save_person'] speaker='Morgan'
+{"case": 6, "phase": "write", "answer": "Morgan's favourite instrument is the cello.", "passed": true}
+[21:00:46] INFO  [MEMORY_AGENT] [MEMORY] tools=['save_person'] speaker='Morgan'
+{"case": 7, "phase": "write", "answer": "Morgan's usual walking route is the ridge trail.", "passed": true}
+[21:00:49] INFO  [MEMORY_AGENT] [MEMORY] tools=['save_person'] speaker='Morgan'
+{"case": 8, "phase": "write", "answer": "Morgan's current reading is **Dune**.", "passed": true}
+[21:00:52] INFO  [MEMORY_AGENT] [MEMORY] tools=['save_person'] speaker='Morgan'
+{"case": 9, "phase": "write", "answer": "Morgan's preferred tea is peppermint. *(Saved)*", "passed": true}
+[21:00:56] INFO  [MEMORY_AGENT] [MEMORY] tools=['save_person'] speaker='Morgan'
+{"case": 10, "phase": "write", "answer": "Saved. **Morgan** now has the project **\"Copper Kite\"** associated with them.", "passed": true}
+write: 10/10 passed

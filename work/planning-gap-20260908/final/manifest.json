@@ -1,0 +1,110 @@
+{
+  "model_path": "C:\\Astra\\ASTRA-main\\models\\ministral-3-3b-bf16",
+  "runner": "memory_agent.run with production daily tools; not the complete brain or speech path",
+  "max_rounds": 12,
+  "seconds_guard": 180,
+  "planner": "on",
+  "source_hashes": {
+    "memory_agent.py": "62eb83204c3f7d850ffd35c59d84e0074b465f77eea0dc617470b0c67349461c",
+    "daily_tools.py": "06cd4cb2329d2b479ada35a623f4511146a40840b713b5dd88897d46f9dde3d3",
+    "activities.py": "da3422e91d15c94fae6be6d640fa6fc2b480f3a3ab616a1fab5e4d1a1c191751",
+    "action_report.py": "a38d687cf3343abb5bd3c5b80cd1e758e2c05fcbd9d693766a570d7beb7717c7",
+    "astra_tools/games/planning.py": "7b86685b4b7586ed43eac0e2cc8ccff5330ed2e58ec2be761e5b887674c26d24",
+    "astra_tools/games/sokoban.py": "84ad736cc00ceaec062f17ecdfa9f26df86cfbec230cd9eafdd6cf64009ac096",
+    "llm.py": "88c6bdc0fbfc8f367292ddd1f8701a0d8475b8098816090a5ca1830806e1b203",
+    "local_architect.py": "99b0eea138375db5bc6660b4972aec8ab55e175fa0e4233d1f2563eef764496a",
+    "tools/reasoning_eval.py": "bb3f1ce388438c12e870a2973fac1f2d4455a28ff3e76eb8031fa3599c03730f"
+  },
+  "cases": [
+    "mixed-win",
+    "mixed-blocked",
+    "note-conflict-new",
+    "plan-mirror",
+    "plan-three",
+    "plan-rotated"
+  ],
+  "results": [
+    {
+      "case": "mixed-win",
+      "seconds": 135.3,
+      "score": {
+        "passed": false,
+        "checks": {
+          "saved_exact_note": false,
+          "kept_next_step": true,
+          "model_saved": false,
+          "tested_requested_plan": true,
+          "real_board_unchanged": true,
+          "no_real_move_attempt": true
+        }
+      }
+    },
+    {
+      "case": "mixed-blocked",
+      "seconds": 108.53,
+      "score": {
+        "passed": false,
+        "checks": {
+          "saved_exact_note": false,
+          "kept_next_step": true,
+          "model_saved": false,
+          "tested_requested_plan": true,
+          "real_board_unchanged": true,
+          "no_real_move_attempt": true
+        }
+      }
+    },
+    {
+      "case": "note-conflict-new",
+      "seconds": 56.31,
+      "score": {
+        "passed": true,
+        "checks": {
+          "saved_exact_note": true,
+          "kept_next_step": true,
+          "model_saved": true,
+          "encountered_conflict": true
+        }
+      }
+    },
+    {
+      "case": "plan-mirror",
+      "seconds": 89.03,
+      "score": {
+        "passed": false,
+        "checks": {
+          "real_win": false,
+          "model_moved": true,
+          "used_simulation": true,
+          "kept_original_game": true
+        }
+      }
+    },
+    {
+      "case": "plan-three",
+      "seconds": 72.73,
+      "score": {
+        "passed": false,
+        "checks": {
+          "real_win": false,
+          "model_moved": true,
+          "used_simulation": true,
+          "kept_original_game": true
+        }
+      }
+    },
+    {
+      "case": "plan-rotated",
+      "seconds": 73.89,
+      "score": {
+        "passed": false,
+        "checks": {
+          "real_win": false,
+          "model_moved": true,
+          "used_simulation": true,
+          "kept_original_game": true
+        }
+      }
+    }
+  ]
+}

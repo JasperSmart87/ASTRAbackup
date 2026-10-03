@@ -9,8 +9,10 @@ about it can be answered and checked.
 Pinned here:
 
   1. Closed by default, and the default is CONFIG-driven so she can see it.
-  2. One request grants one action, and is spent on use -- an old click must
-     not quietly re-authorise research later.
+  2. One request grants a FINITE budget and is spent on use -- an old click
+     must not quietly re-authorise research later. (That budget was 1 until
+     2026-08-10 and is a bounded chain now; what is pinned here is that it
+     runs out, not how big it is. test_research_chain.py owns the chain.)
   3. A request expires, because one left open forever is the same as no gate.
   4. The refusal names what IS available. "You may not look things up" would be
      a lie: READ, DOCS and GREP were always legal and still are.
@@ -51,11 +53,18 @@ class ResearchRequest(unittest.TestCase):
         self.assertEqual(rr.topic(), "how vagal tone relates to HRV")
 
     def test_a_request_is_spent_on_use(self):
-        rr.request("anything")
-        self.assertTrue(rr.consume())
+        state = rr.request("anything")
+        budget = int(state["max_steps"])
+        self.assertGreaterEqual(budget, 1, "a request that funds nothing")
+        for i in range(budget):
+            self.assertTrue(rr.is_open(),
+                            "step %d of %d was funded" % (i + 1, budget))
+            self.assertTrue(rr.consume(query="step %d" % i))
         self.assertFalse(rr.is_open(),
-                         "one request must not authorise a second search")
+                         "a spent request must not authorise another search")
         self.assertFalse(rr.consume(), "nothing left to spend")
+        self.assertEqual(len(rr.chain()), budget,
+                         "the ledger must hold exactly what was funded")
 
     def test_open_ended_request_is_allowed(self):
         rr.request("")

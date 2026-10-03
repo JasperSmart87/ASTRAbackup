@@ -13,7 +13,7 @@ in any environment. The actual training/generation runs on Jasper's CUDA box
 with `peft` installed; from CI/sandbox those calls raise TrainingUnavailable and
 the harness degrades honestly.
 
-Flags (default-safe): ASTRA_ADAPTER_TRAINING=0, ASTRA_ADAPTER_LOAD=0.
+Flags (default-safe): ASTRA_ADAPTER_TRAINING=0, ASTRA_ADAPTER_AUTO_PROMOTE=0.
 Trust: this is a NEW tool; it does NOT edit self_eval.py / self_checkpoint.py /
 arbiter.py / the rollback harness.
 """
@@ -125,10 +125,8 @@ def load_corpus(path: str, min_adv: Optional[float] = None,
 
 # ------------------------------------------------------------------ autonomy helpers (Item-3)
 def _auto_promote_enabled() -> bool:
-    """When True, a behavioural-gate PASS is enough to mark trusted (no human
-    --sign-off). Default ON for AASI; set ASTRA_ADAPTER_AUTO_PROMOTE=0 to require
-    hand sign-off again."""
-    return os.environ.get("ASTRA_ADAPTER_AUTO_PROMOTE", "1") == "1"
+    """Only an explicit opt-in allows a gate PASS to mark an adapter trusted."""
+    return os.environ.get("ASTRA_ADAPTER_AUTO_PROMOTE", "0") == "1"
 
 
 def _should_trust(*, signed_off: bool, pending_ok: bool, gate_passed: bool) -> str:
@@ -140,6 +138,41 @@ def _should_trust(*, signed_off: bool, pending_ok: bool, gate_passed: bool) -> s
     if pending_ok:
         return "pending"
     return "discard"
+
+
+def _require_eval_probes(probes: Dict[str, List[Dict[str, Any]]]) -> None:
+    """Avoid an expensive training run if a behavioural gate cannot be scored."""
+    missing = [kind for kind in ("format", "refuse", "persona") if not probes.get(kind)]
+    if missing:
+        raise TrainingUnavailable(f"adapter evaluation probes missing: {', '.join(missing)}")
+
+
+def _local_persona_embedder() -> Callable[[str], List[float]]:
+    """Use the bundled embedding model for the persona gate, on CPU and offline.
+
+    The general memory embedder can silently fall back to hash vectors. That is
+    useful for recall but not for approving new weights, so the adapter gate
+    loads its local model directly and fails if it is unavailable.
+    """
+    model_dir = os.environ.get("ASTRA_ADAPTER_EVAL_EMBED_MODEL") or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "models", "nomic-embed-text-v1.5",
+    )
+    if not os.path.isfile(os.path.join(model_dir, "config.json")):
+        raise TrainingUnavailable(f"local persona evaluation model missing: {model_dir}")
+    try:
+        from sentence_transformers import SentenceTransformer
+        model = SentenceTransformer(model_dir, device="cpu", trust_remote_code=True)
+    except Exception as exc:
+        raise TrainingUnavailable(
+            f"local persona evaluation model unavailable: {type(exc).__name__}: {exc}"
+        ) from exc
+
+    def embed(text: str) -> List[float]:
+        vector = model.encode([text], normalize_embeddings=True)[0]
+        return [float(value) for value in vector]
+
+    return embed
 
 
 # ------------------------------------------------------------------ hyperparams
@@ -169,28 +202,59 @@ def default_hp() -> LoRAConfig:
 
 
 # ------------------------------------------------------------------ SFT formatting
+REASONING_SYSTEM_PROMPT = "You are Astra. Follow the user's reasoning task exactly."
+TOOL_EVAL_SYSTEM_PROMPT = "You are Astra. Call an activity tool only when needed."
+
+
+def _render_activity_training_pair(pair: Dict[str, Any], tokenizer: Any) -> Tuple[str, str]:
+    """Render a notebook-tool example with the live native tool protocol.
+
+    A plain-text fallback would supervise a different protocol from the one
+    local_runtime parses, so invalid cases and unavailable templates fail closed.
+    """
+    if tokenizer is None or not getattr(tokenizer, "chat_template", None):
+        raise TrainingUnavailable("activity-tool training requires a native chat template")
+    case = pair.get("case")
+    if case is None:
+        raise TrainingUnavailable("activity-tool training pair has no validated case")
+    try:
+        from tools.activity_tool_curriculum import render_training_pair
+        prefix, full = render_training_pair(case, tokenizer)
+    except Exception as exc:
+        raise TrainingUnavailable(
+            f"cannot render native activity-tool training pair: {exc}"
+        ) from exc
+    if not prefix or not full.startswith(prefix) or len(full) <= len(prefix):
+        raise TrainingUnavailable("activity-tool response is empty or misaligned")
+    return prefix, full
+
+
 def format_training_text(
-    pair: Dict[str, str],
+    pair: Dict[str, Any],
     eos_token: str = "",
     tokenizer: Any = None,
 ) -> str:
     """One training pair -> SFT text.
 
-    COMMAND pairs use the architect "FINAL COMMAND:" shape. IDENTITY pairs are
-    plain Q->A. ADVICE_FOR_GROK_MINISTRAL_UNBLOCK: when a tokenizer with a chat
-    template is provided (Ministral tekken / chat_template.jinja), render via
-    apply_chat_template so the adapter is not trained on qwen-shaped framing.
+    COMMAND pairs use the architect "FINAL COMMAND:" shape. IDENTITY and
+    REASONING pairs are Q->A. ACTIVITY_TOOL pairs use the native tool-aware
+    template and fail if it is unavailable. Other pairs use the model's chat
+    template when available.
     """
     kind = (pair.get("kind") or "command")
+    if kind == "activity_tool":
+        return _render_activity_training_pair(pair, tokenizer)[1]
     prompt = str(pair.get("prompt") or "")
     completion = str(pair.get("completion") or "")
     if tokenizer is not None and getattr(tokenizer, "chat_template", None):
         try:
-            if kind == "identity":
-                messages = [
+            if kind in ("identity", "reasoning", "adaptation"):
+                messages = ([] if kind != "reasoning" else [
+                    {"role": "system", "content": REASONING_SYSTEM_PROMPT}])
+                messages.extend([
                     {"role": "user", "content": prompt},
                     {"role": "assistant", "content": completion},
-                ]
+                ])
             else:
                 messages = [
                     {"role": "user", "content": prompt},
@@ -205,14 +269,208 @@ def format_training_text(
             if rendered:
                 return str(rendered)
         except Exception:
+            # apply_chat_template runs arbitrary Jinja from the base model's
+            # chat_template; a tekken/qwen template that rejects this two-turn
+            # shape must not abort the whole training run. Falling through to
+            # the plain framing below trains a usable, if less native, adapter.
             pass  # fall through to plain framing
-    if kind == "identity":
+    if kind in ("identity", "reasoning", "adaptation"):
         return f"{prompt}\n{completion}{eos_token}"
     return f"{prompt}\nFINAL COMMAND: {completion}{eos_token}"
 
 
+def format_training_prefix(pair: Dict[str, Any], tokenizer: Any = None) -> str:
+    """The portion of a training example supplied before the model's answer."""
+    kind = pair.get("kind") or "command"
+    if kind == "activity_tool":
+        return _render_activity_training_pair(pair, tokenizer)[0]
+    prompt = str(pair.get("prompt") or "")
+    if tokenizer is not None and getattr(tokenizer, "chat_template", None):
+        try:
+            messages = ([] if kind != "reasoning" else [
+                {"role": "system", "content": REASONING_SYSTEM_PROMPT}])
+            messages.append({"role": "user", "content": prompt})
+            rendered = tokenizer.apply_chat_template(
+                messages,
+                tokenize=False, add_generation_prompt=True,
+            )
+            if rendered:
+                return str(rendered)
+        except Exception:
+            pass
+    return f"{prompt}\n" if kind in ("identity", "reasoning", "adaptation") else f"{prompt}\nFINAL COMMAND: "
+
+
+def encode_training_pair(pair: Dict[str, Any], tokenizer: Any, max_len: int, *,
+                         pad_to_max_len: bool = True) -> Dict[str, Any]:
+    """Supervise only answer tokens, never the prompt or padding.
+
+    With a single-example batch, unpadded tensors avoid processing hundreds of
+    pad positions. Multi-example batches retain fixed lengths for the default
+    Trainer collator.
+    """
+    padding = "max_length" if pad_to_max_len else False
+    if pair.get("kind") == "activity_tool":
+        prefix, text = _render_activity_training_pair(pair, tokenizer)
+        # Native chat rendering already supplies BOS and tool delimiters. Do
+        # not truncate: even a partial tool call would be a misleading label.
+        kwargs = {"add_special_tokens": False, "truncation": False,
+                  "return_tensors": "pt"}
+        full = tokenizer(text, padding=padding, max_length=max_len, **kwargs)
+        pre = tokenizer(prefix, **kwargs)
+        item = {key: value.squeeze(0) for key, value in full.items()}
+        full_count = int(item["attention_mask"].sum())
+        prefix_ids = pre["input_ids"].squeeze(0)
+        prefix_count = int(prefix_ids.numel())
+        if full_count > max_len:
+            raise TrainingUnavailable(
+                f"activity-tool response exceeds max_len={max_len} ({full_count} tokens)"
+            )
+        if prefix_count >= full_count:
+            raise TrainingUnavailable("activity-tool response has no answer tokens")
+        if item["input_ids"][:prefix_count].tolist() != prefix_ids.tolist():
+            raise TrainingUnavailable("activity-tool prompt tokens do not align with response")
+        labels = item["input_ids"].clone()
+        labels[:prefix_count] = -100
+        labels[item["attention_mask"] == 0] = -100
+        item["labels"] = labels
+        return item
+    text = format_training_text(pair, tokenizer.eos_token or "", tokenizer=tokenizer)
+    prefix = format_training_prefix(pair, tokenizer=tokenizer)
+    # A rendered chat template already contains its model-specific BOS and
+    # turn markers. Asking the tokenizer to add specials again gives Ministral
+    # two BOS tokens, unlike its live inference path. Apply the same rule to
+    # both strings so the completion-only label mask stays aligned.
+    special_kwargs = ({"add_special_tokens": False}
+                      if getattr(tokenizer, "chat_template", None) else {})
+    full = tokenizer(text, truncation=True, max_length=max_len,
+                     padding=padding, return_tensors="pt", **special_kwargs)
+    pre = tokenizer(prefix, truncation=True, max_length=max_len,
+                    return_tensors="pt", **special_kwargs)
+    item = {k: v.squeeze(0) for k, v in full.items()}
+    labels = item["input_ids"].clone()
+    full_ids = item["input_ids"].tolist()
+    prefix_ids = pre["input_ids"].squeeze(0).tolist()
+    common = 0
+    for a, b in zip(full_ids, prefix_ids):
+        if a != b:
+            break
+        common += 1
+    labels[:common] = -100
+    labels[item["attention_mask"] == 0] = -100
+    if int((labels != -100).sum()) == 0:
+        raise TrainingUnavailable("training example has no answer tokens within max_len")
+    item["labels"] = labels
+    return item
+
+
+def _encode_training_dataset(pairs: List[Dict[str, Any]], tokenizer: Any,
+                             hp: LoRAConfig) -> List[Dict[str, Any]]:
+    """Keep batches rectangular while avoiding padding in the usual batch-1 run."""
+    pad_to_max_len = hp.batch_size != 1
+    return [encode_training_pair(pair, tokenizer, hp.max_len,
+                                 pad_to_max_len=pad_to_max_len) for pair in pairs]
+
+
+def _save_adapter_weights(model: Any, out_dir: str) -> None:
+    """Give PEFT a local card so saving does not require an absent hub template.
+
+    The card is temporary metadata; adapter weights and config are the runtime
+    artifacts. Some offline huggingface_hub installs omit the default template.
+    """
+    card_path = os.path.join(out_dir, "README.md")
+    created = not os.path.exists(card_path)
+    if created:
+        with open(card_path, "w", encoding="utf-8") as stream:
+            stream.write("---\nlibrary_name: peft\n---\n")
+    try:
+        model.save_pretrained(out_dir)
+    finally:
+        if created and os.path.isfile(card_path):
+            os.remove(card_path)
+
+
 # ------------------------------------------------------------------ real trainer (GPU-side)
-def train_adapter(base_dir: str, pairs: List[Dict[str, str]], out_dir: str,
+def _declared_quantization(base_dir: str):
+    """The quant method a checkpoint declares for itself, or None.
+
+    Read off config.json rather than by loading the model, so the decision is
+    made before anything touches the GPU.
+    """
+    try:
+        import json as _json_q
+        import io as _io_q
+        with _io_q.open(os.path.join(base_dir, "config.json"),
+                        encoding="utf-8-sig") as _fh:
+            cfg = _json_q.load(_fh)
+        q = cfg.get("quantization_config") or {}
+        return str(q.get("quant_method") or "") or None
+    except Exception:  # noqa: BLE001 -- absent or unreadable means "not quantized"
+        return None
+
+
+def _load_base_model(path: str, **kw):
+    """Load a base whether it is a plain causal LM or a multimodal one.
+
+    Returns (model, is_multimodal). The architect base is Mistral3, a VLM, and
+    AutoModelForCausalLM refuses that config outright. Causal-LM is tried first
+    so nothing changes for a text-only model.
+    """
+    from transformers import AutoModelForCausalLM
+    try:
+        return AutoModelForCausalLM.from_pretrained(path, **kw), False
+    except ValueError as _ve:
+        if "Unrecognized configuration class" not in str(_ve):
+            raise
+        from transformers import AutoModelForImageTextToText
+        print("[adapter_train] base is multimodal; loading via "
+              "AutoModelForImageTextToText", flush=True)
+        return AutoModelForImageTextToText.from_pretrained(path, **kw), True
+
+
+def _load_tok(path: str):
+    """Tokenizer with the Mistral regex fix where it is accepted.
+
+    Its own warning is explicit: without it "this will lead to incorrect
+    tokenization". Training or grading on mis-tokenized text produces a
+    confidently wrong result rather than a visible failure.
+    """
+    from transformers import AutoTokenizer
+    try:
+        return AutoTokenizer.from_pretrained(path, fix_mistral_regex=True)
+    except Exception:  # noqa: BLE001 -- tokenizer does not take the flag
+        return AutoTokenizer.from_pretrained(path)
+
+
+def _scope_lora(lconf, model, is_multimodal: bool):
+    """On a multimodal base, adapt the language tower only.
+
+    The vision encoder uses the same projection names (q_proj, v_proj ...), so a
+    name-matched LoRA attaches to it too. The pairs here are text: those modules
+    would take no gradient from this corpus and only make the adapter bigger.
+    Falls back to the unscoped config if nothing matches, so a layout this does
+    not recognise still trains rather than silently adapting nothing.
+    """
+    if not is_multimodal:
+        return lconf
+    import re as _re_s
+    names = [n for n, _m in model.named_modules()]
+    wanted = tuple(lconf.target_modules or ())
+    lang = [n for n in names
+            if n.endswith(wanted) and _re_s.search(r"(language_model|text_model)\.", n)]
+    if not lang:
+        print("[adapter_train] multimodal base: no language-tower match, "
+              "adapting by name across the whole model", flush=True)
+        return lconf
+    print("[adapter_train] multimodal base: scoping LoRA to {} language-tower "
+          "modules (vision encoder untouched)".format(len(lang)), flush=True)
+    import copy as _copy_s
+    scoped = _copy_s.deepcopy(lconf)
+    scoped.target_modules = lang
+    return scoped
+
+
+def train_adapter(base_dir: str, pairs: List[Dict[str, Any]], out_dir: str,
                   hp: Optional[LoRAConfig] = None) -> str:
     """Train a LoRA adapter on (prompt->completion) pairs and save it to out_dir.
     Runs only where torch+peft+transformers are importable and a device exists.
@@ -251,7 +509,16 @@ def train_adapter(base_dir: str, pairs: List[Dict[str, str]], out_dir: str,
     # QLoRA: load the base in 4-bit so a 7B trains inside ~8GB VRAM (default ON on
     # CUDA; ASTRA_LORA_4BIT=0 forces full precision, e.g. for the tiny 1.5B).
     _use_4bit = (device == "cuda") and os.environ.get("ASTRA_LORA_4BIT", "1") == "1"
-    tok = AutoTokenizer.from_pretrained(base_dir)
+    # A checkpoint that is ALREADY quantized must not be quantized again --
+    # transformers refuses outright ("quantized with FineGrainedFP8Config but you
+    # are passing a BitsAndBytesConfig"). The architect base ships FP8; every base
+    # this code saw before was plain bf16, so the assumption held until now.
+    _prequant = _declared_quantization(base_dir)
+    if _prequant and _use_4bit:
+        print("[adapter_train] base already quantized ({}); loading as-is rather "
+              "than re-quantizing".format(_prequant), flush=True)
+        _use_4bit = False
+    tok = _load_tok(base_dir)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
     lconf = LoraConfig(r=hp.r, lora_alpha=hp.alpha, lora_dropout=hp.dropout,
@@ -261,28 +528,27 @@ def train_adapter(base_dir: str, pairs: List[Dict[str, str]], out_dir: str,
         _bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                                   bnb_4bit_compute_dtype=torch.bfloat16,
                                   bnb_4bit_use_double_quant=True)
-        model = AutoModelForCausalLM.from_pretrained(
+        model, _is_mm = _load_base_model(
             base_dir, quantization_config=_bnb, device_map={"": 0})
         model.config.use_cache = False
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
-        model = get_peft_model(model, lconf)
+        model = get_peft_model(model, _scope_lora(lconf, model, _is_mm))
     else:
         print("[adapter_train] loading base model (full precision) ...", flush=True)
-        model = AutoModelForCausalLM.from_pretrained(base_dir, torch_dtype=dtype).to(device)
+        # A pre-quantized checkpoint carries its own dtypes and placement;
+        # forcing either fights the quantizer.
+        _kw = {} if _prequant else {"torch_dtype": dtype}
+        if _prequant:
+            _kw["device_map"] = {"": 0} if device == "cuda" else None
+        model, _is_mm = _load_base_model(base_dir, **_kw)
+        if not _prequant:
+            model = model.to(device)
         model.config.use_cache = False
         model.enable_input_require_grads()
-        model = get_peft_model(model, lconf)
-
-    def _fmt(p):
-        text = format_training_text(p, tok.eos_token or "", tokenizer=tok)
-        enc = tok(text, truncation=True, max_length=hp.max_len,
-                  padding="max_length", return_tensors="pt")
-        item = {k: v.squeeze(0) for k, v in enc.items()}
-        item["labels"] = item["input_ids"].clone()
-        return item
+        model = get_peft_model(model, _scope_lora(lconf, model, _is_mm))
 
     print("[adapter_train] tokenizing ...", flush=True)
-    ds = [_fmt(p) for p in pairs]
+    ds = _encode_training_dataset(pairs, tok, hp)
     os.makedirs(out_dir, exist_ok=True)
     args = TrainingArguments(output_dir=out_dir, num_train_epochs=hp.epochs,
                              per_device_train_batch_size=hp.batch_size,
@@ -296,7 +562,7 @@ def train_adapter(base_dir: str, pairs: List[Dict[str, str]], out_dir: str,
           flush=True)
     Trainer(model=model, args=args, train_dataset=ds).train()
     print("[adapter_train] saving adapter ...", flush=True)
-    model.save_pretrained(out_dir)     # adapter weights only; base untouched
+    _save_adapter_weights(model, out_dir)  # adapter weights only; base untouched
     tok.save_pretrained(out_dir)
     # Ensure adapter_config records absolute base path (host-match guard).
     try:
@@ -495,10 +761,81 @@ def run_identity_cycle(base_dir: str, corpus_path: str, out_root: str, *,
 
 
 # ------------------------------------------------------------------ P5.3 entry point
+def _encode_generation_input(
+    tokenizer: Any,
+    prompt: Optional[str],
+    *,
+    system_prompt: Optional[str] = None,
+    tools: Optional[list] = None,
+    messages: Optional[List[Dict[str, Any]]] = None,
+    max_context_tokens: int = 1024,
+) -> Any:
+    """Encode a prompt or an exact native tool conversation for generation.
+
+    An ordered message history must never fall back to a flat user prompt or
+    silently lose an early receipt through truncation: either would invalidate
+    the held-out next-call evaluation.
+    """
+    if type(max_context_tokens) is not int or not 1 <= max_context_tokens <= 8192:
+        raise ValueError("max_context_tokens must be an integer from 1 to 8192")
+    if messages is not None:
+        if prompt is not None or system_prompt is not None:
+            raise ValueError("messages cannot be combined with prompt or system_prompt")
+        if not isinstance(messages, list) or not messages or not all(
+            isinstance(message, dict) for message in messages
+        ):
+            raise ValueError("messages must be a nonempty ordered list of chat messages")
+        if not getattr(tokenizer, "chat_template", None):
+            raise TrainingUnavailable("native chat template required for message history")
+        try:
+            encoded = tokenizer.apply_chat_template(
+                messages,
+                tokenize=True,
+                add_generation_prompt=True,
+                return_tensors="pt",
+                return_dict=True,
+                truncation=False,
+                **({"tools": tools} if tools else {}),
+            )
+        except Exception as exc:
+            raise TrainingUnavailable(
+                f"native message rendering failed: {type(exc).__name__}: {exc}"
+            ) from exc
+        if encoded["input_ids"].shape[1] > max_context_tokens:
+            raise TrainingUnavailable(
+                f"native message history exceeds {max_context_tokens}-token evaluation context")
+        return encoded
+
+    if prompt is None:
+        raise ValueError("prompt or messages is required")
+    if getattr(tokenizer, "chat_template", None):
+        try:
+            chat = ([] if system_prompt is None else [
+                {"role": "system", "content": system_prompt}])
+            chat.append({"role": "user", "content": prompt})
+            return tokenizer.apply_chat_template(
+                chat,
+                tokenize=True,
+                add_generation_prompt=True,
+                return_tensors="pt",
+                return_dict=True,
+                truncation=True,
+                max_length=max_context_tokens,
+                **({"tools": tools} if tools else {}),
+            )
+        except Exception:
+            pass
+    return tokenizer(prompt, return_tensors="pt", truncation=True,
+                     max_length=max_context_tokens)
+
+
 def _build_model_generate(base_dir: str, adapter_dir: Optional[str] = None):
-    """Return a generate_fn(prompt)->text backed by the base model, optionally
-    with a LoRA adapter attached. GPU-side; raises TrainingUnavailable in envs
-    without torch/transformers/peft."""
+    """Return a base or adapter-backed generator.
+
+    The returned callable accepts either a flat prompt (legacy probes) or
+    ``messages=`` plus ``tools=`` (native multi-turn tool evaluation). GPU-side;
+    raises TrainingUnavailable where torch/transformers/peft are absent.
+    """
     try:
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -507,48 +844,173 @@ def _build_model_generate(base_dir: str, adapter_dir: Optional[str] = None):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if device == "cuda" else torch.float32
     _use_4bit = (device == "cuda") and os.environ.get("ASTRA_LORA_4BIT", "1") == "1"
-    tok = AutoTokenizer.from_pretrained(base_dir)
+    # Same rule as training: the gate loads the same base, so it hits the same
+    # wall. Fixing only the trainer would move the failure to the gate.
+    _prequant = _declared_quantization(base_dir)
+    if _prequant and _use_4bit:
+        _use_4bit = False
+    tok = _load_tok(base_dir)
     if _use_4bit:
         from transformers import BitsAndBytesConfig
         _bnb = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                                   bnb_4bit_compute_dtype=torch.bfloat16,
                                   bnb_4bit_use_double_quant=True)
-        model = AutoModelForCausalLM.from_pretrained(
+        model, _ = _load_base_model(
             base_dir, quantization_config=_bnb, device_map={"": 0})
+    elif _prequant:
+        model, _ = _load_base_model(
+            base_dir, device_map={"": 0} if device == "cuda" else None)
     else:
-        model = AutoModelForCausalLM.from_pretrained(base_dir, torch_dtype=dtype).to(device)
+        model, _ = _load_base_model(base_dir, torch_dtype=dtype)
+        model = model.to(device)
     if adapter_dir:
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, adapter_dir)
     model.eval()
 
-    def _gen(prompt: str) -> str:
-        # Prefer chat template (Ministral tekken / jinja) so eval matches train.
-        _text = prompt
-        try:
-            if getattr(tok, "chat_template", None):
-                _text = tok.apply_chat_template(
-                    [{"role": "user", "content": prompt}],
-                    tokenize=False,
-                    add_generation_prompt=True,
-                )
-        except Exception:
-            _text = prompt
-        enc = tok(_text, return_tensors="pt", truncation=True, max_length=1024)
+    def _gen(prompt: Optional[str] = None, *, system_prompt: Optional[str] = None,
+              tools: Optional[list] = None,
+              messages: Optional[List[Dict[str, Any]]] = None,
+              max_context_tokens: int = 1024,
+              max_new_tokens: Optional[int] = None) -> str:
+        # The native template is tokenized directly to avoid a second BOS on
+        # Ministral. Ordered tool history is never flattened or truncated.
+        enc = _encode_generation_input(
+            tok, prompt, system_prompt=system_prompt, tools=tools,
+            messages=messages, max_context_tokens=max_context_tokens)
         # device_map 4-bit models: move inputs to model device
         try:
             _dev = next(model.parameters()).device
             enc = {k: v.to(_dev) for k, v in enc.items()}
         except Exception:
             enc = enc.to(device) if hasattr(enc, "to") else enc
+        native_stop = None
+        if tools:
+            from local_runtime import NativeToolStop
+            from transformers import StoppingCriteriaList
+            native_stop = NativeToolStop(tok, enc["input_ids"].shape[1], tools)
+        budget = (512 if tools else 128) if max_new_tokens is None else max_new_tokens
+        if type(budget) is not int or not 1 <= budget <= 1200:
+            raise ValueError("max_new_tokens must be an integer from 1 to 1200")
         with torch.no_grad():
             out = model.generate(
-                **enc, max_new_tokens=128, do_sample=False,
+                **enc, max_new_tokens=budget, do_sample=False,
                 pad_token_id=(tok.pad_token_id or tok.eos_token_id),
+                **({"stopping_criteria": StoppingCriteriaList([native_stop])} if native_stop else {}),
             )
         _in_len = enc["input_ids"].shape[1]
-        return tok.decode(out[0][_in_len:], skip_special_tokens=True)
+        if native_stop is not None and native_stop.text is not None:
+            return native_stop.text
+        return tok.decode(out[0][_in_len:], skip_special_tokens=not bool(tools))
     return _gen
+
+
+def _categories_for_host(which: str) -> List[str]:
+    """Which adapter categories a host actually attaches at boot.
+
+    Read from the same environment variables the loaders read, so the trainer
+    cannot drift away from what gets loaded -- that drift is exactly why the
+    architect never had an adapter.
+    """
+    if which == "architect":
+        raw = os.environ.get("ASTRA_ARCHITECT_ADAPTER_CATEGORY", "command_emission")
+    else:
+        raw = os.environ.get("ASTRA_ADAPTER_CATEGORY", "command_emission,identity")
+    return [c.strip() for c in raw.split(",") if c.strip()]
+
+
+def resolve_training_bases(explicit: Optional[str] = None,
+                           category: Optional[str] = None) -> List[str]:
+    """Local bases that load adapters, in attach order.
+
+    The architect (ASTRA_ARCHITECT_MODEL_PATH) and the repeng/direct model
+    (ASTRA_REPENG_MODEL_PATH) are different models doing different jobs -- the
+    architect emits commands, the 1.5B carries the RepE control vectors that
+    steering_engine Layer 2 needs a real HuggingFace model for. Both attach
+    adapters through latest_trusted_for_base, and a LoRA is only valid for the
+    base it was fitted to, so both need their own.
+
+    With a category, only the bases that actually attach that category are
+    returned: command_emission is loaded by both, identity by the 1.5B alone
+    unless ASTRA_ARCHITECT_ADAPTER_CATEGORY says otherwise. Without one, every
+    adapter-loading base is returned.
+
+    Only directories that exist are returned, so a missing model is skipped
+    rather than costing the base that IS present its adapter.
+    """
+    if explicit:
+        return [os.path.abspath(explicit)]
+    found: List[str] = []
+    if category is None or category in _categories_for_host("architect"):
+        try:
+            found.append(resolve_architect_base_dir())
+        except Exception as _abe:  # noqa: BLE001
+            print(f"[adapter_train] architect base unavailable: {_abe}", flush=True)
+    elif category is not None:
+        print(f"[adapter_train] architect does not attach {category!r} "
+              f"(ASTRA_ARCHITECT_ADAPTER_CATEGORY) - not training it there",
+              flush=True)
+    _rp = (os.environ.get("ASTRA_REPENG_MODEL_PATH") or "").strip()
+    if category is not None and category not in _categories_for_host("repeng"):
+        _rp = ""
+    if _rp and os.path.isdir(_rp):
+        found.append(os.path.abspath(_rp))
+    elif _rp:
+        print(f"[adapter_train] repeng base not on disk: {_rp!r}", flush=True)
+    seen = set()
+    uniq: List[str] = []
+    for p in found:
+        k = os.path.normcase(os.path.abspath(p))
+        if k not in seen:
+            seen.add(k)
+            uniq.append(p)
+    return uniq
+
+
+def _fan_out_bases(trainer: Callable[..., Dict[str, Any]], *,
+                   out_root: str, category: Optional[str] = None,
+                   **kw) -> Dict[str, Any]:
+    """Run one trainer once per hosting base, each into its own out_root.
+
+    Keeps the single-base result keys the callers already read (kept, pending,
+    adapter, reason) so app.py's sleep-train log and train_persona's exit code
+    keep working, and adds `bases` with the per-base detail.
+    """
+    bases = resolve_training_bases(category=category)
+    if not bases:
+        return {"kept": False, "pending": False, "bases": {},
+                "reason": ("no local base on disk loads {} -- check "
+                           "ASTRA_ARCHITECT_MODEL_PATH / ASTRA_REPENG_MODEL_PATH "
+                           "point at real directories".format(
+                               repr(category) if category else "adapters"))}
+    results: Dict[str, Any] = {}
+    for _b in bases:
+        _leaf = os.path.basename(_b.rstrip("\\/")) or "base"
+        try:
+            results[_b] = trainer(base_dir=_b,
+                                  out_root=os.path.join(out_root, _leaf), **kw)
+        except Exception as _te:  # noqa: BLE001
+            # One base failing must not cost the other its adapter.
+            print("[adapter_train] {} failed for base {}: {}: {}".format(
+                getattr(trainer, "__name__", "trainer"), _leaf,
+                type(_te).__name__, _te), flush=True)
+            results[_b] = {"kept": False, "reason": "{}: {}".format(
+                type(_te).__name__, _te)}
+
+    def _why(r):
+        return r.get("reason") or ("kept" if r.get("kept")
+                                   else "pending" if r.get("pending")
+                                   else "not kept")
+
+    return {
+        "kept": any(bool(r.get("kept")) for r in results.values()),
+        "pending": any(bool(r.get("pending")) for r in results.values()),
+        "adapter": next((r.get("adapter") for r in results.values()
+                         if r.get("kept")), None),
+        "bases": results,
+        "reason": "; ".join("{}: {}".format(os.path.basename(b), _why(r))
+                            for b, r in results.items()),
+    }
 
 
 def train_command_emission_adapter(*, base_dir: Optional[str] = None,
@@ -562,9 +1024,21 @@ def train_command_emission_adapter(*, base_dir: Optional[str] = None,
     """P5.3: train the FIRST real adapter -- the command-emission skill -- from
     the harvested corpus, gate it against the base, and keep only if it passes
     AND is signed off. Runs on Jasper's CUDA box (needs `pip install peft`)."""
-    base_dir = base_dir or os.environ.get("ASTRA_REPENG_MODEL_PATH", "qwen2.5-1.5b")
+    if base_dir is None:
+        # No base named -> train one adapter per base that loads them. A LoRA
+        # is only valid for the base it was fitted to, and both the architect
+        # and the 1.5B attach command_emission.
+        return _fan_out_bases(
+            train_command_emission_adapter, out_root=out_root,
+            category="command_emission",
+            corpus_path=corpus_path, ledger_path=ledger_path,
+            signed_off=signed_off, pending_ok=pending_ok,
+            embed_fn=embed_fn, limit=limit)
     corpus_path = corpus_path or os.environ.get("ASTRA_CORPUS_PATH", "training_corpus.jsonl")
     probes = adapter_eval.load_probes()
+    _require_eval_probes(probes)
+    if embed_fn is None:
+        embed_fn = _local_persona_embedder()
 
     def eval_base_fn() -> adapter_eval.Scorecard:
         gen = _build_model_generate(base_dir, None)
@@ -599,7 +1073,17 @@ def train_identity_adapter(*, base_dir: Optional[str] = None,
     Category in the ledger is ``identity`` — boot must load it *in addition*
     to command_emission (see direct_model dual attach), not instead of it.
     """
-    base_dir = base_dir or os.environ.get("ASTRA_REPENG_MODEL_PATH", "qwen2.5-1.5b")
+    if base_dir is None:
+        # Same reasoning as command_emission: direct_model loads identity on
+        # the 1.5B, and the architect should not be left without the
+        # self-model pairs either. One adapter per base.
+        return _fan_out_bases(
+            train_identity_adapter, out_root=out_root,
+            category="identity",
+            corpus_path=corpus_path, ledger_path=ledger_path,
+            signed_off=signed_off, pending_ok=pending_ok,
+            self_portrait=self_portrait, command_ratio=command_ratio,
+            limit=limit)
     corpus_path = corpus_path or os.environ.get("ASTRA_CORPUS_PATH", "training_corpus.jsonl")
     if self_portrait is None:
         try:
@@ -613,14 +1097,18 @@ def train_identity_adapter(*, base_dir: Optional[str] = None,
         except Exception:  # noqa: BLE001
             self_portrait = None
     cmd_probes = adapter_eval.load_probes()
+    _require_eval_probes(cmd_probes)
+    persona_embed_fn = _local_persona_embedder()
 
     def eval_cmd_base_fn() -> adapter_eval.Scorecard:
         gen = _build_model_generate(base_dir, None)
-        return adapter_eval.evaluate(gen, cmd_probes, label="base")
+        return adapter_eval.evaluate(
+            gen, cmd_probes, embed_fn=persona_embed_fn, label="base")
 
     def eval_cmd_cand_fn(adapter_dir: str) -> adapter_eval.Scorecard:
         gen = _build_model_generate(base_dir, adapter_dir)
-        return adapter_eval.evaluate(gen, cmd_probes, label="adapter")
+        return adapter_eval.evaluate(
+            gen, cmd_probes, embed_fn=persona_embed_fn, label="adapter")
 
     def eval_id_base_fn() -> Dict[str, Any]:
         gen = _build_model_generate(base_dir, None)
@@ -648,13 +1136,13 @@ def train_identity_adapter(*, base_dir: Optional[str] = None,
 
 # ------------------------------------------------------------------ P5.4 sleep-triggered proposal handshake
 def resolve_architect_base_dir(explicit: Optional[str] = None) -> str:
-    """Resolve the local 7B architect model dir for --base-architect.
+    """Resolve the local architect model dir for --base-architect.
 
     Order:
       1. explicit path if given
       2. ASTRA_ARCHITECT_MODEL_PATH
-      3. <repo>/models/qwen2.5-coder-7b
-      4. <repo>/models/qwen2.5-coder-7b-instruct (fallback name)
+      3. <repo>/models/ministral-3-3b  (the architect since 2026-08-30)
+      4. <repo>/models/qwen2.5-coder-7b and -instruct (previous architect)
     Raises FileNotFoundError if nothing exists.
     """
     if explicit:
@@ -669,13 +1157,16 @@ def resolve_architect_base_dir(explicit: Optional[str] = None) -> str:
         cands.append(env)
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.dirname(here)  # tools/ -> repo root
+    # ADVICE_FOR_GROK_MINISTRAL_UNBLOCK: HF base for Architect LoRA.
+    # ministral-3-3b first since 2026-08-30 -- it is the architect now.
+    # bf16 first: the FP8 download cannot be fine-tuned, so a tree that has
+    # both should train against the copy that works.
+    cands.append(os.path.join(root, "models", "ministral-3-3b-bf16"))
+    cands.append(os.path.join(root, "models", "ministral-3-3b"))
+    cands.append(os.path.join(root, "models", "Ministral-3-3B-Instruct-2512"))
+    cands.append(os.path.join(root, "models", "ministral-3-8b-reasoning"))
     cands.append(os.path.join(root, "models", "qwen2.5-coder-7b"))
     cands.append(os.path.join(root, "models", "qwen2.5-coder-7b-instruct"))
-    # ADVICE_FOR_GROK_MINISTRAL_UNBLOCK: HF base for Architect LoRA
-    cands.append(os.path.join(root, "models", "ministral-3-8b-reasoning"))
-    cands.append(
-        r"C:\Astra\ASTRA_virgin_start_FINAL\astra_virgin\models\ministral-3-8b-reasoning"
-    )
     for p in cands:
         if p and os.path.isdir(p):
             return os.path.abspath(p)
@@ -870,10 +1361,10 @@ if __name__ == "__main__":  # pragma: no cover - GPU-side manual run
         default=None,
         metavar="PATH",
         help=(
-            "Train on the 7B local architect (qwen2.5-coder-7b). "
+            "Train on the local architect (ministral-3-3b since 2026-08-30). "
             "Optional PATH; else ASTRA_ARCHITECT_MODEL_PATH or "
-            "models/qwen2.5-coder-7b. Use this so the LoRA loads on "
-            "ARCHITECT_LOCAL (1.5B adapters cannot attach to 7B)."
+            "models/ministral-3-3b. Use this so the LoRA loads on "
+            "ARCHITECT_LOCAL (an adapter only attaches to its own base)."
         ),
     )
     ap.add_argument("--corpus", default=None, help="training_corpus.jsonl path")

@@ -136,17 +136,58 @@ class DreamWatcherResilience(unittest.TestCase):
 
         # Force idle threshold always met (CONFIG.dream is frozen)
         import time as _time
+        import types as _types
+        import waking_mind as _wm
         app.last_interaction_time = _time.time() - 10**9
         old_dreamer = app.dreamer
         old_lock = app.cognitive_lock
-        old_sleep = app.time.sleep
+        # Swap the WHOLE module reference for a shim. The old code did
+        # `app.time.sleep = ...`, and app.time IS the stdlib time module, so
+        # that no-op leaked into every other thread in the pytest process --
+        # and, because the loop below never returned, was never restored.
+        old_time = app.time
         old_push = app.push_event
+        # dream_watcher gates on these two BEFORE it can ever reach run_cycle
+        # (app.py:1498 `if watch_on or not asleep: time.sleep(2); continue`).
+        # Unpatched, is_asleep() reads the live interoception.json, which says
+        # awake -- so with sleep() a no-op the watcher spun on that guard forever
+        # and hung the whole run. Pin both so the branch under test is reached.
+        old_watch = app.watch_status
+        old_is_asleep = _wm.is_asleep
+        old_env_snapshot = _wm.env_snapshot
 
         try:
             app.dreamer = BoomThenDone()
             app.cognitive_lock = FakeLock()
-            app.time.sleep = lambda _s: None
+            # Bounded no-op sleep: a future regression that stops the watcher
+            # reaching run_cycle must FAIL here, never hang the whole suite.
+            #
+            # The guard derives from BaseException on purpose. app.py wraps one
+            # of its sleep sites in `except Exception: pass` (app.py:1511-1516),
+            # so an AssertionError raised in there would be silently eaten and
+            # the guard would under-count. That branch is unreachable today, but
+            # a BaseException cannot be swallowed by the codebase's blanket
+            # handlers, so the guard stays honest if it ever becomes reachable.
+            spins = {"n": 0}
+
+            class _SpinGuard(BaseException):
+                pass
+
+            def _no_sleep(_s):
+                spins["n"] += 1
+                if spins["n"] > 200:
+                    raise _SpinGuard(
+                        "dream_watcher spun 200x without reaching run_cycle")
+
+            # Copy the WHOLE time module surface, overriding only sleep. A
+            # 2-attribute SimpleNamespace was a trap: app.py also calls
+            # time.strftime (app.py:2924), and an AttributeError there would be
+            # swallowed by app.py's broad handlers and look like a logic bug.
+            app.time = _types.SimpleNamespace(**{**vars(_time), "sleep": _no_sleep})
             app.push_event = lambda kind, payload=None: events.append((kind, payload))
+            app.watch_status = lambda: {"on": False}
+            _wm.is_asleep = lambda *a, **k: True
+            _wm.env_snapshot = lambda *a, **k: {"asleep": False}
 
             with self.assertRaises(SystemExit) as cm:
                 app.dream_watcher()
@@ -158,8 +199,11 @@ class DreamWatcherResilience(unittest.TestCase):
         finally:
             app.dreamer = old_dreamer
             app.cognitive_lock = old_lock
-            app.time.sleep = old_sleep
+            app.time = old_time
             app.push_event = old_push
+            app.watch_status = old_watch
+            _wm.is_asleep = old_is_asleep
+            _wm.env_snapshot = old_env_snapshot
 
 
 if __name__ == "__main__":

@@ -1,4 +1,0 @@
-[07:47:42] [NIGHT] overnight loop start
-[07:47:44] [NIGHT] check temp=64 pids=[] log=overnight_20260802_074716.log
-[07:47:46] [NIGHT] app not running (not_running) — launch
-[07:47:46] [NIGHT] launched app.py pid=24896 log=overnight_20260802_074746.log

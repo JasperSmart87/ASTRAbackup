@@ -64,7 +64,8 @@ class TheGateHolds(unittest.TestCase):
         # here" and the gate rightly defers -- failing tests that are not
         # about presence. Stand in a quiet app for the duration.
         self._app_real = sys.modules.get("app")
-        sys.modules["app"] = types.SimpleNamespace(last_interaction_time=0.0)
+        sys.modules["app"] = types.SimpleNamespace(last_interaction_time=0.0,
+                                                   last_human_time=0.0)
         self.addCleanup(self._restore)
 
     def _restore(self):
@@ -107,8 +108,19 @@ class TheGateHolds(unittest.TestCase):
         self.assertEqual(f.calls, [])
 
     def test_jasper_present_means_she_stays_up(self):
+        # Stand in the state a real person speaking creates, not one
+        # named field: every human-speech path in app.py stamps
+        # last_interaction_time and last_human_time together (1715-6,
+        # 1765-6, 2033-4).  The gate deliberately reads last_human_time
+        # ALONE, because dream_watcher stamps last_interaction_time on
+        # the line before it calls run_cycle (app.py 1504-1508) -- so
+        # inside a cycle that clock always reads ~0s idle and the grace
+        # could never expire.  The invariant is "someone is here, so
+        # she stays up"; which attribute carries it is not the pin.
         f = _ready(_fake())
-        fake_app = types.SimpleNamespace(last_interaction_time=time.time())
+        _now = time.time()
+        fake_app = types.SimpleNamespace(last_interaction_time=_now,
+                                         last_human_time=_now)
         real = sys.modules.get("app")
         sys.modules["app"] = fake_app
         try:
@@ -139,27 +151,45 @@ class TheGateHolds(unittest.TestCase):
                         "a refusal must not erase her case for sleeping")
 
 
+def _method_src(src: str, name: str) -> str:
+    """The source of ONE method: its `def` up to the next SIBLING `def`.
+
+    The slices below used to run from `def _let_her_sleep` to the name of
+    whichever method happened to follow it.  A new sibling was inserted
+    between them (`_try_something_else`), so the slice silently grew to
+    cover unrelated code and a lazy `from app import` in the NEIGHBOUR
+    failed the no-import pin for `_let_her_sleep`.  Anchoring on the
+    method's own boundaries means inserting siblings cannot move them.
+    """
+    i = src.index("def " + name)
+    indent = " " * (i - src.rindex("\n", 0, i) - 1)
+    nxt = src.find("\n" + indent + "def ", i)
+    return src[i:nxt if nxt != -1 else len(src)]
+
+
 class SourcePins(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.src = open(os.path.join(_ROOT, "dream.py"), encoding="utf-8").read()
 
     def test_the_branch_precedes_the_gesture_fallback(self):
+        # Pin the gesture table being CONSULTED, not the exact statement:
+        # the line grew an `or self._URGE_MOVES["shift"]` fallback, which
+        # broke the full-line literal while the ordering it guards -- the
+        # only thing under test -- never changed.
         i_branch = self.src.index('if want.lower() == "to sleep"')
-        i_moves = self.src.index('options = self._URGE_MOVES.get(kind)')
+        i_moves = self.src.index("self._URGE_MOVES.get(kind)")
         self.assertLess(i_branch, i_moves,
                         "sleep must be considered before a gesture stands in")
 
     def test_app_is_read_via_sys_modules_never_imported(self):
-        body = self.src[self.src.index("def _let_her_sleep"):
-                        self.src.index("def _act_on_urge")]
+        body = _method_src(self.src, "_let_her_sleep")
         self.assertIn('sys.modules.get("app")', body)
         self.assertNotIn("from app import", body)
         self.assertNotIn("import app", body)
 
     def test_config_thresholds_are_consulted(self):
-        body = self.src[self.src.index("def _let_her_sleep"):
-                        self.src.index("def _act_on_urge")]
+        body = _method_src(self.src, "_let_her_sleep")
         for key in ("sleep_urge_min_sightings", "sleep_urge_min_span_sec",
                     "sleep_urge_min_uptime_sec",
                     "sleep_urge_presence_grace_sec"):

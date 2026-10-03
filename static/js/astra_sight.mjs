@@ -125,6 +125,9 @@ export class Sight {
 
     /** id -> last frame's bearing/size, for retinal slip and looming. */
     this._last = new Map();
+    // Separate from retinal motion history. A remembered observation may guide
+    // a search, but must never be returned as a current visible candidate.
+    this._remembered = new Map();
     this.candidates = [];
     /** Things that were there and could not be seen. The only residue an
      *  occluded object is allowed to leave: "something is over there" is a
@@ -266,6 +269,10 @@ export class Sight {
         c.detail = eccDeg <= PERIPHERY ? "motion" : "edge";
       }
       this.candidates.push(c);
+      this._remembered.set(s.id, {
+        t: this.t, eye: eye.clone(), direction: new this.THREE.Vector3(nx, ny, nz),
+        point: sharp ? eye.clone().addScaledVector(new this.THREE.Vector3(nx, ny, nz), dist) : null,
+      });
     }
 
     // Forget what left my view. A target that vanished and came back is new to
@@ -274,6 +281,10 @@ export class Sight {
     for (const id of Array.from(this._last.keys())) {
       if (!seen.has(id)) this._last.delete(id);
     }
+    for (const [id, observation] of this._remembered) {
+      if (this.t - observation.t > 30) this._remembered.delete(id);
+    }
+    while (this._remembered.size > 32) this._remembered.delete(this._remembered.keys().next().value);
 
     // Nearest the middle of my vision first. Not "most important" — that is
     // salience's decision, and geometry must not pre-empt it.
@@ -292,12 +303,34 @@ export class Sight {
    */
   forget(id) {
     this._last.delete(id);
+    this._remembered.delete(id);
+  }
+
+  /** Search direction from a past optical observation, never hidden scene data.
+   * Depth-free bearings become unusable after 25 cm of eye translation.
+   * Thirty seconds is an engineering expiry, not a biological memory claim.
+   */
+  recall(id) {
+    const observation = this._remembered.get(id);
+    const age = observation ? this.t - observation.t : Infinity;
+    const frame = this.frameOf ? this.frameOf() : null;
+    if (!observation || age < 0 || age > 30 || !frame?.eye || !frame?.rootQuat) return null;
+    if (!observation.point && frame.eye.distanceTo(observation.eye) > 0.25) return null;
+    const direction = observation.point
+      ? observation.point.clone().sub(frame.eye).normalize() : observation.direction.clone();
+    direction.applyQuaternion(frame.rootQuat.clone().invert());
+    return {id, remembered: true, age_s: age,
+      bearingYaw: Math.atan2(direction.x, direction.z),
+      bearingPitch: Math.atan2(direction.y, Math.hypot(direction.x, direction.z))};
   }
 
   /** Is `node` this object, or part of it? */
   _partOf(node, root) {
+    // A subject may be an anchor standing in for a whole piece of furniture
+    // (userData.self): the bed's own mattress does not hide the bed.
+    const self = root && root.userData && root.userData.self;
     let n = node;
-    while (n) { if (n === root) return true; n = n.parent; }
+    while (n) { if (n === root || (self && n === self)) return true; n = n.parent; }
     return false;
   }
 

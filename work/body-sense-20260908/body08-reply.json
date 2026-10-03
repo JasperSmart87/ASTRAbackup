@@ -1,0 +1,116 @@
+{
+  "question": "Use read_body, then use world to attend to the ball, then read_body again. What changed during your command? Did you select it, and did the body complete it? Use the recorded source and outcome.",
+  "started": 1788904714.2326043,
+  "elapsed_s": 65.29358148574829,
+  "result": {
+    "reply_complete": true,
+    "response": "The attend ball command was explicitly chosen by Astra (source: `astra_choice`). During the execution interval, observed changes included:\n\n- Skeletal load: Reduced effort, tone, and balance stability dropped from stable to unstable. - Internal levels: Heart rate, heart instant, vestibular, and gut levels shifted significantly (negative values), with vestibular dropping sharply (-0.79). - Body feedback was recorded as `observed` with `cause_established false`, meaning the changes were measured but not causally linked to the command. The attend action was dispatched (recorded as `dispatched` in the event history), but the body did not complete it (`movement_completed: false`). The body feedback from the first `read_body` (before attending) and the second `read_body` (after attending) show persistent fatigue at shoulders and slight changes in effort/tone. **No movement The body\u2019s posture shifted from walking to standing, but the command\u2019s *attend* action was queued rather than fully executed. The `action_history_limit` records only the dispatched event, not whether the body physically reached for the ball.",
+    "speech_completion": "done",
+    "status": "success"
+  },
+  "after": {
+    "skeletal": {
+      "available": true,
+      "sampled_at": 1788904779.514,
+      "age_s": 0.01,
+      "posture": {
+        "name": "standing",
+        "height": 1.468,
+        "lean": -0.015,
+        "twist": 0,
+        "side": 0
+      },
+      "load": {
+        "effort": 0.271,
+        "effortRaw": 0.555,
+        "tone": 0.499,
+        "comSpeed": 0.012,
+        "reachMiss": 0.01
+      },
+      "fatigue": {
+        "leftShoulder": 1,
+        "rightShoulder": 1,
+        "leftElbow": 1,
+        "rightElbow": 1,
+        "leftHip": 0.745,
+        "rightHip": 0.4676,
+        "leftKnee": 0.7404,
+        "rightKnee": 0.7603,
+        "neck": 0.8262
+      },
+      "support": {
+        "left": 0.573,
+        "right": 0.427,
+        "margin": 0.635,
+        "xcomMargin": 0.614,
+        "contactCount": 2,
+        "stable": true
+      },
+      "joints": {
+        "rightHipAbd": {
+          "at": -33.6,
+          "rate": 0.01,
+          "strain": 1
+        }
+      },
+      "prediction": {
+        "predictedness": 0.443,
+        "confidence": 1,
+        "unanswered": 0,
+        "prediction_accuracy": 0.258
+      },
+      "recent_change": {
+        "over_s": 4.21,
+        "delta": {
+          "effort": -0.024,
+          "tone": -0.013,
+          "comSpeed": 0.001,
+          "margin": -0.032
+        }
+      },
+      "self_contact": []
+    },
+    "internal": {
+      "available": true,
+      "sampled_at": 1788904779.513,
+      "age_s": 0.01,
+      "levels": {
+        "heart": 0.477,
+        "heartInstant": 0.528,
+        "hrv": 0.235,
+        "breathRate": 0.354,
+        "breathDepth": 0.398,
+        "gut": 0.622,
+        "muscle": 0.83,
+        "skin": 0.55,
+        "vestibular": 0.105,
+        "energy": 0,
+        "pain": 0,
+        "pleasure": 0.087
+      },
+      "regulation": {
+        "sleepPressure": 0.7779,
+        "alertness": 0.413,
+        "worn": 0.773,
+        "thermalComfort": -0.055
+      },
+      "recent_change": {
+        "over_s": 4.23,
+        "delta": {
+          "muscle": 0.043
+        }
+      },
+      "recent_contact": [],
+      "thermal_source": "load-proxy"
+    },
+    "scales": {
+      "effort_and_fatigue": "Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.",
+      "deltas": "Change since the stated earlier sample; not a rate or an explanation of cause."
+    },
+    "provenance": {
+      "skeletal": "Renderer geometry and simulated effort/fatigue estimates.",
+      "internal": "Internal body simulation; values are not human medical measurements.",
+      "interpretation": "Measurements do not establish subjective feeling. Prediction accuracy does not identify who chose an action."
+    }
+  }
+}

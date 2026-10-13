@@ -47,26 +47,71 @@ UNMET_ESCALATE = 3
 EXPLORE = 0.25
 
 
-def _load() -> Dict[str, Any]:
+class MotorStoreUnavailable(ValueError):
+    """The existing motor history cannot safely be updated."""
+
+
+def _validate_store(data):
+    if not isinstance(data, dict):
+        raise MotorStoreUnavailable("motor history must be an object")
+    for kind, entry in data.items():
+        if not isinstance(entry, dict):
+            raise MotorStoreUnavailable("motor history contains an invalid entry")
+        if kind == "recipes":
+            if any(not isinstance(recipe, dict) or not isinstance(recipe.get("ops"), list)
+                   or any(not isinstance(op, dict) for op in recipe["ops"])
+                   for recipe in entry.values()):
+                raise MotorStoreUnavailable("motor recipe book has an invalid shape")
+            continue
+        tables = [entry.get("moves", {})]
+        cells = entry.get("where", {})
+        if not isinstance(cells, dict) or any(not isinstance(cell, dict) for cell in cells.values()):
+            raise MotorStoreUnavailable("motor state cells have an invalid shape")
+        tables += [cell.get("moves", {}) for cell in cells.values()]
+        for table in tables:
+            if not isinstance(table, dict):
+                raise MotorStoreUnavailable("motor move table has an invalid shape")
+            for row in table.values():
+                if not isinstance(row, dict):
+                    raise MotorStoreUnavailable("motor move row has an invalid shape")
+                tried, settled = row.get("tried", 0), row.get("settled", 0)
+                if (type(tried) is not int or type(settled) is not int
+                        or tried < 0 or not 0 <= settled <= tried):
+                    raise MotorStoreUnavailable("motor move counts are invalid")
+    return data
+
+
+def _load(*, for_update: bool = False) -> Dict[str, Any]:
     try:
         with open(STATE_PATH, "r", encoding="utf-8") as fh:
-            d = json.load(fh)
-        return d if isinstance(d, dict) else {}
+            return _validate_store(json.load(fh))
     except FileNotFoundError:
         return {}
-    except (OSError, json.JSONDecodeError) as _e:
-        print(f"[motor_memory] unreadable: {_e}", flush=True)
+    except (OSError, ValueError) as error:
+        if for_update:
+            raise MotorStoreUnavailable("existing motor history unavailable; original retained") from error
+        print(f"[motor_memory] history unavailable ({type(error).__name__})", flush=True)
         return {}
 
 
-def _save(d: Dict[str, Any]) -> None:
+def _save(d: Dict[str, Any]) -> bool:
+    tmp = None
     try:
+        _validate_store(d)
         fd, tmp = tempfile.mkstemp(dir=BASE, suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(d, fh, indent=2)
         os.replace(tmp, STATE_PATH)
-    except OSError as _e:
-        print(f"[motor_memory] could not write: {_e}", flush=True)
+        return True
+    except (OSError, ValueError) as error:
+        print(f"[motor_memory] history not saved ({type(error).__name__})", flush=True)
+        return False
+    finally:
+        if tmp is not None and os.path.exists(tmp):
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
 
 
 # --------------------------------------------------------------- recipes --
@@ -86,7 +131,10 @@ _RECIPE_OPS = {"reach", "step", "pose", "look", "goTo", "wait", "clearPose",
                # REGRESSED when it moved from step+reachObject (both here) to
                # approach+take (neither), so a thing I could keep yesterday I
                # could not keep today.
-               "attend", "approach", "take"}
+               "attend", "approach", "take",
+               # what she does with her home: the chair, the bed, a lamp, the shelf
+               "sit", "lie", "sleep", "switch", "read",
+               "open", "close", "use", "pick", "write"}
 _RECIPE_MAX = 40          # named recipes I may keep
 _RECIPE_OPS_MAX = 12      # steps per recipe
 
@@ -100,27 +148,37 @@ def save_recipe(name: str, ops: List[Dict[str, Any]]) -> Dict[str, Any]:
             if isinstance(o, dict) and o.get("op") in _RECIPE_OPS][:_RECIPE_OPS_MAX]
     if not kept:
         return {"error": "nothing motor to remember"}
-    d = _load()
-    recipes = d.get("recipes") or {}
-    if name not in recipes and len(recipes) >= _RECIPE_MAX:
-        return {"error": f"recipe book is full ({_RECIPE_MAX})"}
-    recipes[name] = {"ops": kept, "saved": round(time.time(), 3),
-                     "used": int((recipes.get(name) or {}).get("used") or 0)}
-    d["recipes"] = recipes
-    _save(d)
-    return {"saved": name, "steps": len(kept)}
+    with _LOCK:
+        try:
+            d = _load(for_update=True)
+        except MotorStoreUnavailable:
+            return {"error": "motor history unavailable; original retained"}
+        recipes = d.get("recipes") or {}
+        if name not in recipes and len(recipes) >= _RECIPE_MAX:
+            return {"error": f"recipe book is full ({_RECIPE_MAX})"}
+        recipes[name] = {"ops": kept, "saved": round(time.time(), 3),
+                         "used": int((recipes.get(name) or {}).get("used") or 0)}
+        d["recipes"] = recipes
+        if not _save(d):
+            return {"error": "motor recipe could not be saved"}
+        return {"saved": name, "steps": len(kept)}
 
 
 def get_recipe(name: str) -> List[Dict[str, Any]]:
     """My ops for a name, marking the use. Empty list when unknown."""
     name = str(name or "").strip().replace(" ", "_")[:40]
-    d = _load()
-    rec = (d.get("recipes") or {}).get(name)
-    if not isinstance(rec, dict):
-        return []
-    rec["used"] = int(rec.get("used") or 0) + 1
-    _save(d)
-    return [dict(o) for o in (rec.get("ops") or []) if isinstance(o, dict)]
+    with _LOCK:
+        try:
+            d = _load(for_update=True)
+        except MotorStoreUnavailable:
+            return []
+        rec = (d.get("recipes") or {}).get(name)
+        if not isinstance(rec, dict):
+            return []
+        rec["used"] = int(rec.get("used") or 0) + 1
+        if not _save(d):
+            return []
+        return [dict(o) for o in (rec.get("ops") or []) if isinstance(o, dict)]
 
 
 def list_recipes() -> List[str]:
@@ -297,7 +355,7 @@ def note(kind: str, move: str, settled: bool,
         return
     try:
         with _LOCK:
-            d = _load()
+            d = _load(for_update=True)
             k = d.setdefault(kind, {"moves": {}, "unmet_streak": 0})
             m = k["moves"].setdefault(move, {"tried": 0, "settled": 0})
             m["tried"] += 1

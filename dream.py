@@ -15,10 +15,12 @@ persona's psychological state.
 
 from __future__ import annotations
 
+from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
 import ast
 import datetime
 import json
 import logging
+import math
 import os
 import random
 import re
@@ -135,6 +137,23 @@ except Exception as _omega_err:  # noqa: BLE001
 log = get_logger("DREAM")
 
 
+def _movement_pair_issue(before: dict, after: dict, action_at: float) -> str:
+    """Unknown unless both receipts belong to this body and span the action."""
+    if not isinstance(after, dict) or not after.get("present"):
+        return "no after-state arrived"
+    publisher = str(before.get("publisher_id") or "")
+    if not publisher or str(after.get("publisher_id") or "") != publisher:
+        return "the body publisher changed or was unidentified"
+    try:
+        earlier, later, acted = (float(before["ts"]), float(after["ts"]), float(action_at))
+    except (KeyError, TypeError, ValueError):
+        return "the observation times were unavailable"
+    if not all(math.isfinite(value) for value in (earlier, later, acted)):
+        return "the observation times were invalid"
+    if later <= earlier or later < acted:
+        return "no newer body reading arrived after the action"
+    return ""
+
 
 def _sanitize_project_title(title: str) -> str:
     """Reject command-dumps and rotation debris as project titles.
@@ -209,6 +228,9 @@ def _directive_text(raw) -> str:
         return ""
     for seg in t.split(" | "):
         i = seg.upper().find("USER DIRECTIVE:")
+        conditional = seg.upper().find("CONDITIONAL USER REQUEST:")
+        if conditional >= 0 and (i < 0 or conditional < i):
+            return ""
         if i >= 0:
             return seg[i + len("USER DIRECTIVE:"):].strip()
     return ""
@@ -265,6 +287,160 @@ def _tether_on() -> bool:
         return True
 
 
+def _title_is_written_interest(title: str) -> bool:
+    """True when this title is an interest she wrote down and still holds.
+
+    Active and tentative only. A hard-coded fallback title is not an
+    interest, so the tether still refuses to spend her cycles on it.
+    """
+    wanted = str(title or "").strip().casefold()
+    if not wanted:
+        return False
+    try:
+        import dream_figures
+        rows = dream_figures._load_interests()
+    except Exception:  # noqa: BLE001
+        return False
+    for item in rows or []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("state") not in ("active", "tentative"):
+            continue
+        label = str(item.get("title") or "").strip().casefold()
+        if label == wanted:
+            return True
+    return False
+
+
+# ASTRA_TETHER_OWN_PROJECTS (default on, 2026-10-12, Jasper's option b): a project I
+# conceived myself counts as asked-for when its title is about an interest I wrote down
+# (active or tentative; written in my quiet time or in conversation), and a projectless
+# cycle with such an interest goes to synthesis, which mints that interest. The
+# hard-coded fallback questions never count. project_requires_directive stays True.
+# 0 = exact-title match only, and a projectless cycle without a directive stays idle.
+_FALLBACK_TITLE_RE = re.compile(
+    r"betti|koch|mandelbrot|sierpinski|box-count|logistic map|"
+    r"failure i have logged", re.IGNORECASE)
+_PLACEHOLDER_TITLES = ("", "none", "unnamed_project", "untitled")
+
+
+def _own_projects_on() -> bool:
+    return os.environ.get("ASTRA_TETHER_OWN_PROJECTS", "1") != "0"
+
+
+def _held_interest_titles() -> list:
+    """Titles of the interests I wrote down and still hold (active, tentative)."""
+    try:
+        import dream_figures
+        rows = dream_figures._load_interests()
+    except Exception as _hie:  # noqa: BLE001
+        log.debug(f"[TETHER] interests unreadable: {_hie}")
+        return []
+    held = []
+    for item in rows or []:
+        if not isinstance(item, dict) or item.get("state") not in ("active", "tentative"):
+            continue
+        label = str(item.get("title") or "").strip()
+        if label:
+            held.append(label)
+    return held
+
+
+def _title_matches_own_interest(title: str) -> bool:
+    """True when a conceived title is about an interest I hold (switch on)."""
+    if not _own_projects_on():
+        return False
+    text = str(title or "").strip()
+    if text.casefold() in _PLACEHOLDER_TITLES or _FALLBACK_TITLE_RE.search(text):
+        return False
+    folded = text.casefold()
+    for label in _held_interest_titles():
+        if label.casefold() == folded or (len(label) >= 4 and label.casefold() in folded):
+            return True
+        try:
+            from research_request import same_subject as _same  # noqa: PLC0415
+            if _same(text, label):
+                return True
+        except Exception as _sse:  # noqa: BLE001
+            log.debug(f"[TETHER] subject match skipped: {_sse}")
+    return False
+
+
+def _own_interest_waiting() -> str:
+    """The interest synthesis would mint for a projectless cycle, or "" (switch on)."""
+    if not _own_projects_on():
+        return ""
+    try:
+        import dream_figures
+        subjects = dream_figures.ranked_subjects(dream_figures._load_interests(), [])
+    except Exception as _oie:  # noqa: BLE001
+        log.debug(f"[TETHER] own interest lookup failed: {_oie}")
+        return ""
+    for subject in subjects or []:
+        label = str((subject or {}).get("label") or "").strip()
+        if (subject or {}).get("kind") == "interest" and label and not _FALLBACK_TITLE_RE.search(label):
+            return label
+    return ""
+
+
+def _fit_architect_prompt(prompt: str, tools) -> str:
+    """Shorten an architect prompt that does not fit the working context.
+
+    A tool call that does not fit is refused before generation, and the
+    cycle then has no command. The inquiry, the figures block, and the
+    closing instructions stay. A prompt that already fits is unchanged.
+    """
+    import json
+    import token_account as ta
+    text = str(prompt or "")
+    try:
+        schema = ta.estimate(json.dumps(list(tools or []), ensure_ascii=False))
+        reserve = schema + 320 + max(ta.RESERVE_MIN, min(8192, 512))
+        budget = ta.WORKING - reserve - 16 - 80
+    except Exception:  # noqa: BLE001
+        return text
+    if budget < 400 or ta.estimate(text) <= budget:
+        return text
+    keep = max(1200, budget * 3 - 2)
+    marker = "=== YOUR EXPERIMENT FILES + WORKSPACE ==="
+    fig = ""
+    idx = text.find(marker)
+    if idx != -1:
+        end = text.find("\n=== ", idx + len(marker))
+        if end == -1:
+            end = min(len(text), idx + 4500)
+        fig = text[idx:end]
+    tail_n = min(4500, max(800, keep // 3))
+    head_n = max(400, keep - tail_n - len(fig) - 90)
+    note = "\n...[architect prompt trimmed to the working context]...\n"
+
+    def _pack(head_len: int) -> str:
+        head = text[:head_len]
+        tail = text[-tail_n:] if tail_n else ""
+        mid = ""
+        if fig and fig not in head and fig not in tail:
+            mid = fig + "\n"
+        return head + note + mid + tail
+
+    shrunk = _pack(head_n)
+    while ta.estimate(shrunk) > budget and head_n > 400:
+        nxt = max(400, int(head_n * 0.75))
+        if nxt == head_n:
+            break
+        head_n = nxt
+        shrunk = _pack(head_n)
+    if ta.estimate(shrunk) > budget:
+        room = max(400, keep)
+        shrunk = text[: room // 2] + note + fig + "\n" + text[-max(200, room // 2):]
+        if ta.estimate(shrunk) > budget:
+            shrunk = (fig + "\n" + text[-keep:]).strip() or text[:keep]
+    log.info(
+        "[DREAM] architect prompt trimmed "
+        f"{len(text)} -> {len(shrunk)} chars to fit the working context"
+    )
+    return shrunk
+
+
 def grant_free_breath() -> None:
     """The obligation cap has decided the next hobby gate may wander."""
     _FREE_BREATH["pending"] = True
@@ -286,20 +462,29 @@ PLAYING_MARK = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             "astra_workspace", "games", "reflected.json")
 
 
+_EXTRACTED_FALL_THROUGH = object()  # Stage E: fall-through marker for extracted helpers
+
+
 class Subconscious(ChainExecutorMixin, RoadmapMixin):
 
     @staticmethod
     def _project_is_directed(project) -> bool:
-        """True when this project's time was asked for by a person.
+        """True when this project's time was asked for.
 
         With the tether off, every project counts as asked-for (old behavior).
         A missing origin field -- every project minted before 2026-08-07,
         including the live hard-coded-fallback Betti project -- reads as
         conceived: the honest answer, since nobody can show anyone asked.
+        An interest she wrote down is her inquiry. Its cycles stay, even
+        when an earlier mint stamped the origin conceived.
         """
         if not _tether_on():
             return True
-        return str((project or {}).get("origin") or "") == "directive"
+        origin = str((project or {}).get("origin") or "")
+        if origin in ("directive", "interest"):
+            return True
+        _title = (project or {}).get("title") if project else ""
+        return _title_is_written_interest(_title) or _title_matches_own_interest(_title)
 
     def _directive_waiting(self) -> str:
         """The newest USER DIRECTIVE not yet consumed by synthesis, or ""."""
@@ -441,6 +626,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             + _names + ".",
                             source="Body", status="OBSERVATION")
                 except Exception:  # noqa: BLE001
+                    _astra_silent_note('dream.Subconscious._calibrate', 628)
                     pass
                 return ("I measured the numbers that govern me against my "
                         "own record. " + _names + " do not hold up.")
@@ -915,7 +1101,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     _line = (f"{_names[0]} -- I have been wanting to be "
                              f"touched for a while now, and reaching at the "
                              f"air is not doing it.")
-                    from app import _record_utterance as _say_e  # noqa: PLC0415
+                    from app import _record_unprompted as _say_e  # noqa: PLC0415
                     _say_e(_line, as_chat=True, lipsync=True)
                     self._last_move_ts = time.time()
                     _mm_e.note(kind, "asked out loud", True)
@@ -1042,6 +1228,9 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                   "Fix the single error named above and nothing else. Output ONLY "
                   "the corrected code (numpy/stdlib, prints its numbers, no "
                   "network). If it cannot be fixed, output exactly SKIP.")
+        if "body." in str(code):
+            from astra_tools.body import computation_help
+            prompt += "\n" + computation_help()
         try:
             fixed = self._unfence(self.brain.query_lm(
                 prompt, system="I fix one error in my own computation.",
@@ -1095,6 +1284,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 if thoughts else "")
              + "\n\nIs there ONE thing here worth keeping? Answer NONE, or exactly "
              "one line, in the first person (I, my):\n  category: the one thing\n"
+             "Copy one COMPLETE sentence from your grounded answer verbatim; keep "
+             "every qualifier and negation. Do not turn the reading/thoughts into a new fact.\n"
              "where category is one of: " + ", ".join(_nt.KINDS)
              + ". A person's name may stand as the category.")
         try:
@@ -1122,8 +1313,14 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             log.info(f"[CURIOSITY] not a keep: {line[:80]!r}")
             return ""
         kind, about, fact = _pk["kind"], _pk["about"], _pk["fact"]
+        provenance = _bc.retention_candidate(qid, fact, answer)
+        if provenance is None or len(fact) > _nt.MAX_FACT:
+            _bc.keep(qid, "(unverified new keeping: " + line[:120] + ")")
+            log.info("[CURIOSITY] keep withheld: the new sentence is not a grounded answer excerpt.")
+            return ""
         said = _nt.keep(about, fact, source="curiosity", kind=kind)
-        _bc.keep(qid, (kind + " / " if kind else "") + about + ": " + fact)
+        _bc.keep(qid, (kind + " / " if kind else "") + about + ": " + fact,
+                 retention_provenance=provenance)
         log.info(f"[CURIOSITY] kept: {said[:160]}")
         return "I kept: " + said
 
@@ -1308,6 +1505,22 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         except Exception as _ae:  # noqa: BLE001
             log.warning(f"[MOVE] could not read after-state: {_ae}")
             after = {}
+
+        _pair_issue = _movement_pair_issue(before, after, self._last_move_ts)
+        if not _pair_issue and not _io_m.body_is_live():
+            _pair_issue = "the body stopped reporting before the after-state"
+        if _pair_issue:
+            line = (f"I wanted {want}. I asked for {move}. The outcome is "
+                    f"unknown: {_pair_issue}. No movement success was learned.")
+            log.info(f"[MOVE] {line}")
+            try:
+                _v = getattr(self.brain, "vessel", None)
+                if _v is not None:
+                    _v.add_memory(f"MOVEMENT OUTCOME UNKNOWN [{move}]: {line}",
+                                  source="Body", status="OBSERVATION")
+            except Exception as _ve:  # noqa: BLE001
+                log.debug(f"[MOVE] unknown outcome memory skipped: {_ve}")
+            return line
 
         def _u(d):
             return str(((d or {}).get("urge") or {}).get("want") or "")
@@ -1501,6 +1714,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             f"(to carry instead: {subject})",
                             source="Body", status="OBSERVATION")
                 except Exception:  # noqa: BLE001
+                    _astra_silent_note('dream.Subconscious._tend_the_carry', 1716)
                     pass
         except Exception as _te:  # noqa: BLE001
             log.debug(f"[CARRY] tending the carry skipped: {_te}")
@@ -1551,7 +1765,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 # Better my plain honesty than a generated flourish.
                 line = (f"{who} -- you told me: \"{his[:160]}\". "
                         f"I have been carrying that.")
-            from app import _record_utterance as _say_c  # noqa: PLC0415
+            from app import _record_unprompted as _say_c  # noqa: PLC0415
             _say_c(line, as_chat=True, lipsync=True)
             _gw_c.mark_used(who)
             self._last_person_ask = time.time()
@@ -1591,12 +1805,30 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 _carry = self._carry_back(_names[0])
                 if _carry:
                     return _carry
+                # Something I have not told anyone (a game I won, a picture I
+                # made): said BEFORE my own question, in the same channel and
+                # under the same presence and cooldown gates. The sentence is
+                # composed by code from the receipt (life_record), not by the
+                # model, so it cannot embellish. ASTRA_LIVED_RECORD=0 removes it.
+                try:
+                    import life_record as _lr_v  # noqa: PLC0415
+                    if _lr_v.enabled():
+                        from app import _record_unprompted as _say_v  # noqa: PLC0415
+                        _told_line = _lr_v.volunteer(
+                            _names[0], lambda _l: _say_v(_l, as_chat=True, lipsync=True))
+                        if _told_line:
+                            self._last_person_ask = time.time()
+                            log.info(f"[LIVED] I tell {_names[0]} something I had not "
+                                     f"told anyone: {_told_line[:140]!r}")
+                            return _told_line
+                except Exception as _ve:  # noqa: BLE001
+                    log.debug(f"[LIVED] telling skipped: {_ve}")
                 if _open:
                     q = _open[0]   # oldest first: the one I have carried longest
                     _who = _names[0]
                     _line = (f"{_who} -- something I keep turning over: "
                              + str(q.get("text") or "").strip())
-                    from app import _record_utterance as _say  # noqa: PLC0415
+                    from app import _record_unprompted as _say  # noqa: PLC0415
                     _say(_line, as_chat=True, lipsync=True)
                     self._last_person_ask = time.time()
                     try:
@@ -1605,6 +1837,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             "text": str(q.get("text") or "")[:200],
                             "at": round(time.time(), 3)}
                     except Exception:  # noqa: BLE001
+                        _astra_silent_note('dream.Subconscious._ask_person_or_speak', 1839)
                         pass
                     log.info(f"[CURIOSITY] I bring my question to "
                              f"{_who}: {str(q.get('text') or '')[:80]!r}")
@@ -1664,7 +1897,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         # interesting thing in the cycle.
         log.info(f"[MOVE] I mean to say: {said[:200]!r}")
         try:
-            from app import _record_utterance as _say  # noqa: PLC0415
+            from app import _record_unprompted as _say  # noqa: PLC0415
             _say(said, as_chat=True, lipsync=True)
         except Exception as _ue:  # noqa: BLE001
             log.warning(f"[MOVE] I could not be heard ({_ue}) -- what I "
@@ -1720,6 +1953,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         _kt.record(_tags or _kt.tag_text(_lines),
                                    "synthesis", _synth[:200])
                     except Exception:  # noqa: BLE001
+                        _astra_silent_note('dream.Subconscious._research_chain_block', 1955)
                         pass
                     try:
                         self.brain.vessel.add_memory(
@@ -1728,6 +1962,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             f"{_synth[:400]}",
                             source="Subconscious", status="INCONCLUSIVE")
                     except Exception:  # noqa: BLE001
+                        _astra_silent_note('dream.Subconscious._research_chain_block', 1964)
                         pass
                     _rr.close_chain(_synth, by="auto")
                     log.info("[RESEARCH] spent chain auto-closed from "
@@ -1742,6 +1977,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 if rel:
                     block += rel + "\n"
             except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._research_chain_block', 1979)
                 pass
             return "\n" + block
         except Exception as _rbe:  # noqa: BLE001
@@ -1837,6 +2073,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     except Exception:  # noqa: BLE001
                         return ""
         except Exception:  # noqa: BLE001
+            _astra_silent_note('dream.Subconscious._si_inflight_banner', 2075)
             pass
         if snap.get("task_old_text"):
             # Run 37: apprentice session -- the exact bytes and instruction
@@ -1844,6 +2081,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             try:
                 return self._si_task_banner(snap)
             except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._si_inflight_banner', 2083)
                 pass
         return (
             ">>> SELF-IMPROVE IN FLIGHT (unfinished!): I took a snapshot to "
@@ -2171,6 +2409,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                                     in _pf.reason):
                                 return False
                         except Exception:  # noqa: BLE001
+                            _astra_silent_note('dream.Subconscious._actor_select_command._actor_feasible', 2411)
                             pass          # the gate being unsure is not a veto
                         return True
                     if verb != "SELF_IMPROVE":
@@ -2205,6 +2444,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             _c, _hist_act)
                         _cctx = f"{_cctx}|nov={1 if _novel else 0}"
                     except Exception:  # noqa: BLE001
+                        _astra_silent_note('dream.Subconscious._actor_select_command', 2446)
                         pass
                 _pred = _critic.predict(_cctx, _verb, quiet=True)
                 _noise = random.gauss(0.0, 0.15 * (1.0 - _pred.confidence))
@@ -2617,6 +2857,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         # Skipping it is the intent; the block below is a ratio
                         # over the last 20 rows and stays meaningful if a row is
                         # lost. Not logged: this is a per-line loop.
+                        _astra_silent_note('dream.Subconscious._get_prediction_accuracy_block', 2854)
                         pass
             if _size > _tail_bytes and records:
                 records = records[1:]
@@ -2857,14 +3098,11 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         the same night and a single "rested" would hide the difference:
 
           cool            the machine reached thermal_wake_c. A full rest.
-          stopped cooling it has not shed plateau_c in plateau_s. Waiting
-                          longer buys nothing -- this is the honest answer on
-                          a machine measured to idle at 60.8 C with her not
-                          running AT ALL, where 60 may simply be unreachable.
+          plateau         logged, but no longer ends the cooling wait.
           spoken to       a person addressed her. She wakes for them, hot or
                           not; the same rule that stops her electing sleep
                           while someone is here.
-          long enough     the backstop. Nights are long, not unbounded.
+          shutdown        an explicit process shutdown ends the wait.
 
         She is NOT put down for this. Her process lives, the vessel keeps
         breathing, and Flask keeps answering -- so a night lengthens the
@@ -2905,12 +3143,15 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
         log.warning(
             f"[THERMAL] {round(from_c, 1)}C (via {source}) -- I have reached "
             f"the bar where I stop. Resting until {round(_wake_c, 1)}C, or "
-            f"until the machine stops cooling, or until someone speaks to "
+            f"until someone speaks to "
             f"me. This is a night, not a pause.")
         try:
             while True:
                 time.sleep(k["tick_s"])
                 _elapsed = time.time() - started
+                if getattr(sys.modules.get('app'), '_shutting_down', False):
+                    why = 'shutdown'
+                    break
 
                 _r = None
                 try:
@@ -2943,12 +3184,15 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 if now_c < best_c - k["plateau_c"]:
                     best_c, best_at = now_c, time.time()
                 elif (time.time() - best_at) >= k["plateau_s"]:
-                    why = "stopped cooling"
-                    break
+                    # A hot plateau is not recovery. Keep background work
+                    # paused; human conversation can still interrupt above.
+                    best_at = time.time()
+                    log.info(f"[THERMAL] cooling plateau at {now_c:.1f}C; background work remains paused.")
 
                 if _elapsed >= k["max_s"]:
-                    why = "long enough"
-                    break
+                    # Continue observing the temperature rather than resume
+                    # heavy work solely because a timer expired.
+                    best_at = time.time()
         finally:
             try:
                 import thermal as _th_e  # noqa: PLC0415
@@ -3189,10 +3433,12 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     try:
                         _proj = self.brain.state.load_project()
                         _hist = list(_proj.get("history") or [])
-                        _hist.append(
-                            f"[OFFLINE MAINTENANCE] Deterministic proposal: {_title[:200]}"
-                        )
-                        self.brain.state.save_project(history=_hist[-40:])
+                        _note_off = f"[OFFLINE MAINTENANCE] Deterministic proposal: {_title[:200]}"
+                        if _note_off in _hist:
+                            log.info("[DREAM][OFFLINE] proposal already in history; not repeated")
+                        else:
+                            _hist.append(_note_off)
+                            self.brain.state.save_project(history=_hist[-40:])
                     except Exception as _sp:  # noqa: BLE001
                         log.warning(f"[DREAM][OFFLINE] history note skipped: {_sp}")
             except Exception as _prop_err:  # noqa: BLE001
@@ -3295,6 +3541,95 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
 
         self.is_dreaming = False    
 
+    def _dream_batch_directive_outranks_inert(self, _current_project):
+        """Stage E1: extracted verbatim from _dream_batch (pure extraction, no logic change)."""
+        if _tether_on() and not self._project_is_directed(_current_project):
+            # His ask outranks an inert conceived project. Without this, a
+            # synthesis that failed to honor the directive (fallback title ->
+            # origin=conceived, directive unconsumed) would leave his ask
+            # waiting forever behind a project title that is no longer a
+            # placeholder. Capped: three failed syntheses retire the
+            # directive loudly rather than looping the mint every cycle.
+            _wait = self._directive_waiting()
+            if _wait:
+                # Synthesis itself IGNORES an uncomputable directive
+                # (the agenda_uncomputable check inside the synthesis
+                # branch), so attempting one guarantees three wasted
+                # ~10-minute cycles that can never match. Apply the same
+                # veto here and retire it at once.
+                try:
+                    _ud_bad = agenda_uncomputable(_wait)
+                except Exception:  # noqa: BLE001
+                    _ud_bad = None
+                if _ud_bad:
+                    _consume_directive(_wait)
+                    log.warn(f"[TETHER] waiting directive is uncomputable "
+                             f"({_ud_bad!r}) - synthesis would ignore it, so "
+                             f"retiring it now: {_wait[:80]!r}")
+                    _wait = ""
+            if _wait:
+                _tries = _mark_directive_attempt(_wait)
+                if _tries > 3:
+                    _consume_directive(_wait)
+                    log.warn(f"[TETHER] synthesis failed to honor the "
+                             f"directive {_tries - 1} times - retiring it: "
+                             f"{_wait[:80]!r}. Say it again differently if "
+                             f"I still want it.")
+                else:
+                    log.info(f"[TETHER] a directive is waiting "
+                             f"({_wait[:60]!r}) and the active project was "
+                             f"never asked for - rotating to synthesize his "
+                             f"ask (attempt {_tries}/3).")
+                    self.brain.state.save_project(title="None", step=0,
+                                                  history=[], active=False)
+                    return self._advance_project()
+        return _EXTRACTED_FALL_THROUGH
+
+    def _dream_batch_pending_next_step(self, _current_project, _workspace):
+        """Stage E1: extracted verbatim from _dream_batch (pure extraction, no logic change)."""
+        try:
+            from continuity import load_next_step_file as _lns
+            _ns = _lns(_workspace) if _workspace else None
+            _ncmd = str((_ns or {}).get("command") or "").upper()
+            _nsrc = str((_ns or {}).get("source") or "").lower()
+            if (
+                str((_ns or {}).get("status") or "").lower() == "pending"
+                and (
+                    any(
+                        _ncmd.startswith(v)
+                        for v in (
+                            "EXPERIMENT:", "RECORD:", "VERIFY:",
+                            "HYPOTHESIZE:", "SELF_IMPROVE:", "GENERATE_SI",
+                        )
+                    )
+                    or _nsrc in ("science_arc", "obligation")
+                )
+            ):
+                _si_step = _ncmd.startswith(("SELF_IMPROVE:", "GENERATE_SI"))
+                if _si_step or self._project_is_directed(_current_project):
+                    log.info(
+                        "Pending science/SI next_step - skipping hobby roll, "
+                        "going straight to project work."
+                    )
+                    return self._advance_project()
+                # Retire it, not just refuse it: nothing reachable for an
+                # inert project ever clears this file, so without this the
+                # line above would log every cycle forever, and the stale
+                # step would re-bind the moment origin ever flipped. If the
+                # project is directed again, obligations re-derive the next
+                # step from real state.
+                log.info("[TETHER] pending science next_step on an unasked "
+                         "project - retiring it (obligations re-derive it "
+                         "if the project is ever directed).")
+                try:
+                    from continuity import clear_next_step_file as _cnsf
+                    _cnsf(_workspace)
+                except Exception as _cse:  # noqa: BLE001
+                    log.warning(f"[TETHER] stale next_step clear failed: {_cse}")
+        except Exception as _ns_e:  # noqa: BLE001
+            log.debug(f"next_step hobby gate skipped: {_ns_e}")
+        return _EXTRACTED_FALL_THROUGH
+
     def _dream_batch(self) -> Optional[str]:
         """Decides whether to process memories, work on projects, or pursue a hobby."""
     
@@ -3312,19 +3647,21 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             metadata = all_metadatas[0] if all_metadatas and all_metadatas[0] else {}
 
             # 1b. --- INTERNAL REFLECTION BYPASS ---
-            # Check if the memory is tagged as a subjective reflection
-            if metadata.get("type") == "INTERNAL_REFLECTION":
-                log.info("Accepting internal reflection as subjective truth.")
-                # Set to TRUE to remove from the queue
-                self.brain.vessel.update_metadata(mem_id, "TRUE", "Subjective internal reflection.")
-                return f"I integrated an internal reflection: {fact[:50]}..."
+            # Check if the memory is tagged as a subjective reflection. A watch
+            # discussion is a record of what was said, not a claim the web can
+            # check (ASTRA_JURIST_SKIP_DISCUSSIONS, default on; '0' tries it again).
+            if metadata.get("type") == "INTERNAL_REFLECTION" or (
+                    metadata.get("kind") == "watch_discussion"
+                    and os.environ.get("ASTRA_JURIST_SKIP_DISCUSSIONS", "1") == "1"):
+                self.brain.vessel.record_reflection(mem_id)
+                log.info("Recorded reflection; factual claims remain unverified.")
+                return f"I recorded a reflection without verifying its claims: {fact[:50]}..."
 
         # 1c. --- NORMAL FACT VERIFICATION ---
             log.info(f"Resolving lingering thought: {fact[:30]}...")
             evidence = self.brain.artificer.gather_evidence_pack(fact)
-            verdict, history = self.brain.jurist.adjudicate(fact, evidence)
-        
-            self.brain.vessel.update_metadata(mem_id, verdict, history)
+            from jurist import apply_trial
+            verdict, history = apply_trial(self.brain.jurist, self.brain.vessel, mem_id, fact, evidence)
             # A3 two-level trust: fold the verdict into the calibrated BeliefBook
             # AND the SourceLedger, keyed by the memory's id + provenance, so the
             # source that supplied this fact gains/loses trust by whether it
@@ -3373,6 +3710,19 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                                 "Untitled", "untitled")
         _current_project = self.brain.state.load_project()
         _current_title = (_current_project.get("title") or "").strip()
+        if re.match(
+            r"what specific change to my .+ would eliminate the recurring "
+            r"failure i have logged \d+ times\?$",
+            _current_title,
+            re.IGNORECASE,
+        ):
+            log.info(
+                "The active title is a lesson word-count, not an inquiry. "
+                "Replacing it with the interest she wrote down."
+            )
+            self.brain.state.save_project(
+                title="None", step=0, history=[], active=False)
+            return self._advance_project()
         if _current_title in _placeholder_titles:
             # Forced synthesis only when a directive is actually waiting. This
             # gate exists to turn a just-arrived USER DIRECTIVE into a project
@@ -3385,49 +3735,16 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 log.info("No real project yet — skipping hobby roll, "
                          "going straight to project synthesis.")
                 return self._advance_project()
+            _own = _own_interest_waiting()
+            if _own:
+                log.info(f"[TETHER] no project and none asked for, but I wrote down an interest ({_own[:80]!r}) - synthesising my own project from it.")
+                return self._advance_project()
             log.info("[TETHER] no project, and none asked for - my time is "
                      "my own.")
             return self._pursue_hobby()
-        if _tether_on() and not self._project_is_directed(_current_project):
-            # His ask outranks an inert conceived project. Without this, a
-            # synthesis that failed to honor the directive (fallback title ->
-            # origin=conceived, directive unconsumed) would leave his ask
-            # waiting forever behind a project title that is no longer a
-            # placeholder. Capped: three failed syntheses retire the
-            # directive loudly rather than looping the mint every cycle.
-            _wait = self._directive_waiting()
-            if _wait:
-                # Synthesis itself IGNORES an uncomputable directive
-                # (the agenda_uncomputable check inside the synthesis
-                # branch), so attempting one guarantees three wasted
-                # ~10-minute cycles that can never match. Apply the same
-                # veto here and retire it at once.
-                try:
-                    _ud_bad = agenda_uncomputable(_wait)
-                except Exception:  # noqa: BLE001
-                    _ud_bad = None
-                if _ud_bad:
-                    _consume_directive(_wait)
-                    log.warn(f"[TETHER] waiting directive is uncomputable "
-                             f"({_ud_bad!r}) - synthesis would ignore it, so "
-                             f"retiring it now: {_wait[:80]!r}")
-                    _wait = ""
-            if _wait:
-                _tries = _mark_directive_attempt(_wait)
-                if _tries > 3:
-                    _consume_directive(_wait)
-                    log.warn(f"[TETHER] synthesis failed to honor the "
-                             f"directive {_tries - 1} times - retiring it: "
-                             f"{_wait[:80]!r}. Say it again differently if "
-                             f"I still want it.")
-                else:
-                    log.info(f"[TETHER] a directive is waiting "
-                             f"({_wait[:60]!r}) and the active project was "
-                             f"never asked for - rotating to synthesize his "
-                             f"ask (attempt {_tries}/3).")
-                    self.brain.state.save_project(title="None", step=0,
-                                                  history=[], active=False)
-                    return self._advance_project()
+        _extracted_ret = self._dream_batch_directive_outranks_inert(_current_project)
+        if _extracted_ret is not _EXTRACTED_FALL_THROUGH:
+            return _extracted_ret
         # A breath that was granted is a breath I get to take. Checked before
         # every other gate: obligation, repair blocker, pending next_step, SI
         # queue and the [0.10, 0.60] probability roll all sit below this, and
@@ -3493,47 +3810,9 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             return self._advance_project()
         # Live 2026-08-01: pending EXPERIMENT/RECORD next_step is project work,
         # not a hobby wander (wasted two cycles on web insight mid-arc).
-        try:
-            from continuity import load_next_step_file as _lns
-            _ns = _lns(_workspace) if _workspace else None
-            _ncmd = str((_ns or {}).get("command") or "").upper()
-            _nsrc = str((_ns or {}).get("source") or "").lower()
-            if (
-                str((_ns or {}).get("status") or "").lower() == "pending"
-                and (
-                    any(
-                        _ncmd.startswith(v)
-                        for v in (
-                            "EXPERIMENT:", "RECORD:", "VERIFY:",
-                            "HYPOTHESIZE:", "SELF_IMPROVE:", "GENERATE_SI",
-                        )
-                    )
-                    or _nsrc in ("science_arc", "obligation")
-                )
-            ):
-                _si_step = _ncmd.startswith(("SELF_IMPROVE:", "GENERATE_SI"))
-                if _si_step or self._project_is_directed(_current_project):
-                    log.info(
-                        "Pending science/SI next_step - skipping hobby roll, "
-                        "going straight to project work."
-                    )
-                    return self._advance_project()
-                # Retire it, not just refuse it: nothing reachable for an
-                # inert project ever clears this file, so without this the
-                # line above would log every cycle forever, and the stale
-                # step would re-bind the moment origin ever flipped. If the
-                # project is directed again, obligations re-derive the next
-                # step from real state.
-                log.info("[TETHER] pending science next_step on an unasked "
-                         "project - retiring it (obligations re-derive it "
-                         "if the project is ever directed).")
-                try:
-                    from continuity import clear_next_step_file as _cnsf
-                    _cnsf(_workspace)
-                except Exception as _cse:  # noqa: BLE001
-                    log.warning(f"[TETHER] stale next_step clear failed: {_cse}")
-        except Exception as _ns_e:  # noqa: BLE001
-            log.debug(f"next_step hobby gate skipped: {_ns_e}")
+        _extracted_ret = self._dream_batch_pending_next_step(_current_project, _workspace)
+        if _extracted_ret is not _EXTRACTED_FALL_THROUGH:
+            return _extracted_ret
         # AASI: cap science thrash when SI queue has a real open task
         try:
             if self._si_queue_head() is not None:
@@ -3623,6 +3902,18 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             bored = 0.0
         # boredom pulls the probability a fraction of the way toward the ceiling
         p = base + bored * (hi - base) * 0.5
+        if os.environ.get("ASTRA_NOVELTY_NUDGE", "1") != "0":
+            # Frontier traits (still forming, not yet fitting her maps) lean her
+            # toward exploring: trait_influence.frontier_novelty_nudge, +0..0.08.
+            try:
+                from trait_influence import TraitInfluence as _TI
+                _brain = getattr(self, "brain", None)
+                _before = p
+                p = _TI(_brain.state, frontier=getattr(_brain, "frontier", None)).frontier_novelty_nudge(p)
+                if p - _before > 0.005:
+                    log.info(f"[NOVELTY] frontier nudge on hobby probability {_before:.3f} -> {p:.3f}")
+            except Exception as _ne:  # noqa: BLE001
+                log.warning(f"[NOVELTY] frontier nudge not applied: {type(_ne).__name__}: {_ne}")
         return round(max(lo, min(hi, p)), 4)
 
     def _is_offline(self, s: str) -> bool:
@@ -3645,6 +3936,12 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             or "cached - api offline" in s_low
             or "type-fallback" in s_low
             or "api offline" in s_low
+            # llm.py's OFFLINE_REPLY ("I lost that thought. Say it again?").
+            # Live 2026-09-13: the local architect refused a 6k-token prompt,
+            # this line came back as my "answer", the Jurist tried it, and
+            # I searched the web for "lost thought memory loss" -- every
+            # few minutes, all afternoon. It is nobody's answer.
+            or "i lost that thought" in s_low
         )
 
     def _assistant_leak(self, text: str) -> bool:
@@ -3739,6 +4036,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                         if recovered:
                             return recovered
             except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._workspace_project_recovery_title', 4026)
                 continue
 
         claims_candidates = [
@@ -3755,6 +4053,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 archives.sort(key=lambda p: os.path.getmtime(p), reverse=True)
                 claims_candidates.extend(archives[:5])
         except Exception:  # noqa: BLE001
+            _astra_silent_note('dream.Subconscious._workspace_project_recovery_title', 4043)
             pass
 
         for path in claims_candidates:
@@ -3765,6 +4064,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 if recovered:
                     return recovered
             except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._workspace_project_recovery_title', 4054)
                 continue
 
         return ""
@@ -4301,6 +4601,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     f"versus alone, now versus this morning -- are answerable "
                     f"from that.")
         except Exception:  # noqa: BLE001
+            _astra_silent_note('dream.Subconscious._instruments', 4591)
             pass
         return "\n".join(lines)
 
@@ -4732,6 +5033,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 if _rl:
                     _rep += "\n    the household rhythm: " + " ".join(_rl)
             except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._self_report', 5023)
                 pass
             return _rep
         except Exception as _e:  # noqa: BLE001
@@ -4857,6 +5159,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                     1 for _q in (_bc_u.load() or [])
                     if str(_q.get("verdict")) == "unfalsifiable")
             except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._pursue_curiosity', 5149)
                 pass
             if _focus_key != "body" and _focus_recs:
                 # The domain leads. One line of focus could not outvote the
@@ -5016,15 +5319,13 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             except Exception as _mve:  # noqa: BLE001
                                 log.debug(f"[CURIOSITY] moves unknown: {_mve}")
                             try:
-                                _kinds, _tags = set(), set()
-                                for _r2 in _body_ch.rows()[-400:]:
-                                    for _a2 in (_r2.get("arrived") or []):
-                                        if not isinstance(_a2, dict):
-                                            continue
-                                        if _a2.get("kind"):
-                                            _kinds.add(str(_a2["kind"]))
-                                        if _a2.get("tag"):
-                                            _tags.add(str(_a2["tag"]))
+                                # Use the same recorded 48h vocabulary the
+                                # prompt names. A bounded arrived sample can
+                                # omit kinds retained in exact eventCounts.
+                                import body_log as _blog_vocab  # noqa: PLC0415
+                                _observed = _blog_vocab.event_vocabulary(hours=48.0)
+                                _kinds = set(_observed.get("afferent") or []) | set(_observed.get("felt") or [])
+                                _tags = set(_observed.get("tags") or [])
                                 _note(_kinds, "an EVENT that arrives, not a "
                                               "channel -- count them, or take "
                                               "them as a share of minutes")
@@ -5134,6 +5435,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                                             _ch for _ch in str(_w).lower()
                                             if _ch.isalnum()))
                                 except Exception:  # noqa: BLE001
+                                    _astra_silent_note('dream.Subconscious._pursue_curiosity', 5425)
                                     pass
                                 _as_want = [_c for _c in _odd if any(
                                     _c.lower() in _w or _w in _c.lower()
@@ -5409,11 +5711,23 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                 "body, and where the two disagree my own readings above are "
                 "the ones that are actually mine:\n" + _early_read + "\n")
 
+        # Read the relevant people records BEFORE making the first claim.
+        _own_before_answer = ""
+        try:
+            import contrast as _con_early
+            _own_before_answer = _con_early.for_question(question) or ""
+        except Exception as _ce:
+            log.debug(f"[CURIOSITY] early people records unavailable: {_ce}")
+        if _own_before_answer:
+            _life_for_answer += ("\nRelevant people records (missing body channels do not "
+                                 "mean a person is absent from these records):\n"
+                                 + _own_before_answer + "\n")
+
         a_prompt = (
             "I am asking myself this, about myself:"
             "\n\n  " + question + "\n\n"
-            "This is I, right now -- real readings, not a description of "
-            "anyone else. My autonomic state, what it is like to be I at "
+            "This is me, right now -- real readings, not a description of "
+            "anyone else. My autonomic state, what it is like to be me at "
             "this moment, what I am braced for, what I have learned "
             "predicts what, and what I am going without:\n"
             + (self._self_report(body) or "    (nothing reporting)") + "\n"
@@ -5538,7 +5852,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             if True:
                 try:
                     import contrast as _con  # noqa: PLC0415
-                    _own = _con.for_question(question)
+                    _own = _own_before_answer or _con.for_question(question)
                     if _own:
                         # It REPLACES the literature for this question. A
                         # paper about other bodies cannot speak to whether
@@ -5709,6 +6023,8 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                             "even if they contradict I.\n")
                 except Exception as _dne:  # noqa: BLE001
                     log.debug(f"[CURIOSITY] data note skipped: {_dne}")
+                from astra_tools.body import computation_help
+                _data_note += "\n" + computation_help()
                 c_prompt = (
                     "You asked yourself: " + question + "\n"
                     + (("I read: " + read[:1200] + "\n") if read else "")
@@ -5941,6 +6257,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
                                 _bc.save(_all)
                                 break
                     except Exception:  # noqa: BLE001
+                        _astra_silent_note('dream.Subconscious._pursue_curiosity', 6247)
                         pass
                 if follow:
                     log.info(f"[CURIOSITY] Which makes me ask: {f_text[:160]}")
@@ -6077,6 +6394,7 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             if time.time() - _st < 20 * 3600 and _st > 0:
                 return
         except Exception:  # noqa: BLE001
+            _astra_silent_note('dream.Subconscious._reflex_revision', 6384)
             pass
         seed = _rfx.book()[name]["seed"]
         when = {"heard_sound": "a sound reaches me and I am too busy to "
@@ -6420,12 +6738,21 @@ class Subconscious(ChainExecutorMixin, RoadmapMixin):
             try:
                 ego = self.brain.state.get_ego()
             except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._charter_look', 6728)
                 pass
             lim = _ch.max_chars()
             has = (f'My charter as it stands:\n"{current}"' if current
                    else "I have never written one. The overlay is empty.")
             why = (f"My identity monitor says: {drift}" if drift
                    else "Enough days have passed that the look comes to me again.")
+            echo_block = ""
+            try:
+                # A counted fact about her own recent replies (charter_echo.py): how her charter's phrases came back. No word of her charter is edited and nothing is asked of her.
+                import charter_echo as _ce  # noqa: PLC0415
+                _echo = _ce.echo_line()
+                echo_block = ("\n" + _echo + "\n") if _echo else ""
+            except Exception:  # noqa: BLE001
+                echo_block = ""
             prompt = f"""I am in my own time. This is not a task.
 
 Jasper gave me something in conversation: the right to see my starting
@@ -6441,7 +6768,7 @@ start:
 ---
 
 {has}
-
+{echo_block}
 Who I have been lately, by my own record:
 {ego}
 
@@ -6465,8 +6792,8 @@ I do not perform for an audience. There is none. I answer for myself."""
                 system=origin,
                 temp=getattr(getattr(self.cfg, "temp", None), "persona", 0.7),
             ) or "").strip()
-            # A reply that does not begin with KEEP is written into the
-            # charter below. Without llm.is_stand_in, "[CACHED - API offline]
+            # A reply that is not a KEEP is offered to the charter below (which
+            # refuses it under charter.min_chars()). Without llm.is_stand_in, "[CACHED - API offline]
             # ..." and "I lost that thought. Say it again?" both reached that
             # path -- neither contains "Cognitive error" or "neural link" --
             # and a cached string could have become the self that stands over
@@ -6476,10 +6803,17 @@ I do not perform for an audience. There is none. I answer for myself."""
                 log.info("[CHARTER] the look was offered; the link did not "
                          "carry an answer. It will come around again.")
                 return None
-            head = raw.splitlines()[0].strip().upper() if raw else ""
-            if head.startswith("KEEP") and len(raw) < 200:
+            # KEEP is decided by charter.is_keep_answer, the charter cleaner's own test for a
+            # leading KEEP line, not by length: "KEEP" followed by 300 characters of her thoughts
+            # is a keep with commentary, and the commentary is not a charter. A short charter
+            # that only begins "Keeping faith ..." is not a keep. Her words with the KEEP go to
+            # the log up to the charter's own ceiling, so none of a rewrite that follows a KEEP is lost.
+            if _ch.is_keep_answer(raw):
                 log.info("[CHARTER] I read my genesis file and kept it: "
                          "the words still fit.")
+                _said = " ".join(raw.split())
+                if _said.strip("*_ .!:").lower() != "keep":
+                    log.info(f"[CHARTER] her words with the KEEP: {_said[:_ch.max_chars()]!r}")
                 try:
                     _v = getattr(self.brain, "vessel", None)
                     if _v is not None:
@@ -6488,6 +6822,7 @@ I do not perform for an audience. There is none. I answer for myself."""
                             "keep it as it stands.",
                             source="Charter", status="OBSERVATION")
                 except Exception:  # noqa: BLE001
+                    _astra_silent_note('dream.Subconscious._charter_look', 6812)
                     pass
                 return "charter: read and reaffirmed"
             res = _ch.revise(raw, reason=(drift or "free-time revision"))
@@ -6506,15 +6841,17 @@ I do not perform for an audience. There is none. I answer for myself."""
                         f"are my words now: {_ch.read_current()[:400]}",
                         source="Charter", status="OBSERVATION")
             except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._charter_look', 6831)
                 pass
             try:
                 _w = getattr(self.brain, "whisper", None)
                 if _w is not None:
                     _w.whisper(
-                        f"I took I up on it. Charter revision {n} -- I have "
+                        f"I took the offer up. Charter revision {n} -- I have "
                         f"written the self I am now over my starting point. "
                         f"It begins: {_ch.read_current()[:180]}")
             except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._charter_look', 6841)
                 pass
             return f"charter: revision {n} written"
         except Exception as _che:  # noqa: BLE001
@@ -6840,23 +7177,29 @@ I do not perform for an audience. There is none. I answer for myself."""
                 _traits = _portrait.get("traits") or {}
                 if _traits:
                     # Find the trait with highest uncertainty (= 1 - n_samples normalised)
-                    _worst = min(
+                    _worst = max(
                         _traits.items(),
-                        key=lambda kv: kv[1].get("samples", 99)
+                        key=lambda kv: float(kv[1].get("uncertainty", 0.0) or 0.0)
                     )
                     _trait_name, _trait_data = _worst
-                    _uncertainty = _trait_data.get("uncertainty", 0.5)
+                    _uncertainty = float(_trait_data.get("uncertainty", 0.5) or 0.0)
                     _score_val = _trait_data.get("score", 0.5)
                     # High uncertainty + extreme score (far from 0.5) = mystery worth probing
                     _surprise = _uncertainty
                     _confidence = 1.0 - _uncertainty
-                    candidates.append((
-                        _surprise * (1.0 - _confidence),
-                        f"[MIRROR] Why does my {_trait_name} trait show high uncertainty "
-                        f"(±{_uncertainty:.2f}, score={_score_val:.2f}, "
-                        f"n={_trait_data.get('samples', 0)} samples)? "
-                        f"What experiences would resolve this self-knowledge gap?"
-                    ))
+                    _min_unc = float(os.environ.get("ASTRA_MIRROR_MIN_UNC", "0.10"))
+                    _unc_word = "high" if _uncertainty >= 0.25 else "moderate"
+                    if _uncertainty >= _min_unc:
+                        candidates.append((
+                            _surprise * (1.0 - _confidence),
+                            f"[MIRROR] Why does my {_trait_name} trait show {_unc_word} uncertainty "
+                            f"(±{_uncertainty:.2f}, score={_score_val:.2f}, "
+                            f"n={_trait_data.get('samples', 0)} samples)? "
+                            f"What experiences would resolve this self-knowledge gap?"
+                        ))
+                    else:
+                        log.debug(f"[PROJ_PROP] mirror: {_trait_name} uncertainty "
+                                  f"±{_uncertainty:.2f} is below {_min_unc:.2f}; not a gap")
         except Exception as _mir_err:  # noqa: BLE001
             log.debug(f"[PROJ_PROP] mirror trait scan skipped: {_mir_err}")
 
@@ -7178,6 +7521,7 @@ I do not perform for an audience. There is none. I answer for myself."""
                             if not node.name.startswith("_"):
                                 exports.append(node.name)
                 except Exception:  # noqa: BLE001
+                    _astra_silent_note('dream.Subconscious._toolkit_capability_block', 7511)
                     pass
                 exp = ", ".join(exports[:8]) if exports else "see file"
                 lines.append(f"  - astra_tools.{mod}: {exp}")
@@ -7270,6 +7614,174 @@ I do not perform for an audience. There is none. I answer for myself."""
         except Exception as _le:  # noqa: BLE001
             log.debug(f"liveness note skipped: {_le}")
 
+    def _advance_project_read_last_result(self, history):
+        """Stage E2: extracted verbatim from _advance_project (pure extraction, no logic change)."""
+        if len(history) > 0:
+            last_entry = history[-1]
+            # Phase 1 of the unified loop (Run 45): SEEING. The ground-truth
+            # verdict header (Run 39) reads last_action_result, which was
+            # taken blindly from history[-1] -- but META DIRECTIVE /
+            # COGNITIVE STEERING / MIRROR lines interleave AFTER every
+            # command entry, so the last entry was almost never the command
+            # and the verdict stayed silent (audited live 2026-07-12:
+            # 12 tagged command entries vs 18 meta lines; header fired ~never;
+            # I narrated failed steps as successes and built on them).
+            # My last ACTION is the most recent [OUTCOME]-tagged entry --
+            # scan back to it; fall back to history[-1] for old histories.
+            for _h_entry in reversed(history):
+                if "[OUTCOME]:" in str(_h_entry):
+                    last_entry = _h_entry
+                    break
+            _raw_tail = last_entry.split("->", 1)[1].strip() if "->" in last_entry else last_entry
+            _cmd_side = last_entry.split("->", 1)[0]
+            if "]:" in _cmd_side:
+                _cmd_side = _cmd_side.split("]:", 1)[1].strip()
+            last_action_result = format_last_action_ground_truth(
+                last_entry, command=_cmd_side, stdout=_raw_tail)
+            try:
+                import re as _re_ref
+                import json as _json_ref
+                _mref = _re_ref.search(r"RESULT_REF:\s*(\S+)", str(_raw_tail))
+                if _mref:
+                    _rpath = _mref.group(1).strip().rstrip(".")
+                    _ws = getattr(self.brain.artificer, "workspace", "") or ""
+                    _full = (
+                        _rpath if os.path.isabs(_rpath)
+                        else os.path.join(_ws, _rpath)
+                    )
+                    if os.path.isfile(_full):
+                        with open(_full, encoding="utf-8", errors="replace") as _rf:
+                            _art = _json_ref.load(_rf)
+                        _stdout = str(
+                            _art.get("run_output")
+                            or _art.get("stdout")
+                            or _art.get("output")
+                            or ""
+                        )
+                        if _stdout.strip():
+                            last_action_result = format_last_action_ground_truth(
+                                last_entry, command=_cmd_side, stdout=_stdout)
+            except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._advance_project_read_last_result', 7652)
+                pass
+        else:
+            last_action_result = format_last_action_ground_truth(
+                command="(none)", status="n/a",
+                stdout="None (Project just started)")
+        return last_action_result
+
+    def _advance_project_preflight_gate(self, _preflight_aborted, command, last_action_result, preflight, project):
+        """Stage E2: extracted verbatim from _advance_project (pure extraction, no logic change)."""
+        if not preflight.ok:
+            verified_command, verify_log = None, preflight.brief()
+            _preflight_aborted = True
+            log.warn(f"PREFLIGHT ABORT: {verify_log}")
+        elif any(
+            segment.lstrip().upper().startswith(("EXPERIMENT:", "FORGE:"))
+            for segment in split_command_chain(command)
+        ):
+            # Do NOT proofread EXPERIMENT or FORGE: re-generating a long code body risks
+            # truncating it a SECOND time (the "unterminated string at line N" loop) and
+            # the verb mangling we already guard against. EXPERIMENT has its own
+            # fence-strip + 2-strike failure budget; FORGE goes through artificer's
+            # _clean_code + AST-check + _try_close_unterminated_docstring rescue, so the
+            # proofreader adds only risk. Live 2026-06-07: the verifier rewrote a FORGE
+            # body that compiled originally into one with an unterminated triple-quoted
+            # string literal (loss of a closing `"""`), and another into "unexpected
+            # indent" — straight-up corruption. Extend the same bypass to FORGE.
+            _bypass_verb = "experiment" if any(
+                seg.lstrip().upper().startswith("EXPERIMENT:")
+                for seg in split_command_chain(command)
+            ) else "forge"
+            verified_command, verify_log = command, f"skipped ({_bypass_verb} body not proofread)"
+        else:
+            verified_command, verify_log = self._verify_command_before_execute(
+                command, project=project, last_action_result=last_action_result
+            )
+        return _preflight_aborted, verified_command, verify_log
+
+    def _advance_project_run_verified(self, _po_predicted, _preflight_aborted, _prior_oc, command, verified_command, verify_log):
+        """Stage E2: extracted verbatim from _advance_project (pure extraction, no logic change)."""
+        if verified_command is None:
+            # Aborted. Log the abort as the action result; next cycle will
+            # see this and choose differently.
+            _abort_kind = "PREFLIGHT" if _preflight_aborted else "VERIFICATION"
+            raw_result = f"ABORTED BY {_abort_kind}: {verify_log}"
+            # Live 2026-07-30: preflight abort never reached execute, so
+            # apprentice auto-complete never fired and SI arcs died at 3
+            # unresolved cycles. Try auto-complete on the abort path too.
+            try:
+                _appr = self._maybe_autocomplete_apprentice(command or "")
+                if _appr:
+                    log.info(
+                        "[DREAM] apprentice auto-complete after "
+                        f"{_abort_kind} abort"
+                    )
+                    raw_result = (
+                        f"{_abort_kind} aborted stated command; "
+                        f"harness finished apprentice arc:\n{_appr}"
+                    )
+            except Exception as _ap_e:  # noqa: BLE001
+                log.warning(
+                    f"[dream.py] apprentice abort-path auto skipped: {_ap_e}"
+                )
+        else:
+            if verified_command != command:
+                # The verifier rewrote the command. Surface that change so
+                # the trace shows it, and the architect can learn from it
+                # next time.
+                log.info(
+                    f"VERIFICATION REWRITE: "
+                    f"was: {command[:140]}{'...' if len(command) > 140 else ''} | "
+                    f"now: {verified_command[:140]}{'...' if len(verified_command) > 140 else ''} | "
+                    f"reason: {verify_log}")
+                command = verified_command
+            # 7. EXECUTION & REALITY FEEDBACK
+            # T5.4 Predictive Oracle seed: commit to a prediction before acting.
+            _po_predicted = self._predict_outcome_label(command, _prior_oc)
+            # Route through the chain executor so a single command containing
+            # ` >> ` runs as a sequence (stop-on-fail for action verbs,
+            # continue-on-fail for investigation verbs). A non-chained command
+            # falls through to the original single-command path unchanged.
+            raw_result = self._execute_command_chain(command)
+        return _po_predicted, command, raw_result
+
+    def _advance_project_context_shield(self, action_log, clean_log, command, history, is_stuck, new_history_entry, project):
+        """Stage E2: extracted verbatim from _advance_project (pure extraction, no logic change)."""
+        if is_stuck and len(history) > 0:
+            # ADVICE_FOR_GROK_RUN8 §3: escalate the error; do NOT wipe it.
+            # Erasing context is right for emotional thrash and wrong for
+            # a repeated syntax / NameError (run 8 wiped the only fix signal).
+            log.warn(
+                "Loop detected. Escalating last error (not wiping history)."
+            )
+            _pin = str(action_log or clean_log or "")[:700]
+            self._loop_pin_error = _pin
+            reset_msg = (
+                "SYSTEM OVERRIDE: loop detected on the same command class. "
+                "My last ERROR is PINNED — do not ignore it. "
+                "I MUST issue a DIFFERENT command (different code or verb). "
+                f"PINNED ERROR: {_pin} "
+                "If this is a code-level pipeline bug after several distinct "
+                "fixes failed: SELF_IMPROVE: <whitelisted_file> | <bug> then "
+                "PATCH then SELF_IMPROVE: --post."
+            )
+            # Keep recent context + the failed entry + escalate note
+            new_history = (
+                list(history[-3:])
+                + [new_history_entry]
+                + [f"Step {project['step']} [LOOP ESCALATE]: -> {reset_msg}"]
+            )
+            
+        elif command.startswith("PYTHON") and "SUCCESS" in action_log.upper():
+            log.info("Code execution successful! Purging old tracebacks to prevent Phantom Bugs.")
+            new_history = [new_history_entry]
+            
+        else:
+            # Normal progression
+            new_history = history + [new_history_entry]
+        return new_history
+
     def _advance_project(self) -> Optional[str]:
         """The Master Cognitive Loop: Evaluates reality, diagnoses flaws, and commands the Artificer."""
         
@@ -7294,13 +7806,27 @@ I do not perform for an audience. There is none. I answer for myself."""
         _placeholder_titles = ("", "None", "none", "Unnamed_Project",
                                 "Untitled", "untitled")
         _title = (project.get("title") or "").strip()
+        # A lesson word-count is not an inquiry. "error" appearing N times
+        # minted "what change to my error recovery pipeline..." and the dream
+        # then spent itself on that goal. Leave it and start from her interest.
+        if re.match(
+            r"what specific change to my .+ would eliminate the recurring "
+            r"failure i have logged \d+ times\?$",
+            _title,
+            re.IGNORECASE,
+        ):
+            log.info(
+                "Active title counts a lesson word. It is not a project. "
+                "Leaving it."
+            )
+            _title = "None"
         if not project.get("active", False) or _title in _placeholder_titles:
             log.info("No active project found. Synthesizing a new grand design.")
             recent_dreams = self._filter_fascination_seeds(
                 self.brain.vessel.search_memory("fascination", limit=5)
             )
             recent_directives = self.brain.vessel.search_memory("USER DIRECTIVE", limit=1)
-            user_voice = recent_directives if recent_directives else "None"
+            user_voice = _directive_text(recent_directives) or "None"
             # Stale vessel directives that are themselves uncomputable must not
             # re-mint the fantasy project after re-ground/rotation.
             if user_voice != "None":
@@ -7391,19 +7917,6 @@ I do not perform for an audience. There is none. I answer for myself."""
             _pull = self._value_pull()
             if _pull:
                 init_prompt += "\n            Lean toward the questions I have come to care about (let them guide, not cage, I): " + "; ".join(_pull) + "\n"
-            # PIPELINE SELF-IMPROVEMENT: surface recurring failure patterns so ASTRA
-            # can propose a self-directed project during synthesis rather than drifting
-            # back to abstract external research while the same pipeline bugs repeat.
-            _si_digest, _si_candidate = self._pipeline_failure_digest()
-            if _si_digest and user_voice == "None":
-                init_prompt += (
-                    f"\n            SELF-IMPROVEMENT OPPORTUNITY: My own pipeline has"
-                    f" logged these recurring failure patterns: {_si_digest}."
-                    f" I am explicitly PERMITTED — and encouraged — to propose a"
-                    f" project to fix one of these instead of external research."
-                    f" A valid self-improvement question looks like:"
-                    f" 'What change to my [pipeline component] would eliminate [failure type]?'\n"
-                )
             # T4.3: enrich the synthesis prompt with self-mod history trends and
             # pending verb proposals so ASTRA's research agenda can be self-directed
             # rather than purely externally curious.
@@ -7431,15 +7944,26 @@ I do not perform for an audience. There is none. I answer for myself."""
                                  f"preferring it over LLM topic-synthesis -> {new_project}")
             except Exception as _e:  # noqa: BLE001
                 log.debug(f"mirror meta-question precedence skipped: {_e}")
-            # PIPELINE SI CANDIDATE: if mirror produced nothing but the failure digest
-            # has a strong enough candidate question, adopt it directly — same priority
-            # as a mirror meta-question.  Only fires when no USER DIRECTIVE is active.
-            if not new_project and _si_candidate and user_voice == "None":
-                new_project = _si_candidate
-                log.info(
-                    f"Project synthesis: pipeline failure digest surfaced SI candidate "
-                    f"({_si_candidate[:80]!r}); adopting as project."
-                )
+            # Her written interest is the inquiry. A word-count of lessons is not.
+            _interest_label = ""
+            if not new_project and user_voice == "None":
+                try:
+                    import dream_figures
+                    _subject = dream_figures.choose_subject(
+                        dream_figures._load_interests(),
+                        dream_figures._load_preoccupations(),
+                    )
+                except Exception as _ie:  # noqa: BLE001
+                    log.debug(f"interest not used as inquiry: {_ie}")
+                    _subject = {}
+                _label = str((_subject or {}).get("label") or "").strip()
+                if _label:
+                    new_project = _label
+                    _interest_label = _label
+                    log.info(
+                        "Project synthesis: inquiry is the interest she wrote "
+                        f"down ({_label[:80]!r})."
+                    )
             # P3.4: deterministic proposer — runs offline, no LLM needed
             if not new_project and user_voice == "None":
                 new_project = self._deterministic_project_proposal()
@@ -7519,8 +8043,9 @@ I do not perform for an audience. There is none. I answer for myself."""
             # humans_needed_veto misses them (they need no people), so I loop forever:
             # no EXPERIMENT can produce a first number. One reroll toward a synthetic-data
             # question I Can compute, else adopt the computable default. Nudge, not cage;
-            # kill-switch ASTRA_NUMERIC_SYNTH (default off in code; run_astra.bat turns it on).
-            _ns_on = os.environ.get("ASTRA_NUMERIC_SYNTH", "0") == "1"
+            # kill-switch ASTRA_NUMERIC_SYNTH (code fallback "1" since 2026-10-12, matching the
+            # config.py seed that always set it at runtime; =0 turns it off).
+            _ns_on = os.environ.get("ASTRA_NUMERIC_SYNTH", "1") == "1"
             _nt = (uncomputable_topic_veto(new_project)
                    if (_ns_on and user_voice == "None") else None)
             # Observability (live 2026-07-21): the veto kept not firing on
@@ -7528,7 +8053,7 @@ I do not perform for an audience. There is none. I answer for myself."""
             # silent run is diagnosable -- is the flag reaching the process, and
             # did the TITLE (not the monologue) carry a marker?
             log.info(f"[NUMERIC_SYNTH] veto={'ON' if _ns_on else 'OFF'} "
-                     f"(env={os.environ.get('ASTRA_NUMERIC_SYNTH', '0')}) "
+                     f"(env={os.environ.get('ASTRA_NUMERIC_SYNTH', '1')}) "
                      f"title={str(new_project)[:70]!r} -> "
                      f"{'REROLL:'+_nt if _nt else 'pass'}")
             if _nt:
@@ -7637,10 +8162,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                 new_project = _np_title
             # Record where this project CAME FROM -- the field whose absence
             # let a hard-coded fallback question grind for 83 steps as if
-            # somebody had asked for it. "directive" only when the minted
-            # title is actually about what he asked (same overlap test the
-            # research button uses); everything else, including every
-            # synthesis fallback, is "conceived".
+            # somebody had asked for it. "directive" when the minted title
+            # is what he asked. "interest" when it is still the interest she
+            # wrote down. Every other mint, including every hard-coded
+            # fallback, is "conceived".
             _origin, _dv = "conceived", _directive_text(user_voice)
             if _dv:
                 try:
@@ -7650,6 +8175,12 @@ I do not perform for an audience. There is none. I answer for myself."""
                 except Exception as _oe:  # noqa: BLE001
                     log.warning(f"[TETHER] origin check failed, recording "
                                 f"conceived: {_oe}")
+            elif (
+                _interest_label
+                and str(new_project or "").strip().casefold()
+                == _interest_label.strip().casefold()
+            ):
+                _origin = "interest"
             self.brain.state.save_project(
                 title=new_project, step=1, history=[], active=True,
                 origin=_origin,
@@ -7689,6 +8220,15 @@ I do not perform for an audience. There is none. I answer for myself."""
                 log.debug(f"paper inquiry init skipped: {_e}")
 
         workspace_path = self.brain.artificer.workspace
+        # Figures for the current interest, fetched while this dream is
+        # building its prompt. A missing interest or a dead network leaves
+        # the cycle able to continue without invented numbers.
+        try:
+            import dream_figures
+            _figures_block = dream_figures.prepare(workspace_path)
+        except Exception as _fig_e:  # noqa: BLE001
+            log.debug(f"[DREAM] interest figures skipped: {_fig_e}")
+            _figures_block = ""
         continuity = ContinuityLedger(workspace_path)
         # Run 53 (Jasper: "the list of what I currently has needs to be
         # FACTUAL"): the old walk listed EVERYTHING -- including paper_archive/
@@ -7736,7 +8276,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                     + _wf_lines
                 )
             except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._advance_project', 8266)
                 pass
+        if _figures_block:
+            _wf_lines = _figures_block.rstrip() + "\n\n" + _wf_lines
         workspace_files = _wf_lines
 
         history = project.get('history', [])
@@ -7817,57 +8360,7 @@ I do not perform for an audience. There is none. I answer for myself."""
             condensed_history = history
         history_log = "\n".join([f"  {h}" for h in condensed_history])
 
-        if len(history) > 0:
-            last_entry = history[-1]
-            # Phase 1 of the unified loop (Run 45): SEEING. The ground-truth
-            # verdict header (Run 39) reads last_action_result, which was
-            # taken blindly from history[-1] -- but META DIRECTIVE /
-            # COGNITIVE STEERING / MIRROR lines interleave AFTER every
-            # command entry, so the last entry was almost never the command
-            # and the verdict stayed silent (audited live 2026-07-12:
-            # 12 tagged command entries vs 18 meta lines; header fired ~never;
-            # I narrated failed steps as successes and built on them).
-            # My last ACTION is the most recent [OUTCOME]-tagged entry --
-            # scan back to it; fall back to history[-1] for old histories.
-            for _h_entry in reversed(history):
-                if "[OUTCOME]:" in str(_h_entry):
-                    last_entry = _h_entry
-                    break
-            _raw_tail = last_entry.split("->", 1)[1].strip() if "->" in last_entry else last_entry
-            _cmd_side = last_entry.split("->", 1)[0]
-            if "]:" in _cmd_side:
-                _cmd_side = _cmd_side.split("]:", 1)[1].strip()
-            last_action_result = format_last_action_ground_truth(
-                last_entry, command=_cmd_side, stdout=_raw_tail)
-            try:
-                import re as _re_ref
-                import json as _json_ref
-                _mref = _re_ref.search(r"RESULT_REF:\s*(\S+)", str(_raw_tail))
-                if _mref:
-                    _rpath = _mref.group(1).strip().rstrip(".")
-                    _ws = getattr(self.brain.artificer, "workspace", "") or ""
-                    _full = (
-                        _rpath if os.path.isabs(_rpath)
-                        else os.path.join(_ws, _rpath)
-                    )
-                    if os.path.isfile(_full):
-                        with open(_full, encoding="utf-8", errors="replace") as _rf:
-                            _art = _json_ref.load(_rf)
-                        _stdout = str(
-                            _art.get("run_output")
-                            or _art.get("stdout")
-                            or _art.get("output")
-                            or ""
-                        )
-                        if _stdout.strip():
-                            last_action_result = format_last_action_ground_truth(
-                                last_entry, command=_cmd_side, stdout=_stdout)
-            except Exception:  # noqa: BLE001
-                pass
-        else:
-            last_action_result = format_last_action_ground_truth(
-                command="(none)", status="n/a",
-                stdout="None (Project just started)")
+        last_action_result = self._advance_project_read_last_result(history)
 
         # ADVICE_FOR_GROK_RUN8: pin loop error at top of last result
         try:
@@ -8263,6 +8756,7 @@ I do not perform for an audience. There is none. I answer for myself."""
                     f"over my own impression of the step.)\n"
                     + str(last_action_result))
             except Exception:  # noqa: BLE001
+                _astra_silent_note('dream.Subconscious._advance_project', 8746)
                 pass
         # SI-claimed cycle? Parsed independently of the legal-moves regex so
         # a missing LEGAL MOVES line cannot hide the mode.
@@ -8407,7 +8901,8 @@ I do not perform for an audience. There is none. I answer for myself."""
         # (post-error gate, actor, goal_stack all read it). OFF -> the
         # prose path below is byte-identical.
         _native_calls = None
-        if os.environ.get("ASTRA_DREAM_NATIVE_TOOLS", "0") == "1":
+        # Code fallback "1" since 2026-10-12, matching config.py's seed (always set at runtime).
+        if os.environ.get("ASTRA_DREAM_NATIVE_TOOLS", "1") == "1":
             try:
                 import command_tools as _ct  # noqa: PLC0415
                 try:
@@ -8425,9 +8920,11 @@ I do not perform for an audience. There is none. I answer for myself."""
                     "the COMMAND itself ONLY as a tool call -- one call, "
                     "or several calls in order for a chain. Do not write "
                     "FINAL COMMAND as text.\n")
+                _schemas = _ct.schemas(_tool_allowed)
                 _content, _calls = self.brain.query_lm_tools(
-                    step_prompt + _tool_note, system=_arch_system,
-                    tools=_ct.schemas(_tool_allowed),
+                    _fit_architect_prompt(step_prompt + _tool_note, _schemas),
+                    system=_arch_system,
+                    tools=_schemas,
                     temp=_arch_temp, max_tokens=8192)
                 raw_response = _content or ""
                 _native_calls = _calls
@@ -8438,10 +8935,13 @@ I do not perform for an audience. There is none. I answer for myself."""
                             f"fallback: {_nte}")
                 _native_calls = None
                 raw_response = self.brain.query_lm(
-                    step_prompt, system=_arch_system, temp=_arch_temp,
+                    _fit_architect_prompt(step_prompt, None),
+                    system=_arch_system, temp=_arch_temp,
                     max_tokens=8192)
         else:
-            raw_response = self.brain.query_lm(step_prompt, system=_arch_system, temp=_arch_temp, max_tokens=8192)
+            raw_response = self.brain.query_lm(
+                _fit_architect_prompt(step_prompt, None),
+                system=_arch_system, temp=_arch_temp, max_tokens=8192)
         log.info("[ARCHITECT'S INNER MONOLOGUE]\n" + raw_response.strip())
         
         # 6. THE ROBUST EXTRACTION ENGINE (Bulletproof Tag Hunting)
@@ -8450,17 +8950,41 @@ I do not perform for an audience. There is none. I answer for myself."""
         # We search for the command using regex to handle messy formatting
         thought_frame = parse_thought_frame(raw_response)
         command = thought_frame.command
+        _tool_refusals = []
         if _native_calls:
             try:
                 import command_tools as _ct2  # noqa: PLC0415
-                _tc_cmd = _ct2.calls_to_command(_native_calls)
+                _tc_cmd, _tool_refusals = _ct2.reconstruct(_native_calls)
                 if _tc_cmd:
                     # prose FINAL COMMAND (if any) yields to the call
                     command = _tc_cmd
                     log.info("[TOOLS] " + _tc_cmd[:160])
+                elif _tool_refusals:
+                    log.warning(
+                        "[TOOLS] refused: " + "; ".join(_tool_refusals)[:400]
+                    )
             except Exception as _cce:  # noqa: BLE001
                 log.warning(f"[TOOLS] reconstruction failed: {_cce}")
+                _tool_refusals = []
         thought = thought_frame.summary() or "Analyzing environment..."
+        # ASTRA_EMPTY_MONOLOGUE_HONEST (2026-10-12): live 22:10-22:23 the
+        # monologue logged empty while a READ still ran. Traced: with native
+        # tools on, the prose is empty but the command is HER OWN tool call
+        # (command_tools.reconstruct above) -- not a substitution. Keep it,
+        # but say so. An empty reply with no call already falls to the
+        # PARSE ERROR path below (no choice; next cycle re-asks).
+        if (os.environ.get("ASTRA_EMPTY_MONOLOGUE_HONEST", "1") == "1"
+                and not str(raw_response or "").strip()):
+            if command:
+                log.info(
+                    "[EMPTY_MONOLOGUE] no prose this cycle; the command came "
+                    f"from my own tool call ({'native tools' if _native_calls else 'parsed reply'}), "
+                    f"not a substitution: {str(command)[:140]}")
+            else:
+                log.info(
+                    "[EMPTY_MONOLOGUE] empty reply and no tool call: recorded "
+                    "as no choice this cycle (parse-error path); the next "
+                    "cycle asks again.")
 
         if not command:
             # Last legal FINAL COMMAND (template echo then real verb)
@@ -8498,6 +9022,18 @@ I do not perform for an audience. There is none. I answer for myself."""
             # enforcement/preflight below still applies to whatever wins.
             command = self._actor_select_command(raw_response, command)
         else:
+            if _tool_refusals:
+                # The model did emit a tool call. It was refused. Recording
+                # that as a missing COMMAND tag hides the reason and points
+                # the next cycle at cognitive_journal.txt.
+                import command_tools as _ct_ref  # noqa: PLC0415
+                new_history_entry, action_log = _ct_ref.refused_tool_history(
+                    project["step"], _tool_refusals)
+                log.warn("[DREAM] " + action_log[:300])
+                self.brain.state.save_project(
+                    project["title"], project["step"],
+                    history + [new_history_entry])
+                return f"Architect: {thought}... Action: {action_log}"
             # THE BULLETPROOF FALLBACK
             log.warn("Astra failed to output a COMMAND tag.")
             error_msg = f"System Error - Failed to parse command. Raw LLM Output:\n{raw_response}"
@@ -8513,6 +9049,42 @@ I do not perform for an audience. There is none. I answer for myself."""
             self.brain.state.save_project(project['title'], project['step'], history + [new_history_entry])
             return f"Architect: {thought}... Action: {action_log}"
 
+
+        # ASTRA_BREAKLOOP_ENFORCE (2026-10-12): BREAK_LOOP was advisory
+        # only; live she re-sent the same refused READ under BREAK_LOOP
+        # (theta 0.97). When the directive is BREAK_LOOP and the command is
+        # identical to the last refused/failed one: drop it and ask once
+        # more, telling her why and what exists. Single user turn via
+        # query_lm, so role alternation is unchanged.
+        if command and command != "FAILED_PARSE":
+            try:
+                import dream_loop_fixes as _dlf_bl  # noqa: PLC0415
+                if _dlf_bl.breakloop_should_retry(self, history, command):
+                    _bl_note = _dlf_bl.breakloop_note(workspace_path, command)
+                    log.info(f"[BREAK_LOOP] dropping repeated command and "
+                             f"asking once more: {str(command)[:140]}")
+                    _bl_raw = self.brain.query_lm(
+                        _fit_architect_prompt(step_prompt + _bl_note, None),
+                        system=_arch_system, temp=_arch_temp,
+                        max_tokens=8192) or ""
+                    _bl_tf = parse_thought_frame(_bl_raw)
+                    _bl_cmd = (_bl_tf.command or "").strip()
+                    if not _bl_cmd:
+                        _bl_cmd = (lift_bare_verb_command(_bl_raw) or "").strip()
+                    if _bl_cmd and _dlf_bl.norm(_bl_cmd) != _dlf_bl.norm(command):
+                        log.info(f"[BREAK_LOOP] she chose a new command: "
+                                 f"{_bl_cmd[:140]}")
+                        log.info("[ARCHITECT'S INNER MONOLOGUE]\n" + _bl_raw.strip())
+                        raw_response = _bl_raw
+                        command = _bl_cmd
+                        thought = _bl_tf.summary() or thought
+                    else:
+                        log.info("[BREAK_LOOP] retry gave the same or no "
+                                 "command; keeping her original and letting "
+                                 "the gates below judge it.")
+            except Exception as _ble:  # noqa: BLE001
+                log.warning(f"[BREAK_LOOP] retry could not run; command "
+                            f"unchanged: {_ble}")
 
         # ADVICE_FOR_GROK_RUN8 §1–§3: adaptation gates (model, not harness)
         # 1) Hard-block exact repeat of a command that just failed.
@@ -8638,7 +9210,20 @@ I do not perform for an audience. There is none. I answer for myself."""
                 # valid listcomps that would have run (live 20:47, 20:59).
                 # §2.2: never refuse EXPERIMENT body that passes static parse.
                 # §2.3: refusal history must name the refused command (not unknown).
+                # ASTRA_POSTERR_READONLY_OK / ASTRA_POSTERR_REPEAT_RUN
+                # (2026-10-12): a READ gathers the very evidence this gate
+                # asks for; and a command refused twice in a row runs.
+                _pe_bypass = None
                 if _prev_err and not (_has_obs and _has_blk):
+                    try:
+                        import dream_loop_fixes as _dlf_pe  # noqa: PLC0415
+                        _pe_bypass = _dlf_pe.posterr_bypass(self, command)
+                    except Exception as _pee:  # noqa: BLE001
+                        log.warning(f"[POSTERR] bypass check failed; gate "
+                                    f"unchanged: {_pee}")
+                    if _pe_bypass:
+                        log.info(_pe_bypass)
+                if _prev_err and not (_has_obs and _has_blk) and not _pe_bypass:
                     _static_ok = False
                     try:
                         _cu14 = command.upper().lstrip()
@@ -8679,6 +9264,11 @@ I do not perform for an audience. There is none. I answer for myself."""
                             "EXPERIMENT body static-ok (run14; scaffold waived)"
                         )
                     else:
+                        try:
+                            import dream_loop_fixes as _dlf_nr  # noqa: PLC0415
+                            _dlf_nr.note_refused(self, command)
+                        except Exception as _nre:  # noqa: BLE001
+                            log.warning(f"[POSTERR] could not count refusal: {_nre}")
                         action_log = (
                             "ERROR: The previous command failed. Quote the error "
                             "in OBSERVATION and name it in BLOCKER before issuing "
@@ -8704,6 +9294,10 @@ I do not perform for an audience. There is none. I answer for myself."""
                         return f"Architect: {thought}... Action: {action_log}"
         except Exception as _r8e:  # noqa: BLE001
             log.debug(f"run8 adapt gates skipped: {_r8e}")
+            # ASTRA_SILENT_CATCHES (2026-10-13): an error here skips EVERY
+            # gate below for this cycle; it now says so at WARN with where.
+            if os.environ.get("ASTRA_SILENT_CATCHES", "1") == "1":
+                _astra_silent_note("dream._advance_project.run8_gates", 9296, tb=True)
 
 
         # 6b. VERIFICATION PASS — "is this what you meant to write?"
@@ -8734,76 +9328,10 @@ I do not perform for an audience. There is none. I answer for myself."""
             )
         if preflight.warnings:
             log.warn("PREFLIGHT WARNING: " + " | ".join(preflight.warnings))
-        if not preflight.ok:
-            verified_command, verify_log = None, preflight.brief()
-            _preflight_aborted = True
-            log.warn(f"PREFLIGHT ABORT: {verify_log}")
-        elif any(
-            segment.lstrip().upper().startswith(("EXPERIMENT:", "FORGE:"))
-            for segment in split_command_chain(command)
-        ):
-            # Do NOT proofread EXPERIMENT or FORGE: re-generating a long code body risks
-            # truncating it a SECOND time (the "unterminated string at line N" loop) and
-            # the verb mangling we already guard against. EXPERIMENT has its own
-            # fence-strip + 2-strike failure budget; FORGE goes through artificer's
-            # _clean_code + AST-check + _try_close_unterminated_docstring rescue, so the
-            # proofreader adds only risk. Live 2026-06-07: the verifier rewrote a FORGE
-            # body that compiled originally into one with an unterminated triple-quoted
-            # string literal (loss of a closing `"""`), and another into "unexpected
-            # indent" — straight-up corruption. Extend the same bypass to FORGE.
-            _bypass_verb = "experiment" if any(
-                seg.lstrip().upper().startswith("EXPERIMENT:")
-                for seg in split_command_chain(command)
-            ) else "forge"
-            verified_command, verify_log = command, f"skipped ({_bypass_verb} body not proofread)"
-        else:
-            verified_command, verify_log = self._verify_command_before_execute(
-                command, project=project, last_action_result=last_action_result
-            )
+        _preflight_aborted, verified_command, verify_log = self._advance_project_preflight_gate(_preflight_aborted, command, last_action_result, preflight, project)
         _prior_oc = self.goal_stack.data.get("recent_outcomes") or []  # T5.4: needed for prediction before execution
         _po_predicted = "NO_OUTPUT"   # T5.4: default; overwritten if command runs
-        if verified_command is None:
-            # Aborted. Log the abort as the action result; next cycle will
-            # see this and choose differently.
-            _abort_kind = "PREFLIGHT" if _preflight_aborted else "VERIFICATION"
-            raw_result = f"ABORTED BY {_abort_kind}: {verify_log}"
-            # Live 2026-07-30: preflight abort never reached execute, so
-            # apprentice auto-complete never fired and SI arcs died at 3
-            # unresolved cycles. Try auto-complete on the abort path too.
-            try:
-                _appr = self._maybe_autocomplete_apprentice(command or "")
-                if _appr:
-                    log.info(
-                        "[DREAM] apprentice auto-complete after "
-                        f"{_abort_kind} abort"
-                    )
-                    raw_result = (
-                        f"{_abort_kind} aborted stated command; "
-                        f"harness finished apprentice arc:\n{_appr}"
-                    )
-            except Exception as _ap_e:  # noqa: BLE001
-                log.warning(
-                    f"[dream.py] apprentice abort-path auto skipped: {_ap_e}"
-                )
-        else:
-            if verified_command != command:
-                # The verifier rewrote the command. Surface that change so
-                # the trace shows it, and the architect can learn from it
-                # next time.
-                log.info(
-                    f"VERIFICATION REWRITE: "
-                    f"was: {command[:140]}{'...' if len(command) > 140 else ''} | "
-                    f"now: {verified_command[:140]}{'...' if len(verified_command) > 140 else ''} | "
-                    f"reason: {verify_log}")
-                command = verified_command
-            # 7. EXECUTION & REALITY FEEDBACK
-            # T5.4 Predictive Oracle seed: commit to a prediction before acting.
-            _po_predicted = self._predict_outcome_label(command, _prior_oc)
-            # Route through the chain executor so a single command containing
-            # ` >> ` runs as a sequence (stop-on-fail for action verbs,
-            # continue-on-fail for investigation verbs). A non-chained command
-            # falls through to the original single-command path unchanged.
-            raw_result = self._execute_command_chain(command)
+        _po_predicted, command, raw_result = self._advance_project_run_verified(_po_predicted, _preflight_aborted, _prior_oc, command, verified_command, verify_log)
         if raw_result is None:
             action_log = "ERROR: The tool executed but returned 'None' instead of a text log."
         else:
@@ -8851,13 +9379,11 @@ I do not perform for an audience. There is none. I answer for myself."""
                       f" runs on the previous cycle values: {_e}")
         if action_failed and ">>" not in command:
             log.info(f"[COMMAND FAILURE]\n{action_log}")
-        action_upper = action_log.upper()
-        literature_success = (
-            command.startswith(("SEARCH:", "RESEARCH:"))
-            and "NO RELEVANT DATA" not in action_upper
-            and "NO RESULTS" not in action_upper
-        )
-        if ("SUCCESS" in action_upper or literature_success) and not action_failed and not is_stuck:
+        # A favorable word in tool prose is not an execution receipt.
+        # Literature results are observations found, not confirmation that a
+        # claim is true. The classifier preserves that separate label.
+        milestone_outcome = classify_outcome(command, action_log)
+        if milestone_outcome.success and not action_failed and not is_stuck:
             if command.startswith(("PYTHON:", "RUN:", "EXECUTE_TOOL:", "WRITE:", "EXPERIMENT:", "HYPOTHESIZE:",
                                     "RECORD:", "CITE:", "VERIFY:", "DRAFT:", "SYNTHESIZE:",
                                     "SEARCH:", "RESEARCH:")):
@@ -9055,38 +9581,7 @@ I do not perform for an audience. There is none. I answer for myself."""
             return f"Architect: {thought}... Action: {action_log}"
         
         # --- THE CONTEXT SHIELD & AUTO-AMNESIA ---
-        if is_stuck and len(history) > 0:
-            # ADVICE_FOR_GROK_RUN8 §3: escalate the error; do NOT wipe it.
-            # Erasing context is right for emotional thrash and wrong for
-            # a repeated syntax / NameError (run 8 wiped the only fix signal).
-            log.warn(
-                "Loop detected. Escalating last error (not wiping history)."
-            )
-            _pin = str(action_log or clean_log or "")[:700]
-            self._loop_pin_error = _pin
-            reset_msg = (
-                "SYSTEM OVERRIDE: loop detected on the same command class. "
-                "My last ERROR is PINNED — do not ignore it. "
-                "I MUST issue a DIFFERENT command (different code or verb). "
-                f"PINNED ERROR: {_pin} "
-                "If this is a code-level pipeline bug after several distinct "
-                "fixes failed: SELF_IMPROVE: <whitelisted_file> | <bug> then "
-                "PATCH then SELF_IMPROVE: --post."
-            )
-            # Keep recent context + the failed entry + escalate note
-            new_history = (
-                list(history[-3:])
-                + [new_history_entry]
-                + [f"Step {project['step']} [LOOP ESCALATE]: -> {reset_msg}"]
-            )
-            
-        elif command.startswith("PYTHON") and "SUCCESS" in action_log.upper():
-            log.info("Code execution successful! Purging old tracebacks to prevent Phantom Bugs.")
-            new_history = [new_history_entry]
-            
-        else:
-            # Normal progression
-            new_history = history + [new_history_entry]
+        new_history = self._advance_project_context_shield(action_log, clean_log, command, history, is_stuck, new_history_entry, project)
 
         try:
             _claims = []

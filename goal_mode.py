@@ -145,6 +145,19 @@ def _driver_source() -> str:
         CONTINUITY = os.path.join(ROOT, "continuity", "ledger.json")
 
 
+        def _durable_replace(source, target):
+            # This script is standalone in a project workspace. The parent
+            # module's imported helper is not part of its generated source.
+            for attempt in range(6):
+                try:
+                    os.replace(source, target)
+                    return
+                except PermissionError:
+                    if attempt == 5:
+                        raise
+                    time.sleep(0.02 * (attempt + 1))
+
+
         def load_json(path, default):
             try:
                 with open(path, "r", encoding="utf-8") as f:

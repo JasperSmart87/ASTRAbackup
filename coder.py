@@ -40,6 +40,7 @@ from __future__ import annotations
 import ast
 import difflib
 import fnmatch
+import hashlib
 import os
 import re
 import shlex
@@ -348,7 +349,8 @@ class Coder:
     def run(self, target: str, args: str = "") -> str:
         """
         Execute target (workspace OR astra_tools .py file) with full capture.
-        Returns structured: duration, rc, stdout (truncated), stderr (truncated).
+        The compatible display string carries a separate execution_receipt with
+        complete stdout/stderr and a before/after checked source snapshot.
         """
         path = self._resolve(target, search_executable=True)
         if path is None:
@@ -356,8 +358,15 @@ class Coder:
         if not path.endswith(".py"):
             return f"ERROR: RUN only executes .py files. Got '{target}'."
 
-        argv = [sys.executable, path] + (shlex.split(args, posix=(os.name != "nt"))
-                                          if args else [])
+        from experiment_receipts import SNAPSHOT_BOOTSTRAP
+        import base64
+        argv = [sys.executable, "-c", SNAPSHOT_BOOTSTRAP, path] + (
+            shlex.split(args, posix=(os.name != "nt")) if args else [])
+        try:
+            with open(path, "rb") as source_handle:
+                source_bytes = source_handle.read()
+        except OSError as error:
+            return f"ERROR: RUN source could not be captured: {error}"
         start = time.time()
         workspace = os.path.abspath(getattr(self.artificer, "workspace", ""))
         cwd = os.path.dirname(path)
@@ -371,6 +380,7 @@ class Coder:
         try:
             proc = subprocess.run(
                 argv, capture_output=True, text=True,
+                input=base64.b64encode(source_bytes).decode("ascii"),
                 timeout=self.cfg.execution.subprocess_timeout,
                 cwd=cwd,
                 env=self._child_env(workspace),
@@ -382,7 +392,20 @@ class Coder:
             return f"ERROR: RUN '{target}' failed to launch: {e}"
 
         duration = time.time() - start
-        return self._format_run(target, path, duration, proc)
+        from experiment_receipts import ExecutionReport, build_execution_receipt
+        try:
+            with open(path, "rb") as source_handle:
+                after_sha = hashlib.sha256(source_handle.read()).hexdigest()
+        except OSError:
+            after_sha = None
+        receipt = build_execution_receipt(
+            source_path=os.path.relpath(path, self.base).replace(os.sep, "/"),
+            source_bytes=source_bytes, source_after_sha256=after_sha,
+            argv=argv, cwd=cwd, returncode=proc.returncode,
+            stdout=proc.stdout or "", stderr=proc.stderr or "",
+            started_at=start, completed_at=start + duration,
+        )
+        return ExecutionReport(self._format_run(target, path, duration, proc), receipt)
 
     def _format_run(self, target: str, path: str, duration: float, proc) -> str:
         rel = os.path.relpath(path, self.base)
@@ -705,6 +728,8 @@ class Coder:
                 continue
             mod = fname[:-3]
             path = os.path.join(tools, fname)
+            if not self._allowed_read_path(path):
+                continue
             exports = []
             try:
                 import ast as _ast
@@ -733,6 +758,34 @@ class Coder:
         return "\n".join(lines)
 
 
+    def _allowed_read_path(self, path: str) -> bool:
+        """Apply one policy to exact resolution, fallback, grep and inventory."""
+        try:
+            logical = os.path.normcase(os.path.abspath(path))
+            physical = os.path.normcase(os.path.realpath(path))
+            project = os.path.normcase(os.path.realpath(self.base))
+            if not os.path.isfile(path) or os.path.commonpath([project, physical]) != project:
+                return False
+            basename = os.path.basename(logical).casefold()
+            if basename in {name.casefold() for name in _FORBIDDEN_BASENAMES}:
+                return False
+            if not basename.endswith(_TEXT_EXTS):
+                return False
+            forbidden = {name.casefold() for name in _FORBIDDEN_DIRS}
+            for candidate in (logical, physical):
+                relative = os.path.relpath(candidate, project).replace("\\", "/")
+                if any(part.casefold() in forbidden for part in relative.split("/")[:-1]):
+                    return False
+            for root in _READ_ROOTS:
+                allowed = os.path.normcase(os.path.abspath(os.path.join(self.base, root)))
+                resolved = os.path.normcase(os.path.realpath(allowed))
+                if (os.path.commonpath([allowed, logical]) == allowed
+                        and os.path.commonpath([resolved, physical]) == resolved):
+                    return True
+        except (OSError, ValueError, TypeError):
+            pass
+        return False
+
     def _resolve(self, target: str, search_executable: bool = False) -> Optional[str]:
         """
         Resolve `target` to an absolute path inside the allowed roots. Returns
@@ -753,7 +806,7 @@ class Coder:
             # Absolute paths are always rejected; never executable-fallback them.
             return None
         base = os.path.basename(clean)
-        if base in _FORBIDDEN_BASENAMES:
+        if base.casefold() in {name.casefold() for name in _FORBIDDEN_BASENAMES}:
             return None
         workspace_root = os.path.abspath(os.path.join(self.base, "astra_workspace"))
         if "/" not in clean:
@@ -764,7 +817,7 @@ class Coder:
                 preferred_rels.append(os.path.join("paper", "figures", base))
             for rel in preferred_rels:
                 candidate = os.path.join(workspace_root, rel)
-                if os.path.isfile(candidate):
+                if self._allowed_read_path(candidate):
                     return os.path.abspath(candidate)
 
         # Reject `..` for non-executable reads (read sandbox is strict).
@@ -790,7 +843,7 @@ class Coder:
             for _pv in _path_variants:
                 if any(_pv == r or _pv.startswith(r + "/") for r in _READ_ROOTS if r):
                     candidate = os.path.join(self.base, _pv)
-                    if os.path.isfile(candidate):
+                    if self._allowed_read_path(candidate):
                         return os.path.abspath(candidate)
             for root in _READ_ROOTS:
                 for _pv in _path_variants:
@@ -799,7 +852,7 @@ class Coder:
                         continue
                     candidate = (os.path.join(self.base, root, _pv) if root
                                  else os.path.join(self.base, _pv))
-                    if os.path.isfile(candidate):
+                    if self._allowed_read_path(candidate):
                         return os.path.abspath(candidate)
         # Recursive basename fallback for normal reads.
         # If the Architect says READ: foo.py but the file lives at
@@ -876,7 +929,7 @@ class Coder:
         if _stem and not _stem.startswith("exp_"):
             _exp = os.path.join(workspace_root, "paper", "experiments",
                                 "exp_" + _stem + ".py")
-            if os.path.isfile(_exp):
+            if self._allowed_read_path(_exp):
                 return os.path.abspath(_exp)
 
         return None
@@ -889,7 +942,8 @@ class Coder:
                 continue
             for dirpath, dirnames, filenames in os.walk(root_path):
                 # Prune forbidden dirs in-place
-                dirnames[:] = [d for d in dirnames if d not in _FORBIDDEN_DIRS]
+                dirnames[:] = [d for d in dirnames if d.casefold() not in
+                               {name.casefold() for name in _FORBIDDEN_DIRS}]
                 # Don't recurse into other allowed roots from the project root
                 if root == "":
                     dirnames[:] = [d for d in dirnames if d not in
@@ -901,7 +955,9 @@ class Coder:
                         continue
                     if not fname.lower().endswith(_TEXT_EXTS):
                         continue
-                    yield os.path.join(dirpath, fname)
+                    path = os.path.join(dirpath, fname)
+                    if self._allowed_read_path(path):
+                        yield path
 
     # Names of the cognitive-architecture modules (the files inside csm/).
     # If the Architect tries to READ one of these, the resolver returns None

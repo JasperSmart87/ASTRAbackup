@@ -1,6 +1,10 @@
 """Bounded audio context for Watch; no extra capture wait or model instance."""
 import time
+import os
 import numpy as np
+
+
+REEMIT_S = float(os.environ.get('ASTRA_WATCH_ASR_REEMIT_S', '1.25'))
 
 
 class RollingWatchASR:
@@ -46,8 +50,22 @@ class RollingWatchASR:
         with self.ears._stt_lock:
             segments, _info = self.ears.model.transcribe(combined,language='en',beam_size=1,
                 condition_on_previous_text=False,vad_filter=True,word_timestamps=True)
-            text = ''.join(word.word for segment in segments for word in (segment.words or [])
-                           if word.end > cutoff+0.02).strip()
+            # Re-decode a short tail of the previous window. The first pass
+            # can end on a partial word or omit the next few tokens while its
+            # context is still growing; the narrative assembler removes this
+            # deliberate overlap before saving the record.
+            emit_after = cutoff - max(0.0, REEMIT_S)
+            words = [str(word.word or "") for segment in segments
+                     for word in (segment.words or [])
+                     if word.end > emit_after+0.02]
+            # faster-whisper normally includes a leading space in each word,
+            # but some model/runtime combinations do not.  Joining those raw
+            # tokens directly turns a whole clip into one token, which then
+            # looks like weak ASR and gets lost downstream.
+            text = ''.join(words).strip()
+            if len(words) > 1 and len(text.split()) <= 1:
+                text = ' '.join(word.strip() for word in words if word.strip())
+            text = text.strip()
         from response_timing import record
         record('watch.asr',time.perf_counter()-started,context_s=len(combined)/rate,
                new_clip_s=end-start,decoder='rolling_base')

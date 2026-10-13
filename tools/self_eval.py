@@ -491,6 +491,7 @@ def evaluate_fast(project_root: Path) -> dict:
                 [PYTHON, "-m", "pytest", "--tb=no", "-q"] + astra_files,
                 capture_output=True, text=True, cwd=str(project_root),
                 timeout=min(FAST_TIMEOUT, 60),
+                env=_env,
             )
             ap, af, ae = _parse_pytest_counts(ra.stdout)
             at = ap + af + ae

@@ -14,8 +14,10 @@ import tempfile
 import time
 import uuid
 import wave
+import copy
 
 import people
+import dialogue_context
 
 MEDIA_ROOT = Path(__file__).parent / 'person_media'
 
@@ -63,15 +65,38 @@ def migrate():
 
 def list_profiles():
     with people._LOCK:
-        return [dict(entry, canonical_name=name) for name, entry in people._load().items()
+        records = [_view(name, entry) for name, entry in people._load().items()
                 if isinstance(entry, dict) and not entry.get('same_as')
                 and entry.get('kind', 'person') not in ('self', 'system', 'agent')]
+        return [entry for entry in records if not dialogue_context.is_discord()
+                or entry.get('facts') or entry.get('encounters')]
+
+
+def _view(name, entry):
+    if not dialogue_context.is_discord():
+        return copy.deepcopy(dict(entry, canonical_name=name))
+    # Account/person routing remains stable. Full names, alias links, media,
+    # household observations and global summaries have no room visibility.
+    record = {key: copy.deepcopy(entry[key]) for key in ('person_id', 'kind') if key in entry}
+    record['canonical_name'] = name
+    record['facts'] = []
+    for index, fact in enumerate(entry.get('facts', [])):
+        if not dialogue_context.visible(fact):
+            continue
+        row = copy.deepcopy(fact)
+        row['index'] = index  # correction tools address the unchanged raw list
+        if 'annotations' in row:
+            row['annotations'] = [a for a in row['annotations'] if dialogue_context.visible(a)]
+        record['facts'].append(row)
+    record['encounters'] = [copy.deepcopy(row) for row in entry.get('encounters', [])
+                            if dialogue_context.visible(row)]
+    return record
 
 
 def profile(identity):
     with people._LOCK:
         name, entry = _find(people._load(), identity)
-        return dict(entry, canonical_name=name)
+        return _view(name, entry)
 
 
 def introduce(name, full_name=''):
@@ -88,6 +113,48 @@ def introduce(name, full_name=''):
         entry['biometric_consent'] = {'face': False, 'voice': False}
         _commit(data)
         return dict(entry, canonical_name=name)
+
+
+def list_agents():
+    """Agent administration uses a separate projection, without human references."""
+    if dialogue_context.is_discord():
+        return []
+    with people._LOCK:
+        data = people._load()
+        records = []
+        for name, entry in data.items():
+            if not isinstance(entry, dict) or entry.get('same_as') or entry.get('kind') != 'agent':
+                continue
+            aliases = entry.get('aliases', [])
+            records.append({'canonical_name': name, 'person_id': entry.get('person_id', ''), 'kind': 'agent',
+                'aliases': [a[:60] for a in aliases[:8] if isinstance(a, str)] if isinstance(aliases, list) else [],
+                'representation': people._token_context(name, entry, time.time(), data)})
+        return records
+
+
+def introduce_agent(name, aliases=None):
+    return people.register_agent(name, aliases)
+
+
+def agent_representation(identity):
+    if dialogue_context.is_discord():
+        raise ValueError('Agent representations are available locally only.')
+    with people._LOCK:
+        data = people._load()
+        name, entry = people._agent(data, identity)
+        return people._token_context(name, entry, time.time(), data)
+
+
+def set_agent_representation(identity, phrases):
+    # The identity, overlap check and durable replacement share people._LOCK.
+    with people._LOCK:
+        people.set_token(identity, phrases)
+        return agent_representation(identity)
+
+
+def _human_reference(entry):
+    if entry.get('kind', 'person') in ('agent', 'system', 'self', 'discord'):
+        raise ValueError('Biometric enrollment is for person profiles, not agent representations.')
 
 
 def unlink(identity, alias):
@@ -152,6 +219,7 @@ def consent(identity, modality, allowed):
     with people._LOCK:
         data = people._load()
         name, entry = _find(data, identity)
+        _human_reference(entry)
         _stamp(entry)
         entry.setdefault('biometric_consent', {})[modality] = allowed
         entry.setdefault('consent_history', []).append(
@@ -173,7 +241,9 @@ def consent(identity, modality, allowed):
 
 def permitted(identity, modality):
     try:
-        return profile(identity).get('biometric_consent', {}).get(modality) is True
+        entry = profile(identity)
+        _human_reference(entry)
+        return entry.get('biometric_consent', {}).get(modality) is True
     except ValueError:
         return False
 
@@ -218,6 +288,7 @@ def enroll_face(identity, image_bytes):
     with people._LOCK:
         data = people._load()
         name, entry = _find(data, identity)
+        _human_reference(entry)
         if entry.get('biometric_consent', {}).get('face') is not True:
             raise ValueError('Ask permission to retain a face reference first.')
         try:
@@ -252,6 +323,7 @@ def enroll_voice(identity, wav_bytes):
     with people._LOCK:
         data = people._load()
         name, entry = _find(data, identity)
+        _human_reference(entry)
         if entry.get('biometric_consent', {}).get('voice') is not True:
             raise ValueError('Ask permission to retain a voice reference first.')
         try:
@@ -296,15 +368,25 @@ def face_references():
     return result
 
 
+LAST_ENCOUNTER = None   # the encounter most recently recorded in this process: {'id','identity','at','summary'}
+
+
 @__import__('response_timing').measured('person.encounter')
 def encounter(identity, text='', evidence='introduced themselves'):
+    """Record an encounter. Each carries its own id (2026-09-16) so that the turn answering a message can name
+    that message's encounter exactly, instead of guessing from recency or resemblance."""
+    global LAST_ENCOUNTER
+    import uuid
     with people._LOCK:
         data = people._load()
         name, entry = _find(data, identity)
         _stamp(entry)
-        entry.setdefault('encounters', []).append({'at': time.time(), 'evidence': str(evidence)[:100],
-                                                   'summary': str(text)[:1000]})
+        row = {'id': uuid.uuid4().hex, 'at': time.time(), 'evidence': str(evidence)[:100], 'summary': str(text)[:1000]}
+        row.update(dialogue_context.metadata())
+        entry.setdefault('encounters', []).append(row)
         _commit(data)
+        LAST_ENCOUNTER = dict({'id': row['id'], 'identity': name, 'at': row['at'], 'summary': row['summary']},
+                              **dialogue_context.metadata())
         return entry['person_id']
 
 
@@ -328,12 +410,35 @@ def remember(identity, text, category='like'):
         data = people._load()
         name, entry = _find(data, identity)
         facts = entry.setdefault('facts', [])
-        if any(f.get('text') == text and not f.get('superseded_at') for f in facts):
+        if any(f.get('text') == text and not f.get('superseded_at') and people._same_fact_scope(f) for f in facts):
             return False
         facts.append({'text': text, 'source': 'person confirmed', 'category': category,
-                      'at': time.time()})
+                      'at': time.time(), **dialogue_context.metadata()})
         _commit(data)
         return True
+
+
+def annotate_fact(identity, *, at, text_starts_with, classification, by, evidence=''):
+    """Append a classification to one exact fact (matched by its time and the start of its text). The text, date and
+    source stay as recorded; the annotation rides beside them and the retrieval view shows it (2026-09-17)."""
+    classification = str(classification or '').strip()
+    if not classification or not by:
+        raise ValueError('an annotation needs a classification and an author')
+    with people._LOCK:
+        data = people._load()
+        name, entry = _find(data, identity)
+        hits = [f for f in entry.get('facts', []) if abs(float(f.get('at') or 0) - float(at)) < 0.001
+                and str(f.get('text') or '').startswith(str(text_starts_with)) and dialogue_context.visible(f)]
+        if len(hits) != 1:
+            raise ValueError(f'expected exactly one fact to match, found {len(hits)}')
+        hits[0].setdefault('annotations', []).append({'classification': classification[:300], 'by': str(by)[:80],
+                                                      'evidence': str(evidence)[:300], 'at': time.time(),
+                                                      **dialogue_context.metadata()})
+        _commit(data)
+        # A local annotation of a public fact does not publish its prose back
+        # into that room when the fact is subsequently read.
+        return next(f for f in _view(name, entry)['facts']
+                    if f.get('at') == hits[0].get('at') and f.get('text') == hits[0].get('text'))
 
 
 def correct_fact(identity, index, text):
@@ -344,14 +449,17 @@ def correct_fact(identity, index, text):
         data = people._load()
         name, entry = _find(data, identity)
         facts = entry.get('facts', [])
-        if index < 0 or index >= len(facts):
+        if type(index) is not int or index < 0 or index >= len(facts):
             raise ValueError('That memory no longer exists.')
         old = facts[index]
+        if not dialogue_context.visible(old):
+            raise ValueError('That memory is not available in this conversation.')
         if old.get('superseded_at'):
             raise ValueError('This memory has already been corrected. Refresh the profile.')
         now = time.time()
         old['superseded_at'] = now
         facts.append({'text': text[:300], 'category': old.get('category', 'story'),
-                      'source': 'person corrected', 'at': now, 'supersedes': index})
+                      'source': 'person corrected', 'at': now, 'supersedes': index,
+                      **dialogue_context.metadata()})
         _commit(data)
-        return dict(entry, canonical_name=name)
+        return _view(name, entry)

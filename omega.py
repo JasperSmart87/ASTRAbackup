@@ -31,6 +31,7 @@ Section-4's "Brain is the sole LLM client" invariant is preserved.
 from __future__ import annotations
 
 import os
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, List, Optional
@@ -39,6 +40,33 @@ from oracle import PredictiveOracle, Prediction, SurpriseReport, OracleConfig
 from calibration import BeliefBook, CalibrationConfig, SourceLedger
 from efficacy import EfficacyPolicy, EfficacyConfig, Situation
 from values import ValueEmergenceEngine
+
+
+def _action_succeeded(action_log: str) -> bool:
+    """Read the executor's outcome receipt before interpreting legacy text.
+
+    dream._advance_project appends format_outcome_for_prompt's explicit
+    success/not-success field to history. A tool's prose, echoed command or
+    an earlier successful chain step must not override that receipt.
+    """
+    text = str(action_log or "").strip()
+    if "[OUTCOME]:" in text:
+        receipts = re.findall(
+            r"(?m)^\s*\[OUTCOME\]:\s*[A-Z_]+\s*\((success|not-success);",
+            text,
+        )
+        return bool(receipts and receipts[-1] == "success")
+    upper = text.upper()
+    if "[CHAIN HALTED" in upper or re.search(r"\[CHAIN[^\]]*FAILURE\]", upper):
+        return False
+    # Legacy chain logs preserve each tool's status prefix after the arrow.
+    statuses = re.findall(r"(?m)^\s*[→]\s*(SUCCESS|ERROR|CRITICAL|ABORTED|BLOCKED|FAILED)\b", upper)
+    if statuses:
+        return all(status == "SUCCESS" for status in statuses)
+    # Legacy project history wraps the actual return value in Step/verb text.
+    text = re.sub(r"^Step\s+\d+\s+\[[^\]]+\]:[^\n]*?\s->\s*", "", text)
+    return bool(re.match(r"^(?:SUCCESS|PASS)\s*[:.]", text, flags=re.IGNORECASE))
+
 # Mirror: the self-prediction organ — sibling currency to Oracle. Best-effort import so
 # a missing/broken mirror.py degrades to "facade without self-model", never blocks boot.
 try:
@@ -297,7 +325,7 @@ class Omega:
         that never ran, and stays void. Live 2026-08-08/09: none of the
         day's 4 real outcomes were graded; the whole learning stack starved
         in unison."""
-        good = "SUCCESS" in (outcome_text or "").upper()
+        good = _action_succeeded(outcome_text)
         base = 1.0 if good else 0.0
         advantage = None
         if self.critic is not None:
@@ -322,7 +350,7 @@ class Omega:
         intervention. Returns the SurpriseReport (or None if reconciliation failed).
         Callers can use the report's salience_multiplier() on any memory they write.
         """
-        good = "SUCCESS" in (action_log or "").upper()
+        good = _action_succeeded(action_log)
         try:
             report = self.oracle.reconcile(handle.prediction, action_log, outcome_is_good=good)
         except Exception as e:  # noqa: BLE001
@@ -607,7 +635,7 @@ class Omega:
             try:
                 if self.mirror is not None:
                     out["self_portrait"] = self.mirror.self_portrait()
-                    mq = self.mirror.meta_question()
+                    mq = self.mirror.meta_question(consume=False)
                     if mq:
                         out["self_meta_question"] = mq
                 else:

@@ -13,6 +13,7 @@ reference. Same reasoning quality (same local model), one fewer circular edge.
 from __future__ import annotations
 
 import json
+import copy
 import os
 import threading
 import time
@@ -21,7 +22,7 @@ from typing import Any, Dict, List
 
 from config import CONFIG
 from log import get_logger
-from state import _atomic_write_json
+from retained_state import read_json, write_json, path_lock, StateReadError, finite
 
 log = get_logger("REASONER")
 
@@ -37,25 +38,32 @@ class BackgroundReasoner:
         self.workspace = workspace  # path to astra_workspace; enables roadmap reading
         self.is_online = True
         self.lock = threading.Lock()
-        self.memory: List[Dict[str, Any]] = self._load_memory()
+        self.memory: List[Dict[str, Any]] = []
+        try:
+            self.memory = self._load_memory()
+        except StateReadError as exc:
+            log.warn(f"Reasoner memory unavailable; retaining existing book: {exc}")
         log.info(f"Meta-cognitive supervisor online ({len(self.memory)} historical entries).")
 
     # ------------------------------------------------------------- persistence
     def _load_memory(self) -> List[Dict[str, Any]]:
-        if not os.path.exists(self.memory_file):
-            return []
-        try:
-            with open(self.memory_file, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:  # noqa: BLE001
-            return []
+        return read_json(self.memory_file, [], self._validate_memory)
+
+    @staticmethod
+    def _validate_memory(rows) -> None:
+        if not isinstance(rows, list):
+            raise ValueError("reasoner trajectory must be a list")
+        for row in rows:
+            if not isinstance(row, dict) or any(
+                    not isinstance(row.get(k), str) for k in ("date", "project", "history")):
+                raise ValueError("invalid reasoner trajectory row")
+            if finite(row.get("step")) is None or finite(row.get("ts")) is None:
+                raise ValueError("invalid reasoner trajectory measurement")
 
     def _save_memory(self) -> None:
-        self.memory = self.memory[-self.MAX_ENTRIES:]
-        try:
-            _atomic_write_json(self.memory_file, self.memory)
-        except Exception as e:  # noqa: BLE001
-            log.warn(f"Could not save reasoner memory: {e}")
+        retained = self.memory[-self.MAX_ENTRIES:]
+        write_json(self.memory_file, retained, self._validate_memory)
+        self.memory = retained
 
     def _read_roadmap(self) -> str:
         """Return contents of the current project roadmap, or empty string if unavailable."""
@@ -78,15 +86,26 @@ class BackgroundReasoner:
     def get_meta_directive(self, project_title: str, current_step: int,
                            recent_history: List[Any], relevant_lessons: str) -> str:
         with self.lock:
-            self.memory.append({
-                "ts": time.time(),
-                "date": datetime.now().strftime("%d/%m %H:%M"),
-                "project": str(project_title)[:80],
-                "step": current_step,
-                "history": str(recent_history)[:350],
-                "lessons": str(relevant_lessons)[:200],
-            })
-            self._save_memory()
+            if finite(current_step) is None:
+                return "Project step is unavailable; check the current roadmap."
+            previous = copy.deepcopy(self.memory)
+            try:
+                with path_lock(self.memory_file):
+                    self.memory = self._load_memory()
+                    previous = copy.deepcopy(self.memory)
+                    self.memory.append({
+                        "ts": time.time(),
+                        "date": datetime.now().strftime("%d/%m %H:%M"),
+                        "project": str(project_title)[:80],
+                        "step": current_step,
+                        "history": str(recent_history)[:350],
+                        "lessons": str(relevant_lessons)[:200],
+                    })
+                    self._save_memory()
+            except (OSError, ValueError) as exc:
+                self.memory = previous
+                log.warn(f"Could not retain reasoner trajectory: {exc}")
+                return "Project history could not be retained; check the existing book before continuing."
 
             recent = self.memory[-self.CONTEXT_WINDOW:]
             trajectory = "\n".join(
@@ -96,13 +115,14 @@ class BackgroundReasoner:
             pattern_notes = self._detect_patterns(recent)
 
             roadmap_block = self._read_roadmap()
-            directive = self.llm.query(
+            response = self.llm.query(
                 self._directive_prompt(trajectory, relevant_lessons, pattern_notes, roadmap_block),
                 system=("I am a meta-cognitive strategic supervisor for an autonomous AI agent. "
                         "You observe her work across many cycles and give precise, targeted advice. "
                         "Output only a single directive sentence. No preamble, no explanation."),
                 temp=self.temp,
-            ).strip().strip("\"'")
+            )
+            directive = response.strip().strip("\"'") if isinstance(response, str) else ""
 
             if directive and len(directive) > 10:
                 log.info(f"Directive → {directive[:80]}…")

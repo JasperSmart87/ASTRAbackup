@@ -16,13 +16,35 @@ _LINE = re.compile(r"^(.{10,}?)\n")
 _CHANNEL = re.compile(r"<\|?channel\|?>", re.IGNORECASE)
 
 
+def _channel_span(buf: str):
+    """Raw offsets of the current speech channel; incomplete headers wait.
+
+    Native Gemma streams can carry <|channel>thought and <channel|>answer
+    inside content deltas. Only the exact answer header grants speech.
+    Unmarked normal completions keep their existing behavior.
+    """
+    markers = list(_CHANNEL.finditer(buf))
+    start = 0
+    if markers:
+        marker = markers[-1]
+        header = re.match(r"[ \t]*(?i:answer)(?=\s|$)", buf[marker.end():])
+        if header is None:
+            return None
+        start = marker.end() + header.end()
+    end = len(buf)
+    # Hold a split '<|chan...' or answer-to-thought transition until closed.
+    unfinished = re.search(r"<[^>]*$", buf[start:])
+    if unfinished:
+        end = start + unfinished.start()
+    return start, end
+
+
 def visible_so_far(buf: str) -> str:
-    """Drop incomplete tags and closed MOVE/WHISPER markup."""
-    if _CHANNEL.search(buf) and not re.search(r"answer", buf, re.I):
+    """Drop thought channels, incomplete tags and closed MOVE/WHISPER markup."""
+    span = _channel_span(buf)
+    if span is None:
         return ""
-    if _CHANNEL.search(buf):
-        parts = _CHANNEL.split(buf)
-        buf = parts[-1] if parts else buf
+    buf = buf[span[0]:span[1]]
     vis = _OPEN_TAG.sub("", buf)
     vis = _TAG.sub("", vis)
     vis = re.sub(r"^BREATH:\s*\w+\s*", "", vis, flags=re.I).strip()
@@ -158,7 +180,13 @@ class ClauseSpeech(EarlySpeech):
         if self.buf.lstrip().startswith("CALL:"):
             self.dead = True
             return
-        if _CHANNEL.search(self.buf) and not re.search(r"answer", self.buf, re.I):
+        span = _channel_span(self.buf)
+        if span is None:
+            return
+        channel_start, channel_end = span
+        self.consumed = max(self.consumed, channel_start)
+        if self.buf[channel_start:channel_end].lstrip().startswith("CALL:"):
+            self.dead = True
             return
         try:
             from calling import is_scaffold_text as _scaf  # noqa: PLC0415
@@ -170,8 +198,8 @@ class ClauseSpeech(EarlySpeech):
             def _sbm(_s):
                 return _s
         while True:
-            rest = self.buf[self.consumed:].lstrip()
-            pad = len(self.buf) - self.consumed - len(rest)
+            rest = self.buf[self.consumed:channel_end].lstrip()
+            pad = channel_end - self.consumed - len(rest)
             if _OPEN_TAG.search(rest):
                 return  # a tag is still open; wait for it to close
             end, sent = _clause(rest)
@@ -254,6 +282,16 @@ def _walk(full: str, head: str):
     h = " ".join(str(head or "").split())
     i = j = 0
     while i < len(text) and j < len(h):
+        # Early speech can contain an unfinished bold marker that the final
+        # reply removes once the closing marker arrives. Match the words, not
+        # this display-only markup, while keeping i as an index into the
+        # original final text for the unspoken tail.
+        if text.startswith("**", i):
+            i += 2
+            continue
+        if h.startswith("**", j):
+            j += 2
+            continue
         a, b = text[i], h[j]
         if a.isspace():
             while i < len(text) and text[i].isspace():
@@ -268,6 +306,8 @@ def _walk(full: str, head: str):
             return "diverged", i, j
         i += 1
         j += 1
+    while h.startswith("**", j):
+        j += 2
     if j >= len(h):
         return "head_exhausted", i, j
     return "full_exhausted", i, j

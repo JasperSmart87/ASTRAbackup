@@ -8,6 +8,14 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class EarsCutoff(unittest.TestCase):
+    def test_open_clause_requests_one_bounded_continuation(self):
+        from ears import likely_incomplete_utterance
+        self.assertTrue(likely_incomplete_utterance("Can you tell me how"))
+        self.assertTrue(likely_incomplete_utterance("I was thinking about"))
+        self.assertFalse(likely_incomplete_utterance("Can you tell me how?"))
+        self.assertFalse(likely_incomplete_utterance("How are you today?"))
+        self.assertFalse(likely_incomplete_utterance("Please continue"))
+
     def test_hangover_and_preroll(self):
         with open(os.path.join(_ROOT, "ears.py"), encoding="utf-8") as fh:
             src = fh.read()

@@ -36,6 +36,29 @@ def test_isolated_audio_keeps_recording_while_astra_speaks(monkeypatch):
         emitted.reset_mock()
 
 
+def test_capture_flushes_inflight_tail_when_stopped(monkeypatch):
+    """Stopping or reconnecting must still submit the unfinished sentence."""
+    monkeypatch.setattr(watch_hear, 'MAX_S', 20.0)
+    emitted = Mock()
+    monkeypatch.setattr(watch_hear, '_enqueue', emitted)
+    stopped = threading.Event()
+    calls = []
+
+    def read(*args, **kwargs):
+        calls.append(1)
+        if len(calls) >= 10:
+            stopped.set()
+        return np.full(1024, 5000, dtype=np.int16).tobytes()
+
+    watch_hear._capture(
+        SimpleNamespace(read=read), 16000, 1, stopped, None,
+        {'mode': 'selected_application', 'excludes_astra': True},
+    )
+    assert emitted.call_count == 1
+    parts = emitted.call_args.args[0]
+    assert sum(part.size for part in parts) == 10 * 1024
+
+
 def test_failed_selected_capture_never_falls_back_to_global_audio(monkeypatch):
     stopped=threading.Event()
     states=[]

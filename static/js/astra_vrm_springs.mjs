@@ -50,11 +50,17 @@ const SPRING_PROFILES = {
 const KIND_BASE = {
   // Soft tissue — visible hang + bounce (matched to glute mass).
   bust: {
-    // hit 0.085 so palm/pointer reach the surface, not the chest wall.
+    // hit 0.03 (2026-09-09; was 0.085 "so palm/pointer reach the surface").
+    // The tail (Bust2) sits ~2 cm inside the breast surface, so 0.03 fires
+    // as a real arm surface reaches the breast. At 0.085 an arm 6 cm clear
+    // of the breast already shoved it: measured 117 mm of chest-relative
+    // swing at shy's hold, with the surface left behind and the arm inside
+    // it. The surface is now astra_soft_tissue's bustTissue vertex pass;
+    // the spring carries the mass, not the outline.
     stiff: 0.32,
     drag: 0.20,
     grav: 0.24,
-    hit: 0.085,
+    hit: 0.015,
     stiffFalloff: 0.065,
     dragRise: 0.035,
     gravRise: 0.02,
@@ -568,6 +574,36 @@ function attachBodyColliders(vrm) {
     colliders.push(hipSphere);
     bodyColliders.push(hipSphere);
   }
+  /* THE LEGS, for the skirt (2026-09-12). The model ships thigh spheres and
+   * nothing below them, so a knee lifted to kneel or sit came straight
+   * through the skirt's front. A thigh capsule, a knee sphere and a shin
+   * capsule per leg, in the model's units, joined to the body group the
+   * skirt already collides with. */
+  for (const side of ["left", "right"]) {
+    const up = raw(side + "UpperLeg"), lo = raw(side + "LowerLeg"), ft = raw(side + "Foot");
+    if (!up || !lo) continue;
+    const tag = side === "left" ? "L" : "R";
+    const tailOf = (bone, child) => {
+      const p = new THREE.Vector3();
+      if (child) { child.updateMatrixWorld(true); bone.updateMatrixWorld(true); bone.worldToLocal(child.getWorldPosition(p)); }
+      return p;
+    };
+    const thighTail = tailOf(up, lo);
+    const thigh = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeCapsule({
+      radius: 0.075 * rMul, offset: new THREE.Vector3(0, 0, 0), tail: thighTail,
+    }));
+    thigh.name = "astra-collider-thigh-" + tag; up.add(thigh); colliders.push(thigh); bodyColliders.push(thigh);
+    const knee = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeSphere({
+      radius: 0.068 * rMul, offset: new THREE.Vector3(0, 0, 0.005),
+    }));
+    knee.name = "astra-collider-knee-" + tag; lo.add(knee); colliders.push(knee); bodyColliders.push(knee);
+    if (ft) {
+      const shin = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeCapsule({
+        radius: 0.055 * rMul, offset: new THREE.Vector3(0, 0, 0), tail: tailOf(lo, ft),
+      }));
+      shin.name = "astra-collider-shin-" + tag; lo.add(shin); colliders.push(shin); bodyColliders.push(shin);
+    }
+  }
   if (!colliders.length) return 0;
 
   const bodyGroup = { name: "astra-body", colliders: bodyColliders };
@@ -856,12 +892,16 @@ function attachHandCollidersForBust(vrm) {
        * walking — the arms passed through with no interaction at all. These
        * are the volumes of an arm INSIDE the sleeve; what has to collide is
        * the outside of it. */
+      /* Back to the REAL hand (2026-09-09): 0.049 listed is 0.045 m in the
+       * world, a palm. The raised radii above were faking surface contact
+       * by swinging the bone -- what the bustTissue vertex pass now renders
+       * on the surface itself -- and cost 117 mm of breast swing at shy. */
       const handSpheres = [
-        { r: 0.088, o: [0.05, 0, 0.02] },
-        { r: 0.082, o: [0.09, 0, 0.03] },
-        { r: 0.076, o: [0.06, 0.03, 0.02] },
-        { r: 0.076, o: [0.06, -0.03, 0.02] },
-        { r: 0.070, o: [-0.04, 0, 0.02] },
+        { r: 0.049, o: [0.05, 0, 0.02] },
+        { r: 0.049, o: [0.09, 0, 0.03] },
+        { r: 0.049, o: [0.06, 0.03, 0.02] },
+        { r: 0.049, o: [0.06, -0.03, 0.02] },
+        { r: 0.049, o: [-0.04, 0, 0.02] },
       ];
       handSpheres.forEach((spec, i) => {
         const s = new VRMSpringBoneCollider(
@@ -890,7 +930,7 @@ function attachHandCollidersForBust(vrm) {
       try {
         const cap = new VRMSpringBoneCollider(
           new VRMSpringBoneColliderShapeCapsule({
-            radius: 0.075 * rMul,
+            radius: 0.060 * rMul,   // the sleeve (55-60 mm), not a fattened arm (2026-09-09)
             offset: new THREE.Vector3(0, 0, 0),
             tail,
           })
@@ -919,8 +959,8 @@ function attachHandCollidersForBust(vrm) {
     // brushes the chest during an arm swing.
     if (upper) {
       const upperSpheres = [
-        { r: 0.078, o: [0.14, 0, 0.025], tag: "" },
-        { r: 0.072, o: [0.07, 0, 0.02], tag: "-mid" },
+        { r: 0.065, o: [0.14, 0, 0.025], tag: "" },
+        { r: 0.062, o: [0.07, 0, 0.02], tag: "-mid" },
       ];
       for (const spec of upperSpheres) {
         const s = new VRMSpringBoneCollider(
@@ -957,7 +997,7 @@ function attachHandCollidersForBust(vrm) {
     for (const j of mgr.joints) {
       if (classify(j) !== "bust") continue;
       const body = j.colliderGroups?.find((g) => g.name === "astra-body");
-      if (body && Array.isArray(body.colliders)) {
+      if (body && Array.isArray(body.colliders) && !body.colliders.includes(shelf)) {
         body.colliders.push(shelf);
       }
     }

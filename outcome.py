@@ -47,6 +47,51 @@ class Outcome:
         return f"{self.label}: {self.summary}{flag_text}"
 
 
+def _status_receipt(text: str) -> Optional[bool]:
+    """Parse executor status boundaries, never success words in payload prose.
+
+    None means the text does not establish whether the action completed.
+    This is execution status, not confirmation of an experiment's claim.
+    """
+    upper = str(text or "").strip().upper()
+    # A status token, not the English word. "Error pattern:" is a field in a
+    # continuity report; it is not the executor saying the command failed.
+    if re.search(
+        r"(?m)^\s*(?:\[CHECKPOINT\]\s*)?"
+        r"(?:ERROR|CRITICAL|ABORTED|BLOCKED|FAILED|UNKNOWN|REJECTED|ROLLED BACK)"
+        r"\s*(?::|$)",
+        upper,
+    ):
+        return False
+    if "[CHAIN HALTED" in upper or re.search(r"\[CHAIN[^\]]*FAILURE\]", upper):
+        return False
+    chain = re.findall(r"(?m)^\s*→\s*(SUCCESS|ERROR|CRITICAL|ABORTED|BLOCKED|FAILED)\b", upper)
+    if chain:
+        return all(value == "SUCCESS" for value in chain)
+    tests = re.findall(r"(?m)^\s*TEST\s*→\s*(PASS|FAIL)\s*\(RC=(-?\d+)(?:,|\))", upper)
+    if tests:
+        return all(status == "PASS" and int(code) == 0 for status, code in tests)
+    runs = re.findall(r"(?m)^\s*=== RUN [^\r\n]+?\s*(?:→|->)\s*(SUCCESS|FAIL(?:ED)?|ERROR)\s*\(RC=(-?\d+)(?:,|\))", upper)
+    if runs:
+        return all(status == "SUCCESS" and int(code) == 0 for status, code in runs)
+    if re.search(r"(?m)^\s*\[CHECKPOINT\]\s*(?:SUCCESS[.:]|SNAPSHOT SAVED\.)", upper):
+        return True
+    if re.match(r"^(?:SUCCESS|PASS)(?:\s*\[[^\]\r\n]+\])?\s*[:.]", upper):
+        return True
+    return None
+
+
+def execution_completed(result: str) -> bool:
+    """Admit only a final classified or anchored native completion receipt."""
+    text = str(result or "")
+    statuses = re.findall(r"(?m)^\s*\[OUTCOME\]:\s*[A-Z_]+\s*\((success|not-success);", text)
+    if statuses:
+        return statuses[-1] == "success"
+    if "[OUTCOME]:" in text:
+        return False
+    return _status_receipt(text) is True
+
+
 def classify_outcome(
     command: str,
     result: str,
@@ -57,6 +102,8 @@ def classify_outcome(
     verb = command_verb(command)
     text = str(result or "").strip()
     upper = text.upper()
+    receipt = _status_receipt(text)
+    succeeded = receipt is True
     step_advanced = (
         old_step is not None
         and new_step is not None
@@ -79,21 +126,30 @@ def classify_outcome(
         return out("PREFLIGHT_ABORTED", False, text)
     if upper.startswith("ABORTED BY VERIFICATION"):
         return out("VERIFICATION_ABORTED", False, text)
-    if "EXPERIMENT DOWNGRADED" in upper:
+    if upper.startswith("EXPERIMENT DOWNGRADED:"):
         return out("LIMITATION_RECORDED", True, text)
     if "NO MODULE NAMED" in upper:
         match = re.search(r"No module named\s+['\"]?([A-Za-z0-9_]+)", text)
         return out("IMPORT_FAILED", False, text, missing=(match.group(1) if match else "unknown"))
     if "TIMED OUT" in upper or "TIMEOUT" in upper:
         return out("TIMEOUT", False, text)
-    if "TRACEBACK" in upper or upper.startswith("ERROR") or " FAILED" in upper:
+    # A crash is a Python traceback header. The word "tracebacks" inside a
+    # SUCCESS explanation is the executor saying it looked and found none.
+    crashed = "TRACEBACK (MOST RECENT CALL LAST)" in upper
+    if crashed or receipt is False or (
+        receipt is not True and (
+            "TRACEBACK" in upper
+            or upper.startswith("ERROR")
+            or " FAILED" in upper
+        )
+    ):
         if verb == "TEST" or upper.startswith("TEST"):
             return out("TEST_FAILED", False, text)
         if verb in {"RUN", "PYTHON", "DEBUG", "EXPERIMENT"}:
             return out("RUNTIME_FAILED", False, text)
         return out("COMMAND_FAILED", False, text)
     if verb == "TEST" or upper.startswith("TEST"):
-        return out("TEST_PASSED" if "PASS" in upper else "TEST_RESULT", "PASS" in upper, text)
+        return out("TEST_PASSED" if succeeded else "TEST_RESULT", succeeded, text, outcome_unknown=receipt is None)
     if verb == "CONTINUITY":
         return out("CONTINUITY_REPORTED", True, text)
     if verb in {"SEARCH", "RESEARCH"}:
@@ -120,16 +176,16 @@ def classify_outcome(
     }:
         return out(
             "SELF_MOD_STATUS",
-            True if "SUCCESS" in upper or "COMMITTED" in upper or "OK" in upper else False,
+            succeeded,
             text,
         )
     if verb == "SELF_IMPROVE":
-        if "SUCCESS" in upper or "SNAPSHOT" in upper or "[CHECKPOINT]" in upper:
+        if succeeded:
             return out("SELF_MOD_STATUS", True, text)
         if upper.startswith("ERROR") or "BLOCKED" in upper or "ROLLED" in upper:
             return out("SELF_MOD_FAILED", False, text)
         return out("SELF_MOD_STATUS", False, text)
-    if verb == "EXPERIMENT" and upper.startswith("SUCCESS:"):
+    if verb == "EXPERIMENT" and succeeded:
         # Never stamp checkpoint/self-mod banners as EXPERIMENT_RAN.
         if (
             "[CHECKPOINT]" in upper
@@ -176,33 +232,33 @@ def classify_outcome(
                         else "ran but printed NOTHING measurable "
                              "(add a print of a computed value to gather evidence).")
         return out("EXPERIMENT_RAN", True, _summary)
-    if verb == "READ" and upper.startswith("SUCCESS"):
+    if verb == "READ" and succeeded:
         return out("FILE_READ", True, text)
-    if verb in {"RUN", "PYTHON", "EXECUTE_TOOL"} and "SUCCESS" in upper:
+    if verb in {"RUN", "PYTHON", "EXECUTE_TOOL"} and succeeded:
         return out("CODE_RAN", True, text)
-    if verb == "DELETE" and upper.startswith("SUCCESS") and "ARCHIVED" in upper:
+    if verb == "DELETE" and succeeded and "ARCHIVED" in upper:
         return out("FILE_ARCHIVED", True, text)
-    if verb == "RESTORE" and upper.startswith("SUCCESS"):
+    if verb == "RESTORE" and succeeded:
         return out("FILE_RESTORED", True, text)
-    if verb == "INSTALL" and upper.startswith("SUCCESS"):
+    if verb == "INSTALL" and succeeded:
         return out("PACKAGE_INSTALLED", True, text)
-    if verb == "WRITE" and "SUCCESS" in upper:
+    if verb == "WRITE" and succeeded:
         return out("FILE_WRITTEN", True, text)
-    if verb == "PATCH" and "SUCCESS" in upper:
+    if verb == "PATCH" and succeeded:
         return out("FILE_PATCHED", True, text)
-    if verb == "FORGE" and "SUCCESS" in upper:
+    if verb == "FORGE" and succeeded:
         return out("TOOL_FORGED", True, text)
-    if verb == "CITE" and "SUCCESS" in upper:
+    if verb == "CITE" and succeeded:
         return out("LITERATURE_CITED", True, text)
     if verb in {"HYPOTHESIZE", "RECORD", "CITE", "VERIFY", "DRAFT", "SYNTHESIZE"}:
         if upper.startswith("NOTE"):
             return out("PAPER_NEEDS_EVIDENCE", False, text)
-        return out("PAPER_UPDATED", True, text)
-    if verb in {"RUN", "PYTHON", "DEBUG"} and "NO OUTPUT" in upper:
+        return out("PAPER_UPDATED" if succeeded else "OBSERVED", succeeded, text, outcome_unknown=receipt is None)
+    if verb in {"RUN", "PYTHON", "DEBUG"} and "NO OUTPUT" in upper and succeeded:
         return out("NO_OUTPUT", True, text)
-    if "SUCCESS" in upper or upper.startswith("PASS"):
+    if succeeded:
         return out("GOAL_ADVANCED" if step_advanced else "COMMAND_SUCCEEDED", True, text)
-    return out("OBSERVED", False, text)
+    return out("OBSERVED", False, text, outcome_unknown=receipt is None)
 
 
 def format_outcome_for_prompt(outcome: Optional[Outcome]) -> str:

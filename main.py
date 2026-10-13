@@ -224,10 +224,20 @@ def build_astra():
 
         # 8. Voice IO
         _step("AstraMouth (Piper)");        mouth = AstraMouth(piper_path=CONFIG.voice.piper_bin)
+        # The actual ears remain wired at boot, but the heavy model/device
+        # initialization waits for the existing microphone switch to opt in.
+        try:
+            import commissioning
+            _lazy_ears = not commissioning.allowed('sensing_microphone')
+        except ImportError:
+            _lazy_ears = False
+        except Exception:
+            _lazy_ears = True
         _step("AstraEars (Whisper)");       ears = AstraEars(
                                                 model_size=CONFIG.voice.whisper_model,
                                                 device=CONFIG.voice.whisper_device,
-                                                compute_type=CONFIG.voice.whisper_compute_type)
+                                                compute_type=CONFIG.voice.whisper_compute_type,
+                                                lazy=_lazy_ears)
         _step("Participant");               social_guard = Participant(
                                                 wake_name=CONFIG.voice.wake_name,
                                                 cooldown_s=CONFIG.voice.cooldown_s,
@@ -292,7 +302,15 @@ def run_voice_loop(parts: dict) -> None:
         else:
             # Idle -> trigger one dream cycle. The Ω-bridge handles the cortex.
             idle = time.time() - last_interaction_time
-            if idle > CONFIG.dream.idle_seconds_before_dream and not dreamer.is_dreaming:
+            try:
+                import commissioning
+                _dream_allowed = commissioning.allowed('bounded_autonomy')
+            except ImportError:
+                _dream_allowed = True
+            except Exception:
+                _dream_allowed = False
+            if (_dream_allowed and idle > CONFIG.dream.idle_seconds_before_dream
+                    and not dreamer.is_dreaming):
                 log.info("Silence detected — spawning dream cycle.")
                 threading.Thread(target=dreamer.run_cycle, daemon=True).start()
                 last_interaction_time = time.time()

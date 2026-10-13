@@ -155,7 +155,7 @@ def test_ask_and_look_do_not_run_as_commands_inside_painting(monkeypatch):
         "FINISHED",
     ])
     assert ("ask",) not in calls
-    assert [c for c in calls if c[0] == "look"] == [("look",), ("look",)]
+    assert [c for c in calls if c[0] == "look"] == [("look", "--canvas"), ("look", "--canvas")]
     assert "Not while I am painting" in asks[1]
     assert "The canvas as it stands is above" in asks[1]
 

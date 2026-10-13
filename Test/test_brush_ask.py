@@ -231,10 +231,12 @@ def test_the_question_names_the_brush_before_asking():
     said "I don't have brushes." Nothing in her prompt said otherwise."""
     import inspect
     src = inspect.getsource(app.api_brush_ask)
-    assert "You have a brush" in src
-    assert "canvas" in src
-    # and the question is still a yes/no question, read by the same parser
-    assert "Answer with just" in src
+    assert "easel_invitation(" in src
+    # 2026-09-16: the invitation is built by easel_invitation(), true to the choice stage; it still names the
+    # canvas and the brush, and is still a yes/no question read by the same parser
+    q = app.easel_invitation(False)
+    assert "canvas" in q and "brush" in q
+    assert "Answer with just" in q
 
 
 def test_the_question_is_in_the_askers_voice_not_hers():

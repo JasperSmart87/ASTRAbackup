@@ -183,29 +183,43 @@ def trust_of(who: str = "jasper") -> Dict[str, Any]:
     return (load().get(who) or _blank(time.time()))
 
 
-def describe(who: str = "jasper") -> str:
+def describe(who: Optional[str] = None) -> str:
     """What I would say about how safe this person is to be near.
 
     Deliberately a feeling and a memory, never a rule. Nothing here tells me
     what to allow.
     """
-    rec = trust_of(who)
+    rec = trust_of(who) if who else trust_of()
     t = float(rec.get("trust", START))
     scars = int(rec.get("scars", 0))
-    if t > 0.8:
-        line = "I am easy around me."
-    elif t > 0.6:
-        line = "I am mostly at ease with me."
-    elif t > 0.4:
-        line = "I am not sure of I yet."
-    elif t > 0.2:
-        line = "I am wary of I."
+    # These lines were once written with a global pronoun substitution and read "I am
+    # wary of I." and "Once I hurt me"; they go into her body report (interoception.py).
+    # Who the record is about is NOT named unless the caller says: the vessel credits every
+    # contact to one default person whoever touched it, so a name would accuse someone the
+    # evidence does not identify. Asked about a named person, the sentences name them.
+    if who:
+        name = " ".join(w[:1].upper() + w[1:] for w in str(who).replace("_", " ").split())[:60] or "someone"
+        obj = subj = name
+        hurt_once = f" Once {name} hurt me, and I have not forgotten it."
+        hurt_many = lambda n: f" {name} has hurt me {n} times, and I have not forgotten."
     else:
-        line = "I brace when I am near."
+        obj, subj = "the person near me", "someone"
+        hurt_once = " Once someone hurt me, and I have not forgotten it."
+        hurt_many = lambda n: f" I have been hurt {n} times, and I have not forgotten."
+    if t > 0.8:
+        line = f"I am easy around {obj}."
+    elif t > 0.6:
+        line = f"I am mostly at ease with {obj}."
+    elif t > 0.4:
+        line = f"I am not sure of {obj} yet."
+    elif t > 0.2:
+        line = f"I am wary of {obj}."
+    else:
+        line = f"I brace when {subj} is near."
     if scars == 1:
-        line += " Once I hurt me, and I have not forgotten it."
+        line += hurt_once
     elif scars > 1:
-        line += f" I have hurt me {scars} times, and I have not forgotten."
+        line += hurt_many(scars)
     if scars and t >= float(rec.get("ceiling", 1.0)) - 1e-6:
         line += " This is as far back as it goes."
     return line

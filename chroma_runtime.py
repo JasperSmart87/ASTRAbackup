@@ -45,6 +45,8 @@ class ChromaRuntime:
         self.path = Path(path).resolve()
         self.path.mkdir(parents=True, exist_ok=True)
         self.process = self.job = self.log = self.client = None
+        self._closing = False
+        self._close_lock = threading.RLock()
         self.ownership = FileLock(str(self.path / '.astra-service.lock'))
         self.ownership.acquire(timeout=0)
         try:
@@ -96,7 +98,11 @@ class ChromaRuntime:
                     client = chromadb.HttpClient(host='127.0.0.1', port=self.port,
                         settings=Settings(anonymized_telemetry=False))
                     client._server._session.timeout = httpx.Timeout(request_timeout)
-                    ready.put((client, None))
+                    with self._close_lock:
+                        if self._closing:
+                            client.close()
+                        else:
+                            ready.put((client, None))
                 except Exception as error:
                     ready.put((None, error))
             threading.Thread(target=connect, daemon=True, name='chroma-client-connect').start()
@@ -104,27 +110,55 @@ class ChromaRuntime:
             if error:
                 raise error
         except BaseException:
-            self.close()
+            try:
+                self.close()
+            except BaseException:
+                pass  # Preserve the startup failure after attempting all cleanup.
             raise
 
     def close(self):
-        if self.job is not None:
-            self.job.Close()
-            self.job = None
-        if self.process is not None and self.process.poll() is None:
-            self.process.terminate()
-            try:
-                self.process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait(timeout=5)
-        if self.client is not None:
-            self.client.close()
-            self.client = None
-        if self.log is not None:
-            self.log.close()
-            self.log = None
-        self.ownership.release()
+        with getattr(self, '_close_lock', _lock):
+            self._closing = True
+            errors = []
+            def attempt(operation):
+                try:
+                    operation()
+                    return True
+                except BaseException as error:
+                    errors.append(error)
+                    return False
+            if self.job is not None:
+                if attempt(self.job.Close):
+                    self.job = None
+            if self.process is not None:
+                try:
+                    alive = self.process.poll() is None
+                except BaseException as error:
+                    errors.append(error)
+                    alive = True
+                if alive:
+                    terminated = attempt(self.process.terminate)
+                    waited = False
+                    if terminated:
+                        try:
+                            self.process.wait(timeout=5)
+                            waited = True
+                        except subprocess.TimeoutExpired:
+                            pass  # Normal escalation to kill, not a cleanup failure.
+                        except BaseException as error:
+                            errors.append(error)
+                    if not waited:
+                        attempt(self.process.kill)
+                        attempt(lambda: self.process.wait(timeout=5))
+            if self.client is not None:
+                if attempt(self.client.close):
+                    self.client = None
+            if self.log is not None:
+                if attempt(self.log.close):
+                    self.log = None
+            attempt(self.ownership.release)
+            if errors:
+                raise errors[0]
 
 
 def create_client(path):

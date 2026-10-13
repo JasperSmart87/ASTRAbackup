@@ -23,6 +23,7 @@ tools/self_eval_astra_ext.json (aasi_detect, aasi_ghost).
 
 from __future__ import annotations
 
+from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
 import json
 import os
 import re
@@ -65,7 +66,7 @@ class ContinuityLedger:
         self.workspace = os.path.abspath(workspace)
         self.path = continuity_path(self.workspace)
 
-    def load(self) -> Dict[str, Any]:
+    def load(self, *, preserve_unreadable: bool = True) -> Dict[str, Any]:
         try:
             # RETRY A TRANSIENT LOCK. The comment below already names this
             # risk -- "a transient sharing violation while another process
@@ -94,6 +95,9 @@ class ContinuityLedger:
             # No ledger yet on a fresh workspace. Expected; nothing to preserve.
             pass
         except Exception as _le:  # noqa: BLE001
+            if not preserve_unreadable:
+                # A dashboard read must not create backups or overwrite state.
+                return {"version": 1, "events": [], "active_obligation": None}
             # The file EXISTS but could not be read or parsed. That is NOT the
             # same as "no ledger yet", and the difference matters: both callers
             # do load() then save(), so returning empty here silently replaces
@@ -147,14 +151,15 @@ class ContinuityLedger:
         is lost by not writing: active_obligation is DERIVED here by
         resolve_obligation on every call, not stored state.
         """
-        data = self.load()
         obligation = resolve_obligation(
             list(project.get("history") or []),
             claims=claims or [],
             project_title=str(project.get("title") or ""),
             workspace=self.workspace,
+            mutate=persist,
         )
         if persist:
+            data = self.load()
             data["active_obligation"] = obligation
             data["updated_ts"] = time.time()
             self.save(data)
@@ -209,6 +214,7 @@ class ContinuityLedger:
             # The event and the active obligation are already committed above; a
             # failed next-step proposal only costs this cycle its pre-committed
             # command, and the save() below still persists the rest.
+            _astra_silent_note('continuity.ContinuityLedger.record_cycle', 213)
             pass
         data["updated_ts"] = time.time()
         self.save(data)
@@ -238,6 +244,7 @@ class ContinuityLedger:
             # The obligation block is what the prompt actually needs.  If the
             # next_step side-car is missing or unreadable, return `base` alone
             # instead of losing the obligation text too.
+            _astra_silent_note('continuity.ContinuityLedger.format_for_prompt', 243)
             pass
         return base
 
@@ -325,6 +332,7 @@ def record_si_abandon(
         entries = entries[-_SI_ABANDON_COOLDOWN_MAX:]
         _atomic_write_json(path, {"entries": entries})
     except Exception:  # noqa: BLE001
+        _astra_silent_note('continuity.record_si_abandon', 334)
         pass
 
 
@@ -430,6 +438,7 @@ def clear_si_abandon_cooldown(
             kept.append(e)
         _atomic_write_json(path, {"entries": kept[-_SI_ABANDON_COOLDOWN_MAX:]})
     except Exception:  # noqa: BLE001
+        _astra_silent_note('continuity.clear_si_abandon_cooldown', 440)
         pass
 
 
@@ -463,6 +472,7 @@ def tick_si_abandon_cooldowns(*, workspace: str = "", root: str = "") -> None:
             kept.append(e)
         _atomic_write_json(path, {"entries": kept[-_SI_ABANDON_COOLDOWN_MAX:]})
     except Exception:  # noqa: BLE001
+        _astra_silent_note('continuity.tick_si_abandon_cooldowns', 474)
         pass
 
 
@@ -558,6 +568,7 @@ def record_repair_abandon(
         entries = entries[-_REPAIR_ABANDON_MAX:]
         _atomic_write_json(path, {"entries": entries})
     except Exception:  # noqa: BLE001
+        _astra_silent_note('continuity.record_repair_abandon', 570)
         pass
 
 
@@ -631,6 +642,7 @@ def tick_repair_abandon_cooldowns(*, workspace: str = "", root: str = "") -> Non
             kept.append(e)
         _atomic_write_json(path, {"entries": kept[-_REPAIR_ABANDON_MAX:]})
     except Exception:  # noqa: BLE001
+        _astra_silent_note('continuity.tick_repair_abandon_cooldowns', 644)
         pass
 
 
@@ -940,7 +952,13 @@ def _si_from_inflight_snapshot(workspace: str = "") -> Optional[Dict[str, Any]]:
         return None
     if not isinstance(snap, dict):
         return None
-    tgt = str(snap.get("target_file") or "").strip() or "continuity.py"
+    tgt = str(snap.get("target_file") or "").strip()
+    # No target file, no arc to finish (it used to become a phantom
+    # continuity.py obligation). ASTRA_SI_REQUIRE_TARGET=0 restores that.
+    if not tgt:
+        if os.environ.get("ASTRA_SI_REQUIRE_TARGET", "1") == "1":
+            return None
+        tgt = "continuity.py"
     desc = str(snap.get("description") or "finish in-flight self-mod")[:120]
     old = str(snap.get("task_old_text") or "").strip()
     new = str(snap.get("task_new_text") or "").strip()
@@ -1045,6 +1063,7 @@ def si_obligation_is_grounded(
             if isinstance(data, dict) and data.get("target_file"):
                 return True
         except Exception:  # noqa: BLE001
+            _astra_silent_note('continuity.si_obligation_is_grounded', 1065)
             pass
     if _si_from_queue(workspace) is not None:
         return True
@@ -1175,6 +1194,7 @@ def resolve_obligation(
     claims: Optional[List[Dict[str, Any]]] = None,
     project_title: str = "",
     workspace: str = "",
+    mutate: bool = True,
 ) -> Optional[Dict[str, Any]]:
     """Full obligation resolve: SI queue/in-flight + history + patterns.
 
@@ -1184,10 +1204,16 @@ def resolve_obligation(
     """
     entries = [str(h) for h in (history or [])]
     # Per-cycle burn-down of abandon cooldowns (Ticket 1 / brief 2026-07-26)
-    try:
-        tick_si_abandon_cooldowns(workspace=workspace)
-    except Exception:  # noqa: BLE001
-        pass
+    if mutate:
+        try:
+            tick_si_abandon_cooldowns(workspace=workspace)
+            # Repair-abandon entries carry cycles_left too; without this tick
+            # they only ever expired on ASTRA_REPAIR_ABANDON_COOLDOWN_SEC.
+            if os.environ.get("ASTRA_REPAIR_COOLDOWN_TICK", "1") != "0":
+                tick_repair_abandon_cooldowns(workspace=workspace)
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('continuity.resolve_obligation', 1214)
+            pass
 
     # 1) SI first — unfinished snapshot BEFORE queue.
     # Live 2026-08-01: queue beat open snap → required_next re-elected
@@ -1204,7 +1230,7 @@ def resolve_obligation(
     # FIX 2: ungrounded SI elevation (no snap / vague) — do not latch phantom mode
 
     # 2) Repair science instruments (real runtime failures)
-    repair = _active_repair(entries, workspace)
+    repair = _active_repair(entries, workspace, mutate=mutate)
     if repair:
         return repair
 
@@ -1337,6 +1363,7 @@ def save_next_step_file(workspace: str, step: Dict[str, Any]) -> None:
         # The authoritative copy of the step is data["next_step"] in the
         # ledger, written by record_cycle; this side-car is only the fallback
         # read path, so a lost write costs redundancy, not the step itself.
+        _astra_silent_note('continuity.save_next_step_file', 1362)
         pass
 
 
@@ -1420,6 +1447,7 @@ def propose_next_step(
                 # _unrecorded_experiment parses free-form history text.  If it trips,
                 # `hint` stays empty and the block below declines to propose RECORD
                 # rather than handing off a number we never actually read.
+                _astra_silent_note('continuity.propose_next_step', 1446)
                 pass
             hint = hint.replace("|", "/")
             try:
@@ -1475,6 +1503,7 @@ def propose_next_step(
                 # Same scan, same rule: with no hint recovered we fall through to the
                 # free-mode path below instead of opening a new claim around an
                 # evidence string we failed to parse.
+                _astra_silent_note('continuity.propose_next_step', 1502)
                 pass
             if (
                 hint
@@ -1584,6 +1613,7 @@ def propose_next_step(
             # dream_prompts is imported lazily here (the ledger must not hard-
             # depend on the prompt layer).  Without a claim-frontier hint there is
             # no falsifying experiment to hand off, and we return None below.
+            _astra_silent_note('continuity.propose_next_step', 1612)
             pass
 
     return None
@@ -1652,6 +1682,7 @@ def record_handoff_allowed(result_hint: str = "", full_command: str = "") -> boo
                 "record handoff refused: unrecordable-hint check failed "
                 "({}: {})".format(type(_ru).__name__, _ru))
         except Exception:  # noqa: BLE001
+            _astra_silent_note('continuity.record_handoff_allowed', 1684)
             pass
         return False
     # ADVICE_FOR_GROK_RUN9 / live 16:31: never hand off checkpoint/status
@@ -1747,6 +1778,7 @@ def take_committed_next_step(
             # Second-chance read of ledger.json for the obligation; it may be
             # absent or caught mid-write.  Leaving `ob` as None makes the guard
             # decide from `step` alone instead of blocking the cycle.
+            _astra_silent_note('continuity.take_committed_next_step', 1777)
             pass
 
     def _record_evidence_already_on_claim(cmd: str) -> bool:
@@ -1840,6 +1872,7 @@ def take_committed_next_step(
                 # clear_next_step_file already swallows its own OSError, so only a
                 # path error reaches here.  The dead VERIFY latch is dropped from this
                 # decision by the `return None` below either way.
+                _astra_silent_note('continuity.take_committed_next_step', 1871)
                 pass
             return None
         return None  # let EXPERIMENT run; VERIFY is not a science-arc gate
@@ -1853,6 +1886,7 @@ def take_committed_next_step(
             # Deleting the stale VERIFY latch is housekeeping: the settled-claim
             # check above has already decided not to rewrite to it, so a file left
             # on disk changes nothing about what runs this cycle.
+            _astra_silent_note('continuity.take_committed_next_step', 1885)
             pass
         return None
     return committed
@@ -2254,6 +2288,8 @@ def is_repairable_instrument(filename: str, root: str = "") -> bool:
 def _active_repair(
     entries: List[str],
     workspace: str = "",
+    *,
+    mutate: bool = True,
 ) -> Optional[Dict[str, Any]]:
     for idx in range(len(entries) - 1, -1, -1):
         text = entries[idx]
@@ -2283,25 +2319,29 @@ def _active_repair(
         # ── Ghost-file expiry / unsatisfiable thrash → abandon + cooldown
         later = entries[idx + 1:]
         if _repair_is_ghost(later, filename):
-            try:
-                record_repair_abandon(
-                    workspace=workspace,
-                    filename=filename or "",
-                    reason="ghost file / unsatisfiable repair target",
-                )
-            except Exception:  # noqa: BLE001
-                pass
+            if mutate:
+                try:
+                    record_repair_abandon(
+                        workspace=workspace,
+                        filename=filename or "",
+                        reason="ghost file / unsatisfiable repair target",
+                    )
+                except Exception:  # noqa: BLE001
+                    _astra_silent_note('continuity._active_repair', 2329)
+                    pass
             continue
         fails = _count_unsatisfiable_repair_fails(later, filename or "")
         if fails >= _repair_fail_threshold():
-            try:
-                record_repair_abandon(
-                    workspace=workspace,
-                    filename=filename or "",
-                    reason=f"unsatisfiable repair thrash x{fails}",
-                )
-            except Exception:  # noqa: BLE001
-                pass
+            if mutate:
+                try:
+                    record_repair_abandon(
+                        workspace=workspace,
+                        filename=filename or "",
+                        reason=f"unsatisfiable repair thrash x{fails}",
+                    )
+                except Exception:  # noqa: BLE001
+                    _astra_silent_note('continuity._active_repair', 2342)
+                    pass
             continue
         exc = _extract_exception(text)
         required = _repair_next_move(text, filename)
@@ -2856,39 +2896,13 @@ def _unrecorded_experiment(
             # dream_prompts is a lazy import here.  Without _iss2 the raw hint
             # survives, but _result_hint_unrecordable on the next line still
             # rejects the common status forms ("[checkpoint]", "autonomy=").
+            _astra_silent_note('continuity._unrecorded_experiment', 2895)
             pass
         if _rh and _result_hint_unrecordable(_rh):
             _rh = ""
-        # Live 2026-08-01: HYPOTHESIZE NEXT teaching poisoned result_hint while
-        # claim C2 already held box_dim=1.5061. Recover digits from claim text
-        # ONLY when this experiment is the one named in the claim (do not
-        # re-apply box_dim=1.5061 to a later empty sierp_n8000 run).
-        if claim_id and not _rh:
-            _ename = str(name or "").strip().lower()
-            for _c in (claims or []):
-                if str((_c or {}).get("id") or "").strip().upper() != str(
-                    claim_id
-                ).strip().upper():
-                    continue
-                _ct = str((_c or {}).get("text") or "")
-                if _ename and _ename not in _ct.lower():
-                    break
-                # Already has this measurement on the claim → do not re-latch
-                _evs = " ".join(
-                    str((e or {}).get("result") or (e or {}).get("ref") or "")
-                    for e in ((_c or {}).get("evidence") or [])
-                )
-                _m = re.search(
-                    r"(?:box_dim|box_dimension|dim|dimension|n)\s*=\s*"
-                    r"[-+]?\d+(?:\.\d+)?",
-                    _ct,
-                    re.I,
-                )
-                if _m and _m.group(0).lower() in _evs.lower():
-                    return None  # already recorded this measurement
-                if _m:
-                    _rh = _m.group(0)
-                    break
+        # Claim text is a hypothesis, not a measurement receipt. When the
+        # successful run supplies no usable hint, keep the evidence request
+        # explicit instead of recovering numbers from the hypothesis itself.
         # NOTE: an empty _rh is NOT a poison string. _rh is sanitised above
         # (system-status and unrecordable hints are cleared to ""), so empty
         # simply means no digits were parsed out of the log line. The

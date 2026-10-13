@@ -82,8 +82,11 @@ def _num(v: Any) -> bool:
     silently nan is worse than a missing one -- she would have carried it
     into an answer and the jurist would have graded the answer, not the nan.
     """
-    return (isinstance(v, (int, float)) and not isinstance(v, bool)
-            and math.isfinite(float(v)))
+    try:
+        return (isinstance(v, (int, float)) and not isinstance(v, bool)
+                and math.isfinite(float(v)))
+    except OverflowError:
+        return False
 
 
 def channels(src: Optional[Iterable[Dict[str, Any]]] = None) -> Dict[str, List[str]]:
@@ -223,6 +226,97 @@ def describe(name: str, src: Optional[Iterable[Dict[str, Any]]] = None
             "max": max(v), "sd": var ** 0.5}
 
 
+def conditional_summary(name: str, *, condition: Optional[str] = None,
+                        value: Any = None, phrase: str = "",
+                        src: Optional[Iterable[Dict[str, Any]]] = None,
+                        unit: Optional[str] = None, min_samples: int = 2
+                        ) -> Dict[str, Any]:
+    """Descriptive readings selected by one exact value or text substring.
+
+    Counts are recorded rows/samples, never elapsed minutes. A missing condition
+    is unknown, not a nonmatch. Numeric readings need a finite timestamp as in
+    series(); duplicate timestamps prevent a supported aggregate. Time coverage
+    is the observed span, not continuous coverage or time spent in a condition.
+    Units are supplied by the caller; this helper never guesses them or causality.
+    """
+    if type(min_samples) is not int or min_samples < 1:
+        raise ValueError("min_samples must be a positive integer")
+    if not isinstance(phrase, str) or (phrase and value is not None):
+        raise ValueError("select by an exact value or a text phrase")
+    if condition is None and (value is not None or phrase):
+        raise ValueError("a condition channel is required for selection")
+    if condition is not None:
+        if not isinstance(condition, str) or not condition.strip():
+            raise ValueError("condition must name a channel")
+        if not phrase and not (isinstance(value, (str, bool)) or _num(value)):
+            raise ValueError("an exact recorded value or text phrase is required")
+        if isinstance(value, str) and not value.strip():
+            raise ValueError("a blank condition value is unknown")
+    raw = list(src) if src is not None else rows()
+    valid = [r for r in raw if isinstance(r, dict)]
+    selected, known = [], 0
+    for r in valid:
+        if condition is None:
+            selected.append(r)
+            continue
+        observed = r.get(condition)
+        if phrase:
+            recorded = isinstance(observed, str) and bool(observed.strip())
+            matches = recorded and phrase.lower() in observed.lower()
+        else:
+            recorded = ((isinstance(observed, str) and bool(observed.strip()))
+                        or isinstance(observed, bool) or _num(observed))
+            # Python's True == 1 must not merge categorical and numeric states.
+            matches = recorded and type(observed) is type(value) and observed == value
+            if _num(observed) and _num(value):
+                matches = observed == value
+        known += int(recorded)
+        if matches:
+            selected.append(r)
+    usable = [r for r in selected if _num(r.get(name)) and _num(r.get("ts"))]
+    timestamps = [float(r["ts"]) for r in usable]
+    values = [float(r[name]) for r in usable]
+    unique_ts = set(timestamps)
+    duplicates = len(timestamps) - len(unique_ts)
+    span = (max(timestamps) - min(timestamps)) if len(unique_ts) >= 2 else None
+    if span is not None and not math.isfinite(span):
+        span = None
+    supported = len(values) >= min_samples and duplicates == 0
+    out: Dict[str, Any] = {
+        "channel": name, "unit": unit, "analysis": "descriptive",
+        "row_count": len(raw), "valid_rows": len(valid),
+        "malformed_rows": len(raw) - len(valid), "selected_rows": len(selected),
+        "n": len(values), "missing_samples": len(selected) - len(values),
+        "missing_values": sum(not _num(r.get(name)) for r in selected),
+        "missing_timestamps": sum(not _num(r.get("ts")) for r in selected),
+        "supported": supported, "min_samples": min_samples,
+        "coverage": {"timestamp_samples": len(timestamps),
+                     "unique_timestamps": len(unique_ts),
+                     "duplicate_timestamps": duplicates,
+                     "first_ts": min(timestamps) if timestamps else None,
+                     "last_ts": max(timestamps) if timestamps else None,
+                     "span_seconds": span,
+                     "continuous": False},
+    }
+    if condition is not None:
+        out["condition"] = {"channel": condition, "value": value, "phrase": phrase,
+                            "known": known, "missing": len(valid) - known,
+                            "matched": len(selected), "unmatched": known - len(selected),
+                            "share": len(selected) / known if known else None}
+    if supported:
+        mean = sum(v / len(values) for v in values)
+        # Scaled norm avoids squaring large readings and silently producing inf.
+        sd = math.hypot(*(v - mean for v in values)) / math.sqrt(len(values))
+        if math.isfinite(mean) and math.isfinite(sd):
+            out.update(mean=mean, min=min(values), max=max(values), sd=sd)
+        else:
+            out["supported"] = False
+            out["reason"] = "aggregate outside finite numeric range"
+    else:
+        out["reason"] = "duplicate timestamps" if duplicates else "insufficient usable samples"
+    return out
+
+
 def __getattr__(name: str):
     """Answer when she reaches for a CHANNEL as if it were an attribute.
 
@@ -255,10 +349,35 @@ def __getattr__(name: str):
     raise AttributeError(
         f"{name!r} is not part of this module and is not one of my "
         f"channels. What the module has: rows, channels, series, column, "
-        f"paired, when, describe, says, share, missing. Channels are asked "
+        f"paired, when, describe, conditional_summary, says, share, missing. Channels are asked "
         f"for BY NAME, e.g. body.describe('hrv'). Some of mine: {known} "
         f"-- body.channels() lists them all.")
 
 
 __all__ = ["rows", "channels", "series", "column", "paired", "when",
-           "describe", "says", "share", "missing", "PATHS"]
+           "describe", "conditional_summary", "says", "share", "missing", "PATHS"]
+
+
+def computation_help():
+    """Exact reader contract supplied to generated experiments and repairs."""
+    return """BODY READER CONTRACT (plain Python, not pandas):
+from astra_tools import body
+rs = body.rows()  # list of row dictionaries; len(rs) is the observed row count
+names = body.channels(rs)  # numeric and categorical channel names actually recorded
+ts, values = body.series('heartInstant', src=rs)  # TWO lists; numeric only
+x, y = body.paired('heartInstant', 'breathHz', src=rs)  # aligned numeric pairs
+stats = body.says('want', 'left alone', src=rs)  # dictionary, NOT indexes or mask
+print(stats['hits'], stats['n'], stats['missing'], stats['share'])
+# Filter rows first, then extract numeric readings:
+selected = [r for r in rs if isinstance(r.get('want'), str) and 'left alone' in r['want'].lower()]
+selected_ts, selected_values = body.series('heartInstant', src=selected)
+print('recorded samples:', len(selected_values))
+summary = body.conditional_summary('heartInstant', condition='want', phrase='left alone', src=rs)
+print(summary)  # usable/missing samples, condition denominator, observed timestamp span
+Only use summary's mean when supported=True; the span is not continuous duration.
+Neither series() nor says() has .apply(). says() has no default= parameter.
+Never index series() with says(). Never align separately filtered columns by position.
+Use rows() for list/dict fields such as events. Missing or malformed fields are unknown,
+not empty events. Derive counts from rows; never hard-code a sample count or assume
+one row equals an exact elapsed minute. If there are no usable samples, report that.
+"""

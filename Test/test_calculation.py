@@ -17,3 +17,9 @@ def test_exact_arithmetic(expression, expected):
 def test_rejects_code_undefined_and_unbounded_work(expression):
     with pytest.raises(ValueError):
         calculate(expression)
+
+
+def test_exponent_notation_error_explains_recovery_without_changing_meaning():
+    with pytest.raises(ValueError, match='For exponentiation use'):
+        calculate('(12 ^ 2) - (9 * 4)')
+    assert calculate('(12 ** 2) - (9 * 4)')['exact'] == '108'

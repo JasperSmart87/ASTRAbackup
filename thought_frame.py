@@ -134,7 +134,12 @@ def _pick_last_legal_command(raw: str) -> str:
     # "failed to output a COMMAND tag" and the cycle was wasted.
     pattern = re.compile(
         r"(?im)^\s*(?:\*\*\s*)?(?:FINAL\s+COMMAND|MOVE|COMMAND)"
-        r"(?:\s*\*\*)?\s*:\s*(.+)$"
+        r"(?:\s*\*\*)?\s*:\s*(.*)$"
+    )
+    header = re.compile(
+        r"(?im)^\s*\*{0,2}\s*(?:"
+        + "|".join(re.escape(name) for name in _SECTION_NAMES)
+        + r")\s*\*{0,2}\s*:"
     )
     last = ""
     for m in pattern.finditer(text):
@@ -146,11 +151,32 @@ def _pick_last_legal_command(raw: str) -> str:
         if _looks_like_legal_command(first):
             last = first
             continue
+        found = ""
         for ln in body.splitlines()[1:8]:
             ln = ln.strip().strip("*").strip()
             if _looks_like_legal_command(ln):
-                last = ln
+                found = ln
                 break
+        if not found:
+            # Live 2026-10-10 12:13: the tag line was empty and both verbs
+            # sat in a ``` fence underneath. The first line of that fence
+            # was a placeholder FORGE; the experiment was the next line.
+            # Take the last legal line in the block, and do not walk into
+            # the next section.
+            scanned = 0
+            for ln in text[m.end():].splitlines():
+                if header.match(ln):
+                    break
+                scanned += 1
+                if scanned > 12:
+                    break
+                ln = ln.strip().strip("*").strip()
+                if not ln or ln.startswith("```"):
+                    continue
+                if _looks_like_legal_command(ln):
+                    found = ln
+        if found:
+            last = found
     return last
 
 

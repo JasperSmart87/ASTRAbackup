@@ -91,11 +91,9 @@ class ImpulseHasNoDice(unittest.TestCase):
 
     def test_saying_you_are_tired_does_not_rest_you(self):
         src = IMPULSE_JS.read_text(encoding="utf-8")
-        block = src.split("if (!APPETITES[top].pressureFrom) {", 1)
-        self.assertEqual(len(block), 2,
-                         "an appetite mirroring a body quantity must not be "
-                         "topped up by having mentioned it, or she would talk "
-                         "herself out of needing sleep")
+        self.assertNotIn("state.levels[top] =", src,
+                         "expressing an urge cannot credit its own satisfaction; "
+                         "the executed body event or sleep reading must do that")
 
     def test_an_unanswerable_appetite_backs_off(self):
         src = IMPULSE_JS.read_text(encoding="utf-8")
@@ -195,8 +193,8 @@ class TheUrgeReachesTheBody(unittest.TestCase):
 
     def test_the_vessel_acts_on_an_urge(self):
         self.assertIn("function actOnUrge", self.src)
-        self.assertIn(
-            "urge.acted = actOnUrge(urge)", self.src,
+        self.assertTrue(
+            re.search(r"urge\.acted\s*=\s*(?:actOnUrge\(urge\)|actionSources\.run\([\s\S]{0,180}?actOnUrge\(urge\))", self.src),
             "an urge that is only reported is a caption, the same failure as "
             "a body description that nothing acts on")
 

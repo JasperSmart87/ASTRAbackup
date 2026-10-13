@@ -46,14 +46,19 @@ from dream_exec import ChainExecutorMixin  # noqa: E402
 # A checkpoint dummy that actually writes the snapshot on --pre and
 # succeeds on --post (the real tool's observable contract for this arc).
 SNAP_CKPT = """#!/usr/bin/env python3
-import json, os, sys, datetime
+import json, os, sys, datetime, base64, hashlib
 here = os.path.dirname(os.path.abspath(__file__))
 if "--pre" in sys.argv:
     tgt = sys.argv[sys.argv.index("--file") + 1] if "--file" in sys.argv else "?"
+    data = open(os.path.join(os.path.dirname(here), tgt), "rb").read()
+    digest = hashlib.sha256(data).hexdigest()
     with open(os.path.join(here, ".self_mod_snapshot.json"), "w", encoding="utf-8") as fh:
         json.dump({"description": sys.argv[2], "target_file": tgt,
                    "pre_score": 1.0, "pre_commit": "abc",
-                   "timestamp": datetime.datetime.now().isoformat(timespec="seconds")}, fh)
+                   "timestamp": datetime.datetime.now().isoformat(timespec="seconds"),
+                   "source_snapshot": {"version":1, "target":tgt,
+                     "before_base64":base64.b64encode(data).decode(),
+                     "before_sha256":digest, "owned_sha256":digest}}, fh)
     print("[ckpt] pre ok")
 elif "--post" in sys.argv:
     print("[ckpt] post ok: committed")
@@ -70,9 +75,26 @@ def _make_exec(root):
     return t
 
 
+def _permit_isolated_normal_autocomplete(case):
+    """These unit cases mock commands in a temporary root, never the live arc."""
+    assert os.path.commonpath([os.path.abspath(case.td), tempfile.gettempdir()]) == tempfile.gettempdir()
+    names = ("ASTRA_IN_FAST_EVAL", "ASTRA_IN_SELF_EVAL", "ASTRA_APPRENTICE_AUTO_AFTER")
+    saved = {name: os.environ.get(name) for name in names}
+    for name in names[:2]:
+        os.environ.pop(name, None)
+    def restore():
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+    case.addCleanup(restore)
+
+
 class ApprenticeQueue(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.mkdtemp()
+        _permit_isolated_normal_autocomplete(self)
         os.makedirs(os.path.join(self.td, "tools"))
         with open(os.path.join(self.td, "tools", "self_checkpoint.py"), "w",
                   encoding="utf-8") as fh:
@@ -322,6 +344,7 @@ class Run44SiWriteGuards(unittest.TestCase):
 
     def setUp(self):
         self.td = tempfile.mkdtemp()
+        _permit_isolated_normal_autocomplete(self)
         os.makedirs(os.path.join(self.td, "tools"))
         with open(os.path.join(self.td, "tools", ".self_mod_snapshot.json"),
                   "w", encoding="utf-8") as fh:
@@ -332,6 +355,15 @@ class Run44SiWriteGuards(unittest.TestCase):
         self.target = os.path.join(self.td, "continuity.py")
         with open(self.target, "w", encoding="utf-8") as fh:
             fh.write('"""\nmod\n"""\nX = 1\n')
+        from pathlib import Path
+        from unittest.mock import patch
+        from tools import self_checkpoint
+        with patch.object(self_checkpoint, "PROJECT", Path(self.td)):
+            source = self_checkpoint._capture_source("continuity.py", False)
+        snap_path = Path(self.td) / "tools/.self_mod_snapshot.json"
+        snap = json.loads(snap_path.read_text())
+        snap["source_snapshot"] = source
+        snap_path.write_text(json.dumps(snap))
         from unittest.mock import MagicMock
         class _T(ChainExecutorMixin):
             pass
@@ -382,6 +414,7 @@ class Run44IdempotenceAndAtomicity(unittest.TestCase):
                     f"Replace it with exactly this line: {self.NEW}",
                 "banner_ignored": 99,   # far past any grace window
             }, fh)
+        _permit_isolated_normal_autocomplete(self)
 
     def tearDown(self):
         shutil.rmtree(self.td, ignore_errors=True)
@@ -461,6 +494,7 @@ class ApprenticeAutoComplete(unittest.TestCase):
             "task_instruction": ("Replace it with exactly this line: "
                                  "continuity.py - the durable ledger."),
         })
+        _permit_isolated_normal_autocomplete(self)
 
     def tearDown(self):
         shutil.rmtree(self.td, ignore_errors=True)
@@ -533,3 +567,24 @@ class ApprenticeAutoComplete(unittest.TestCase):
         self.assertEqual(t.calls, [
             "PATCH: continuity.py | continuity.py - the ledger. | continuity.py - the durable ledger."
         ])  # no --post attempted
+
+    def test_failed_or_held_post_does_not_retire_task(self):
+        os.environ["ASTRA_APPRENTICE_AUTO_AFTER"] = "1"
+        for post in ("ROLLED_BACK: regression", "BLOCKED_NOOP: held",
+                     "BLOCKED_EVAL_UNAVAILABLE: UNKNOWN"):
+            self._write_snap({"task_id": "T1", "target_file": "continuity.py",
+                              "task_old_text": "old", "task_new_text": "new"})
+            t = self._exec(post_result=post)
+            t._si_queue_mark_done = MagicMock()
+            result = t._maybe_autocomplete_apprentice("RESEARCH: fixture")
+            self.assertIn(post, result)
+            t._si_queue_mark_done.assert_not_called()
+
+    def test_embedded_success_in_failure_is_not_completion(self):
+        os.environ["ASTRA_APPRENTICE_AUTO_AFTER"] = "1"
+        self._write_snap({"task_id": "T1", "target_file": "continuity.py",
+                          "task_old_text": "old", "task_new_text": "new"})
+        t = self._exec(post_result="ERROR: previously said SUCCESS but failed")
+        t._si_queue_mark_done = MagicMock()
+        t._maybe_autocomplete_apprentice("RESEARCH: fixture")
+        t._si_queue_mark_done.assert_not_called()

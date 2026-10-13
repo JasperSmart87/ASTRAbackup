@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import os
 import re
+import hashlib
 from typing import Any, List, Optional, Sequence, Tuple
+from experiment_receipts import checked_patch_receipt, checked_report_receipt
 
 REPAIR_LATCH_ESCAPE_AFTER = 4
 ROADMAP_DRIFT_CITE_AFTER = 3
@@ -199,7 +201,35 @@ def _payload_of(command: str) -> str:
     return s.split(":", 1)[1].strip()
 
 
-def active_repair_filename(history: Sequence[Any], lookback: int = 8) -> str:
+def successful_repair_record(record, filename):
+    """Only a command-bound byte change or successful rerun resolves repair policy."""
+    if not isinstance(record, dict):
+        return False
+    command = str(record.get("command") or "")
+    if _verb_of(command) == "PATCH":
+        receipt = checked_patch_receipt(record, command)
+        return bool(receipt and exp_key(receipt["target"]) == exp_key(filename))
+    if _verb_of(command) == "EXPERIMENT":
+        receipt = checked_report_receipt(record, command)
+        return bool(receipt and exp_key(receipt["source"]["path"]) == exp_key(filename))
+    return False
+
+
+def successful_repair_after(record, history, failure_index, filename):
+    if not successful_repair_record(record, filename):
+        return False
+    anchor = record.get("history_anchor_sha256")
+    return isinstance(anchor, str) and any(
+        hashlib.sha256(str(entry).encode("utf-8")).hexdigest() == anchor
+        for entry in list(history)[failure_index:])
+
+
+def _later_repair_record(action_history, index, history, filename):
+    return any(successful_repair_after(record, history, index, filename)
+               for record in (action_history or ()))
+
+
+def active_repair_filename(history: Sequence[Any], lookback: int = 8, *, action_history=()) -> str:
     """Best-effort unresolved REAL repair target .py from project history.
 
     Never returns ghost placeholders ('the failing script'). Timeout failures
@@ -265,21 +295,17 @@ def active_repair_filename(history: Sequence[Any], lookback: int = 8) -> str:
             if _fb.startswith("exp_"):
                 continue
         later = entries[idx + 1:]
-        resolved = False
+        resolved = _later_repair_record(action_history, idx, entries, fname)
         for e in later:
-            eu = e.upper()
-            if "EXPERIMENT DOWNGRADED" in eu or "LIMITATION_RECORDED" in eu:
-                if exp_key(fname) in exp_key(e) or fname in e:
-                    resolved = True
-                    break
-            if "EXPERIMENT_RAN" in eu or "SUCCESS: EXPERIMENT" in eu:
-                if exp_key(fname) in exp_key(e) or fname in e:
-                    resolved = True
-                    break
-            if re.search(r"Step \d+ \[PATCH\]", e, re.IGNORECASE):
-                if exp_key(fname) in exp_key(e) or fname in e:
-                    resolved = True
-                    break
+            # A limitation is a policy decision, not numerical confirmation.
+            action = re.match(r"Step \d+ \[(EXPERIMENT|DOWNGRADE_EXPERIMENT)\]:\s*\1:\s*([^|\n]+)", e, re.I)
+            result = e.split(" -> ", 1)[1].strip() if " -> " in e else ""
+            downgrade = re.match(r"EXPERIMENT DOWNGRADED:\s*'([^']+)'", result, re.I)
+            command_name = action.group(2).split(" -> ", 1)[0].strip().partition("@")[0] if action else ""
+            if (action and downgrade and exp_key(command_name) == exp_key(fname)
+                    and exp_key(downgrade.group(1)) == exp_key(fname)):
+                resolved = True
+                break
             # Inventory + successful re-run of same name also counts
             if re.search(r"Step \d+ \[READ\].*astra_tools", e, re.IGNORECASE):
                 pass  # inventory alone does not resolve
@@ -289,7 +315,7 @@ def active_repair_filename(history: Sequence[Any], lookback: int = 8) -> str:
     return ""
 
 
-def repair_needs_inventory(history: Sequence[Any], lookback: int = 8) -> bool:
+def repair_needs_inventory(history: Sequence[Any], lookback: int = 8, *, action_history=()) -> bool:
     """True when latest ImportError repair has no later inventory READ/GREP."""
     entries = [str(h) for h in (history or [])]
     if not entries:
@@ -311,10 +337,9 @@ def repair_needs_inventory(history: Sequence[Any], lookback: int = 8) -> bool:
         for e in later:
             if inventory_command_in_history_entry(e):
                 return False
-            if re.search(r"Step \d+ \[PATCH\]", e, re.I):
-                return False
-            if "EXPERIMENT_RAN" in e.upper() or "SUCCESS: EXPERIMENT" in e.upper():
-                return False
+        target = (_REPAIR_TARGET_RE.search(text) or _REPAIR_TARGET_FILE_RE.search(text))
+        if target and _later_repair_record(action_history, idx, entries, target.group(1)):
+            return False
         return True
     return False
 
@@ -339,6 +364,9 @@ def inventory_command_satisfies(command: str) -> bool:
 
 def inventory_command_in_history_entry(entry: str) -> bool:
     u = str(entry or "")
+    result = u.split("->", 1)[-1].strip()
+    if not re.match(r"^SUCCESS(?:\b|[.:])", result, re.I):
+        return False
     if re.search(r"Step \d+ \[READ\].*astra_tools", u, re.I):
         return True
     if re.search(r"Step \d+ \[GREP\].*astra_tools", u, re.I):
@@ -542,7 +570,9 @@ def result_quality(result_str: str) -> Optional[str]:
     if "HONESTY NOTE" in upper:
         return "flagged"
     head = result_str.strip()[:240].upper()
-    if (head.startswith("ERROR:") or head.startswith("[RETIRED]")
+    if (head.startswith("ERROR:") or head.startswith("UNSUCCESSFUL")
+            or head.startswith("FAILURE:") or head.startswith("FAILED")
+            or head.startswith("[RETIRED]")
             or head.startswith("[SATURATED]")
             or head.startswith("[DUPLICATE]")
             or head.startswith("[REPAIR LATCH]")
@@ -583,21 +613,15 @@ _FACT_PATTERNS = (
 )
 
 
-def harvest_tool_facts(existing: Sequence[str], result_str: str) -> List[str]:
-    """Merge durable tool facts from a successful command result."""
+def harvest_tool_facts(existing: Sequence[str], result_str: str, *, command=None) -> List[str]:
+    """Keep captured measurements; a mentioned tool does not prove availability."""
     facts = list(existing or [])
-    text = str(result_str or "")
-    if "SUCCESS" not in text.upper() and "EXPERIMENT_RAN" not in text.upper():
-        # still allow install success lines
-        if "SUCCESS: INSTALLED" not in text.upper():
-            return facts[:MAX_TOOL_FACTS]
-    for pat, fact in _FACT_PATTERNS:
-        m = pat.search(text)
-        if not m:
-            continue
-        if fact is None:
-            pkg = m.group(1)
-            fact = f"package '{pkg}' installed successfully this session"
+    receipt = checked_report_receipt(result_str, command)
+    if receipt is None:
+        return facts[-MAX_TOOL_FACTS:]
+    for name, value in receipt["measurements"].items():
+        fact = (f"Run {receipt['run_id']} captured {name}={value} in stdout "
+                f"(source {receipt['source']['sha256']}; interpretation unverified)")
         if fact not in facts:
             facts.append(fact)
     return facts[-MAX_TOOL_FACTS:]
@@ -608,10 +632,10 @@ def format_tool_facts_block(facts: Sequence[str]) -> str:
         return ""
     lines = "\n".join(f"- {f}" for f in list(facts)[-12:])
     return (
-        "=== CARRIED TOOL FACTS (survive project rotation — trust these) ===\n"
+        "=== CARRIED OBSERVATIONS (historical notes without receipts remain unverified) ===\n"
         f"{lines}\n"
-        "Do NOT re-INSTALL packages already known good; do NOT claim tools are "
-        "missing when a fact above says they worked.\n"
+        "Captured stdout is execution evidence; verify tool availability and scientific "
+        "interpretation separately before relying on historical notes.\n"
     )
 
 

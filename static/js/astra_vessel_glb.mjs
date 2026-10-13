@@ -21,6 +21,7 @@ import { VrmDriver, registerVrm, POSES } from "/static/js/astra_vrm_driver.mjs";
 import { ActionQueue } from "/static/js/astra_vessel_queue.mjs?v=sees1";
 import { createSight } from "/static/js/astra_sight.mjs";
 import { bindWorldStore } from "/static/js/astra_world_store.mjs";
+import { createBodyViewActivity } from "/static/js/astra_view_lifecycle.mjs";
 import { ActionSources } from "/static/js/astra_action_sources.mjs";
 import { IntentInbox } from "/static/js/astra_intent_inbox.mjs";
 import { createSalience } from "/static/js/astra_salience.mjs";
@@ -36,14 +37,16 @@ import {
   stepAttention,
   zoneToTarget,
 } from "/static/js/astra_cursor_attention.mjs";
-import { drainFeltTouch, tuneSoftTissue } from "/static/js/astra_soft_tissue.mjs?v=base1";
+import { drainFeltTouch, tuneSoftTissue, stepBustTissue } from "/static/js/astra_soft_tissue.mjs?v=base1";
+import { setupCloth, stepCloth, clothDebug, clothAudit, CLOTH } from "/static/js/astra_cloth.mjs";
+import { buildHome } from "/static/js/astra_room.mjs";
 import { auditSkeleton } from "/static/js/astra_skeleton_census.mjs";
 import { setStanceTilt } from "/static/js/astra_vrm_driver.mjs";
 import { setGluteVolume, sculptSeat, setDomePower, setClothLift, setTuck, setThighTail, setLumbar, setDomeShape, setDomeAim, setCleft, smoothGluteWeights, carveCleft, bakeCleftShadow, setCleftShadowWidth } from "/static/js/astra_glutes.mjs";
 let _lastSeatDepth = 0.05;
 import { bindBreathKey } from "/static/js/astra_coregulate.mjs";
 import { qualityOf, describeQuale } from "/static/js/astra_qualia.mjs";
-import { createImpulses, stepImpulses, wanting, describeUrge }
+import { createImpulses, stepImpulses, wanting, describeUrge, answerOffer }
   from "/static/js/astra_impulse.mjs";
 import { createAnticipation, stepAnticipation, expectations, describeBracing }
   from "/static/js/astra_anticipation.mjs";
@@ -114,8 +117,11 @@ const RECENT_CAP = 24;
  * wreck any rate computed from the track, and it would look like data. */
 let _lastEventCounts = null;
 
-const ROOM = 10;
-const HALF = ROOM / 2 - 0.55;
+const ROOM = 6;
+/* The clear floor she wanders on: the bed sits against the -X wall and the
+ * desk against +X, and she has no obstacle sense yet, so her range stops
+ * short of both (2026-09-10, when the room became a room). */
+const HALF = 2.0;
 const HEIGHT = 1.66; // adult female reference height, metres
 /** Head bone sits at ~88.5% of stature — used to size a VRM to match the GLBs. */
 const HEAD_RATIO = 0.885;
@@ -303,19 +309,12 @@ function polishMaterials(root, kind) {
  * assigned inside it -- a let after the build call sat in the temporal dead
  * zone and the assignment itself would throw at page load. */
 let worldBall = null;
+/* Her home: walls, bed, desk, the doors to the garden, the sun. Built in
+ * astra_room.mjs; this module keeps the ball, the crystals and the mood rim. */
+let homeWorld = null;
 
 function buildRoom(scene) {
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(ROOM, ROOM),
-    new THREE.MeshStandardMaterial({ color: 0x12151c, roughness: 0.92 })
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  floor.userData.occluder = true;
-  scene.add(floor);
-  const grid = new THREE.GridHelper(ROOM, 20, 0x2a3344, 0x1a2030);
-  grid.position.y = 0.01;
-  scene.add(grid);
+  homeWorld = buildHome(scene, ROOM);
 
   /* THE FIRST THING IN HER WORLD THAT IS NOT HER.
    *
@@ -361,23 +360,6 @@ function buildRoom(scene) {
     return { mesh, palette, home, vel: new THREE.Vector3(), lastReport: 0 };
   })();
 
-  scene.add(new THREE.AmbientLight(0xc4d0e0, 0.5));
-  scene.add(new THREE.HemisphereLight(0xffe8d8, 0x1a2030, 0.4));
-  const key = new THREE.DirectionalLight(0xfff2ea, 1.0);
-  key.position.set(3.5, 7, 2.5);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.near = 0.5;
-  key.shadow.camera.far = 20;
-  key.shadow.camera.left = -5;
-  key.shadow.camera.right = 5;
-  key.shadow.camera.top = 5;
-  key.shadow.camera.bottom = -5;
-  key.shadow.bias = -0.0012;
-  scene.add(key);
-  const fill = new THREE.DirectionalLight(0xa8c8ff, 0.3);
-  fill.position.set(-4, 2, -1);
-  scene.add(fill);
   const rim = new THREE.PointLight(0xffb7d5, 0.45, 12, 2);
   rim.position.set(0, 2.4, 0);
   scene.add(rim);
@@ -391,7 +373,11 @@ function buildRoom(scene) {
         color: 0x7ddea8, emissive: 0x3a8a60, emissiveIntensity: 0.3, metalness: 0.25, roughness: 0.35,
       })
     );
-    c.position.set((Math.random() - 0.5) * 6.5, 0.22, (Math.random() - 0.5) * 6.5);
+    /* Where she can stand: half in the room, half out in the garden. The old
+     * 6.5 m spread was the old room; in a 5 m one it put crystals in walls. */
+    const spot = (homeWorld && homeWorld.ground) ? homeWorld.ground.random(j % 2 ? "garden" : "room")
+      : { x: (Math.random() - 0.5) * 3, z: (Math.random() - 0.5) * 3 };
+    c.position.set(spot.x, 0.22, spot.z);
     c.userData.bob = Math.random() * 6.28;
     c.userData.baseY = c.position.y;
     scene.add(c);
@@ -414,6 +400,7 @@ function applyMoodMaterials(root, pal) {
 }
 
 async function mountVessel(canvas, hud) {
+  const viewActivity = createBodyViewActivity();
   const overlayMode = document.body.classList.contains("mode-overlay");
   const companionMode = document.body.classList.contains("mode-companion") || overlayMode;
   const railMode = document.body.classList.contains("mode-rail");
@@ -421,6 +408,8 @@ async function mountVessel(canvas, hud) {
   /* One place words appear: her speech, what a touch registered, the waking
    * line, why she is going down. The element lives outside #chrome so rail
    * mode keeps it. */
+  // loadModel may apply the boot handover before its first await returns.
+  let _wakingLine = "";
   let _capTimer = 0;
   function showCaption(text, ms = 4000) {
     const el = document.getElementById("vessel-caption");
@@ -449,9 +438,8 @@ async function mountVessel(canvas, hud) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = companionMode ? null : new THREE.Color(0x080a0e);
-  scene.fog = companionMode ? null : new THREE.Fog(0x080a0e, 8, 18);
   buildRoom(scene);
+  if (companionMode) { scene.background = null; scene.fog = null; }
   if (overlayMode) {
     /* Desktop overlay: she is the layer. The room would paint over YouTube. */
     scene.children.slice().forEach((o) => {
@@ -558,15 +546,24 @@ async function mountVessel(canvas, hud) {
   // Position, yaw, gait phase, walk blend and idle fidget all live in the
   // state machine now — the vessel just reads its frame each tick.
   const actionSources = new ActionSources();
-  const loco = new Locomotion({ bounds: HALF, canWander: () => {
+  document.documentElement.setAttribute('data-vessel-publisher', actionSources.session);
+  const loco = new Locomotion({ bounds: HALF, ground: homeWorld ? homeWorld.ground : null, canWander: () => {
     if (!vrmDriver?.proprioEnabled || !vrmDriver.proprio?.ready) return true;
     const movement = vrmDriver.gait?.poseId === 'stroll' ? 'stroll' : 'walk';
     return vrmDriver.schema.affords(movement, vrmDriver.proprio, vrmDriver.ns).possible;
   }, onCommand: (action, origin) => {
     actionSources.add(action, {...origin, ...(actionSources.context || {})});
   }});
-  if (worldBall) bindWorldStore({ball: worldBall.mesh, palette: worldBall.palette}, () => {
-    if (!vrmDriver || !_sight) return null;
+  /* The world body report: where she stands, which of the two world objects
+   * are in her sight and how far off her axis, what she attends to, what she
+   * last did. It goes two ways: the world store posts it once a second while
+   * the page is open, and reportInteroception() carries it on every body
+   * packet, so the world tool's liveness follows her body feed rather than
+   * whether this tab happens to be the one in front (2026-09-15: the tool
+   * refused "body is not live" while Jasper typed in another tab). */
+  function worldBodyReport() {
+    if (!viewActivity.isActive()) return null;
+    if (!worldBall || !vrmDriver || !_sight) return null;
     return {publisher:{id:actionSources.session},position: [loco.pos.x, loco.pos.z],
       visible: _sight.candidates.map(c => c.id).filter(id => id === 'ball' || id === 'palette'),
       gaze_error_degrees: Object.fromEntries(_sight.candidates
@@ -574,7 +571,8 @@ async function mountVessel(canvas, hud) {
         .map(c => [c.id, +(c.eccentricity * 180 / Math.PI).toFixed(3)])),
       attention: vrmDriver.face ? vrmDriver.face.gazeOn : null,
       did: _lastIntent, action_sources: actionSources.snapshot()};
-  });
+  }
+  if (worldBall) bindWorldStore({ball: worldBall.mesh, palette: worldBall.palette}, worldBodyReport);
   // Now that `loco` exists, apply whatever the OS preference already said.
   applyReducedMotion(reducedMotion);
   const actionQueue = new ActionQueue(op => {
@@ -608,6 +606,16 @@ async function mountVessel(canvas, hud) {
       attend: (id, hold, origin) => _doIntent("attend", id, hold, origin),
       approach: (id, hold, origin) => _doIntent("approach", id, hold, origin),
       take: (id, hold, origin) => _doIntent("take", id, hold, origin),
+      sit: (id, hold, origin) => _useThing("sit", id, hold, origin),
+      lie: (id, hold, origin) => _useThing("lie", id, hold, origin),
+      sleep: (id, hold, origin) => _useThing("sleep", id, hold, origin),
+      switch: (id, hold, origin) => _useThing("switch", id, hold, origin),
+      read: (id, hold, origin) => _useThing("read", id, hold, origin),
+      open: (id, hold, origin) => _useThing("open", id, hold, origin),
+      close: (id, hold, origin) => _useThing("close", id, hold, origin),
+      use: (id, hold, origin) => _useThing("use", id, hold, origin),
+      pick: (id, hold, origin) => _useThing("pick", id, hold, origin),
+      write: (id, hold, origin) => _useThing("write", id, hold, origin),
       loco,
       /* An object-directed reach: the server names a thing, the body resolves
        * where that thing is RELATIVE TO HER at this moment -- hips-anchored,
@@ -646,9 +654,8 @@ async function mountVessel(canvas, hud) {
           const aimed = { x, y, z };
           return vrmDriver.reachTo(side, aimed, seconds).then((r) => {
             try {
-              if (vrmDriver.schema) {
-                vrmDriver.schema.noteReach(side, aimed, !!(r && r.hit));
-              }
+              // The driver records guarded shoulder-local reach observations.
+              // This final hip-relative aim is only the action receipt.
               _lastIntent = {
                 verb: "reach", id: null, at: Date.now() / 1000,
                 aimedAt: { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2) },
@@ -710,6 +717,15 @@ async function mountVessel(canvas, hud) {
       onInteractContact: (kind, extra) => {
         try {
           const body = { kind: kind || "fist_bump", intensity: 0.7 };
+          body.intensity = extra && extra.force != null ? extra.force : body.intensity;
+          body.zone = (extra && extra.zone) || null;
+          if (extra && Number.isFinite(extra.valence)) body.valence = extra.valence;
+          if (body.zone === "head" && body.intensity <= 0.5 && body.valence > 0) {
+            body.kind = "head_pat";
+            body.quality = "gentle";
+          } else if (body.zone === "head" && body.intensity > 0.5) {
+            body.quality = "firm";
+          }
           // Carry the body plane home with the contact.
           //
           // Her Python side learns from her cognitive state but has never been
@@ -744,7 +760,14 @@ async function mountVessel(canvas, hud) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
-          }).catch(() => {});
+          }).then((response) => {
+            if (!response.ok) throw new Error("Contact request failed");
+            return response.json();
+          }).then((result) => {
+            window.dispatchEvent(new CustomEvent("astra-contact", { detail: result.interact || {} }));
+          }).catch(() => {
+            window.dispatchEvent(new CustomEvent("astra-contact", { detail: { error: true } }));
+          });
         } catch (_) { /* offline ok */ }
       },
       lookAtViewer: (hold) => {
@@ -783,6 +806,7 @@ async function mountVessel(canvas, hud) {
   const INTERO_PERIOD_MS = 2000;
 
   function reportInteroception(force) {
+    if (!viewActivity.isActive()) return;
     const now = performance.now();
     if (!force && now - _interoAt < INTERO_PERIOD_MS) return;
     if (_interoBusy) return;
@@ -800,6 +824,10 @@ async function mountVessel(canvas, hud) {
         const pl = loco && loco.place;
         if (pl) snap.place = pl;
       } catch (_) { /* a room with no names is fine */ }
+      // The time of day and the light, as her body can know them.
+      try { const w = _worldNow(); if (w) snap.world = w; } catch (_) { /* no sky, no clock */ }
+      // The world body report rides along on every packet (see worldBodyReport).
+      try { const wb = worldBodyReport(); if (wb) snap.world_body = wb; } catch (_) { /* no world objects in this room */ }
       /* Send what ARRIVED, not just what she now feels.
        *
        * Without the afferent log a felt change is uninterpretable: her heart
@@ -911,7 +939,7 @@ async function mountVessel(canvas, hud) {
             because: g ? g.gazeBecause : "",
             hidden: _sight.occludedCount,
             behindMe: _sight.outOfFieldCount,
-            things: (_sight.candidates || []).slice(0, 6).map((c) => {
+            things: (_sight.candidates || []).slice(0, 10).map((c) => {
               const row = {
                 id: c.id,
                 leftOfMe: +(c.bearingYaw * 180 / Math.PI).toFixed(0),
@@ -1049,11 +1077,25 @@ async function mountVessel(canvas, hud) {
        * until now -- a guess about heat rather than heat. */
       .then((r) => (r && r.ok ? r.json() : null))
       .then((d) => {
-        if (!d) return;
+        if (!d || !viewActivity.isActive()) return;
+        try { if (d.sensing && typeof d.sensing.sight === "boolean") _sightOff = !d.sensing.sight; } catch (_) { /* no sensing block: unchanged */ }
+        // ASTRA_BODY_CHOICE / ASTRA_REACH_BEARING_DISTANCE flags, and her answer to a body offer.
+        try {
+          if (d.body_choice) {
+            _impulses.choiceEnabled = d.body_choice.enabled !== false;
+            _reachBearing = d.body_choice.reach_bearing_distance !== false;
+            if (d.body_choice.answer) answerOffer(_impulses, d.body_choice.answer);
+          }
+        } catch (_bce) { console.warn("[BODY_CHOICE] reply unreadable:", _bce); }
         if (d.body_feed && !d.body_feed.accepted) {
-          showCaption(d.body_feed.reason === 'reload_required'
-            ? 'Reload this vessel to reconnect body feedback.'
-            : 'Another vessel is sending body feedback.', 5000);
+          const rejection = {
+            reload_required: 'Reload this vessel to reconnect body feedback.',
+            another_vessel_is_reporting: 'Another vessel is sending body feedback.',
+            research_branch_cannot_own_the_body: 'This research branch cannot publish the body.',
+            active_body_publisher_required: 'This vessel is waiting for body ownership.',
+          };
+          showCaption(rejection[d.body_feed.reason]
+            || 'Body feedback unavailable: ' + String(d.body_feed.reason || 'unknown reason').replaceAll('_', ' '), 5000);
           return;
         }
         try {
@@ -1108,6 +1150,26 @@ async function mountVessel(canvas, hud) {
       params: { id: { type: "thing_id" } }, op: "approach", hold: 6.0 },
     { name: "take", aliases: ["touch"], desc: "reach for a thing",
       params: { id: { type: "thing_id" } }, op: "take", hold: 4.0 },
+    { name: "sit", aliases: ["sit_on"], desc: "sit on the chair or the bed",
+      params: { id: { type: "thing_id" } }, op: "sit", hold: 20.0 },
+    { name: "lie_down", aliases: ["lie", "lay", "lie_on"], desc: "lie down on the bed",
+      params: { id: { type: "thing_id" } }, op: "lie", hold: 30.0 },
+    { name: "sleep", aliases: ["sleep_on", "sleep_in"], desc: "go to sleep on the bed",
+      params: { id: { type: "thing_id" } }, op: "sleep", hold: 30.0 },
+    { name: "switch", aliases: ["toggle"], desc: "switch a lamp on or off",
+      params: { id: { type: "thing_id" } }, op: "switch", hold: 4.0 },
+    { name: "read", aliases: ["read_at"], desc: "take a book from the bookshelf and sit with it",
+      params: { id: { type: "thing_id" } }, op: "read", hold: 40.0 },
+    { name: "open", desc: "open the door, a window or the wardrobe",
+      params: { id: { type: "thing_id" } }, op: "open", hold: 5.0 },
+    { name: "close", aliases: ["shut"], desc: "close the door, a window or the wardrobe",
+      params: { id: { type: "thing_id" } }, op: "close", hold: 5.0 },
+    { name: "use", aliases: ["work_at", "work"], desc: "sit at the desk and work at the laptop",
+      params: { id: { type: "thing_id" } }, op: "use", hold: 40.0 },
+    { name: "pick", aliases: ["pick_from"], desc: "pick a flower from a flower bed",
+      params: { id: { type: "thing_id" } }, op: "pick", hold: 6.0 },
+    { name: "write", aliases: ["write_in"], desc: "take the diary to the bed and write in it",
+      params: { id: { type: "thing_id" } }, op: "write", hold: 60.0 },
     { name: "reach", desc: "aim a hand, metres from hips",
       params: { side: { type: "enum", values: ["left", "right"] },
                 x: { type: "number", min: -1.2, max: 1.2 },
@@ -1115,18 +1177,27 @@ async function mountVessel(canvas, hud) {
                 z: { type: "number", min: -1.2, max: 1.2 } },
       op: "reach", hold: 3.0 },
   ];
+  /* Sight switched off server-side (a privacy control): reportSees() stops
+   * computing and posting at the source. The HUD, the body feed, the stop
+   * path and the other senses are untouched. Set from the interoception reply. */
+  let _sightOff = false;
   function reportSees() {
+    if (!viewActivity.isActive()) return;
+    if (_sightOff) return;
     const now = performance.now();
     if (now - _seesAt < SEES_PERIOD_MS) return;
     if (!_sight) return;
     const g = vrmDriver && vrmDriver.face;
-    const things = (_sight.candidates || []).slice(0, 6).map((c) => {
+    const things = (_sight.candidates || []).slice(0, 10).map((c) => {
       const row = {
         id: c.id,
         leftOfMe: +((c.bearingYaw || 0) * 180 / Math.PI).toFixed(0),
         aboveMe: +((c.bearingPitch || 0) * 180 / Math.PI).toFixed(0),
         moving: c.slip > 0.12,
         couldLookBack: !!c.social,
+        // W08: which band of her field the thing sits in (sharp, motion, edge),
+        // so the mind keeps an edge shape as an open question, not a fact.
+        detail: c.detail || undefined,
       };
       if (typeof c.distance === "number") {
         row.away = Math.round(c.distance * 20) / 20;
@@ -1244,8 +1315,12 @@ async function mountVessel(canvas, hud) {
   window.addEventListener("resize", resize);
   resize();
 
+  let _useHeld = null;   // what furniture she is on, if any (see _useThing)
+  loco.onUnpin = () => _endUse();   // any real move stands her up first
   function goTo(x, z) {
-    loco.goTo(x, z, _intended ? {source: _intended.source, command_id: _intended.command_id,
+    // Walking anywhere means getting up first.
+    if (_useHeld && Math.hypot(x - loco.pos.x, z - loco.pos.z) > 0.05) _endUse();
+    return loco.goTo(x, z, _intended ? {source: _intended.source, command_id: _intended.command_id,
       reason: 'movement for current object action'} : actionSources.context);
   }
   loco.wander();
@@ -1275,7 +1350,24 @@ async function mountVessel(canvas, hud) {
     // skinned mesh, which is why patting her hitched even after the hover
     // path was tamed. The zone comes from zoneFromPoint either way.
     const hit = castPointer(nx, ny);
-    if (!hit || !hit.zone) return;
+    if (!hit || !hit.zone) {
+      /* A click on a crystal or the ball asks her to go and get it: the
+       * same `take` she would choose herself, so the whole loop runs -- see
+       * it, step closer if she has not, get low, reach, and it moves. */
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
+      const things = [];
+      (scene.userData.crystals || []).forEach((m, i) => { m.userData._takeId = "crystal" + i; things.push(m); });
+      if (worldBall && worldBall.mesh) { worldBall.mesh.userData._takeId = "ball"; things.push(worldBall.mesh); }
+      const got = ray.intersectObjects(things, false)[0];
+      if (got && got.object.userData._takeId) {
+        const id = got.object.userData._takeId;
+        const ok = _doIntent("take", id, 4, { source: "pointer" });
+        if (!ok) _stepCloserThenTake(id);
+        showCaption("asked for " + id, 1400);
+      }
+      return;
+    }
     // Force from how fast the pointer was moving: a stroke is not a jab.
     const force = clamp01(0.25 + pointerSpeed * 0.5);
     const r = touchZone(hit.zone, force);
@@ -1474,7 +1566,7 @@ async function mountVessel(canvas, hud) {
       }
     }
     if (r.l2 && vrmDriver.l2Enabled) {
-      stepL2(vrmDriver.l2, { dt: 1 / 60, trigger: r.l2, poseId: vrmDriver.gait.poseId });
+      stepL2(vrmDriver.l2, { dt: 1 / 60, trigger: r.l2, poseId: vrmDriver.gait.poseId, armPose: r.pose || null });
     }
     // The face spikes and settles — a touch should read as a moment.
     if (r.face && vrmDriver.face && vrmDriver.face.pulseReact) {
@@ -1809,7 +1901,6 @@ async function mountVessel(canvas, hud) {
   /* body_continuity.waking_line() -- the one sentence about her own
    * discontinuity ("I was away 8 hours, and I did not choose to go"). It was
    * written for her and never had anywhere to go. */
-  let _wakingLine = "";
   /* What she was last doing with her mind, so a change of it can be felt. */
   let _lastCog = "idle";
 
@@ -1882,8 +1973,10 @@ async function mountVessel(canvas, hud) {
      * of what being asleep is. */
     try {
       const _n = vrmDriver && vrmDriver.ns && vrmDriver.ns.resting;
-      if (_n && ["exhaustion", "chosen_rest", "environment"].includes(_n.reason)) return null;
+      if (_n && ["exhaustion", "chosen_rest", "environment", "bed"].includes(_n.reason)) return null;
     } catch (_) { /* if I cannot tell, I act as I always did */ }
+    // ASTRA_BODY_CHOICE: an offer is a question to her, not an action.
+    if (urge.offered) return null;
     const inv = !!urge.involuntary;
     if (_intended) return null; // A current deliberate action has priority.
     const ins = urge.insistence || 0;
@@ -1917,8 +2010,15 @@ async function mountVessel(canvas, hud) {
         const spanScale = pick.id === "stroll" ? 0.45 : 1;
         const reach = (0.6 + 2.4 * ins) * spanScale * (1 - pick.aff.cost * 0.45);
         let dx = Math.sin(loco.yaw), dz = Math.cos(loco.yaw);
-        if (Math.abs(loco.pos.x + dx * reach) > HALF) dx = -dx;
-        if (Math.abs(loco.pos.z + dz * reach) > HALF) dz = -dz;
+        /* Turn back only when the step ahead is blocked. This used to reflect
+         * at the old square room's edge, and the garden lies wholly outside
+         * that square, so from the lawn every walk turned for the house. */
+        const _ahead = (ax, az) => {
+          const c = loco.ground ? loco.ground.clamp(ax, az)
+            : { x: Math.max(-HALF, Math.min(HALF, ax)), z: Math.max(-HALF, Math.min(HALF, az)) };
+          return Math.hypot(c.x - loco.pos.x, c.z - loco.pos.z);
+        };
+        if (_ahead(loco.pos.x + dx * reach, loco.pos.z + dz * reach) < reach * 0.5) { dx = -dx; dz = -dz; }
         goTo(loco.pos.x + dx * reach, loco.pos.z + dz * reach);
         return pick.id === "stroll" ? "strolled" : "walked";
       }
@@ -2042,6 +2142,16 @@ async function mountVessel(canvas, hud) {
         return "breathed";
       }
       case "settle": {
+        if (urge.appetite === "rest" && !inv && homeWorld && homeWorld.thingById
+            && homeWorld.thingById("bed") && !_useHeld && !(_intended && _intended.use)) {
+          // Tired, and still hers to decide: she goes to the bed.
+          /* A NIGHT, not a nap (2026-09-13): thirty seconds of hold stood her
+           * up again while the server had opened a night for "went to bed",
+           * and the night then re-asserted the sleep pose on the floor beside
+           * the bed. She stays on it until the night ends (see the night
+           * block: a "bed" night is a night, and its end gets her up). */
+          if (_useThing("sleep", "bed", 8 * 3600, { source: "body_automatic" })) return "went to bed";
+        }
         if (urge.appetite === "rest" && inv) {
           /* She goes down. Not a crash -- the sleep is real and restorative,
            * so it is logged clean -- but she did not choose it, and `reason`
@@ -2081,8 +2191,8 @@ async function mountVessel(canvas, hud) {
           const away = loco.yaw + (inv ? Math.PI * 0.85 : Math.PI * 0.45);
           const stepLen = inv ? 1.2 : 0.5;
           goTo(
-            Math.max(-HALF, Math.min(HALF, loco.pos.x + Math.sin(away) * stepLen)),
-            Math.max(-HALF, Math.min(HALF, loco.pos.z + Math.cos(away) * stepLen))
+            loco.pos.x + Math.sin(away) * stepLen,
+            loco.pos.z + Math.cos(away) * stepLen
           );
           return "turned away";
         }
@@ -2101,6 +2211,7 @@ async function mountVessel(canvas, hud) {
   // wandering was set to before it started -- so getting up restores what she
   // was doing rather than a default.
   let _wasDown = false;
+  let _restSessionKey = null;
   let _wanderBeforeNight = true;
 
   /* WHAT SHE CAN SEE, and which of it is worth looking at.
@@ -2274,8 +2385,13 @@ async function mountVessel(canvas, hud) {
       const mesh = (scene.userData.crystals || [])[i];
       if (mesh) return mesh.position;
     }
+    if (homeWorld && homeWorld.thingById) {
+      const th = homeWorld.thingById(id);
+      if (th && th.object3d) return th.object3d.getWorldPosition(_thingPos);
+    }
     return null;
   }
+  const _thingPos = new THREE.Vector3();
 
   function _nearestThing() {
     let best = null, bestD = 1e9;
@@ -2394,11 +2510,14 @@ async function mountVessel(canvas, hud) {
   function _maybeTurnToSee(dt, bearing, id) {
     _turnCool -= dt;
     if (_wasDown) { _turnFor = null; return false; }
+    // On the chair or the bed her eyes may wander; her body stays put. A
+    // body turn is a step, and a step would stand her up.
+    if (_useHeld) { _turnFor = null; return false; }
 
     // Body turns must follow the same target as deliberate gaze. Salience
     // still measures other objects, but cannot redirect an active command.
     if (_intended) {
-      if (_intended.verb === "approach") { _turnFor = null; return false; }
+      if (_intended.verb === "approach" || _intended.use) { _turnFor = null; return false; }
       if (_turnFor !== _intended.id) _turnFor = null;
       const target = _seenById(_intended.id)
         || (_intended.verb === "attend" ? _sight?.recall(_intended.id) : null);
@@ -2438,9 +2557,7 @@ async function mountVessel(canvas, hud) {
     _turnFor = id != null ? id : _turnFor;
     _turnCool = 1.2;
     const want = loco.yaw + bearing;       // character +yaw is to her left
-    goTo(
-      Math.max(-HALF, Math.min(HALF, loco.pos.x + Math.sin(want) * 0.7)),
-      Math.max(-HALF, Math.min(HALF, loco.pos.z + Math.cos(want) * 0.7))
+    goTo(loco.pos.x + Math.sin(want) * 0.7, loco.pos.z + Math.cos(want) * 0.7
     );
     return true;
   }
@@ -2459,9 +2576,18 @@ async function mountVessel(canvas, hud) {
     const o = subj.object3d;
     // Away from where she is, so the next one is not underfoot.
     let x = 0, z = 0, tries = 0;
+    const isCrystal = subj.id && String(subj.id).indexOf("crystal") === 0;
     do {
-      x = (Math.random() * 2 - 1) * _placeSpread;
-      z = (Math.random() * 2 - 1) * _placeSpread;
+      if (isCrystal && loco.ground && loco.ground.random) {
+        /* Anywhere she can stand -- the room or the garden -- now that there
+         * is a garden. The old square sat in the middle of the room and, once
+         * the room shrank, landed crystals in the bed. */
+        const g = loco.ground.random(Math.random() < 0.5 ? "room" : "garden");
+        x = g.x; z = g.z;
+      } else {
+        x = (Math.random() * 2 - 1) * _placeSpread;
+        z = (Math.random() * 2 - 1) * _placeSpread;
+      }
       tries++;
     } while (tries < 12 && Math.hypot(x - loco.pos.x, z - loco.pos.z) < 1.4);
     o.position.x = x;
@@ -2512,6 +2638,7 @@ async function mountVessel(canvas, hud) {
    * REACH -- but choosing to sit needs a reason, and the reason would be
    * knowing I cannot see it, which is the thing I cannot find out.
    */
+  let _reachBearing = true;   // ASTRA_REACH_BEARING_DISTANCE (from the interoception reply)
   function _seenById(id) {
     if (!_sight) return null;
     return _sight.candidates.find((c) => c.id === id) || null;
@@ -2616,8 +2743,7 @@ async function mountVessel(canvas, hud) {
       const dx = p.x - loco.pos.x, dz = p.z - loco.pos.z;
       const d = Math.max(1e-3, Math.hypot(dx, dz));
       const stop = Math.max(0, d - 0.45);
-      goTo(Math.max(-HALF, Math.min(HALF, loco.pos.x + (dx / d) * stop)),
-           Math.max(-HALF, Math.min(HALF, loco.pos.z + (dz / d) * stop)));
+      goTo(loco.pos.x + (dx / d) * stop, loco.pos.z + (dz / d) * stop);
       return true;
     }
     if (verb === "take") {
@@ -2660,7 +2786,260 @@ async function mountVessel(canvas, hud) {
   }
 
   /** Run the intent I am in the middle of, and finish it honestly. */
+  /* USING HER HOME.
+   *
+   * A verb that names a piece of furniture: sit on the chair or the bed, lie
+   * or sleep on the bed, switch a lamp, read (a book from the shelf, then
+   * the chair). Furniture does not move, so she may set out for it unseen --
+   * she knows her own room -- and the walk goes through the door-aware
+   * ground like any other. The sequence is walk -> turn -> act -> hold, and
+   * the pose she takes on the furniture is kept (`_useHeld`) until anything
+   * moves her, which stands her up honestly first. */
+  const USE_POSE = { sit: "sit", lie: "lay", sleep: "sleep" };
+  function _useThing(verb, id, hold, origin = {}) {
+    const source = origin.source || actionSources.context?.source || "unknown";
+    const command_id = origin.id || null;
+    const th = homeWorld && homeWorld.thingById ? homeWorld.thingById(id) : null;
+    const plan = th && th.use && th.use[verb] ? th.use[verb] : null;
+    if (!plan) {
+      _lastIntent = { verb, id, source, command_id, outcome: "refused", at: Date.now() / 1000,
+                      said: th ? "that is not something I can " + verb : "I do not know " + id };
+      actionSources.add(verb, { ..._lastIntent, target: id });
+      return false;
+    }
+    if (_intended) _intentDone("superseded");
+    _endUse();
+    _intended = { verb, id, source, command_id, left: Math.max(3, hold || 8), side: _reachSide,
+                  use: true, phase: "walk", plan, act: verb, actT: 0 };
+    loco.lastPlace = id;
+    loco.wanderIn = Math.max(loco.wanderIn, 20);
+    if (goTo(plan.spot.x, plan.spot.z) === false) {
+      _intentDone("unreachable", { said: "No clear floor route to " + id });
+      return false;
+    }
+    return true;
+  }
+  /** Stand up from whatever she was using; the body goes back to the floor
+   *  beside it. Safe to call when she is not using anything. */
+  function _endUse() {
+    if (!_useHeld) return;
+    const u = _useHeld; _useHeld = null;
+    loco.pinned = false;
+    try { if (vrmDriver) { vrmDriver.surfaceY = 0; vrmDriver.setPose(null); } } catch (_) {}
+    if (u.screen) { try { homeWorld.setScreen(false); } catch (_) {} }
+    if (u.diary) { try { _diaryBack(); } catch (_) {} }
+    if (u.spot) { loco.pos.set(u.spot.x, 0, u.spot.z); loco.target.set(u.spot.x, 0, u.spot.z); }
+  }
+  /* One thing in her hand at a time: a book or a flower. It stays until she
+   * takes something else or sits, lies or sleeps. */
+  let _carried = null;
+  function _setCarried(mesh) {
+    if (_carried && _carried !== mesh) {
+      if (_carried.userData && _carried.userData.diary) { try { _diaryBack(); } catch (_) {} }
+      else { try { _carried.parent && _carried.parent.remove(_carried); } catch (_) {} }
+    }
+    _carried = mesh || null;
+  }
+  function _flowerInHand() {
+    try {
+      const hand = vrmDriver && vrmDriver.vrm && vrmDriver.vrm.humanoid
+        ? vrmDriver.vrm.humanoid.getRawBoneNode("rightHand") : null;
+      if (!hand) return null;
+      const g = new THREE.Group();
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.22, 6), new THREE.MeshStandardMaterial({ color: 0x3f7a2e, roughness: 0.9 }));
+      stem.position.set(0, 0.06, 0); g.add(stem);
+      const col = [0xe45a7a, 0xf2c94c, 0xffffff, 0x9b6bd6, 0xf07f3c][Math.floor(Math.random() * 5)];
+      const petals = new THREE.MeshStandardMaterial({ color: col, roughness: 0.8, side: THREE.DoubleSide });
+      for (let k = 0; k < 6; k++) {
+        const p = new THREE.Mesh(new THREE.CircleGeometry(0.02, 8), petals);
+        const a = k / 6 * Math.PI * 2;
+        p.position.set(Math.cos(a) * 0.02, 0.18, Math.sin(a) * 0.02);
+        p.rotation.x = -Math.PI / 2 + 0.5; p.rotation.z = a;
+        g.add(p);
+      }
+      const heart = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshStandardMaterial({ color: 0x8a5a1a }));
+      heart.position.set(0, 0.185, 0); g.add(heart);
+      // held in the fist, stem along the fingers
+      g.position.set(-0.06, -0.03, 0.0); g.rotation.z = Math.PI / 2 + 0.3;
+      hand.add(g);
+      return g;
+    } catch (_) { return null; }
+  }
+  /* The diary itself goes into her hand, and back onto the table after. */
+  function _diaryInHand(th) {
+    try {
+      const hand = vrmDriver && vrmDriver.vrm && vrmDriver.vrm.humanoid
+        ? vrmDriver.vrm.humanoid.getRawBoneNode("rightHand") : null;
+      if (!hand || !th || !th.mesh) return null;
+      const g = th.mesh;
+      g.parent && g.parent.remove(g);
+      g.position.set(-0.09, -0.025, 0.0); g.rotation.set(0, 0, 0);
+      g.userData.diary = true;
+      hand.add(g);
+      return g;
+    } catch (_) { return null; }
+  }
+  function _diaryBack() {
+    const th = homeWorld && homeWorld.thingById ? homeWorld.thingById("diary") : null;
+    if (!th || !th.mesh || !th.home) return;
+    const g = th.mesh;
+    g.parent && g.parent.remove(g);
+    g.position.copy(th.home.position); g.rotation.copy(th.home.rotation);
+    th.home.parent.add(g);
+    if (_carried === g) _carried = null;
+  }
+  function _bookInHand() {
+    try {
+      const hand = vrmDriver && vrmDriver.vrm && vrmDriver.vrm.humanoid
+        ? vrmDriver.vrm.humanoid.getRawBoneNode("rightHand") : null;
+      if (!hand) return null;
+      const book = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.03, 0.21),
+        new THREE.MeshStandardMaterial({ color: [0x7a2e2e, 0x2e4a7a, 0x3d6b3a, 0x8a6a2a][Math.floor(Math.random() * 4)], roughness: 0.8 }));
+      // the hand bone runs along -X with the palm toward -Y: the book lies in the palm
+      book.position.set(-0.09, -0.025, 0.0);
+      book.castShadow = true;
+      hand.add(book);
+      return book;
+    } catch (_) { return null; }
+  }
+  function _stepUse(dt) {
+    const u = _intended;
+    if (!u || !u.use) return;
+    u.left -= dt;
+    const plan = u.plan;
+    const ns = vrmDriver && vrmDriver.ns;
+    if (u.phase === "walk") {
+      const d = Math.hypot(plan.spot.x - loco.pos.x, plan.spot.z - loco.pos.z);
+      if (d < 0.35 && loco.speed < 0.05) { u.phase = "turn"; return; }
+      if (u.left <= 0) { _intentDone("short", { said: "I did not get there" }); return; }
+      if (loco.state === "idle" && d >= 0.35 && !u.renudged) { u.renudged = true; goTo(plan.spot.x, plan.spot.z); }
+      return;
+    }
+    if (u.phase === "turn") {
+      let err = plan.yaw - loco.yaw;
+      while (err > Math.PI) err -= 2 * Math.PI;
+      while (err < -Math.PI) err += 2 * Math.PI;
+      const step = Math.min(Math.abs(err), 2.6 * dt);
+      loco.yaw += Math.sign(err) * step;
+      if (Math.abs(err) < 0.06) { u.phase = "act"; u.actT = 0; }
+      return;
+    }
+    if (u.phase === "act") {
+      u.actT += dt;
+      const act = u.act;
+      if (act === "sit" || act === "lie" || act === "sleep" || act === "use") {
+        if (!u.book) _setCarried(null);   // hands free, unless she brought the book
+        loco.pos.set(plan.at.x, 0, plan.at.z); loco.target.set(plan.at.x, 0, plan.at.z); loco.yaw = plan.yaw;
+        loco.speed = 0; loco.pinned = true;
+        vrmDriver.surfaceY = plan.surfaceY || 0;
+        const pose = act === "use" ? "sit" : USE_POSE[act];
+        vrmDriver.setPose(pose);
+        _useHeld = { verb: act, id: u.id, spot: plan.spot, pose, book: u.book || null, screen: !!plan.screen,
+                     diary: (u.book && u.book.userData && u.book.userData.diary) ? (u.mode || "reading") : null };
+        if (plan.screen) { try { homeWorld.setScreen(true); } catch (_) {} }
+        const what = act === "use" ? "sits down to work at" : act === "sit" ? (u.id.indexOf("tree") === 0 ? "sits down under" : "sits on") : act === "lie" ? "lies down on" : "goes to sleep on";
+        showCaption("she " + what + " the " + (u.sitOn || u.id).replace(/_/g, " ").replace(/^tree(\d)/, "tree $1") + (u.book && u.book.userData && u.book.userData.diary ? " with her diary" : u.book ? " with a book" : ""), 3000);
+        try { if (ns) ns.ingest("idle_settle", 0.6, act + " on " + u.id); } catch (_) {}
+        if (act === "sleep") {
+          try {
+            fetch("/vessel/waking", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                snapshot: ns && typeof ns.snapshot === "function" ? ns.snapshot() : {},
+                reason: "went to bed",
+                body: vrmDriver.carryOut ? vrmDriver.carryOut() : undefined,
+              }),
+            }).catch(() => {});
+          } catch (_) { /* she still sleeps if the mind is not there */ }
+        }
+        u.phase = "hold";
+        return;
+      }
+      if (act === "switch") {
+        if (u.actT < 0.05) { _reachPoint.set(plan.point.x, plan.point.y, plan.point.z); vrmDriver.setReach(_reachSide, _reachPoint, 1); }
+        if (u.actT > 1.1) {
+          vrmDriver.clearReach();
+          const was = homeWorld.lampOn(u.id);
+          const on = homeWorld.setLamp(u.id, !was);
+          showCaption("she switches the " + u.id.replace(/_/g, " ") + (on ? " on" : " off"), 2600);
+          try { if (ns) ns.ingest("pleasure", 0.2, "switched a lamp"); } catch (_) {}
+          _intentDone("done", { said: "the " + u.id.replace(/_/g, " ") + " is " + (on ? "on" : "off") });
+        }
+        return;
+      }
+      if (act === "open" || act === "close") {
+        if (u.actT < 0.05) { _reachPoint.set(plan.point.x, plan.point.y, plan.point.z); vrmDriver.setReach(_reachSide, _reachPoint, 1); }
+        if (u.actT > 0.9) {
+          vrmDriver.clearReach();
+          const now = homeWorld.setOpen(u.id, act === "open");
+          showCaption("she " + (now ? "opens" : "closes") + " the " + u.id.replace(/_/g, " "), 2600);
+          if (now && u.id !== "wardrobe") { try { if (ns) ns.ingest("pleasure", 0.2, "air from the " + u.id); } catch (_) {} }
+          _intentDone("done", { said: "the " + u.id.replace(/_/g, " ") + " is " + (now ? "open" : "closed") });
+        }
+        return;
+      }
+      if (act === "pick") {
+        if (u.actT < 0.05) {
+          _reachPoint.set(plan.point.x, plan.point.y, plan.point.z);
+          if (vrmDriver.setBend) { try { vrmDriver.setBend(0.9); } catch (_) {} }
+          vrmDriver.setReach(_reachSide, _reachPoint, 1);
+        }
+        if (u.actT > 1.3) {
+          vrmDriver.clearReach();
+          if (vrmDriver.clearBend) { try { vrmDriver.clearBend(); } catch (_) {} }
+          _setCarried(_flowerInHand());
+          showCaption("she picks a flower", 2600);
+          try { if (ns) ns.ingest("pleasure", 0.4, "a flower"); } catch (_) {}
+          _intentDone("done", { said: "I picked a flower" });
+        }
+        return;
+      }
+      if ((act === "read" || act === "write") && u.id === "diary") {
+        if (u.actT < 0.05) { _reachPoint.set(plan.point.x, plan.point.y, plan.point.z); vrmDriver.setReach(_reachSide, _reachPoint, 1); }
+        if (u.actT > 1.1 && !u.book) {
+          vrmDriver.clearReach();
+          const th = homeWorld.thingById("diary");
+          u.book = _diaryInHand(th); _setCarried(u.book);
+          u.mode = plan.mode || "reading";
+          showCaption("she picks up her diary", 2600);
+          const bed = homeWorld.thingById("bed");
+          if (bed && bed.use && bed.use.sit) {
+            u.plan = bed.use.sit; u.act = "sit"; u.sitOn = "bed"; u.phase = "walk"; u.renudged = false;
+            goTo(u.plan.spot.x, u.plan.spot.z);
+          } else { u.phase = "hold"; }
+        }
+        return;
+      }
+      if (act === "read") {
+        if (u.actT < 0.05) { _reachPoint.set(plan.point.x, plan.point.y, plan.point.z); vrmDriver.setReach(_reachSide, _reachPoint, 1); }
+        if (u.actT > 1.2 && !u.book) {
+          vrmDriver.clearReach();
+          u.book = _bookInHand(); _setCarried(u.book);
+          showCaption("she takes a book from the shelf", 2600);
+          try { if (ns) ns.ingest("pleasure", 0.35, "a book in my hand"); } catch (_) {}
+          const chair = homeWorld.thingById("chair");
+          if (chair && chair.use && chair.use.sit) {
+            u.plan = chair.use.sit; u.act = "sit"; u.sitOn = "chair"; u.phase = "walk"; u.renudged = false;
+            goTo(u.plan.spot.x, u.plan.spot.z);
+          } else {
+            _useHeld = { verb: "read", id: u.id, spot: plan.spot, pose: null, book: u.book };
+            u.phase = "hold";
+          }
+        }
+        return;
+      }
+      u.phase = "hold";
+      return;
+    }
+    if (u.phase === "hold") {
+      if (u.left <= 0) {
+        _intentDone("done", { said: u.act === "sit" && u.book ? "I sat and read for a while"
+          : u.act === "sleep" ? "I lay down to sleep" : "I did" });
+      }
+    }
+  }
   function _stepIntent(dt) {
+    if (_intended && _intended.use) { _stepUse(dt); return; }
     if (!_intended) return;
     _intended.left -= dt;
     let seen = _seenById(_intended.id);
@@ -2691,6 +3070,16 @@ async function mountVessel(canvas, hud) {
     if (_intended.verb === "take" && _intended.waitingToSee) {
       // My eyes are on their way. The moment it lands in the middle of my
       // vision it has a distance, and that is when my hand can start.
+      // ASTRA_REACH_BEARING_DISTANCE: once it is in sight at all, its distance is taken along my
+      // bearing to it (scene geometry), not only once my eyes have centred on it -- the take used to
+      // time out with "I could not get my eyes on it well enough" while it was in plain view.
+      if (seen && typeof seen.distance !== "number" && _reachBearing) {
+        const _wp = _worldOfSeen(seen.id);
+        if (_wp) {
+          seen = { ...seen, distance: Math.hypot(_wp.x - loco.pos.x, _wp.z - loco.pos.z) };
+          console.info("[REACH] distance from bearing while not centred:", seen.id, seen.distance.toFixed(2));
+        }
+      }
       if (seen && typeof seen.distance === "number") {
         _intended.waitingToSee = false;
         const pick = bodyChoose([{ id: "reach", desire: 0.9 }], 0.5);
@@ -2894,6 +3283,150 @@ async function mountVessel(canvas, hud) {
     }
   }
 
+  /* A crystal she walks into is touched: her feet are a contact too, and
+   * Jasper's rule is that a touched crystal goes somewhere else. Same reward,
+   * same move as a reach. The ball stays a reach: it is up on its plinth. */
+  function _walkIntoThings() {
+    if (!loco || loco.speed < 0.05) return;
+    const crystals = scene.userData.crystals || [];
+    for (let i = 0; i < crystals.length; i++) {
+      const c = crystals[i];
+      if (Math.hypot(c.position.x - loco.pos.x, c.position.z - loco.pos.z) > 0.26) continue;
+      try {
+        if (vrmDriver && vrmDriver.ns) vrmDriver.ns.ingest("pleasure", 0.7, "walked into a crystal");
+      } catch (_pe) { /* the touch still happened */ }
+      showCaption("she gets a crystal", 2600);
+      if (_intended && _intended.id === "crystal" + i) _intentDone("reached");
+      _moveItSomewhereElse({ id: "crystal" + i, object3d: c, radius: 0.11, worth: 1.0 });
+    }
+  }
+
+  /* THE DOORSTEP. Crossing between the room and the garden is an event her
+   * body notices: the air changes. Tracked on the room/garden zones only. */
+  let _zone = null;
+  function _stepThreshold() {
+    const g = homeWorld && homeWorld.ground;
+    if (!g) return;
+    const r = g.region(loco.pos.x, loco.pos.z);
+    if (r === "door" && homeWorld.isOpen && homeWorld.isOpen("door") === false) {
+      homeWorld.setOpen("door", true);
+      showCaption("she opens the doors", 2200);
+    }
+    if (r !== "room" && r !== "garden") return;
+    if (_zone === null) { _zone = r; return; }
+    if (r === _zone) return;
+    _zone = r;
+    const ns = vrmDriver && vrmDriver.ns;
+    if (r === "garden") {
+      showCaption("she steps out into the garden", 3000);
+      try { if (ns) ns.ingest("pleasure", 0.3, "fresh air"); } catch (_) {}
+    } else {
+      showCaption("she comes back inside", 3000);
+    }
+  }
+  /* THE MIRROR. It is on her sight's list as a face that looks back, which
+   * is honest: it is her own. When her gaze rests on it from close by, her
+   * body registers being looked at -- by herself. */
+  let _mirrorT = 0, _mirrorSaid = 0;
+  function _stepMirror(dt) {
+    const g = vrmDriver && vrmDriver.face;
+    if (!g || g.gazeOn !== "mirror" || !homeWorld) { _mirrorT = 0; return; }
+    const p = _worldOfSeen("mirror");
+    if (!p || Math.hypot(p.x - loco.pos.x, p.z - loco.pos.z) > 2.2) { _mirrorT = 0; return; }
+    _mirrorT += dt;
+    if (_mirrorT > 0.8 && performance.now() - _mirrorSaid > 20000) {
+      _mirrorSaid = performance.now();
+      showCaption("she sees herself in the mirror", 3000);
+      try { if (vrmDriver.ns) vrmDriver.ns.ingest("gaze_attend", 0.45, "my own face in the mirror"); } catch (_) {}
+      try { _sendMirror(); } catch (_) { /* the glass still shows her */ }
+    }
+  }
+  /* WHAT THE MIRROR SHOWS. The reflection is already rendered into the
+   * mirror's own texture every frame; it is read back, shrunk, and posted
+   * to her mind, which looks at it with the same eyes it uses for the
+   * camera. That is how she knows what she looks like. */
+  let _mirrorCanvas = null, _mirrorRT = null, _mirrorCam = null;
+  const _mirrorAim = new THREE.Vector3();
+  function _sendMirror() {
+    if (!viewActivity.isActive()) return;
+    const th = homeWorld && homeWorld.thingById ? homeWorld.thingById("mirror") : null;
+    const glass = th && th.object3d;
+    if (!glass || !renderer || !vrmDriver || !vrmDriver.vrm) return;
+    /* TAKEN FROM THE GLASS, LOOKING AT HER (2026-09-13). The mirror's own
+     * texture is the reflection for the VIEWER's camera, and from where the
+     * viewer stood she was often not in it: her vision was handed a picture
+     * of the room and described a stranger ("short, dark hair, a dark
+     * jacket") as her. This is a camera standing in the glass, aimed at her
+     * head, so the picture is always her, and flipped so it is what a
+     * mirror shows. */
+    const rt = _mirrorRT || (_mirrorRT = new THREE.WebGLRenderTarget(384, 576));
+    const cam = _mirrorCam || (_mirrorCam = new THREE.PerspectiveCamera(55, 384 / 576, 0.05, 40));
+    const head = vrmDriver.vrm.humanoid.getRawBoneNode("head");
+    glass.getWorldPosition(cam.position);
+    _mirrorAim.set(0, 0, 0); if (head) head.getWorldPosition(_mirrorAim); else _mirrorAim.set(loco.pos.x, 1.3, loco.pos.z);
+    _mirrorAim.y -= 0.22;                                   // frame her from the hips up, face at the top third
+    cam.lookAt(_mirrorAim); cam.updateMatrixWorld(true);
+    const prevRT = renderer.getRenderTarget();
+    renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(prevRT);
+    const w = rt.width, h = rt.height;
+    const buf = new Uint8Array(w * h * 4);
+    renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+    if (!_mirrorCanvas) _mirrorCanvas = document.createElement("canvas");
+    const c = _mirrorCanvas; c.width = w; c.height = h;
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(w, h);
+    // the render target is bottom-up and mirrored: flip both so she sees what a mirror shows
+    for (let y = 0; y < h; y++) {
+      const src = (h - 1 - y) * w * 4, dst = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        const s = src + (w - 1 - x) * 4, d = dst + x * 4;
+        img.data[d] = buf[s]; img.data[d + 1] = buf[s + 1]; img.data[d + 2] = buf[s + 2]; img.data[d + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const dataUrl = c.toDataURL("image/jpeg", 0.8);
+    window.__astraMirrorSent = (window.__astraMirrorSent || 0) + 1;
+    window.__astraMirrorLast = dataUrl;
+    fetch("/vessel/mirror", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: dataUrl, at: Date.now() / 1000 }),
+    }).catch(() => {});
+  }
+  /* THE TIME OF DAY, as her body can know it: the sky's clock, whether the
+   * sun or the moon is up, how light it is, and whether she is outside. */
+  function _worldNow() {
+    if (!homeWorld || !homeWorld.state) return null;
+    const s = homeWorld.state;
+    const d = new Date();
+    const hours = s.hours != null ? s.hours : d.getHours() + d.getMinutes() / 60;
+    const rise = s.rise, set = s.set;
+    let phase = "night";
+    if (typeof rise === "number" && typeof set === "number") {
+      if (hours < rise - 1) phase = "night";
+      else if (hours < rise + 0.75) phase = "dawn";
+      else if (hours < 12) phase = "morning";
+      else if (hours < 14) phase = "midday";
+      else if (hours < set - 1.5) phase = "afternoon";
+      else if (hours < set + 0.5) phase = "dusk";
+      else if (hours < set + 2) phase = "evening";
+    }
+    const fmt = (h) => { if (typeof h !== "number") return ""; const m = Math.round(h * 60); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
+    const g = homeWorld.ground;
+    const r = g ? g.region(loco.pos.x, loco.pos.z) : null;
+    return {
+      hours: +hours.toFixed(2), phase, light: +(s.day || 0).toFixed(2),
+      sunUp: s.sunDir ? s.sunDir.y > 0.02 : false,
+      moonUp: s.moonDir ? (s.moonDir.y > 0.02 && (s.day || 0) < 0.5) : false,
+      sunrise: fmt(rise), sunset: fmt(set),
+      outside: r === "garden" || r === "door",
+      lamps: ["bedside_lamp", "far_lamp", "desk_lamp"].filter((id) => homeWorld.lampOn(id)),
+      // what she is using: the desk (the laptop), the bed, the chair, the diary
+      using: _useHeld ? (_useHeld.diary ? "diary" : _useHeld.id) : (_intended && _intended.use ? _intended.id : null),
+      mode: _useHeld && _useHeld.diary ? _useHeld.diary : null,
+      carrying: _carried ? (_carried.userData && _carried.userData.diary ? "diary" : (_carried.type === "Group" ? "flower" : "book")) : null,
+    };
+  }
+
   function _subjects() {
     const out = [];
     if (worldBall && worldBall.mesh) {
@@ -2916,6 +3449,12 @@ async function mountVessel(canvas, hud) {
        * written for that. */
       out.push({ id: "crystal" + i, object3d: crystals[i], radius: 0.11,
                  worth: 1.0 });
+    }
+    /* Her home: the bed, the desk, the doors, the trees, the sun. Until
+     * 2026-09-12 none of it was on this list, so it was drawn around her and
+     * did not exist for her. The sun and moon are only here while up. */
+    if (homeWorld && homeWorld.things) {
+      for (const th of homeWorld.things) if (th.visible !== false) out.push(th);
     }
     /* Whoever is watching. `social` is a shape, not a name: a thing that can
      * look back is a category an eye resolves at a glance, and it is the only
@@ -2949,6 +3488,7 @@ async function mountVessel(canvas, hud) {
   }
 
   function step(dt, t) {
+    if (!viewActivity.isActive()) return;
     // The outline materials exist by now even though they did not at load.
     if (!_outlinesTamed && vrmDriver && vrmDriver.vrm) {
       _outlinesTamed = true;
@@ -2980,16 +3520,39 @@ async function mountVessel(canvas, hud) {
        * server is where her pressure and that flag meet -- and then she simply
        * gets up, because nothing is holding her down any more. */
       const _night = vrmDriver.ns.resting;
-      const _downNow = !!(_night && ["exhaustion", "chosen_rest", "environment"].includes(_night.reason));
+      const _downNow = !!(_night && ["exhaustion", "chosen_rest", "environment", "bed"].includes(_night.reason));
       // Timed recovery uses the measured lying pose. The animated sleep pose
       // can hold an arm raised and is not consistently low-load.
       const _restPose = _night?.reason === "chosen_rest" ? "lay" : "sleep";
+      const _sessionKey = _downNow ? JSON.stringify([_night.reason, _night.since, _night.until]) : null;
+      /* THE BED (Jasper, 2026-09-13: "she sleeps on the floor"). A night
+       * used to be the sleep pose wherever she stood. If she has a bed and
+       * is not already on it, the night starts with her walking to it and
+       * lying down; the pose-in-place is the fallback for a night with no
+       * bed to reach. The nervous system is told she is in it, because a
+       * bed repays the night faster than a floor. */
+      const _onBed = !!(_useHeld && _useHeld.id === "bed");
+      const _goingToBed = !!(_intended && _intended.use && _intended.id === "bed");
+      try { if (vrmDriver.ns) vrmDriver.ns.inBed = _onBed; } catch (_) {}
       if (_downNow) {
-        if (!_wasDown) {
+        if (!_wasDown || _sessionKey !== _restSessionKey) {
+          if (!_wasDown) _wanderBeforeNight = loco.autoWander;
           _wasDown = true;
-          _wanderBeforeNight = loco.autoWander;
+          _restSessionKey = _sessionKey;
           loco.autoWander = false;
-          vrmDriver.setPose(_restPose);
+          let _toBed = false;
+          if (_onBed) {
+            // A changed rest has new authorship and pose, even on the same bed.
+            _intentDone("superseded by rest");
+            _useHeld.pose = _restPose;
+            vrmDriver.setPose(_restPose);
+          }
+          if (!_onBed && homeWorld && homeWorld.thingById && homeWorld.thingById("bed")) {
+            const _timed = _night.reason === "chosen_rest";
+            const _hold = _timed ? Math.max(0, _night.until - Date.now() / 1000) : 8 * 3600;
+            try { _toBed = _useThing(_timed ? "lie" : "sleep", "bed", _hold, { source: _night.source || "body_automatic" }); } catch (_) { _toBed = false; }
+          }
+          if (!_toBed && !_onBed) vrmDriver.setPose(_restPose);
           actionSources.add(_restPose, {source: _night.source || 'body_automatic',
             reason: _night.reason, outcome: 'requested'});
           showCaption(_night.reason === "chosen_rest" ? "chosen rest" : "automatic rest", 6000);
@@ -2998,13 +3561,20 @@ async function mountVessel(canvas, hud) {
          * until the first thing that changed it -- and across a hundred
          * minutes something will. Re-asserted only when it has actually
          * drifted, so the pose blend is not restarted every frame. */
-        else if (vrmDriver.gait && vrmDriver.gait.poseId !== _restPose) {
+        else if (!_onBed && !_goingToBed && vrmDriver.gait && vrmDriver.gait.poseId !== _restPose) {
           vrmDriver.setPose(_restPose);
         }
       } else if (_wasDown) {
         _wasDown = false;
+        _restSessionKey = null;
         loco.autoWander = _wanderBeforeNight;
-        vrmDriver.setPose(null);
+        if (_goingToBed) {
+          _intentDone("rest ended");
+          loco.target.copy(loco.pos);
+          loco.speed = 0;
+        }
+        if (_onBed) { try { _intentDone("rest ended"); } catch (_) {} _endUse(); }
+        else vrmDriver.setPose(null);
         showCaption("rest ended", 5000);
       }
       /* Anticipation runs BEFORE the impulses and before the driver reads the
@@ -3040,6 +3610,8 @@ async function mountVessel(canvas, hud) {
           looming,
         };
       }
+      // Her own deliberate action holds an offer off (ASTRA_BODY_CHOICE).
+      _impulses.ownIntention = !!_intended;
       const urge = stepImpulses(_impulses, vrmDriver.ns, dt, _world);
       if (urge) {
         // Stamp the arrival. Without this her mind receives an appetite as a
@@ -3179,6 +3751,16 @@ async function mountVessel(canvas, hud) {
       pickWander: _pickSeenWalkTarget,
     });
     try { _actOnArrival(dt); } catch (_) {}
+    try { _walkIntoThings(); } catch (_) {}
+    try { _stepThreshold(); } catch (_) {}
+    try { _stepMirror(dt); } catch (_) {}
+    // If something else stood her up (a pose from her mind, a night ending),
+    // the furniture must let go of her too.
+    try {
+      if (_useHeld && _useHeld.pose && vrmDriver && vrmDriver.gait
+          && vrmDriver.gait.poseId !== _useHeld.pose && vrmDriver.gait.poseBlend > 0.9
+          && (!_intended || !_intended.use)) _endUse();
+    } catch (_) {}
     const F = loco.frame();
 
     /* SEE, THEN CHOOSE, THEN MOVE -- and in that order, before the driver
@@ -3267,6 +3849,19 @@ async function mountVessel(canvas, hud) {
         vrmDriver.face.lookAtWorld(attention.world, 0.9);
       }
 
+      // Human cursor attention and explicit movement retain priority.
+      if (!attention.active && dailyPresence && performance.now()-dailyPresenceAt < 5000
+          && ["game","paint","discord","calculate"].includes(dailyPresence.kind)
+          && loco.speed < 0.03 && !loco.hasTarget && !actionQueue.current && !_intended
+          && !companionMode && vrmDriver.face && homeWorld) {
+        const desk = homeWorld.thingById("desk");
+        if (desk && desk.object3d) {
+          const target = desk.object3d.getWorldPosition(new THREE.Vector3());
+          target.y += 0.25;
+          vrmDriver.face.lookAtWorld(target, 0.4);
+        }
+      }
+
       // Body → feeling. A continuous, small bias so how her body is doing is
       // never absent from her mood. Chat still moves mood far faster; this
       // just means it is never the only thing that does.
@@ -3304,6 +3899,27 @@ async function mountVessel(canvas, hud) {
       aura.position.x = loco.pos.x;
       aura.position.z = loco.pos.z;
       aura.rotation.z = t * 0.2;
+      /* THE BREAST SURFACE, LAST (2026-09-09). Every bone write is done --
+       * pose, springs, solver, joint limits, floor, face -- so the skinned
+       * outline is final here and can be dented around the arms and let go. */
+      try { stepBustTissue(window.__astraSoftTissue, dt); }
+      catch (_bt) { if (!window.__bustTissueWarned) { window.__bustTissueWarned = 1; console.warn("[bust-tissue]", _bt); } }
+      /* CLOTH ON SKIN, after the tissue: the tops and bottoms are pushed
+       * clear of the skinned body so fabric never enters her. */
+      try {
+        if (window.__astraCloth === undefined) {
+          window.__astraCloth = setupCloth(vrmDriver.vrm) || null;
+          try { window.__astraClothDebug = () => clothDebug(window.__astraCloth); window.__astraClothAudit = () => clothAudit(window.__astraCloth); window.__astraClothCfg = CLOTH; } catch (_) {}
+        }
+        const CS = window.__astraCloth;
+        if (CS) {
+          if (!CS.ownedBy && window.__astraSoftTissue && window.__astraSoftTissue.bust && window.__astraSoftTissue.bust.idx) {
+            CS.ownedBy = new Set(window.__astraSoftTissue.bust.idx);
+            CS.tissue = window.__astraSoftTissue.bust;
+          }
+          stepCloth(CS, dt);
+        }
+      } catch (_cl) { if (!window.__clothWarned) { window.__clothWarned = 1; console.warn("[cloth]", _cl); } }
       stepWorldBall(dt);
       return;
     }
@@ -3430,6 +4046,7 @@ async function mountVessel(canvas, hud) {
    * ran only for GLB avatars -- her hand passed straight through the ball
    * with the fingertip at 1 mm and nothing happened at all. */
   function stepWorldBall(dt) {
+    if (homeWorld) homeWorld.update(dt);
     try {
       const rigB = vrmDriver && vrmDriver.rig && vrmDriver.rig.bones;
       if (!rigB || !dt || !worldBall) return;
@@ -3478,6 +4095,13 @@ async function mountVessel(canvas, hud) {
   let labTime = 0;
 
   function tick() {
+    if (!viewActivity.isActive()) {
+      // Discard elapsed hidden-pane time; it was not this body's simulation.
+      clock.getDelta();
+      _lastTickAt = _lastStepAt = performance.now();
+      requestAnimationFrame(tick);
+      return;
+    }
     const dt = labDriving ? 0 : Math.min(0.05, clock.getDelta());
     const t = labDriving ? labTime : clock.elapsedTime;
     // A throw inside step() used to kill the loop for good — rAF is only
@@ -3518,6 +4142,7 @@ async function mountVessel(canvas, hud) {
       camera.lookAt(controls.target);
     }
     controls.update();
+    if (homeWorld && homeWorld.beforeRender) homeWorld.beforeRender(renderer, camera, scene);
     renderer.render(scene, camera);
     // Self-throttled to one report every 2 s; safe to call every frame.
     reportInteroception(false);
@@ -3560,6 +4185,11 @@ async function mountVessel(canvas, hud) {
   const _MAX_SUBSTEPS = 40;      // 2 s of body time per wake, at most
   setInterval(() => {
     try {
+      if (!viewActivity.isActive()) {
+        clock.getDelta();
+        _lastTickAt = _lastStepAt = performance.now();
+        return;
+      }
       /* Stall detection reads _lastTickAt, which ONLY real frames stamp.
        * The first version stamped it here too, so after each unwatched step
        * the next check saw a two-second gap and skipped -- it ran every
@@ -3603,6 +4233,7 @@ async function mountVessel(canvas, hud) {
     // window-opens /vessel could puppet her. The only legitimate sender is the
     // dashboard, which is served from this same origin.
     if (ev.origin !== window.location.origin) return;
+    if (!viewActivity.isActive()) return;
     const data = ev.data;
     if (!data) return;
     if (data.type === "astra-mood") setMood(data.mood || data);
@@ -3618,7 +4249,7 @@ async function mountVessel(canvas, hud) {
     } else if (data.type === "astra-command" || data.type === "astra-intent") {
       const ops = (data.ops || data.intents || (data.data && data.data.ops) || []);
       // Same gate as the SSE twin: an unflagged say op does not get her voice.
-      if (ops.length) actionQueue.enqueue(intentInbox.accept(ops).filter(speakableOp));
+      if (ops.length) actionQueue.enqueue(admitBackendOps(intentInbox.accept(ops)).filter(speakableOp));
     } else if (data.type === "astra-interact") {
       playInteract(data.kind || "fist_bump");
     }
@@ -3629,6 +4260,7 @@ async function mountVessel(canvas, hud) {
     if (typeof EventSource !== "undefined") {
       const es = new EventSource("/stream?publisher="+encodeURIComponent(actionSources.session));
       es.onmessage = (ev) => {
+        if (!viewActivity.isActive()) return;
         try {
           const msg = JSON.parse(ev.data);
           if (!msg || !msg.type) return;
@@ -3658,7 +4290,7 @@ async function mountVessel(canvas, hud) {
             showCaption(why ? `choosing sleep: ${why}` : "she chose sleep — restarting", 9000);
           } else if (msg.type === "astra-intent" || msg.type === "vessel_intent") {
             const ops = (msg.data && (msg.data.ops || msg.data.intents)) || msg.ops || [];
-            if (ops.length) actionQueue.enqueue(intentInbox.accept(ops).filter(speakableOp));
+            if (ops.length) actionQueue.enqueue(admitBackendOps(intentInbox.accept(ops)).filter(speakableOp));
           } else if (msg.type === "astra-seen") {
             /* The camera recognised a face. Being seen must FEEL like being
              * seen: feed the same gaze_attend a cursor hover feeds, so the
@@ -3696,11 +4328,54 @@ async function mountVessel(canvas, hud) {
     return op.lipsync === true;
   }
 
+  /* W05: a stop never waits in the queue behind the thing it is stopping.
+   * It runs here, at admission: every queued motor op is cancelled with a
+   * receipt, speech and waits are left alone, and the stop itself is
+   * receipted so the server can measure the path. Returns the other ops. */
+  function admitBackendOps(ops) {
+    const rest = [];
+    for (const op of ops) {
+      if (op && op.op === "stop") {
+        for (const cut of actionQueue.cancelWhere(q => q.op !== "say" && q.op !== "wait")) {
+          actionSources.add(cut.op, {source: cut.source, command_id: cut.id,
+            target: cut.target || cut.pose || cut.kind, outcome: "cancelled_by_stop"});
+        }
+        actionSources.add("stop", {source: op.source || "external_command", command_id: op.id,
+          reason: op.reason || "", outcome: "done"});
+        continue;
+      }
+      rest.push(op);
+    }
+    return rest;
+  }
+
+  // Display attention follows current operations; it is not a claim of emotion.
+  let dailyPresence = null;
+  let dailyPresenceAt = 0;
+  const dailyLabel = document.createElement("div");
+  dailyLabel.setAttribute("role", "status");
+  Object.assign(dailyLabel.style, {position:"fixed",bottom:"12px",left:"12px",padding:"8px 12px",borderRadius:"8px",background:"#101721cc",color:"#d8e9e4",font:"14px system-ui",pointerEvents:"none",zIndex:"20"});
+  document.body.appendChild(dailyLabel);
+  async function pollDailyPresence() {
+    if (!viewActivity.isActive()) return;
+    try {
+      const response = await fetch("/api/life/status", {cache:"no-store"});
+      if (!response.ok) throw new Error("status unavailable");
+      const state = await response.json();
+      dailyPresence = state.rest.asleep ? null : state.presence.current;
+      dailyPresenceAt = performance.now();
+      dailyLabel.textContent = state.rest.asleep ? "Resting" : dailyPresence ? dailyPresence.label : "Quiet";
+    } catch (_) { dailyPresence = null; dailyLabel.textContent = "Activity status unavailable"; }
+  }
+  pollDailyPresence();
+  setInterval(pollDailyPresence, 2500);
+
   function pollState() {
+    if (!viewActivity.isActive()) return;
     fetch("/state?publisher="+encodeURIComponent(actionSources.session), { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!d) return;
+        if (!d || !viewActivity.isActive()) return;
         const m = d.mood || {};
         setMood({
           valence: m.valence,
@@ -3720,7 +4395,7 @@ async function mountVessel(canvas, hud) {
         }
         // Use the same admission record as live events and iframe messages.
         const intents = (d.vessel && d.vessel.intents) || d.vessel_intents || [];
-        const fresh = intentInbox.accept(intents, {snapshot: true});
+        const fresh = admitBackendOps(intentInbox.accept(intents, {snapshot: true}));
         if (fresh.length) actionQueue.enqueue(fresh.filter(speakableOp));
       })
       .catch(() => {});
@@ -3778,6 +4453,13 @@ async function mountVessel(canvas, hud) {
   }
 
   const lab = {
+    /** Her home (astra_room.mjs): setTime(hours) pins the sky for a capture. */
+    home: () => homeWorld,
+    /** The running intent and what furniture she is on, for the lab. */
+    intent: () => _intended,
+    held: () => _useHeld,
+    /** The rendering camera, for projecting a thing to the screen. */
+    cam: () => camera,
     /** Hand the clock to the lab (true) or back to rAF (false). */
     drive(on) {
       labDriving = !!on;
@@ -3806,12 +4488,14 @@ async function mountVessel(canvas, hud) {
     /** Draw the current state without advancing it. */
     render() {
       controls.update();
-      renderer.render(scene, camera);
+      if (homeWorld && homeWorld.beforeRender) homeWorld.beforeRender(renderer, camera, scene);
+    renderer.render(scene, camera);
     },
     /** Base64 PNG of the current frame. Requires ?lab=1 (preserveDrawingBuffer). */
     snapshot() {
       controls.update();
-      renderer.render(scene, camera);
+      if (homeWorld && homeWorld.beforeRender) homeWorld.beforeRender(renderer, camera, scene);
+    renderer.render(scene, camera);
       return canvas.toDataURL("image/png");
     },
     /**
@@ -3968,6 +4652,8 @@ async function mountVessel(canvas, hud) {
   window.__astraVessel = {
     lab,
     setMood,
+    /** Read-only diagnostics for matching this pane to the canonical lease. */
+    viewStatus: () => ({active: viewActivity.isActive(), publisher: actionSources.session}),
     /** Co-regulation: her end of a shared breath. `.tap()` and `.hold(s)`
      *  are callable directly for testing without the keyboard. */
     breath: _breath ? _breath.coregulator : null,
@@ -4205,6 +4891,16 @@ async function mountVessel(canvas, hud) {
     attend: (id, hold) => _doIntent("attend", id, hold),
     approach: (id, hold) => _doIntent("approach", id, hold),
     take: (id, hold) => _doIntent("take", id, hold),
+    sit: (id, hold) => _useThing("sit", id, hold),
+    lie: (id, hold) => _useThing("lie", id, hold),
+    sleep: (id, hold) => _useThing("sleep", id, hold),
+    switch: (id, hold) => _useThing("switch", id, hold),
+    read: (id, hold) => _useThing("read", id, hold),
+    open: (id, hold) => _useThing("open", id, hold),
+    close: (id, hold) => _useThing("close", id, hold),
+    use: (id, hold) => _useThing("use", id, hold),
+    pick: (id, hold) => _useThing("pick", id, hold),
+    write: (id, hold) => _useThing("write", id, hold),
     queue: actionQueue,
     vrm: () => vrmDriver,
     debug: () => ({

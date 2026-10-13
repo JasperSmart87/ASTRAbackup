@@ -139,6 +139,43 @@ class WatchEvents(unittest.TestCase):
         self.assertIn("fuel", live.lower())
         wm.stop()
 
+    def test_audio_gap_is_saved_as_uncertain_timeline_evidence(self):
+        wm.start("YouTube")
+        sid = wm.session_id()
+        self.assertTrue(wm.note_audio_gap(
+            10, 14,
+            "The soundtrack segment was dropped before transcription.",
+            expected_session=sid))
+        rows = __import__('watch_timeline').all_events(sid)
+        self.assertEqual(rows[0]['kind'], 'audio_gap')
+        self.assertEqual(rows[0]['duration_s'], 4.0)
+        self.assertIn('dropped', rows[0]['reason'])
+        ev = wm.stop()
+        self.assertEqual(ev['audio_gap_count'], 1)
+        self.assertEqual(ev['audio_gap_seconds'], 4.0)
+
+    def test_repeated_video_updates_one_grouped_entry_and_recall(self):
+        wm.start("River Lanterns - YouTube")
+        wm.note("A woman walks toward the river after the storm.")
+        first = wm.stop()
+        wm.start("River Lanterns - YouTube")
+        wm.note("The woman returns and opens the lantern case.")
+        second = wm.stop()
+
+        self.assertEqual(first['video_key'], 'river lanterns')
+        self.assertEqual(second['video_key'], 'river lanterns')
+        self.assertEqual(second['watch_count'], 2)
+        entry = wm.video_entries()[0]
+        self.assertEqual(entry['watch_count'], 2)
+        self.assertEqual(entry['session_ids'], [first['id'], second['id']])
+        self.assertEqual(len(entry['viewings']), 2)
+
+        history = wm.read_history(question='Tell me about the River Lanterns video')
+        self.assertEqual(history['viewing_count'], 2)
+        text = ' '.join(row.get('text', '') for row in history['narrative']['timeline'])
+        self.assertIn('walks toward the river', text)
+        self.assertIn('opens the lantern case', text)
+
 
 class WatchRecall(unittest.TestCase):
     def test_lookup_has_a_watch_book(self):

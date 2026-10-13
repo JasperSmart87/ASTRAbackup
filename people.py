@@ -7,7 +7,8 @@ the persona prompt so conversation rests on shared history instead of
 restarting from persona each time (Jasper, 2026-08-12).
 
 State: people.json beside this file -- {name: entry}, atomic writes,
-human-readable, deletable without killing me. Never raises into a caller.
+human-readable. Unreadable books and failed saves raise so callers cannot
+acknowledge a change that was not retained.
 """
 from __future__ import annotations
 
@@ -17,12 +18,175 @@ import tempfile
 import threading
 import re
 import time
+import math
+import uuid
 from typing import Any, Dict, List
+import dialogue_context
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 STATE_PATH = os.path.join(BASE, "people.json")
 _LOCK = threading.RLock()
 _MAX_FACTS = 24
+_TOKEN_FRESH_S = 180.0
+_TOKEN_LIMIT = 8
+_TOKEN_MEANING = ('A visible object symbolizes this agent. This is not a physical sighting of '
+                  'the agent, proof they are online, or attribution of anyone\'s words.')
+
+
+def _identity(data, identity):
+    """Resolve IDs, case-insensitive names and existing links without creating records."""
+    if not isinstance(identity, str) or not identity.strip():
+        raise ValueError('Choose a registered agent by name or ID.')
+    needle = identity.strip().casefold()
+    targets = set()
+    for name, entry in data.items():
+        if not isinstance(entry, dict):
+            continue
+        aliases = entry.get('aliases', [])
+        if not isinstance(aliases, list) or any(not isinstance(alias, str) for alias in aliases):
+            raise ValueError('Saved identity aliases are malformed; retain and repair them first.')
+        labels = [name, entry.get('person_id', '')] + aliases
+        if not any(isinstance(label, str) and label.casefold() == needle for label in labels):
+            continue
+        target = name
+        visited = set()
+        while data[target].get('same_as'):
+            if target in visited:
+                raise ValueError('Identity links are circular; repair the record first.')
+            visited.add(target)
+            linked = data[target]['same_as']
+            keys = [key for key in data if isinstance(linked, str) and key.casefold() == linked.casefold()]
+            if len(keys) != 1 or not isinstance(data[keys[0]], dict):
+                raise ValueError('Identity link is unknown or ambiguous.')
+            target = keys[0]
+        targets.add(target)
+    if len(targets) != 1:
+        raise ValueError('Agent is unknown or ambiguous; confirm the individual.')
+    name = targets.pop()
+    return name, data[name]
+
+
+def _agent(data, identity):
+    name, entry = _identity(data, identity)
+    if entry.get('kind') != 'agent':
+        raise ValueError('This identity is not an agent; existing people are not reclassified.')
+    return name, entry
+
+
+def _object_phrases(raw):
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, (list, tuple)) or len(raw) > _TOKEN_LIMIT:
+        raise ValueError('Use at most eight object phrases.')
+    result = []
+    for phrase in raw:
+        if not isinstance(phrase, str) or any(ord(c) < 32 for c in phrase):
+            raise ValueError('Object phrases must be plain text.')
+        phrase = ' '.join(phrase.casefold().split())
+        if not 4 <= len(phrase) <= 60 or not any(c.isalnum() for c in phrase):
+            raise ValueError('Use object phrases of 4 to 60 characters.')
+        if phrase not in result:
+            result.append(phrase)
+    return result
+
+
+def _saved_phrases(entry):
+    token = entry.get('token', {})
+    if not isinstance(token, dict):
+        raise ValueError('The saved representation is malformed; retain and repair it first.')
+    raw = token.get('phrases')
+    if raw is None:
+        raw = [token['phrase']] if token.get('phrase') else []
+    return _object_phrases(raw)
+
+
+def _phrase_pattern(phrase):
+    return r'(?<!\w)' + r'\s+'.join(re.escape(word) for word in phrase.split()) + r'(?!\w)'
+
+
+def _overlap(left, right):
+    return bool(re.search(_phrase_pattern(left), right) or re.search(_phrase_pattern(right), left))
+
+
+def _representation_rows(data, strict=False):
+    rows = []
+    for identity, entry in data.items():
+        if not isinstance(entry, dict) or 'token' not in entry:
+            continue
+        try:
+            owner, primary = _identity(data, identity)
+            phrases = _saved_phrases(entry)
+            rows.extend((phrase, owner, primary) for phrase in phrases)
+        except ValueError:
+            if strict:
+                raise
+    return rows
+
+
+def register_agent(name, aliases=None):
+    """Local operator registration; no meeting, sighting or biometric reference is invented."""
+    if dialogue_context.is_discord():
+        raise ValueError('Agent registration is local only.')
+    if not isinstance(name, str) or any(ord(c) < 32 for c in name):
+        raise ValueError('Use a plain agent name.')
+    name = ' '.join(name.split())
+    if not 1 <= len(name) <= 60:
+        raise ValueError('Use an agent name of 1 to 60 characters.')
+    aliases = [] if aliases is None else aliases
+    if not isinstance(aliases, list) or len(aliases) > 8:
+        raise ValueError('Use at most eight identity aliases.')
+    normalized = []
+    for alias in aliases:
+        if not isinstance(alias, str) or any(ord(c) < 32 for c in alias):
+            raise ValueError('Identity aliases must be plain names.')
+        alias = ' '.join(alias.split())
+        if not 1 <= len(alias) <= 60:
+            raise ValueError('Use identity aliases of 1 to 60 characters.')
+        if alias.casefold() != name.casefold() and alias.casefold() not in [a.casefold() for a in normalized]:
+            normalized.append(alias)
+    with _LOCK:
+        data = _load()
+        for entry in data.values():
+            if isinstance(entry, dict):
+                saved_aliases = entry.get('aliases', [])
+                if not isinstance(saved_aliases, list) or any(not isinstance(a, str) for a in saved_aliases):
+                    raise ValueError('Saved identity aliases are malformed; retain and repair them first.')
+        # Names/aliases cannot take over an existing record of any kind.
+        labels = [name] + normalized
+        hits = []
+        for label in labels:
+            existing = []
+            for key, entry in data.items():
+                values = [key]
+                if isinstance(entry, dict):
+                    known = entry.get('aliases', [])
+                    values += ([entry.get('person_id', '')] + known) if isinstance(known, list) else []
+                if any(isinstance(v, str) and v.casefold() == label.casefold() for v in values):
+                    existing.append(key)
+            if existing:
+                owner, entry = _agent(data, label)
+                hits.append(owner)
+        if hits:
+            owner, entry = _agent(data, name)
+            if any(hit != owner for hit in hits):
+                raise ValueError('That identity alias belongs to another record.')
+        else:
+            owner = name
+            entry = {'name': name, 'kind': 'agent', 'created_at': round(time.time(), 3)}
+            data[owner] = entry
+        if 'person_id' in entry and (not isinstance(entry['person_id'], str)
+                or not entry['person_id'].strip() or len(entry['person_id']) > 80):
+            raise ValueError('The saved agent ID is malformed; repair it without changing identity.')
+        entry.setdefault('person_id', str(uuid.uuid4()))
+        if normalized:
+            old = entry.get('aliases', [])
+            if not isinstance(old, list):
+                raise ValueError('Saved identity aliases are malformed; repair them first.')
+            entry['aliases'] = old + [a for a in normalized if a.casefold() not in [str(v).casefold() for v in old]]
+        _save(data)
+        return {'canonical_name': owner, 'person_id': entry['person_id'], 'kind': 'agent',
+                'aliases': [a[:60] for a in entry.get('aliases', [])[:8] if isinstance(a, str)],
+                'representation': _token_context(owner, entry, time.time(), data)}
 
 
 def _load() -> Dict[str, Any]:
@@ -39,13 +203,21 @@ def _load() -> Dict[str, Any]:
 
 
 def _save(d: Dict[str, Any]) -> None:
+    tmp = None
     try:
-        fd, tmp = tempfile.mkstemp(dir=BASE, suffix=".tmp")
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(STATE_PATH)),
+                                   prefix=".people-", suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(d, fh, indent=2, ensure_ascii=False)
+            fh.flush()
+            os.fsync(fh.fileno())
         os.replace(tmp, STATE_PATH)
-    except OSError as _e:
-        print(f"[people] could not write {STATE_PATH}: {_e}", flush=True)
+    finally:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
 
 
 def _ensure(d: Dict[str, Any], name: str) -> Dict[str, Any]:
@@ -71,8 +243,8 @@ def saw(name: str, looking: bool = False):  # noqa: D401 -- see kind_of
         return 0.0
     with _LOCK:
         d = _load()
-        if str((d.get(name) or {}).get("kind") or "person") == "system":
-            return 0.0  # a part of me is never sighted
+        if str((d.get(name) or {}).get("kind") or "person") in ('agent', 'system', 'self', 'discord'):
+            return 0.0  # only a physically present person can supply camera sightings
         e = _ensure(d, name)
         prev = float(e.get("last_seen") or 0.0)
         now = time.time()
@@ -112,45 +284,37 @@ def set_token(name: str, phrase: str) -> bool:
     thought that a thing in the room could stand in for someone who has no
     face was his, and he had to ask twice before it was written down.
     """
-    raw = phrase if isinstance(phrase, (list, tuple, set)) else [phrase]
-    phrases = []
-    for one in raw:
-        one = " ".join(str(one or "").lower().split())[:60]
-        # Three characters is too short to be safe in prose: a two- or
-        # three-letter fragment will hit the inside of some other word and
-        # tell me somebody is here who is not.
-        if len(one) >= 4 and one not in phrases:
-            phrases.append(one)
-    name = str(name or "").strip()
-    if not name or not phrases:
-        return False
+    if dialogue_context.is_discord():
+        raise ValueError('Representation registration is local only.')
+    phrases = _object_phrases(phrase)
     with _LOCK:
         d = _load()
-        e = _ensure(d, name)
-        tok = dict(e.get("token") or {})
+        name, e = _agent(d, name)
+        previous = _saved_phrases(e)
+        for other, owner, _entry in _representation_rows(d, strict=True):
+            if owner != name and any(_overlap(candidate, other) for candidate in phrases):
+                raise ValueError('An overlapping object phrase belongs to another identity; use a distinctive description.')
+        tok = dict(e.get('token', {}))
         tok["phrases"] = phrases
-        tok["phrase"] = phrases[0]          # the one I say out loud
-        tok.setdefault("seen", 0)
+        tok["phrase"] = phrases[0] if phrases else ''
+        if previous != phrases:
+            tok['registered_at'] = time.time()
         e["token"] = tok
         _save(d)
     return True
 
 
 def token_phrases() -> Dict[str, str]:
-    """Every token I am watching for, as {phrase: whose it is}."""
+    """Unambiguous agent phrases only; ambiguous legacy registrations stay preserved."""
+    if dialogue_context.is_discord():
+        return {}
     out: Dict[str, str] = {}
-    for name, e in (_load() or {}).items():
-        if not isinstance(e, dict):
-            continue
-        tok = e.get("token") or {}
-        names = tok.get("phrases")
-        if not names:
-            one = str(tok.get("phrase") or "").strip()
-            names = [one] if one else []
-        for ph in names:
-            ph = str(ph or "").strip()
-            if ph:
-                out[ph] = name
+    rows = _representation_rows(_load())
+    for phrase, owner, entry in rows:
+        if entry.get('kind') == 'agent' and phrase in _saved_phrases(entry) and not any(
+                other_owner != owner and _overlap(phrase, other)
+                for other, other_owner, _entry in rows):
+            out[phrase] = owner
     return out
 
 
@@ -162,20 +326,83 @@ def saw_token(name: str) -> float:
     never seen. Presence by object is its own kind of knowing and is kept
     apart so I can always tell the two apart.
     """
-    name = str(name or "").strip()
-    if not name:
+    if dialogue_context.is_discord():
         return 0.0
     with _LOCK:
         d = _load()
-        e = _ensure(d, name)
-        tok = dict(e.get("token") or {})
-        prev = float(tok.get("last_at") or 0.0)
-        now = time.time()
-        tok["last_at"] = round(now, 3)
-        tok["seen"] = int(tok.get("seen") or 0) + 1
-        e["token"] = tok
+        name, e = _agent(d, name)
+        if not _saved_phrases(e):
+            raise ValueError('No object representation is registered for this agent.')
+        prev = _record_token(e, time.time())
         _save(d)
         return prev
+
+
+def _record_token(entry, now):
+    token = dict(entry.get('token', {}))
+    prev = token.get('last_at', 0.0)
+    seen = token.get('seen', 0)
+    if (type(seen) is not int or seen < 0 or type(prev) not in (int, float)
+            or not math.isfinite(prev) or prev < 0):
+        raise ValueError('Saved object observations are malformed; retain and repair them first.')
+    token.update(last_at=now, seen=seen + 1)
+    entry['token'] = token
+    return prev
+
+
+def _token_context(name, entry, now, data=None):
+    token = entry.get('token', {})
+    invalid = not isinstance(token, dict)
+    try:
+        phrases = _saved_phrases(entry)
+    except ValueError:
+        phrases, invalid = [], True
+    if data is not None:
+        rows = _representation_rows(data)
+        invalid = invalid or any(owner != name and any(_overlap(phrase, other) for phrase in phrases)
+                                 for other, owner, _entry in rows)
+    token = token if isinstance(token, dict) else {}
+    last = token.get('last_at', 0)
+    seen = token.get('seen', 0)
+    registered = token.get('registered_at', 0)
+    valid_time = type(last) in (int, float) and math.isfinite(last) and last >= 0
+    valid_registered = type(registered) in (int, float) and math.isfinite(registered) and registered >= 0
+    valid_seen = type(seen) is int and seen >= 0
+    age = now - last if valid_time and last > 0 else None
+    if invalid or not valid_time or not valid_seen or not valid_registered or (age is not None and age < 0):
+        status = 'invalid'
+    elif not phrases:
+        status = 'unregistered'
+    elif not last or registered > last:
+        status = 'not_observed'
+    else:
+        status = 'fresh' if age <= _TOKEN_FRESH_S else 'stale'
+    identity = entry.get('person_id', '')
+    return {'canonical_name': name[:60], 'person_id': identity[:80] if isinstance(identity, str) else '', 'kind': 'agent',
+            'phrases': phrases, 'observation': {'status': status,
+                'last_at': last if valid_time and last > 0 else None,
+                'age_s': round(age, 3) if age is not None and age >= 0 else None,
+                'seen': seen if valid_seen else 0, 'source': 'camera_description'},
+            'meaning': _TOKEN_MEANING,
+            'limits': ['Vision descriptions are interpretations and can be wrong.',
+                       'A stale observation does not establish present visibility or absence.',
+                       'Object registration never establishes who is speaking.']}
+
+
+def token_context(name, now=None):
+    """Bounded read-only symbolic evidence, never household evidence for Discord."""
+    if dialogue_context.is_discord():
+        return {}
+    now = time.time() if now is None else now
+    if type(now) not in (int, float) or not math.isfinite(now) or now <= 0:
+        raise ValueError('Use a finite current time.')
+    with _LOCK:
+        data = _load()
+        try:
+            name, entry = _agent(data, name)
+        except ValueError:
+            return {}
+        return _token_context(name, entry, now, data)
 
 
 def notice_tokens(description: str) -> List[str]:
@@ -185,20 +412,41 @@ def notice_tokens(description: str) -> List[str]:
     the laundry, the posters, the framed prints -- so this only reads what I
     have already said about the room.
     """
-    text = " ".join(str(description or "").lower().split())
-    if not text:
+    if dialogue_context.is_discord() or not isinstance(description, str):
         return []
-    # ONE OBJECT IS ONE SIGHTING. A token answers to several names on
-    # purpose -- teddy bear, teddy, stuffed bear -- and a description holding
-    # two of them was counting the same bear twice. Six aliases would have
-    # counted it six times, and the number would have climbed on its own
-    # without anything being in the room at all.
-    found = []
-    for phrase, who in token_phrases().items():
-        if phrase in text and who not in found:
-            saw_token(who)
-            found.append(who)
-    return found
+    text = ' '.join(description.casefold().replace('’', "'").split())
+    if not text or len(text) > 6000 or re.search(
+            r'\b(?:error|unavailable|blind|failed|could not|cannot|can\'t)\b', text):
+        return []
+    clauses = re.split(r'[.!?;]', text)
+    # Conservatively reject a clause that describes absence, uncertainty,
+    # recollection or quoted words, even if it also repeats the object name.
+    adverse = re.compile(r'\b(?:no|not|never|without|absent|gone|removed|missing|disappeared|'
+                         r'isn\'t|aren\'t|wasn\'t|weren\'t|may|might|could|perhaps|possibly|'
+                         r'previously|earlier|remember|used to|seems|appears|resembles|unclear|'
+                         r'uncertain|unconfirmed|nowhere|unseen|obscured|fail)\b|\b\w+n\'t\b|'
+                         r'\blooks like\b|["“”]')
+    with _LOCK:
+        data = _load()
+        rows = _representation_rows(data)
+        found = []
+        for phrase, owner, entry in rows:
+            if entry.get('kind') != 'agent' or owner in found or phrase not in _saved_phrases(entry):
+                continue
+            if any(other_owner != owner and _overlap(phrase, other)
+                   for other, other_owner, _entry in rows):
+                continue
+            # Any negative mention of any alias overrides a contradictory
+            # positive mention of this same object's representation.
+            aliases = [ph for ph, who, _e in rows if who == owner]
+            mentions = [clause for clause in clauses if any(
+                re.search(_phrase_pattern(alias), clause) for alias in aliases)]
+            if mentions and not any(adverse.search(clause) for clause in mentions):
+                _record_token(entry, time.time())
+                found.append(owner)
+        if found:
+            _save(data)
+        return found
 
 
 def spoke(name: str) -> None:
@@ -281,6 +529,19 @@ def register_discord(user_id: str, name: str) -> str:
         for n, e in d.items():
             if str(((e or {}).get("platform_ids") or {}).get("discord") or "") == user_id:
                 return n
+        # A display name is typed by whoever owns the account (a server nickname by
+        # anyone with Manage Nicknames): it is not an identity. A name that is already
+        # an entry (a person the camera knows, a part of me, another Discord account)
+        # is not theirs to take: they are filed apart, "Jasper (5666)", and `link`
+        # joins them by hand if they really are one.
+        if isinstance(d.get(name), dict):
+            for k in range(4, len(user_id) + 1):
+                apart = (name[:40 - k - 3] + " (" + user_id[-k:] + ")")
+                if not isinstance(d.get(apart), dict):
+                    name = apart
+                    break
+            else:
+                return ""                    # every way of telling them apart is taken: file no one
         e = _ensure(d, name)
         e["kind"] = "discord"
         pids = dict(e.get("platform_ids") or {})
@@ -389,16 +650,26 @@ def note_fact(name: str, text: str, source: str = "observed",
         d = _load()
         e = _ensure(d, name)
         facts = list(e.get("facts") or [])
-        if any(f.get("text") == text[:300] for f in facts):
+        if any(f.get("text") == text[:300] and _same_fact_scope(f) for f in facts):
             return False
         row = {"text": text[:300], "source": str(source)[:24],
-               "at": round(time.time(), 3)}
+               "at": round(time.time(), 3), **dialogue_context.metadata()}
         if category:
             row["category"] = str(category)[:16]
         facts.append(row)
         e["facts"] = facts
         _save(d)
         return True
+
+
+def _same_fact_scope(record):
+    """Dedup writes within their original audience, including legacy local facts."""
+    if dialogue_context.is_discord():
+        return dialogue_context.visible(record)
+    if 'dialogue_context' not in record and 'dialogue_scope' not in record:
+        return True
+    return (dialogue_context.matches(record.get('dialogue_context'))
+            and record.get('dialogue_scope') == dialogue_context.scope_key())
 
 
 def looks_age(name: str) -> float:
@@ -444,6 +715,8 @@ def set_style(name: str, text: str) -> bool:
 
 
 def impression(name: str) -> Dict[str, Any]:
+    if dialogue_context.is_discord():
+        return {"current": "", "revisions": []}
     with _LOCK:
         d = _load()
         e = d.get(str(name or "").strip()) or {}
@@ -497,7 +770,7 @@ def set_conversation_gist(name: str, gist: str) -> None:
         d = _load()
         e = _ensure(d, name)
         e["last_conversation"] = {"gist": gist[:400],
-                                  "at": round(time.time(), 3)}
+                                  "at": round(time.time(), 3), **dialogue_context.metadata()}
         _save(d)
 
 
@@ -520,6 +793,8 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
     fields say nothing -- silence over invention. `about` narrows the
     facts: a category word (like/dislike/event/story/habit/relation)
     pulls just that shelf; other words filter by content."""
+    if isinstance(max_facts, bool) or not isinstance(max_facts, int) or max_facts < 0:
+        raise ValueError('max_facts must be a nonnegative integer')
     given = str(name or "").strip()
     name = resolve(given)
     if not name:
@@ -527,6 +802,26 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
     e = _load().get(name)
     if not isinstance(e, dict):
         return ""
+    if dialogue_context.is_discord():
+        # Private/global identity history, camera observations, tone and the
+        # vessel have no room boundary. Only independently stamped facts can
+        # enter a remote biography.
+        facts = [f for f in e.get('facts', []) if dialogue_context.visible(f)
+                 and not f.get('superseded_at')]
+        ab = " ".join(str(about or "").lower().split())
+        cats = ('like', 'dislike', 'event', 'story', 'habit', 'relation', 'humour')
+        cat = next((c for c in cats if c in ab), '')
+        if cat:
+            facts = [f for f in facts if str(f.get('category', '')).startswith(cat)]
+        elif ab:
+            hits = [f for f in facts if ab in str(f.get('text', '')).lower()]
+            facts = hits or facts
+        lines = [name + ' -- records from this Discord conversation.']
+        lines.extend('  - ' + str(f.get('text', '')) for f in (facts[-max_facts:] if max_facts else []))
+        last = e.get('last_conversation') or {}
+        if dialogue_context.visible(last) and last.get('gist'):
+            lines.append('  last conversation: ' + str(last['gist']))
+        return '\n'.join(lines)
     try:
         met = time.strftime("%Y-%m-%d", time.localtime(
             float(e.get("first_met") or time.time())))
@@ -566,7 +861,7 @@ def biography(name: str, max_facts: int = 4, about: str = "") -> str:
     elif ab:
         hits = [f for f in facts if ab in str(f.get("text", "")).lower()]
         facts = hits or facts
-    for f in facts[-max_facts:]:
+    for f in (facts[-max_facts:] if max_facts else []):
         guess = " (my guess)" if f.get("source") == "inferred" else ""
         lines.append(f"  - {f.get('text')}{guess}")
     lc = e.get("last_conversation") or {}
@@ -599,6 +894,8 @@ def shared_memories(name: str, limit: int = 2) -> List[str]:
     """Sittings this person was part of, from the watch record
     (voice-labeled hearings, who= cues). File-based and cheap; called
     only from biography -- query time, never ambient."""
+    if dialogue_context.is_discord():
+        return []
     who = str(name or "").strip().lower()
     if not who:
         return []
@@ -641,14 +938,16 @@ def rhythm(name: str) -> str:
     before that I am still learning the house, and saying nothing is
     truer than guessing. Grounds my anticipation: 'something good is
     about to happen' can rest on when they actually tend to appear."""
+    if dialogue_context.is_discord():
+        return ""
     name = str(name or "").strip()
     if not name:
         return ""
     e = _load().get(name)
     if not isinstance(e, dict):
         return ""
-    if str(e.get("kind") or "person") == "system":
-        return ""  # a part of me has no hours
+    if str(e.get("kind") or "person") in ('agent', 'system', 'self', 'discord'):
+        return ""  # these records cannot establish physical household presence
     try:
         hrs = {int(k): int(v) for k, v in (e.get("hours") or {}).items()}
     except (TypeError, ValueError):
@@ -684,7 +983,7 @@ def untold_about_myself() -> str:
         if str(e.get("kind") or "") != "self":
             return ""
         for f in (e.get("facts") or []):
-            if f.get("text") and not f.get("told"):
+            if f.get("text") and not f.get("told") and dialogue_context.visible(f):
                 return str(f["text"])
         return ""
     except Exception:  # noqa: BLE001
@@ -701,7 +1000,7 @@ def mark_told_about_myself(text: str) -> bool:
             d = _load()
             e = d.get("Astra") or {}
             for f in (e.get("facts") or []):
-                if str(f.get("text") or "") == text and not f.get("told"):
+                if str(f.get("text") or "") == text and not f.get("told") and dialogue_context.visible(f):
                     f["told"] = round(time.time(), 3)
                     _save(d)
                     return True
@@ -714,6 +1013,10 @@ def known_names(kinds=None) -> List[str]:
     """Every name in my book, or only those of the given kinds
     (person, agent, system, ...). The old entries are all people."""
     d = _load()
+    if dialogue_context.is_discord():
+        d = {name: entry for name, entry in d.items() if isinstance(entry, dict)
+             and any(dialogue_context.visible(row) for row in
+                     list(entry.get('facts') or []) + list(entry.get('encounters') or []))}
     if not kinds:
         return sorted(d.keys())
     want = set(kinds)
@@ -733,6 +1036,12 @@ def digest_line(name: str, cap: int = 240) -> str:
     e = _load().get(name) if name else None
     if not isinstance(e, dict):
         return ""
+    if dialogue_context.is_discord():
+        facts = [f for f in (e.get('facts') or []) if f.get('text')
+                 and not f.get('superseded_at') and dialogue_context.visible(f)]
+        if not facts:
+            return ''
+        return ('About them in this room: ' + ' '.join(str(facts[-1]['text']).split()))[:max(40, int(cap or 240))]
     # MYSELF. Every phrase below is third person, because this line is for
     # somebody in the room with me. Pointed at my own entry it called me
     # "them" and dated my record as though I had met myself.

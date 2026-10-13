@@ -18,20 +18,88 @@ import re
 from typing import Optional
 
 _PATCH_RE = re.compile(r"^\s*PATCH\s*:\s*(.+)$", re.IGNORECASE | re.DOTALL)
+_EXCLUDED_DIRS = frozenset({
+    ".git", ".venv", "venv", "myenv", "site-packages", "node_modules",
+    "__pycache__", "_vendor", "astra_memories", "memory_backups", "logs",
+    "watch_timelines", "models", "adapters", "backup", "astra_release",
+    "nova_forge", "notes_archive",
+})
+_PRIVATE_NAMES = frozenset({
+    "traits.json", "beliefs.json", "oracle_state.json", "efficacy_policy.json",
+    "reasoner_memory.json", "affect.json", "project.json", "notes_to_jasper.txt",
+})
+_TEXT_EXTENSIONS = frozenset({
+    ".py", ".txt", ".md", ".rst", ".json", ".csv", ".tsv", ".cfg", ".ini",
+    ".toml", ".yml", ".yaml", ".html", ".js", ".mjs", ".css",
+})
+
+
+def _permitted_parts(workspace: str, candidate: str):
+    """Return lexical/resolved relative parts only when both stay in the root."""
+    try:
+        lexical_root = os.path.abspath(workspace)
+        root = os.path.realpath(lexical_root)
+        lexical = os.path.abspath(candidate)
+        resolved = os.path.realpath(lexical)
+        result = []
+        for base, path in ((lexical_root, lexical), (root, resolved)):
+            if os.path.normcase(os.path.commonpath((base, path))) != os.path.normcase(base):
+                return None
+            result.append(os.path.relpath(path, base).replace("\\", "/").split("/"))
+        return result
+    except (OSError, TypeError, ValueError):
+        return None
+
+
+def _allowed_path(workspace: str, candidate: str) -> bool:
+    """Use the caller-selected workspace/SI root; never escape it by a link."""
+    parts_list = _permitted_parts(workspace, candidate)
+    if parts_list is None:
+        return False
+    try:
+        for parts in parts_list:
+            if any(part.casefold() in _EXCLUDED_DIRS for part in parts[:-1]):
+                return False
+            name = parts[-1].casefold()
+            if (name in _PRIVATE_NAMES or name.startswith(".env")
+                    or ":" in name or os.path.splitext(name)[1] not in _TEXT_EXTENSIONS):
+                return False
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def _candidate(workspace: str, requested: str) -> Optional[str]:
+    requested = str(requested or "").strip().replace("\\", "/")
+    if not workspace or not requested or "\x00" in requested:
+        return None
+    if ".." in requested.split("/"):
+        return None
+    path = os.path.join(os.path.abspath(workspace), requested)
+    return path if _allowed_path(workspace, path) else None
 
 
 def _find_file(workspace: str, requested: str) -> Optional[str]:
     requested = requested.strip().replace("\\", "/")
-    if not workspace:
+    cand = _candidate(workspace, requested)
+    if cand is None:
         return None
-    cand = os.path.join(workspace, *requested.split("/"))
     if os.path.isfile(cand):
-        return cand
+        return os.path.realpath(cand)
     base = os.path.basename(requested)
-    for root, dirs, files in os.walk(workspace):
-        dirs[:] = [d for d in dirs if not d.startswith((".", "__"))]
+    for root, dirs, files in os.walk(os.path.abspath(workspace)):
+        kept = []
+        for directory in dirs:
+            parts_list = _permitted_parts(workspace, os.path.join(root, directory))
+            if (not directory.startswith((".", "__")) and parts_list is not None
+                    and not any(part.casefold() in _EXCLUDED_DIRS
+                                for parts in parts_list for part in parts)):
+                kept.append(directory)
+        dirs[:] = kept
         if base in files:
-            return os.path.join(root, base)
+            found = os.path.join(root, base)
+            if _allowed_path(workspace, found) and os.path.isfile(found):
+                return os.path.realpath(found)
     return None
 
 
@@ -50,6 +118,8 @@ def precheck_patch(workspace: str, command: str) -> Optional[str]:
                 f"Do not replace pipes with newlines as separators.")
     target, old_text = parts[0].strip(), parts[1].strip()
     new_text = parts[2].strip()
+    if _candidate(workspace, target) is None:
+        return "ERROR: PATCH target is outside the permitted workspace code/data surface."
     # Full-file rewrite affordance (2026-07-14): `PATCH: file | ALL | <whole new file>`
     # replaces the entire file, so a small model never has to reproduce old bytes
     # verbatim -- the #1 repair-loop failure class. Let it straight through; the

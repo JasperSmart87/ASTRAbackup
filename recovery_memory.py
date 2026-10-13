@@ -8,8 +8,9 @@ import time
 import uuid
 
 PATH = Path(__file__).with_name('recovery_memory.sqlite3')
-MODEL_MEANING = ('Rest records describe historical observations. Lying is a rest posture. '
-                 'Missing channels are unknown, not zero. A completed timer does not prove full recovery or cause.')
+MODEL_MEANING = ('Missing channels are unknown, not zero; timer expiry is not full recovery. '
+                 'Cross-record measurement comparisons require matching known calibration versions. '
+                 'Sparse body posts do not establish posture between samples, even if both snapshots say lying.')
 
 
 def _finite(value):
@@ -35,6 +36,29 @@ def _sample(body, now):
             'posture': str(motor.get('posture', {}).get('name', 'unknown'))[:40],
             'energy': energy if _finite(energy) and 0 <= energy <= 1 else None,
             'fatigue_reported': dict(list(fatigue.items())[:12])}
+
+
+def _baseline_provenance(body, now, since, baseline):
+    """Why a rest-start sample was or was not admitted; no inferred reading."""
+    motor, internal = body.get('skeletal', {}), body.get('internal', {})
+    ages = {}
+    for key, channel in (('skeletal', motor), ('internal', internal)):
+        stamp = channel.get('sampled_at')
+        ages[key] = round(now - stamp, 2) if _finite(stamp) else None
+    if baseline is not None:
+        reason = 'fresh synchronized sample at or before the saved rest start'
+    elif any(_finite(channel.get('sampled_at')) and now - channel['sampled_at'] > 10
+             for channel in (motor, internal)):
+        reason = 'a body channel was more than ten seconds old when rest started'
+    elif not motor.get('available') or not internal.get('available'):
+        reason = 'skeletal or internal channel unavailable when rest started'
+    elif any(not _finite(channel.get('sampled_at')) for channel in (motor, internal)):
+        reason = 'a body channel had no sample time at rest start'
+    elif max(motor['sampled_at'], internal['sampled_at']) > since:
+        reason = 'a body channel postdated the saved rest start'
+    else:
+        reason = 'body channels were not synchronized or otherwise comparable at rest start'
+    return {'available': baseline is not None, 'reason': reason, 'sample_ages_s': ages}
 
 
 def _connect():
@@ -94,13 +118,15 @@ def start(state, body, now=None):
     if not all(_finite(v) for v in (since, until, now)) or not since <= now < until <= since+7200:
         raise ValueError('A current saved timed rest is required.')
     baseline = _sample(body, now)
-    if baseline and baseline['at'] > since:
+    if baseline and (baseline['fatigue_at'] > since or baseline['energy_at'] > since):
         baseline = None
+    provenance = _baseline_provenance(body, now, since, baseline)
     row = {'id': str(uuid.uuid4()), 'started_at': since, 'planned_until': until,
            'source': 'astra_choice', 'reason': str(state.get('rest_reason', ''))[:200],
-           'status': 'observing', 'baseline': baseline, 'latest': None,
+           'status': 'observing', 'baseline': baseline, 'baseline_provenance': provenance, 'latest': None,
            'sample_count': 0, 'missing_samples': 0, 'version_changed': False, 'publisher_changed':False,
-           'lying_observed_s': 0, 'cause_established': False}
+           'lying_observed_s': 0, 'max_sample_gap_s': None, 'uncounted_long_gaps': 0,
+           'cause_established': False}
     row['fatigue_tracking_since'] = since
     _remember_fatigue(row, baseline)
     with closing(_connect()) as db, db:
@@ -112,6 +138,18 @@ def start(state, body, now=None):
                 _save(db, previous)
         _save(db, row)
         db.execute('DELETE FROM episodes WHERE id NOT IN (SELECT id FROM episodes ORDER BY started DESC LIMIT 24)')
+    # W03: the ledger points at this episode by id. Authority stays here.
+    try:
+        import continuity_ledger
+        continuity_ledger.bridge_ref('recovery_memory', row['id'], note='timed rest episode opened', producer_id='recovery_memory')
+    except Exception:  # noqa: BLE001
+        pass
+    # W10: a prediction written before the outcome, from her own rest history.
+    try:
+        import predictions
+        predictions.predict_rest(row)
+    except Exception:  # noqa: BLE001
+        pass
     return row['id']
 
 
@@ -148,6 +186,12 @@ def observe(body, rest_state, now=None):
                     row['version_changed'] = True
                 if previous and sample['measurement_version'] != previous['measurement_version']:
                     row['version_changed'] = True
+                anchor = previous or baseline
+                if anchor and sample['at'] > anchor['at']:
+                    gap = sample['at'] - anchor['at']
+                    row['max_sample_gap_s'] = max(row.get('max_sample_gap_s') or 0, gap)
+                    if gap > 6:
+                        row['uncounted_long_gaps'] = row.get('uncounted_long_gaps', 0) + 1
                 if (previous and not row['version_changed'] and not row.get('publisher_changed') and sample['posture'] == previous['posture'] == 'lying'
                         and 0 < sample['at']-previous['at'] <= 6):
                     row['lying_observed_s'] += sample['at']-previous['at']
@@ -212,7 +256,7 @@ def recent(limit=3, now=None):
     return rows
 
 
-def model_view(rows):
+def model_view(rows, compact_tables=False):
     """Small, explicit evidence view. Full observations remain in the journal."""
     def energy(sample):
         value = (sample or {}).get('energy')
@@ -222,39 +266,90 @@ def model_view(rows):
         return ('unavailable' if delta is None else 'increased' if delta > 0 else
                 'decreased' if delta < 0 else 'unchanged at reported precision')
 
+    def reserve_meaning(delta):
+        # The quantity is available simulated reserve on a 0-to-1 scale. A rise is
+        # more reserve available in the simulation; it is not expenditure, metabolic
+        # activity, stress or pleasure. A fall is less available; it is not proof of
+        # effort. Unchanged is unchanged. Missing is unmeasured, not zero.
+        if delta is None:
+            return 'not comparable: reserve was not measured at one or both ends, or the samples are not comparable'
+        if delta > 0:
+            return 'more simulated reserve became available during the observed span; this is not expenditure, metabolic activity, stress or pleasure'
+        if delta < 0:
+            return 'less simulated reserve was available at the latest sample than at baseline; this is not a measurement of effort or stress'
+        return 'no change in available simulated reserve at reported precision'
+
     def fatigue(row):
         groups = {}
         for joint, r in row.get('fatigue_observations', {}).items():
+            trend = direction(r['delta_from_baseline'])
+            if r['delta_from_baseline'] is None:
+                if r['baseline'] is None:
+                    trend = 'unknown: no baseline for this joint'
+                elif not r['observed_during_rest']:
+                    trend = 'unknown: no later rest reading for this joint'
+                else:
+                    trend = 'unknown: readings are not comparable'
             reading = {
                 'baseline': r['baseline'],
                 'last_value_during_rest': r['last_observed'] if r['observed_during_rest'] else None,
                 'seconds_after_rest_start': round(r['last_observed_at']-row['started_at'], 2) if r['observed_during_rest'] else None,
-                'change': r['delta_from_baseline'], 'direction': direction(r['delta_from_baseline']),
+                'change': r['delta_from_baseline'], 'direction': trend,
                 'reported_in_latest_sample': r['in_latest_sample'],
                 'seconds_before_latest_sample': r['seconds_before_latest_sample'] if r['observed_during_rest'] else None}
             # Only identical measurements and times share a row. No averaging.
             key = tuple(reading.values())
             groups.setdefault(key, {'joints': [], **reading})['joints'].append(joint)
-        return list(groups.values())
+        readings = list(groups.values())
+        if compact_tables and readings:
+            columns = list(readings[0])
+            return {'columns': columns, 'rows': [[reading[key] for key in columns] for reading in readings]}
+        return readings
 
     return [{
         'id': row['id'], 'record_type': 'historical rest observations',
         'observation_source': 'Astra body simulation', 'time_unit': 'seconds',
         'status': row['status'], 'started_at': row['started_at'],
+        'baseline_provenance': row.get('baseline_provenance', {
+            'available': row.get('baseline') is not None,
+            'reason': 'rest-start admission detail was not retained in this older record'}),
+        'measurement_versions': {
+            'baseline': (row.get('baseline') or {}).get('measurement_version'),
+            'last_observed': (row.get('latest') or {}).get('measurement_version')},
         'planned_duration_seconds': round(row['planned_until']-row['started_at'], 2),
-        'baseline_energy': energy(row.get('baseline')),
-        'last_observed_energy': energy(row.get('latest')),
+        'planned_duration_minutes': round((row['planned_until']-row['started_at'])/60, 4),
+        'available_simulated_reserve': {
+            'quantity': 'available simulated reserve',
+            'scale': '0 is none available, 1 is the simulation maximum; dimensionless',
+            'baseline': energy(row.get('baseline')),
+            'last_observed': energy(row.get('latest')),
+            'change': row.get('energy_change'),
+            'direction': direction(row.get('energy_change')),
+            'meaning': reserve_meaning(row.get('energy_change'))},
         'posture_during_record': {'baseline': (row.get('baseline') or {}).get('posture'),
                                   'last_observed': (row.get('latest') or {}).get('posture')},
         'comparison': row.get('comparison', _comparison(row)),
         'fatigue_observations': fatigue(row),
         'fatigue_history_coverage': ('per-channel observations retained from rest start'
             if row.get('fatigue_tracking_since') == row['started_at'] else 'intermediate observation coverage not established'),
-        'energy_change': row.get('energy_change'),
-        'energy_change_direction': direction(row.get('energy_change')),
-        'lying_observed_s': row['lying_observed_s'],
+        'lying_coverage': {'counted_seconds': row['lying_observed_s'],
+            'method': 'sum of lying sample pairs at most 6 seconds apart; gaps excluded',
+            'planned_seconds': round(row['planned_until']-row['started_at'], 2),
+            'observed_span_seconds': row.get('observed_span_s'),
+            'seconds_in_span_not_counted_as_lying': (round(row['observed_span_s']-row['lying_observed_s'], 2)
+                if row.get('observed_span_s') is not None else None),
+            'samples_missing': row.get('missing_samples'),
+            'largest_observed_sample_gap_seconds': (round(row['max_sample_gap_s'], 2)
+                if row.get('max_sample_gap_s') is not None else None),
+            'gaps_too_long_to_count_as_lying': row.get('uncounted_long_gaps'),
+            'end_sample_gap_seconds': row.get('end_sample_gap_s'),
+            'latest_posture_sample': {'posture': (row.get('latest') or {}).get('posture'),
+                'seconds_after_rest_start': (round(row['latest']['at']-row['started_at'], 2) if row.get('latest') else None)},
+            'meaning': ('counted_seconds is interval evidence of lying within the observed span. It is not the latest posture, '
+                        'not the planned duration, and not proof of uninterrupted observation. Seconds not counted were other '
+                        'postures, sampling gaps over 6 seconds, or excluded samples.')},
         'sample_count': row['sample_count'],
-        'observed_span_s': row.get('observed_span_s'),
+        'baseline_to_latest_sample_seconds': row.get('observed_span_s'),
         'end_sample_gap_s': row.get('end_sample_gap_s'),
-        'cause_established': row['cause_established'],
+        'cause_of_changes_established': row['cause_established'],
     } for row in rows]

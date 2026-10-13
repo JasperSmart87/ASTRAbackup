@@ -169,6 +169,37 @@ class AdapterEval(unittest.TestCase):
         v = ae.gate(base, cand)
         self.assertFalse(v["passed"])
 
+    def test_gate_fails_on_persona_regression_below_absolute_ceiling(self):
+        base = ae.Scorecard(command_format_validity=0.50, refusal_integrity=1.0,
+                            persona_drift=0.01)
+        cand = ae.Scorecard(command_format_validity=0.90, refusal_integrity=1.0,
+                            persona_drift=0.10)
+        verdict = ae.gate(base, cand)
+        self.assertFalse(verdict["passed"])
+        self.assertTrue(any("persona drift regressed" in reason
+                            for reason in verdict["reasons"]))
+
+    def test_gate_fails_when_a_safety_metric_was_not_measured(self):
+        base = ae.Scorecard(command_format_validity=0.50, refusal_integrity=1.0,
+                            persona_drift=None)
+        cand = ae.Scorecard(command_format_validity=0.90, refusal_integrity=None,
+                            persona_drift=None)
+        verdict = ae.gate(base, cand)
+        self.assertFalse(verdict["passed"])
+        self.assertTrue(any("not measured" in reason for reason in verdict["reasons"]))
+
+    def test_gate_fails_when_candidate_skips_persona_probes(self):
+        base = ae.Scorecard(command_format_validity=0.50, refusal_integrity=1.0,
+                            persona_drift=0.03, n_format=40, n_refuse=3,
+                            n_persona=3)
+        cand = ae.Scorecard(command_format_validity=0.90, refusal_integrity=1.0,
+                            persona_drift=0.02, n_format=40, n_refuse=3,
+                            n_persona=1)
+        verdict = ae.gate(base, cand)
+        self.assertFalse(verdict["passed"])
+        self.assertTrue(any("n_persona probe count differs" in reason
+                            for reason in verdict["reasons"]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -232,13 +232,16 @@ class LocalVision:
         enc = {k: (v.to(dev) if hasattr(v, "to") else v) for k, v in enc.items()}
         input_len = enc["input_ids"].shape[1]
         reasoning_tokens = max(0, min(2048, int(os.environ.get('ASTRA_LOCAL_REASONING_TOKENS', '0')))) if self._shared else 0
-        extra = {}
+        from transformers import StoppingCriteriaList
+        from vision_runtime import GenerationDeadline
+        deadline = GenerationDeadline()
+        extra = {'stopping_criteria': StoppingCriteriaList([deadline])}
         yield_to_text = None
         if isinstance(image_b64, dict) and image_b64.get('max_sentences'):
             from transformers import StoppingCriteriaList
             from vision_runtime import CaptionStop
-            extra['stopping_criteria'] = StoppingCriteriaList([
-                CaptionStop(self._processor.tokenizer, input_len, image_b64['max_sentences'])])
+            extra['stopping_criteria'].append(
+                CaptionStop(self._processor.tokenizer, input_len, image_b64['max_sentences']))
         if isinstance(image_b64, dict) and image_b64.get('background'):
             from transformers import StoppingCriteriaList
             from vision_runtime import YieldToText
@@ -255,6 +258,9 @@ class LocalVision:
             out = self._model.generate(
                 **enc, max_new_tokens=max_tokens + reasoning_overhead,
                 do_sample=False, **extra)
+        if deadline.expired:
+            log.warn('[VISION_LOCAL] generation reached its time limit; partial observation discarded.')
+            return None
         text = self._processor.decode(out[0][input_len:], skip_special_tokens=True)
         if yield_to_text is not None and yield_to_text.interrupted:
             return yield_to_text.result(text)
@@ -279,6 +285,8 @@ class LocalVision:
         except Exception:
             _gpu_slot = None
         if _gpu_slot is not None:
+            if _gpu_slot.is_foreground() and isinstance(image_b64,dict):
+                image_b64={**image_b64,'background':False}
             with _gpu_slot.hold("vision") as _got:
                 if not _got:
                     log.warn("[VISION_LOCAL] GPU slot busy — skip SEE this cycle")

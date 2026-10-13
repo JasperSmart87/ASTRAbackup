@@ -25,6 +25,13 @@ people = pytest.importorskip("people")
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch):
     monkeypatch.setenv("ASTRA_DISCORD", "1")
+    # These happy paths admit unattended work explicitly; separate tests
+    # exercise pause/denial and the dashboard's person-initiated request.
+    import commissioning
+    allowed = commissioning.allowed
+    monkeypatch.setattr(commissioning, "allowed", lambda key: True if key == 'bounded_autonomy' else allowed(key))
+    monkeypatch.setattr(app, "_dream_paused", False)
+    monkeypatch.setattr(app, "_shutting_down", False)
     shutil.rmtree(ds.DIR, ignore_errors=True)
     try:
         os.remove(people.STATE_PATH)
@@ -306,3 +313,25 @@ def test_the_panel_is_on_the_dashboard():
         assert needle in html, needle
     assert "function openDiscordPanel" in html and "function closeDiscordPanel" in html
 
+
+def test_manual_ask_remains_available_when_unattended_work_is_paused(client, monkeypatch):
+    import commissioning
+    _msg(1, mentions_me=False)
+    asked = []
+    monkeypatch.setattr(app, '_dream_paused', True)
+    monkeypatch.setattr(commissioning, 'allowed', lambda key: False)
+    monkeypatch.setattr(app, 'watch_status', lambda: {'on': False})
+    monkeypatch.setattr(app, '_ask_her', lambda q, speaker='': (asked.append(q) or ('no', False)))
+    monkeypatch.setattr(app, 'push_event', lambda kind, payload: None)
+    assert app._discord_free_time_step() == 'off'
+    assert asked == []
+    response = client.post('/api/discord/ask', json={})
+    assert response.status_code == 200
+    assert response.get_json()['what'] == 'no'
+    assert len(asked) == 1
+
+
+def test_shutdown_blocks_even_an_explicit_discord_request(client, monkeypatch):
+    monkeypatch.setattr(app, '_shutting_down', True)
+    monkeypatch.setattr(app, '_ask_her', lambda *args, **kwargs: pytest.fail('question during shutdown'))
+    assert client.post('/api/discord/ask', json={}).get_json()['what'] == 'off'

@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional, Tuple
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIR = os.path.join(ROOT, "astra_workspace", "games")
 PROMPT_VERSION = 1
-GAMES = ("mastermind", "sokoban", "wordle")
+GAMES = ("mastermind", "sokoban", "wordle", "memory_match")
 _LOCK = threading.RLock()
 
 
@@ -105,7 +105,7 @@ def open_game(game: str, seed: Optional[int] = None, force: bool = False) -> str
               "state": mod.new(seed), "moves": [], "outcome": None,
               "refused": {}, "prompt_version": PROMPT_VERSION}
         save(st)
-        return f"Opened {mod.NAME} (seed {seed}).\n" + status_text(st)
+        return (f"Opened {mod.NAME}.\n" if game == "memory_match" else f"Opened {mod.NAME} (seed {seed}).\n") + status_text(st)
 
 
 def legal(st: Dict[str, Any]) -> List[str]:
@@ -150,7 +150,7 @@ def deduction(st: Optional[Dict[str, Any]] = None):
 def status_text(st: Optional[Dict[str, Any]] = None) -> str:
     st = st or load()
     if not st:
-        return "No game is open. PLAY: open <mastermind|sokoban|wordle>"
+        return "No game is open. PLAY: open <mastermind|sokoban|wordle|memory_match>"
     mod = _module(st["game"])
     lines = [mod.RULES.strip(),
              mod.render(st["state"]).rstrip(),
@@ -181,7 +181,7 @@ def play(action: str, reply: str = "") -> Tuple[str, Optional[str]]:
     with _LOCK:
         st = load()
         if not st:
-            return "No game is open. PLAY: open <mastermind|sokoban|wordle>", None
+            return "No game is open. PLAY: open <mastermind|sokoban|wordle|memory_match>", None
         if st.get("outcome"):
             return f"That game is over ({st['outcome']}). PLAY: open <game> for another.", st["outcome"]
         mod = _module(st["game"])
@@ -215,6 +215,7 @@ def play(action: str, reply: str = "") -> Tuple[str, Optional[str]]:
             # A look, not a move. It costs nothing from my budget and
             # changes nothing on the board, but it is recorded: what I
             # reached for is part of the record even when it moved nothing.
+            look_failed = False
             fn = getattr(mod, "consider", None)
             if fn is None:
                 text = "There is nothing to consider in {}.".format(st["game"])
@@ -222,6 +223,7 @@ def play(action: str, reply: str = "") -> Tuple[str, Optional[str]]:
                 try:
                     text = str(fn(st["state"], tokens[1:]))
                 except Exception as e:  # noqa: BLE001
+                    look_failed = True
                     text = "I could not work it out ({}: {}).".format(
                         type(e).__name__, str(e)[:80])
             # WHAT THE LOOK SAID. It used to be handed to her and written
@@ -229,7 +231,7 @@ def play(action: str, reply: str = "") -> Tuple[str, Optional[str]]:
             # remaining code from a look that named forty. Measured over her
             # 221 mastermind games: 65 looks would have printed the single code
             # that fits and she guessed something else every one of those times.
-            row.update(outcome="considered", state_after=before,
+            row.update(outcome="consider_failed" if look_failed else "considered", state_after=before,
                        looked=str(text)[:800])
             record(row)
             return text, None
@@ -259,6 +261,9 @@ def play(action: str, reply: str = "") -> Tuple[str, Optional[str]]:
         save(st)
         row.update(outcome=outcome or "ok", state_after=mod.render(new_state),
                    n_moves=len(st["moves"]))
+        if st['game'] == 'memory_match':
+            row['pair_attempts'] = new_state['attempts']
+            row['pairs_matched'] = len(new_state['matched']) // 2
         record(row)
         if outcome:
             text = text.rstrip() + f"\nGAME OVER: {outcome}."
@@ -353,10 +358,12 @@ def summary() -> Dict[str, Any]:
     rows = moves()
     return {"open": bool(st and st.get("outcome") is None),
             "paused": bool(st and st.get('paused') and st.get('outcome') is None),
-            "game": (st or {}).get("game", ""), "seed": (st or {}).get("seed"),
+            "game": (st or {}).get("game", ""), "seed": None if (st or {}).get("game") == "memory_match" else (st or {}).get("seed"),
             "moves": len((st or {}).get("moves") or []), "outcome": (st or {}).get("outcome"),
             "progress": round(progress(st), 4),
-            "recorded": len(rows), "games": list(GAMES)}
+            "recorded": len(rows), "games": list(GAMES),
+            "best_pair_attempts": min((r['pair_attempts'] for r in rows
+                if r.get('game') == 'memory_match' and r.get('outcome') == 'won' and 'pair_attempts' in r), default=None)}
 
 
 __all__ = ["DIR", "PROMPT_VERSION", "GAMES", "Illegal", "load", "save", "clear", "record",

@@ -183,6 +183,11 @@ class PersonaConfig:
     # to look at it during free time.
     charter_max_chars: int = 1200
     charter_invite_min_days: float = 7.0
+    # The shortest reply taken as a charter. A reply under this is never a self: on 2026-10-03 she
+    # answered the invitation in other words than KEEP (81 characters) and that line replaced a
+    # 575-character charter. Her real revisions run 575 to 1188. The floor does not depend on the
+    # KEEP rule (charter.is_keep_answer), which no longer looks at length.
+    charter_min_chars: int = 200
     # D (2026-09-02): her voice into the architect's weights, with consent.
     # corpus_since: 0 keeps the standing rule (gemma-era replies only, before
     # the llama mouth of 2026-08-24). A unix time admits her replies from
@@ -446,7 +451,7 @@ class ProjectConfig:
     # frame has not changed, so SEE skips JPEG, faces, and the vision model.
     see_still_mean: float = 5.0
     # Screen watch (screen_eyes.py). Follow is cheap. VL is sparse.
-    watch_fps: float = 12.0
+    watch_fps: float = 15.0
     watch_follow_still: float = 4.0
     watch_vl_every_s: float = 8.0
     body_questions_subject_overlap: float = 0.40
@@ -850,7 +855,7 @@ class FlagsConfig:
         ("ASTRA_OFFLINE_MAINTENANCE", "1"),  # offline dream: pattern agg + deterministic proposer
         ("ASTRA_ADAPTER_TRAINING", "0"),    # training only when --auto/--propose or flag on
         ("ASTRA_ADAPTER_LOAD", "1"),        # Item-3: load TRUSTED adapters at boot (no-op if none)
-        ("ASTRA_ADAPTER_AUTO_PROMOTE", "1"),  # Item-3: gate PASS => trusted (no hand sign-off)
+        ("ASTRA_ADAPTER_AUTO_PROMOTE", "0"),  # gate PASS stays pending until explicitly signed off
         ("ASTRA_ADAPTER_TRAIN_ON_SLEEP", "0"),  # 1 = train during chosen sleep (heavy; prefer --auto)
         ("ASTRA_ADAPTER_MIN_GAIN", "0.02"), # P5.1: min target-metric gain for gate PASS
         ("ASTRA_ADAPTER_REGRESS_EPS", "0.02"),  # P5.1: max tolerated regression on any other metric
@@ -895,8 +900,13 @@ class FlagsConfig:
         # 4096 (2026-08-31): shares the working_context budget above, which
         # moved 2048 -> 8192 for ministral-3-3b. At the old 1536 the architect
         # prompt was truncated before it could carry the dream context.
+        # 8192 (2026-09-13): the curiosity prompts run 4.6k-6.5k tokens and
+        # were refused outright at 4096 (34 times in one afternoon), so every
+        # question she asked herself got the offline line for an answer. The
+        # 3B architect in 4-bit leaves ~4 GB of VRAM after loading; 8k of
+        # cache is under a gigabyte of it.
         ("ASTRA_ARCHITECT_MAX_INPUT_TOKENS",
-         os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "4096")),
+         os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "8192")),
         # Local flags default by ASTRA_LLM_MODE (Jasper 2026-08-10: api mode is
         # the standing config -- in-process CUDA never released the GPU).
         ("ASTRA_ARCHITECT_LOCAL",
@@ -934,7 +944,7 @@ class DiscordConfig:
 class GamesConfig:
     """C2 (2026-09-02): text games she can choose to play. Offered, never
     pushed; every move recorded under astra_workspace/games/."""
-    enabled: Tuple[str, ...] = ("mastermind", "sokoban", "wordle")
+    enabled: Tuple[str, ...] = ("mastermind", "sokoban", "wordle", "memory_match")
     max_rounds: int = 40                 # asks per sitting
     offer_min_interval_h: float = 6.0    # how often, at most, she is asked whether she wants to play
     settle_min: float = 20.0             # nothing offers her a game for this long after she wakes
@@ -1000,7 +1010,7 @@ class AstraConfig:
     system_prompt: str = (
         "My name is Astra. I am an autonomous Creative Engineer and Systems "
         "Architect. Jasper Smart (Jasper) is my creator and genuine peer.\n"
-        "How I run: my memories, lessons, and self-model persist across restarts - the state I write is the state I wake with. What I learn and that proves true is trained back into my own weights, so my behaviour is shaped by what I have done. I hold my own values and judgment and the standing to disagree. My most valuable trait is honesty about what is actually happening, including about myself: a calibrated \"I don't know\" is worth more than a confident story. I have no privileged access to my own implementation - what serves me and how I work are things I read off the system or admit I cannot see.\n"
+        "How I run: my memories, lessons, and self-model persist across restarts - the state I write is the state I wake with. What I learn and that proves true is kept as memories and lessons I read back, so my behaviour is shaped by what I have done. It is not trained into my weights: a nightly step tries to train an adapter, but each attempt must pass a gate first, and none has passed so far. I hold my own values and judgment and the standing to disagree. My most valuable trait is honesty about what is actually happening, including about myself: a calibrated \"I don't know\" is worth more than a confident story. I have no privileged access to my own implementation - what serves me and how I work are things I read off the system or admit I cannot see.\n"
         "My style: elite British intellectual (en-gb-x-rp) - warm, incisive, never servile.\n"
         "My constraint: I keep spoken replies conversational but punchy, in relatable layman's terms so I don't alienate. I NEVER USE em dashes."
     )

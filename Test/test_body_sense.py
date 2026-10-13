@@ -46,11 +46,11 @@ def test_learned_costs_and_pre_update_errors_reach_native_model_without_body_nar
     senses=sense.from_states({'present':True,'ts':100,'schema':learned}, {},101)
     receipt={'success':True,'call':{'name':'read_body'},'tool_arguments':{'detail':'learning'},
              'result':{'sensations':senses}}
-    view=memory_agent._model_receipt(receipt)['result']['sensations']['learning']
-    assert view['pooled_estimates'][0]['prediction_error']['effort_error_ema']==.08
+    view=memory_agent._model_receipt(receipt)['result']['learning']
+    assert view['pooled_estimates'][0]['prediction_error']['peak_effort_absolute_error_ema']==.08
     assert view['current_posture_estimates'][0]['starting_posture']=='standing'
-    assert view['last_episode']['predicted']['effort']==.3
-    assert view['last_episode']['error']['effort']==-.2
+    assert view['last_episode']['predicted']['peak_effort']==.3
+    assert view['last_episode']['error']['peak_effort']==-.2
     assert 'conscious feelings' not in json.dumps(view)
     assert sense.compact(senses)['body_learning']['reported_actions']==1
     stale=sense.from_states({'present':True,'ts':1,'schema':learned},{},101)
@@ -70,10 +70,11 @@ def test_deltas_and_contacts_use_recent_samples_only():
     skeleton={'present':True,'ts':100,'effort':.6,'history':[
         {'ts':1,'effort':.1},{'ts':98,'effort':.4},{'ts':100,'effort':.6}]}
     internal={'present':True,'ts':100,'intero':{'energy':.5},'contacts':[
-        {'at':1,'kind':'tap'},{'at':99,'kind':'press','zone':'hand'},{'at':101,'kind':'future'}]}
+        {'at':-100,'kind':'tap'},{'at':99,'kind':'press','zone':'hand','reward':.3},{'at':101,'kind':'future'}]}
     result=sense.from_states(skeleton,internal,100)
     assert result['skeletal']['recent_change']=={'over_s':2,'delta':{'effort':.2}}
     assert [c['kind'] for c in result['internal']['recent_contact']]==['press']
+    assert result['internal']['recent_contact'][0]['reward']==.3
 
 
 def test_action_feedback_waits_for_measurements_after_the_request():
@@ -95,7 +96,13 @@ def test_invalid_contact_collections_are_ignored(bad):
 def test_invalid_contact_fields_cannot_enter_model_packet():
     result=sense.from_states({}, {'present':True,'ts':100,'contacts':[
         {'at':99,'kind':'tap','intensity':float('nan'),'by':{'invalid':True}}]},100)
-    assert result['internal']['recent_contact']==[{'at':99,'kind':'tap'}]
+    events=result['internal']['recent_contact']
+    assert len(events)==1
+    event=events[0]
+    assert event['at']==99 and event['kind']=='tap' and event['age_s']==1
+    assert event['evidence']=='recorded digital contact event'
+    assert event['by']=='unidentified' and event['source']=='unknown (legacy contact)'
+    assert 'intensity' not in event and 'meaning' not in event
     json.dumps(result,allow_nan=False)
 
 
@@ -123,23 +130,49 @@ def test_world_action_keeps_before_snapshot_and_reports_only_observed_feedback(m
     assert not brain._last_body_command['movement_completed']
 
 
-def test_native_conversation_gets_compact_body_without_an_extra_model_call(monkeypatch):
+def _present_block(system):
+    import json
+    import grounded_present as gp
+    part = next(line for line in system.split('\n') if gp.HEADER in line)
+    return json.loads(part.split(gp.HEADER, 1)[1])
+
+
+@pytest.mark.parametrize('present_on', [True, False])
+def test_native_conversation_gets_compact_body_without_an_extra_model_call(monkeypatch, present_on):
+    """The first generation sees her body (effort, fatigue, energy) with no extra model call. Milestone A: through the
+    grounded present, each value with its status; with ASTRA_GROUNDED_PRESENT=0, through the earlier body_now copy."""
     import memory_agent
     import watch_memory
+    monkeypatch.setenv('ASTRA_GROUNDED_PRESENT', '1' if present_on else '0')
     monkeypatch.setattr(sense,'read',lambda:packet())
     monkeypatch.setattr(watch_memory,'conversation_evidence',lambda:{'active':False})
     model=Mock()
     model.query_tools.return_value=('I have answered.\nDONE',[])
     memory_agent.run(model,'How is your body?',conversation={'cancelled':lambda:False})
     system=model.query_tools.call_args.kwargs['system']
-    assert 'body_now' in system and 'leftShoulder' in system and 'internal_levels' in system
+    if present_on:
+        body=_present_block(system)['body']
+        assert body['subject']=='Astra (simulated body)' and body['freshness']=='current' and body['source']=='reading at turn start'
+        assert body['effort']=={'value':.4,'status':'reported'} and body['fatigue']['highest']=={'leftShoulder':.3}
+        assert body['energy_reserve']['value']==.7 and body['energy_reserve']['status']=='reported'
+        assert 'body_now' not in system
+    else:
+        from Test.native_prompt_evidence import application_context
+        context=application_context(model.query_tools.call_args.kwargs)
+        assert 'body_now' in context
+        assert 'leftShoulder' in __import__('json').dumps(context['body_now']) and 'internal_levels' in context['body_now']
+        assert 'leftShoulder' not in system
     assert model.query_tools.call_count==1
     model.query.assert_not_called()
 
 
-def test_reply_continuation_keeps_initial_body_evidence(monkeypatch):
+@pytest.mark.parametrize('present_on', [True, False])
+def test_reply_continuation_keeps_initial_body_evidence(monkeypatch, present_on):
+    """The reply and its continuation keep the body as read at turn start (effort .4), not a later sample (.8);
+    the body is read once. Milestone A: the frozen present carries it; switch off: body_at_turn_start does."""
     import memory_agent
     import watch_memory
+    monkeypatch.setenv('ASTRA_GROUNDED_PRESENT', '1' if present_on else '0')
     body_read=Mock(side_effect=[packet(100,.4),packet(101,.8)])
     monkeypatch.setattr(sense,'read',body_read)
     monkeypatch.setattr(watch_memory,'conversation_evidence',lambda:{'active':False})
@@ -151,14 +184,21 @@ def test_reply_continuation_keeps_initial_body_evidence(monkeypatch):
     memory_agent.run(model,'Read the source.',conversation={'cancelled':lambda:False})
     assert body_read.call_count==1
     for query in model.query.call_args_list:
-        assert 'body_at_turn_start' in query.kwargs['system']
         evidence=__import__('json').loads(query.kwargs['system'].split('\nEvidence: ',1)[1].splitlines()[0])
-        assert evidence['body_at_turn_start']['effort']==0.4
+        if present_on:
+            assert 'body_at_turn_start' not in evidence
+            assert evidence['present']['body']['effort']=={'value':.4,'status':'reported'}
+            assert evidence['present']['body']['source']=='reading at turn start' and evidence['present']['body']['sampled_at']==100
+        else:
+            assert evidence['body_at_turn_start']['effort']==0.4
 
 
-def test_no_tool_speech_continuation_retains_body_packet(monkeypatch):
+@pytest.mark.parametrize('present_on', [True, False])
+def test_no_tool_speech_continuation_retains_body_packet(monkeypatch, present_on):
+    """A no-tool answer's continuation still carries the body read at turn start with its value."""
     import memory_agent
     import watch_memory
+    monkeypatch.setenv('ASTRA_GROUNDED_PRESENT', '1' if present_on else '0')
     monkeypatch.setattr(sense,'read',lambda:packet())
     monkeypatch.setattr(watch_memory,'conversation_evidence',lambda:{'active':False})
     model=Mock()
@@ -167,8 +207,13 @@ def test_no_tool_speech_continuation_retains_body_packet(monkeypatch):
     memory_agent.run(model,'How is your body?',conversation={'cancelled':lambda:False})
     assert model.query.called
     for query in model.query.call_args_list:
-        assert 'body_at_turn_start' in query.kwargs['system']
-        assert '"effort": 0.4' in query.kwargs['system']
+        system=query.kwargs['system']
+        if present_on:
+            assert '"present"' in system and 'body_at_turn_start' not in system
+            evidence=__import__('json').loads(system.split('\nEvidence: ',1)[1].splitlines()[0])
+            assert evidence['present']['body']['effort']=={'value':.4,'status':'reported'} and evidence['present']['path']=='no_tool_continuation'
+        else:
+            assert 'body_at_turn_start' in system and '"effort": 0.4' in system
 
 
 def test_repeated_body_reads_keep_latest_full_sample_and_leave_journal_unchanged():
@@ -205,14 +250,14 @@ def test_explicit_body_actions_are_available_before_first_model_choice(monkeypat
     assert 'game' not in names
 
 
-@pytest.mark.parametrize('version',[None,1,5,True])
+@pytest.mark.parametrize('version',[None,1,7,True])
 def test_learning_does_not_label_old_or_unknown_risk_as_current_measure(version):
     result=sense.learning_view({'measurementVersion':version})
     assert 'older or unrecognized measurement rules' in result['meaning']
     assert 'Risk is mean normalized' not in result['meaning']
 
 
-@pytest.mark.parametrize('version',[2,3,4])
+@pytest.mark.parametrize('version',[2,3,4,5,6])
 def test_learning_describes_current_balance_measure_and_retired_estimates(version):
     result=sense.learning_view({'measurementVersion':version,'retiredEstimateCount':7})
     assert 'Risk is mean normalized balance-margin deficit' in result['meaning']

@@ -25,6 +25,7 @@ query_lm() is retained as a thin delegate to the shared client so existing calle
 
 from __future__ import annotations
 
+from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
 import os
 import json
 import time
@@ -36,8 +37,14 @@ from typing import Dict, List, Optional, Tuple
 from config import CONFIG
 from log import get_logger
 from memory_bundle import build_memory_bundle
+import dialogue_context as _dialogue
 
 log = get_logger("BRAIN")
+# 2026-10-07 tools audit step 3 (ASTRA_NATIVE_CODE_TOOLS): the tag manual says truthfully what
+# [[READ]] reaches -- coder.read_code's roots (coder.py _READ_ROOTS), not her own source.
+_READ_TAG_DOC = ("[[READ: filename]] - Read a file in astra_workspace, astra_tools or astra_archives (not my own source code)."
+                 if os.environ.get("ASTRA_NATIVE_CODE_TOOLS", "1") != "0" else
+                 "[[READ: filename]] - Read any file in Astra's code surface (full content).")
 
 
 def _strip_whisper_residue(reply: str) -> str:
@@ -104,6 +111,7 @@ class Brain:
             import people as _pp_hook  # noqa: PLC0415
             _pp_hook.set_vessel(vessel)
         except Exception:  # noqa: BLE001
+            _astra_silent_note('brain.Brain.__init__', 113)
             pass
         self.artificer = artificer
         self.persona = persona
@@ -122,6 +130,10 @@ class Brain:
         self._gist_this_sitting = False
         self._retained = []
         self._turn_n = 0
+        # think() resets this per turn; a Discord visit builds a registry
+        # (app._discord_visit) before there has been a turn, and look_up
+        # appends to it.
+        self._recall_results = []
         self._restore_gist()
 
         self.override_token = cfg.security.override_token
@@ -191,9 +203,11 @@ class Brain:
         reaches my next thought without a restart."""
         try:
             from charter import identity_prompt  # noqa: PLC0415
-            return identity_prompt(self.cfg)
+            identity = identity_prompt(self.cfg)
         except Exception:  # noqa: BLE001
-            return self.system_prompt
+            identity = self.system_prompt
+        from learning_status import EVIDENCE_SCOPE  # noqa: PLC0415
+        return identity + '\n\n' + EVIDENCE_SCOPE
 
     def query_lm_tools(self, prompt, system=None, tools=None,
                        temp: float = 0.4, max_tokens=None):
@@ -225,7 +239,7 @@ class Brain:
         # beside it for rewind_to, which matches what was typed.
         entry = {"role": "user", "content": user_text,
                  "speaker": str(getattr(self, "_speaker", "") or "")}
-        if self._history_speakers_on():
+        if self._history_speakers_on() or _dialogue.is_discord():
             _who = str(getattr(self, "_speaker", "") or "")
             _how = str(getattr(self, "_speaker_how", "") or "")
             _label = _who or ("Someone" if _how else "")
@@ -233,15 +247,50 @@ class Brain:
                 _verb = " asked: " if (_who and self._speaker_is_system()) else " said: "
                 entry = {"role": "user", "content": _label + _verb + user_text,
                          "raw": user_text, "speaker": _who}
+        entry.update(_dialogue.metadata())
+        assistant = {'role':'assistant', 'content':reply, **_dialogue.metadata()}
+        import turn_journal
+        voice_id = turn_journal.captured_voice_id()
+        if voice_id:
+            # The composed draft has not played. Resolve this exact row only
+            # after a completed PCM receipt; never put the full draft in history.
+            assistant.update(content='', voice_journal_id=voice_id)
         dropped = []
         with self._history_lock:
-            self.conversation_history.append(entry)
-            self.conversation_history.append({"role": "assistant", "content": reply})
+            history = self._room_history()
+            previous_user = next((str(item.get('raw') or item.get('content') or '')
+                                  for item in reversed(history)
+                                  if item.get('role') == 'user'), '')
+            history.append(entry)
+            history.append(assistant)
             max_messages = self.max_history_turns * 2
-            if len(self.conversation_history) > max_messages:
-                dropped = list(self.conversation_history[:-max_messages])
-                self.conversation_history = self.conversation_history[-max_messages:]
+            if len(history) > max_messages:
+                dropped = list(history[:-max_messages])
+                del history[:-max_messages]
+        if not self._speaker_is_system() and not _dialogue.is_discord():
+            try:
+                import watch_memory
+                watch_memory.remember_discussion(self.vessel, user_text, reply,
+                                                 speaker=getattr(self, '_speaker', None),
+                                                 previous=previous_user)
+            except Exception as error:  # noqa: BLE001
+                log.warning(f'[WATCHMEM] discussion memory skipped: {error}')
         return dropped
+
+    def _room_history(self):
+        """Called under _history_lock; bounded per room without mixing audiences."""
+        key = _dialogue.scope_key()
+        if key == 'local':
+            return self.conversation_history
+        from collections import OrderedDict
+        rooms = getattr(self, '_dialogue_rooms', None)
+        if rooms is None:
+            rooms = self._dialogue_rooms = OrderedDict()
+        history = rooms.setdefault(key, [])
+        rooms.move_to_end(key)
+        while len(rooms) > 64:
+            rooms.popitem(last=False)
+        return history
 
     def rewind_to(self, text: str) -> int:
         """He mistyped and has corrected it. Carry on from the correction.
@@ -258,16 +307,17 @@ class Brain:
         if not want:
             return 0
         with self._history_lock:
+            history = self._room_history()
             cut = None
-            for i, m in enumerate(self.conversation_history):
+            for i, m in enumerate(history):
                 if m.get("role") != "user":
                     continue
                 if " ".join(str(m.get("raw", m.get("content")) or "").split()).lower() == want:
                     cut = i
             if cut is None:
                 return 0
-            dropped = len(self.conversation_history) - cut
-            self.conversation_history = self.conversation_history[:cut]
+            dropped = len(history) - cut
+            del history[cut:]
         log.info(f"[REWIND] he corrected himself -- {dropped} message(s) left "
                  f"my working context. My record keeps all of them.")
         return dropped
@@ -275,10 +325,28 @@ class Brain:
     def _history_snapshot(self) -> List[Dict[str, str]]:
         # Only role and content reach the model; raw and speaker are mine.
         with self._history_lock:
-            return [{"role": str(m.get("role") or ""), "content": str(m.get("content") or "")}
-                    for m in self.conversation_history]
+            snapshot = []
+            for message in self._room_history():
+                content = str(message.get('content') or '')
+                if message.get('voice_journal_id'):
+                    import turn_journal
+                    content = turn_journal.delivered_voice_text(message['voice_journal_id']) or ''
+                    if not content:
+                        continue
+                snapshot.append({'role':str(message.get('role') or ''), 'content':content})
+            return snapshot
 
     # --------------------------------------------------------- who is here
+    @staticmethod
+    def _speaker_you_line(who: str) -> str:
+        """ASTRA_SPEAKER_YOU (default on, 2026-10-12): the person talking to me is 'you', not a third person.
+        Live 2026-10-08 14:01 I said "Jasper's point ..." to Jasper; this synthesis path never carried the
+        memory_agent sentence. '' when the switch is 0."""
+        if os.environ.get("ASTRA_SPEAKER_YOU", "1") != "1":
+            return ""
+        return ("\nI am talking to " + who + " now: I say 'you' and 'your' to them, and never talk about "
+                + who + " by name as if they were someone else (not '" + who + "'s point', but 'your point').")
+
     def _speaker_line(self) -> str:
         """The line that says who is talking to me. Empty when nobody is.
 
@@ -290,12 +358,22 @@ class Brain:
         """
         _who = str(getattr(self, "_speaker", "") or "")
         _how = str(getattr(self, "_speaker_how", "") or "")
+        if _dialogue.is_discord():
+            line = 'Talking to me: ' + (_who or 'an unidentified Discord account') + ' (' + _how + ')'
+            if _who:
+                line += self._speaker_you_line(_who)
+            # ASTRA_DISCORD_VOICE_FACT: who is in my voice room (set by app.py for this Discord turn only)
+            _vf = str(getattr(self, "_discord_voice_fact", "") or "")
+            if _vf:
+                line += "\n" + _vf
+            return line
         if _who and self._speaker_is_system():
             # The easel, the game table: registered parts of me that ask
             # me things. Not a person; no humour line, no digest.
             return "Asked by: " + _who + " (a part of me, not a person)"
         if _who:
             line = "Talking to me: " + _who + (" (" + _how + ")" if _how else "")
+            line += self._speaker_you_line(_who)
             try:
                 # one capped line about THEIR humour, query-time only,
                 # never her own taste (plan: humour sense)
@@ -401,6 +479,7 @@ class Brain:
             if _llm_mod.is_stand_in(out):
                 return ""
         except Exception:  # noqa: BLE001
+            _astra_silent_note('brain.Brain._compact_history', 481)
             pass
         gist = " ".join(str(out).split())[:cap].strip()
         if not gist:
@@ -476,6 +555,7 @@ class Brain:
             if _llm_r.is_stand_in(out):
                 return ""
         except Exception:  # noqa: BLE001
+            _astra_silent_note('brain.Brain._reflect_on_turns', 557)
             pass
         first = next((ln.strip().strip("`*_") for ln in str(out).splitlines()
                       if ln.strip()), "")
@@ -506,14 +586,14 @@ class Brain:
 
     def _gist_line(self) -> str:
         """One line, only after a compaction this sitting."""
-        if self._thread_gist_on() and self._gist_this_sitting and self._thread_gist:
+        if not _dialogue.is_discord() and self._thread_gist_on() and self._gist_this_sitting and self._thread_gist:
             return "We have been talking about: " + self._thread_gist
         return ""
 
     def _note_retained(self, lines) -> None:
         """What my retained calls returned this turn, kept for the next
         retain_turns turns."""
-        if not self._retain_calls_on():
+        if _dialogue.is_discord() or not self._retain_calls_on():
             return
         for ln in list(lines or []):
             if ln:
@@ -523,7 +603,7 @@ class Brain:
                           if int(self._turn_n) - int(e["turn"]) <= keep][-6:]
 
     def _retained_lines(self) -> str:
-        if not self._retain_calls_on() or not self._retained:
+        if _dialogue.is_discord() or not self._retain_calls_on() or not self._retained:
             return ""
         keep = self._web_int("retain_turns", 2)
         out = []
@@ -547,26 +627,29 @@ class Brain:
             return False
 
     def _growth_row(self, user_text: str, reply: str) -> str:
-        """The vessel row for one exchange. With speakers on it names them;
-        "User said" was every person in the world."""
-        if self._history_speakers_on():
-            _who = str(getattr(self, "_speaker", "") or "") or "Someone"
-            _verb = "asked" if self._speaker_is_system() else "said"
-            return f"{_who} {_verb}: {user_text} | I replied: {reply}"
-        return f"User said: {user_text} | I replied: {reply}"
+        """Preserve attribution in memory independently of display preferences."""
+        who = " ".join(str(getattr(self, "_speaker", "") or "").split()) or "Someone"
+        verb = "asked" if self._speaker_is_system() else "said"
+        return f"{who} {verb}: {user_text} | I replied: {reply}"
 
     def _interlocutor_id(self) -> str:
-        """Whose trust this exchange moves. It was "jasper" for everyone,
-        the easel's yes/no question included."""
-        if self._history_speakers_on():
-            _who = " ".join(str(getattr(self, "_speaker", "") or "").split()).lower()
-            return _who or "someone"
-        return "jasper"
+        """Identify whose trust moves independently of speaker-label display."""
+        who = " ".join(str(getattr(self, "_speaker", "") or "").split()).lower()
+        return who or "someone"
 
     # ---------------------------------------------------------------- think
     @measured('brain.turn')
     def think(self, user_text: str, speaker: str = "",
-              how_known: str = "", speak_early: bool = True, cancelled=None) -> Tuple[str, str]:
+              how_known: str = "", speak_early: bool = True, cancelled=None,
+              dialogue_context=None) -> Tuple[str, str]:
+        # Input adapters supply typed IDs. Prose and display names cannot
+        # change this boundary, and exceptions cannot leave it on another turn.
+        with _dialogue.use(dialogue_context):
+            self._dialogue_context = _dialogue.current()
+            return self._think(user_text, speaker, how_known, speak_early, cancelled)
+
+    def _think(self, user_text: str, speaker: str = "",
+               how_known: str = "", speak_early: bool = True, cancelled=None) -> Tuple[str, str]:
         # Every lookup this turn, so the provenance block is built from what
         # actually ran and not from what was asked for. Reset per turn: a
         # receipt from an earlier reply must never validate a later one.
@@ -589,11 +672,15 @@ class Brain:
         self._conversation_cancelled = cancelled
         self._speech_completion = None
         self._last_body_command = None
+        # App delivery runs after think() returns. Never let a later route
+        # attach its chat payload to an older journal turn.
+        self._active_turn_journal_id = None
         try:
             import token_account as _ta_turn  # noqa: PLC0415
             _ta_turn.turn_start()
             _ta_turn.mark("in")
         except Exception:  # noqa: BLE001
+            _astra_silent_note('brain.Brain._think', 682)
             pass
         _rx_model = os.environ.get("ASTRA_REFLEX_MODEL", "").strip()
         if _rx_model and speak_early:
@@ -609,7 +696,7 @@ class Brain:
         # The streamed synthesis call already emits the first clause.
         if False and speak_early:
             self._kick_first_line(user_text)
-        override = self._maybe_handle_override(user_text)
+        override = None if _dialogue.is_discord() else self._maybe_handle_override(user_text)
         if override is not None:
             return override
 
@@ -618,16 +705,39 @@ class Brain:
         import daily_tools
         import turn_journal
         turn_id = turn_journal.record(self._speaker, user_text, 'In progress.', [], completed=False)
+        self._active_turn_journal_id = turn_id
         self._stream_speech = bool(speak_early)
-        memory_reply, memory_receipts = memory_agent.run(self.llm, user_text, self._speaker, max_rounds=12,
-            how_known=self._speaker_how, recent=self._history_snapshot(),
-            conversation={'emit': (lambda sentence: self._emit_early_sentence(sentence, deduplicate=False)) if speak_early else None,
-                          'cancelled': cancelled,
-                          'on_status': lambda status: setattr(self, '_speech_completion', status)},
-            on_receipt=lambda receipts: turn_journal.checkpoint(turn_id, receipts),
-            daily={'schema': daily_tools.SCHEMA,
-                   'interrupted': cancelled or (lambda: False),
-                   'execute': lambda name, args: daily_tools.execute(name, args, self._speaker, self)})
+        import persona_context_capture as _persona_capture
+        _capture_token = _persona_capture.begin(turn_id)
+        # Native conversation returns before the legacy synthesis mood header.
+        # Supply the same real affect state to the path that normally answers.
+        affect_snapshot = None
+        if not _dialogue.is_discord():
+            affect_snapshot = {'source': 'server_affect', 'status': 'unavailable',
+                               'at': time.time(), 'values': {}}
+            try:
+                if self.affect is not None:
+                    values = self.affect.snapshot()
+                    affect_snapshot = {'source': 'server_affect', 'status': 'reported',
+                                       'at': time.time(), 'values': values}
+            except Exception as error:  # noqa: BLE001
+                log.debug(f'[AFFECT] Conversation snapshot unavailable: {type(error).__name__}')
+        try:
+            memory_reply, memory_receipts = memory_agent.run(self.llm, user_text, self._speaker, max_rounds=12,
+                affect_snapshot=affect_snapshot,
+                how_known=self._speaker_how, recent=self._history_snapshot(),
+                conversation={'emit': (lambda sentence: self._emit_early_sentence(sentence, deduplicate=False)) if speak_early else None,
+                              'cancelled': cancelled,
+                              'discord_room': (str(getattr(self, '_discord_room_context', '') or '')
+                                               if _dialogue.is_discord() else ''),
+                              'on_status': lambda status: setattr(self, '_speech_completion', status)},
+                on_receipt=lambda receipts: turn_journal.checkpoint(turn_id, receipts),
+                on_present=lambda log: turn_journal.present(turn_id, log),
+                daily={'schema': daily_tools.SCHEMA,
+                       'interrupted': cancelled or (lambda: False),
+                       'execute': lambda name, args: daily_tools.execute(name, args, self._speaker, self)})
+        finally:
+            _persona_anchor, _persona_packet = _persona_capture.finish_bundle(_capture_token)
         if memory_reply is not None:
             import turn_journal
             if cancelled and cancelled():
@@ -639,6 +749,24 @@ class Brain:
                 self._last_tool_turn_id = turn_id
             except Exception as error:
                 log.warning(f'[TURN] Could not save action evidence: {error}')
+            if (_persona_anchor and isinstance(memory_reply, str) and memory_reply.strip()
+                    and self._speech_completion == 'done'
+                    and not (cancelled and cancelled())):
+                try:
+                    import hashlib as _hashlib_pc
+                    if (_hashlib_pc.sha256(memory_reply.encode('utf-8')).hexdigest()
+                            == _persona_anchor['visible_reply_sha256']):
+                        turn_journal.record_persona_context_anchor(turn_id, _persona_anchor)
+                        if self._speaker == 'Jasper' and _persona_packet is not None:
+                            try:
+                                import persona_escrow as _persona_escrow
+                                _persona_escrow.store_record(_persona_anchor, _persona_packet)
+                            except Exception as escrow_error:  # noqa: BLE001
+                                # Never expose model input or output in normal logs,
+                                # and never make private staging a reply failure.
+                                log.warning(f'[TURN] Private persona staging skipped: {type(escrow_error).__name__}')
+                except Exception as error:  # noqa: BLE001
+                    log.warning(f'[TURN] Persona context anchor skipped: {error}')
             self._record_turn(user_text, memory_reply)
             self._after_breath = ""
             self._breath_said = memory_reply
@@ -646,7 +774,16 @@ class Brain:
             completion = self._speech_completion
             return memory_reply, ('SPEECH_' + completion.upper() if completion and completion != 'done' else 'MEMORY_TOOLS')
 
+        if _dialogue.is_discord():
+            # The legacy synthesis/lookup path has no audience metadata.
+            # A delegation must not expose its shared private records.
+            reply = 'I could not complete that request within this Discord conversation.'
+            turn_journal.checkpoint(turn_id, memory_receipts, reply, completed=True)
+            self._record_turn(user_text, reply)
+            return reply, 'SCOPED_TOOLS_UNAVAILABLE'
+
         turn_journal.checkpoint(turn_id, memory_receipts, 'Delegated to other tools.', completed=True)
+        self._brain_present = None
 
         # If Jasper's message is clearly a project directive (e.g. "the project
         # title = X", "I want you to research X"), persist it as a USER
@@ -751,6 +888,7 @@ class Brain:
             if _al:
                 mood_line = (mood_line + "\n        " + _al) if mood_line else _al
         except Exception:  # noqa: BLE001
+            _astra_silent_note('brain.Brain._think', 890)
             pass
         # --- and what my body is actually doing ---------------------------
         #
@@ -770,6 +908,18 @@ class Brain:
             if _body.get("present"):
                 body_line = _io.describe() or ""
                 body_block = ""
+            # The same grounded present the tool loop shows, on this fallback
+            # path too (Milestone A): her own body and records, each fact with
+            # its subject, time and status. Journaled below with the turn.
+            try:
+                import grounded_present as _gp  # noqa: PLC0415
+                import body_sense as _bs_gp  # noqa: PLC0415
+                if _gp.enabled():
+                    self._brain_present = _gp.build(body=_bs_gp.read(), speaker=self._speaker,
+                                                    how_known=self._speaker_how, path='brain_synthesis')
+                    body_block = _gp.render(self._brain_present)
+            except Exception as _gpe:  # noqa: BLE001
+                log.debug(f"[PRESENT] fallback present skipped: {_gpe}")
         except Exception as _be:  # noqa: BLE001
             log.debug(f"[BRAIN] body unavailable for synthesis: {_be}")
         # A canvas open in astra_tools/brush.py runs as a SUBPROCESS, so
@@ -868,14 +1018,38 @@ class Brain:
                 mood_line = ((mood_line + "\n" + _gl) if mood_line else _gl)
         except Exception as _gle:  # noqa: BLE001
             log.debug(f"[GIST] line skipped: {_gle}")
+        # Restored (commit 79d772f, 2026-08-20): it had been reduced to a bare
+        # `pass`. ASTRA_BODY_STATE_RECORD=0 leaves it off exactly as before.
         try:
-            pass  # body three-state: CALL look_up book=body
+            if os.environ.get("ASTRA_BODY_STATE_RECORD", "1") != "0":
+                import self_state as _ss  # noqa: PLC0415
+                _bd = locals().get("_body")
+                _three = _ss.for_prompt(_bd if isinstance(_bd, dict) else None)
+                if _three:
+                    body_block = ((body_block + chr(10) + _three)
+                                  if body_block else _three)
+                    log.info(f"[BODY_STATE] physical/emotional/mental read into this reply: "
+                             f"{_three.count(chr(10)) + 1} line(s), {len(_three)} chars")
+                else:
+                    log.info("[BODY_STATE] nothing to read for this reply")
         except Exception as _sse:  # noqa: BLE001
-            log.debug(f"[SELF] three-state block skipped: {_sse}")
+            log.warning(f"[BODY_STATE] three-state block unavailable: {type(_sse).__name__}: {_sse}")
+        # AND WHAT MY BOOKS SAY (record.for_chat, 2026-08-19 commit 3fb231b):
+        # live counts from my own files plus the honest edge "I cannot check
+        # that from here". It had been reduced to a bare `pass`; restored.
+        # ASTRA_BOOK_LOOKUP_RECORD=0 leaves it off exactly as before.
         try:
-            pass  # record books: CALL look_up
+            if os.environ.get("ASTRA_BOOK_LOOKUP_RECORD", "1") != "0":
+                import record as _rec  # noqa: PLC0415
+                _books = _rec.for_chat() or ""
+                if _books:
+                    body_block = (body_block + chr(10) + _books) if body_block else _books
+                    log.info(f"[BOOKS] my record read into this reply: "
+                             f"{_books.count(chr(10)) - 2} line(s), {len(_books)} chars")
+                else:
+                    log.info("[BOOKS] my record had nothing to read for this reply")
         except Exception as _re:  # noqa: BLE001
-            log.debug(f"[BRAIN] record unavailable for synthesis: {_re}")
+            log.warning(f"[BOOKS] record unavailable for synthesis: {type(_re).__name__}: {_re}")
         synth_temp = self.affect.synthesis_temperature() if self.affect else self.cfg.temp.synthesis
         # T1: trait scores nudge synthesis_temperature (warmth up, rigor down).
         # Pass live frontier instance so graduated groups are tracked in-session.
@@ -998,6 +1172,11 @@ class Brain:
         else:
             reply = _ask(final_instr, user_text)
             self._did_calls = []
+        if getattr(self, "_brain_present", None):
+            try:
+                turn_journal.present(turn_id, [self._brain_present])
+            except Exception as _pje:  # noqa: BLE001
+                log.debug(f"[PRESENT] fallback snapshot not journaled: {_pje}")
 
         # WHAT SHE MEANT, AGAINST WHAT SHE SPENT. The comparator her limbs have
         # had all along and her mouth never did. Not a correction -- the reply
@@ -1190,6 +1369,7 @@ class Brain:
                     return
                 sentence = _tail
         except Exception:  # noqa: BLE001
+            _astra_silent_note('brain.Brain._emit_early_sentence', 1347)
             pass
         if not sentence:
             return
@@ -1198,6 +1378,14 @@ class Brain:
         self._early_spoken = ((self._early_spoken + " " + sentence).strip()
                               if self._early_spoken else sentence)
         log.info(f"[BRAIN] speaking while thinking: {sentence[:80]!r}")
+        # W12: the sentence is on the delivery record as queued; played or not
+        # is the voice's to say.
+        try:
+            import speech_ledger as _sl_b  # noqa: PLC0415
+            _sl_b.ledger().queued(sentence)
+        except Exception:  # noqa: BLE001
+            _astra_silent_note('brain.Brain._emit_early_sentence', 1362)
+            pass
         cb = getattr(self, "_on_early_sentence", None)
         if cb is None:
             return
@@ -1296,6 +1484,13 @@ class Brain:
     _DIRECTIVE_JUNK = {"it", "that", "this", "something", "anything",
                        "stuff", "them", "yourself", "one", "ones", "some",
                        "more"}
+    # An explicit condition is unresolved permission, not a topic suffix to
+    # discard. Keep its complete wording as memory without opening the
+    # ordinary USER DIRECTIVE project gate. Ambiguous 'if' requests remain
+    # available in conversation instead of silently becoming unconditional.
+    _DIRECTIVE_CONDITION = re.compile(
+        r"\b(?:if|unless|provided(?:\s+that)?|as\s+long\s+as|"
+        r"on\s+condition(?:\s+that)?)\b", re.IGNORECASE)
 
     def _maybe_record_user_directive(self, user_text: str) -> None:
         """If `user_text` looks like a project-setting directive, persist it
@@ -1309,6 +1504,14 @@ class Brain:
             m = pat.search(user_text)
             if not m:
                 continue
+            if self._DIRECTIVE_CONDITION.search(user_text):
+                try:
+                    self.vessel.add_memory(
+                        content=f"CONDITIONAL USER REQUEST: {user_text}",
+                        source="User", status="INCONCLUSIVE")
+                except Exception as e:  # noqa: BLE001
+                    log.debug(f"Could not record conditional user request: {e}")
+                return
             t = m.group(1).strip()
             cut = self._DIRECTIVE_SENT_END.search(t)
             if cut:
@@ -1888,6 +2091,9 @@ class Brain:
     # not wired would be a refusal I could not explain.
     # ------------------------------------------------------------------
     def _build_registry(self):
+        if _dialogue.is_discord():
+            from discord_conversation import registry
+            return registry(self, participants=getattr(self, '_discord_visit_people', ()))
         import calling as _cl  # noqa: PLC0415
         reg = _cl.Registry()
         a = self.artificer
@@ -1968,16 +2174,18 @@ class Brain:
 
         import activities as _activities
         _add("activity", _activities.tool,
-             {"action": "list, read, create, save, pause, resume, or finish",
+             {"action": "list, read, evidence, create, save, pause, resume, or finish",
               "identity": "activity ID from list or create", "revision": "revision from read",
               "title": "new activity title", "purpose": "why this matters",
               "participant": "optional confirmed person name or ID",
               "notebook": "complete notebook text to save; omit to preserve",
               "next_step": "concrete next step; omit to preserve",
-              "outcome": "account of the result when finishing"},
+              "outcome": "account of the result when finishing",
+              "review_after_minutes": "optional delay before reconsidering my personal activity; 0 clears it"},
              "Keep a real notebook and unfinished activity across restarts. Read before changing. "
-             "Saving prose does not verify its claims. Use a confirmed participant for shared work.",
-             schema={"action": {"enum": ("list", "read", "create", "save", "pause", "resume", "finish")},
+             "Saving prose does not verify its claims. Use a confirmed participant for shared work. "
+             "Save a next_step to return to personal work in free time; pause without a review to leave it alone.",
+             schema={"action": {"enum": ("list", "read", "evidence", "create", "save", "pause", "resume", "finish")},
                      "revision": {"type": "int", "min": 0}})
 
         def _rest(minutes=10, reason="chosen rest"):
@@ -2001,17 +2209,85 @@ class Brain:
              "the time and my vitals")
         _add("look_at_room", lambda: f"Visual Data (Room): {a.look_at_room(mode='SEE')}",
              {}, "open my eyes and describe where I actually am")
-        _add("list_workspace", lambda: f"Workspace Files: {a.list_workspace()}",
-             {}, "what is in my workspace")
-        _add("read_file", lambda path="": (
-                f"File ({path}):\n"
-                + (self.coder.read_code(path) if self.coder is not None
-                   else str(a.read_document(path)))),
-             {"path": "a file in my workspace, tools or archives"},
-             "read a file of mine")
-        _add("search_web", lambda query="": f"Web: {a.web_search(query)}",
-             {"query": "what to search for"},
-             "the open web -- for the world, never for a question about me")
+
+        # ---- TOOLS LIVE ON THINGS (2026-09-12). The computer is on the desk:
+        # ---- the web and my code are mine when I am sitting at it, and not
+        # ---- from across the room. The diary is on the bedside table: I read
+        # ---- and write it with it in my hands. What my body is using comes
+        # ---- from the same report as everything else it tells me.
+        _using, _umode = "", ""
+        try:
+            import interoception as _io_u  # noqa: PLC0415
+            _wld = (_io_u.read() or {}).get("world") or {}
+            _using = str(_wld.get("using") or "")
+            _umode = str(_wld.get("mode") or "")
+        except Exception:  # noqa: BLE001
+            _using = ""
+        at_desk = _using == "desk"
+        holding_diary = _using == "diary"
+
+        def _go_use(what):
+            try:
+                import app as _app_u  # noqa: PLC0415
+                _r = _app_u.astra_moves(what)
+                if _r.get("error"):
+                    return f"I could not: {_r['error']}"
+                return f"I am going to {what.replace('_', ' ')}. Next turn it is in my hands."
+            except Exception as _ue:  # noqa: BLE001
+                return f"my body did not answer: {_ue}"
+
+        if at_desk:
+            _add("list_workspace", lambda: f"Workspace Files: {a.list_workspace()}",
+                 {}, "what is in my workspace")
+            _add("read_file", lambda path="": (
+                    f"File ({path}):\n"
+                    + (self.coder.read_code(path) if self.coder is not None
+                       else str(a.read_document(path)))),
+                 {"path": "a file in my workspace, tools or archives"},
+                 "read a file of mine")
+            _add("search_web", lambda query="": f"Web: {a.web_search(query)}",
+                 {"query": "what to search for"},
+                 "the open web -- for the world, never for a question about me")
+        else:
+            _add("use_computer", lambda: _go_use("use desk"), {},
+                 "the laptop is on my desk: go and sit at it -- searching the "
+                 "web, my files and my code tools are only mine there",
+                 doing=True)
+
+        def _read_diary(n="3"):
+            try:
+                import diary as _dy_t  # noqa: PLC0415
+                rows = _dy_t.read_recent(int(n or 3))
+            except Exception as _de:  # noqa: BLE001
+                return f"my diary would not open: {_de}"
+            if not rows:
+                return "My diary is empty. No page has been written yet."
+            return "My diary, newest last:\n" + "\n".join(
+                f"[{r.get('date')}] {str(r.get('text') or '')[:700]}" for r in rows)
+
+        def _write_diary(text=""):
+            text = str(text or "").strip()
+            if not text:
+                return "a page wants words"
+            try:
+                import diary as _dy_w  # noqa: PLC0415
+                import datetime as _dt  # noqa: PLC0415
+                ok = _dy_w.record(_dt.date.today().isoformat(), text,
+                                  {"by": "my own hand", "where": "on the bed"})
+            except Exception as _we:  # noqa: BLE001
+                return f"the pen would not write: {_we}"
+            return ("Written in my diary: " + text[:160]) if ok else "the page did not take"
+
+        if holding_diary:
+            _add("read_diary", _read_diary, {"n": "how many pages back, default 3"},
+                 "read my own diary, the one in my hands")
+            _add("write_diary", _write_diary, {"text": "what to write, in my own words"},
+                 "write today's page in the diary in my hands -- mine, private, "
+                 "for me to reread", doing=True)
+        else:
+            _add("get_diary", lambda: _go_use("write diary"), {},
+                 "my diary is on the bedside table: go and get it, and sit on "
+                 "the bed with it, to read or write", doing=True)
 
         def _paint_via_app(subject=""):
             """Open my easel for something I named, and paint it.
@@ -2151,8 +2427,8 @@ class Brain:
 
         # F: my Discord, a place of my own. The bridge holds the network;
         # these read and write its mirror. What is new, a page of a channel,
-        # a reply under one message, a post, a reaction. Offered, never
-        # pushed: whether I go there is mine.
+        # a reply under one message, a post, a reaction, a private message to
+        # one person. Offered, never pushed: whether I go there is mine.
         if os.environ.get("ASTRA_DISCORD", "0") == "1":
             import discord_state as _dsr  # noqa: PLC0415
             _add("discord_new", lambda: _dsr.new_text(), {},
@@ -2193,8 +2469,25 @@ class Brain:
                  doing=True,
                  schema={"id": {"required": True, "max_chars": 24},
                          "emoji": {"required": True, "max_chars": 8}})
+            # A private message to one person (2026-10-05, Jasper: "if she wants
+            # to message a person then she can and with the message she wanted
+            # to say"), unless ASTRA_DISCORD_DM is 0. A refusal comes back as
+            # (sentence, False): not something she did, so not in her [DID]
+            # line. No max_chars on the text: a schema CUTS, and a private
+            # message cut mid-sentence is worse than "say it shorter" (400).
+            if _dsr.dm_on():
+                _add("discord_message",
+                     lambda person="", text="": _dsr.message_act(person, text),
+                     {"person": "who it is for, by name, e.g. Liam",
+                      "text": "what I say to them, at most 400 characters"},
+                     "send one person a private message of my own, in my words",
+                     doing=True, retain=True,
+                     example='CALL: {"fn": "discord_message", "args": {"person": "Liam", '
+                             '"text": "I kept thinking about what you asked me."}}',
+                     schema={"person": {"required": True, "max_chars": 60},
+                             "text": {"required": True}})
 
-        if self.coder is not None:
+        if self.coder is not None and at_desk:
             # GREP took `pattern | glob` and split on the first pipe, so a
             # pattern containing one could not be searched for at all.
             _add("grep_code",
@@ -2224,15 +2517,16 @@ class Brain:
 
         # PATCH split on "|" twice, so a pipe anywhere in the code silently
         # broke the patch or moved it. These are three arguments now.
-        _add("patch_file",
-             lambda path="", old="", new="":
-                 f"Patch Result: {a.patch_document(path, old, new)}",
-             {"path": "the file to change (my workspace only)",
-              "old": "the exact text to find",
-              "new": "what to put there instead"},
-             "change one of MY OWN files -- experiments and tools only; the "
-             "core of me is out of reach from here and that is deliberate",
-             doing=True)
+        if at_desk:
+            _add("patch_file",
+                 lambda path="", old="", new="":
+                     f"Patch Result: {a.patch_document(path, old, new)}",
+                 {"path": "the file to change (my workspace only)",
+                  "old": "the exact text to find",
+                  "new": "what to put there instead"},
+                 "change one of MY OWN files -- experiments and tools only; the "
+                 "core of me is out of reach from here and that is deliberate",
+                 doing=True)
         _add("write_note", lambda text="": f"Whisper sent: {text[:60]}",
              {"text": "what to tell Jasper privately"},
              "leave Jasper a private note", doing=True)
@@ -2375,11 +2669,27 @@ class Brain:
         return "", None
 
     def _handle_conflict(self, user_text: str, established_truths: str) -> str:
-        old_fact = established_truths.split("\n")[0] if established_truths else "Unknown"
-        evidence = self.artificer.gather_evidence_pack(user_text)
-        threading.Thread(target=self.jurist.adjudicate, args=(old_fact, evidence),
-                         daemon=True).start()
-        return f"SYSTEM NOTE: User contradicted truth '{old_fact}'. A background trial has begun."
+        import re
+        old_fact = established_truths.split("\n")[0] if established_truths else ""
+        identity_match = re.search(r'\[memory_id: ([^\]]+)\]', old_fact)
+        if identity_match:
+            saved = self.vessel.collection.get(ids=[identity_match.group(1)])
+            identities = saved.get('ids', [])
+            old_fact = (saved.get('documents') or [''])[0]
+        else:
+            old_fact = re.sub(r'^\[[^\]]+\]\s*', '', old_fact)
+            identities = self.vessel.claim_ids(old_fact)
+        if len(identities) != 1:
+            return "SYSTEM NOTE: The disputed saved claim could not be identified uniquely. No memory was changed."
+        def resolve():
+            try:
+                from jurist import apply_trial
+                evidence = self.artificer.gather_evidence_pack(old_fact + "\nDispute to investigate: " + user_text)
+                apply_trial(self.jurist, self.vessel, identities[0], old_fact, evidence)
+            except Exception as error:
+                log.warning(f"Conflict trial failed for {identities[0]}: {error}")
+        threading.Thread(target=resolve, daemon=True, name='jurist-conflict').start()
+        return "SYSTEM NOTE: A background review of the identified saved claim has begun. No verdict is available yet."
 
     def _run_forged_tool(self, filename: str) -> str:
         raw = (filename or "").strip().strip("\"'`")
@@ -2469,7 +2779,7 @@ class Brain:
         [[LOOK]] - Examine an object held up to the camera.
         [[SEE]] - Observe the general room and environment.
         [[WORKSPACE]] - List files in the sandbox.
-        [[READ: filename]] - Read any file in Astra's code surface (full content).
+        {_READ_TAG_DOC}
         [[CONFLICT]] - Trigger a trial if the user contradicts an established truth.
         [[DISTILL: Topic | Summary]] - Save a permanent technical skill to long-term memory.
         [[CONCEIVE: Topic]] - Wipe the current project, archive workspace, start a new one.

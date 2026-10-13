@@ -42,14 +42,17 @@ RATE = WHISPER_HZ
 CHUNK = 1024
 SILENCE = 0.0035
 MIN_S = 0.55
-MAX_S = float(os.environ.get("ASTRA_WATCH_HEAR_MAX_S", "4.0"))
+MAX_S = float(os.environ.get("ASTRA_WATCH_HEAR_MAX_S", "6.0"))
 # She went deaf while transcribing: _flush ran inside the capture loop,
 # so every second of STT was a second of loopback thrown away unread
 # (live 2026-08-23, roughly alternate sentences missing). Capture now
 # only captures; a worker thread transcribes from a bounded queue, and
-# falling behind is LOGGED in seconds, never silent.
-HEAR_QUEUE_N = int(os.environ.get("ASTRA_WATCH_HEAR_QUEUE", "8"))
-OVERLAP_S = float(os.environ.get("ASTRA_WATCH_HEAR_OVERLAP_S", "0.35"))
+# falling behind is LOGGED in seconds, never silent.  The default is large
+# enough to absorb a slow local decode burst without throwing away a sentence;
+# operators can still lower it with ASTRA_WATCH_HEAR_QUEUE on constrained
+# machines.
+HEAR_QUEUE_N = int(os.environ.get("ASTRA_WATCH_HEAR_QUEUE", "32"))
+OVERLAP_S = float(os.environ.get("ASTRA_WATCH_HEAR_OVERLAP_S", "0.65"))
 
 _stop = threading.Event()
 _thread: Optional[threading.Thread] = None
@@ -207,6 +210,22 @@ def _enqueue(parts, rate: int, target_queue=None, source=None, capture=None) -> 
                 log.warning("[WATCH HEAR] behind: dropped "
                             + str(round(lost, 1)) + "s (total "
                             + str(round(_dropped_s[0], 1)) + "s)")
+                # The log is useful to the operator but disappears before the
+                # Watch narrative is built. Keep the interval as explicit
+                # uncertainty so later speech is not joined across it.
+                try:
+                    import watch_memory
+                    captured_at = float(old[2]) if len(old) > 2 else time.time()
+                    old_source = old[3] if len(old) > 3 else None
+                    sid = watch_memory.session_id()
+                    watch_memory.note_audio_gap(
+                        captured_at - lost, captured_at,
+                        "The Watch audio queue dropped this soundtrack segment before transcription; "
+                        "no reliable transcript is available.",
+                        expected_session=sid, source=old_source)
+                except Exception as e:  # noqa: BLE001
+                    log.debug("[WATCH HEAR] could not persist dropped-audio gap: "
+                              + str(e)[:120])
 
 
 def _stt_worker(ears, stopped=None, source_queue=None, session_id=None) -> None:
@@ -235,7 +254,7 @@ def _stt_worker(ears, stopped=None, source_queue=None, session_id=None) -> None:
                 metadata['capture'] = item[4]
             if session_id is not None:
                 metadata['session_id'] = session_id
-            _flush(item[0], item[1], ears, **metadata)
+            _flush(item[0], item[1], ears, cancelled=stopped.is_set, **metadata)
         except Exception as e:  # noqa: BLE001
             log.warning("[WATCH HEAR] stt worker: " + str(e)[:120])
 
@@ -343,6 +362,18 @@ def _capture(stream, rate, ch, stopped, target_queue, source=None):
     mute_hold = 0
     peak_rms = 0.0
     last_rms_log = time.time()
+    def flush_tail():
+        """Keep reconnect tails while the session remains active.
+
+        Explicit stop cancels pending decode and attribution; it does not
+        continue processing a captured tail after observation was stopped.
+        """
+        if not buf:
+            return
+        duration = sum(part.size for part in buf) / float(rate or 1)
+        if duration >= MIN_S and not stopped.is_set():
+            enqueue(buf)
+
     try:
         while not stopped.is_set():
             raw = stream.read(CHUNK, exception_on_overflow=False)
@@ -396,6 +427,8 @@ def _capture(stream, rate, ch, stopped, target_queue, source=None):
     except Exception as e:
         log.debug("[WATCH HEAR] loop: " + str(e))
         return str(e)
+    finally:
+        flush_tail()
     return ''
 
 
@@ -434,7 +467,10 @@ def _whisper_tiny(pcm, rate: int) -> str:
         return ""
 
 
-def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=None, capture=None) -> None:
+def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=None, capture=None, cancelled=None) -> None:
+    is_cancelled = cancelled if callable(cancelled) else _stop.is_set
+    if is_cancelled():
+        return
     captured_at = time.time() if captured_at is None else captured_at
     heard_hook = _heard_hook
     if not parts:
@@ -448,6 +484,8 @@ def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=Non
     emotion = ""
     event = ""
     src = ""
+    gap_reason = ""
+    weak_asr = False
     try:
         import sense_voice as _sv  # noqa: PLC0415
         hit = _sv.decode(x, rate=stt_rate) if _sv.available() else None
@@ -489,6 +527,8 @@ def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=Non
         if noise in ("laughter", "an animal", "a noise"):
             event = "laughter" if noise == "laughter" else "noise"
             text = "[" + event + "]"
+    if is_cancelled():
+        return
     if text and not str(text).startswith("["):
         try:
             import watch_memory as _wm  # noqa: PLC0415
@@ -496,11 +536,31 @@ def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=Non
                 log.info("[WATCH HEAR] skip own voice")
                 return
             if _wm.is_weak_heard(text):
-                log.info("[WATCH HEAR] skip weak STT: " + str(text)[:60])
-                text = ""
+                # A short line can be perfectly valid dialogue ("No", a name,
+                # or the end of a sentence).  Treat it as lower-confidence
+                # evidence instead of deleting it and manufacturing an audio
+                # gap.  Repetition/filler checks still remain available to
+                # callers that need a speak-worthiness gate.
+                weak_asr = True
+                # Keep the historical "skip weak STT" marker in the source
+                # and logs for operators, but skip only the speak-aloud gate;
+                # the transcript itself is retained as uncertain evidence.
+                log.info("[WATCH HEAR] skip weak STT gate; retain: " + str(text)[:60])
         except Exception as _we:  # noqa: BLE001
             log.debug("[WATCH HEAR] watch_memory own/weak-line filter "
                       "unavailable, line kept as heard: " + str(_we)[:120])
+    if not text and not event:
+        try:
+            import watch_memory as _wm_gap  # noqa: PLC0415
+            _wm_gap.note_audio_gap(
+                captured_at - dur, captured_at,
+                gap_reason or ("No reliable transcript returned for this captured soundtrack segment; "
+                               "it may be silence, music, or an ASR miss."),
+                expected_session=session_id, source=source)
+        except Exception as _ge:  # noqa: BLE001
+            log.debug("[WATCH HEAR] could not persist no-transcript gap: "
+                      + str(_ge)[:120])
+        return
     _voice_name = ""
     import watch_memory as _session_memory
     if session_id is not None and _session_memory.session_id() != session_id:
@@ -511,13 +571,20 @@ def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=Non
         # the live mic -- compressed audio and music bleed earn
         # scepticism: confident-or-silent, never a guessed name.
         import voices as _vv  # noqa: PLC0415
+        import person_memory
+        allowed = {profile["canonical_name"] for profile in person_memory.list_profiles()
+                   if profile.get("biometric_consent", {}).get("voice") is True}
         _emb = _vv.embed(x)
-        _nm, _sc = _vv.identify(_emb)
-        if _nm and _sc >= 0.86:
+        if is_cancelled():
+            return
+        _nm, _sc = _vv.identify(_emb, allowed_names=allowed)
+        if _nm and _sc >= 0.86 and person_memory.permitted(_nm, "voice"):
             _voice_name = str(_nm)
     except Exception as _ve:  # noqa: BLE001
         log.debug("[WATCH HEAR] voice id skipped, speaker stays "
                   "unnamed: " + str(_ve)[:120])
+    if is_cancelled():
+        return
     try:
         import tone as _tone  # noqa: PLC0415
         sample = _tone.measure(x, rate=stt_rate, text=text)
@@ -527,9 +594,14 @@ def _flush(parts, rate: int, ears, session_id=None, captured_at=None, source=Non
             sample["label"] = (str(sample.get("label") or "") + " " + emotion).strip()
         if event and event not in ("speech", "noise"):
             sample["label"] = (str(sample.get("label") or "") + " " + event).strip()
+        if weak_asr:
+            sample["audio_quality"] = "weak_asr"
+            sample["label"] = (str(sample.get("label") or "") + " uncertain").strip()
         _tone.learn(sample, speaker=_voice_name)
     except Exception:
         sample = {"label": emotion or event}
+    if is_cancelled():
+        return
     if text or event:
         sample['captured_at'] = captured_at
         sample['source'] = source

@@ -2,6 +2,33 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 import conversation_reply as reply
 from local_runtime import FinalTextStream
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _status_repair_on(monkeypatch):
+    # The controller default is now to stop at complete_without_done (ASTRA_REPLY_STATUS_REPAIR=0); these tests are about the continuation path, which the repair switch enables.
+    monkeypatch.setenv('ASTRA_REPLY_STATUS_REPAIR', '1')
+
+
+def test_leaked_control_clauses_are_silent_in_stream_and_final_text():
+    spoken=[]
+    delivery=reply.SentenceDelivery(spoken.append)
+    raw='Finish_task. The rest timer is saved. Finish your answer. I will wait.\nDONE'
+    for char in raw:
+        delivery.feed(char)
+    text,status=reply.finish(Mock(),'Rest','Test',raw,emit=delivery.emit)
+    assert status=='done'
+    assert text=='The rest timer is saved. I will wait.'
+    assert spoken==['The rest timer is saved.', 'I will wait.']
+
+
+def test_control_mentions_remain_answers_and_leak_alone_is_not_done():
+    raw='The tool is named finish_task. "Finish your answer." is an instruction.\nDONE'
+    text,status=reply.finish(Mock(),'Explain the protocol','Test',raw)
+    assert status=='done' and text==raw.removesuffix('\nDONE')
+    text,status=reply.finish(Mock(),'Rest','Test','Finish_task.')
+    assert text=='' and status=='empty_output'
 
 
 def test_native_stream_hides_thoughts_tools_and_end_tokens():
@@ -121,11 +148,13 @@ def test_tool_rounds_keep_spoken_prose_and_intended_repeats(monkeypatch):
     import watch_memory
     monkeypatch.setattr(watch_memory, 'conversation_evidence', lambda: {'active': False})
     monkeypatch.setattr(memory_agent, 'execute', lambda *args: {'observed': True})
+    # which memory tools a conversation turn is offered now depends on the wording of the request; this test is about the spoken prose, so offer 'search' whatever the wording
+    monkeypatch.setattr(memory_agent, '_conversation_memory_tools', lambda *a, **k: [t for t in memory_agent.SCHEMA if t['function']['name'] == 'search'])
     spoken = []
     model = Mock()
     rounds = iter([
         ('I will read it. Yes. Yes.', [{'function': {'name': 'search', 'arguments': '{"text":"body"}'}}]),
-        ('I will check again.', [{'function': {'name': 'search', 'arguments': '{"text":"body"}'}}]),
+        ('I will check again.', [{'function': {'name': 'search', 'arguments': '{"text":"records"}'}}]),    # a different query: an identical repeat is now refused (tool_hygiene)
         ('The record is present.', []),
     ])
     def choose(*args, **kwargs):

@@ -24,6 +24,25 @@ def fatigue_joint(view, joint):
     return next(r for r in view['fatigue_observations'] if joint in r['joints'])
 
 
+def test_compact_fatigue_table_preserves_every_value_time_and_missing_flag():
+    before = body(99, 0, 'standing')
+    before['skeletal']['fatigue'] = {'rightShoulder': 1, 'leftShoulder': .8}
+    memory.start(rest(), before, now=100)
+    after = body(105, .2)
+    after['skeletal']['fatigue'] = {'rightShoulder': .1, 'neck': .2}
+    memory.observe(after, rest(), now=105)
+    rows = memory.recent(now=106)
+    original = copy.deepcopy(rows)
+    expanded = memory.model_view(rows)[0]
+    compact = memory.model_view(rows, compact_tables=True)[0]
+    table = compact['fatigue_observations']
+    decoded = [dict(zip(table['columns'], values)) for values in table['rows']]
+    assert decoded == expanded['fatigue_observations']
+    assert {k:v for k,v in compact.items() if k != 'fatigue_observations'} == {
+        k:v for k,v in expanded.items() if k != 'fatigue_observations'}
+    assert rows == original
+
+
 def test_records_observed_recovery_without_claiming_cause_or_full_recovery():
     identity=memory.start(rest(),body(99,.1,'standing'),now=100)
     memory.observe(body(102,.12),rest(),now=102)
@@ -42,8 +61,15 @@ def test_records_observed_recovery_without_claiming_cause_or_full_recovery():
     assert not row['cause_established']
     view=memory.model_view([row])[0]
     assert view['time_unit']=='seconds' and view['planned_duration_seconds']==60
+    assert view['planned_duration_minutes']==1
     assert view['posture_during_record']=={'baseline':'standing','last_observed':'lying'}
     assert view['observation_source']=='Astra body simulation'
+    assert view['lying_coverage']['counted_seconds']==4
+    assert 'gaps excluded' in view['lying_coverage']['method']
+    assert view['lying_coverage']['largest_observed_sample_gap_seconds']==53
+    assert view['lying_coverage']['gaps_too_long_to_count_as_lying']==1
+    assert view['baseline_provenance']['available'] is True
+    assert view['available_simulated_reserve']['change']==.3
 
 
 @pytest.mark.parametrize('new_version',[2,None])
@@ -61,9 +87,21 @@ def test_stale_and_missing_senses_are_not_zero_or_recovery():
     memory.observe(body(100,.9),rest(),now=120)
     row=memory.recent(now=121)[0]
     assert row['baseline'] is None
+    assert row['baseline_provenance']['available'] is False
+    assert 'more than ten seconds old' in row['baseline_provenance']['reason']
+    assert row['baseline_provenance']['sample_ages_s']=={'skeletal':30,'internal':30}
     assert row['latest'] is None
     assert row['missing_samples']==2
     assert row['energy_change'] is None
+
+
+def test_a_later_internal_sample_cannot_be_used_as_the_rest_start_baseline():
+    before=body(99)
+    before['internal']['sampled_at']=101
+    memory.start(rest(),before,now=101)
+    row=memory.recent(now=102)[0]
+    assert row['baseline'] is None
+    assert row['baseline_provenance']['reason']=='a body channel postdated the saved rest start'
 
 
 def test_interruption_retains_last_rest_sample_and_survives_a_new_connection():
@@ -124,13 +162,13 @@ def test_model_view_distinguishes_measured_zero_from_missing_and_keeps_full_rece
              'result':{'sensations':{'skeletal':{'available':False},'internal':{'available':False}},
                        'recovery_history':rows}}
     view=memory_agent._model_receipt(receipt)['result']['recovery_history'][0]
-    assert view['baseline_energy']=={'value':0,'measured':True}
-    assert view['last_observed_energy']=={'value':.2,'measured':True}
-    assert view['lying_observed_s']==0
-    assert view['cause_established'] is False
+    assert view['available_simulated_reserve']['baseline']=={'value':0,'measured':True}
+    assert view['available_simulated_reserve']['last_observed']=={'value':.2,'measured':True}
+    assert view['lying_coverage']['counted_seconds']==0
+    assert view['cause_of_changes_established'] is False
     assert receipt['result']['recovery_history']==original
     rows[0]['baseline']=None
-    missing=memory.model_view(rows)[0]['baseline_energy']
+    missing=memory.model_view(rows)[0]['available_simulated_reserve']['baseline']
     assert missing=={'value':None,'measured':False}
 
 
@@ -144,14 +182,14 @@ def test_recovery_trends_compare_only_joints_reported_at_both_ends():
     row=memory.recent(now=106)[0]
     assert row['fatigue_changes_reported']=={'rightShoulder':-.9}
     view=memory.model_view([row])[0]
-    assert view['energy_change_direction']=='increased'
+    assert view['available_simulated_reserve']['direction']=='increased'
     assert fatigue_joint(view,'rightShoulder')['change']==-.9
     assert fatigue_joint(view,'rightShoulder')['direction']=='decreased'
     assert fatigue_joint(view,'leftShoulder')['last_value_during_rest'] is None
     memory.observe(body(110,.9,version=None),rest(),now=110)
     row=memory.recent(now=111)[0]
     assert row['fatigue_changes_reported'] is None
-    assert memory.model_view([row])[0]['energy_change_direction']=='unavailable'
+    assert memory.model_view([row])[0]['available_simulated_reserve']['direction']=='unavailable'
 
 
 def test_timer_can_expire_without_another_renderer_packet_or_a_false_recovery_endpoint():
@@ -219,9 +257,10 @@ def test_missing_channel_is_not_zero_or_unchanged_and_new_channel_has_no_baselin
     memory.observe(sample,rest(),now=105)
     view=memory.model_view(memory.recent(now=106))[0]
     assert fatigue_joint(view,'rightShoulder')['last_value_during_rest'] is None
-    assert fatigue_joint(view,'rightShoulder')['direction']=='unavailable'
+    assert fatigue_joint(view,'rightShoulder')['direction']=='unknown: no later rest reading for this joint'
     assert fatigue_joint(view,'neck')['baseline'] is None and fatigue_joint(view,'neck')['change'] is None
     assert fatigue_joint(view,'neck')['last_value_during_rest']==.2
+    assert fatigue_joint(view,'neck')['direction']=='unknown: no baseline for this joint'
 
 
 @pytest.mark.parametrize('field,value,reason',[('publisher_id',None,'publisher identity unavailable'),
@@ -281,7 +320,7 @@ def test_model_groups_only_identical_joint_observations():
     assert fatigue_joint(view,'leftShoulder')['seconds_after_rest_start']==10
 
 
-def test_recovery_context_keeps_senses_and_history_without_unrelated_current_events():
+def test_recovery_context_excludes_current_state_but_preserves_raw_receipt():
     import memory_agent
     memory.start(rest(),body(99,0),now=100)
     memory.observe(body(105,.2),rest(),now=105)
@@ -291,7 +330,26 @@ def test_recovery_context_keeps_senses_and_history_without_unrelated_current_eve
     original=copy.deepcopy(receipt)
     view=memory_agent._model_receipt(receipt)['result']
     assert 'actions' not in view
-    assert view['sensations']['skeletal_available'] is False
-    assert view['recovery_history'][0]['energy_change']==.2
+    assert 'sensations' not in view
+    assert view['current_state_tool']=='read_body detail summary'
+    assert view['recovery_history'][0]['available_simulated_reserve']['change']==.2
     assert view['recovery_history'][0]['comparison']['energy_comparable'] is True
     assert receipt==original
+
+
+def test_model_history_preserves_each_calibration_version():
+    memory.start(rest(), body(99, .1, version=4), now=100)
+    memory.observe(body(105, .3, version=4), rest(), now=105)
+    memory.observe(body(161, .3, version=4), {}, now=161)
+    second=rest(200,260)
+    memory.start(second, body(199,.1,version=5), now=200)
+    memory.observe(body(205,.3,version=5), second, now=205)
+    rows=memory.recent(2,now=206)
+    original=copy.deepcopy(rows)
+    views=memory.model_view(rows)
+    assert views[0]['measurement_versions']=={'baseline':5,'last_observed':5}
+    assert views[1]['measurement_versions']=={'baseline':4,'last_observed':4}
+    assert all(v['comparison']['samples_comparable'] for v in views)
+    assert rows==original
+    rows[0]['baseline']['measurement_version']=None
+    assert memory.model_view(rows)[0]['measurement_versions']['baseline'] is None

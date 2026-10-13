@@ -65,7 +65,7 @@ def test_native_conversation_receives_live_watch(sitting):
     model.query_tools.return_value = ('I see a blue square.\nDONE', [])
     model.query.return_value = 'I see a blue square.\nDONE'
     answer, _ = memory_agent.run(model, 'What is in the video?', conversation={'cancelled':lambda:False})
-    system = model.query_tools.call_args.kwargs['system']
+    system = model.query.call_args.kwargs['system']
     assert 'blue square' in system
     assert 'Test audio is present' in system
     assert '"audio_transcripts_available": true' in system
@@ -99,7 +99,8 @@ def test_window_title_does_not_come_from_caption_ocr(sitting):
     assert context['recent_visual_sequence'][-1]['window_title'] == context['current_window_title']
 
 
-def test_watch_evidence_survives_sentence_continuation(sitting):
+def test_watch_evidence_survives_sentence_continuation(sitting, monkeypatch):
+    monkeypatch.setenv("ASTRA_REPLY_STATUS_REPAIR", "1")
     import memory_agent
     wm.note('A guest raises both hands.')
     wm.set_picture('A guest raises both hands.', title='Exact video title')
@@ -162,6 +163,24 @@ def test_late_vision_result_cannot_update_new_window(sitting):
     assert state['desc'] == 'New window'
     assert not wm.picture()
     assert not ns['_watch_vl_busy'][0]
+
+
+def test_current_view_is_last_frame_not_clipped_first_frame(sitting, monkeypatch):
+    import watch_observation
+    def describe(art, shot, **kwargs):
+        shot['current_caption'] = 'The room is empty.'
+        shot['analysed_frames'] = 2
+        return 'PICTURE: Frame 1 at +0.00s: A person enters. Frame 2 at +2.00s: The room is empty.'
+    monkeypatch.setattr(watch_observation,'describe',describe)
+    state={'on':True,'generation':1,'title':'Test window'}
+    ns={'_WATCH':state,'_watch_lock':threading.Lock(),'_watch_vl_busy':[True],
+        '_last_watch_vl_ts':0,'time':time,'log':Mock()}
+    shot={'captured_at':time.time(),'title':'Test window',
+          'sequence':{'frames':[{},{}],'captured_frames':20,'discarded_frames':0}}
+    extract('app.py','_watch_vl_job',ns)(None,shot,1,sitting)
+    assert wm.picture() == 'The room is empty.'
+    assert state['desc'] == 'The room is empty.'
+    assert state['sequence_coverage']['analysed_frames'] == 2
 
 
 def test_yielded_caption_retries_without_failure_backoff_or_memory_write(sitting, monkeypatch):

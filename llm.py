@@ -421,6 +421,10 @@ class LLMClient:
         The exact-key cache above it is unaffected: replaying the answer to
         THIS question is honest.
         """
+        # Capture only one successful terminal local text generation. Remote,
+        # cache, and retry results never produce a persona input anchor.
+        import persona_context_capture as _persona_capture
+        _persona_capture.note_text_attempt()
         if system:
             _sys = system
         else:
@@ -441,20 +445,21 @@ class LLMClient:
         messages.append({"role": "user", "content": prompt})
         try:
             import token_account as _ta  # noqa: PLC0415
-            _want = int(max_tokens or self.cfg.llm.max_tokens)
+            _want = _ta._count(self.cfg.llm.max_tokens if max_tokens is None else max_tokens,
+                              'requested output', minimum=1)
             messages, _pest = _ta.fit_messages(
                 messages, reserve=max(_ta.RESERVE_MIN, min(_want, 512)))
             _cap = _ta.cap_output(_pest, _want)
-            max_tokens = max(_ta.RESERVE_MIN, _cap)
+            max_tokens = _cap
             if (THINK_HEADROOM_TOKENS > 0
                     and _THINKING_PAT.search(_mdl or "")):
                 _ld, _ = _loaded_context(self.cfg.llm.base_url)
                 if _ld > (_pest + max_tokens + 64):
                     max_tokens = min(max_tokens + THINK_HEADROOM_TOKENS,
-                                     _ld - _pest - 64)
-        except Exception:
-            _pest, _cap = 0, int(max_tokens or self.cfg.llm.max_tokens)
-            max_tokens = _cap
+                                     _ld - _pest - 64, _ta.WORKING - _pest - 16)
+        except Exception as _budget_error:
+            log.warning(f'[LLM] request refused before generation: token budget unavailable ({type(_budget_error).__name__}).')
+            return OFFLINE_REPLY
 
         # LOCAL disk model first (models/qwen2.5-coder-7b). LM Studio is optional.
         # ASTRA_ARCHITECT_LOCAL=1 + ASTRA_ARCHITECT_LOCAL_ALL=1 (defaults) route all
@@ -480,16 +485,20 @@ class LLMClient:
                     if cancelled and cancelled():
                         return ''
                     if _local:
+                        if _persona_capture.active():
+                            _persona_capture.note_text_result(
+                                _la._plain_messages(messages), _local)
                         if not self._online:
                             log.info("[LLM] Neural link online via on-disk model (no LM Studio).")
                         self._online = True
                         try:
                             import token_account as _tal  # noqa: PLC0415
+                            _exact = _la.last_budget()
                             _tal.record(
                                 _ptype,
-                                prompt=int(_pest or 0) or _tal.estimate_messages(messages),
+                                prompt=int(_exact.get("input") or 0) or int(_pest or 0) or _tal.estimate_messages(messages),
                                 completion=_tal.estimate(_local),
-                                max_out=int(max_tokens or 0),
+                                max_out=int(_exact.get("allowed_out") or max_tokens or 0),
                                 source="local")
                         except Exception as _ae:  # noqa: BLE001
                             log.debug(f"[LLM] token accounting for the on-disk architect "
@@ -507,6 +516,10 @@ class LLMClient:
                                           f"the live echo, not the answer.")
                         return _local
                     if _local_only:
+                        status = _la.last_call_status()
+                        if status in ('busy', 'preempted', 'timed_out', 'cancelled'):
+                            log.info(f"[LLM] local request {status}; preserving model health for the next request.")
+                            return OFFLINE_REPLY
                         log.warning(
                             "[LLM] LOCAL_ONLY set but on-disk model returned nothing "
                             f"for {_ptype} — check ASTRA_ARCHITECT_MODEL_PATH / VRAM."
@@ -877,26 +890,34 @@ class LLMClient:
         """One completion with native tool definitions. Returns
         (content_str, tool_calls_list). Deliberately LEAN: no cache,
         no speak-now retry, no type-fallback -- the dream cycle's own
-        FAILED_PARSE/next-cycle semantics are the retry. Never raises.
+        FAILED_PARSE/next-cycle semantics are the retry. Raises only when
+        raise_errors is explicitly requested.
         """
         _sys = system or self.cfg.system_prompt
         messages = [{"role": "system", "content": _sys},
                     {"role": "user", "content": prompt}]
         if history is not None:
             messages = [{"role": "system", "content": _sys}] + list(history)
-        want = int(max_tokens or self.cfg.llm.max_tokens)
         try:
             import json as _json
             import token_account as _ta  # noqa: PLC0415
+            want = _ta._count(self.cfg.llm.max_tokens if max_tokens is None else max_tokens,
+                             'requested output', minimum=1)
             # schemas are invisible to estimate_messages -- count them
             # here so cap_output sees the real prompt cost (plan A5)
             _schema_cost = _ta.estimate(_json.dumps(tools or []))
             messages, _pest = _ta.fit_messages(
-                messages, reserve=max(_ta.RESERVE_MIN, min(want, 512)))
+                messages, reserve=_schema_cost + 320 + max(_ta.RESERVE_MIN, min(want, 512)),
+                current_request=prompt)
             _cap = _ta.cap_output(_pest + _schema_cost, want)
-            want = max(_ta.RESERVE_MIN, _cap)
-        except Exception:  # noqa: BLE001
-            pass
+            want = _cap
+        except Exception as _budget_error:  # noqa: BLE001
+            log.warning(f'[LLM] tool request refused before generation: token budget unavailable ({type(_budget_error).__name__}).')
+            if raise_errors:
+                raise
+            return '', []
+        import persona_context_capture as _persona_capture
+        _persona_capture.note_attempt()
         if local_only():
             try:
                 import local_architect
@@ -908,12 +929,26 @@ class LLMClient:
                     return '', []
                 if raise_errors and not any(result):
                     raise RuntimeError('The local model returned no usable tool response.')
+                if any(result) and _persona_capture.active():
+                    # LocalArchitect applies this pure normalization after
+                    # message fitting and immediately before its chat template.
+                    # Hash that same ordered input; never persist its text.
+                    _persona_capture.note_native_result(
+                        local_architect._plain_messages(messages), tools or [],
+                        result[0], result[1])
                 return result
             except Exception as exc:
                 log.warning(f"[LLM] local tools call failed: {exc}")
                 if raise_errors:
                     raise
                 return "", []
+        # ASTRA_ROLE_ALTERNATE (2026-10-08): merge back-to-back user (or plain assistant) turns before LM Studio's
+        # template sees them; it rejects them and the whole turn fails (bc5c13d1). See role_alternation.py.
+        import role_alternation as _roles
+        _sent = len(messages)
+        messages, _role_changes = _roles.alternate_roles(messages)
+        if _role_changes:
+            log.info(f"[LLM] role alternation: {_role_changes} change(s) before the tools call ({_sent} -> {len(messages)} messages).")
         try:
             resp = self._client.chat.completions.create(
                 model=_model_for(_prompt_type(_sys)),

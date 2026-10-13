@@ -32,7 +32,9 @@ boot after Omega.attach.
 
 from __future__ import annotations
 
+from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
 import functools
+import copy
 import os
 import re
 import threading
@@ -256,17 +258,33 @@ class OmegaBridge:
 
             @functools.wraps(original_exec)
             def wrapped_exec(command, *eargs, **ekwargs):
-                _res = bridge._enforce_then_execute(original_exec, command, *eargs, **ekwargs)
-                try:
-                    # P5.0: stash the emitted command + its result so the
-                    # corpus harvester can pair (context -> command) at cycle
-                    # close. The model's OWN emission is what we want for
-                    # command-emission distillation.
-                    bridge._last_arc_command = str(command or "")
-                    bridge._last_arc_result = str(_res or "")
-                except Exception:  # noqa: BLE001
-                    pass
-                return _res
+                # A proposal is not an execution receipt. The bridge may
+                # reject it or substitute a different command; only the exact
+                # command sent to the original executor can be curated.
+                bridge._last_arc_command = ""
+                bridge._last_arc_result = ""
+                bridge._last_arc_receipt = None
+                bridge._last_arc_receipt_command_sha256 = ""
+                bridge._last_arc_emitted = str(command or "")
+
+                def record_execution(actual_command, *actual_args, **actual_kwargs):
+                    result = original_exec(actual_command, *actual_args, **actual_kwargs)
+                    bridge._last_arc_command = str(actual_command or "")
+                    bridge._last_arc_result = "" if result is None else str(result)
+                    try:
+                        from experiment_receipts import checked_report_receipt
+                        bridge._last_arc_receipt = checked_report_receipt(result, str(actual_command))
+                        if bridge._last_arc_receipt is not None:
+                            import corpus
+                            bridge._last_arc_receipt_command_sha256 = corpus.command_digest(actual_command)
+                    except Exception as receipt_error:  # optional curation must not change the result
+                        bridge._last_arc_receipt = None
+                        bridge._last_arc_receipt_command_sha256 = ""
+                        log.debug(f"[corpus] receipt capture skipped: {receipt_error}")
+                    return result
+
+                return bridge._enforce_then_execute(
+                    record_execution, command, *eargs, **ekwargs)
 
             self.sub._execute_architect_command = wrapped_exec  # type: ignore[assignment]
 
@@ -716,7 +734,7 @@ class OmegaBridge:
         """
         # An escalation forbids the entire investigation set in one shot.
         if self._INVESTIGATION_VERBS.issubset(forbidden_set):
-            return ("the investigation class (READ/SEARCH/GREP/LINT/DOCS/VIEW/"
+            return ("the investigation class (READ/SEARCH/GREP/LINT/VIEW/"
                     "WORKSPACE/TIME/TEST/RESEARCH) is closed for several cycles "
                     "because I ignored prior single-verb bans on an "
                     "investigation verb. I MUST issue an ACTION verb "
@@ -832,6 +850,12 @@ class OmegaBridge:
         state = self.sub.brain.state
         # vessel = self.sub.brain.vessel  # Unused
         handle = None
+        # A batch that never dispatches must not inherit a prior receipt.
+        self._last_arc_command = ""
+        self._last_arc_result = ""
+        self._last_arc_emitted = ""
+        self._last_arc_receipt = None
+        self._last_arc_receipt_command_sha256 = ""
         old_step = 0
         _idle_baseline = None   # last history entry BEFORE the batch
         _could_act = True       # can this cycle issue an Architect command?
@@ -839,6 +863,7 @@ class OmegaBridge:
             if getattr(self.sub, "_last_autonomous_outcome", ""):
                 self.sub._last_autonomous_outcome = ""
         except Exception:  # noqa: BLE001
+            _astra_silent_note('omega_bridge.OmegaBridge._run_bracketed', 865)
             pass
 
         # ── PRE: open the cycle ────────────────────────────────────────────────
@@ -985,6 +1010,7 @@ class OmegaBridge:
                 try:
                     self.omega.oracle.void(handle.prediction)
                 except Exception:  # noqa: BLE001
+                    _astra_silent_note('omega_bridge.OmegaBridge._run_bracketed', 1012)
                     pass
             elif handle is not None and _fresh_outcome:
                 _ccpt = ""
@@ -1005,6 +1031,7 @@ class OmegaBridge:
                 try:    # a void forecast must also release its pending slot
                     self.omega.oracle.void(handle.prediction)
                 except Exception:  # noqa: BLE001
+                    _astra_silent_note('omega_bridge.OmegaBridge._run_bracketed', 1033)
                     pass
             # NEW: when a RUN/PYTHON produced clean STDOUT, synthesise a plain-English
             # snapshot entry. The 9B model regularly hallucinates "no visible output"
@@ -1246,7 +1273,7 @@ class OmegaBridge:
             # another open hypothesis. Live 2026-07-15: minting empty claims C2..C6 (none
             # ever settled) kept this True and vetoed rotation for a whole run. Raw
             # claim_count is the legacy signal, kept behind the flag for reversibility.
-            if os.environ.get("ASTRA_THRASH_ROTATE", "0") == "1":
+            if os.environ.get("ASTRA_THRASH_ROTATE", "1") == "1":  # fallback = config.py seed (2026-10-12)
                 sig = p.resolved_count() + _evidence
             else:
                 sig = p.claim_count() + _evidence
@@ -1363,19 +1390,32 @@ class OmegaBridge:
                 return value.strip()[:220]
         return ""
 
-    def _repair_resolved_after(self, entries: List[str], filename: str) -> bool:
-        fname = os.path.basename(filename or "")
+    def _repair_resolved_after(self, entries: List[str], filename: str,
+                               *, history=None, failure_index=0) -> bool:
+        # Successful execution/patch requires fresh source-bound action proof,
+        # anchored after this failure even when the caller filtered history.
+        try:
+            from behavior_guards import successful_repair_after, exp_key
+            records = getattr(getattr(self, "sub", None), "_action_history", ())
+            if history is not None and any(successful_repair_after(record, history, failure_index, filename)
+                                           for record in records or ()):
+                return True
+        except (ImportError, ValueError, TypeError):
+            pass
         for entry in entries:
             text = str(entry)
-            upper = text.upper()
-            if "EXPERIMENT DOWNGRADED" in upper or "LIMITATION_RECORDED" in upper:
-                return True
-            if "EXPERIMENT_RAN" in upper or "SUCCESS: EXPERIMENT" in upper:
-                return True
-            if fname and fname in text:
-                for verb in self._REPAIR_RESOLUTION_VERBS:
-                    if re.search(rf"Step \d+ \[{verb}\]", text, re.IGNORECASE):
-                        return True
+            # A specific retired experiment is a valid policy decision.
+            # Displayed stdout and unrelated downgrades cannot retire it.
+            if re.match(r"Step \d+ \[(?:EXPERIMENT|DOWNGRADE_EXPERIMENT)\]", text, re.IGNORECASE):
+                outcome = text.split("->", 1)[-1].strip()
+                match = re.match(r"EXPERIMENT DOWNGRADED:\s*'([^']+)'", outcome, re.IGNORECASE)
+                if match:
+                    try:
+                        from behavior_guards import exp_key
+                        if exp_key(match.group(1)) == exp_key(filename):
+                            return True
+                    except ImportError:
+                        pass
         return False
 
     def _active_repair_target(self, history, lookback: int | None = None) -> Optional[str]:
@@ -1398,7 +1438,8 @@ class OmegaBridge:
                 if not filename or filename.strip().lower() in {
                         "", "the failing script", "failing script"}:
                     continue
-            if self._repair_resolved_after(entries[idx + 1:], filename):
+            if self._repair_resolved_after(entries[idx + 1:], filename,
+                                            history=entries, failure_index=idx):
                 continue
             # Ticket 4+14: disposable exp_*.py probes never open repair latch.
             # Missing-tool failures must FORGE the instrument, not PATCH the probe.
@@ -1547,8 +1588,9 @@ class OmegaBridge:
         auto-reinforced every cycle). Keyed on the PRINCIPLE, so a real through-line grows
         across many *different* inquiries; a one-off stays weak and later decays. A reply
         that reads like a topic/question is rejected -- I don't get to skip the work.
-        Opt-in via ASTRA_VALUE_REFLECT (default off); offline-safe; never raises."""
-        if os.environ.get("ASTRA_VALUE_REFLECT", "0") != "1":
+        ASTRA_VALUE_REFLECT (on; code fallback matches config.py's seed since 2026-10-12;
+        =0 turns it off); offline-safe; never raises."""
+        if os.environ.get("ASTRA_VALUE_REFLECT", "1") != "1":
             return
         values = getattr(self.omega, "values", None)
         brain = getattr(self.sub, "brain", None)
@@ -1781,7 +1823,7 @@ class OmegaBridge:
         # here so it can BYPASS the obligation streak below -- thrash IS the proof the
         # obligation is undischargeable, and step-creep would otherwise reset the streak
         # forever. (Jasper 2026-07-15.)
-        _thrash_on = os.environ.get("ASTRA_THRASH_ROTATE", "0") == "1"
+        _thrash_on = os.environ.get("ASTRA_THRASH_ROTATE", "1") == "1"  # fallback = config.py seed
         _thrashing = bool(_thrash_on and self._inquiry_thrashing(history))
         # A continuity obligation may DEFER moving on, but it must not IMPRISON me.
         # If I have provably been unable to advance the step counter across a long stall,
@@ -1868,6 +1910,7 @@ class OmegaBridge:
                 roadmap_done = False
                 stagnant = False
         except Exception:
+            _astra_silent_note('omega_bridge.OmegaBridge._check_project_completion', 1912)
             pass
         if not (roadmap_done or stagnant or bored or inquiry_done
                 or obligation_exhausted or _thrashing):
@@ -1937,9 +1980,9 @@ class OmegaBridge:
             log.debug(f"abandoned-theme record skipped: {type(e).__name__}: {e}")
         # Ice the abandoned theme's value for a spell so newer themes get room to form.
         # REST, not removal: the value is parked in the archive fully intact and returns
-        # at full strength when the spell ends. Default OFF; enable with ASTRA_VALUE_ICE=1.
+        # at full strength when the spell ends. On (config.py seed and code fallback); ASTRA_VALUE_ICE=0 disables.
         try:
-            if (os.environ.get("ASTRA_VALUE_ICE", "0") == "1"
+            if (os.environ.get("ASTRA_VALUE_ICE", "1") == "1"  # fallback = config.py seed (2026-10-12)
                     and getattr(self.omega, "values", None) is not None):
                 self.omega.values.ice(title)
         except Exception as e:  # noqa: BLE001
@@ -2107,6 +2150,7 @@ class OmegaBridge:
                 if relevant:
                     lesson_clause = f' Relevant prior lesson: "{relevant[0]}"'
             except Exception:  # noqa: BLE001
+                _astra_silent_note('omega_bridge.OmegaBridge._inject_debug_nudge', 2152)
                 pass
         line = (
             f"Step {step_num} [CRITICAL OVERRIDE / DEBUG]: RUN/EXPERIMENT of '{fname}' has "
@@ -2207,7 +2251,7 @@ class OmegaBridge:
         # Don't ban an only-once-stuck good action. We only ban "investigative"
         # verbs I compulsively repeats. Mutating verbs (WRITE/FORGE/RUN/PYTHON)
         # are fine to repeat as long as progress is made.
-        bannable = {"READ", "SEARCH", "LINT", "DOCS", "VIEW", "WORKSPACE", "TIME"}
+        bannable = {"READ", "SEARCH", "LINT", "VIEW", "WORKSPACE", "TIME"}
         if most_common not in bannable:
             return
 
@@ -2304,6 +2348,7 @@ class OmegaBridge:
                         _st = "DRIFTING from my self-model" if _drift else "consistent with my self-model"
                         surprise_str = f" Recent self-surprise {float(_ss):.2f} - {_st}."
             except Exception:
+                _astra_silent_note('omega_bridge.OmegaBridge._inject_mirror_forecast', 2350)
                 pass
             conf = getattr(sp, "confidence", 0.0)
             line = (
@@ -2394,7 +2439,7 @@ class OmegaBridge:
             f"Step {step_num} [CRITICAL OVERRIDE / ESCALATED]: I ignored a prior "
             f"single-verb ban on {banned_verb} ({count}×/{total_recent}). The "
             f"bridge is escalating: for the next 3 cycles, ALL investigation "
-            f"commands are CLOSED — no READ, SEARCH, GREP, DOCS, VIEW, LINT, "
+            f"commands are CLOSED — no READ, SEARCH, GREP, VIEW, LINT, "
             f"WORKSPACE, TIME, TEST, or RESEARCH. I may emit ONLY action "
             f"commands (WRITE, PATCH, RUN, PYTHON, FORGE, DEBUG, INSTALL, "
             f"DELETE, EXECUTE_TOOL) or meta commands (REFLECT, ENSHRINE, "
@@ -2442,9 +2487,9 @@ class OmegaBridge:
     # ---------------------------------------------------------------- state snapshot
     # ── Structured introspection log ──────────────────────────────────────────
     def _harvest_corpus_arc(self, handle, action_log, state) -> None:
-        """P5.0: persist the just-run (context -> verified command) arc if the
-        critic certified it (verdict-confirmed via SUCCESS + advantage>=min,
-        enforced inside corpus.harvest_arc). One-shot: clears the stashed
+        """Persist a successfully executed policy candidate with unverified claims.
+        Critic advantage is execution surprise, not scientific certification.
+        Experiment candidates require their exact run receipt. One-shot clears the stashed
         command so a cycle that ran NO architect command (preflight abort) does
         not re-harvest a stale one. Never raises."""
         try:
@@ -2459,8 +2504,13 @@ class OmegaBridge:
                 return
             advantage = getattr(self.omega, "_last_advantage", None)
             reward = getattr(self.omega, "_last_reward", None)
-            good = "SUCCESS" in (action_log or "").upper()
-            verdict = "confirmed" if good else "unconfirmed"
+            executed_result = getattr(self, "_last_arc_result", "") or ""
+            if not executed_result.strip():
+                return
+            good = _corpus.is_curated(executed_result, advantage, "execution_succeeded")
+            verdict = "execution_succeeded" if good else "unconfirmed"
+            emitted = getattr(self, "_last_arc_emitted", "") or ""
+            substituted = bool(emitted.strip() and emitted.strip() != final_command.strip())
             context = getattr(self, "_last_arc_context", "") or ""
             state_ctx = {}
             try:
@@ -2477,12 +2527,17 @@ class OmegaBridge:
             arc_id = _corpus.harvest_arc(
                 context=context,
                 final_command=final_command,
-                outcome=action_log or "",
+                outcome=executed_result,
                 advantage=advantage,
                 verdict=verdict,
                 mode=mode,
                 state=state_ctx,
                 reward=reward,
+                damaged=emitted if substituted else None,
+                healed_by="omega_bridge" if substituted else "none",
+                tags=["bridge_substituted"] if substituted else [],
+                execution_receipt=getattr(self, "_last_arc_receipt", None),
+                receipt_command_sha256=getattr(self, "_last_arc_receipt_command_sha256", ""),
             )
             if arc_id:
                 _first = final_command.splitlines()[0] if final_command.splitlines() else final_command
@@ -2493,6 +2548,10 @@ class OmegaBridge:
         finally:
             # one-shot: never re-harvest a stale command next cycle
             self._last_arc_command = ""
+            self._last_arc_result = ""
+            self._last_arc_emitted = ""
+            self._last_arc_receipt = None
+            self._last_arc_receipt_command_sha256 = ""
 
     def _write_introspection_log(self, handle, action_log: str, report, state,
                                  graded: bool = True) -> None:
@@ -2577,6 +2636,7 @@ class OmegaBridge:
                 if sp is not None:
                     mirror_score = round(float(getattr(sp, "confidence", 0.0)), 4)
             except Exception:  # noqa: BLE001
+                _astra_silent_note('omega_bridge.OmegaBridge._write_introspection_log', 2638)
                 pass
 
             # ── Concept + arm ─────────────────────────────────────────────────
@@ -2584,6 +2644,7 @@ class OmegaBridge:
             try:
                 concept = (state.load_project().get("title") or "").strip()
             except Exception:  # noqa: BLE001
+                _astra_silent_note('omega_bridge.OmegaBridge._write_introspection_log', 2646)
                 pass
 
             arm = getattr(handle, "arm", "") if handle else ""
@@ -2690,8 +2751,9 @@ class OmegaBridge:
         line = (
             f"Step {step_num} [STATE SNAPSHOT]: Most recent execution PRODUCED "
             f"VISIBLE STDOUT (not silent). Output begins: '{snippet}…'. "
-            f"The script is working as intended. Do not re-investigate it as "
-            f"'silent execution'. Proceed to the next roadmap phase."
+            f"Execution reported success and was not silent. This output alone "
+            f"does not verify that the script achieved its intended result; "
+            f"check the actual output against the claim before RECORD or VERIFY."
         )
         try:
             self._insert_non_action_entry(state, line)
@@ -2709,15 +2771,23 @@ class OmegaBridge:
         # Live 2026-06-20: exp_functional_fit_optimization was DOWNGRADED but
         # the snapshot persisted, steering the Architect toward DEBUG/PATCH on
         # a retired experiment for 4+ subsequent cycles.
-        if "EXPERIMENT DOWNGRADED" in str(action_log):
+        _command = str(getattr(self, "_last_arc_command", "") or "").strip()
+        _result = str(getattr(self, "_last_arc_result", "") or "").strip()
+        _native_downgrade = re.match(r"EXPERIMENT DOWNGRADED:\s*'([^']+)'", _result)
+        _retired_name = ""
+        if _native_downgrade and _command.partition(":")[0].upper() in {"EXPERIMENT", "DOWNGRADE_EXPERIMENT"}:
+            from behavior_guards import exp_key
+            requested = _command.partition(":")[2].partition("|")[0].strip().split("@", 1)[0]
+            if exp_key(requested) == exp_key(_native_downgrade.group(1)):
+                _retired_name = _native_downgrade.group(1)
+        if _retired_name:
             # Extract the experiment name directly from the downgrade message.
             # The old approach (passing only action_log to _active_repair_target)
             # always returned None because the downgrade message contains no
             # [REPAIR TARGET] tag — so fname was always "" and cleanup never ran.
             # Fix: parse the name from "EXPERIMENT DOWNGRADED: '<name>'" then
             # reconstruct the filename the [REPAIR TARGET] entry would have used.
-            _dg_match = re.search(
-                r"EXPERIMENT DOWNGRADED: '([^']+)'", str(action_log))
+            _dg_match = _native_downgrade
             if _dg_match:
                 _dg_name = _dg_match.group(1).strip()
                 # Normalise to the exp_<name>.py form used in [REPAIR TARGET] entries.
@@ -2923,6 +2993,7 @@ class OmegaBridge:
                     filename = filename.split("|", 1)[0].strip().strip("\"'`")
                     break
         except Exception:  # noqa: BLE001
+            _astra_silent_note('omega_bridge.OmegaBridge._inject_read_snapshot', 2995)
             pass
 
         # Extract content after "File Contents:".
@@ -2934,7 +3005,7 @@ class OmegaBridge:
             return
 
         line_count = content.count("\n") + 1
-        byte_count = len(content)
+        byte_count = len(content.encode("utf-8"))
 
         MAX_LINES = 200
         MAX_CHARS = 6000

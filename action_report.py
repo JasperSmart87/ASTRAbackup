@@ -1,6 +1,22 @@
 """Exact operational status from receipts; creative content still comes from Astra."""
 
 
+import re
+
+# What she says when an action she tried did not work. The raw error was spoken to him (2026-09-27: "An action attempt failed during this turn:
+# The local model returned no usable tool response." as the answer to his news about anime with his son): internals are not a reply.
+_INTERNAL = re.compile(r"local model|no usable|tool response|tool arguments?|tool call|connection error|malformed|timed? ?out|timeout|refused|prompt \d+|input cap|context|tokens?\b|"
+                       r"lm studio|status [45]\d\d|traceback|exception|json|schema|api", re.I)
+
+
+def failure_line(error):
+    """A first-person sentence for a failed action: the honest fact (it did not work, she could not finish) and no machine internals."""
+    first = str(error or '').split('\n', 1)[0].strip()
+    if not first or _INTERNAL.search(first):
+        return "That did not go through on my side, so I could not finish it. Could you ask me again?"
+    return "I could not finish that: " + first[:200]
+
+
 def describe(receipts):
     """Return a report only for daily actions. Personal replies keep their model path."""
     latest = {}
@@ -16,8 +32,12 @@ def describe(receipts):
             continue
         result = row.get('result', {})
         args = row.get('tool_arguments', {})
-        if name in ('create_activity', 'update_activity', 'read_activity'):
-            verb = 'Read' if name == 'read_activity' else ('Created' if name == 'create_activity' else 'Saved')
+        if name in ('create_activity', 'update_activity', 'read_activity', 'read_activity_history', 'set_activity_review'):
+            verb = 'Read' if name in ('read_activity', 'read_activity_history') else ('Created' if name == 'create_activity' else 'Saved')
+            if result.get('unchanged'):
+                verb = 'Unchanged'
+            if name == 'set_activity_review':
+                verb = 'Saved review time for'
             line = f"{verb} “{result['title']}” at revision {result['revision']} ({result['state']})."
             if name == 'create_activity' and not result.get('notebook'):
                 line += ' The notebook has no saved text yet.'
@@ -25,9 +45,9 @@ def describe(receipts):
                 line += ' Next step: ' + result['next_step']
             if result.get('restored_from'):
                 line += f" Restored notebook text from revision {result['restored_from']}."
-            if name == 'read_activity' and result.get('current_revision', result['revision']) != result['revision']:
+            if name in ('read_activity', 'read_activity_history') and result.get('current_revision', result['revision']) != result['revision']:
                 line += f" Historical copy; current revision is {result['current_revision']}."
-            if name == 'read_activity' and result.get('notebook'):
+            if name in ('read_activity', 'read_activity_history') and result.get('notebook'):
                 line += '\n\n' + result['notebook']
             key = result['id']
         elif name == 'list_activities':
@@ -66,6 +86,26 @@ def describe(receipts):
                 simulation = result['simulation']
                 line += '\nSimulation only: ' + ', '.join(simulation['moves']) + ('. This would win.' if simulation['would_win'] else '. This does not win.')
             key = name
+        elif name == 'interests':
+            item = result.get('interest', result)
+            if 'interests' in result:
+                line = 'Read ' + str(len(result['interests'])) + ' saved interests.'
+            else:
+                verb = 'Read' if args.get('action') == 'read' else 'Recorded'
+                line = f"{verb} interest {item.get('title', '')!r} at revision {item.get('revision')} ({item.get('state')})."
+            key = 'interest:' + str(item.get('id', 'list'))
+        elif name == 'discord':
+            if result.get('status') == 'queued':
+                line = 'Discord action queued. Delivery has not been confirmed.'
+            elif result.get('deliveries'):
+                line = '\n'.join('Discord action ' + oid + ': ' + str(r.get('status', 'unknown'))
+                                 + ('. ' + r['reason'] if r.get('reason') and r.get('status') == 'failed' else '.')
+                                 for oid, r in result['deliveries'].items())
+            elif args.get('action') == 'read':
+                line = result.get('text', 'Read the local Discord mirror.')
+            else:
+                line = 'Discord bridge is ' + ('online.' if result.get('bridge', {}).get('alive') else 'offline.')
+            key = name
         elif name == 'observe_room':
             line = result['description']
             key = name
@@ -95,5 +135,5 @@ def describe(receipts):
         return None
     lines = list(latest.values())
     if errors:
-        lines.append('An action attempt failed during this turn: ' + str(errors[-1]).split('\n', 1)[0][:250])
+        lines.append(failure_line(errors[-1]))
     return '\n\n'.join(lines)

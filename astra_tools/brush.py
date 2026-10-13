@@ -40,6 +40,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import math
 import os
 import sys
 import time
@@ -202,18 +203,32 @@ def _colour(name, alpha=255):
 
 
 # ----------------------------------------------------------------- seeing
-def _look(st, img=None):
+# What the vision client returns when it could NOT look (llm.vision: local-only mode, no vision model, a failed request). daily_tools.observe_room screens the same three prefixes. A look that is one of these
+# strings is not an observation: it must not be handed back as one, and above all not cached against the pixels, where the next look at the same canvas would return it as the answer.
+_VISION_FAILED = ('VISION UNAVAILABLE', 'SYSTEM ERROR', 'ERROR:')
+
+
+def _vision_failed(text):
+    return isinstance(text, str) and text.strip().startswith(_VISION_FAILED)
+
+
+def _look(st, img=None, strict=False, note=True):
     """Render, then actually LOOK at it with my own eyes. Returns a description.
 
     `img` is a canvas that has already been rendered. Each brush command is its
     own process, so nothing caches BETWEEN strokes -- but within one stroke the
     after-image was just rendered to measure it, and rendering the same thing a
     third time to look at it is pure waste.
+
+    note=False (a look at a SAVED picture, brush_looks): the open canvas's one remembered description in
+    canvas_state is neither read nor overwritten.
     """
     try:
         if img is None:
             img = _render(st, _PNG)
     except Exception as e:
+        if strict:
+            raise ValueError("Could not render the canvas; no visual observation was made.") from e
         return "(I could not render the canvas: {}: {})".format(type(e).__name__, e)
 
     # If this is byte-for-byte the image my last description was made from,
@@ -221,15 +236,16 @@ def _look(st, img=None):
     # returns the same thing. This is the cheapest form of attention: not
     # re-examining what has not moved.
     _sha = None
-    try:
-        import brush_predictor as _bp_look
-        import canvas_state as _cs_look
-        _sha = _bp_look.pixels_sha256(img)
-        _seen_sha, _seen_text = _cs_look.last_description()
-        if _sha and _seen_sha == _sha and _seen_text:
-            return _seen_text
-    except Exception:
-        _sha = None
+    if note:
+        try:
+            import brush_predictor as _bp_look
+            import canvas_state as _cs_look
+            _sha = _bp_look.pixels_sha256(img)
+            _seen_sha, _seen_text = _cs_look.last_description()
+            if _sha and _seen_sha == _sha and _seen_text and _seen_text != "(no answer)" and not _vision_failed(_seen_text):
+                return _seen_text
+        except Exception:
+            _sha = None
     try:
         import urllib.request
         buf = io.BytesIO()
@@ -241,8 +257,14 @@ def _look(st, img=None):
             said = VISION_CLIENT.vision(
                 'Describe the visible canvas marks, colours and positions. Do not invent hidden objects.',
                 b64, max_tokens=160)
-            if not said:
+            if not isinstance(said, str) or not said.strip():
+                if strict:
+                    raise ValueError('The vision model did not answer.')
                 return '(The canvas is rendered, but the vision model did not answer.)'
+            if _vision_failed(said):
+                if strict:
+                    raise ValueError('The vision model could not look: ' + said.strip()[:160])
+                return '(The canvas is rendered, but no look was made: ' + said.strip()[:160] + ')'
             if _sha:
                 import canvas_state
                 canvas_state.note_description(_sha, said)
@@ -268,6 +290,8 @@ def _look(st, img=None):
         with urllib.request.urlopen(req, timeout=90) as r:
             out = json.loads(r.read().decode("utf-8"))
         _said = (out["choices"][0]["message"]["content"] or "").strip() or "(no answer)"
+        if strict and _said == "(no answer)":
+            raise ValueError("The vision model did not answer.")
         if _sha:
             try:
                 import canvas_state as _cs_note
@@ -278,6 +302,8 @@ def _look(st, img=None):
                 pass
         return _said
     except Exception as e:
+        if strict:
+            raise ValueError("Canvas observation failed; the saved painting is unchanged: " + str(e)) from e
         return ("(my eyes did not answer: {}: {}. The canvas is rendered at {} "
                 "and the stroke list below is still true.)".format(
                     type(e).__name__, e, _PNG))
@@ -497,8 +523,52 @@ def _sm_settle(st, s, cap, after_img):
 
 
 # ----------------------------------------------------------------- commands
+# 2026-10-08 (ASTRA_PAINT_SIZE_PARSE, default on): five failed opens overnight wrote the size as one token --
+# '128 128', '128 64', '64x64', '64,64' -- and int() refused it with a bare ValueError. Those forms (and 64\u00d764,
+# 64 x 64, 128.0) are the size; anything else is refused with an example of the form that works.
+OPEN_EXAMPLE = "open 256 256 Evening field (a size written 256x256, 256,256 or '256 256' also works)"
+
+
+def parse_open_args(args):
+    """(width, height, title tokens) from open's args, or ValueError saying the form that works."""
+    import re
+    args = [str(a) for a in args]
+    number = r'(\d+(?:\.\d+)?)'
+    if not args:
+        return 512, 512, []
+    pair = re.fullmatch(r'\s*' + number + r'\s*(?:[xX*,\u00d7]|\s)\s*' + number + r'\s*', args[0])
+    if pair:
+        return int(float(pair.group(1))), int(float(pair.group(2))), args[1:]
+    if re.fullmatch(r'\s*' + number + r'\s*', args[0]):
+        if len(args) == 1:
+            return int(float(args[0])), 512, []
+        if re.fullmatch(r'\s*' + number + r'\s*', args[1]):
+            return int(float(args[0])), int(float(args[1])), args[2:]
+    raise ValueError("open needs the size first, then the title: " + OPEN_EXAMPLE
+                     + ". I could not read a size from {!r}.".format(" ".join(args)[:60]))
+
+
+def open_title(args):
+    """The title an open call names ('' when none), or None when its size cannot be read."""
+    try:
+        if os.environ.get('ASTRA_PAINT_SIZE_PARSE', '1') != '0':
+            rest = parse_open_args(args)[2]
+        else:
+            [int(a) for a in list(args)[:2]]
+            rest = list(args)[2:]
+    except (TypeError, ValueError):
+        return None
+    return " ".join(str(a) for a in rest).strip()
+
+
 def cmd_open(args):
     st = _load()
+    if os.environ.get('ASTRA_PAINT_SIZE_PARSE', '1') != '0':
+        try:
+            _w, _h, _rest = parse_open_args(args)
+        except ValueError as e:
+            return str(e)
+        args = [str(_w), str(_h)] + list(_rest)
     w = int(args[0]) if len(args) > 0 else 512
     h = int(args[1]) if len(args) > 1 else 512
     title = " ".join(args[2:]).strip() or "untitled"
@@ -572,6 +642,37 @@ def _alpha_of(v, default=40):
 _STRIP = "[]\"'*_`"
 
 
+def _gave(rest):
+    """What she actually gave, for the count refusal. ASTRA_BRUSH_HONEST_COUNT
+    (2026-10-13, default on): count numbers and other words separately --
+    "I gave 6" was the token count, said when she had given 4 numbers, a
+    colour and a width word. 0 reports the token count as before."""
+    if os.environ.get("ASTRA_BRUSH_HONEST_COUNT", "1") != "1":
+        return len(rest)
+    n = 0
+    for x in rest:
+        try:
+            float(x)
+            n += 1
+        except (TypeError, ValueError):
+            pass
+    other = len(rest) - n
+    sys.stderr.write("[BRUSH] count refusal: {} number(s), {} other\n".format(n, other))
+    return "{} number{}{}".format(n, "" if n == 1 else "s",
+                                   " and {} other word{} ({})".format(
+                                       other, "" if other == 1 else "s",
+                                       ", ".join(str(x) for x in rest if not _isnum(x)))
+                                   if other else "")
+
+
+def _isnum(x):
+    try:
+        float(x)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
 def _parse_stroke(args):
     shape = args[0].lower().strip(_STRIP)
     rest = list(args[1:])
@@ -624,6 +725,28 @@ def _parse_stroke(args):
             else:
                 _flat.append(a)
         rest = _flat
+    if shape != "poly" and os.environ.get("ASTRA_BRUSH_NUMBER_LISTS", "1") == "1":
+        # ASTRA_BRUSH_NUMBER_LISTS (2026-10-13): she writes coordinates as a
+        # list in one argument -- "[0, 0], [64, 64]", "[32, 32, 96, 32]",
+        # "16, 32; 32, 20" -- and the stroke was refused as "not a number".
+        # A token made only of numbers and list punctuation is those numbers,
+        # in her order. Nothing is added or dropped; the count check below
+        # still decides whether the shape has what it needs.
+        import re as _re_nl
+        _nl, _acted = [], []
+        for a in rest:
+            if (_re_nl.fullmatch(r"[\s\d.,;\[\]()-]+", a) and _re_nl.search(r"\d", a)
+                    and _re_nl.search(r"[,;\s\[\]()]", a.strip())):
+                _found = _re_nl.findall(r"-?\d+(?:\.\d+)?", a)
+                _nl.extend(_found)
+                _acted.append(a)
+            else:
+                _nl.append(a)
+        if _acted:
+            sys.stderr.write("[BRUSH] number list read as separate numbers: {} -> {}\n".format(
+                _acted, [x for x in _nl if _re_nl.fullmatch(r"-?\d+(?:\.\d+)?", str(x))]))
+            rest = _nl
+    _from_list = bool(shape != "poly" and os.environ.get("ASTRA_BRUSH_NUMBER_LISTS", "1") == "1" and _acted)
 
     def nums(k):
         return [float(x) for x in rest[:k]]
@@ -675,6 +798,8 @@ def _parse_stroke(args):
                 break
         if len(pts) < 3:
             raise ValueError("poly needs at least 3 points like 10,10 90,20 50,80")
+        if not all(math.isfinite(value) for point in pts for value in point):
+            raise ValueError("poly coordinates must be finite numbers")
         if not colour_is_real(col):
             raise _no_such_colour(col)
         return {"shape": "poly", "args": pts, "colour": col, "alpha": 255}
@@ -694,10 +819,23 @@ def _parse_stroke(args):
     if shape not in need:
         raise ValueError("unknown shape {!r}".format(shape))
     k = need[shape]
+    if _from_list:
+        # A list is read as numbers only when it fits: extra numbers are never
+        # taken as a width or dropped. She is told, in the shape's terms.
+        _lead = 0
+        for x in rest:
+            if not _isnum(x):
+                break
+            _lead += 1
+        if _lead > k:
+            raise ValueError(
+                "{} needs {} numbers -- {} -- then a colour. My list gave {} "
+                "numbers; I keep the ones I mean and send it again.".format(
+                    shape, k, _says.get(shape, ""), _lead))
     if len(rest) < k + 1:
         raise ValueError(
             "{} needs {} numbers -- {} -- then a colour. I gave {}.".format(
-                shape, k, _says.get(shape, ""), len(rest)))
+                shape, k, _says.get(shape, ""), _gave(rest)))
     try:
         a = nums(k)
     except (TypeError, ValueError):
@@ -709,6 +847,8 @@ def _parse_stroke(args):
         raise ValueError(
             "{} needs {} numbers -- {} -- then a colour, and one of the first "
             "{} is not a number.".format(shape, k, _says.get(shape, ""), k))
+    if not all(math.isfinite(value) for value in a):
+        raise ValueError("{} coordinates and radius must be finite numbers".format(shape))
     col = rest[k]
     if len(rest) > k + 1:
         # "light grey" is lightgrey, "dark sea green" is darkseagreen, "blue
@@ -962,10 +1102,98 @@ def _beyond(art, cand):
     return "   (a canvas unlike any I have washed over)"
 
 
+def _when(ts):
+    try:
+        return time.strftime("%a %d %b %H:%M", time.localtime(float(ts)))
+    except Exception:
+        return "a time not recorded"
+
+
+def _tidy_reason(text):
+    """A vision failure, shortened for a SAVED picture: the open-canvas boilerplate ('The canvas is rendered at ... the stroke list below is still true') does not apply to a file."""
+    import re
+    t = str(text or "").strip().strip("()")
+    t = re.sub(r"\s*The canvas is rendered at.*$", "", t, flags=re.S)
+    return t.replace("The canvas is rendered, but ", "").strip()[:160]
+
+
+def _word_line(row):
+    """What the ledger holds of the word after the sitting that made this picture, said as what it is: her reply and how it was read, or that no word was recorded and why."""
+    word, said = str(row.get("word") or ""), " ".join(str(row.get("said") or "").split())
+    tail = " (the one word I give after a sitting; I was told only that it ended 'finished')"
+    if not word:
+        why = ("the reply was not mine, a stand-in" if said.startswith("(not hers") else "the question was not asked" if said.startswith("(not asked")
+               else "my reply held none of good, flat or bad" if said else "none was kept")
+        return "WHAT I SAID WHEN IT WAS SAVED: no word of mine was recorded ({}){}".format(why, tail)
+    if said and said.strip(" .!").lower() != word:
+        return "WHAT I SAID WHEN IT WAS SAVED: {!r}, recorded as {!r}{}".format(said[:60], word, tail)
+    return "WHAT I SAID WHEN IT WAS SAVED: {!r}{}".format(word, tail)
+
+
+def _look_saved_result(args):
+    """`look` with no canvas open: a look at a SAVED picture (the newest, or the one args name: a number counting from the newest, or words of its title), from its file. Returns (text, ok).
+
+    The text is what is known about the picture from outside her wording: the look (the one made when it was saved if there is one, else a new one made now from the file), numbers measured from the pixels,
+    the file, time and strokes, and the one word she gave after the sitting. It does not say what she thought; that is hers. ok is False when nothing could be shown (no picture, the file unreadable, or no
+    look is kept and none could be made now): the caller then treats the call as FAILED and the text says why, keeping the measured numbers. It never opens the picture for painting (`open` starts a NEW
+    blank canvas) and never touches the open canvas's remembered description.
+    """
+    import brush_looks as _bl
+    pic, why = _bl.choose(args, directory=_DIR)
+    if pic is None:
+        return "No canvas is open and {}. `open` starts a new blank canvas.".format(why), False
+    name = os.path.basename(pic["file"])
+    try:
+        from PIL import Image
+        img = Image.open(pic["file"]).convert("RGB")
+    except Exception as e:
+        return "No canvas is open; the saved picture {} could not be read ({}).".format(name, type(e).__name__), False
+    sha = _bl.sha12(img)
+    measure = pic.get("measure") or _bl.measure_whole(img)
+    stored = _bl.stored_look(pic["file"])
+    ok = True
+    if stored:
+        text = stored["text"]
+        source = ("the look held when it was saved ({}; it was made at or before then)".format(_when(stored.get("at"))) if stored.get("source") == "save"
+                  else "a later look at the file, made {}".format(_when(stored.get("at"))))
+        _bl.note_view(pic["file"])                               # a kept look was READ: a later statement that she has not looked since saving would be false
+    else:
+        fresh = _look({}, img, strict=False, note=False)
+        if str(fresh).startswith("("):
+            text, source, ok = None, "none could be made now: " + _tidy_reason(fresh), False
+        else:
+            _bl.note_look(sha, fresh, source="later", file=pic["file"], title=pic.get("title"), measure=measure)
+            text, source = " ".join(str(fresh).split()), "made now, from the saved file"
+    lines = []
+    if not ok:                                                   # the reason first: a caller that shows only the first line must not show what reads like a successful look
+        lines.append("No look could be made of the saved picture {!r}: {}.".format(pic.get("title") or "untitled", source.replace("none could be made now: ", "").rstrip(".")))
+    lines += ["A SAVED PICTURE (the canvas is not open): {!r}".format(pic.get("title") or "untitled"),
+              "  {}; saved {}; {}. {}.".format(name, _when(pic.get("saved_at")), "{} stroke(s)".format(pic["strokes"]) if pic.get("strokes") else "strokes not recorded", why[:1].upper() + why[1:]),
+              "LOOK ({}): {}".format(source, text if text else "(no description)")]
+    if text:
+        lines.append("  (a description by the vision model, the same model that writes my words; only the numbers below are measured from the pixels)")
+    lines.append("MEASURED FROM THE PIXELS: mean colour {} spread {} coverage {} luminance {}".format(measure.get("mean_rgb"), measure.get("std_rgb"), measure.get("coverage"), measure.get("luminance")))
+    try:
+        import word_ledger as _wl
+        mine = [r for r in _wl.rows(kind="paint", root=_ROOT, pictures=_bl.pictures(directory=_DIR)) if r.get("outcome") == "finished" and (r.get("item") or {}).get("file") == name]
+        lines.append(_word_line(mine[-1]) if mine else "WHAT I SAID WHEN IT WAS SAVED: no word on record for this picture")
+    except Exception:
+        pass
+    if ok:
+        lines.append("`open` starts a NEW blank canvas; a saved picture cannot be reopened for painting.")
+    return "\n".join(lines), ok
+
+
+def _look_saved(args):
+    return _look_saved_result(args)[0]
+
+
 def cmd_look(_args):
     st = _load()
     if not st or not st.get("open"):
-        return "No canvas is open. `open` one to start painting."
+        if [str(a) for a in (_args or [])][:1] == ["--canvas"]:       # the painting loop asks about the OPEN canvas only: a closed one is not a reason to look at a saved picture
+            return "No canvas is open."
+        return _look_saved(_args)
     return _report(st, "Looking at the canvas as it stands.")
 
 
@@ -1019,6 +1247,14 @@ def cmd_save(_args):
     # The picture has just been rendered to be saved; looking at it is looking
     # at THAT image, not a reason to build it a second time.
     seen = _look(st, _finished)
+    # Keep what is known about the picture from OUTSIDE her wording (brush_looks): the look made now, numbers measured from the pixels, the file and time. Before this the look was shown once and
+    # overwritten by the next one; a later question about the picture then had nothing to read. A failed note loses a note, never the painting.
+    try:
+        import brush_looks as _bl_save
+        _bl_save.note_save(_bl_save.sha12(_finished), file=out, title=st.get("title"), saved_at=time.time(), strokes=len(st["strokes"]),
+                           text=seen, ok=not str(seen).startswith("("), measure=_bl_save.measure_whole(_finished))
+    except Exception:
+        pass
     # The picture is done and nothing waits on the next stroke, so this is where
     # the slow half of learning belongs: go back over every wash logged so far
     # and refit. Correcting one at a time keeps the running error honest but

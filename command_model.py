@@ -13,6 +13,7 @@ import re
 import difflib
 from dataclasses import dataclass
 from typing import Iterable, List, Optional
+from experiment_receipts import split_record_payload
 
 
 KNOWN_VERBS = frozenset({
@@ -263,8 +264,16 @@ def parse_command(raw: str) -> Optional[Command]:
     payload = payload.strip()
     # PATCH: file | old | new — cap at 2 splits so `|` inside code bodies
     # (bitwise-or, math notation like P(x|z)) never inflates the arg count.
-    _maxsplit = 2 if verb == "PATCH" else 999
-    args = [part.strip() for part in payload.split("|", _maxsplit)]
+    _maxsplit = 2 if verb == "PATCH" else 1 if verb in ('WRITE', 'FORGE', 'EXPERIMENT', 'DRAFT', 'CITE', 'DISTILL') else 999
+    if verb == 'RECORD':
+        claim, result, kind, reference = split_record_payload(payload)
+        args = [claim, result]
+        if kind or reference:
+            args.append(kind)
+        if reference:
+            args.append(reference)
+    else:
+        args = [part.strip() for part in payload.split("|", _maxsplit)]
     return Command(raw=text, verb=verb, payload=payload, args=args)
 
 

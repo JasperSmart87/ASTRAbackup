@@ -186,7 +186,9 @@ export class ActionQueue {
       return;
     }
     if (op === "step" || op === "reach" || op === "look" || op === "reachObject"
-        || op === "lean" || op === "attend" || op === "approach" || op === "take") {
+        || op === "lean" || op === "attend" || op === "approach" || op === "take"
+        || op === "sit" || op === "lie" || op === "sleep" || op === "switch" || op === "read"
+        || op === "open" || op === "close" || op === "use" || op === "pick" || op === "write") {
       /* Motor ops live for their hold. The step NEEDS this: while it is
        * `current` the driver's stationary-pose parking stands down, so
        * finishing it on the first tick re-parked her before one stride --
@@ -278,7 +280,9 @@ export class ActionQueue {
     /* MY OWN VERBS, naming something I can see. The id is all that travels;
      * where that thing IS gets looked up by my body at the moment it acts,
      * because the server does not know and must not guess. */
-    if (op === "attend" || op === "approach" || op === "take") {
+    if (op === "attend" || op === "approach" || op === "take"
+        || op === "sit" || op === "lie" || op === "sleep" || op === "switch" || op === "read"
+        || op === "open" || op === "close" || op === "use" || op === "pick" || op === "write") {
       const fn = api[op];
       /* Delivery `id` is viN. The thing I named is `target` (or leftover
        * `id` when the server did not stamp a delivery id). */

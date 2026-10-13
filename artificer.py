@@ -796,7 +796,7 @@ class Artificer:
     # detector and the need existed and had never been introduced.
     _SEEN_COOLDOWN_S = 120.0
 
-    def _land_being_seen(self, faces) -> None:
+    def _land_being_seen(self, faces, greet: bool = True) -> None:
         """A recognised face becomes a gaze ARRIVAL in my body, and an
         'astra-seen' event the vessel turns into gaze_attend -- the same
         afferent a cursor hover already feeds my attention appetite with.
@@ -835,6 +835,8 @@ class Artificer:
                 import people as _people  # noqa: PLC0415
                 _gap_h = float(_os.environ.get("ASTRA_GREET_GAP_H", "3") or "3")
                 for _n, _l in faces:
+                    if 'unfamiliar' in str(_n).lower():
+                        continue                    # nobody is enrolled as 'someone unfamiliar': no biography entry, no greeting
                     _prev = _people.saw(str(_n), looking=bool(_l))
                     if (_gap_h > 0 and _prev
                             and (now - float(_prev)) > _gap_h * 3600.0):
@@ -856,7 +858,7 @@ class Artificer:
                                 f"until this is fixed.")
                 else:
                     log.debug(f"[FACES] biography sighting skipped: {_pe}")
-            if _arrived:
+            if _arrived and greet:          # greet=False: presence_episodes lands the sighting silently (a glance, not a sentence)
                 try:
                     from app import _record_utterance as _greet  # noqa: PLC0415
                     _greet(f"There you are, {_arrived[0]}.",
@@ -868,8 +870,23 @@ class Artificer:
             if now - getattr(self, "_last_seen_at", 0.0) < self._SEEN_COOLDOWN_S:
                 return
             import interoception as _io_f  # noqa: PLC0415
-            _io_f.note_contact("gaze", intensity=0.8 if looking else 0.55,
-                               valence=0.15)
+            if _os.environ.get("ASTRA_TOUCH_SKIP_GAZE", "1") != "0":
+                # ASTRA_TOUCH_SKIP_GAZE (2026-10-12): a sighting is the camera's, and names the one
+                # permitted person it identified (several or none: unidentified).
+                _gaze_by = None
+                _named = [n for n in names if 'unfamiliar' not in n.lower()]
+                if len(_named) == 1:
+                    try:
+                        import person_memory as _pm_g  # noqa: PLC0415
+                        if _pm_g.permitted(_named[0], 'face'):
+                            _gaze_by = _named[0]
+                    except Exception as _pge:  # noqa: BLE001
+                        log.debug(f"[FACES] gaze attribution skipped: {_pge}")
+                _io_f.note_contact("gaze", intensity=0.8 if looking else 0.55,
+                                   valence=0.15, by=_gaze_by, source="camera")
+            else:
+                _io_f.note_contact("gaze", intensity=0.8 if looking else 0.55,
+                                   valence=0.15)
             self._last_seen_at = now
             _app = _sys.modules.get("app")
             _push = getattr(_app, "push_event", None) if _app else None
@@ -1255,12 +1272,31 @@ class Artificer:
             raise box["error"]
         return box.get("result", [])
 
+    # Words that carry no topic in a search query.
+    _KQ_STOP = frozenset((
+        "a an the of to in on for and or but if is are was were be been being do does did "
+        "that this these those it its with as at by from than then so such more most less "
+        "very can could would should will may might must i me my we our you your he she "
+        "they them their his her what which who whom whose why how when where whether not "
+        "no about into over under just also there here").split())
+
+    @classmethod
+    def keyword_query(cls, query: str, max_words: int = 8) -> str:
+        """A SEARCH payload is often a sentence fragment; keep its content
+        words. Short, quoted or URL queries pass unchanged."""
+        q = " ".join(str(query or "").split())
+        words = re.findall(r"[A-Za-z0-9][A-Za-z0-9'+-]*", q)
+        if len(words) <= 4 or '"' in q or re.match(r"https?://", q):
+            return q
+        kept = [w for w in words if w.lower() not in cls._KQ_STOP]
+        return " ".join(kept[:max_words]) or q
+
     def web_search(self, query: str, limit: int = 3) -> str:
         if self._META_QUERY_RE.search(query or ""):
             return self._META_QUERY_MSG
         log.info(f"Scrawling the web for: '{query}'…")
         try:
-            results = [f"[{r['title']}]: {r['body']}"
+            results = [f"[{r['title']}] <{r.get('href', '')}>: {r['body']}"
                        for r in self._ddgs_text(query, limit)]
             self._offline_since = None
             return "\n".join(results) if results else "The web search returned no relevant data."
@@ -1284,7 +1320,7 @@ class Artificer:
                 return ""  # skip binary / PDF / etc.
             text = resp.text
             # Drop script/style blocks wholesale
-            text = re.sub(r"<(script|style)[^>]*>.*?</>", " ", text,
+            text = re.sub(r"<(script|style)\b[^>]*>.*?</\1\s*>", " ", text,
                           flags=re.DOTALL | re.IGNORECASE)
             # Strip remaining tags
             text = re.sub(r"<[^>]+>", " ", text)
@@ -1346,8 +1382,9 @@ class Artificer:
           retry 2  — empirical/experimental angle ("empirical study …")
           retry 3+ — academic/peer-reviewed angle
 
-        Also appends any research notes accumulated from prior INCONCLUSIVE
-        trials (stored by dream.py after each failed adjudication) as EXHIBIT B.
+        Search results locate pages; snippets are not evidence. Read bounded
+        source-page excerpts and retain URL, retrieval and duplicate metadata.
+        Prior research notes remain explicitly unverified leads.
         """
         log.info(f"Compiling evidence pack for: '{claim[:50]}…' (attempt {retry_count + 1})")
         # MY OWN RECORD ANSWERS A CLAIM ABOUT MY OWN RECORD.
@@ -1369,13 +1406,13 @@ class Artificer:
                 if _books:
                     log.info("[EVIDENCE] this claim is about me -- my own "
                              "record answers it, not the open web.")
-                    return ("EXHIBIT A -- MY OWN RECORD, read from my files "
+                    from jurist_evidence import record_pack
+                    return record_pack(claim, ("EXHIBIT A -- MY OWN RECORD, read from my files "
                             "just now. This claim is about me, so this is the "
                             "only evidence that bears on it; the open web "
-                            "cannot see any of it.\n" + _books)
+                            "cannot see any of it.\n" + _books), "astra-own-record")
             except Exception as _ee:  # noqa: BLE001
                 log.debug(f"[EVIDENCE] own-record pack skipped: {_ee}")
-        now = datetime.datetime.now().strftime("%A, %B %d, %Y")
         filler = r"\b(i|think|believe|I|said|that|is|it|true|false|what|who|where|when|why|how|did|do|does)\b"
         clean = re.sub(filler, "", claim, flags=re.IGNORECASE).strip()
         base_query = clean if len(clean) > 5 else claim
@@ -1389,7 +1426,22 @@ class Artificer:
         ]
         prefix = _angles[min(retry_count, len(_angles) - 1)]
         search_query = f"{prefix}{base_query}"
-        raw = self.web_search(search_query, limit=5)
+        from jurist_evidence import build_pack
+        search_error = ''
+        raw = []
+        if self._META_QUERY_RE.search(search_query):
+            search_error = self._META_QUERY_MSG
+        else:
+            try:
+                raw = self._ddgs_text(search_query, 5)
+                self._offline_since = None
+            except Exception as exc:
+                self._web_failure_reply(self, exc)  # Keep existing connectivity tracking.
+                search_error = str(exc)[:200]
+        if search_error:
+            log.info(f"[EVIDENCE] search for the evidence pack failed: {search_error[:160]}")
+        elif not raw:
+            log.info("[EVIDENCE] search for the evidence pack returned no results.")
 
         # Pull any research notes accumulated from prior INCONCLUSIVE trials
         prior_research = ""
@@ -1397,25 +1449,14 @@ class Artificer:
             _tag = f"Research note [{claim[:55]}]"
             prior = self.vessel.search_memory(_tag, limit=3)
             if prior and len(prior) > 20:
-                prior_research = (
-                    "\n--- EXHIBIT B: ACCUMULATED PRIOR RESEARCH ---\n"
-                    f"{prior[:800]}\n"
-                )
+                prior_research = prior[:800]
         except Exception as _pne:  # noqa: BLE001
             log.debug(f"[EVIDENCE] prior research notes could not be recalled "
                       f"for this claim; the pack goes out without EXHIBIT B "
                       f"rather than not at all: {_pne}")
 
-        return (
-            "=== OFFICIAL EVIDENCE PACK ===\n"
-            f"SYSTEM DATE: {now}\n"
-            f'ORIGINAL CLAIM: "{claim}"\n'
-            f'SEARCH ANGLE (attempt {retry_count + 1}): "{search_query}"\n\n'
-            "--- EXHIBIT A: LIVE WEB DATA ---\n"
-            f"{raw}\n"
-            f"{prior_research}"
-            "=============================="
-        )
+        return build_pack(claim, search_query, raw, prior_notes=prior_research,
+                          search_error=search_error)
 
 
     # ============================================================ FILE I/O
@@ -1584,8 +1625,13 @@ class Artificer:
                 try:
                     with open(file_path, "r", encoding="utf-8") as f:
                         old = f.read()
-                except Exception:  # noqa: BLE001
-                    old = ""
+                except Exception as read_error:  # noqa: BLE001
+                    # An unreadable existing artifact is not an empty one.
+                    # Even an explicit rewrite must preserve it until its
+                    # prior contents can be inspected and recovered.
+                    return (f"ERROR: WRITE rejected. The existing {safe} "
+                            f"could not be read ({type(read_error).__name__}); "
+                            "the file is unchanged.")
 
                 if not force:
                     preservation_error = self._check_write_preservation(
@@ -2034,12 +2080,22 @@ class Artificer:
         try:
             with open(file_path, "r", encoding="utf-8", errors="replace") as _f:
                 _prev = _f.read()
-            _atomic_write_text(file_path + ".prev", _prev)
+        except FileNotFoundError:
+            if os.path.exists(file_path):
+                return ("ERROR: instrument write rejected because the existing "
+                        "tool could not be read; the tool is unchanged.")
+            # Only an actually absent tool has no prior version to preserve.
         except OSError as _pve:
-            log.debug(f"[ARTIFICER] tool-gate: no previous copy of "
-                      f"{os.path.basename(file_path)} to snapshot (new "
-                      f"instrument, or the .prev write failed), so a failed "
-                      f"selftest will delete it instead of restoring: {_pve}")
+            return ("ERROR: instrument write rejected because the existing "
+                    f"tool could not be read ({type(_pve).__name__}); "
+                    "the tool is unchanged.")
+        if _prev is not None:
+            try:
+                _atomic_write_text(file_path + ".prev", _prev)
+            except OSError as _pve:
+                return ("ERROR: instrument write rejected because its prior "
+                        f"version could not be saved ({type(_pve).__name__}); "
+                        "the tool is unchanged.")
         _atomic_write_text(file_path, new_content)
         if '__main__' not in new_content:
             return None                     # no selftest to run -- accept
@@ -2403,7 +2459,9 @@ class Artificer:
             stdout, stderr = process.communicate(timeout=self.exec_cfg.subprocess_timeout)
         except subprocess.TimeoutExpired:
             process.kill()
+            self.last_returncode = None  # code_tools.run_python reports the exit code
             return f"ERROR: {label} timed out ({self.exec_cfg.subprocess_timeout}s limit)."
+        self.last_returncode = process.returncode
         if process.returncode != 0:
             return self._sanitize_path_output(f"Traceback ({label} Failed):\n{stderr}")
         return self._sanitize_path_output(stdout) if stdout.strip() else f"SUCCESS. {label} ran silently."

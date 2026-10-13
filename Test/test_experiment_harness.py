@@ -283,12 +283,20 @@ def test_record_experiment_evidence_allowed_from_durable_success_artifact_after_
     paper = harness._open_paper()
     cid = paper.add_claim("signal rises")
     paper.save()
+    from experiment_receipts import build_execution_receipt, bind_execution_receipt
+    import hashlib
+    source = b"print(compute_measurement())\n"
+    receipt = build_execution_receipt(source_path="fixture.py", source_bytes=source,
+        source_after_sha256=hashlib.sha256(source).hexdigest(), argv=["python","fixture.py"],
+        cwd=str(tmp_path), returncode=0, stdout="42", stderr="", started_at=1, completed_at=2)
+    receipt = bind_execution_receipt(receipt, cid, "signal rises")
     figures_dir = tmp_path / "paper" / "artifacts"
     figures_dir.mkdir(parents=True, exist_ok=True)
     (figures_dir / "success.json").write_text(
         json.dumps({
             "name": "success",
             "status": "success",
+            "execution_receipt": receipt,
             "run_output": "=== RUN exp_success.py -> SUCCESS (rc=0) ===\nSTDOUT:\n42",
         }),
         encoding="utf-8",

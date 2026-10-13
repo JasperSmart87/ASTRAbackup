@@ -3,7 +3,9 @@ export function bindWorldStore(objects, body) {
   let busy = false;
   const rendered = {};
   async function sync() {
-    if (busy || document.hidden) return;
+    // Not gated on document.hidden any more: a hidden tab still has timers,
+    // and the body report must not stop because another tab is in front.
+    if (busy) return;
     busy = true;
     try {
       const response = await fetch('/api/world', {cache: 'no-store'});

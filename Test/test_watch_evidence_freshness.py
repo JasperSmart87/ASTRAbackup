@@ -90,6 +90,7 @@ def test_legacy_prompt_uses_current_source_and_freshness_rules(live):
 
 
 def test_anonymous_watch_source_read_works_and_reply_keeps_initial_evidence(live, monkeypatch):
+    monkeypatch.setenv("ASTRA_REPLY_STATUS_REPAIR", "1")
     import memory_agent
     packet = Mock(side_effect=[{'active':True,'image_observation':{'description':'Initial boat.'}},
                                {'active':True,'image_observation':{'description':'Later plane.'}}])

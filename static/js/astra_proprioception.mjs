@@ -856,6 +856,7 @@ export class Proprioception {
     this._neutralN = 0;
     this.calibrated = false;
     this._first = true;
+    this._lastMeasurementValid = false;
     /** Set by whoever solves IK when a target could not be met. */
     this.reachMiss = 0;
 
@@ -880,9 +881,10 @@ export class Proprioception {
    * @param {object} [ctx] { footPlantL, footPlantR, bodyMode, floorY }
    */
   measure(dt, ctx = {}) {
-    if (!this.root || !this.ready) return null;
+    if (!this.root || !this.ready || !Number.isFinite(dt) || dt <= 0) {
+      this._invalidateMeasurement(); return null;
+    }
     const d = clamp(dt, 1 / 240, 0.1);
-    this.t += d;
 
     // The bones were written after the last renderer update, so their world
     // matrices are one frame stale until this runs. Measuring without it reads
@@ -891,6 +893,8 @@ export class Proprioception {
     this.root.updateMatrixWorld(true);
 
     this._gather();
+    if (!this._positionsFinite()) { this._invalidateMeasurement(); return null; }
+    this.t += d;
     this._frames();
     this._joints(d);
     this._centreOfMass(d);
@@ -902,7 +906,24 @@ export class Proprioception {
     this._describePosture(ctx);
     this._emit(d, ctx);
     this._first = false;
+    this._lastMeasurementValid = true;
     return this;
+  }
+
+  _positionsFinite() {
+    return NEEDED.every(key => !this.have[key]
+      || [this.P[key].x, this.P[key].y, this.P[key].z].every(Number.isFinite));
+  }
+
+  _invalidateMeasurement() {
+    this._lastMeasurementValid = false;
+    this._first = true;
+    this._prev = {}; this.dof = {}; this.vel = {}; this.strain = {};
+    this._comVel.set(0, 0, 0);
+    this._headVel.set(0, 0, 0);
+    this._headVelPrev.set(0, 0, 0);
+    this._headAccel.set(0, 0, 0);
+    // Keep learned neutral, fatigue, work and effort history; no fresh sample arrived.
   }
 
   /** World positions of every bone we have, into preallocated vectors. */
@@ -974,6 +995,7 @@ export class Proprioception {
     if (!this.root || !this.ready) return false;
     this.root.updateMatrixWorld(true);
     this._gather();
+    if (!this._positionsFinite()) return false;
     this._frames();
     this._angles();
     for (const k of NEUTRAL_DOFS) {
@@ -1653,31 +1675,41 @@ export class Proprioception {
       const loads = DISTAL_LOAD[joint] || [];
       let mass = 0;
       for (const key of loads) mass += SEGMENT_MASS[key] || 0;
-      // The loaded chain's centre of mass, approximated at 45% of the way from
-      // the joint to the distal tip — within a couple of centimetres of the
-      // exact value for every two-segment chain in the body, and it costs one
-      // lerp instead of a second pass over the segment table.
-      /* Fraction of THIS joint's own maximum, not of some global unit.
-       *
-       * The loaded chain's centre of mass sits about 45% of the way from the
-       * joint to the distal tip. `lever` is how far that is horizontally --
-       * the moment arm gravity actually has -- and `span` is how far it could
-       * be, which is the same distance held straight out. Their ratio is 0
-       * when the load hangs straight down or stacks straight up, and 1 when it
-       * is horizontal, on any joint and any body.
-       *
-       * The first version divided every joint by one fixed torque taken from
-       * an outstretched arm. Measured live: the trunk carries the head and
-       * both arms as well as itself, so a two-centimetre horizontal offset
-       * between her hips and her chest -- which is just standing -- produced
-       * 1.08 of that unit and clamped to a permanent 1.0. `effortRaw` sat
-       * pinned at 1, the adaptive floor learned 1, and `effort` was 0 for
-       * ever. The whole channel was dead and every individual number in it
-       * looked plausible.
-       */
+      // Non-arm chains retain the endpoint approximation. For arms, use
+      // each segment's mass and position: a bent elbow can carry a moment
+      // even when the hand is directly below the shoulder.
       this._v0.copy(P[jb]).lerp(P[tipBone], 0.45);
-      const lever = Math.hypot(this._v0.x - P[jb].x, this._v0.z - P[jb].z);
-      const span = P[jb].distanceTo(P[tipBone]) * 0.45;
+      let lever = Math.hypot(this._v0.x - P[jb].x, this._v0.z - P[jb].z);
+      let span = P[jb].distanceTo(P[tipBone]) * 0.45;
+      if (/Shoulder|Elbow/.test(joint)) {
+        const side = joint.startsWith("left") ? "left" : "right";
+        const elbow = P[side + "ForeArm"], hand = P[side + "Hand"];
+        if (this.have[side + "ForeArm"]) {
+          const shoulder = /Shoulder/.test(joint);
+          const upperLength = shoulder ? P[jb].distanceTo(elbow) : 0;
+          const foreLength = elbow.distanceTo(hand);
+          // Match the existing whole-body CoM hand proxy. No distal hand
+          // bone is measured, so this extension remains an estimate.
+          const handExtension = foreLength > 1e-4 ? 0.35 * 0.09 : 0;
+          let mx = 0, mz = 0, maxMoment = 0;
+          const add = (a, b, fraction, key, distance) => {
+            const m = SEGMENT_MASS[key];
+            mx += m * (a.x + (b.x-a.x)*fraction - P[jb].x);
+            mz += m * (a.z + (b.z-a.z)*fraction - P[jb].z);
+            maxMoment += m * distance;
+          };
+          if (shoulder) add(P[jb], elbow, SEGMENT_COM.upperArm, "upperArm",
+            upperLength * SEGMENT_COM.upperArm);
+          add(elbow, hand, SEGMENT_COM.foreArm, "foreArm",
+            upperLength + foreLength * SEGMENT_COM.foreArm);
+          add(elbow, hand, 1 + (foreLength ? handExtension/foreLength : 0), "hand",
+            upperLength + foreLength + handExtension);
+          lever = Math.hypot(mx,mz) / mass;
+          // The reference is the same chain held straight horizontally.
+          // Endpoint distance would shrink as the elbow bends.
+          span = maxMoment / mass;
+        }
+      }
       this.hold[joint] = span > 1e-4 ? +clamp01(lever / span).toFixed(3) : 0;
       let unsupported = 1;
       if (onFloor && reclined) {
@@ -2255,6 +2287,7 @@ export class Proprioception {
    * maths and unreadable in a log a person has to scan.
    */
   snapshot() {
+    if (!this._lastMeasurementValid) return { present: false, reason: "measurement_unavailable" };
     const deg = (r) => (typeof r === "number" && isFinite(r) ? +(r / D).toFixed(1) : null);
     const joints = {};
     for (const k in this.dof) {
@@ -2313,7 +2346,7 @@ export class Proprioception {
 
   /** One line, in her voice. */
   felt() {
-    return this.posture.said || "";
+    return this._lastMeasurementValid ? (this.posture.said || "") : "";
   }
 
   /**

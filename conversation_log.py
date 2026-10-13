@@ -35,6 +35,7 @@ happen.
 from __future__ import annotations
 
 import json
+import math
 import os
 import threading
 import time
@@ -146,16 +147,23 @@ def was_answered(at, within_s: float = 600.0):
     taken before it existed.
     """
     try:
+        if isinstance(at, bool) or isinstance(within_s, bool):
+            return None, None
         at = float(at)
-    except (TypeError, ValueError):
+        within_s = float(within_s)
+        if not math.isfinite(at) or not math.isfinite(within_s) or within_s < 0:
+            return None, None
+    except (TypeError, ValueError, OverflowError):
         return None, None
     try:
-        rows = sorted(_rows(), key=lambda r: float(r.get("at") or 0.0))
+        rows = sorted((r for r in _rows() if isinstance(r, dict)
+                       and isinstance(r.get('at'), (int, float)) and not isinstance(r['at'], bool)
+                       and math.isfinite(r['at'])), key=lambda r: r['at'])
     except Exception:  # noqa: BLE001
         return None, None
     theirs = next((r for r in rows
                    if float(r.get("at") or 0.0) > at
-                   and str(r.get("sender") or "") != "astra"), None)
+                   and str(r.get("sender") or "") == "user"), None)
     if theirs is not None:
         gap = float(theirs.get("at") or 0.0) - at
         if gap <= float(within_s):
@@ -198,7 +206,7 @@ def human_turns(rows: Optional[List[Dict[str, Any]]] = None,
     out = [r for r in src if str(r.get("sender")) == "user"]
     if attributed_only:
         out = [r for r in out
-               if r.get("speaker") and str(r.get("how")) != "assumed"]
+               if r.get("speaker") and str(r.get('how') or '').strip().lower() not in ('', 'assumed', 'unknown', 'unplaced')]
     return out
 
 

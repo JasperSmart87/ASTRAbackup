@@ -104,8 +104,21 @@ class BodyContinuity(unittest.TestCase):
         chosen = self._slept(8, clean=True)
         crashed = self._slept(8, clean=False)
         self.assertGreater(chosen["recovery"], crashed["recovery"])
-        self.assertIn("did not choose", bc.waking_line(crashed))
+        self.assertIn("clean shutdown was not recorded", bc.waking_line(crashed))
+        self.assertNotIn("did not choose", bc.waking_line(crashed))
         self.assertNotIn("did not choose", bc.waking_line(chosen))
+
+    def test_restart_prediction_is_not_gap_evidence(self):
+        for clean in (False, True):
+            carry = self._slept(8, clean=clean)
+            saved = bc.read()
+            provenance = carry["provenance"]
+            self.assertFalse(provenance["gap_observed"])
+            self.assertEqual(provenance["shutdown_choice"], "unknown")
+            self.assertEqual(provenance["saved_at"], saved["at"])
+            self.assertGreater(provenance["projected_at"], saved["at"])
+            self.assertIn("not an observation", bc.waking_line(carry))
+            self.assertEqual(bc.read(), saved, "A projection must not rewrite evidence")
 
     def test_habituation_resensitises_with_rest(self):
         nap = self._slept(0.25)

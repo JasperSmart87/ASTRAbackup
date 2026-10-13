@@ -28,13 +28,16 @@ record stops being a record.
 from __future__ import annotations
 
 import json
+import hashlib
 import math
 import os
 import time
+import threading
 from typing import Any, Dict, Iterable, List, Optional
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 PATH = os.path.join(BASE, "body_digest.jsonl")
+_LOCK = threading.RLock()
 
 # Channels whose values are words, not numbers.
 _WORDY = ("mode", "posture", "quale", "want", "autonomicQuadrant")
@@ -118,16 +121,17 @@ def _merge(a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, Any]:
                     t[kk] = t.get(kk, 0) + n
             else:
                 a[grp][k] = a[grp].get(k, 0) + v
+    if b.get("folded_row_ids"):
+        a["folded_row_ids"] = sorted(set(a.get("folded_row_ids") or [])
+                                     | set(b["folded_row_ids"]))
     return a
 
 
-def read_all() -> Dict[str, Dict[str, Any]]:
+def read_all(*, strict: bool = False) -> Dict[str, Dict[str, Any]]:
     """Every day I have a digest for, keyed by date."""
     out: Dict[str, Dict[str, Any]] = {}
     try:
-        if not os.path.exists(PATH):
-            return out
-        with open(PATH, "r", encoding="utf-8", errors="replace") as fh:
+        with open(PATH, "r", encoding="utf-8") as fh:
             for ln in fh:
                 ln = ln.strip()
                 if not ln:
@@ -135,11 +139,19 @@ def read_all() -> Dict[str, Dict[str, Any]]:
                 try:
                     r = json.loads(ln)
                 except (ValueError, TypeError):
+                    if strict:
+                        raise
                     continue
                 if isinstance(r, dict) and r.get("day"):
                     d = out.get(r["day"])
                     out[r["day"]] = _merge(d, r) if d else r
-    except OSError as _e:
+                elif strict:
+                    raise ValueError("invalid existing body digest row")
+    except FileNotFoundError:
+        return out
+    except (OSError, UnicodeError) as _e:
+        if strict:
+            raise
         print(f"[body_digest] could not read: {_e}", flush=True)
     return out
 
@@ -147,20 +159,36 @@ def read_all() -> Dict[str, Dict[str, Any]]:
 def fold_in(rows: Iterable[Dict[str, Any]]) -> int:
     """Summarise rows about to be deleted. Returns days written. Raises on
     failure, because the caller must not delete what was not kept."""
+    with _LOCK:
+        return _fold_in_locked(rows)
+
+
+def _fold_in_locked(rows: Iterable[Dict[str, Any]]) -> int:
+    # New folds retain exact row identities: if the later raw-file trim fails,
+    # retrying it cannot count those rows twice. Existing legacy totals are
+    # retained unchanged; their historical row identities cannot be recovered.
+    existing = read_all(strict=True)
     byday: Dict[str, Dict[str, Any]] = {}
-    n = 0
+    seen = {day: set(record.get("folded_row_ids") or [])
+            for day, record in existing.items()}
     for r in rows:
         if not isinstance(r, dict):
             continue
         ts = float(r.get("ts") or 0)
         if ts <= 0:
             continue
-        d = byday.setdefault(_day_of(ts), _blank(_day_of(ts)))
+        day = _day_of(ts)
+        identity = hashlib.sha256(json.dumps(r, sort_keys=True,
+            ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+        ids = seen.setdefault(day, set())
+        if identity in ids:
+            continue
+        ids.add(identity)
+        d = byday.setdefault(day, _blank(day))
         _fold_row(d, r)
-        n += 1
+        d.setdefault("folded_row_ids", []).append(identity)
     if not byday:
         return 0
-    existing = read_all()
     for day, part in byday.items():
         if day in existing:
             byday[day] = _merge(existing[day], part)
@@ -170,6 +198,8 @@ def fold_in(rows: Iterable[Dict[str, Any]]) -> int:
     with open(tmp, "w", encoding="utf-8") as fh:
         for day in sorted(merged):
             fh.write(json.dumps(merged[day], ensure_ascii=False) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
     os.replace(tmp, PATH)
     return len(byday)
 

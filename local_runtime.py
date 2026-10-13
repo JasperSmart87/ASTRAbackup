@@ -251,8 +251,13 @@ def parse_tool_response(text: str, tools: list, eos_token: str = "</s>") -> tupl
             raise ValueError("Local model emitted an unknown or malformed tool call")
         try:
             args, end = decoder.raw_decode(payload.lstrip())
-        except ValueError as exc:
-            raise ValueError("Local model emitted incomplete tool arguments") from exc
+        except json.JSONDecodeError as exc:
+            if exc.msg.startswith('Unterminated') or exc.pos >= len(payload.lstrip().rstrip()):
+                message = "Local model emitted incomplete tool arguments; shorten text fields and omit prose before the call."
+            else:
+                message = ("Local model emitted invalid JSON tool arguments: " + exc.msg
+                           + ". Use JSON quoting and escape literal backslashes; do not emit executable code.")
+            raise ValueError(message) from exc
         if not isinstance(args, dict):
             raise ValueError("Tool arguments must be an object")
         calls.append({"id": f"local_{len(calls)}", "type": "function",

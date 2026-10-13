@@ -41,7 +41,7 @@ import time
 from typing import List, Optional, Tuple
 
 _HEADER_RE = re.compile(
-    r"^(SENTINEL_PACKAGE|SENTINEL_FILE|CAPABILITY_GAP|PRIORITY):\s*(.+)$",
+    r"^(SENTINEL_PACKAGE|SENTINEL_FILE|CAPABILITY_GAP|PRIORITY|SOURCE|CREATOR):\s*(.+)$",
     re.MULTILINE,
 )
 
@@ -124,6 +124,8 @@ def scan_active(workspace_root: str) -> List[dict]:
             "priority": headers.get("PRIORITY", "normal").lower(),
             "gap_label": headers.get("CAPABILITY_GAP", ""),
             "body": headers["_body"],
+            "source": headers.get("SOURCE", "unknown").lower(),
+            "creator": headers.get("CREATOR", "unknown"),
         })
 
     # high-priority first, then alphabetical
@@ -139,8 +141,15 @@ def format_for_prompt(workspace_root: str, max_directives: int = 3) -> str:
     parts = []
     for item in active[:max_directives]:
         label = f" [{item['gap_label'].upper()}]" if item["gap_label"] else ""
-        tag = "[[[ JASPER DIRECTIVE" + label + " — HIGH PRIORITY ]]]"
-        parts.append(f"{tag}\n{item['body']}\n[[[ END DIRECTIVE ]]]")
+        if item['source'] == 'user':
+            name = 'JASPER DIRECTIVE' if item['creator'].casefold() == 'jasper' else 'USER DIRECTIVE'
+        elif item['source'] == 'system':
+            name = 'SYSTEM CAPABILITY GUIDANCE'
+        else:
+            name = 'UNATTRIBUTED DIRECTIVE'
+        tag = "[[[ " + name + label + " — " + item['priority'].upper() + " PRIORITY ]]]"
+        parts.append(f"{tag}\nSource: {item['source']}; creator: {item['creator']}.\n"
+                     f"{item['body']}\n[[[ END DIRECTIVE ]]]")
     return "\n\n".join(parts)
 
 
@@ -154,11 +163,15 @@ def write_directive(
     capability_gap: Optional[str] = None,
     priority: str = "high",
     overwrite: bool = False,
+    source: str = "unknown",
+    creator: Optional[str] = None,
 ) -> str:
     """
     Write a new directive file. Returns the path written, or '' if already exists
     and overwrite=False.
     """
+    if source not in ('user', 'system', 'unknown'):
+        raise ValueError('directive source must be user, system or unknown')
     d = _directives_dir(workspace_root)
     os.makedirs(d, exist_ok=True)
     # Sanitise name
@@ -176,7 +189,8 @@ def write_directive(
             os.remove(done_path)
         except OSError:
             pass
-    header_lines = []
+    creator = ' '.join(str(creator or 'unknown').split())[:100]
+    header_lines = [f"SOURCE: {source}", f"CREATOR: {creator}"]
     if sentinel_package:
         header_lines.append(f"SENTINEL_PACKAGE: {sentinel_package}")
     if sentinel_file:
@@ -390,4 +404,6 @@ FORGE and EXECUTE_TOOL and INSTALL are always legal in any mode."""
         capability_gap=gap_label,
         priority="high",
         overwrite=False,
+        source="system",
+        creator="honesty capability-gap generator",
     )

@@ -13,16 +13,34 @@ Law: one budget. Prompt + max_tokens <= WORKING. Every call is logged.
 from __future__ import annotations
 
 import json
+import math
 import os
 import threading
 import time
+from copy import deepcopy
 from typing import Any, Dict, List, Optional, Tuple
 
 # Matches config.py:114. These two read the SAME env var and disagreed on
 # the fallback (8192 there, 2048 here), so with nothing set the trimmer ran
 # at a quarter of the configured context and cut history that did not need
 # cutting. Per-model by design -- retune both together, never one alone.
-WORKING = int(os.environ.get("ASTRA_WORKING_CONTEXT", "8192"))
+class TokenBudgetError(ValueError):
+    """The complete current request cannot fit the declared context."""
+
+
+def _count(value: Any, name: str, *, minimum: int = 0) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise TokenBudgetError(f'{name} must be a finite integer >= {minimum}')
+    try:
+        number = float(value)
+        if not math.isfinite(number) or not number.is_integer() or number < minimum:
+            raise ValueError()
+        return int(number)
+    except (ValueError, TypeError, OverflowError):
+        raise TokenBudgetError(f'{name} must be a finite integer >= {minimum}') from None
+
+
+WORKING = _count(os.environ.get("ASTRA_WORKING_CONTEXT", "8192"), 'working context', minimum=1)
 RESERVE_MIN = 192
 LEDGER = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                       "token_ledger.jsonl")
@@ -41,7 +59,8 @@ def chars_of(tokens: int) -> int:
 
 def call_notice(out_tokens: int, working: int = WORKING) -> str:
     """Exact ceiling for THIS call. Put in the system text."""
-    tok = max(16, int(out_tokens or 0))
+    tok = _count(out_tokens, 'output ceiling', minimum=1)
+    working = _count(working, 'working context', minimum=1)
     chars = chars_of(tok)
     return (
         f"This call: at most {chars} characters (~{tok} tokens). "
@@ -89,85 +108,69 @@ def estimate_messages(messages: Optional[List[Dict[str, Any]]]) -> int:
     for m in messages or []:
         n += estimate(str(m.get("content") or ""))
         n += 4
+        if m.get('tool_calls'):
+            n += estimate(json.dumps(m['tool_calls'], ensure_ascii=False, allow_nan=False))
     return n
 
 
 def cap_output(prompt_tok: int, requested: int, working: int = WORKING) -> int:
-    room = int(working) - int(prompt_tok) - 16
-    if room < RESERVE_MIN:
-        room = RESERVE_MIN
-    want = int(requested or 0) or RESERVE_MIN
-    if want < 1:
-        want = RESERVE_MIN
-    return max(16, min(want, room, int(working)))
-
-
-KEEP_TURNS = 4  # last 2 user+assistant pairs. Memory of the talk.
-
-
-def _trim_system(msgs: List[Dict[str, Any]], budget: int) -> List[Dict[str, Any]]:
-    if not msgs:
-        return msgs
-    sys = dict(msgs[0])
-    body = str(sys.get("content") or "")
-    other = estimate_messages(msgs[1:])
-    keep = max(400, (budget - other - 8) * 3)
-    if len(body) <= keep:
-        return msgs
-    head = (keep * 2) // 3
-    tail = keep - head
-    sys["content"] = (
-        body[:head]
-        + "\n[middle trimmed to {}-token working context]\n".format(WORKING)
-        + body[-tail:]
-    )
-    out = list(msgs)
-    out[0] = sys
-    return out
+    working = _count(working, 'working context', minimum=1)
+    prompt_tok = _count(prompt_tok, 'prompt estimate')
+    want = _count(requested, 'requested output', minimum=1)
+    room = working - prompt_tok - 16
+    if room < 1:
+        raise TokenBudgetError('No answer room remains in the working context')
+    return min(want, room)
 
 
 def fit_messages(
     messages: List[Dict[str, Any]],
     reserve: int,
     working: int = WORKING,
+    *, current_request: Optional[str] = None,
 ) -> Tuple[List[Dict[str, Any]], int]:
-    """Fit into working context. Cut the system dump first. Keep recent talk."""
-    budget = max(RESERVE_MIN, int(working) - max(RESERVE_MIN, int(reserve)))
-    msgs = list(messages or [])
-    est = estimate_messages(msgs)
-    if est <= budget:
-        return msgs, est
-    msgs = _trim_system(msgs, budget)
-    est = estimate_messages(msgs)
-    keep_n = 1 + KEEP_TURNS
-    # Drop whole user+assistant turns. Deleting a single message leaves an
-    # assistant sitting directly after the system message, and a chat template
-    # that requires alternating roles (ministral) refuses the whole request --
-    # the caller then serves a cached reply, which reads as the model answering
-    # when it never did. Step down to 1 only when a pair would cut past keep_n.
-    while est > budget and len(msgs) > keep_n:
-        step = 2 if (len(msgs) - 2) >= keep_n else 1
-        del msgs[1:1 + step]
-        est = estimate_messages(msgs)
-    # A list that was already mid-turn cannot be fixed by pair-deletion alone,
-    # so make the invariant explicit: the first turn after the system message
-    # is a user turn.
-    if len(msgs) > 1 and str(msgs[1].get("role") or "") == "assistant":
-        del msgs[1]
-        est = estimate_messages(msgs)
-    if est > budget:
-        msgs = _trim_system(msgs, budget)
-        est = estimate_messages(msgs)
-    if est > budget and msgs:
-        last = dict(msgs[-1])
-        body = str(last.get("content") or "")
-        keep = max(80, (budget - estimate_messages(msgs[:-1]) - 8) * 3)
-        if len(body) > keep:
-            last["content"] = body[:keep] + (
-                "\n[trimmed to {}-token working context]".format(WORKING))
-            msgs[-1] = last
-            est = estimate_messages(msgs)
-    return msgs, est
+    """Drop old complete turns; preserve instructions, request and newest tool group.
+
+    Counts are conservative estimates. Exact tokenizer enforcement still belongs
+    to the generation backend. Oversize immutable input never reaches generation.
+    """
+    from odysseus_evidence import _groups, ContextBudgetError
+    working = _count(working, 'working context', minimum=1)
+    reserve = _count(reserve, 'answer/schema reserve', minimum=1)
+    budget = working - reserve - 16
+    if budget < 1:
+        raise TokenBudgetError('Answer/schema reserve exceeds the working context')
+    if not isinstance(messages, (list, tuple)) or any(not isinstance(m, dict) for m in messages):
+        raise TokenBudgetError('Model input must contain message objects')
+    msgs = deepcopy(messages)
+    prefix = []
+    while msgs and msgs[0].get('role') == 'system':
+        prefix.append(msgs.pop(0))
+    if any(m.get('role') == 'system' for m in msgs):
+        raise TokenBudgetError('System instructions must precede conversation history')
+    current = next((m for m in reversed(msgs) if m.get('role') == 'user'), None)
+    if current_request is None and (current is None or not isinstance(current.get('content'), str)):
+        raise TokenBudgetError('A complete text user request is required')
+    request = current['content'] if current_request is None else current_request
+    if not isinstance(request, str):
+        raise TokenBudgetError('A complete text user request is required')
+    try:
+        groups, protected = _groups(msgs, request)
+    except ContextBudgetError as error:
+        raise TokenBudgetError(str(error)) from error
+    kept = list(range(len(groups)))
+    latest_tool = next((i for i in reversed(kept) if groups[i][0].get('tool_calls')), None)
+    def build():
+        return prefix + [m for i in kept for m in groups[i]]
+    fitted = build()
+    while estimate_messages(fitted) > budget:
+        candidate = next((i for i in kept if i != protected and i != latest_tool
+                          and (i < protected or groups[i][0].get('tool_calls'))), None)
+        if candidate is None:
+            raise TokenBudgetError('Complete instructions and current turn exceed the working context')
+        kept.remove(candidate)
+        fitted = build()
+    return fitted, estimate_messages(fitted)
 
 
 def record(
@@ -179,8 +182,9 @@ def record(
     source: str = "",
 ) -> Dict[str, Any]:
     kind = str(kind or "unknown")[:48]
-    prompt = int(prompt or 0)
-    completion = int(completion or 0)
+    prompt = _count(prompt, 'prompt count')
+    completion = _count(completion, 'completion count')
+    max_out = _count(max_out, 'output ceiling')
     total = prompt + completion
     row = {
         "ts": round(time.time(), 3),
@@ -189,7 +193,7 @@ def record(
         "prompt": prompt,
         "completion": completion,
         "total": total,
-        "max_out": int(max_out or 0),
+        "max_out": max_out,
         "working": WORKING,
         "remain": max(0, WORKING - total),
     }
@@ -204,11 +208,14 @@ def record(
         slot["completion"] += completion
         row["session_total"] = _session["prompt"] + _session["completion"]
         row["session_calls"] = _session["calls"]
-    try:
-        with open(LEDGER, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
-    except Exception:
-        pass
+        try:
+            with open(LEDGER, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+            row['ledger_saved'] = True
+        except Exception:
+            row['ledger_saved'] = False
     return row
 
 
@@ -221,7 +228,7 @@ def session() -> Dict[str, Any]:
             "prompt": _session["prompt"],
             "completion": _session["completion"],
             "total": tot,
-            "by_kind": dict(_session["by_kind"]),
+            "by_kind": deepcopy(_session["by_kind"]),
             "ledger": LEDGER,
         }
 

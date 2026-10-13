@@ -1318,7 +1318,11 @@ export class NervousSystem {
        * turns whether or not she sleeps; that independence is the whole
        * content of a two-process model, and stopping it here would make a
        * long rest read as a day that never happened. */
-      this.sleepPressure = clamp01(this.sleepPressure * Math.exp(-d / (4 * 3600)));
+      /* IN HER BED the night repays ten times faster (Jasper, 2026-09-13):
+       * the vessel sets `inBed` while she is lying on it; the floor keeps
+       * the four-hour tau. */
+      const _tau = this.inBed ? (4 * 3600) / 10 : 4 * 3600;
+      this.sleepPressure = clamp01(this.sleepPressure * Math.exp(-d / _tau));
     } else {
       this.awakeSeconds += d;
       this.sleepPressure = clamp01(approach(this.sleepPressure, 1, d, 1 / (16 * 3600)));

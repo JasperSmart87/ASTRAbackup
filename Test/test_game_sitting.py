@@ -135,10 +135,10 @@ def test_the_ask_puts_two_questions_and_names_no_game(client, monkeypatch):
     out = client.post("/api/game/ask", json={}).get_json()
     assert out["wants"] is True and out["game"] == "sokoban" and out["playing"] is True
     q1, who1 = asked[0]
-    assert q1.startswith("You have a game table: mastermind, sokoban, wordle.")
+    assert q1.startswith("You have a game table: mastermind, sokoban, wordle, memory_match.")
     assert "Answer with just yes or no" in q1 and who1 == "the game table"
     q2, who2 = asked[1]
-    assert q2.startswith("Which one: mastermind, sokoban, wordle?") and who2 == "the game table"
+    assert q2.startswith("Which one: mastermind, sokoban, wordle, memory_match?") and who2 == "the game table"
     for _ in range(50):
         if started:
             break
@@ -178,7 +178,7 @@ def test_play_exists_only_with_the_flag_and_is_typed():
     assert "doing=True, retain=True" in seg
     assert '"enum": _games' in seg
     from config import CONFIG
-    assert CONFIG.games.enabled == ("mastermind", "sokoban", "wordle")
+    assert CONFIG.games.enabled == ("mastermind", "sokoban", "wordle", "memory_match")
     assert "the game table" in [n for n, _ in CONFIG.web.system_askers]
 
 # ------------------------------------------- a no given while waking is not a no

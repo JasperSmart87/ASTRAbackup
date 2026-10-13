@@ -6,7 +6,9 @@ Heard must not overwrite picture. Mouth is not stored here.
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 import os
+import sqlite3
 import threading
 import time
 import uuid
@@ -18,10 +20,12 @@ from typing import Any, Dict, List, Optional
 from log import get_logger
 
 log = get_logger("WATCHMEM")
+_RECENT_CLIPS_LOGGED = [None]
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 EVENTS_PATH = os.path.join(_ROOT, "watch_events.jsonl")
 LIVE_PATH = os.path.join(_ROOT, "watch_session.json")
+VIDEO_ENTRIES_PATH = os.path.join(_ROOT, "watch_video_entries.jsonl")
 MAX_LOOKS = 36
 # Keep the SHAPE of a sitting, not its tail: live 2026-08-23 a 17-minute
 # video kept only the last ~4 minutes of heard lines -- the whole first
@@ -33,23 +37,155 @@ HEARD_KEEP_TAIL = 40
 MAX_LINE = 400
 # ~4 s of Piper. Live 72-char lines were still 6-11 s wav (~10 char/s).
 WATCH_SAY_LIMIT = 44
+# A short quiet pause is normal speech.  Only longer intervals become an
+# explicit evidence row, and the row remains uncertain: it may be silence,
+# music, capture loss, or an ASR miss.
+AUDIO_GAP_MIN_S = float(os.environ.get("ASTRA_WATCH_AUDIO_GAP_S", "2.0"))
+# The append-only archive remains complete.  This smaller projection is used
+# only when a Watch record is injected into a normal chat prompt, leaving the
+# local 8k architect room to answer.
+WATCH_PROMPT_BUDGET = int(os.environ.get("ASTRA_WATCH_PROMPT_BUDGET", "5000"))
 _FILLER = {
     "uh", "um", "oh", "okay", "ok", "yeah", "yea", "yes", "no", "nah",
     "like", "just", "wow", "whoa", "dude", "man", "right", "so",
 }
 
-_lock = threading.Lock()
+# start() closes a populated session and merges its video entry while holding
+# this lock; the merger must be able to enter the same transaction again.
+_lock = threading.RLock()
 _session: Optional[Dict[str, Any]] = None
 _recent_spoken = deque(maxlen=32)
 
 
-def _load_live() -> Optional[Dict[str, Any]]:
+def video_key(title: str) -> str:
+    """Return a stable identity for a publisher video title.
+
+    Browser and YouTube suffixes are presentation details.  The remaining
+    title is a useful continuity key, while an empty key keeps generic window
+    labels from merging unrelated videos.
+    """
+    value = " ".join(str(title or "").casefold().split())
+    value = re.sub(r"\s*(?:[-|]\s*)?(?:youtube|google chrome|microsoft edge|mozilla firefox|brave)$",
+                   "", value).strip(" -|:")
+    value = re.sub(r"[^\w]+", " ", value, flags=re.UNICODE)
+    value = " ".join(value.split())
+    if not value or value in {"youtube", "google chrome", "microsoft edge", "mozilla firefox", "brave",
+                              "the screen", "screen", "video", "a video", "browser", "new tab"}:
+        return ""
+    return value[:240]
+
+
+def _event_video_key(event: Dict[str, Any]) -> str:
+    return str(event.get("video_key") or video_key(
+        event.get("video_title") or event.get("current_window_title") or event.get("title") or ""))
+
+
+def _video_entries_path() -> str:
+    # Tests and portable callers redirect EVENTS_PATH; keep their grouped
+    # archive beside that temporary event archive rather than touching the
+    # live repository file.
+    if EVENTS_PATH != os.path.join(_ROOT, "watch_events.jsonl"):
+        return os.path.join(os.path.dirname(EVENTS_PATH), "watch_video_entries.jsonl")
+    return VIDEO_ENTRIES_PATH
+
+
+def _read_video_entries(*, strict: bool = False) -> List[Dict[str, Any]]:
+    rows = []
+    try:
+        with open(_video_entries_path(), encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    if strict:
+                        raise
+                    continue
+                if isinstance(row, dict) and row.get("video_key"):
+                    rows.append(row)
+                elif strict:
+                    raise ValueError("invalid existing video archive row")
+    except FileNotFoundError:
+        pass
+    except OSError:
+        if strict:
+            raise
+        pass
+    rows.sort(key=lambda row: float(row.get("last_watched") or 0), reverse=True)
+    return rows
+
+
+def video_entries(limit: int = 200) -> List[Dict[str, Any]]:
+    rows = _read_video_entries()
+    return rows[:max(1, int(limit))]
+
+
+def _update_video_entry(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Merge one finished viewing into its canonical video entry."""
+    key = _event_video_key(event)
+    if not key:
+        return None
+    path = _video_entries_path()
+    with _lock:
+        # A read failure must not become an empty or partial replacement. Read
+        # every archive entry for mutation, even when query projections cap it.
+        existing = {str(row.get("video_key")): row for row in _read_video_entries(strict=True)}
+        prior = existing.get(key) or {}
+        sessions = list(prior.get("session_ids") or [])
+        sid = str(event.get("id") or "")
+        if sid and sid not in sessions:
+            sessions.append(sid)
+        viewings = list(prior.get("viewings") or [])
+        viewings.append({
+            "session_id": sid,
+            "started": event.get("started"),
+            "ended": event.get("ended"),
+            "n_looks": event.get("n_looks", len(event.get("looks") or [])),
+            "n_heard": event.get("n_heard", len(event.get("heard") or [])),
+            "audio_gap_count": event.get("audio_gap_count", 0),
+            "audio_gap_seconds": event.get("audio_gap_seconds", 0),
+            "picture": str(event.get("picture") or "")[:MAX_LINE],
+        })
+        viewings = viewings[-40:]
+        started = [float(x) for x in (prior.get("first_watched"), event.get("started"))
+                   if x is not None]
+        entry = {
+            "kind": "watch_video",
+            "video_key": key,
+            "title": str(event.get("video_title") or event.get("title") or key)[:160],
+            "first_watched": min(started) if started else event.get("started"),
+            "last_watched": event.get("ended") or event.get("started"),
+            "watch_count": len(sessions),
+            "latest_session_id": sid,
+            "session_ids": sessions[-40:],
+            "viewings": viewings,
+            "continuity": "This video was watched again. Compare each viewing's captured evidence; "
+                          "update an interpretation only when the newer evidence supports it.",
+        }
+        existing[key] = entry
+        target = path + ".tmp"
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(target, "w", encoding="utf-8") as fh:
+            for row in sorted(existing.values(), key=lambda item: float(item.get("last_watched") or 0)):
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(target, path)
+        return entry
+
+
+def _load_live(*, strict=False) -> Optional[Dict[str, Any]]:
     try:
         with open(LIVE_PATH, encoding="utf-8") as fh:
             d = json.load(fh)
         if isinstance(d, dict) and d.get("id"):
             return d
+        if strict:
+            raise ValueError('existing Watch session is malformed')
+    except FileNotFoundError:
+        return None
     except (OSError, ValueError):
+        if strict:
+            raise
         return None
     return None
 
@@ -58,7 +194,7 @@ def _save_live(sess: Optional[Dict[str, Any]]) -> None:
     if not sess:
         try:
             os.remove(LIVE_PATH)
-        except OSError:
+        except FileNotFoundError:
             pass
         return
     tmp = LIVE_PATH + ".tmp"
@@ -69,10 +205,30 @@ def _save_live(sess: Optional[Dict[str, Any]]) -> None:
     os.replace(tmp, LIVE_PATH)
 
 
-def _append_event(event: Dict[str, Any]) -> None:
-    with open(EVENTS_PATH, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(event, ensure_ascii=False) + "\n")
-        fh.flush()
+def _append_event(event: Dict[str, Any]) -> Dict[str, Any]:
+    """Return the canonical durable row, including after a cleanup-error retry."""
+    encoded = json.dumps(event, ensure_ascii=False, allow_nan=False) + '\n'
+    with _lock:
+        canonical = None
+        try:
+            with open(EVENTS_PATH, encoding='utf-8') as stream:
+                for line in stream:
+                    if not line.strip():
+                        continue
+                    prior = json.loads(line)
+                    if not isinstance(prior, dict):
+                        raise ValueError('existing Watch archive contains a malformed row')
+                    if canonical is None and event.get('id') and prior.get('id') == event['id']:
+                        canonical = prior
+        except FileNotFoundError:
+            pass
+        with open(EVENTS_PATH, 'a', encoding='utf-8') as stream:
+            if canonical is None:
+                stream.write(encoded)
+                canonical = json.loads(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        return deepcopy(canonical)
 
 
 def _too_like(a: str, b: str) -> bool:
@@ -91,17 +247,27 @@ def start(title: str = "", hwnd: int = 0, cues: Optional[Dict[str, Any]] = None,
     """Open a new session. A live one is closed first so events stay whole."""
     global _session
     with _lock:
-        if _session and (_session.get("looks") or []):
+        if _session is None:
+            _session = _load_live(strict=True)
+        if _session and (_session.get("looks") or _session.get('title') or _session.get('heard')):
             ev = _finish_unlocked()
+            ev = _append_event(ev)
+            _save_live(None)
+            _session = None
             try:
-                _append_event(ev)
-            except OSError as e:
-                log.warn("[WATCHMEM] could not keep prior session: " + str(e))
+                _update_video_entry(ev)
+            except Exception as e:  # noqa: BLE001
+                log.warn("[WATCHMEM] could not update prior video entry: " + str(e)[:160])
         now = time.time()
         cue = dict(cues or {})
-        _session = {
-            "id": str(uuid.uuid4()),
-            "title": str(title or cue.get("title") or "the screen")[:160],
+        opening_title = str(title or cue.get("title") or "the screen")[:160]
+        key = video_key(opening_title)
+        prior_sessions = [event for event in events(limit=200)
+                          if key and _event_video_key(event) == key]
+        session_id_value = str(uuid.uuid4())
+        new_session = {
+            "id": session_id_value,
+            "title": opening_title,
             "current_window_title": str(title or cue.get("title") or "the screen"),
             "hwnd": int(hwnd or 0),
             "started": now,
@@ -116,8 +282,13 @@ def start(title: str = "", hwnd: int = 0, cues: Optional[Dict[str, Any]] = None,
             "last_said": "",
             "picture": "",
             "heard": [],
+            "video_key": key,
+            "video_title": opening_title,
+            "watch_count": len(prior_sessions) + 1 if key else 1,
+            "prior_video_sessions": [str(event.get("id") or "") for event in prior_sessions[-40:]],
         }
-        _save_live(_session)
+        _save_live(new_session)
+        _session = new_session
         return dict(_session)
 
 
@@ -159,6 +330,10 @@ def set_current_source(title, hwnd, *, expected_session, observed_at=None):
 def conversation_evidence() -> dict:
     """Current observations without the publisher's potentially leading title."""
     packet = live_evidence()
+    if not packet.get('active'):
+        previous = recent_finished_evidence()
+        if previous:
+            packet['previous_session'] = previous
     packet.pop('current_window_title', None)
     packet.pop('title_source', None)
     last = None
@@ -173,13 +348,15 @@ def conversation_evidence() -> dict:
         packet['source_lookup'] = 'Use read_watch_source only for the selected window or page title. A title is not observation evidence.'
         packet['sequence_guidance'] = ('The numbered observations are ordered oldest to newest. '
             'A change in source_segment marks a title change. Do not invent actions between samples.')
+    packet['history_lookup'] = 'Use read_watch_history for the saved sequence of events; paginate before claiming evidence is absent.'
     return packet
 
 
 def read_source() -> dict:
     sess = snapshot()
     if not sess:
-        return {'active':False}
+        previous = recent_finished_evidence()
+        return {'active':False, 'previous_session':previous} if previous else {'active':False}
     return {'active':True, 'window_title':sess.get('current_window_title', sess.get('title')), 'hwnd':sess.get('hwnd'),
             'provenance':'Native window title; page label supplied by the publisher.',
             'verified_speaker_identity':False, 'verified_claims':False}
@@ -203,8 +380,30 @@ def live_evidence() -> dict:
         origin = item.get('source') or {}
         return not any(k in source and k in origin and source[k] != origin[k]
                        for k in ('root_pid', 'pid', 'created', 'mode'))
-    recent_audio = [item for item in (sess.get('heard') or [])[-5:]
-                    if current_audio(item)]
+    audio_window = None
+    if os.environ.get('ASTRA_WATCH_RECENT_CLIPS', '1') != '0':
+        # Whole clips from the last 60 s of the current source, bounded by a
+        # character budget (watch_audio_context). The older fixed "last 5
+        # clips within 120 s" pick is the ASTRA_WATCH_RECENT_CLIPS=0 path.
+        import watch_audio_context as _wac  # noqa: PLC0415
+        _clips = _wac.recent_clips(sess, now)
+        recent_audio = [item for item in _clips if current_audio(item)]
+        audio_window = _wac.context_description(recent_audio, now)
+        _key = (sess.get('id'), len(recent_audio), recent_audio[-1].get('at') if recent_audio else None)
+        if _key != _RECENT_CLIPS_LOGGED[0]:
+            _RECENT_CLIPS_LOGGED[0] = _key
+            log.info(f"[CLIPS] watch audio context: {len(recent_audio)} whole clip(s) from the last 60 s"
+                     f" (was: last 5 within 120 s)")
+    else:
+        recent_audio = [item for item in (sess.get('heard') or [])[-5:]
+                        if current_audio(item)]
+    try:
+        import watch_timeline
+        recent_audio_gaps = [item for item in watch_timeline.all_events(sess['id'])
+                             if item.get('kind') == 'audio_gap'
+                             and 0 <= now-float(item.get('at') or 0) <= 120][-5:]
+    except Exception:
+        recent_audio_gaps = []
     heard = [item for item in recent_audio if item.get('kind', 'transcript') == 'transcript']
     looks = [item for item in (sess.get('looks') or [])[-3:]
              if 0 <= now-float(item.get('at') or 0) <= 120]
@@ -220,7 +419,7 @@ def live_evidence() -> dict:
                  'age_seconds':max(0,round(now-float(item['at']),1)),
                  'window_title':item.get('title') or sess.get('title')}
                 for i, item in enumerate(looks)]
-    return {
+    _evidence = {
         'active':True, 'current_window_title':current_title,
         'title_source':('exact native window title; unverified page label supplied by the publisher. '
                         'It does not establish the speaker identity, employer, credentials, or truth of a claim. '
@@ -247,12 +446,19 @@ def live_evidence() -> dict:
             'An interval between events (every) is not a journey or action duration (takes). '
             'Do not complete a clipped sentence with guessed facts. Omit a number when its meaning is unclear. '
             'Explain what the speaker claims; these transcripts do not verify scientific claims. '
-            'A transcript does not establish voice tone or which visible person spoke.'),
+            'A transcript does not establish voice tone or which visible person spoke. '
+            'Entries marked uncertain are retained short or low-confidence recognition and should be treated cautiously. '
+            'Audio-gap entries mark intervals where no reliable transcript was captured; they do not prove that anyone spoke.'),
         'audio_source':({k:source[k] for k in ('mode','status','label','error','excludes_astra') if k in source}
                         if source else 'Audio capture source has not been reported.'),
         'audio_transcripts':[{'text':h.get('text'),
             'age_seconds':max(0,round(now-float(h.get('at') or now),1)),
-            'duration_seconds':h.get('duration_s')} for h in heard],
+            'duration_seconds':h.get('duration_s'),
+            'quality':h.get('audio_quality') or ('uncertain' if 'uncertain' in str(h.get('label') or '').lower() else 'automatic')}
+            for h in heard],
+        'audio_gaps':[{'age_seconds':max(0, round(now-float(g.get('at') or now), 1)),
+                       'duration_seconds':g.get('duration_s'),
+                       'reason':g.get('reason')} for g in recent_audio_gaps],
         'sound_events':[{'description':h.get('text'),
             'age_seconds':max(0,round(now-float(h.get('at') or now),1))}
             for h in recent_audio if h.get('kind') == 'sound_event'],
@@ -260,9 +466,12 @@ def live_evidence() -> dict:
                                  if heard else 'No recent speech text was captured.'),
         'audio_match_to_visible_person':'not assessed; these observations cannot establish a match or mismatch',
     }
+    if audio_window is not None:
+        _evidence['audio_context_window'] = audio_window
+    return _evidence
 
 
-def note(line: str, expected_session=None, captured_at=None, title=None) -> bool:
+def note(line: str, expected_session=None, captured_at=None, title=None, sequence=None) -> bool:
     """Add one look to the open session. Near-copies are skipped."""
     global _session
     text = " ".join(str(line or "").split())[:MAX_LINE]
@@ -276,7 +485,7 @@ def note(line: str, expected_session=None, captured_at=None, title=None) -> bool
         if _session is None:
             return False
         looks = _session.setdefault("looks", [])
-        if looks and _too_like(str(looks[-1].get("text") or ""), text):
+        if not sequence and looks and _too_like(str(looks[-1].get("text") or ""), text):
             return False
         if len(looks) >= MAX_LOOKS:
             # roll the oldest of the TAIL; the first looks stay
@@ -284,6 +493,8 @@ def note(line: str, expected_session=None, captured_at=None, title=None) -> bool
         at = float(captured_at) if captured_at is not None else time.time()
         looks.append({"at": round(at, 3), "text": text,
                       "processed_at": time.time(), "title": title or _session.get('title')})
+        if sequence:
+            looks[-1]['sequence']={k:sequence[k] for k in ('start','end','captured_frames','discarded_frames') if k in sequence}
         if len(looks) == 1 or not str(_session.get("picture") or "").strip():
             _session["picture"] = text[:MAX_LINE]
             _session['picture_at'] = at
@@ -300,15 +511,40 @@ def note(line: str, expected_session=None, captured_at=None, title=None) -> bool
 
 def _finish_unlocked() -> Dict[str, Any]:
     global _session
-    sess = _session or {}
+    sess = deepcopy(_session or {})
     now = time.time()
     sess["ended"] = now
     started = float(sess.get("started") or now)
     sess["seconds"] = round(max(0.0, now - started), 1)
     sess["n_looks"] = len(sess.get("looks") or [])
+    import watch_timeline
+    saved = watch_timeline.read(sess['id'], limit=24)
+    # The append-only timeline is authoritative for sequence-era sessions.
+    if saved['total_events']:
+        rows = watch_timeline.all_events(sess['id'])
+        try:
+            import watch_narrative
+            sess['assembled_dialogue'] = watch_narrative.dialogue_text(rows)[:24000]
+        except Exception as error:  # noqa: BLE001
+            log.debug('[WATCHMEM] dialogue assembly skipped: ' + str(error)[:120])
+        sess['n_looks'] = sum(r.get('kind') == 'visual_sequence' for r in rows)
+        sess['timeline_events'] = len(rows)
+        sess['visual_gaps'] = sum(r.get('kind') == 'gap' for r in rows)
+        audio_gaps = [r for r in rows if r.get('kind') == 'audio_gap']
+        sess['audio_gap_count'] = len(audio_gaps)
+        sess['audio_gap_seconds'] = round(sum(float(r.get('duration_s') or 0) for r in audio_gaps), 2)
+    if sess.get('video_key'):
+        prior = list(sess.get('prior_video_sessions') or [])
+        sid = str(sess.get('id') or '')
+        sess['video_entry'] = {
+            'video_key': str(sess.get('video_key')),
+            'title': str(sess.get('video_title') or sess.get('title') or '')[:160],
+            'watch_count': int(sess.get('watch_count') or (len(prior) + 1)),
+            'session_ids': (prior + ([sid] if sid else []))[-40:],
+            'continuity': 'This video may have been watched before. Compare the timestamped viewings; '
+                          'do not replace older evidence with a newer interpretation without support.',
+        }
     sess["n_heard"] = int(sess.get("n_heard") or len(sess.get("heard") or []))
-    _session = None
-    _save_live(None)
     return sess
 
 
@@ -317,20 +553,25 @@ def stop() -> Optional[Dict[str, Any]]:
     global _session
     with _lock:
         if _session is None:
-            _session = _load_live()
+            _session = _load_live(strict=True)
         if _session is None:
             return None
         looks = list(_session.get("looks") or [])
         title = str(_session.get("title") or "")
-        if not looks and not title:
-            _finish_unlocked()
+        if not looks and not title and not _session.get('heard'):
+            _save_live(None)
+            _session = None
             return None
         event = _finish_unlocked()
+        event = _append_event(event)
+        _save_live(None)
+        _session = None
     try:
-        _append_event(event)
-    except OSError as e:
-        log.warn("[WATCHMEM] event not written: " + str(e))
-        return event
+        entry = _update_video_entry(event)
+        if entry:
+            event['video_entry'] = entry
+    except Exception as e:  # noqa: BLE001
+        log.warn("[WATCHMEM] video entry update skipped: " + str(e)[:160])
     log.info("[WATCHMEM] kept event " + str(event.get("id") or "")[:8]
              + " looks=" + str(event.get("n_looks") or 0))
     return event
@@ -358,6 +599,10 @@ def format_event(event: Dict[str, Any]) -> str:
         + ((" who=" + who) if who else ""),
         "Looks: " + str(len(looks)),
     ]
+    if event.get('video_key'):
+        lines.append("Video entry: " + str(event.get('video_title') or title)
+                     + " (watch " + str(event.get('watch_count') or 1) + ")")
+        lines.append("Continuity: compare this viewing with the other sessions for the same video.")
     if picture:
         lines.append("Picture: " + picture)
     qa = event.get("qa") or []
@@ -366,6 +611,10 @@ def format_event(event: Dict[str, Any]) -> str:
     if heard:
         lines.append("Heard: kept " + str(len(heard))
                      + " of " + str(n_heard))
+        assembled = str(event.get('assembled_dialogue') or '').strip()
+        if assembled:
+            lines.append("Assembled soundtrack transcript (overlapping chunks joined):")
+            lines.append(assembled)
         head = heard[:3] if len(heard) > 11 else []
         tail = heard[-8:] if len(heard) > 11 else list(heard)
         for h in head:
@@ -379,6 +628,10 @@ def format_event(event: Dict[str, Any]) -> str:
             bits = str(h.get("text") or "")
             lab = str(h.get("label") or "")
             lines.append("  " + bits + ((" [" + lab + "]") if lab else ""))
+    if int(event.get('audio_gap_count') or 0):
+        lines.append("Audio gaps: " + str(event.get('audio_gap_count'))
+                     + " interval(s), " + str(round(float(event.get('audio_gap_seconds') or 0), 1))
+                     + "s without a reliable transcript")
     if qa:
         lines.append("Talk:")
         for turn in qa[-12:]:
@@ -449,6 +702,7 @@ def note_heard(text: str, sample: Optional[Dict[str, Any]] = None, expected_sess
             "text": line,
             "voice": str(sample.get("voice") or ""),
             "label": str(sample.get("label") or ""),
+            "audio_quality": str(sample.get("audio_quality") or ""),
             "hz": sample.get("hz"),
             "wps": sample.get("wps"),
             "at": sample.get('captured_at') if sample.get('captured_at') is not None else time.time(),
@@ -457,6 +711,9 @@ def note_heard(text: str, sample: Optional[Dict[str, Any]] = None, expected_sess
             "kind": sample.get('kind', 'transcript'),
             "source": sample.get('source'),
         })
+        import watch_timeline
+        watch_timeline.append(_session['id'], {**heard[-1], 'text':str(text).strip(),
+            'kind':'audio', 'audio_kind':heard[-1]['kind']})
         _session["n_heard"] = int(_session.get("n_heard") or 0) + 1
         if len(heard) > HEARD_KEEP_HEAD + HEARD_KEEP_TAIL:
             del heard[HEARD_KEEP_HEAD:-HEARD_KEEP_TAIL]
@@ -465,10 +722,58 @@ def note_heard(text: str, sample: Optional[Dict[str, Any]] = None, expected_sess
     return True
 
 
+def note_audio_gap(at, end=None, reason="", expected_session=None, source=None) -> bool:
+    """Persist an interval where Watch has no reliable soundtrack transcript.
+
+    This is evidence about capture quality, not a claim that speech occurred.
+    The caller supplies the interval because the capture and ASR workers know
+    when a segment was dropped or failed to produce usable text.
+    """
+    try:
+        start = float(at)
+        finish = float(end) if end is not None else start
+    except (TypeError, ValueError):
+        return False
+    if finish < start:
+        start, finish = finish, start
+    duration = finish - start
+    if duration < AUDIO_GAP_MIN_S:
+        return False
+    why = " ".join(str(reason or "").split())[:MAX_LINE]
+    if not why:
+        why = "No reliable transcript was captured; the interval may be silence, music, capture loss, or an ASR miss."
+    with _lock:
+        if not _session or (expected_session is not None and
+                            (not expected_session or _session.get('id') != expected_session)):
+            return False
+        row = {'kind': 'audio_gap', 'at': round(start, 3), 'end': round(finish, 3),
+               'duration_s': round(duration, 3), 'reason': why,
+               'meaning': 'No reliable transcript was captured in this interval; '
+                          'it may be silence, music, capture loss, or an ASR miss.'}
+        if isinstance(source, dict):
+            row['source'] = {k: source.get(k) for k in
+                             ('mode', 'status', 'label', 'pid', 'root_pid') if source.get(k) is not None}
+        import watch_timeline
+        watch_timeline.append(_session['id'], row)
+        _session['audio_gap_count'] = int(_session.get('audio_gap_count') or 0) + 1
+        _session['audio_gap_seconds'] = round(float(_session.get('audio_gap_seconds') or 0) + duration, 2)
+        _save_live(_session)
+    return True
+
+
 def set_audio_source(source, expected_session=None):
     with _lock:
         if not _session or (expected_session is not None and _session['id'] != expected_session):
             return
+        previous = _session.get('audio_source') or {}
+        keys = ('mode','status','pid','error')
+        if any(previous.get(k) != source.get(k) for k in keys):
+            import watch_timeline
+            watch_timeline.append(_session['id'], {
+                'kind':'audio_source_change','at':time.time(),
+                'previous':{k:previous.get(k) for k in keys},
+                'current':{k:source.get(k) for k in keys},
+                'meaning':'Audio capture source/status changed; this does not establish whether the video ended.'})
         _session['audio_source'] = dict(source)
         _save_live(_session)
 
@@ -510,6 +815,15 @@ def recent_heard(limit: int = 4) -> List[str]:
             if t:
                 out.append(t + ((" [" + lab + "]") if lab else ""))
         return out
+
+
+def recent_heard_evidence(limit: int = 8) -> List[Dict[str, Any]]:
+    """Recent in-memory Watch audio for mic echo filtering; never loads a store."""
+    with _lock:
+        if not _session:
+            return []
+        return [{key: row.get(key) for key in ('text', 'at', 'kind')}
+                for row in (_session.get('heard') or [])[-max(1, int(limit)):]]
 
 
 def recent_qa(limit: int = 4) -> List[Dict[str, str]]:
@@ -772,6 +1086,9 @@ def remember_in_vessel(event: Dict[str, Any], vessel: Any = None) -> str:
             source="Watch",
             status="WATCH",
             kind="watch_event",
+            watch_session_id=str(event.get('id') or ''),
+            video_key=str(event.get('video_key') or ''),
+            video_watch_count=int(event.get('watch_count') or 1),
             title=str(event.get("title") or "")[:160],
             n_looks=int(event.get("n_looks") or 0),
             started=float(event.get("started") or 0),
@@ -779,3 +1096,341 @@ def remember_in_vessel(event: Dict[str, Any], vessel: Any = None) -> str:
     except Exception as e:  # noqa: BLE001
         log.warn("[WATCHMEM] vessel skip: " + str(e))
     return text
+
+
+def recent_finished_evidence(max_age=86400):
+    """Bounded archived observations; never represented as a live screen."""
+    now = time.time()
+    for event in events(limit=8):
+        ended = float(event.get('ended') or 0)
+        if not ended or not 0 <= now - ended <= max_age:
+            continue
+        looks = event.get('looks') or []
+        heard = event.get('heard') or []
+        key = _event_video_key(event)
+        entry = next((item for item in video_entries() if item.get('video_key') == key), None)
+        return {
+            'status':'archived_session', 'session_id':event.get('id'),
+            'started':event.get('started'), 'ended':ended,
+            'window_title':event.get('current_window_title') or event.get('title'),
+            'title_provenance':'Publisher/native window label; not verified content.',
+            'n_looks':event.get('n_looks',len(looks)),
+            'video_key':key,
+            'viewing_count':entry.get('watch_count', 1) if entry else 1,
+            'video_entry':entry,
+            'observations':[{'text':str(x.get('text') or '')[:700],
+                             'at':x.get('at',x.get('ts'))} for x in looks[-8:]],
+            'heard':[{'text':str(x.get('text') or '')[:400],
+                      'label':x.get('label')} for x in heard[-4:]],
+            'guidance':'Watch has stopped. These are saved samples, not current perception or a full video transcript. '
+                       'Use them for questions about the video just watched. A saved session exists even if its content is insufficient to answer. '
+                       'The title identifies the source; it does not establish the claims in it.'}
+    return {}
+
+
+def _find_session(question):
+    """Pick a saved sitting by its subject; never borrow a different video."""
+    import watch_narrative
+    import watch_timeline
+    candidates=events(limit=200)
+    if not candidates:
+        return None
+    text=str(question or '')
+    if re.search(r'\b(?:just|latest|last|most recent|this|currently)\s+(?:watched\s+)?(?:video|clip|film|watch)\b|\b(?:video|clip|film)\s+(?:you\s+)?just\s+watched\b|\bwhat\s+(?:did|do)\s+(?:i|we|you)\s+think\b.*\bjust\s+watched\b|\b(?:you\s+saw\s+it|we\s+(?:just\s+)?watched\s+it|you\s+watched\s+it)\b',text,re.I):
+        return candidates[0]
+    terms=watch_narrative._words(text)-set('remember recall watched viewing session earlier previous old other another'.split())
+    if not terms:
+        return candidates[0]
+    ranked=[]
+    for session in candidates:
+        title=str(session.get('title') or '')+' '+str(session.get('current_window_title') or '')
+        title_words=watch_narrative._words(title)
+        title_hits=len(terms & title_words)
+        rows=watch_timeline.all_events(session['id'])
+        # Bound indexing work per session; full evidence is loaded only for
+        # the selected sitting by read_history.
+        text_hits=sum(1 for row in rows[:250] if terms & watch_narrative._words(row.get('text') or ''))
+        score=title_hits*5+min(text_hits,8)
+        if score:
+            ranked.append((score,session))
+    if ranked:
+        ranked.sort(key=lambda pair:pair[0],reverse=True)
+        tied = [session for score, session in ranked if score == ranked[0][0]]
+        # Repeated sessions of one canonical video are intentionally not
+        # ambiguous: read_history will merge them.  Equal scores from
+        # different titles remain unresolved and must not be mixed.
+        if (len(ranked)==1 or ranked[0][0]>ranked[1][0]
+                or len({_event_video_key(session) for session in tied}) == 1):
+            return ranked[0][1]
+    return None
+
+
+def discussion_session(question, previous='', vessel=None):
+    """Resolve a conversation to one Watch sitting, conservatively.
+
+    A recent follow-up may omit 'video', but an unrelated conversation must
+    not silently attach itself to the last watched session.
+    """
+    text=str(question or '').strip()
+    if not text:
+        return None
+    explicit=bool(re.search(r'\b(video|watched|watching|clip|film|episode|scene)\b',text,re.I))
+    if explicit:
+        return _find_session(text)
+    # A short reaction often follows a Watch turn without repeating the word
+    # "video".  Bind the strong "you saw it" form to the newest saved sitting
+    # while leaving a generic "what do you think?" available for ordinary
+    # conversation.  This is deliberately limited to a recent saved sitting
+    # so an old Watch record cannot hijack an unrelated topic.
+    if re.search(r'\b(?:you\s+saw\s+it|we\s+(?:just\s+)?watched\s+it|you\s+watched\s+it)\b', text, re.I):
+        latest = events(limit=1)
+        if latest:
+            ended = float(latest[0].get('ended') or latest[0].get('started') or 0)
+            if not ended or time.time() - ended <= 24 * 60 * 60:
+                return latest[0]
+    followup=bool(re.search(r'\b(that|this|it|she|he|they|her|him|them|then|decision|ending)\b',text,re.I))
+    if followup and re.search(r'\b(video|watched|watching|clip|film|episode|scene)\b',str(previous),re.I):
+        return _find_session(text+' '+str(previous))
+    if followup and previous and vessel is not None:
+        # A third or later question may refer to a discussion that was itself
+        # a follow-up. Match the exact preceding question, not merely the last
+        # video seen, so an unrelated exchange cannot inherit the subject.
+        records=getattr(vessel,'_working_records',[])
+        for record in records[:12]:
+            meta=record.get('metadata') or {}
+            if (meta.get('kind')=='watch_discussion'
+                    and meta.get('discussion_question')==str(previous).strip()
+                    and 0 <= time.time()-float(meta.get('timestamp') or 0) <= 600):
+                return next((item for item in events(limit=200)
+                             if item.get('id')==meta.get('watch_session_id')),None)
+    # A title named directly is sufficient even when 'video' is omitted.
+    from watch_narrative import _words
+    terms=_words(text)
+    matches=[]
+    for event in events(limit=200):
+        title=_words(event.get('current_window_title') or event.get('title') or '')
+        title-=set('youtube chrome browser episode window player'.split())
+        overlap=terms & title
+        if title and len(overlap)>=min(2,len(title)) and (len(title)>1 or len(next(iter(overlap)))>=4):
+            matches.append(event)
+    return matches[0] if len(matches)==1 else None
+
+
+def remember_discussion(vessel, question, answer, speaker=None, previous=''):
+    """Add a discussion layer to working memory and the durable catalogue.
+
+    This records statements, not verified facts about the video.
+    """
+    session=discussion_session(question,previous,vessel)
+    if session is None or vessel is None:
+        return None
+    asked=' '.join(str(question or '').split())[:1200]
+    replied=' '.join(str(answer or '').split())[:1800]
+    if not asked or not replied:
+        return None
+    title=str(session.get('current_window_title') or session.get('title') or 'Watch session')[:160]
+    content=(f"Discussion about watched subject {title!r} (session {session['id']}): "
+             f"{speaker or 'A person'} said: {asked} Astra replied: {replied}")
+    return vessel.add_memory(content,source='Conversation',status='INCONCLUSIVE',
+                             kind='watch_discussion',watch_session_id=session['id'],
+                             video_key=_event_video_key(session),
+                             title=title,discussion_question=asked,discussion_answer=replied,
+                             discussion_speaker=str(speaker or 'A person')[:100],
+                             evidence_scope='Recorded statements, not verified video events')
+
+
+def discussion_layers(session_id, question='', limit=6, session_ids=None):
+    """Read saved conversation layers linked to one video or one sitting.
+
+    A conversation is evidence of what was said, never extra video footage.
+    The catalogue is durable even when the live working buffer has rotated.
+    """
+    ids = [str(item) for item in (session_ids or ([session_id] if session_id else [])) if item]
+    if not ids:
+        return []
+    import memory_catalog
+    import watch_narrative
+    try:
+        with memory_catalog.database() as db:
+            marks=','.join('?' for _ in ids)
+            rows=db.execute('''SELECT id,text,payload,occurred_at FROM memories
+                WHERE source='vessel' AND current=1
+                  AND json_extract(payload,'$.kind')='watch_discussion'
+                  AND (json_extract(payload,'$.watch_session_id') IN ('''+marks+''')
+                       OR json_extract(payload,'$.video_key') IN
+                          (SELECT DISTINCT json_extract(payload,'$.video_key')
+                           FROM memories WHERE source='vessel' AND current=1
+                             AND json_extract(payload,'$.watch_session_id') IN ('''+marks+''')))
+                ORDER BY COALESCE(occurred_at,indexed_at) DESC LIMIT 80''', ids + ids).fetchall()
+    except (sqlite3.Error,OSError,ValueError) as error:
+        log.warn('[WATCHMEM] discussion layer lookup unavailable: '+str(error))
+        return []
+    terms=watch_narrative._words(question)
+    ranked=[]
+    for row in rows:
+        meta=json.loads(row['payload'])
+        asked=str(meta.get('discussion_question') or '')
+        replied=str(meta.get('discussion_answer') or '')
+        score=len(terms & watch_narrative._words(asked+' '+replied))
+        ranked.append((score,float(row['occurred_at'] or 0),row,meta,asked,replied))
+    chosen=sorted(ranked,key=lambda item:(item[0],item[1]),reverse=True)[:max(1,min(int(limit),12))]
+    layers=[]
+    for _,stamp,row,meta,asked,replied in sorted(chosen,key=lambda item:item[1]):
+        layer={'memory_id':row['id'],'at':stamp or None,
+               'source':'recorded conversation','speaker':meta.get('discussion_speaker') or 'unknown',
+               'evidence_scope':'What was said about the subject; not proof of video events.'}
+        if asked and replied:
+            layer.update(question=asked[:600],answer=replied[:900],
+                         excerpted=len(asked)>600 or len(replied)>900)
+        else:
+            # Layers written before structured fields were added remain usable.
+            saved=str(row['text'])
+            layer.update(exchange_excerpt=saved[:1500],excerpted=len(saved)>1500)
+        layers.append(layer)
+    return layers
+
+
+def _video_sessions(sess):
+    """Return all saved viewings that share the selected video's identity."""
+    key = _event_video_key(sess)
+    if not key:
+        return [sess]
+    matches = [item for item in events(limit=200) if _event_video_key(item) == key]
+    # Read a repeated video in viewing order. The selected session is still
+    # the newest one, but the record should end with the newest evidence so an
+    # older clipped ending cannot override a later complete capture.
+    matches.sort(key=lambda item: float(item.get('started') or 0))
+    return matches or [sess]
+
+
+def read_history(offset=0, question="", session_id=None, narrative_budget=None):
+    """Full event sequence for a video, combining repeated viewings."""
+    import watch_timeline
+    sess=next((item for item in events(limit=200) if item.get('id')==session_id),None) if session_id else _find_session(question)
+    if not sess:
+        return {'found':False,'events':[],'next_offset':None,
+                'reason':'No unique saved Watch session matches this subject. Ask for its title or date.'}
+    video_sessions = _video_sessions(sess)
+    session_ids = [str(item.get('id') or '') for item in video_sessions if item.get('id')]
+    rows=[]
+    for viewing_number, item in enumerate(video_sessions, 1):
+        started = float(item.get('started') or 0)
+        ended = float(item.get('ended') or started)
+        for row in watch_timeline.all_events(item['id']):
+            row = dict(row)
+            row['watch_session_id'] = item.get('id')
+            row['viewing_number'] = viewing_number
+            row['viewing_started'] = started
+            row['viewing_ended'] = ended
+            try:
+                row['viewing_elapsed_seconds'] = round(max(0.0, float(row.get('at') or started) - started), 2)
+            except (TypeError, ValueError):
+                row['viewing_elapsed_seconds'] = 0.0
+            rows.append(row)
+    rows.sort(key=lambda row: float(row.get('at') or 0))
+    start=max(0,int(offset)); page=rows[start:start+6]
+    result={'session_id':sess.get('id'),'events':page,'total_events':len(rows),
+            'next_offset':start+6 if start+6<len(rows) else None,
+            'guidance':'Ordered captured evidence across every saved viewing of this video. '
+                       'Each row remains tied to its session; repeated viewings do not prove the video changed.'}
+    if int(offset)==0:
+        result['discussion_layers']=discussion_layers(sess['id'],question,session_ids=session_ids)
+        result['discussion_guidance']=('These are later recorded conversations about this subject. '
+            'They show what each speaker said, not what the video proved. '
+            'Keep them separate from captured audio and images.')
+    if rows and int(offset)==0:
+        import watch_narrative
+        visual=[r for r in rows if r.get('kind') in ('visual_sequence','gap')]
+        chosen=visual if len(visual)<=12 else [visual[round(i*(len(visual)-1)/11)] for i in range(12)]
+        dialogue = watch_narrative.dialogue_text(rows)
+        # Keep a useful ordered transcript in the first history response.  A
+        # previous empty-string fallback made a long video look as if no
+        # speech had been captured, even though the durable timeline was
+        # complete.  The excerpt is bounded for local-model latency; the
+        # completeness flag tells the model when to page the saved record.
+        result['recorded_dialogue'] = watch_narrative.dialogue_excerpt(rows, max_chars=10000)
+        result['recorded_dialogue_chars'] = len(dialogue)
+        result['recorded_dialogue_lines'] = len(dialogue.splitlines()) if dialogue else 0
+        result['narrative'] = watch_narrative.build(
+            rows, question, budget=(WATCH_PROMPT_BUDGET if narrative_budget is None else narrative_budget))
+        result['dialogue_excerpt_complete'] = len(dialogue) <= 10000
+        result['dialogue_guidance'] = ('This is the chronological assembled soundtrack transcript. '
+            'Rolling ASR fragments were joined within a sitting and repeated boundary words removed. '
+            'It is source speech, not a claim that every word or speaker was recognised correctly. '
+            + ('The transcript is complete for the saved record.' if len(dialogue) <= 10000 else
+               'The middle is omitted from this bounded response; use read_watch_history with the next offset before claiming a detail is absent.'))
+        result['session_overview']={'total_visual_sequences':sum(r.get('kind')=='visual_sequence' for r in rows),
+            'total_audio_entries':sum(r.get('kind')=='audio' for r in rows),
+            'total_audio_gaps':sum(r.get('kind')=='audio_gap' for r in rows),
+            'audio_gap_seconds':round(sum(float(r.get('duration_s') or 0) for r in rows
+                                          if r.get('kind') == 'audio_gap'), 2),
+            'visual_sequence_index':[{'at':r.get('at'),'kind':r['kind'],'excerpt':r.get('text',r.get('reason',''))[:180],
+                                      'offset':rows.index(r)} for r in chosen],
+            'scope':'Index across every viewing of this video; excerpts are incomplete. Read the indicated offsets for details.'}
+        result['video_entry']=next((entry for entry in video_entries()
+                                    if entry.get('video_key') == _event_video_key(sess)), None)
+    # File paths, acoustic metrics and capture bookkeeping remain on disk.
+    result['events']=[{k:r[k] for k in ('kind','at','end','text','reason','audio_kind','audio_quality',
+                                         'watch_session_id','viewing_number','viewing_elapsed_seconds') if k in r}
+                      for r in result['events']]
+    if result['total_events']==0:
+        # Existing archives are retained and readable; no fabricated backfill.
+        rows=[]
+        for viewing_number, item in enumerate(video_sessions, 1):
+            rows.extend([{'kind':'visual_observation', 'watch_session_id':item.get('id'),
+                          'viewing_number':viewing_number, **x} for x in item.get('looks',[])])
+            rows.extend([{'kind':'audio', 'watch_session_id':item.get('id'),
+                          'viewing_number':viewing_number, **x} for x in item.get('heard',[])])
+        rows.sort(key=lambda x:float(x.get('at') or 0))
+        offset=max(0,int(offset))
+        result.update(events=rows[offset:offset+12],total_events=len(rows),
+                      next_offset=offset+12 if offset+12<len(rows) else None,
+                      legacy_archive=True)
+        if rows:
+            import watch_narrative
+            result['narrative'] = watch_narrative.build(
+                rows, question, budget=(WATCH_PROMPT_BUDGET if narrative_budget is None else narrative_budget))
+            result['video_entry'] = next((entry for entry in video_entries()
+                                          if entry.get('video_key') == _event_video_key(sess)), None)
+    result.update(found=True,title=sess.get('current_window_title') or sess.get('title'),
+                  started=sess.get('started'),ended=sess.get('ended'),
+                  active=not bool(sess.get('ended')),
+                  video_key=_event_video_key(sess),
+                  viewing_session_ids=session_ids,
+                  viewing_count=len(video_sessions))
+    return result
+
+
+def context_for_question(question):
+    packet=conversation_evidence()
+    watch_cue=bool(re.search(r'\b(video|watched|watch|clip|film|narrative)\b',str(question),re.I))
+    subject_session=None if watch_cue else discussion_session(question)
+    if watch_cue or subject_session:
+        history=read_history(question=question,session_id=subject_session['id'] if subject_session else None,
+                             narrative_budget=WATCH_PROMPT_BUDGET)
+        if history.get('found'):
+            packet['requested_record']={k:history[k] for k in (
+                'session_id','title','active','video_key','viewing_count','viewing_session_ids',
+                'video_entry','recorded_dialogue','recorded_dialogue_chars','recorded_dialogue_lines',
+                'dialogue_excerpt_complete','dialogue_guidance','session_overview','narrative',
+                'total_events','next_offset','guidance','discussion_layers','discussion_guidance') if k in history}
+            if history.get('narrative'):
+                packet['requested_record'] = {**history['narrative'],
+                    **{k:history[k] for k in ('session_id','title','active','video_key','viewing_count',
+                                               'viewing_session_ids','video_entry','recorded_dialogue',
+                                               'recorded_dialogue_chars','recorded_dialogue_lines',
+                                               'dialogue_excerpt_complete','dialogue_guidance','session_overview',
+                                               'total_events','next_offset','guidance','discussion_layers',
+                                               'discussion_guidance') if k in history}}
+            elif not history.get('recorded_dialogue'):
+                packet['requested_record']['events']=history.get('events',[])
+            if packet.get('active'):
+                packet['requested_record']['current_view']={k:packet[k] for k in (
+                    'image_observation','audio_transcripts_available','audio_guidance',
+                    'audio_match_to_visible_person') if k in packet}
+            packet['record_priority']=('Captured audio and images are the source record for video events. '
+                'Discussion layers record what was said later. Earlier assistant recaps may be wrong or incomplete. '
+                'Do not substitute those replies for captured observations.')
+        else:
+            packet['watch_recall_status']=history.get('reason') or 'No saved Watch session found.'
+    return packet

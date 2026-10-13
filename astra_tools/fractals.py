@@ -12,6 +12,7 @@ __all__ = [
     "sierpinski",
     "sierpinski_point_cloud",
     "mandelbrot",
+    "mandelbrot_interior",
     "koch_curve",
     "box_count_dimension",
     "SIERPINSKI_THEORY_DIM",
@@ -50,7 +51,12 @@ sierpinski_point_cloud = sierpinski
 
 
 def mandelbrot(n_points: int = 8000, seed: int = 0, max_iter: int = 40) -> np.ndarray:
-    """Sample of points on the Mandelbrot set boundary (escape-time filter)."""
+    """Sample a finite-iteration approximation of the filled Mandelbrot set.
+
+    Uniform candidates that have not escaped after max_iter are retained.
+    This includes interior area and may include slow-escaping exterior
+    points; it is not a boundary sampler or an exact set-membership proof.
+    """
     rng = np.random.default_rng(seed)
     pts = []
     while len(pts) < int(n_points):
@@ -70,6 +76,10 @@ def mandelbrot(n_points: int = 8000, seed: int = 0, max_iter: int = 40) -> np.nd
             if len(pts) >= int(n_points):
                 break
     return np.asarray(pts[: int(n_points)], dtype=float)
+
+
+# Descriptive alias; the original public name and numerical behavior remain.
+mandelbrot_interior = mandelbrot
 
 
 def box_count_dimension(points: np.ndarray, k_min: int = 2, k_max: int = 7) -> float:

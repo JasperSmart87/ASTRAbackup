@@ -36,6 +36,7 @@ import os
 import random
 import re
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -91,7 +92,7 @@ class ComfyTool:
     ) -> None:
         self.bridge = bridge
         self.llm = llm
-        self.oracle = oracle
+        self.oracle = getattr(oracle, "oracle", oracle)  # accept native Omega facade or Oracle
         self.vessel = vessel
         self.affect = affect
         self.eyes = eyes
@@ -133,21 +134,10 @@ class ComfyTool:
                 f"{self.bridge.base_url}. Start ComfyUI and try again."
             )
 
-        # ── 1. Oracle prediction ──────────────────────────────────────────────
-        prediction_id: Optional[str] = None
-        if self.oracle:
-            try:
-                pred = self.oracle.predict(
-                    action=f"Generate image: {intent[:120]}",
-                    expectation=f"ComfyUI will produce a coherent image matching: {intent[:80]}",
-                    confidence=0.65,
-                )
-                prediction_id = getattr(pred, "id", None)
-            except Exception as e:
-                log.warn(f"Oracle predict failed (non-fatal): {e}")
-
         # ── 2. Workflow selection ──────────────────────────────────────────────
         workflow_key = workflow_hint if workflow_hint != "auto" else self._route_workflow(intent)
+        if not self._valid_workflow_key(workflow_key):
+            return "ERROR: Workflow must be a bounded local template name."
         workflow_template = self._load_workflow(workflow_key)
         if workflow_template is None:
             return f"ERROR: Workflow '{workflow_key}' not found in {self.workflow_dir}."
@@ -182,6 +172,17 @@ class ComfyTool:
         if extra_params:
             params.update(extra_params)
 
+        # Forecast only a ready action; a missing template/model produces no credit.
+        prediction = None
+        if self.oracle:
+            try:
+                prediction = self.oracle.predict(
+                    f"image-{uuid.uuid4().hex}",
+                    f"Generate and save an image for this intent: {intent[:240]}",
+                )
+            except Exception as error:
+                log.warn(f"Oracle predict failed (non-fatal): {error}")
+
         # ── 6. Execute workflow ────────────────────────────────────────────────
         log.info(f"Generating: workflow={workflow_key}, model={resolved_model[:40]}, seed={actual_seed}")
         t0 = time.time()
@@ -190,20 +191,26 @@ class ComfyTool:
 
         if prompt_id.startswith("COMFY ERROR") or not image_bytes_list:
             result_str = f"Generation failed: {prompt_id}"
-            if self.oracle and prediction_id:
-                self._reconcile(prediction_id, success=False, detail=result_str)
+            if self.oracle and prediction is not None:
+                self._reconcile(prediction, success=False, detail=result_str)
             return result_str
 
         # ── 7. Save images to workspace ────────────────────────────────────────
         saved_paths = self._save_images(image_bytes_list, workflow_key, actual_seed, intent)
 
-        # ── 8. Oracle reconcile ────────────────────────────────────────────────
-        if self.oracle and prediction_id:
-            self._reconcile(prediction_id, success=True, detail=f"Saved {len(saved_paths)} image(s).")
+        # A backend output is not a saved artifact until our own writes succeed.
+        report = None
+        if self.oracle and prediction is not None:
+            report = self._reconcile(prediction, success=bool(saved_paths),
+                                     detail=f"Saved {len(saved_paths)} image(s).")
+        if not saved_paths:
+            return "Generation failed: backend returned images, but no image artifact was saved."
 
-        # ── 9. Memory: store generation record ───────────────────────────────
+        # ── 9. Memory: store the actual saved-artifact receipt ─────────────────
+        memory_id = None
         if self.vessel:
-            self._store_in_memory(intent, positive, resolved_model, saved_paths, actual_seed)
+            memory_id = self._store_in_memory(intent, positive, resolved_model,
+                                             saved_paths, actual_seed, report=report)
 
         # ── 10. Visual feedback: describe the output ─────────────────────────
         description = ""
@@ -220,6 +227,8 @@ class ComfyTool:
         ]
         for p in saved_paths:
             lines.append(f"  Saved    : {os.path.relpath(p, self.workspace)}")
+        if memory_id:
+            lines.append(f"  Memory   : {memory_id}")
         if description:
             lines.append(f"\n  ASTRA sees: {description}")
         return "\n".join(lines)
@@ -249,13 +258,20 @@ class ComfyTool:
         Save a new workflow template to comfy_workflows/<name>.json.
         The LLM can call this to create custom pipelines.
         """
+        if not self._valid_workflow_key(name):
+            return "ERROR: Workflow must be a bounded local template name."
         try:
             parsed = json.loads(workflow_json)
         except json.JSONDecodeError as e:
             return f"ERROR: Invalid JSON — {e}"
-        path = os.path.join(self.workflow_dir, f"{name}.json")
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(parsed, f, indent=2)
+        path = self._workflow_path(f"{name}.json")
+        if path is None:
+            return "ERROR: Workflow path is outside the template directory."
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(parsed, f, indent=2)
+        except OSError as error:
+            return f"ERROR: Workflow could not be saved: {error}"
         # Invalidate manifest cache so new workflow is seen
         self._manifest = None
         return f"Workflow '{name}' saved to {path}."
@@ -385,16 +401,19 @@ class ComfyTool:
         except Exception:
             return "neutral"
 
-    def _reconcile(self, prediction_id: str, success: bool, detail: str) -> None:
-        """Feed generation outcome back to the Oracle."""
+    def _reconcile(self, prediction: Any, success: bool, detail: str):
+        """Grade only an actual backend/save receipt against the native forecast."""
         try:
-            self.oracle.reconcile(
-                prediction_id=prediction_id,
-                actual=detail,
-                success=success,
-            )
-        except Exception as e:
-            log.warn(f"Oracle reconcile failed (non-fatal): {e}")
+            report = self.oracle.reconcile(prediction, detail, outcome_is_good=success)
+        except Exception as error:
+            log.warn(f"Oracle reconcile failed (non-fatal): {error}")
+            return None
+        if self.affect is not None:
+            try:
+                self.affect.nudge(**report.affect_nudge())
+            except Exception as error:
+                log.warn(f"Generation affect feedback failed (non-fatal): {error}")
+        return report
 
     def _store_in_memory(
         self,
@@ -403,19 +422,26 @@ class ComfyTool:
         model: str,
         paths: List[str],
         seed: int,
-    ) -> None:
-        """Store a generation record in ASTRA's memory with high salience."""
+        report: Any = None,
+    ) -> Optional[str]:
+        """Persist saved-artifact provenance through the native Vessel contract."""
         try:
             record = (
                 f"[IMAGE GENERATION] intent='{intent[:80]}' model={model} seed={seed} "
                 f"files={[os.path.basename(p) for p in paths]}"
             )
+            if hasattr(self.vessel, "add_memory"):
+                salience = report.salience_multiplier() if report is not None else 1.0
+                identity = self.vessel.add_memory(record, source="ComfyTool", status="TRUE",
+                                                 salience=salience, artifact_count=len(paths))
+                return identity if isinstance(identity, str) and identity else None
             if hasattr(self.vessel, "store"):
                 self.vessel.store(record, tags=["image", "generation", "visual"])
             elif hasattr(self.vessel, "remember"):
                 self.vessel.remember(record)
         except Exception as e:
             log.warn(f"Memory store failed (non-fatal): {e}")
+        return None
 
     def _describe_image(self, path: str) -> str:
         """Pass the generated image through ASTRA's vision layer for a description."""
@@ -447,10 +473,10 @@ class ComfyTool:
         saved = []
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         for i, data in enumerate(image_bytes_list):
-            filename = f"{workflow_key}_{ts}_{seed}_{i}.png"
+            filename = f"{workflow_key}_{ts}_{seed}_{i}_{uuid.uuid4().hex[:12]}.png"
             path = os.path.join(self._images_dir, filename)
             try:
-                with open(path, "wb") as f:
+                with open(path, "xb") as f:
                     f.write(data)
                 # Metadata sidecar
                 meta = {
@@ -467,8 +493,24 @@ class ComfyTool:
                 log.error(f"Failed to save image: {e}")
         return saved
 
+    @staticmethod
+    def _valid_workflow_key(key: Any) -> bool:
+        return isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", key) is not None
+
+    def _workflow_path(self, filename: str) -> Optional[str]:
+        try:
+            if not isinstance(filename, str) or not filename.lower().endswith(".json"):
+                return None
+            root = os.path.normcase(os.path.realpath(self.workflow_dir))
+            path = os.path.normcase(os.path.realpath(os.path.join(root, filename)))
+            return path if os.path.commonpath([root, path]) == root else None
+        except (OSError, ValueError, TypeError):
+            return None
+
     def _load_workflow(self, key: str) -> Optional[Dict]:
         """Load a workflow template by key or filename."""
+        if not self._valid_workflow_key(key):
+            return None
         manifest = self._get_manifest()
         filename = key if key.endswith(".json") else None
         if manifest:
@@ -477,7 +519,10 @@ class ComfyTool:
                 filename = info["file"]
         if not filename:
             filename = f"{key}.json"
-        path = os.path.join(self.workflow_dir, filename)
+        path = self._workflow_path(filename)
+        if path is None:
+            log.error("Workflow path refused outside the template directory.")
+            return None
         if not os.path.exists(path):
             log.error(f"Workflow file not found: {path}")
             return None
@@ -548,8 +593,8 @@ def build_comfy_tool(brain: Any, cfg: Any = None) -> Optional["ComfyTool"]:
         tool = ComfyTool(
             bridge=bridge,
             llm=brain.llm,
-            oracle=getattr(brain, "subconscious", None) and
-                   getattr(getattr(brain, "subconscious", None), "omega", None),
+            oracle=(getattr(brain, "omega", None) or
+                    getattr(getattr(brain, "subconscious", None), "omega", None)),
             vessel=getattr(brain, "vessel", None),
             affect=getattr(brain, "affect", None),
             eyes=getattr(brain.artificer, "eyes", None) if hasattr(brain, "artificer") else None,

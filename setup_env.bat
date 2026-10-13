@@ -8,6 +8,7 @@ rem
 rem   setup_env.bat            core + research libs (requirements.txt)
 rem   setup_env.bat --voice    also faster-whisper + PyAudio
 rem   setup_env.bat --check    no installs; just compile-check the sources
+rem   setup_env.bat --quick    full install, but the verifier skips LM Studio checks
 rem
 rem Needs a real Python 3.9+ on PATH (or the py launcher). If you have neither:
 rem   winget install -e --id Python.Python.3.11 --source winget --scope user

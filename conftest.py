@@ -37,6 +37,25 @@ import pytest
 # Her state is not ours to write
 # ==================================================================================
 
+# Her self-improvement measurements, for subprocesses too. test_golden_path runs tools/self_checkpoint.py in a child process, and a module attribute
+# swapped here does not exist there: with 'rate_metrics' and 'anti_goodhart' pointed at her tools/ folder every run of that test appended
+# arcs and transfer rows to her real files (all 907 arcs she had on 2026-10-03 were test runs). The tools read these variables when they are
+# imported, so they are set here, at conftest import, before any test module or child process imports them; only filled in when unset.
+def _isolate_self_improvement_files():
+    import atexit
+    import os as _os
+    import shutil as _shutil
+    import tempfile as _tempfile
+    for _var in ("ASTRA_RATE_METRICS_DIR", "ASTRA_ANTI_GOODHART_DIR", "ASTRA_CAPABILITY_SCORE_DIR"):
+        if not _os.environ.get(_var, "").strip():
+            _d = _tempfile.mkdtemp(prefix="astra_si_state_")
+            _os.environ[_var] = _d
+            atexit.register(_shutil.rmtree, _d, True)
+
+
+_isolate_self_improvement_files()
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _isolate_edit_ledger(tmp_path_factory):
     """No test may append to her real tools/edit_ledger.jsonl.
@@ -67,6 +86,29 @@ def _isolate_edit_ledger(tmp_path_factory):
 
 
 @pytest.fixture(scope="session", autouse=True)
+def _isolate_token_ledger(tmp_path_factory):
+    """No test may append to her real token_ledger.jsonl.
+
+    Every conversation turn a test drives through memory_agent.run records its prompt
+    size there (token_account.record), so each full suite run wrote rows that look like
+    her own turns (seen 2026-09-30: two review runs left rows in the live file). Same
+    shape as the edit ledger above: the module attribute is pointed at a temp file for
+    the session; a test that sets token_account.LEDGER itself is left alone.
+    """
+    try:
+        import token_account as _ta
+    except Exception:  # noqa: BLE001 -- a broken import is reported by the tests that need it
+        yield
+        return
+    _real = _ta.LEDGER
+    _ta.LEDGER = str(tmp_path_factory.mktemp("token_ledger") / "token_ledger.jsonl")
+    try:
+        yield
+    finally:
+        _ta.LEDGER = _real
+
+
+@pytest.fixture(scope="session", autouse=True)
 def _isolate_her_state(tmp_path_factory):
     """No test may write her lived state files.
 
@@ -92,17 +134,39 @@ def _isolate_her_state(tmp_path_factory):
     import pathlib
 
     swapped = []
+    # (2026-10-03) The self-improvement measurements and her halt flag lived in tools/ and
+    # had no row below, so nothing swapped them: 770 of the 907 arcs in
+    # tools/rate_metrics.jsonl were test fixtures, cycle_cost_sec read 4,430,542, and
+    # test_kill_switch deleted whatever flag was there. They have rows now (tools/ is on
+    # sys.path through pytest.ini's pythonpath).
     # Every writer of her state resolves its path as a module constant, so all
     # of this is test configuration -- no runtime module is changed. (An
     # earlier version of this comment said four of them built paths inline and
     # could not be isolated; those were the READ sites.)
     for mod_name, attr, fname in (
+            # her self-improvement measurements (rate metrics feed the Architect's
+            # prompt; the overlay and the anti-Goodhart history feed its gates) and
+            # her halt flag: a test may trip and clear a flag, never HERS
+            ("rate_metrics", "LOG_PATH", "rate_metrics.jsonl"),
+            ("rate_metrics", "STATE_PATH", "rate_metrics_state.json"),
+            ("capability_bench", "SCORE_JSON", "capability_score.json"),
+            ("anti_goodhart", "HISTORY_PATH", "anti_goodhart_history.jsonl"),
+            ("anti_goodhart", "STATE_PATH", "anti_goodhart_state.json"),
+            ("anti_goodhart", "LAST_AUDIT_PATH", "anti_goodhart_last_audit.json"),
+            ("kill_switch", "FLAG_FILE", ".kill_switch"),
             ("tone", "PATH", "tone_memory.json"),
             ("memory_catalog", "PATH", "memory_catalog.sqlite3"),
             ("activities", "PATH", "activities.sqlite3"),
             ("world_state", "PATH", "world.sqlite3"),
             ("response_timing", "PATH", "response_timing.jsonl"),
             ("turn_journal", "PATH", "turn_journal.sqlite3"),
+            # the continuity ledger (W03, 2026-09-14): bridged from turn_journal and recovery_memory
+            ("continuity_ledger", "PATH", "continuity_ledger.sqlite3"),
+            ("action_outbox", "PATH", "action_outbox.sqlite3"),
+            ("intentions", "PATH", "intentions.sqlite3"),
+            ("episodes", "PATH", "episodes.sqlite3"),
+            ("commissioning", "PERMISSIONS_PATH", "permissions.json"),
+            ("predictions", "PATH", "predictions.sqlite3"),
             ("waking_mind", "REST_PATH", "chosen_rest.json"),
             ("skills", "PATH", "skills.json"),
             # her learned action values: the epsilon-greedy bandit in
@@ -114,6 +178,9 @@ def _isolate_her_state(tmp_path_factory):
             ("body_log", "LOG_PATH", "body_log.jsonl"),
             ("interoception", "ANTICIPATION_PATH", "body_anticipation.jsonl"),
             ("interoception", "STATE_PATH", "interoception.json"),
+            ("qualia", "STATE_PATH", "qualia.json"),
+            ("proprioception", "STATE_PATH", "proprioception.json"),
+            ("body_continuity", "STATE_PATH", "body_carry.json"),
             # her people book and her noted book (A2, 2026-09-02): tests
             # keep facts about people she has never met otherwise
             ("people", "STATE_PATH", "people.json"),
@@ -148,6 +215,106 @@ def _isolate_her_state(tmp_path_factory):
     finally:
         for mod, attr, old in swapped:
             setattr(mod, attr, old)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_scalar_forecast(tmp_path_factory):
+    """No test may write her prediction log or her scalar forecast state.
+
+    Subconscious._log_prediction and _get_prediction_accuracy_block pass EXPLICIT paths
+    under <root>/tools to scalar_forecast, so swapping the module's own path constants
+    (the table above) does not reach them, and every in-process dream cycle a test drives
+    (test_golden_path's scripted cycles) added rows to her real tools/prediction_log.jsonl
+    and moved tools/scalar_forecast_state.json: the running Brier and patch-survival means
+    that her Architect's accuracy block reads (found by review, 2026-10-03). The four
+    functions are wrapped so that an argument naming her REAL file is replaced by a temp
+    file; a test that passes its own path is left alone. dream.py imports them inside the
+    methods, so it picks the wrappers up.
+    """
+    import inspect
+    import os
+    import pathlib
+    try:
+        import scalar_forecast as sf
+    except Exception:  # noqa: BLE001 -- a broken import is reported by the tests that need it
+        yield
+        return
+    tools = pathlib.Path(__file__).resolve().parent / "tools"
+    tmp = tmp_path_factory.mktemp("scalar_forecast")
+    pairs = [(tools / "prediction_log.jsonl", tmp / "prediction_log.jsonl"),
+             (tools / "scalar_forecast_state.json", tmp / "scalar_forecast_state.json")]
+    norm = lambda p: os.path.normcase(os.path.abspath(str(p)))
+    mapping = {norm(real): temp for real, temp in pairs}
+
+    def wrap(fn):
+        sig = inspect.signature(fn)
+
+        def inner(*a, **k):
+            try:
+                bound = sig.bind_partial(*a, **k)
+            except TypeError:
+                return fn(*a, **k)
+            for name in ("log_path", "state_path", "path"):
+                v = bound.arguments.get(name)
+                if v is not None and norm(v) in mapping:
+                    bound.arguments[name] = mapping[norm(v)]
+            return fn(*bound.args, **bound.kwargs)
+        inner.__wrapped__ = fn
+        return inner
+
+    names = [n for n in ("log_cycle", "accuracy_block", "load_state", "save_state") if hasattr(sf, n)]
+    originals = {n: getattr(sf, n) for n in names}
+    consts = [(c, getattr(sf, c)) for c in ("LOG_PATH", "STATE_PATH") if hasattr(sf, c)]
+    for n in names:
+        setattr(sf, n, wrap(originals[n]))
+    for c, old in consts:
+        setattr(sf, c, mapping.get(norm(old), old))
+    try:
+        yield
+    finally:
+        for n, fn in originals.items():
+            setattr(sf, n, fn)
+        for c, old in consts:
+            setattr(sf, c, old)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_her_sleep_ledger(tmp_path_factory):
+    """Her sleep ledger (2026-09-15): a test process's exit handler wrote a
+    'sleep' into the real sleep_ledger.jsonl at 22:25 the night before, and her
+    next waking read that as her own clean end. Only writes aimed at HER root
+    are redirected; tests that use their own temp root keep their own files.
+    """
+    import os
+    import pathlib
+    try:
+        import sleep_ledger
+    except Exception:  # noqa: BLE001
+        yield
+        return
+    her_root = str(pathlib.Path(__file__).resolve().parent)
+    tmp = tmp_path_factory.mktemp("her_state") / "sleep_ledger.jsonl"
+    original = sleep_ledger._path
+
+    def _redirected(root):
+        try:
+            same = os.path.normcase(os.path.abspath(str(root))) == os.path.normcase(her_root)
+        except Exception:  # noqa: BLE001
+            same = False
+        return str(tmp) if same else original(root)
+
+    sleep_ledger._path = _redirected
+    try:
+        yield
+    finally:
+        # The redirect stays for the rest of the process: app's atexit hook runs
+        # AFTER this fixture is torn down, and with the original path restored it
+        # wrote a foreign 'sleep' into her ledger at 01:2x on 2026-09-15 (pid
+        # 19020). Marking the exit as recorded stops that hook writing at all.
+        try:
+            sleep_ledger.mark_exit_already_recorded()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 # ==================================================================================

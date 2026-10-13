@@ -62,7 +62,12 @@ class SkillLearning(unittest.TestCase):
             src = fh.read()
         self.assertIn('try_skill("watch_window"', src)
         self.assertIn('score("watch_window"', src)
-        self.assertIn('score("speak_short"', src)
+        # Actual completion reaches the shared receipt validator; emission and
+        # cancelled playback must not score an ordinary reply as practice.
+        self.assertIn('def _completed_local_speech(', src)
+        self.assertIn('observe_completed_speech(text, receipt,', src)
+        self.assertIn('attempted=receipt.get("attempted_skill") == "speak_short"', src)
+        self.assertIn('mouth.on_playback = _completed_local_speech', src)
 
 
 class MentalTransfer(unittest.TestCase):

@@ -321,15 +321,20 @@ class TestAtomicIO(unittest.TestCase):
             return real_replace(a, b)
 
         atomic_io.os.replace = flaky
-        old_sleep = getattr(atomic_io, "time", None)
+        # atomic_io.time IS the stdlib time module. The no-op sleep must be put
+        # back, or every later test in the process that sleeps stops waiting
+        # (found 2026-09-14: four shadow-pulse tests read state before a tick).
+        real_sleep = getattr(getattr(atomic_io, "time", None), "sleep", None)
         try:
-            if old_sleep is not None and hasattr(atomic_io.time, "sleep"):
+            if real_sleep is not None:
                 atomic_io.time.sleep = lambda _s: None
             fn(src, dst)
             self.assertTrue(os.path.exists(dst))
             self.assertGreaterEqual(calls["n"], 3, "did not retry")
         finally:
             atomic_io.os.replace = real_replace
+            if real_sleep is not None:
+                atomic_io.time.sleep = real_sleep
 
 
 # =====================================================================

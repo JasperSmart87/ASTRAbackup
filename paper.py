@@ -21,7 +21,12 @@ different priors.
 """
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
+import math
+import tempfile
+import threading
 import os
 import re
 import time
@@ -76,18 +81,83 @@ def kind_to_source(kind: str) -> str:
     }.get((kind or "").lower(), "system")
 
 
+class PaperStoreUnavailable(ValueError):
+    """Existing research material is unavailable; it must not be replaced."""
+
+
+_PAPER_LOCK = threading.RLock()
+
+
+def validate_paper_data(data):
+    """Validate an existing claim book without normalizing or dropping its data."""
+    if not isinstance(data, dict) or not isinstance(data.get("claims"), list):
+        raise PaperStoreUnavailable("claim book must contain a claim list")
+    for field in ("question", "hypothesis"):
+        if field in data and not isinstance(data[field], str):
+            raise PaperStoreUnavailable("claim book framing has an invalid shape")
+    if not isinstance(data.get("meta", {}), dict):
+        raise PaperStoreUnavailable("claim book metadata has an invalid shape")
+    sections = data.get("sections", {})
+    if not isinstance(sections, dict) or any(not isinstance(value, str) for value in sections.values()):
+        raise PaperStoreUnavailable("claim book sections have an invalid shape")
+    limitations = data.get("limitations", [])
+    if not isinstance(limitations, list) or any(not isinstance(row, dict) for row in limitations):
+        raise PaperStoreUnavailable("claim book limitations have an invalid shape")
+    for claim in data["claims"]:
+        if not isinstance(claim, dict) or not isinstance(claim.get("text"), str):
+            raise PaperStoreUnavailable("claim entry has an invalid shape")
+        for field in ("id", "status", "section"):
+            if field in claim and not isinstance(claim[field], str):
+                raise PaperStoreUnavailable("claim identity has an invalid shape")
+        for field in ("confidence", "alpha", "beta"):
+            value = claim.get(field)
+            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(value) or value < 0
+                    or (field == "confidence" and value > 1)):
+                raise PaperStoreUnavailable("claim confidence is invalid")
+        evidence = claim.get("evidence", [])
+        sources = claim.get("sources", [])
+        if not isinstance(evidence, list) or any(not isinstance(row, dict) for row in evidence):
+            raise PaperStoreUnavailable("claim evidence has an invalid shape")
+        if not isinstance(sources, list) or any(not isinstance(value, str) for value in sources):
+            raise PaperStoreUnavailable("claim provenance has an invalid shape")
+        if not isinstance(claim.get("meta", {}), dict):
+            raise PaperStoreUnavailable("claim metadata has an invalid shape")
+    return data
+
+
+def validate_references_data(data):
+    if not isinstance(data, dict) or not isinstance(data.get("references"), list):
+        raise PaperStoreUnavailable("reference book must contain a reference list")
+    if any(not isinstance(row, dict) or not isinstance(row.get("source"), str)
+           for row in data["references"]):
+        raise PaperStoreUnavailable("reference entry has an invalid shape")
+    return data
+
+
+def _read_existing(path, validator):
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            return validator(json.load(handle))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as error:
+        raise PaperStoreUnavailable("existing research material unavailable; original retained") from error
+
+
 def _atomic_write_text(path: str, text: str) -> None:
     directory = os.path.dirname(os.path.abspath(path))
     os.makedirs(directory, exist_ok=True)
-
-    tmp = path + ".tmp"
-
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-        f.flush()
-        os.fsync(f.fileno())
-
-    _durable_replace(tmp, path)
+    fd, tmp = tempfile.mkstemp(prefix=".paper-", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        _durable_replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 class Paper:
@@ -106,6 +176,8 @@ class Paper:
             "meta": {"created": time.time(), "updated": time.time()},
         }
         self._refs: List[dict] = []
+        self._refs_metadata: dict = {}
+        self._store_error = None
         for d in (self.dir, self.experiments_dir, self.figures_dir):
             try:
                 os.makedirs(d, exist_ok=True)
@@ -116,28 +188,37 @@ class Paper:
     # ── persistence ────────────────────────────────────────────────────────────
     def _load(self) -> None:
         try:
-            with open(self.claims_path, "r", encoding="utf-8") as f:
-                d = json.load(f)
-            if isinstance(d, dict):
-                self._data.update(d)
-        except Exception:  # noqa: BLE001
-            pass
-        try:
-            with open(self.refs_path, "r", encoding="utf-8") as f:
-                r = json.load(f)
-            self._refs = r.get("references", []) if isinstance(r, dict) else []
-        except Exception:  # noqa: BLE001
-            self._refs = []
+            data = _read_existing(self.claims_path, validate_paper_data)
+            refs = _read_existing(self.refs_path, validate_references_data)
+            if data is not None:
+                self._data.update(data)
+            if refs is not None:
+                self._refs = refs["references"]
+                self._refs_metadata = {key: value for key, value in refs.items() if key != "references"}
+        except PaperStoreUnavailable as error:
+            self._store_error = error
 
-    def save(self) -> None:
-        """Persist claims.json + references.json + the rendered paper.md (best-effort)."""
-        self._data["meta"]["updated"] = time.time()
-        try:
-            _atomic_write_text(self.claims_path, json.dumps(self._data, indent=2))
-            _atomic_write_text(self.refs_path, json.dumps({"references": self._refs}, indent=2))
-            _atomic_write_text(self.md_path, self.render_markdown())
-        except Exception:  # noqa: BLE001
-            pass
+    def save(self) -> bool:
+        """Persist validated research material, refusing to replace an unreadable book."""
+        with _PAPER_LOCK:
+            if self._store_error is not None:
+                raise PaperStoreUnavailable("existing research material unavailable; original retained") from self._store_error
+            _read_existing(self.claims_path, validate_paper_data)
+            _read_existing(self.refs_path, validate_references_data)
+            validate_paper_data(self._data)
+            refs_data = {**self._refs_metadata, "references": self._refs}
+            validate_references_data(refs_data)
+            self._data.setdefault("meta", {})["updated"] = time.time()
+            try:
+                claims_text = json.dumps(self._data, indent=2, allow_nan=False)
+                refs_text = json.dumps(refs_data, indent=2, allow_nan=False)
+                markdown = self.render_markdown()
+                _atomic_write_text(self.claims_path, claims_text)
+                _atomic_write_text(self.refs_path, refs_text)
+                _atomic_write_text(self.md_path, markdown)
+            except (OSError, ValueError, TypeError) as error:
+                raise PaperStoreUnavailable("research save failed; completion unavailable") from error
+            return True
 
     # ── inquiry framing ──────────────────────────────────────────────────────────
     def set_inquiry(self, question: str, hypothesis: str = "") -> None:
@@ -236,24 +317,14 @@ class Paper:
 
     def resolve_record_target(self, cid: str,
                               evidence: str = "") -> Optional[dict]:
-        """Ticket 10: resolve a RECORD target even when the id is hallucinated.
+        """Resolve exact identity or an unambiguous evidence-to-claim text match.
 
-        Order:
-          1. exact id / prose match via get_claim
-          2. sole open claim (the usual HYPOTHESIZE→RECORD gap)
-          3. best token-overlap among open claims (evidence body)
-          4. **any open claim when the id is unknown** (newest open) —
-             live 15:42: I Record C44/c1 while C21 is open; refusing
-             throws away real findings. Ghost ids must never refuse when
-             open claims exist (brief Ticket 10 strengthen).
-        Returns the claim dict or None only if there is nothing open to bind.
+        An unknown identifier alone does not authorize attribution to the newest
+        or sole open claim. Ambiguous or unrelated evidence remains unbound.
         """
         c = self.get_claim(cid)
         if c is not None:
             return c
-        sole = self.single_open_claim()
-        if sole is not None:
-            return sole
         open_cs = self.open_questions()
         if not open_cs:
             return None
@@ -269,7 +340,7 @@ class Paper:
             "the", "and", "for", "with", "from", "that", "this", "record",
             "experiment", "result", "success", "true", "false", "none",
         }
-        best, best_score = None, 0.0
+        best, best_score, tied = None, 0.0, False
         for claim in open_cs:
             hay = set(re.findall(
                 r"[a-z0-9]{3,}",
@@ -284,30 +355,92 @@ class Paper:
             if score > best_score:
                 best_score = score
                 best = claim
-        if best is not None and best_score >= 0.08:
+                tied = False
+            elif score == best_score and score > 0:
+                tied = True
+        if best is not None and best_score >= 0.08 and not tied:
             return best
-        # Hallucinated id (C44, c1, fractal_properties) + open claims:
-        # bind to the newest open claim so findings still bank.
-        return open_cs[-1]
+        return None
 
     def attach_evidence(self, cid: str, kind: str, ref: str,
                         result: Optional[str] = None, trust: float = 0.8,
-                        supports: bool = True) -> bool:
+                        supports: bool = True, provenance: Optional[dict] = None) -> bool:
         c = self.get_claim(cid)
         if c is None:
             return False
-        c["evidence"].append({"kind": kind, "ref": ref, "result": result,
-                              "source": kind_to_source(kind), "ts": time.time()})
+        provenance = copy.deepcopy(provenance)
+        if kind == "experiment":
+            from experiment_receipts import match_claim_measurements, ReceiptError
+            if provenance and provenance.get("verification") == "execution_receipt":
+                receipt = provenance.get("execution_receipt")
+                measured = match_claim_measurements(receipt, c["id"], c["text"], result or "")
+                expected = {"run_id": receipt["run_id"],
+                            "source_sha256": receipt["source"]["sha256"],
+                            "receipt_sha256": receipt["receipt_sha256"], "measurements": measured}
+                if any(provenance.get(key) != value for key, value in expected.items()):
+                    raise ReceiptError("evidence provenance differs from its source-bound receipt")
+            else:
+                provenance = {"verification": "legacy_unverified"}
+        weight = float(trust)
+        if not math.isfinite(weight):
+            raise ValueError("evidence trust must be finite")
+        weight = _STRENGTH.get(kind, 1.0) * max(0.0, min(1.0, weight))
+        if kind == "experiment" and provenance["verification"] != "execution_receipt":
+            weight = 0.0
+        row = {"kind": kind, "ref": ref, "result": result, "supports": bool(supports),
+               "weight": weight, "source": kind_to_source(kind), "ts": time.time()}
+        if provenance is not None:
+            row["provenance"] = provenance
+        if any(old.get("kind") == kind and old.get("ref") == ref
+               and old.get("result") == result and old.get("provenance") == provenance
+               for old in c["evidence"]):
+            return True
+        c["evidence"].append(row)
         src = kind_to_source(kind)
         if src not in c["sources"]:
             c["sources"].append(src)
-        # Source-weighted Beta update: stronger evidence kinds move the posterior more,
-        # scaled by how trusted this provenance class is (calibration SourceLedger).
-        inc = _STRENGTH.get(kind, 1.0) * max(0.1, min(1.0, float(trust)))
-        c["alpha"] = float(c.get("alpha", 0.5)) + (inc if supports else 0.0)
-        c["beta"] = float(c.get("beta", 1.0)) + (0.0 if supports else inc)
-        c["confidence"] = round(c["alpha"] / (c["alpha"] + c["beta"]), 4)
+        self._recalibrate_evidence(c)
         return True
+
+    def _recalibrate_evidence(self, claim):
+        """Legacy observations are retained but cannot impersonate measured support."""
+        from experiment_receipts import match_claim_measurements, ReceiptError
+        alpha, beta, count = 0.5, 1.0, 0
+        used_runs = set()
+        for row in claim.get("evidence", []):
+            kind = row.get("kind")
+            if kind == "experiment":
+                provenance = row.get("provenance") or {}
+                if provenance.get("verification") != "execution_receipt":
+                    continue
+                try:
+                    receipt = provenance.get("execution_receipt")
+                    measured = match_claim_measurements(receipt, claim["id"], claim["text"], row.get("result") or "")
+                    expected = {"run_id": receipt["run_id"],
+                                "source_sha256": receipt["source"]["sha256"],
+                                "receipt_sha256": receipt["receipt_sha256"], "measurements": measured}
+                    if (any(provenance.get(key) != value for key, value in expected.items())
+                            or receipt["run_id"] in used_runs):
+                        continue
+                    used_runs.add(receipt["run_id"])
+                except (ReceiptError, KeyError, TypeError):
+                    continue
+            elif kind not in ("reasoning", "literature"):
+                continue
+            weight = row.get("weight", _STRENGTH.get(kind, 0.0) * 0.8)
+            if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not math.isfinite(weight):
+                continue
+            weight = max(0.0, min(_STRENGTH.get(kind, 0.0), weight))
+            if weight == 0:
+                continue
+            count += 1
+            if row.get("supports", True):
+                alpha += weight
+            else:
+                beta += weight
+        claim["alpha"], claim["beta"] = alpha, beta
+        claim["confidence"] = round(alpha / (alpha + beta), 4)
+        return count
 
     def set_confidence(self, cid: str, confidence: float) -> bool:
         c = self.get_claim(cid)
@@ -336,6 +469,9 @@ class Paper:
             return None
         if not c.get("evidence"):
             return c.get("status")
+        if not self._recalibrate_evidence(c):
+            c["status"] = "uncertain"
+            return c["status"]
         conf = c.get("confidence", 0.5)
         c["status"] = "supported" if conf >= 0.6 else ("refuted" if conf <= 0.35 else "uncertain")
         return c["status"]
@@ -366,7 +502,10 @@ class Paper:
 
     # ── render ───────────────────────────────────────────────────────────────────
     def _fmt_claim(self, c: dict) -> str:
-        ev = "; ".join(f"{e.get('kind')}:{e.get('ref')}" for e in c.get("evidence", [])) or "none"
+        ev = "; ".join(f"{e.get('kind')}:{e.get('ref')}"
+                       + (f" ({(e.get('provenance') or {}).get('verification', 'legacy_unverified')})"
+                          if e.get('kind') == 'experiment' else "")
+                       for e in c.get("evidence", [])) or "none"
         srcs = ", ".join(c.get("sources", [])) or "—"
         return (f"- **[{c.get('status')}, conf {c.get('confidence'):.2f}]** "
                 f"{c.get('text')}  \n  _evidence: {ev}; provenance: {srcs}_")
@@ -444,61 +583,74 @@ def scientific_record_path(paper_dir: str) -> str:
     return os.path.join(parent, "scientific_record.json")
 
 
-def export_scientific_record(paper_dir: str) -> None:
-    """Merge current paper claims into the durable scientific record (Ticket 5c)."""
-    try:
-        claims_path = os.path.join(paper_dir, "claims.json")
-        if not os.path.isfile(claims_path):
-            return
-        with open(claims_path, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-        claims = list((data or {}).get("claims") or []) if isinstance(data, dict) else []
-        if not claims:
-            return
+def _claim_origin(claim):
+    origin = claim.get("meta", {}).get("scientific_origin")
+    return origin if isinstance(origin, dict) else None
+
+
+def _claim_version(claim):
+    data = copy.deepcopy(claim)
+    data.pop("id", None)
+    data.pop("ts", None)
+    meta = data.get("meta", {})
+    for key in ("scientific_origin", "scientific_history", "carried_across_rotation"):
+        meta.pop(key, None)
+    return json.dumps(data, sort_keys=True, allow_nan=False)
+
+
+def export_scientific_record(paper_dir: str) -> bool:
+    """Preserve historical claims; merge only full text with the same known origin."""
+    with _PAPER_LOCK:
+        data = _read_existing(os.path.join(paper_dir, "claims.json"), validate_paper_data)
+        if data is None or not data["claims"]:
+            return False
         path = scientific_record_path(paper_dir)
-        existing = {"claims": [], "meta": {}}
-        if os.path.isfile(path):
-            try:
-                with open(path, "r", encoding="utf-8") as fh:
-                    existing = json.load(fh) or existing
-            except Exception:  # noqa: BLE001
-                pass
-        by_id = {
-            str(c.get("id")): c
-            for c in (existing.get("claims") or [])
-            if isinstance(c, dict) and c.get("id")
-        }
-        by_text = {
-            (str(c.get("text") or "").strip().lower()[:200]): c
-            for c in by_id.values()
-        }
-        for c in claims:
-            if not isinstance(c, dict):
+        existing = _read_existing(path, validate_paper_data)
+        if existing is None:
+            existing = {"claims": [], "meta": {}}
+        records = existing["claims"]
+        for incoming in data["claims"]:
+            claim = copy.deepcopy(incoming)
+            origin = _claim_origin(claim) or {"paper": os.path.abspath(paper_dir), "claim_id": claim.get("id", "")}
+            claim.setdefault("meta", {})["scientific_origin"] = origin
+            text = _normalise_claim_text(claim["text"])
+            matches = [row for row in records if _claim_origin(row) == origin
+                       and _normalise_claim_text(row["text"]) == text]
+            if len(matches) == 1:
+                old = matches[0]
+                if _claim_version(old) == _claim_version(claim):
+                    continue
+                history = copy.deepcopy(old.get("meta", {}).get("scientific_history", []))
+                previous = copy.deepcopy(old)
+                previous.get("meta", {}).pop("scientific_history", None)
+                if previous not in history:
+                    history.append(previous)
+                evidence = copy.deepcopy(old.get("evidence", []))
+                for row in claim.get("evidence", []):
+                    if row not in evidence:
+                        evidence.append(row)
+                sources = list(dict.fromkeys(old.get("sources", []) + claim.get("sources", [])))
+                claim["id"] = old.get("id", claim.get("id", ""))
+                claim["evidence"], claim["sources"] = evidence, sources
+                claim["meta"]["scientific_history"] = history
+                records[records.index(old)] = claim
                 continue
-            cid = str(c.get("id") or "")
-            text = str(c.get("text") or "").strip()
-            key = text.lower()[:200]
-            if cid and cid in by_id:
-                # Prefer newer evidence-rich version
-                old = by_id[cid]
-                if len(c.get("evidence") or []) >= len(old.get("evidence") or []):
-                    by_id[cid] = c
-            elif key and key in by_text:
-                pass  # already have this scientific claim by text
-            else:
-                if cid:
-                    by_id[cid] = c
-                elif key:
-                    by_text[key] = c
-                    by_id[c.get("id") or f"L{len(by_id)+1}"] = c
-        existing["claims"] = list(by_id.values())
-        existing["meta"] = {
-            "updated": time.time(),
-            "source_paper": paper_dir,
-        }
-        _atomic_write_text(path, json.dumps(existing, indent=2))
-    except Exception:  # noqa: BLE001
-        pass
+            used = {row.get("id") for row in records}
+            cid = claim.get("id")
+            if not cid or cid in used:
+                digest = hashlib.sha256(json.dumps(origin, sort_keys=True).encode()).hexdigest()[:12]
+                base = f"{cid or 'L'}@{digest}"
+                cid = base
+                number = 2
+                while cid in used:
+                    cid = f"{base}-{number}"
+                    number += 1
+                claim["id"] = cid
+            records.append(claim)
+        existing.setdefault("meta", {}).update(updated=time.time(), source_paper=paper_dir)
+        validate_paper_data(existing)
+        _atomic_write_text(path, json.dumps(existing, indent=2, allow_nan=False))
+        return True
 
 
 def hydrate_paper_from_scientific_record(paper_dir: str) -> int:
@@ -518,7 +670,7 @@ def hydrate_paper_from_scientific_record(paper_dir: str) -> int:
             return 0
         paper = Paper(paper_dir)
         existing_text = {
-            str(c.get("text") or "").strip().lower()[:200]
+            _normalise_claim_text(c.get("text"))
             for c in paper._data.get("claims") or []
         }
         n = 0
@@ -532,7 +684,7 @@ def hydrate_paper_from_scientific_record(paper_dir: str) -> int:
             text = str(c.get("text") or "").strip()
             if not text:
                 continue
-            key = text.lower()[:200]
+            key = _normalise_claim_text(text)
             if key in existing_text:
                 continue
             # Re-add with stable id if free, else new id
@@ -540,7 +692,7 @@ def hydrate_paper_from_scientific_record(paper_dir: str) -> int:
             existing_ids = {str(x.get("id")) for x in paper._data["claims"]}
             if not cid or cid in existing_ids:
                 cid = paper._next_id()
-            entry = dict(c)
+            entry = copy.deepcopy(c)
             entry["id"] = cid
             entry["ts"] = time.time()
             # Keep evidence; mark as carried across rotation
@@ -569,11 +721,9 @@ def archive_paper(paper_dir: str) -> bool:
     try:
         if not os.path.isdir(paper_dir):
             return False
-        # Persist scientific record before the paper directory moves
-        try:
-            export_scientific_record(paper_dir)
-        except Exception:  # noqa: BLE001
-            pass
+        # Refuse rotation when the durable record cannot preserve this paper.
+        _read_existing(os.path.join(paper_dir, "references.json"), validate_references_data)
+        export_scientific_record(paper_dir)
         parent = os.path.dirname(os.path.normpath(paper_dir)) or "."
         archive_root = os.path.join(parent, "paper_archive")
         os.makedirs(archive_root, exist_ok=True)
@@ -597,4 +747,5 @@ def archive_paper(paper_dir: str) -> bool:
 
 
 __all__ = ["Paper", "kind_to_source", "archive_paper",
-           "OPEN_STATUSES", "RESOLVED_STATUSES", "EVIDENCE_KINDS"]
+           "OPEN_STATUSES", "RESOLVED_STATUSES", "EVIDENCE_KINDS", "PaperStoreUnavailable", "validate_paper_data",
+           "validate_references_data"]

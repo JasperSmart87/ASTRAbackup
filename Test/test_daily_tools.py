@@ -13,6 +13,78 @@ import memory_catalog
 
 
 class DailyToolsTests(unittest.TestCase):
+    def test_review_only_tool_preserves_notebook_next_step_and_state(self):
+        item = activities.create('Review only', 'Check later', notebook='Exact notebook.', next_step='Exact step.')
+        paused = activities.change(item['id'], 1, 'pause')
+        with patch('activities.time.time', return_value=1000):
+            result = daily_tools.execute('set_activity_review', {'identity': item['id'], 'revision': 2, 'minutes': 1})
+        self.assertEqual(result['review_at'], 1060)
+        for field in ('notebook', 'next_step', 'state', 'purpose', 'participants'):
+            self.assertEqual(result[field], paused[field])
+        with self.assertRaises(ValueError):
+            daily_tools.execute('set_activity_review', {'identity': item['id'], 'revision': 3, 'minutes': 1, 'notebook': 'Replacement'})
+        self.assertEqual(activities.get(item['id'])['revision'], 3)
+
+    def test_recovery_limit_cannot_silently_return_current_internal_state(self):
+        with patch('body_sense.read', side_effect=AssertionError('should not read current state')):
+            for detail in ('internal', 'summary', 'command', None):
+                with self.assertRaisesRegex(ValueError, 'recovery_limit requires detail recovery'):
+                    daily_tools.execute('read_body', {'detail': detail, 'recovery_limit': 2})
+
+    def test_current_and_historical_reads_have_distinct_model_tools(self):
+        schemas = {s['function']['name']: s['function']['parameters'] for s in daily_tools.SCHEMA}
+        self.assertNotIn('revision', schemas['read_activity']['properties'])
+        self.assertIn('revision', schemas['read_activity_history']['required'])
+        item = activities.create('Versioned notes', 'Keep evidence', notebook='Earlier')
+        activities.change(item['id'], 1, 'save', notebook='Current')
+        current = daily_tools.execute('read_activity', {'identity': item['id']})
+        old = daily_tools.execute('read_activity_history', {'identity': item['id'], 'revision': 1})
+        self.assertEqual(current['notebook'], 'Current')
+        self.assertEqual(old['notebook'], 'Earlier')
+        self.assertEqual(old['current_revision'], 2)
+        import action_report
+        report = action_report.describe([{'arguments': {'action': 'read_activity_history'},
+                                         'success': True, 'result': old}])
+        self.assertIn('Historical copy; current revision is 2', report)
+        self.assertIn('Earlier', report)
+        with self.assertRaisesRegex(ValueError, 'require a saved revision'):
+            daily_tools.execute('read_activity_history', {'identity': item['id']})
+
+    def test_invalid_historical_revision_does_not_imply_missing_notebook(self):
+        item = activities.create('Existing notebook', 'Read evidence')
+        for revision in (0, -1, True, 99):
+            with self.assertRaisesRegex(ValueError, 'exists at current revision 1'):
+                daily_tools.execute('read_activity', {'identity': item['id'], 'revision': revision})
+        result = daily_tools.execute('read_activity', {'identity': item['id']})
+        self.assertEqual(result['revision'], 1)
+        self.assertEqual(len(activities.history(item['id'])), 1)
+
+    def test_rest_duration_survives_receipt_compaction_in_minutes(self):
+        state = {'asleep_at': 1000, 'chosen_until': 1360}
+        with patch('body_sense.read', return_value={}), \
+             patch('waking_mind.request_rest', return_value=state), \
+             patch('waking_mind.renderer_rest', return_value={}), \
+             patch('recovery_memory.start', return_value='episode'):
+            result = daily_tools.execute('rest', {'minutes': 6})
+        receipt = {'arguments': {'action': 'rest'}, 'result': result, 'success': True}
+        self.assertEqual(result['planned_duration_minutes'], 6)
+        self.assertEqual(memory_agent._model_receipt(receipt)['result']['planned_duration_minutes'], 6)
+        self.assertEqual(memory_agent._action_summary([receipt])[0]['effect']['planned_duration_minutes'], 6)
+
+    def test_model_can_choose_solo_work_while_talking_to_a_person(self):
+        args = {'title': 'Body question', 'purpose': 'Compare readings',
+                'scope': 'solo', 'notebook': 'Prediction, not yet checked.',
+                'next_step': 'Read current body state'}
+        item = daily_tools.execute('create_activity', args, 'Rowan')
+        self.assertEqual(item['participants'], [])
+        self.assertEqual(item['notebook'], args['notebook'])
+        self.assertEqual(item['next_step'], args['next_step'])
+        shared = daily_tools.execute('create_activity',
+                                     {'title': 'Together', 'purpose': 'Discuss'}, 'Rowan')
+        self.assertEqual(shared['participants'][0]['name'], 'Rowan')
+        with self.assertRaises(ValueError):
+            daily_tools.execute('create_activity', dict(args, scope='guess'), 'Rowan')
+
     def test_game_planning_is_explicit_read_only_and_rejects_ambiguous_arguments(self):
         from astra_tools.games import _table
         with patch.object(_table, 'DIR', str(self.root/'games')):
@@ -173,8 +245,8 @@ class DailyToolsTests(unittest.TestCase):
         model = Mock()
         model.query_tools.side_effect = ValueError('Incomplete tool arguments')
         answer, receipts = memory_agent.run(model, 'Save my notebook.')
-        self.assertIn('failed', answer)
-        self.assertIn('Incomplete tool arguments', answer)
+        self.assertIn('could not finish', answer)   # 2026-09-30: honest, first person, no machine internals (action_report.failure_line)
+        self.assertNotIn('Incomplete tool arguments', answer)
         self.assertFalse(receipts[0]['success'])
         model.query.assert_not_called()
 

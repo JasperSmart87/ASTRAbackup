@@ -3,6 +3,7 @@ import threading
 import time
 import wave
 import struct
+import re
 
 try:
     import pyaudio
@@ -66,38 +67,95 @@ def draft_covers(n_draft: int, n_full: int, frac: float = 0.85) -> bool:
     return n_draft >= int(n_full * frac)
 
 
+_CONTINUATION_WORDS = {
+    "and", "or", "but", "because", "although", "while", "if", "when",
+    "where", "why", "how", "what", "which", "who", "whose", "that",
+    "to", "of", "for", "with", "from", "about", "as", "than", "into",
+    "onto", "the", "a", "an", "is", "are", "was", "were", "can",
+    "could", "would", "should", "will", "might", "must",
+}
+
+
+def likely_incomplete_utterance(text: str) -> bool:
+    """Recognize a likely thinking pause without treating every short turn as a draft.
+
+    Whisper usually supplies punctuation for a completed question. A fragment
+    ending in a conjunction, preposition, article, auxiliary, or open question
+    word is much more likely to continue after a thinking pause. The caller
+    gives one short continuation window; it does not keep a draft indefinitely.
+    """
+    value = " ".join(str(text or "").split()).strip()
+    if not value or re.search(r"[.!?…][\"']?$", value):
+        return False
+    words = re.findall(r"[A-Za-z][A-Za-z']*", value.casefold())
+    if len(words) < 4:
+        return False
+    return words[-1] in _CONTINUATION_WORDS
+
+
 class AstraEars:
-    def __init__(self, model_size="base", device="cpu", compute_type="int8"):
-        if not HAS_WHISPER:
-            print("[EARS]: ⚠️  faster_whisper not installed. Audio input disabled.")
-            self.model = None
-            return
-
-        if not HAS_PYAUDIO:
-            print("[EARS]: ⚠️  pyaudio not installed. Audio input disabled.")
-            self.model = None
-            return
-
-        print(f"[EARS]: Initializing Whisper ({model_size}) on {device}...")
-
-        self.model = WhisperModel(model_size, device=device, compute_type=compute_type)
-        self.format = pyaudio.paInt16
-        self.channels = 1
-        self.rate = 16000
-        self.chunk = 1024
-        self.audio = pyaudio.PyAudio()
+    def __init__(self, model_size="base", device="cpu", compute_type="int8", *, lazy=False):
+        # Keep the real organ and its normal interface while avoiding model and
+        # PortAudio initialization until an existing sensing switch enables it.
+        self.model = None
+        self.audio = None
+        self._model_options = (model_size, device, compute_type)
+        self._initialization_lock = threading.Lock()
         self._stream = None
         self.last_stt_ms = None
         self.last_sound = None
+        self.channels = 1
+        self.rate = 16000
+        self.chunk = 1024
         self.silence_threshold = 200
-        # A comma is not the end of a turn. 0.35 s cut "what-" and "it's just..."
         self.silence_duration = 1.15
         self.preroll_s = 0.85
         self.max_listen_time = 12
         self._stt_lock = threading.Lock()
         self._draft = {"text": None, "n": 0, "busy": False}
+        if not lazy:
+            self._ensure_ready()
+
+    @staticmethod
+    def _microphone_allowed():
+        try:
+            import commissioning
+            return commissioning.allowed('sensing_microphone')
+        except ImportError:
+            return True
+        except Exception:
+            return False
+
+    def _ensure_ready(self):
+        if getattr(self, 'model', None) is not None:
+            return True
+        if not HAS_WHISPER:
+            print("[EARS]: ⚠️  faster_whisper not installed. Audio input disabled.")
+            return False
+        if not HAS_PYAUDIO:
+            print("[EARS]: ⚠️  pyaudio not installed. Audio input disabled.")
+            return False
+        with self._initialization_lock:
+            if self.model is not None:
+                return True
+            model_size, device, compute_type = self._model_options
+            print(f"[EARS]: Initializing Whisper ({model_size}) on {device}...")
+            model = WhisperModel(model_size, device=device, compute_type=compute_type)
+            audio = pyaudio.PyAudio()
+            self.format = pyaudio.paInt16
+            self.audio = audio
+            self.model = model
+        return True
 
     def _open_stream(self):
+        if not self._microphone_allowed():
+            self._close_stream()
+            raise PermissionError('Microphone sensing is disabled.')
+        if not self._ensure_ready():
+            raise RuntimeError('Audio input is unavailable.')
+        if not self._microphone_allowed():
+            self._close_stream()
+            raise PermissionError('Microphone sensing is disabled.')
         if self._stream is not None:
             return self._stream
         try:
@@ -120,18 +178,19 @@ class AstraEars:
         self._stream = None
         if stream is None:
             return
-        try:
-            stream.stop_stream()
-            stream.close()
-        except Exception:
-            # self._stream was already cleared above, so this handle is
-            # unreachable either way. A stream PortAudio has already invalidated
-            # (headset unplugged) errors on stop/close, and the next listen()
-            # just opens a fresh one.
-            pass
+        for cleanup in (stream.stop_stream, stream.close):
+            try:
+                cleanup()
+            except Exception:
+                # Always attempt close even if a disconnected device rejects
+                # stop. The next enabled listen opens a fresh real stream.
+                pass
 
-    def listen(self, should_stop=None):
-        if getattr(self, "model", None) is None:
+    def listen(self, should_stop=None, idle_timeout=None):
+        if not self._microphone_allowed():
+            self._close_stream()
+            return None
+        if not self._ensure_ready():
             return None
         if _EARS_VERBOSE:
             print("\n[LISTENING - speak now]...")
@@ -148,7 +207,8 @@ class AstraEars:
         max_silent_chunks = int(self.rate / self.chunk * self.silence_duration)
         preroll_chunks = int(self.rate / self.chunk * self.preroll_s)
         idle_chunks = 0
-        max_idle_chunks = int(self.rate / self.chunk * self.max_listen_time)
+        listen_limit = self.max_listen_time if idle_timeout is None else max(0.4, float(idle_timeout))
+        max_idle_chunks = int(self.rate / self.chunk * listen_limit)
         active_speech = False
         speech_chunks = 0
         min_draft = int(self.rate / self.chunk * 0.80)
@@ -159,10 +219,18 @@ class AstraEars:
 
         try:
             while True:
+                if not self._microphone_allowed():
+                    stopped = True
+                    frames = []
+                    break
                 if should_stop and should_stop():
                     stopped = True
                     break
                 data = stream.read(self.chunk, exception_on_overflow=False)
+                if not self._microphone_allowed():
+                    stopped = True
+                    frames = []
+                    break
                 frames.append(data)
                 rms = self._get_rms(data)
                 meter = "-" * int(rms / 100)
@@ -311,7 +379,9 @@ class AstraEars:
 
     def transcribe_pcm(self, pcm, rate: int = 16000):
         """STT a float32 buffer. Used for Watch loopback, not the mic."""
-        if getattr(self, "model", None) is None or pcm is None or not HAS_NP:
+        if pcm is None or not HAS_NP:
+            return None
+        if not self._ensure_ready():
             return None
         x = np.asarray(pcm, dtype=np.float32).reshape(-1)
         if x.size < int(self.rate * 0.25):

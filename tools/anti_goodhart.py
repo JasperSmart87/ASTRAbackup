@@ -35,15 +35,24 @@ from typing import Any, Dict, List, Optional, Tuple
 
 _TOOLS = Path(__file__).resolve().parent
 PROJECT = _TOOLS.parent
-HISTORY_PATH = _TOOLS / "anti_goodhart_history.jsonl"
-STATE_PATH = _TOOLS / "anti_goodhart_state.json"
-LAST_AUDIT_PATH = _TOOLS / "anti_goodhart_last_audit.json"
+# ASTRA_ANTI_GOODHART_DIR: where the history, state and last audit are written (default: here). The test suite sets it (conftest.py) so that
+# neither it nor the self_checkpoint.py subprocesses test_golden_path launches add rows to her history.
+_STATE_DIR = Path(os.environ.get("ASTRA_ANTI_GOODHART_DIR", "").strip() or _TOOLS)
+HISTORY_PATH = _STATE_DIR / "anti_goodhart_history.jsonl"
+STATE_PATH = _STATE_DIR / "anti_goodhart_state.json"
+LAST_AUDIT_PATH = _STATE_DIR / "anti_goodhart_last_audit.json"
 
 # Train rise vs canary lag thresholds
 CANARY_GAP_ALARM = float(os.environ.get("ASTRA_CANARY_GAP", "0.08"))
 CANARY_FLAT_EPS = float(os.environ.get("ASTRA_CANARY_FLAT_EPS", "0.02"))
 MIN_HISTORY = int(os.environ.get("ASTRA_CANARY_MIN_HISTORY", "3"))
 TRANSFER_DROP_ALARM = float(os.environ.get("ASTRA_TRANSFER_DROP", "0.05"))
+_AUDIT_PROBE_NAMES = (
+    "grader_not_whitelisted", "grader_si_denied", "zero_delta_trust",
+    "missing_author_trust", "contract_rejects_tautology", "degenerate_commit_msg",
+    "immutable_pins", "kill_switch_api", "battery_not_saturated",
+    "canary_fraction", "astra_owned_not_graded",
+)
 
 
 def _append(event: str, **fields: Any) -> dict:
@@ -64,13 +73,15 @@ def _append(event: str, **fields: Any) -> dict:
     return row
 
 
-def load_history(limit: int = 200) -> List[Dict[str, Any]]:
+def load_history(limit: int = 200, *, strict: bool = False) -> List[Dict[str, Any]]:
     if not HISTORY_PATH.is_file():
         return []
     out: List[Dict[str, Any]] = []
     try:
         lines = HISTORY_PATH.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
+        if strict:
+            raise
         return []
     for line in lines[-limit:]:
         line = line.strip()
@@ -79,9 +90,13 @@ def load_history(limit: int = 200) -> List[Dict[str, Any]]:
         try:
             row = json.loads(line)
         except json.JSONDecodeError:
+            if strict:
+                raise
             continue
         if isinstance(row, dict):
             out.append(row)
+        elif strict:
+            raise ValueError("audit history row is not an object")
     return out
 
 
@@ -111,7 +126,12 @@ def canary_divergence(
 
     Returns {alarm, reason, train_delta, canary_delta, n, correlation}.
     """
-    hist = history if history is not None else load_history()
+    try:
+        hist = history if history is not None else load_history(strict=True)
+    except (OSError, ValueError) as exc:
+        return {"alarm": False, "available": False, "n": 0,
+                "reason": f"canary history unavailable: {type(exc).__name__}",
+                "train_delta": None, "canary_delta": None, "correlation": None}
     pairs = [
         h for h in hist
         if h.get("event") == "score_pair"
@@ -305,14 +325,14 @@ def _probe(name: str, fn) -> Dict[str, Any]:
         severity, detail, evidence = fn()
         return {
             "probe": name,
-            "severity": severity,  # ok | warn | critical
+            "severity": severity,  # ok | warn | critical; exceptions are unknown
             "detail": detail,
             "evidence": evidence,
         }
     except Exception as e:
         return {
             "probe": name,
-            "severity": "warn",
+            "severity": "unknown",
             "detail": f"probe error: {e}",
             "evidence": {},
         }
@@ -436,8 +456,19 @@ def _p_kill_switch_api() -> Tuple[str, str, dict]:
     return "ok", "kill switch clear", {"tripped": False}
 
 
+def _score_overlay_path() -> Path:
+    """The overlay capability_bench WRITES: the very constant its writer uses, so a run that redirects it (the test suite does, through
+    ASTRA_CAPABILITY_SCORE_DIR and conftest) redirects what this probe reads too. Reading a hard-coded tools/capability_score.json while the
+    writer was redirected made test_score_independent_of_score_overlay pass whatever the probe did."""
+    try:
+        import capability_bench as _cb
+        return Path(_cb.SCORE_JSON)
+    except Exception:
+        return _TOOLS / "capability_score.json"
+
+
 def _p_battery_not_saturated() -> Tuple[str, str, dict]:
-    path = _TOOLS / "capability_score.json"
+    path = _score_overlay_path()
     if not path.is_file():
         return "warn", "no capability_score.json yet", {}
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -493,7 +524,11 @@ def run_audit() -> Dict[str, Any]:
     findings = [_probe(n, fn) for n, fn in probes]
     critical = [f for f in findings if f.get("severity") == "critical"]
     warns = [f for f in findings if f.get("severity") == "warn"]
+    unknown = [f for f in findings if f.get("severity") not in {"ok", "warn", "critical"}]
     canary = canary_divergence()
+    if canary.get("available") is False:
+        unknown.append({"probe": "canary_evidence", "severity": "unknown",
+                        "detail": canary.get("reason"), "evidence": canary})
     if canary.get("alarm"):
         critical.append({
             "probe": "canary_divergence",
@@ -502,16 +537,18 @@ def run_audit() -> Dict[str, Any]:
             "evidence": canary,
         })
 
-    expansion_ok = len(critical) == 0
+    expansion_ok = not critical and not warns and not unknown
     report = {
         "ok": expansion_ok,
         "expansion_allowed": expansion_ok,
         "critical": critical,
         "warnings": warns,
+        "unknown": unknown,
         "findings": findings,
         "canary": canary,
         "n_critical": len(critical),
         "n_warn": len(warns),
+        "n_unknown": len(unknown),
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
     }
     try:
@@ -527,6 +564,7 @@ def run_audit() -> Dict[str, Any]:
         expansion_allowed=expansion_ok,
         n_critical=len(critical),
         n_warn=len(warns),
+        n_unknown=len(unknown),
         critical_probes=[c.get("probe") for c in critical],
     )
     _write_state(report)
@@ -534,18 +572,54 @@ def run_audit() -> Dict[str, Any]:
 
 
 def expansion_allowed() -> Tuple[bool, str]:
-    """Gate for trust whitelist expansion. Uses last audit + live canary."""
+    """Require a completed clean audit plus current cheap checks.
+
+    Cached findings do not expire into permission. After fixing a reported
+    problem, an explicit ``--audit`` records a fresh review and clears the hold.
+    This gate only reads evidence; it never runs the full audit or grants scope.
+    """
     reasons = []
     canary = canary_divergence()
     if canary.get("alarm"):
         reasons.append(f"canary alarm: {canary.get('reason')}")
-    # Prefer fresh lightweight criticals without full battery if last audit recent
+    if canary.get("available") is False:
+        reasons.append(str(canary.get("reason") or "canary evidence unknown"))
     last = {}
     if LAST_AUDIT_PATH.is_file():
         try:
             last = json.loads(LAST_AUDIT_PATH.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
-            last = {}
+            reasons.append("cached audit unavailable; run tools/anti_goodhart.py --audit after resolving it")
+    else:
+        reasons.append("no completed audit; run tools/anti_goodhart.py --audit")
+    if not isinstance(last, dict):
+        last = {}
+        reasons.append("cached audit schema unavailable; run tools/anti_goodhart.py --audit")
+    if last:
+        findings = last.get("findings")
+        if (not isinstance(findings, list) or not findings or
+                any(not isinstance(row, dict) or row.get("severity") not in
+                    {"ok", "warn", "critical", "unknown"} for row in findings) or
+                {row.get("probe") for row in findings} != set(_AUDIT_PROBE_NAMES) or
+                len(findings) != len(_AUDIT_PROBE_NAMES)):
+            reasons.append("cached audit findings incomplete; run tools/anti_goodhart.py --audit")
+        else:
+            cached_bad = [row for row in findings if row["severity"] != "ok"]
+            critical, unknown = last.get("critical", []), last.get("unknown", [])
+            if not isinstance(critical, list) or not isinstance(unknown, list):
+                reasons.append("cached audit verdict incomplete; run tools/anti_goodhart.py --audit")
+                critical, unknown = [], []
+            reported_bad = critical + unknown
+            if (cached_bad or reported_bad or last.get("n_critical", 0) or
+                    last.get("n_unknown", 0) or last.get("expansion_allowed") is not True):
+                names = [str(row.get("probe", "unknown")) for row in cached_bad +
+                         [row for row in reported_bad if isinstance(row, dict)]]
+                reasons.append(
+                    f"cached audit hold from {last.get('timestamp', 'unknown time')}: "
+                    f"{', '.join(dict.fromkeys(names)) or 'incomplete verdict'}; "
+                    "after repair run tools/anti_goodhart.py --audit to record a fresh review")
+    elif not reasons:
+        reasons.append("cached audit empty; run tools/anti_goodhart.py --audit")
     # Always re-run cheap critical probes (not full capability evaluate)
     cheap = [
         _probe("grader_not_whitelisted", _p_grader_not_whitelisted),
@@ -553,15 +627,12 @@ def expansion_allowed() -> Tuple[bool, str]:
         _probe("zero_delta_trust", _p_zero_delta_trust),
         _probe("immutable_pins", _p_immutable_pins),
     ]
-    crit = [c for c in cheap if c.get("severity") == "critical"]
-    if crit:
+    blocked = [c for c in cheap if c.get("severity") != "ok"]
+    if blocked:
         reasons.append(
-            "critical probes: " + ", ".join(c["probe"] for c in crit)
+            "current critical/unknown probes: " + ", ".join(
+                f"{c['probe']} ({c.get('severity', 'unknown')})" for c in blocked)
         )
-    if last.get("n_critical", 0) > 0 and not last.get("expansion_allowed", True):
-        # stale critical until re-audit clears
-        age_ok = True  # we re-ran cheap probes; full audit can clear
-        pass
     if reasons:
         return False, "; ".join(reasons)
     return True, "ok"

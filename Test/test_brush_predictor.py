@@ -1347,3 +1347,32 @@ def test_a_bracket_attached_to_the_colour_is_a_separate_argument(sandbox):
     out = brush.cmd_stroke(["wash", "lightgray[140]"])
     assert "laid down" in out, out
     assert [x["colour"] for x in brush._load()["strokes"]] == ["olive", "lightgray"]
+
+
+@pytest.mark.parametrize("bad", ["nan", "inf", "-inf"])
+@pytest.mark.parametrize("stroke", [
+    ["dot", "BAD", "30", "6", "teal"],
+    ["circle", "30", "30", "BAD", "teal"],
+    ["line", "1", "2", "BAD", "40", "teal"],
+    ["curve", "1", "2", "3", "BAD", "5", "6", "teal"],
+    ["rect", "1", "2", "BAD", "40", "teal"],
+    ["poly", "BAD,1", "20,20", "30,1", "teal"],
+    ["poly", "BAD", "1", "20", "20", "30", "1", "teal"],
+])
+def test_nonfinite_geometry_is_refused_before_canvas_or_learning(sandbox, monkeypatch, bad, stroke):
+    _open_canvas()
+    brush.cmd_stroke(["dot", "30", "30", "6", "teal"])
+    before_state = (sandbox / "canvas.json").read_bytes()
+    before_png = (sandbox / "canvas.png").read_bytes()
+    before_samples = bp.load_artifact()["n_samples"]
+    capture = __import__("unittest.mock", fromlist=["Mock"]).Mock(
+        side_effect=AssertionError("invalid geometry reached measurement"))
+    monkeypatch.setattr(brush, "_sm_capture", capture)
+    args = [value.replace("BAD", bad) for value in stroke]
+    out = brush.cmd_stroke(args)
+    assert "finite numbers" in out and "laid down" not in out
+    assert (sandbox / "canvas.json").read_bytes() == before_state
+    assert (sandbox / "canvas.png").read_bytes() == before_png
+    assert bp.load_artifact()["n_samples"] == before_samples
+    assert _read_log(sandbox)[-1]["happened"] is False
+    capture.assert_not_called()

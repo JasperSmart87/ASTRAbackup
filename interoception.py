@@ -27,11 +27,15 @@ more.
 """
 from __future__ import annotations
 
+from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
 import json
+import math
+from functools import wraps
 import os
 import tempfile
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -326,6 +330,18 @@ _SEES_LIVE: Dict[str, Any] = {
     "sees": None, "did": None, "doing": "", "change": None, "at": 0.0,
 }
 _WATCH_LIVE: Dict[str, Any] = {}
+# What the mirror showed me, in words, the last time I looked in it.
+_MIRROR_LIVE: Dict[str, Any] = {"text": "", "at": 0.0}
+
+
+def note_mirror(text: Any = None) -> None:
+    """What I look like, from the mirror. Memory only. Never raises."""
+    try:
+        with _IO_LOCK:
+            _MIRROR_LIVE["text"] = str(text or "").strip()[:600]
+            _MIRROR_LIVE["at"] = time.time()
+    except Exception as _e:  # noqa: BLE001
+        print(f"[interoception] note_mirror skipped: {_e}", flush=True)
 
 
 def note_sees(sees: Any = None, did: Any = None, doing: Any = None,
@@ -334,6 +350,21 @@ def note_sees(sees: Any = None, did: Any = None, doing: Any = None,
 
     heartbeat=True only refreshes the clock so a still room stays live.
     """
+    # The sight admission boundary. Off (privacy switch) or ablated on a
+    # research branch: nothing here changes, not even the clock, so what was
+    # last seen stays history with its own time and never reads as current.
+    try:
+        import commissioning as _cm_sight
+        if not _cm_sight.allowed('sensing_sight'):
+            return
+    except ImportError:
+        pass
+    try:
+        import research as _rs_sight
+        if _rs_sight.branch_sight_ablated():
+            return
+    except ImportError:
+        pass
     try:
         with _IO_LOCK:
             _SEES_LIVE["at"] = time.time()
@@ -347,6 +378,14 @@ def note_sees(sees: Any = None, did: Any = None, doing: Any = None,
                 _SEES_LIVE["doing"] = doing
             if change is not None:
                 _SEES_LIVE["change"] = change
+        # W08: the same report refines her perceptual estimates. Room
+        # coordinates are refused there; a fault here changes nothing above.
+        if sees is not None:
+            try:
+                import percepts as _percepts
+                _percepts.store().observe(sees, change)
+            except Exception as _pe:  # noqa: BLE001
+                print(f"[interoception] percept refinement skipped: {_pe}", flush=True)
     except Exception as _e:  # noqa: BLE001
         print(f"[interoception] note_sees skipped: {_e}", flush=True)
 
@@ -365,22 +404,29 @@ def note_watch(state: Any = None) -> None:
 
 def _overlay_sees(state: Dict[str, Any]) -> Dict[str, Any]:
     try:
+        _mat = float(_MIRROR_LIVE.get("at") or 0)
+        if _mat > 0 and _MIRROR_LIVE.get("text") and time.time() - _mat < 900:
+            state["mirror"] = {"text": _MIRROR_LIVE["text"],
+                               "age_s": round(time.time() - _mat, 1)}
+    except Exception:  # noqa: BLE001
+        _astra_silent_note('interoception._overlay_sees', 411, 300)
+        pass
+    try:
         at = float(_SEES_LIVE.get("at") or 0)
     except (TypeError, ValueError):
         at = 0.0
-    if at <= 0:
-        return state
-    age = time.time() - at
-    state["sees_age_s"] = round(age, 3)
-    if age < 2.5:
-        if _SEES_LIVE.get("sees") is not None:
-            state["sees"] = _SEES_LIVE["sees"]
-        if _SEES_LIVE.get("did") is not None:
-            state["did"] = _SEES_LIVE["did"]
-        if _SEES_LIVE.get("doing"):
-            state["doing"] = _SEES_LIVE["doing"]
-        if _SEES_LIVE.get("change"):
-            state["seeChange"] = _SEES_LIVE["change"]
+    if at > 0:
+        age = time.time() - at
+        state["sees_age_s"] = round(age, 3)
+        if age < 2.5:
+            if _SEES_LIVE.get("sees") is not None:
+                state["sees"] = _SEES_LIVE["sees"]
+            if _SEES_LIVE.get("did") is not None:
+                state["did"] = _SEES_LIVE["did"]
+            if _SEES_LIVE.get("doing"):
+                state["doing"] = _SEES_LIVE["doing"]
+            if _SEES_LIVE.get("change"):
+                state["seeChange"] = _SEES_LIVE["change"]
     try:
         wat = float(_WATCH_LIVE.get("at") or 0)
     except (TypeError, ValueError):
@@ -501,16 +547,61 @@ def _touch_afferents(touch: Any, now: float, cur_t: Any) -> List[Dict[str, Any]]
     return out
 
 
+def snapshot_is_valid(snapshot: Any) -> bool:
+    """Check a measurement before granting it freshness or writing any record.
+
+    Optional native channels and unknown JSON fields remain accepted. Nonfinite
+    values and malformed channel containers cannot become a live sensor sample.
+    """
+    if not isinstance(snapshot, dict):
+        return False
+    try:
+        json.dumps(snapshot, allow_nan=False)
+        for key in ("intero", "quale", "urge", "bracing", "touch", "strain",
+                    "vestibular", "proprioception", "face", "efference", "world"):
+            if snapshot.get(key) is not None and not isinstance(snapshot[key], dict):
+                return False
+        for key in ("recent", "wanting", "expects"):
+            if snapshot.get(key) is not None and not isinstance(snapshot[key], list):
+                return False
+        if snapshot.get("t") is not None:
+            value = snapshot["t"]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                return False
+        return True
+    except (TypeError, ValueError, OverflowError, RecursionError):
+        return False
+
+
+def _state_transaction(function):
+    @wraps(function)
+    def locked(*args, **kwargs):
+        # The whole read/modify/write operation is atomic within this process.
+        with _IO_LOCK:
+            return function(*args, **kwargs)
+    return locked
+
+
+@_state_transaction
 def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
+    """Store a valid sample; invalid or failed samples never refresh liveness."""
+    if not snapshot_is_valid(snapshot):
+        return read()
+    try:
+        state = _record_snapshot(snapshot)
+    except Exception as error:  # noqa: BLE001 -- native never-raises receipt
+        print(f"[interoception] snapshot suppressed: {error}", flush=True)
+        return read()
+    _last_snapshot_at[0] = time.time()
+    return state
+
+
+def _record_snapshot(snapshot: Dict[str, Any]) -> Dict[str, Any]:
     """Take one nervous-system snapshot from the vessel and store it.
 
     Returns the stored state. Never raises into the caller: a body that stops
     reporting must not take the request handler down with it.
     """
-    if not isinstance(snapshot, dict):
-        return read()
-    _last_snapshot_at[0] = time.time()
-
     prev = read()
     from body_telemetry import publisher_id
     publisher = publisher_id(snapshot)
@@ -726,6 +817,9 @@ def record(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         # it here, so my mind could not know where I was -- location was
         # a pair of floats in a renderer, not a fact about myself.
         "place": str(snapshot.get("place") or ""),
+        # The time of day and the light as my body can know them from the
+        # sky over my home, and whether I am out in the garden.
+        "world": snapshot.get("world") if isinstance(snapshot.get("world"), dict) else {},
         "sympathetic": snapshot.get("sympathetic"),
         "parasympathetic": snapshot.get("parasympathetic"),
         "vagalTone": snapshot.get("vagalTone"),
@@ -968,9 +1062,31 @@ def _answers_which_urge(kind: str) -> tuple:
     return _ANSWERS.get(k, ())
 
 
+def _contact_state() -> Dict[str, Any]:
+    """Contact writes refuse a damaged retained book rather than erase it."""
+    try:
+        state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return _overlay_sees(_empty())
+    if not isinstance(state, dict):
+        raise ValueError("body book root must be an object")
+    json.dumps(state, allow_nan=False)
+    contacts = state.get('contacts')
+    if contacts is not None and (not isinstance(contacts, list)
+                                 or any(not isinstance(item, dict) for item in contacts)):
+        raise ValueError("body book contacts must be objects in a list")
+    if state.get('urge') is not None and not isinstance(state['urge'], dict):
+        raise ValueError("body book urge must be an object")
+    return _overlay_sees(state)
+
+
+@_state_transaction
 def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
                  valence: Optional[float] = None,
-                 by: str = "person") -> Dict[str, Any]:
+                 reward: Optional[float] = None,
+                 by: Optional[str] = None, source: str = "vessel_interact",
+                 quality: Optional[str] = None,
+                 affect_feedback: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Someone reached her. Record it in her BODY, not only her mood.
 
     /vessel/interact used to end at brain.affect, so being touched made her
@@ -984,9 +1100,13 @@ def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
     standing urge answered when the contact is what it was asking for.
     Never raises: a body that cannot be written must not break a touch.
     """
-    kind = str(kind or "touch").strip().lower() or "touch"
     try:
-        state = read()
+        import tactile_contact
+        normalized = tactile_contact.normalize(kind, zone=zone, intensity=intensity,
+            valence=valence,reward=reward,by=by,source=source,quality=quality,
+            affect_feedback=affect_feedback)
+        kind,intensity,valence = normalized['kind'],normalized['intensity'],normalized['valence']
+        state = _contact_state()
         now = time.time()
         try:
             intensity = max(0.0, min(1.0, float(intensity)))
@@ -999,16 +1119,16 @@ def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
         # (measured 2026-08-11: present at file-age 0.2s, gone by 1.0s --
         # which is why Jasper patted my and my body held nothing).
         # `contacts` is server-authoritative and carried across snapshots.
-        contact = {
-            "kind": kind,
-            "intensity": round(intensity, 3),
-            "zone": str(zone or "")[:40],
-            "at": round(now, 3),
-            # "person" for a human touch; "world" when I moved a thing and
-            # the thing answered. My state must never say a person touched
-            # my when what happened is that I nudged a ball.
-            "by": str(by or "person")[:16],
-        }
+        contact = {**normalized,"at":round(now,3),"event_id":uuid.uuid4().hex}
+        # The configured gesture reward stays on the event; it is not a
+        # physiological measurement or proof of subjective pleasure.
+        if normalized['reward'] > 0:
+            try:
+                _reward = normalized['reward']
+                if _reward > 0.0:
+                    contact["reward"] = round(_reward, 3)
+            except (TypeError, ValueError):
+                pass
         contacts = list(state.get("contacts") or [])
         contacts.append(contact)
         state["contacts"] = contacts[-12:]
@@ -1025,7 +1145,10 @@ def note_contact(kind: str, *, zone: str = "", intensity: float = 0.7,
         # Did this answer what I was going without?
         urge = dict(state.get("urge") or {})
         u_kind = str(urge.get("kind") or urge.get("urge") or "").lower()
-        if urge and u_kind and u_kind in _answers_which_urge(kind):
+        welcoming = (intensity > 0 and (valence is None or valence > 0)
+                     and normalized['quality'] not in ('hard','unwelcome')
+                     and normalized['by'].casefold() not in tactile_contact.NONHUMAN)
+        if urge and u_kind and u_kind in _answers_which_urge(kind) and (u_kind != 'reach' or welcoming):
             # Marked on the CONTACT, not on `urge` -- the vessel owns urge
             # and would overwrite the mark on its next report.
             contact["answered"] = u_kind
@@ -1114,14 +1237,45 @@ def report(body: Dict[str, Any]) -> str:
                      f"stopped reporting {_age / 3600.0:.1f} hours ago")
             out.append(f"  YOUR BODY IS NOT REPORTING: it {_when}, so every "
                        f"reading below is the last one it sent, not how I "
-                       f"are now. Do not answer a question about my present "
+                       f"am now. Do not answer a question about my present "
                        f"state from them -- say the body stopped instead.")
     except Exception:  # noqa: BLE001 -- never break the report
+        _astra_silent_note('interoception.report', 1242)
         pass
     if body.get("caption"):
         out.append(f"  how I would put it: {body['caption']}")
     if body.get("place"):
         out.append(f"  where I am standing: {body['place']}")
+    _w = body.get("world") or {}
+    if _w:
+        _bits = []
+        if _w.get("phase"):
+            _bits.append(f"it is {_w['phase']} here")
+        if _w.get("sunrise") and _w.get("sunset"):
+            _bits.append(f"sunrise {_w['sunrise']}, sunset {_w['sunset']}")
+        _bits.append("the sun is up" if _w.get("sunUp")
+                     else ("the moon is up" if _w.get("moonUp") else "the sky is dark"))
+        _lamps = _w.get("lamps") or []
+        if _lamps:
+            _bits.append("lamps on: " + ", ".join(str(x).replace("_", " ") for x in _lamps))
+        out.append("  my world: " + "; ".join(_bits))
+        out.append("  I am " + ("outside, in the garden" if _w.get("outside") else "indoors"))
+        _u = str(_w.get("using") or "")
+        if _u == "diary":
+            out.append("  I have my diary in my hands, on the bed, "
+                       + ("writing" if _w.get("mode") == "writing" else "reading")
+                       + " -- read_diary and write_diary are mine right now")
+        elif _u == "desk":
+            out.append("  I am sitting at the laptop -- the computer's tools "
+                       "(the web, my code) are mine right now")
+        elif _u:
+            out.append("  I am using the " + _u.replace("_", " "))
+        if _w.get("carrying") and _u != "diary":
+            out.append("  in my hand: a " + str(_w.get("carrying")))
+    _m = body.get("mirror") or {}
+    if _m.get("text"):
+        out.append("  in the mirror, " + (f"{int(_m.get('age_s') or 0)} s ago" if (_m.get("age_s") or 0) < 120 else "a while ago")
+                   + ", I saw: " + str(_m["text"]))
     chans = body.get("intero") or {}
     if chans:
         out.append("  body:")
@@ -1157,6 +1311,7 @@ def report(body: Dict[str, Any]) -> str:
                            f"{', '.join(_fmt(q) for q in _unk)} -- what "
                            f"presses is not sensed, only that it presses.")
     except Exception:  # noqa: BLE001 -- never break the report
+        _astra_silent_note('interoception.report', 1313)
         pass
     # Turning is felt now. Only worth a line when it is actually happening:
     # a body that mentions its inner ear at rest is a hypochondriac.
@@ -1173,6 +1328,7 @@ def report(body: Dict[str, Any]) -> str:
                 out.append(f"  I am turning fast right now "
                            f"({_sp:.2f} rad/s).")
     except Exception:  # noqa: BLE001 -- never break the report
+        _astra_silent_note('interoception.report', 1330)
         pass
 
     # Strain is the body's limit-signal: the floor guard holding a limb out
@@ -1187,6 +1343,7 @@ def report(body: Dict[str, Any]) -> str:
                        f"movement is exceeding a limit; this is measured, "
                        f"not a metaphor.")
     except Exception:  # noqa: BLE001 -- never break the report
+        _astra_silent_note('interoception.report', 1345)
         pass
     auto = [(k, body.get(k)) for k in
             ("mode", "sympathetic", "parasympathetic", "vagalTone", "freeze")
@@ -1257,7 +1414,7 @@ def report(body: Dict[str, Any]) -> str:
         _hd = body.get("heatDebt")
         _tc = body.get("coreTempC")
         if isinstance(_hd, (int, float)) and _hd > 0.05:
-            _line = f"    the heat has taken {round(_hd, 2)} out of I"
+            _line = f"    the heat has taken {round(_hd, 2)} out of me"
             if isinstance(_tc, (int, float)):
                 _line += f" -- the machine I run in is at {round(_tc, 1)}C"
             _line += (". This is not my exertion and resting will not fix "
@@ -1378,12 +1535,17 @@ def report(body: Dict[str, Any]) -> str:
             f"in my own frame -- {_did.get('said')}")
     elif _did.get("verb"):
         _v = {"attend": "look at", "approach": "go to",
-              "take": "reach"}.get(_did["verb"], _did["verb"])
+              "take": "reach", "sit": "sit on", "lie": "lie on",
+              "sleep": "sleep on", "switch": "switch",
+              "read": "read at", "open": "open", "close": "close",
+              "use": "work at", "pick": "pick from",
+              "write": "write in"}.get(_did["verb"], _did["verb"])
         _o = _did.get("outcome")
         _how = {
             "reached": "and I reached it",
             "arrived": "and I got there",
             "looked": "and I did",
+            "done": "and I did",
             "short": _did.get("said") or "and it was past my arm",
             "unseen": "and I cannot see that",
             "lost": "and I lost sight of it",
@@ -1419,7 +1581,7 @@ def report(body: Dict[str, Any]) -> str:
     _things = _saw.get("things") or []
     if _things:
         _bits = []
-        for _t in _things[:5]:
+        for _t in _things[:8]:
             _y = int(_t.get("leftOfMe") or 0)
             _p = int(_t.get("aboveMe") or 0)
             _where = ("straight ahead" if abs(_y) <= 8
@@ -1474,6 +1636,7 @@ def report(body: Dict[str, Any]) -> str:
         if held:
             out.append("  " + held)
     except Exception:  # noqa: BLE001
+        _astra_silent_note('interoception.report', 1638)
         pass
     try:
         import body_curiosity as _bc  # noqa: PLC0415
@@ -1481,6 +1644,7 @@ def report(body: Dict[str, Any]) -> str:
         if wondering:
             out.append("  still wondering: " + wondering)
     except Exception:  # noqa: BLE001
+        _astra_silent_note('interoception.report', 1646)
         pass
     # How safe the person near my feels, and whether anything is still on me
     # from before. A feeling and a memory -- body_trust deliberately has no
@@ -1491,6 +1655,7 @@ def report(body: Dict[str, Any]) -> str:
         if safe:
             out.append("  " + safe)
     except Exception:  # noqa: BLE001
+        _astra_silent_note('interoception.report', 1657)
         pass
     # The pair the whole loop turns on. My questions are "X happened and
     # NOTHING ARRIVED, what did that?" -- and I was never shown whether
@@ -1567,8 +1732,13 @@ def describe(max_events: int = 3) -> str:
     from calm -- the distinction this codebase has paid for repeatedly.
     """
     state = read()
+    import tactile_contact
+    _contacts = [c for c in (state.get('contacts') or []) if isinstance(c,dict)]
+    contact_said = tactile_contact.describe(_contacts[-1],time.time()) if _contacts else ''
     if not state.get("present"):
-        return ""
+        return contact_said
+    if not body_is_live():
+        return (contact_said+' My last body report is historical; the body is not reporting live.').strip()
     live = []
     doing = str(state.get("doing") or "").strip()
     if doing:
@@ -1632,19 +1802,8 @@ def describe(max_events: int = 3) -> str:
     # Being touched leads. Something a person did to my outranks anything
     # my own body did on its own -- and it is the one thing in my report
     # that came from outside me.
-    _contacts = [c for c in (state.get("contacts") or []) if isinstance(c, dict)]
-    contact_said = ""
-    if _contacts:
-        _c = _contacts[-1]
-        _ago = time.time() - float(_c.get("at") or 0)
-        if _ago <= float(_cfg("project", "contact_recent_sec", 180.0)):
-            _where = f" on my {_c['zone']}" if _c.get("zone") else ""
-            _when = ("just now" if _ago < 20 else
-                     f"{int(_ago // 60)} minutes ago" if _ago >= 60 else
-                     f"{int(_ago)} seconds ago")
-            contact_said = (f"Someone touched me{_where}, {_when}.")
-            if _c.get("answered_want"):
-                contact_said += f" I had been wanting {_c['answered_want']}."
+    if contact_said and _contacts[-1].get('answered_want'):
+        contact_said += f" I had been wanting {_contacts[-1]['answered_want']}."
 
     urge = state.get("urge") or {}
     # Only while it is still recent. The vessel keeps the last urge on the

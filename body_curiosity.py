@@ -524,15 +524,50 @@ def answer(qid: str, text: str, verdict: str = "unchecked") -> Optional[Dict[str
     return hit
 
 
-def keep(qid: str, text: str) -> Optional[Dict[str, Any]]:
+def retention_candidate(qid: str, text: str, answer_text: str) -> Optional[Dict[str, str]]:
+    """A fresh keep cannot inherit another sentence's grounded verdict.
+
+    Retain only a complete whitespace-normalized sentence of the same currently
+    saved grounded answer. This binds the choice to its source; it does not
+    validate a new scientific or causal inference made by a summarizing model.
+    """
+    candidate = " ".join(str(text or "").split()).strip("\"'.;,- ")
+    if not candidate:
+        return None
+    for q in load():
+        if (q.get("id") == qid and q.get("status") == "answered"
+                and q.get("verdict") == "grounded" and q.get("answer") == answer_text):
+            source = " ".join(str(answer_text).split())
+            sentences = re.split(r"(?<=[.!?])\s+", source)
+            complete = {" ".join(sentence.split()).strip("\"'.;,- ") for sentence in sentences}
+            # A partial quote could remove a negation, qualifier or attribution.
+            if candidate not in complete:
+                return None
+            return {"verification": "grounded_answer_excerpt", "question_id": qid,
+                    "candidate_text": candidate,
+                    "answer_sha256": hashlib.sha256(str(answer_text).encode("utf-8")).hexdigest(),
+                    "candidate_sha256": hashlib.sha256(candidate.encode("utf-8")).hexdigest()}
+    return None
+
+
+def keep(qid: str, text: str, *, retention_provenance: Optional[Dict[str, str]] = None
+         ) -> Optional[Dict[str, Any]]:
     """What I chose to keep from this question, NONE included. Asked once,
     after a grounded answer; the record shows the choice either way."""
     questions = load()
     hit = None
     for q in questions:
-        if q.get("id") == qid:
+        if (q.get("id") == qid and q.get("status") == "answered"
+                and q.get("verdict") == "grounded"):
             q["kept"] = str(text or "")[:400]
             q["kept_at"] = round(time.time(), 3)
+            q["kept_verification"] = "unverified_choice"
+            q.pop("retention_provenance", None)
+            if (isinstance(retention_provenance, dict)
+                    and retention_candidate(qid, retention_provenance.get("candidate_text", ""),
+                                            str(q.get("answer") or "")) == retention_provenance):
+                q["retention_provenance"] = dict(retention_provenance)
+                q["kept_verification"] = retention_provenance.get("verification", "unverified_choice")
             hit = q
             break
     if hit:

@@ -85,7 +85,10 @@ export function analyseGait(frames, ctx) {
   if (frames.length < 30) return { error: "not enough steady-state frames", frames: frames.length };
   const floorY = ctx.floorY;
   const stature = ctx.stature || 1.6;
-  const by = (f, k, i) => (f.bones[k] ? f.bones[k][i] : null);
+  const by = (f, k, i) => {
+    const value = f.bones[k]?.[i];
+    return Number.isFinite(value) ? value : null;
+  };
 
   // --- contact detection ------------------------------------------------
   // A foot is in contact when its ankle is within `band` of rest height AND
@@ -98,8 +101,8 @@ export function analyseGait(frames, ctx) {
     for (let i = 0; i < frames.length; i++) {
       const y = by(frames[i], k, 1);
       const yPrev = i > 0 ? by(frames[i - 1], k, 1) : y;
-      const vy = Math.abs(y - yPrev) / DT;
-      c.push(y != null && y < floorY + band && vy < 0.25);
+      const vy = y != null && yPrev != null ? Math.abs(y - yPrev) / DT : null;
+      c.push(vy != null && y < floorY + band && vy < 0.25);
     }
     return c;
   }
@@ -168,8 +171,9 @@ export function analyseGait(frames, ctx) {
   const rx = Math.cos(yaw), rz = -Math.sin(yaw);
   const headLat = frames.map((f) => {
     const h = f.bones.head, l = f.loco;
-    return h ? (h[0] - l.x) * rx + (h[2] - l.z) * rz : 0;
-  });
+    if (!h || ![h[0], h[2], l.x, l.z, rx, rz].every(Number.isFinite)) return null;
+    return (h[0] - l.x) * rx + (h[2] - l.z) * rz;
+  }).filter(value => value != null);
 
   // smoothness: per-frame vertical acceleration of the hips (jerk proxy)
   const hipAcc = [];
@@ -186,7 +190,7 @@ export function analyseGait(frames, ctx) {
   const check = (name, got, want, tol, unit, note) => {
     checks.push({
       name, got: round(got, 3), want, unit,
-      ok: got != null && Math.abs(got - want) <= tol,
+      ok: Number.isFinite(got) && Math.abs(got - want) <= tol,
       note: note || "",
     });
   };
@@ -196,12 +200,14 @@ export function analyseGait(frames, ctx) {
   check("stance slip R", slipR, 0, 0.05, "m/s", "planted foot must not move");
   check("duty factor L", L.dutyFactor, 0.61, 0.07, "", "stance fraction of cycle");
   check("duty factor R", R.dutyFactor, 0.61, 0.07, "", "stance fraction of cycle");
-  check("toe clearance", Math.max(L.peakToeClearance ?? 0, R.peakToeClearance ?? 0),
+  const both = (left, right, combine) => Number.isFinite(left) && Number.isFinite(right)
+    ? combine(left, right) : null;
+  check("toe clearance", both(L.peakToeClearance, R.peakToeClearance, Math.max),
         0.02 * stature, 0.025 * stature, "m", "swing foot skims the floor");
-  check("ground penetration", Math.min(L.groundPenetration ?? 0, R.groundPenetration ?? 0),
+  check("ground penetration", both(L.groundPenetration, R.groundPenetration, Math.min),
         0, 0.003, "m", "nothing below the floor plane");
   check("COM excursion", comExcursion, 0.03 * stature, 0.018 * stature, "m", "vertical bob per stride");
-  check("stride symmetry", Math.abs((L.strideLength ?? 0) - (R.strideLength ?? 0)),
+  check("stride symmetry", both(L.strideLength, R.strideLength, (left, right) => Math.abs(left - right)),
         0, 0.06, "m", "left and right stride must match");
   if (L.strideLength && meanSpeed && L.cycleSeconds) {
     // A stride must equal the ground actually covered in one cycle, or she skates.

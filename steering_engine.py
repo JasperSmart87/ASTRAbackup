@@ -356,6 +356,7 @@ class SteeringEngine:
                          "generation is hard-disabled, so the weights would "
                          "be ~6GB of RAM doing nothing. Layer 1 framing still "
                          "injects. ASTRA_REPENG_PROBE=1 or _FORCE=1 loads it.")
+            self._note_injection(text, profile_key)
             return text
 
         self._ensure_repeng()
@@ -432,14 +433,15 @@ class SteeringEngine:
                         except Exception:
                             pass
                 if not _skip_gen:
-                    self._repeng.prime(
-                        positive=profile["positive"],
-                        negative=profile["negative"],
-                        mode=profile_key,
-                    )
-                    reflection = self._get_steered_reflection(
-                        history, profile, profile_key
-                    )
+                    with self._repeng.steering_session():
+                        self._repeng.prime(
+                            positive=profile["positive"],
+                            negative=profile["negative"],
+                            mode=profile_key,
+                        )
+                        reflection = self._get_steered_reflection(
+                            history, profile, profile_key
+                        )
                     if reflection:
                         text += (
                             f"\n[STEERED REFLECTION | {profile_key}]: "
@@ -477,10 +479,14 @@ class SteeringEngine:
         # steering is doing to me. STEER: report read _last_injection and
         # nothing ever set it, so that branch could only ever be silent. Three
         # plain attributes -- no extra state file, nothing to keep in sync.
+        self._note_injection(text, profile_key)
+        return text
+
+    def _note_injection(self, text: str, profile_key: str) -> None:
+        """Record exactly the framing returned to the caller, on either layer."""
         self._last_injection = text
         self._last_profile = profile_key
         self._last_injection_at = _time.time()
-        return text
 
     def _get_steered_reflection(
         self, history: List, profile: Dict[str, str], profile_key: str

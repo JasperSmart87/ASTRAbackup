@@ -11,7 +11,7 @@ import os
 import threading
 import types
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 
 class SynthesisPromptRuntimeSmoke(unittest.TestCase):
@@ -138,6 +138,8 @@ class DreamWatcherResilience(unittest.TestCase):
         import time as _time
         import types as _types
         import waking_mind as _wm
+        import commissioning
+        old_interaction = app.last_interaction_time
         app.last_interaction_time = _time.time() - 10**9
         old_dreamer = app.dreamer
         old_lock = app.cognitive_lock
@@ -189,8 +191,16 @@ class DreamWatcherResilience(unittest.TestCase):
             _wm.is_asleep = lambda *a, **k: True
             _wm.env_snapshot = lambda *a, **k: {"asleep": False}
 
-            with self.assertRaises(SystemExit) as cm:
-                app.dream_watcher()
+            # Reach the exception-recovery path through the real permission
+            # and pause gates. Separate full-core regressions verify denial;
+            # an accidentally paused fixture does not exercise resilience.
+            real_allowed = commissioning.allowed
+            with patch.object(app, '_dream_paused', False), \
+                    patch.object(app, '_shutting_down', False), \
+                    patch.object(commissioning, 'allowed',
+                                 side_effect=lambda key: True if key == 'bounded_autonomy' else real_allowed(key)):
+                with self.assertRaises(SystemExit) as cm:
+                    app.dream_watcher()
             self.assertEqual(str(cm.exception), "watcher-survived")
             self.assertGreaterEqual(calls["n"], 2)
             # First cycle should have logged a dream_error event
@@ -204,6 +214,7 @@ class DreamWatcherResilience(unittest.TestCase):
             app.watch_status = old_watch
             _wm.is_asleep = old_is_asleep
             _wm.env_snapshot = old_env_snapshot
+            app.last_interaction_time = old_interaction
 
 
 if __name__ == "__main__":

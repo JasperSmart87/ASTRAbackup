@@ -133,6 +133,28 @@ class Directedness(unittest.TestCase):
         self.assertFalse(Subconscious._project_is_directed({}))
         self.assertFalse(Subconscious._project_is_directed(None))
 
+    def test_a_written_interest_keeps_its_cycles(self):
+        # She wrote the title down. An earlier mint may still say conceived.
+        # A hard-coded fallback that is not in her interests does not pass.
+        orig = dream._title_is_written_interest
+        dream._title_is_written_interest = (
+            lambda title: str(title or "").casefold()
+            == "structured numerical creativity: algorithmic art exploration")
+        self.addCleanup(lambda: setattr(
+            dream, "_title_is_written_interest", orig))
+        self.assertTrue(Subconscious._project_is_directed({
+            "origin": "interest",
+            "title": "anything",
+        }))
+        self.assertTrue(Subconscious._project_is_directed({
+            "origin": "conceived",
+            "title": "Structured Numerical Creativity: Algorithmic Art Exploration",
+        }))
+        self.assertFalse(Subconscious._project_is_directed({
+            "origin": "conceived",
+            "title": "How does the box-count dimension of a densified Koch curve change?",
+        }))
+
     def test_tether_off_restores_old_behavior(self):
         dream._tether_on = lambda: False
         self.assertTrue(Subconscious._project_is_directed({}))
@@ -148,6 +170,34 @@ class Directedness(unittest.TestCase):
         o = Subconscious.__new__(Subconscious)
         o.brain = _Brain([])
         self.assertEqual(o._directive_waiting(), "")
+
+
+class ArchitectPromptFit(unittest.TestCase):
+    def test_a_short_prompt_is_unchanged(self):
+        text = "Question: tides\nFINAL COMMAND: READ: a.py"
+        self.assertEqual(dream._fit_architect_prompt(text, []), text)
+
+    def test_an_oversize_prompt_keeps_the_figures_and_the_close(self):
+        import token_account as ta
+        original = ta.WORKING
+        ta.WORKING = 2500
+        self.addCleanup(lambda: setattr(ta, "WORKING", original))
+        fig = (
+            "=== YOUR EXPERIMENT FILES + WORKSPACE ===\n"
+            "REAL FIGURES for an interest I wrote down. 1.50 26.8%\n"
+        )
+        text = ("HEAD " + ("x" * 40000) + "\n" + fig
+                + "=== LATER ===\n" + ("y" * 40000)
+                + "\nFINAL COMMAND: EXPERIMENT: compare | print(1)\n")
+        fitted = dream._fit_architect_prompt(text, [{"name": "EXPERIMENT"}] * 8)
+        self.assertIn("REAL FIGURES", fitted)
+        self.assertIn("1.50", fitted)
+        self.assertIn("FINAL COMMAND", fitted)
+        self.assertLess(len(fitted), len(text))
+        schema = ta.estimate(__import__("json").dumps([{"name": "EXPERIMENT"}] * 8))
+        reserve = schema + 320 + max(ta.RESERVE_MIN, min(8192, 512))
+        budget = ta.WORKING - reserve - 16 - 80
+        self.assertLessEqual(ta.estimate(fitted), budget)
 
 
 class OriginSurvivesMergeSave(unittest.TestCase):

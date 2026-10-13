@@ -283,15 +283,18 @@ class MorphBank {
         const idx = mesh.morphTargetDictionary[raw];
         const slot = this._slot(mesh, idx);
         // True blink / close shapes — driven only by lid curve
-        if (
-          n === "fcleyeclose" || n === "fcleyeclosel" || n === "fcleyecloser" ||
-          n === "eyeblinkleft" || n === "eyeblinkright" || n === "eyesclosed" ||
-          n === "blink" || n === "eyeclose"
-        ) {
+        if (MORPH_MAP.blinkL.includes(n) || MORPH_MAP.blinkR.includes(n) ||
+            MORPH_MAP.blinkBoth.includes(n)) {
           this._eyeClose.push(slot);
-          if (n === "fcleyeclosel" || n === "eyeblinkleft") this._eyeCloseL.push(slot);
-          else if (n === "fcleyecloser" || n === "eyeblinkright") this._eyeCloseR.push(slot);
-          else this._eyeCloseBoth.push(slot);
+          // The final pass must retain the dialect and first-match choices
+          // made above. Other shapes are cleared, never driven in parallel.
+          if (MORPH_MAP.blinkL.includes(n) && this.channels.blinkL?.includes(slot)) {
+            this._eyeCloseL.push(slot);
+          } else if (MORPH_MAP.blinkR.includes(n) && this.channels.blinkR?.includes(slot)) {
+            this._eyeCloseR.push(slot);
+          } else if (MORPH_MAP.blinkBoth.includes(n) && this.channels.blinkBoth?.includes(slot)) {
+            this._eyeCloseBoth.push(slot);
+          }
         } else if (
           // Shapes that look like closed or nearly-closed eyes
           n === "fcleyejoy" || n === "fcleyejoyl" || n === "fcleyejoyr" ||
@@ -360,6 +363,7 @@ class MorphBank {
         s.mesh.morphTargetInfluences[s.index] = v;
       }
     };
+    write(this._eyeClose, 0);
     /* Per-side OR combined -- never both.
      *
      * This wrote `c` to every close shape it could find. Astra.vrm carries

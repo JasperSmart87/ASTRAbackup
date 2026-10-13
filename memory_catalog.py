@@ -13,6 +13,7 @@ import re
 import sqlite3
 import threading
 import time
+import dialogue_context
 from response_timing import measured
 
 ROOT = Path(__file__).parent
@@ -22,6 +23,7 @@ SOURCES = ('people.json', 'conversations.jsonl', 'noted.jsonl', 'diary.jsonl',
            'values.json', 'identity.json', 'given_words.json', 'skills.json',
            'coping_strategies.json', 'friction.json', 'friction_retired.jsonl',
            'qualia.json', 'project.json', 'sleep_ledger.jsonl', 'watch_events.jsonl',
+           'watch_video_entries.jsonl',
            'motor_memory.json', 'motor_events.jsonl', 'humour_ledger.jsonl',
            'knowledge_tags.json', 'literature_cache.json', 'claim_checks.jsonl',
            'body_log.jsonl','body_digest.jsonl','body_anticipation.jsonl','introspection_log.jsonl',
@@ -73,6 +75,15 @@ def database():
     PATH.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(str(PATH), timeout=30)
     db.row_factory = sqlite3.Row
+    # Scope checks happen in SQL before ranking windows and pagination. The
+    # payload must carry both a valid typed boundary and its matching key;
+    # a copied key alone cannot make an old/private record visible remotely.
+    def visible_payload(raw):
+        try:
+            return int(dialogue_context.visible(json.loads(raw)))
+        except (ValueError, TypeError):
+            return 0
+    db.create_function('astra_dialogue_visible', 1, visible_payload)
     try:
         db.executescript('''
         CREATE TABLE IF NOT EXISTS memories (
@@ -80,7 +91,11 @@ def database():
           text TEXT NOT NULL, payload TEXT NOT NULL, tags TEXT NOT NULL,
           occurred_at REAL, indexed_at REAL NOT NULL, current INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS memory_source ON memories(source,locator);
+        CREATE INDEX IF NOT EXISTS memory_current_source ON memories(source,id) WHERE current<>0;
         CREATE TABLE IF NOT EXISTS sources (source TEXT PRIMARY KEY, fingerprint TEXT, checked_at REAL);
+        CREATE TABLE IF NOT EXISTS source_checkpoints (
+          source TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, byte_count INTEGER NOT NULL,
+          prefix_sha256 TEXT NOT NULL, line_count INTEGER NOT NULL, ended_newline INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS snapshots (hash TEXT PRIMARY KEY, source TEXT, captured_at REAL, bytes BLOB);
         CREATE TABLE IF NOT EXISTS extra_tags (memory TEXT, tag TEXT, PRIMARY KEY(memory,tag));
         CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(id UNINDEXED,text,tags,tokenize='unicode61');
@@ -145,8 +160,11 @@ def _put_prepared(db, row, activate=True):
     identity,source,locator,text,raw,tags,occurred,indexed,active=row
     found=db.execute('SELECT current FROM memories WHERE id=?',(identity,)).fetchone()
     if activate:
-        db.execute('UPDATE memories SET current=0 WHERE source=? AND locator=? AND id<>? AND current<>0',
-                   (source,locator,identity))
+        payload = json.loads(raw)
+        scope = payload.get('dialogue_scope', 'local') if isinstance(payload, dict) else 'local'
+        db.execute("UPDATE memories SET current=0 WHERE source=? AND locator=? AND id<>? AND current<>0 "
+                   "AND COALESCE(json_extract(payload, '$.dialogue_scope'),'local')=?",
+                   (source,locator,identity,scope))
     if found:
         if activate and found['current'] != active:
             db.execute('UPDATE memories SET current=? WHERE id=?',(active,identity))
@@ -164,6 +182,14 @@ def _put(db, source, locator, payload, text=None):
 def capture(source, locator, payload, text=None):
     """Synchronous durable write; a disk error must reach the caller."""
     from response_timing import span
+    if dialogue_context.is_discord():
+        # Importers retain the producer's original boundary. Assigning the
+        # ambient room here would publish an entire legacy book into it.
+        if not isinstance(payload, dict) or not isinstance(payload.get('dialogue_context'), dict):
+            raise ValueError('A remote memory capture needs its original conversation boundary.')
+        context = dialogue_context.normalize(payload['dialogue_context'])
+        if payload.get('dialogue_scope') != dialogue_context.scope_key(context):
+            raise ValueError('Memory conversation metadata is incomplete or inconsistent.')
     row=_prepare(str(source),str(locator),payload,text)
     with span('memory.capture_lock_wait'):
         _LOCK.acquire()
@@ -174,25 +200,29 @@ def capture(source, locator, payload, text=None):
         _LOCK.release()
 
 
-def _rows(value, path='$', inherited=None):
+def _rows(value, path='$', inherited=None, inherited_scope=None):
     if isinstance(value,dict):
-        scalar={k:v for k,v in value.items() if not isinstance(v,(dict,list))}
+        scope = ({k: value[k] for k in ('dialogue_context', 'dialogue_scope') if k in value}
+                 if 'dialogue_context' in value or 'dialogue_scope' in value else inherited_scope)
+        scalar={k:v for k,v in value.items() if not isinstance(v,(dict,list))
+                and k not in ('dialogue_context', 'dialogue_scope')}
         if scalar:
             if _time(scalar) is None and inherited is not None: scalar['at']=inherited
+            scalar.update(scope or {})
             yield path,scalar
         stamp=_time(value) or inherited
         for key,child in value.items():
-            if isinstance(child,(dict,list)):
-                yield from _rows(child,path+'/'+str(key),stamp)
+            if key not in ('dialogue_context', 'dialogue_scope') and isinstance(child,(dict,list)):
+                yield from _rows(child,path+'/'+str(key),stamp,scope)
     elif isinstance(value,list):
         if value and all(isinstance(v,(int,float)) for v in value):
-            yield path,{'values':value,'at':inherited,'kind':'numeric-reference'}
+            yield path,dict({'values':value,'at':inherited,'kind':'numeric-reference'}, **(inherited_scope or {}))
             return
         for i,child in enumerate(value):
-            if isinstance(child,(dict,list)): yield from _rows(child,path+'/'+str(i),inherited)
-            elif child is not None: yield path+'/'+str(i),{'text':str(child),'at':inherited}
+            if isinstance(child,(dict,list)): yield from _rows(child,path+'/'+str(i),inherited,inherited_scope)
+            elif child is not None: yield path+'/'+str(i),dict({'text':str(child),'at':inherited}, **(inherited_scope or {}))
     elif isinstance(value,str):
-        yield path,{'text':value,'at':inherited}
+        yield path,dict({'text':value,'at':inherited}, **(inherited_scope or {}))
 
 
 def _archive_source(name, data, malformed=False):
@@ -202,7 +232,7 @@ def _archive_source(name, data, malformed=False):
             db.execute('INSERT OR IGNORE INTO snapshots VALUES (?,?,?,?)',(digest,name,time.time(),data))
 
 
-def _publish_source(name, fingerprint, rows):
+def _publish_source(name, fingerprint, rows, checkpoint=None):
     # The temporary membership table survives batch commits on this connection.
     # New versions remain archived until one final transaction publishes the
     # complete source. Conversation capture can commit between batches.
@@ -217,9 +247,31 @@ def _publish_source(name, fingerprint, rows):
         with _LOCK:
             db.execute('UPDATE memories SET current=0 WHERE source=? AND current<>0 '
                        'AND id NOT IN (SELECT id FROM incoming WHERE active=1)',(name,))
-            db.execute('UPDATE memories SET current=1 WHERE source=? AND current=0 '
-                       'AND id IN (SELECT id FROM incoming WHERE active=1)',(name,))
+            db.execute('UPDATE memories SET current=1 WHERE current=0 '
+                       'AND id IN (SELECT id FROM incoming WHERE active=1)')
             db.execute('INSERT OR REPLACE INTO sources VALUES (?,?,?)',(name,fingerprint,time.time()))
+            if checkpoint is not None:
+                db.execute('INSERT OR REPLACE INTO source_checkpoints VALUES (?,?,?,?,?,?)',
+                           (name,fingerprint,*checkpoint))
+            db.commit()
+
+
+def _publish_append(name, fingerprint, rows, checkpoint):
+    """Publish verified new JSONL lines without revisiting prior locators."""
+    with database() as db:
+        db.execute('CREATE TEMP TABLE incoming (id TEXT PRIMARY KEY, active INTEGER)')
+        batch=[]
+        for locator,payload in rows:
+            batch.append(_prepare(name,locator,payload))
+            if len(batch)>=_INDEX_BATCH:
+                _stage_batch(db,batch);batch=[]
+        if batch:_stage_batch(db,batch)
+        with _LOCK:
+            db.execute('UPDATE memories SET current=1 WHERE current=0 '
+                       'AND id IN (SELECT id FROM incoming WHERE active=1)')
+            db.execute('INSERT OR REPLACE INTO sources VALUES (?,?,?)',(name,fingerprint,time.time()))
+            db.execute('INSERT OR REPLACE INTO source_checkpoints VALUES (?,?,?,?,?,?)',
+                       (name,fingerprint,*checkpoint))
             db.commit()
 
 
@@ -240,14 +292,33 @@ def sync():
             path=ROOT/name
             if not path.is_file(): report['missing'].append(name);continue
             try:
-                stat=path.stat();fingerprint='v3:'+str(stat.st_mtime_ns)+':'+str(stat.st_size)
+                stat=path.stat();fingerprint='v4:'+str(stat.st_mtime_ns)+':'+str(stat.st_size)
                 with database() as db:
                     old=db.execute('SELECT fingerprint FROM sources WHERE source=?',(name,)).fetchone()
+                    checkpoint=db.execute('SELECT fingerprint,byte_count,prefix_sha256,line_count,ended_newline '
+                                          'FROM source_checkpoints WHERE source=?',(name,)).fetchone() if path.suffix=='.jsonl' else None
                 if old and old[0]==fingerprint: report['unchanged'].append(name);continue
                 data=path.read_bytes()
+                if (path.suffix=='.jsonl' and old and checkpoint and checkpoint['fingerprint']==old[0]
+                        and checkpoint['ended_newline'] and len(data)>checkpoint['byte_count']
+                        and hashlib.sha256(data[:checkpoint['byte_count']]).hexdigest()==checkpoint['prefix_sha256']):
+                    try:
+                        tail=data[checkpoint['byte_count']:].decode('utf-8-sig')
+                        added=[]
+                        for number,line in enumerate(tail.splitlines(),checkpoint['line_count']+1):
+                            if line.strip():added.append(('line:'+str(number),json.loads(line)))
+                    except (UnicodeError,ValueError):
+                        pass  # An incomplete or changed tail takes the full validation path.
+                    else:
+                        state=(len(data),hashlib.sha256(data).hexdigest(),
+                               checkpoint['line_count']+len(tail.splitlines()),int(data.endswith(b'\n')))
+                        _publish_append(name,fingerprint,added,state)
+                        report['indexed_sources'].append({'source':name,'records':len(added),'mode':'append'})
+                        continue
                 _archive_source(name,data)
                 decoded=data.decode('utf-8-sig')
                 rows=[]
+                errors_before=len(report['errors'])
                 if path.suffix=='.jsonl':
                     for number,line in enumerate(decoded.splitlines(),1):
                         if not line.strip():continue
@@ -257,7 +328,9 @@ def sync():
                             _archive_source(name,data,malformed=True)
                 else:
                     rows=list(_rows(json.loads(decoded)))
-                _publish_source(name,fingerprint,rows)
+                state=(len(data),hashlib.sha256(data).hexdigest(),
+                       len(decoded.splitlines()),int(data.endswith(b'\n'))) if path.suffix=='.jsonl' and len(report['errors'])==errors_before else None
+                _publish_source(name,fingerprint,rows,checkpoint=state)
                 report['indexed_sources'].append({'source':name,'records':len(rows)})
             except (OSError,ValueError,UnicodeError) as error:
                 report['errors'].append(name+': '+str(error))
@@ -267,6 +340,11 @@ def sync():
 @measured('memory.index_databases')
 def sync_databases():
     report={'indexed':{},'errors':[]}
+    try:
+        import turn_journal
+        report['conversation_index']=turn_journal.index_conversations(limit=200)
+    except (sqlite3.Error,ValueError,OSError) as error:
+        report['errors'].append('turn_journal: '+str(error))
     for name in ('astra_memories/chroma.sqlite3','activities.sqlite3'):
         path=ROOT/name
         if not path.is_file():continue
@@ -321,9 +399,21 @@ def backup_if_due():
     return backup(folder/('catalog-'+time.strftime('%Y%m%d-%H%M%S')+'.sqlite3'))
 
 
+def _as_timestamp(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        pass
+    try:
+        return datetime.fromisoformat(' '.join(str(value).replace('/','-').split())).timestamp()
+    except ValueError:
+        raise ValueError('Use a Unix timestamp or a date like 2026-10-04 09:00 for since/until.') from None
+
+
 def search(query='', tag='', since=None, until=None, source='', limit=10, offset=0, history=False):
     limit=max(1,min(int(limit),50));offset=max(0,int(offset))
     clauses=[];params=[]
+    _scope_clauses(clauses, params)
     expression=query_expression(query)
     if str(query).strip() and not expression and not (tag or source or since or until):
         return []
@@ -331,7 +421,7 @@ def search(query='', tag='', since=None, until=None, source='', limit=10, offset
     if expression:
         join=' JOIN memory_fts f ON f.id=m.id'
         clauses.append('memory_fts MATCH ?');params.append(expression)
-        order='bm25(memory_fts), m.indexed_at DESC'
+        order='bm25(memory_fts), m.indexed_at DESC, m.id'
     if not history: clauses.append('m.current=1')
     if source: clauses.append('m.source=?');params.append(source)
     if tag:
@@ -339,7 +429,7 @@ def search(query='', tag='', since=None, until=None, source='', limit=10, offset
         params.extend([str(tag).lower().lstrip('#')]*2)
     for value,op in ((since,'>='),(until,'<=')):
         if value is not None and value!='':
-            number=float(value)
+            number=_as_timestamp(value)
             if not math.isfinite(number):raise ValueError('Use a finite timestamp.')
             clauses.append('m.occurred_at '+op+' ?');params.append(number)
     where=' WHERE '+' AND '.join(clauses) if clauses else ''
@@ -348,21 +438,97 @@ def search(query='', tag='', since=None, until=None, source='', limit=10, offset
         return [_result(db,r) for r in rows]
 
 
+
+_RECALL_FILLER = set('remembered remembering told saying could should would please details detail information something anything about again last previously previous earlier happened happens happen describe explain show give find check tell mentioned mention story stories favourite favorite'.split())
+
+
+def _scope_clauses(clauses, params, column='m.payload'):
+    if dialogue_context.is_discord():
+        clauses.append("json_extract(" + column + ", '$.dialogue_scope')=?")
+        params.append(dialogue_context.scope_key())
+        clauses.append('astra_dialogue_visible(' + column + ')=1')
+
+@measured('memory.recall')
+def recall(query='', tag='', since=None, until=None, source='', limit=10, offset=0, history=False):
+    """Recall a bounded, ranked evidence window; exact search remains available.
+
+    A question can contain words absent from the record. The old strict AND
+    lookup then returns nothing. Keep exact hits first and label partial hits
+    with the actual matching/missing terms. Never change a stored record or its
+    verdict; current/history and source/time/tag filters apply to both paths.
+    """
+    limit=max(1,min(int(limit),50));offset=max(0,int(offset))
+    words=list(dict.fromkeys(w for w in query_words(query) if w not in _RECALL_FILLER))
+    if not words:
+        return search(query,tag,since,until,source,limit,offset,history)
+    groups=[next((g for g in _WORD_FORMS if w in g),(w,)) for w in words]
+    expression=' OR '.join('('+' OR '.join('"'+w+'"' for w in g)+')' for g in groups)
+    clauses=['memory_fts MATCH ?'];params=[expression]
+    _scope_clauses(clauses, params)
+    if not history:clauses.append('m.current=1')
+    if source:clauses.append('m.source=?');params.append(source)
+    if tag:
+        clauses.append('(EXISTS(SELECT 1 FROM json_each(m.tags) WHERE value=?) OR EXISTS(SELECT 1 FROM extra_tags WHERE memory=m.id AND tag=?))')
+        params.extend([str(tag).lower().lstrip('#')]*2)
+    for value,op in ((since,'>='),(until,'<=')):
+        if value is not None and value!='':
+            number=_as_timestamp(value)
+            if not math.isfinite(number):raise ValueError('Use a finite timestamp.')
+            clauses.append('m.occurred_at '+op+' ?');params.append(number)
+    candidates=min(5000,max(200,(offset+limit)*8))
+    with database() as db:
+        rows=db.execute('SELECT m.*, bm25(memory_fts) AS lexical_rank FROM memories m '
+                        'JOIN memory_fts f ON f.id=m.id WHERE '+' AND '.join(clauses)+
+                        ' ORDER BY lexical_rank,m.indexed_at DESC,m.id LIMIT ?', params+[candidates]).fetchall()
+        ranked=[]
+        for row in rows:
+            # Match text rather than generated tags: tags can broaden candidates,
+            # but a record must actually contain the subject to be evidence.
+            tokens=set(re.findall(r'[\w-]+', row['text'].casefold()))
+            matched=[w for w,g in zip(words,groups) if tokens.intersection(g)]
+            coverage=len(matched)/len(words)
+            if coverage < .5:continue
+            ranked.append(((-coverage,float(row['lexical_rank']),-row['indexed_at'],row['id']),row,matched))
+        ranked.sort(key=lambda item:item[0])
+        results=[]
+        for _,row,matched in ranked[offset:offset+limit]:
+            result=_result(db,row)
+            result.pop('lexical_rank',None)
+            result['retrieval']={'method':'lexical coverage ranking',
+                                 'match':'all_terms' if len(matched)==len(words) else 'partial_terms',
+                                 'matched_terms':matched,'missing_terms':[w for w in words if w not in matched],
+                                 'coverage':round(len(matched)/len(words),4),
+                                 'candidate_window':candidates,'candidate_window_full':len(rows)==candidates,
+                                 'note':'A matching stored record is evidence of what was recorded; partial terms do not establish the missing claim.'}
+            results.append(result)
+        return results
+
+
 def _result(db,row):
     result=dict(row);result['tags']=sorted(set(json.loads(result['tags']))|{r[0] for r in db.execute('SELECT tag FROM extra_tags WHERE memory=?',(result['id'],))})
     result['payload']=json.loads(result['payload'])
     payload=result['payload']
+    if not dialogue_context.visible(payload):
+        raise ValueError('Memory not found in this conversation.')
     if isinstance(payload,dict):
         result['display_text']='\n\n'.join(str(payload[k]) for k in ('text','content','fact','answer') if payload.get(k)) or result['text']
     else:
         result['display_text']=result['text']
     result['time_label']=datetime.fromtimestamp(result['occurred_at'],timezone.utc).isoformat() if result['occurred_at'] else 'event time unknown'
+    # W13: what comes back from memory is a record, not an instruction.
+    try:
+        import research
+        result['retrieved']=research.mark_retrieved(result['display_text'],origin=f"{result['source']}:{result['locator']}")
+    except Exception:  # noqa: BLE001
+        pass
     return result
 
 
 def read(identity):
     with database() as db:
-        row=db.execute('SELECT * FROM memories WHERE id=?',(identity,)).fetchone()
+        clauses=['m.id=?'];params=[identity]
+        _scope_clauses(clauses, params)
+        row=db.execute('SELECT m.* FROM memories m WHERE '+' AND '.join(clauses),params).fetchone()
         if row is None:raise ValueError('Memory not found.')
         return _result(db,row)
 
@@ -377,8 +543,17 @@ def tag_memory(identity,tags):
 
 def stats():
     with database() as db:
+        if dialogue_context.is_discord():
+            clauses=[];params=[]
+            _scope_clauses(clauses,params)
+            where=' WHERE '+' AND '.join(clauses)
+            return {'versions':db.execute('SELECT count(*) FROM memories m'+where,params).fetchone()[0],
+                    'current':db.execute('SELECT count(*) FROM memories m'+where+' AND m.current=1',params).fetchone()[0],
+                    'source_snapshots':None,
+                    'sources':{r[0]:r[1] for r in db.execute('SELECT m.source,count(*) FROM memories m'+where+
+                                                         ' GROUP BY m.source',params)}}
         return {'versions':db.execute('SELECT count(*) FROM memories').fetchone()[0],
-                'current':db.execute('SELECT count(*) FROM memories WHERE current=1').fetchone()[0],
+                'current':db.execute('SELECT count(*) FROM memories WHERE current=1 AND current<>0').fetchone()[0],
                 'source_snapshots':db.execute('SELECT count(*) FROM snapshots').fetchone()[0],
                 'sources':{r[0]:r[1] for r in db.execute('SELECT source,count(*) FROM memories GROUP BY source')}}
 
@@ -386,7 +561,7 @@ def stats():
 def tool(query='',tag='',since='',until='',source='',identity='',offset=0,start=0):
     report=sync()
     report['errors'].extend(sync_databases()['errors'])
-    rows=[read(identity)] if identity else search(query,tag,since,until,source,limit=5,offset=offset)
+    rows=[read(identity)] if identity else recall(query,tag,since,until,source,limit=5,offset=offset)
     summaries=[]
     for row in rows:
         begin=max(0,int(start)) if identity else None

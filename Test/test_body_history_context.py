@@ -70,7 +70,7 @@ def test_final_reply_context_keeps_command_and_current_summary():
     assert results[1]['sample'] == 1
 
 
-def test_recovery_read_replaces_old_summary_but_keeps_episode_and_command():
+def test_recovery_read_preserves_old_summary_episode_and_command():
     summary = sample()
     summary['result']['sensations'] = {'effort': .2}
     recovery = sample('recovery')
@@ -79,7 +79,7 @@ def test_recovery_read_replaces_old_summary_but_keeps_episode_and_command():
     saved = deepcopy(original)
     result = tools(memory_agent._recent_tool_history(original, groups=3))
     assert result[0] == command()
-    assert result[1]['superseded'] is True
+    assert result[1] == summary
     assert result[2] == recovery
     assert original == saved
 
@@ -108,5 +108,31 @@ def test_final_reply_uses_latest_summary_and_retains_recovery():
     assert 'body_at_turn_start' not in evidence
     results = [r['result'] for r in evidence['tool_results']]
     assert results[0]['historical_command']['command_id'] == 'chosen-1'
-    assert len(results) == 2
-    assert results[1]['sensations']['effort'] == .3 and 'recovery_history' in results[1]
+    assert len(results) == 3
+    assert results[1]['sensations']['effort'] == .2
+    assert 'sensations' not in results[2] and 'recovery_history' in results[2]
+
+
+def test_historical_reply_does_not_inject_default_current_body():
+    from Test.test_body_sense import packet
+    recovery = sample('recovery')
+    recovery['result'].update(sensations=packet(effort=.9), recovery_history=[])
+    model = Mock()
+    model.query.return_value = 'No saved rests.'
+    memory_agent.reply(model, 'Read past recovery', {}, [], [recovery], body_evidence={'effort': .9})
+    context = model.query.call_args.kwargs['system']
+    evidence = json.JSONDecoder().raw_decode(context.split('\nEvidence: ', 1)[1])[0]
+    assert 'body_at_turn_start' not in evidence
+    assert 'sensations' not in evidence['tool_results'][0]['result']
+    assert memory_agent.RECOVERY_SYSTEM in context
+
+
+def test_history_read_is_not_current_measurement_after_rest_request():
+    recovery = sample('recovery')
+    recovery['result']['sensations'] = {'skeletal': {'available': True, 'sampled_at': 102},
+                                        'internal': {'available': True, 'sampled_at': 102}}
+    request = {'success': True, 'arguments': {'action': 'rest'},
+               'result': {'asleep_at': 100, 'chosen_until': 160}}
+    order = memory_agent.body_evidence_order([request, recovery])
+    assert order['last_read_step'] is None
+    assert order['sample_order'] == {'skeletal': 'unknown', 'internal': 'unknown'}

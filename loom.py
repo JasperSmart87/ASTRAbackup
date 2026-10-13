@@ -30,6 +30,7 @@ organ is unit-testable against a fake in-memory vessel and a stub model — see 
 from __future__ import annotations
 
 import os
+import math
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
@@ -94,8 +95,15 @@ _STOP = {
 }
 
 
+def overlap_tokens(text: str, stop, prefix: str = "") -> set:
+    """Lower-cased word tokens longer than two letters, minus `stop`, after
+    dropping a leading `prefix`. Shared with curator.py (2026-10-12)."""
+    return {t for t in _TOKEN_RE.findall((text or "").removeprefix(prefix).lower())
+            if t not in stop and len(t) > 2}
+
+
 def _tokens(text: str) -> set:
-    return {t for t in _TOKEN_RE.findall((text or "").lower()) if t not in _STOP and len(t) > 2}
+    return overlap_tokens(text, _STOP)
 
 
 def _jaccard(a: set, b: set) -> float:
@@ -249,8 +257,7 @@ class Loom:
                 if len(concepts) >= self.cfg.max_concepts_per_pass:
                     break
                 concept = self._distil(cluster)
-                if concept:
-                    self._store(concept)
+                if concept and self._store(concept):
                     concepts.append(concept)
             if concepts:
                 log.info(f"Loom wove {len(concepts)} concept(s) from {len(episodes)} episodes.")
@@ -591,7 +598,10 @@ class Loom:
                 return
 
             successful = [h for h in history
-                         if isinstance(h, dict) and h.get("delta", 0) >= 0]
+                          if isinstance(h, dict)
+                          and isinstance(h.get("delta"), (int, float))
+                          and not isinstance(h["delta"], bool)
+                          and math.isfinite(h["delta"]) and h["delta"] >= 0]
             count = len(successful)
             if count < MILESTONE:
                 return
@@ -653,7 +663,7 @@ class Loom:
             log.debug(f"Loom eval-ownership scan failed (non-fatal): {_outer}")
 
     # ── 4. store the concept node with provenance ───────────────────────────────────
-    def _store(self, concept: Concept) -> None:
+    def _store(self, concept: Concept) -> bool:
         provenance = ",".join(concept.episode_ids[:20])
         try:
             self.vessel.add_memory(
@@ -664,8 +674,10 @@ class Loom:
                 concept=True,
                 episode_ids=provenance,
             )
+            return True
         except Exception as e:  # noqa: BLE001
             log.warn(f"concept store failed: {e}")
+            return False
 
 
 __all__ = ["Loom", "LoomConfig", "Concept"]

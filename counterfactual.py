@@ -5,21 +5,15 @@ v2 (and the v3 build loop) learn only from actions actually taken and paid for i
 execution time. A predictive agent can do something stranger and far more efficient: learn
 from actions it merely IMAGINED.
 
-During deep idle, the Dreamer takes a recent decision point and asks: "what if, in that
-situation, I had chosen a DIFFERENT intervention?" It uses Astra's own model as a world
-model to simulate the outcome, scores the imagined result, and feeds it to the efficacy
-policy as evidence — but DOWN-WEIGHTED, so imagination can suggest and prime, never outvote,
-the lessons of lived experience. This is model-based planning in the literal sense:
-dreaming to pre-train the policy so that when a situation recurs in waking life, Astra has
-already rehearsed the alternatives.
+During deep idle, the Dreamer asks what an alternative intervention might do.
+The model's imagined outcome is retained as an explicitly unexecuted planning
+estimate, separate from efficacy's measured Beta parameters. The weight damps
+the estimate toward neutral; it is not a fractional observed trial. Repeated
+rehearsal replaces a bounded latest estimate and cannot inflate confidence,
+forget real outcomes or alter the measured policy's sampling distribution.
 
-Why this is safe and sound:
-  • Imagined rewards enter the SAME contextual bandit (efficacy.py), so a counterfactual
-    that the world later contradicts is simply overwritten by real, full-weight evidence.
-  • The imagination weight is a small fraction (default 0.25) of a real update, so even a
-    confidently-wrong daydream moves the posterior only slightly.
-  • The Dreamer never executes anything, touches no files, and never blocks — it only
-    reads recent history and writes Beta updates. A failed dream is a no-op.
+Planning estimates are process-local and inspectable through imagined_report;
+no live policy history is migrated, and nothing is executed by this organ.
 
 Injected dependencies: a query_lm callable, the EfficacyPolicy to pre-train, and
 (optionally) the PredictiveOracle so the current regime informs the imagined Situation.
@@ -29,6 +23,7 @@ Fully unit-testable with a stub model and a real EfficacyPolicy — see test_cou
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, List, Optional, Tuple
@@ -74,7 +69,8 @@ class CounterfactualDreamer:
     def imagine_from(self, project: dict, history: List[Any]) -> List[Tuple[str, float]]:
         """
         Run a few counterfactual rollouts off the current situation and pre-train the
-        policy. Returns the (arm, imagined_reward) pairs it dreamt. Never raises.
+        planning estimates. Returns (arm, damped_estimate) pairs; never executed
+        rewards or observed trial credit. Never raises.
         """
         try:
             situation = self._situation(project, history)
@@ -85,13 +81,15 @@ class CounterfactualDreamer:
                 reward = self._simulate(arm, situation, trajectory)
                 if reward is None:
                     continue
-                # Down-weighted update: blend toward the neutral 0.5 prior by (1 - w).
-                w = self.cfg.imagination_weight
-                damped = 0.5 + (reward - 0.5) * w
-                self.efficacy.update(situation, arm, damped)
+                keep = getattr(self.efficacy, "note_imagined", None)
+                if not callable(keep):
+                    log.info("counterfactual: policy has no separate planning surface; skipped.")
+                    continue
+                estimate = keep(situation, arm, reward, self.cfg.imagination_weight)
+                damped = estimate["planning_estimate"]
                 dreamt.append((arm, round(damped, 3)))
                 log.info(f"counterfactual: '{arm}' imagined reward {reward:.2f} "
-                         f"(applied {damped:.2f}).")
+                         f"(planning estimate {damped:.2f}; measured trial credit=0).")
             return dreamt
         except Exception as e:  # noqa: BLE001
             log.warn(f"counterfactual dreaming failed (skipped): {e}")
@@ -120,7 +118,7 @@ class CounterfactualDreamer:
         evidence buys the most. Falls back to a deterministic slice if introspection fails.
         """
         try:
-            ctx = self.efficacy._ctx(situation.key())  # noqa: SLF001 — same-package access
+            ctx = self.efficacy.posterior_pairs(situation)
 
             def variance(pair):
                 a, b = pair
@@ -153,7 +151,10 @@ class CounterfactualDreamer:
                 temp=0.4,
             )
             obj = _loads_lenient(raw)
-            return max(0.0, min(1.0, float(obj.get("success", 0.5))))
+            score = obj.get("success")
+            if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score):
+                raise ValueError("Simulation success must be a finite numeric estimate")
+            return max(0.0, min(1.0, float(score)))
         except Exception as e:  # noqa: BLE001
             log.warn(f"simulation parse failed for '{arm}': {e}")
             return None

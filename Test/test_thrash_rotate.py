@@ -163,7 +163,9 @@ class ThrashRotation(unittest.TestCase):
         import tempfile, shutil
         td = tempfile.mkdtemp()
         try:
-            os.environ.pop("ASTRA_THRASH_ROTATE", None)
+            # Off explicitly: the code fallback is "1" since 2026-10-12 (it matches the
+            # config.py seed, which always set it on at runtime).
+            os.environ["ASTRA_THRASH_ROTATE"] = "0"
             b = _bridge(_thrash_history(), td)
             b._check_project_completion(b.sub.brain.state)
             self.assertTrue(b.sub.brain.state.load_project()["active"])

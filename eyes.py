@@ -1,5 +1,6 @@
 import time
 import threading
+import math
 
 try:
     import cv2
@@ -63,6 +64,7 @@ class AstraEyes:
         cap = cv2.VideoCapture(self.camera_index)
         if not cap.isOpened():
             print("[EYES ERROR]: Cannot access webcam.")
+            cap.release()
             return None
         self._cap = cap
         # First open only: let AE settle. Later snaps reuse the live stream.
@@ -84,6 +86,16 @@ class AstraEyes:
         return cv2.resize(g, (64, 64), interpolation=cv2.INTER_AREA)
 
     def snap_view(self, still_mean_bar: float = 5.0, encode: bool = True, include_frame: bool = False) -> dict:
+        # The camera switch is enforced here, at acquisition: with it off the
+        # device is released and no frame is read. Not a flag downstream.
+        try:
+            import commissioning
+            if not commissioning.allowed('sensing_camera'):
+                with self._capture_lock:
+                    self._close()
+                return {"ok": False, "changed": False, "diff": None, "b64": None, "sensing": "camera_off"}
+        except ImportError:
+            pass
         with self._capture_lock:
             return self._snap_view(still_mean_bar, encode, include_frame)
 
@@ -132,24 +144,67 @@ class AstraEyes:
         print(f"[EYES]: Initializing temporal optic capture for {duration} seconds...")
         if not HAS_CV2:
             return False
-        self._close()
-        cap = cv2.VideoCapture(self.camera_index)
-        if not cap.isOpened():
-            print("[EYES ERROR]: Cannot access webcam for video.")
+        try:
+            duration = float(duration)
+            if not math.isfinite(duration) or duration <= 0:
+                return False
+        except (TypeError, ValueError):
             return False
-        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-        fps = 20.0
-        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-        height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        out = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
-        start_time = time.time()
-        while int(time.time() - start_time) < duration:
-            ret, frame = cap.read()
-            if ret:
-                out.write(frame)
-            else:
-                break
-        cap.release()
-        out.release()
-        print("[EYES]: Video capture complete.")
-        return True
+        def permitted():
+            try:
+                import commissioning
+                return (commissioning.allowed('sensing_camera')
+                        and commissioning.allowed('retained_recording'))
+            except ImportError:
+                return True
+            except Exception:
+                return False
+
+        # The same physical device must not be opened concurrently by still
+        # capture and recording. Revocation is checked before each acquisition
+        # and again before retention, so an in-flight frame cannot be saved.
+        with self._capture_lock:
+            self._close()
+            if not permitted():
+                return False
+            cap = out = None
+            saved = 0
+            try:
+                cap = cv2.VideoCapture(self.camera_index)
+                if not cap.isOpened():
+                    print("[EYES ERROR]: Cannot access webcam for video.")
+                    return False
+                if not permitted():
+                    return False
+                fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+                fps = 20.0
+                width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+                height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+                out = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
+                if not out.isOpened():
+                    return False
+                start_time = time.monotonic()
+                while time.monotonic() - start_time < duration:
+                    if not permitted():
+                        return False
+                    ret, frame = cap.read()
+                    if not ret:
+                        break
+                    if not permitted():
+                        return False
+                    out.write(frame)
+                    saved += 1
+                print("[EYES]: Video capture complete.")
+                return saved > 0
+            except Exception as error:
+                print(f"[EYES ERROR]: Video capture failed: {type(error).__name__}")
+                return False
+            finally:
+                # A disconnected camera may itself raise on release. Each
+                # resource still gets its independent cleanup attempt.
+                for resource in (cap, out):
+                    if resource is not None:
+                        try:
+                            resource.release()
+                        except Exception:
+                            pass

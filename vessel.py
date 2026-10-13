@@ -34,7 +34,10 @@ import random
 import re
 import threading
 import time
+import json
 import uuid
+import sqlite3
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from chroma_runtime import create_client, ChromaEmbeddingAdapter
@@ -156,19 +159,97 @@ class Vessel:
         )
         self._working_records = self._working_records[: self.max_working_capacity]
 
-    def _hydrate_working_memory(self) -> None:
-        """On startup, pull the most recent memories so Astra never wakes amnesiac."""
+    def _recent_catalog_records(self) -> List[Dict[str, Any]]:
+        """Read a small current window without rebuilding the preserved catalog.
+
+        The existing source/current index bounds source selection. SQLite sorts
+        its scalar dates; Python never loads all archived text. Event times and
+        import times are distinct: unknown events follow known events, and use
+        indexed_at only to order other unknown records.
+        """
+        import memory_catalog
+        path = Path(memory_catalog.PATH)
+        if not path.is_file():
+            return []
+        capacity = max(1, int(self.max_working_capacity))
+        connection = sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=3)
         try:
-            results = self.collection.get()
-            docs = results.get("documents") if results else None
-            if docs:
-                combined = list(zip(docs, results["metadatas"]))
-                combined.sort(key=lambda x: (x[1] or {}).get("timestamp", 0), reverse=True)
-                with self._lock:
-                    self.working_memory = [d for d, _ in combined[: self.max_working_capacity]]
-                log.info("Short-term memory hydrated.")
-        except Exception as e:  # noqa: BLE001
-            log.warn(f"Could not hydrate working memory: {e}")
+            rows = connection.execute(
+                "SELECT locator,text,payload,occurred_at FROM memories "
+                "WHERE source=? AND current<>0 "
+                "ORDER BY occurred_at DESC,indexed_at DESC,id LIMIT ?",
+                ('vessel', capacity)).fetchall()
+        finally:
+            connection.close()
+        records = []
+        for identity, document, payload, occurred in rows:
+            try:
+                metadata = json.loads(payload)
+                if not isinstance(metadata, dict):
+                    continue
+            except (TypeError, ValueError):
+                continue
+            records.append({'id': identity, 'document': document, 'metadata': metadata})
+        return records
+
+    def _hydrate_working_memory(self) -> None:
+        """Hydrate the bounded recent window; keep the entire archive searchable."""
+        records = []
+        try:
+            records = self._recent_catalog_records()
+        except Exception as error:
+            log.warn(f"Recent catalog window unavailable; bounded vector fallback: {error}")
+        try:
+            if self.collection is not None:
+                if records:
+                    # The catalog chooses recent IDs, while the vector store may
+                    # hold newer adjudications than the catalog's last snapshot.
+                    results = self.collection.get(ids=[record['id'] for record in records])
+                else:
+                    results = self.collection.get(limit=max(1, int(self.max_working_capacity)))
+                    log.info("Hydrating bounded vector window; archive recency unavailable.")
+                canonical = {}
+                for identity, document, metadata in zip(results.get('ids') or [],
+                                                        results.get('documents') or [],
+                                                        results.get('metadatas') or []):
+                    canonical[identity] = {'id': identity, 'document': document,
+                                           'metadata': dict(metadata or {})}
+                if records:
+                    records = [canonical.get(record['id'], record) for record in records]
+                else:
+                    records = list(canonical.values())[:self.max_working_capacity]
+        except Exception as error:
+            log.warn(f"Vector startup window unavailable; preserved catalog retained: {error}")
+        repaired = []
+        for record in records[:self.max_working_capacity]:
+            identity = record['id']
+            metadata = dict(record['metadata'])
+            if (metadata.get('type') == 'INTERNAL_REFLECTION' and metadata.get('status') == 'TRUE'
+                    and metadata.get('summary') == 'Subjective internal reflection.'
+                    and not metadata.get('jurist_history')):
+                try:
+                    if self.collection is not None and self.record_reflection(identity):
+                        selected = self.collection.get(ids=[identity])
+                        metadata = dict(selected['metadatas'][0] or {})
+                    else:
+                        # A legacy reflection is not verified knowledge merely
+                        # because vector storage is unavailable. Keep its raw
+                        # prior verdict in this working view; no archive rewrite.
+                        metadata.setdefault('reflection_prior_status', metadata.get('status'))
+                        metadata.setdefault('reflection_prior_summary', metadata.get('summary'))
+                        metadata.update(status='RECORDED', claim_truth='UNVERIFIED',
+                                        reflection_recorded=True)
+                except Exception as error:
+                    log.warn(f"Selected reflection correction deferred for {identity}: {error}")
+                    metadata.setdefault('reflection_prior_status', metadata.get('status'))
+                    metadata.setdefault('reflection_prior_summary', metadata.get('summary'))
+                    metadata.update(status='RECORDED', claim_truth='UNVERIFIED',
+                                    reflection_recorded=True)
+            repaired.append({**record, 'metadata': metadata})
+        with self._lock:
+            self._working_records = repaired
+            self.working_memory = [record['document'] for record in repaired]
+        log.info(f"Short-term memory hydrated from {len(repaired)} bounded records.")
 
     # ------------------------------------------------------------- read path
     def get_context_box(self, query: str, status_filter: str = "TRUE", limit: int = 5) -> str:
@@ -197,7 +278,7 @@ class Vessel:
                 lines = []
                 for i, doc in enumerate(docs):
                     source = (metas[i] if i < len(metas) else {}).get("source", "System")
-                    lines.append(f"{_label(source)} {doc}")
+                    lines.append(f"{_label(source)} [memory_id: {ids[i]}] {doc}")
                 return "\n".join(lines)
             return "No relevant established truths found."
         except Exception as e:  # noqa: BLE001
@@ -296,29 +377,29 @@ class Vessel:
             ][:limit]
 
     # ------------------------------------------------------------- mutation
-    def update_metadata(self, mem_id: str, raw_verdict: str, history: str) -> None:
+    def update_metadata(self, mem_id: str, raw_verdict: str, history: str) -> bool:
+        with self._lock:
+            return self._update_metadata_locked(mem_id, raw_verdict, history)
+
+    def _update_metadata_locked(self, mem_id: str, raw_verdict: str, history: str) -> bool:
         """Apply a Jurist verdict to a memory (INCONCLUSIVE -> TRUE/FALSE)."""
         try:
             existing = self.collection.get(ids=[mem_id])
             if not existing["ids"]:
-                return
+                return False
             current = existing["metadatas"][0] or {}
 
-            # C2 sacred shield: a CORE-promoted or explicitly sacred memory is
-            # structurally inviolable — the Jurist/dream audit may not overwrite or
-            # demote it. (RFE SACRED_SHIELD.) This is WRITE protection, distinct from
-            # the A2 residency floor which is DECAY protection.
-            if current.get("status") == "CORE" or current.get("sacred"):
-                log.info(f"SACRED SHIELD: refused to mutate inviolable memory {mem_id[:8]}.")
-                return
-
-            verdict_up = raw_verdict.upper()
-            clean_status = "TRUE" if "TRUE" in verdict_up else (
-                "FALSE" if "FALSE" in verdict_up else "INCONCLUSIVE")
+            verdict_up = str(raw_verdict).strip().upper()
+            clean_status = verdict_up if verdict_up in ('TRUE', 'FALSE', 'INCONCLUSIVE') else 'INCONCLUSIVE'
+            protected = current.get('status') == 'CORE' or bool(current.get('sacred'))
+            trail = json.loads(current.get('jurist_history', '[]'))
+            trail.append({'at':time.time(), 'previous_status':current.get('status'),
+                          'verdict':clean_status, 'history':str(history),
+                          'previous_summary':current.get('summary', '')})
 
             # Auto-shelve: track how many times this claim has returned INCONCLUSIVE.
-            # After 3 failed adjudications the claim is genuinely unresolvable —
-            # set status to SHELVED so the Jurist queue never picks it up again.
+            # Repeated inconclusive trials defer automatic work; they do not prove
+            # the claim unknowable. An explicit later review can still correct it.
             adj_count = int(current.get("adjudication_count", 0)) + 1
             if clean_status == "INCONCLUSIVE" and adj_count >= 5:
                 clean_status = "SHELVED"
@@ -330,14 +411,52 @@ class Vessel:
                 "adjudication_count": adj_count,
                 "summary": str(history)[:500],
                 "version": current.get("version", 1) + 1,
-                "source": "Dream Audit",
+                "jurist_history": json.dumps(trail),
+                "continuity_protected": protected or bool(current.get("continuity_protected")),
+                "last_jurist_at": time.time(),
                 "timestamp": time.time(),
             }
             with self._lock:
                 self.collection.update(ids=[mem_id], metadatas=[new_meta])
+            with self._lock:
+                for row in getattr(self, "_working_records", []):
+                    if row.get("id") == mem_id:
+                        row["metadata"] = dict(new_meta)
+            import memory_catalog
+            memory_catalog.capture('vessel', mem_id, new_meta, existing['documents'][0])
             log.info(f"State-shift {mem_id[:8]} -> {clean_status}.")
+            return True
         except Exception as e:  # noqa: BLE001
             log.error(f"update_metadata failed: {e}")
+            return False
+
+    def record_reflection(self, mem_id):
+        """Record that a reflection exists without certifying its factual claims."""
+        with self._lock:
+            existing = self.collection.get(ids=[mem_id])
+            if not existing.get('ids'):
+                return False
+            meta = dict(existing['metadatas'][0] or {})
+            meta.setdefault('reflection_prior_status', meta.get('status', 'unknown'))
+            meta.setdefault('reflection_prior_summary', meta.get('summary', ''))
+            meta.update(status='RECORDED', reflection_recorded=True, claim_truth='UNVERIFIED',
+                        summary='Reflection recorded; its claims have not been verified.',
+                        version=meta.get('version',1)+1)
+            self.collection.update(ids=[mem_id], metadatas=[meta])
+            import memory_catalog
+            memory_catalog.capture('vessel', mem_id, meta, existing['documents'][0])
+            for row in getattr(self, '_working_records', []):
+                if row.get('id') == mem_id:
+                    row['metadata'] = dict(meta)
+        return True
+
+    def claim_ids(self, fact):
+        """Match saved text exactly; never correct a semantic neighbour by accident."""
+        if not fact or self.collection is None:
+            return []
+        found = self.collection.get(where_document={'$contains':fact})
+        return [identity for identity, document in zip(found.get('ids', []), found.get('documents', []))
+                if document == fact]
 
     def promote_to_sacred(self, mem_id: str, *, min_salience: float = 2.0,
                           reason: str = "") -> bool:
@@ -348,7 +467,7 @@ class Vessel:
           3. it has genuinely accumulated salience (>= min_salience) — not a single
              spike — evidence it has been used/reinforced repeatedly.
         On success the memory becomes status=CORE + sacred=True; thereafter
-        update_metadata's sacred shield refuses any change. Best-effort; never raises.
+        factual corrections remain possible while the original document and audit history are retained. Best-effort; never raises.
         """
         try:
             existing = self.collection.get(ids=[mem_id])

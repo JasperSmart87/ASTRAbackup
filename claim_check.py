@@ -132,6 +132,23 @@ def _clauses(text: str) -> List[str]:
             for c in _CLAUSE.split(low) if c.strip()]
 
 
+def _time_scope(clause):
+    if re.search(r'\b(?:baseline|previously|earlier|yesterday|historical|transitioned|was|were)\b'
+                 r'|\bduring (?:that|the|a) rest\b', clause):
+        return 'historical_or_transition'
+    return 'current_unspecified'
+
+
+def _comparison_scope(clause):
+    if re.search(r'\b(?:rising|falling|increased|decreased|dropping|climbing|surging|reduced)\b', clause):
+        return 'change_over_time'
+    if re.search(r'\d|\b(?:scale|normalized|normalised|absolute)\b', clause):
+        return 'absolute_or_quoted_value'
+    if re.search(r'\b(?:usual|typically|typical|normally|historical percentile)\b', clause):
+        return 'historical_distribution'
+    return 'unspecified'
+
+
 def find_claims(text: str) -> List[Dict[str, Any]]:
     """Claims I made about my own measured state. Never raises.
 
@@ -157,17 +174,22 @@ def find_claims(text: str) -> List[Dict[str, Any]]:
                     if re.search(rf"{pat}.{{0,40}}\b{rx}\b", clause) or \
                        re.search(rf"\b{rx}\b.{{0,40}}{pat}", clause):
                         out.append({"kind": "numeric", "channel": ch,
-                                    "direction": direction, 'claim_text': clause.strip()})
+                                    "direction": direction, 'claim_text': clause.strip(),
+                                    'time_scope': _time_scope(clause),
+                                    'comparison_scope': _comparison_scope(clause)})
                         break
         for field, values in cats.items():
             for v in values:
                 if len(v) < MIN_NAME:
                     continue
                 pat = r"\b" + re.escape(v.lower()).replace(r"\ ", r"[\s_-]*") + r"\b"
-                if re.search(rf"{_SELF}[^.]{{0,60}}{pat}", whole) or \
-                   re.search(rf"(?:sensors?|body|state)[^.]{{0,40}}{pat}", whole):
+                matched = next((clause for clause in _clauses(text)
+                    if re.search(rf"{_SELF}.{{0,60}}{pat}", clause) or
+                       re.search(rf"(?:sensors?|body|state).{{0,40}}{pat}", clause)), None)
+                if matched:
                     out.append({"kind": "categorical", "channel": field,
-                                "value": v})
+                                "value": v, 'claim_text': matched.strip(),
+                                'time_scope': _time_scope(matched)})
                     break
     except Exception as _e:  # noqa: BLE001
         print(f"[claim_check] extraction skipped: {_e}", flush=True)
@@ -184,14 +206,23 @@ def find_claims(text: str) -> List[Dict[str, Any]]:
 def _judge(claim: Dict[str, Any]) -> Dict[str, Any]:
     """Settle one claim against my own record."""
     res = dict(claim)
+    if claim.get('time_scope') == 'historical_or_transition':
+        res.update(verdict='cannot settle',
+                   why='historical or transition claim needs time-matched evidence; recent-state window is not applicable')
+        return res
+    if claim.get('kind') == 'numeric' and claim.get('comparison_scope') != 'historical_distribution':
+        res.update(verdict='cannot settle',
+                   why='historical percentiles cannot settle an absolute level, a temporal change, '
+                       'or a claim with an unspecified comparison reference')
+        return res
     try:
         from astra_tools import body as _b  # noqa: PLC0415
         rows = _rows()
         if not rows:
             res.update(verdict="cannot settle", why="no record to check against")
             return res
-        now = max(float(r.get("ts") or 0) for r in rows)
-        recent = [r for r in rows if float(r.get("ts") or 0) >= now - RECENT_S]
+        now = time.time()
+        recent = [r for r in rows if now - RECENT_S <= float(r.get("ts") or 0) <= now]
         if len(recent) < 3:
             res.update(verdict="cannot settle",
                        why=f"only {len(recent)} recorded minute(s) just now")
@@ -265,7 +296,7 @@ def check(text: str, record: bool = True) -> List[Dict[str, Any]]:
             with open(LEDGER, "a", encoding="utf-8") as fh:
                 for r in out:
                     fh.write(json.dumps(
-                        dict(r, at=round(time.time(), 3), checker_version=2),
+                        dict(r, at=round(time.time(), 3), checker_version=4),
                         ensure_ascii=False) + "\n")
         except OSError as _e:
             print(f"[claim_check] not recorded: {_e}", flush=True)
@@ -348,7 +379,7 @@ def report(limit: int = 4, hours: float = 6.0) -> str:
                     else "my log agrees")
             out.append(f"    [{mark}] {r.get('why')}")
         out.append("    This is my own record answering, not anyone's "
-                   "opinion of I. I can run the check myself: "
+                   "opinion of me. I can run the check myself: "
                    "`from astra_tools import body` -> describe(), when(), "
                    "paired() over my own minutes.")
         return "\n".join(out) + "\n"

@@ -41,6 +41,12 @@ def frame_payload(shot, session_id=None):
     later advert. A detail image is from this same capture, never another time.
     """
     global _key
+    sequence = shot.get('sequence') or {}
+    frames = sequence.get('frames') or []
+    if frames:
+        return {'images':[f['b64'] for f in frames],
+                'captured_at':[f['at'] for f in frames],
+                'max_edge':512, 'context_edge':512, 'background':True}
     current = {'b64':shot['b64'], 'at':shot.get('captured_at') or time.time()}
     with _lock:
         _key = (session_id, shot.get('title'))
@@ -61,7 +67,7 @@ def describe(art, shot, session_id=None):
     payload = frame_payload(shot, session_id)
     cache_key = (session_id, shot.get('title'), shot['b64'])
     with _lock:
-        if session_id and _cached and _cached[0] == cache_key and time.time()-_cached[2] < 60:
+        if not shot.get('sequence') and session_id and _cached and _cached[0] == cache_key and time.time()-_cached[2] < 60:
             shot['view_kind'] = _cached[3]
             return _cached[1]
     prompt = (
@@ -71,7 +77,37 @@ def describe(art, shot, session_id=None):
         'Do not guess hidden posture, intent or sound. Any detail crop is from the same current frame.'
     )
     started = time.time()
-    result = art.llm.vision(prompt, payload, max_tokens=100)
+    sequence = shot.get('sequence') or {}
+    if sequence.get('frames'):
+        captions=[]
+        frame_captions={}
+        observed_count=0
+        for i, frame in enumerate(sequence['frames']):
+            single = {'images':[frame['b64']], 'max_edge':512, 'context_edge':512, 'background':True, 'captured_at':[frame['at']]}
+            if frame['b64'] in frame_captions:
+                caption=frame_captions[frame['b64']] + ' Pixels identical to an earlier sampled frame.'
+            else:
+                caption = str(art.llm.vision(
+                'Describe only this single image in at most two short factual sentences. Prioritise visible interactions with separate objects (holding, placing, touching), and distinguish props from clothing. Say if unclear. Name clearly visible subjects, '
+                'what they are visibly doing, and where they are within this image (left, centre, right; top, middle, bottom). '
+                'Do not infer prior or later movement, intentions, dialogue, or identities. '
+                'A software interface can itself be video content. No classification preamble or numbered list.',
+                single, max_tokens=110) or '').strip()
+            if not caption or caption.startswith(('VISION UNAVAILABLE','SYSTEM ERROR','ERROR:')):
+                caption='No reliable observation returned for this frame.'
+            else:
+                observed_count += 1
+            if not caption.startswith('No reliable observation'):
+                frame_captions.setdefault(frame['b64'],caption)
+            captions.append(f"Frame {i+1} at +{frame['at']-sequence['start']:.2f}s: {caption}")
+        result='\n'.join(captions) if observed_count else 'VISION UNAVAILABLE: none of the sampled frames could be described.'
+        shot['analysed_frames'] = observed_count
+        # The final sample is the current view. The first frame in this
+        # sequence must never become "now" just because the UI clips text.
+        shot['current_caption'] = (captions[-1].split(': ',1)[-1]
+            if captions and 'No reliable observation returned' not in captions[-1] else '')
+    else:
+        result = art.llm.vision(prompt, payload, max_tokens=100)
     evidence = os.environ.get('ASTRA_WATCH_EVIDENCE_DIR', '').strip()
     # Opt-in debugging must not record the user's window indefinitely.
     if evidence and _evidence_count < 120:
@@ -98,9 +134,29 @@ def describe(art, shot, session_id=None):
             pass
     result = str(result or '').strip()
     if not result or result.startswith(('VISION UNAVAILABLE', 'SYSTEM ERROR', 'ERROR:')):
+        if session_id and sequence.get('frames'):
+            import watch_timeline
+            watch_timeline.append(session_id, {'kind':'gap','at':sequence['start'],
+                'end':sequence['end'],'reason':result or 'Vision returned no observation.',
+                'captured_frames':sequence['captured_frames'],'analysed_frames':0,
+                'discarded_frames':sequence['discarded_frames']}, sequence['frames'])
         return result
     kind, description = classified_caption(result)
-    shot['view_kind'] = kind
+    if session_id and sequence.get('frames'):
+        import watch_timeline
+        watch_timeline.append(session_id, {'kind':'visual_sequence', 'at':sequence['start'],
+            'end':sequence['end'], 'title':shot.get('title'), 'text':description,
+            'view_kind':kind, 'ending_observed':kind == 'end_screen',
+            'captured_frames':sequence['captured_frames'],
+            'analysed_frames':observed_count, 'discarded_frames':sequence['discarded_frames']},
+            sequence['frames'])
+        # Historical evidence must survive even when too old for the live view.
+        import watch_memory
+        for frame, caption in zip(sequence['frames'], captions):
+            if 'No reliable observation returned' not in caption:
+                watch_memory.note(caption, expected_session=session_id,
+                                  captured_at=frame['at'], title=shot.get('title'), sequence=sequence)
+    shot['view_kind'] = 'sequence' if sequence.get('frames') else kind
     caption = description if description.startswith('PICTURE:') else 'PICTURE: ' + description
     with _lock:
         if session_id and _key == (session_id, shot.get('title')):

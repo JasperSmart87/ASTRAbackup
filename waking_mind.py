@@ -18,8 +18,9 @@ from typing import Any, Dict, Optional
 
 _last_sound = {"kind": "", "at": 0.0}
 _env = {
-    "light_mean": 99.0,
-    "light_peak": 255.0,
+    "light_mean": None,
+    "light_peak": None,
+    "light_status": "unknown",
     "light_at": 0.0,
     "dark_since": 0.0,
     "quiet_since": 0.0,
@@ -102,12 +103,28 @@ _last_cam_log = 0.0
 
 
 @_locked
+def note_camera_unavailable(reason: str = "unavailable") -> None:
+    """Unavailable light is unknown, never a bright or dark observation."""
+    _restore_rest()
+    _env.update(light_mean=None, light_peak=None, light_at=0.0,
+                dark_since=0.0, light_status=str(reason or 'unavailable')[:80])
+    # Chosen rest remains chosen without a camera; an environmental inference
+    # cannot remain supported after its acquiring sensor becomes unavailable.
+    if _env['asleep'] and not _env.get('chosen_until'):
+        wake('light unavailable')
+
+
+@_locked
 def note_light(mean: float, peak: float = 255.0, now: Optional[float] = None) -> None:
     _restore_rest()
+    if not math.isfinite(float(mean)) or not math.isfinite(float(peak)):
+        note_camera_unavailable('invalid_observation')
+        return
     t = float(now if now is not None else time.time())
     _env["light_mean"] = float(mean)
     _env["light_peak"] = float(peak)
     _env["light_at"] = t
+    _env["light_status"] = 'observed'
     global _last_cam_log
     if t - _last_cam_log >= 8.0:
         _last_cam_log = t
@@ -160,7 +177,10 @@ def env_snapshot() -> Dict[str, Any]:
     _restore_rest()
     return {
         "light_mean": _env["light_mean"],
-        "dark": _env["dark_since"] > 0,
+        "light_status": _env.get('light_status', 'unknown'),
+        "light_available": _env["light_mean"] is not None,
+        "light_at": _env['light_at'],
+        "dark": (_env["dark_since"] > 0 if _env["light_mean"] is not None else None),
         "quiet": (time.time() - float(_last_sound.get("at") or 0)) > 2.0
                  or not _last_sound.get("kind"),
         "asleep": bool(_env["asleep"]),
@@ -326,10 +346,12 @@ def beat(body: Optional[dict] = None, *, remember: str = "",
             nxt = "I could go to " + thing
         elif on == "viewer":
             nxt = "I could speak"
-    if not nxt and not doing and not is_asleep(body):
+    # Watching is an active, attention-consuming state.  Do not turn the
+    # background activity reminder into spoken idle chatter over the tab.
+    if not nxt and not doing and not watch.get("on") and not is_asleep(body):
         try:
             import activities
-            saved = activities.context()
+            saved = activities.review_context()
             if saved:
                 nxt = "I could review an unfinished activity: " + saved[:300]
         except Exception:
@@ -388,7 +410,7 @@ def is_asleep(body: Optional[dict] = None) -> bool:
             body = {}
     body = body or {}
     rest = body.get("resting") or {}
-    if str(rest.get("reason") or "") == "exhaustion":
+    if str(rest.get("reason") or "") in ("exhaustion", "bed"):
         return True
     doing = str(body.get("doing") or "").lower()
     if "sleep" in doing:
@@ -448,7 +470,7 @@ def idle_line(beat: dict) -> str:
     see = str((beat or {}).get("see") or "").strip()
     want = str((beat or {}).get("want") or "").strip()
     do = str((beat or {}).get("do") or "").strip()
-    if nxt.startswith("say:"):
+    if nxt.startswith(("say:", "I could review an unfinished activity:")):
         return ""
     raw = ""
     if nxt and _room_prop_speech(nxt):

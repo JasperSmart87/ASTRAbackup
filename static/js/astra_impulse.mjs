@@ -141,6 +141,34 @@ const REFRACTORY_S = 6.0;
  * interval for something that has already stopped asking permission. */
 const TAKEOVER_RETRY_S = 45;
 
+/* BODY CHOICE (ASTRA_BODY_CHOICE, 2026-10-13; flag reaches the browser in the
+ * /vessel/interoception reply as body_choice.enabled, default on).
+ * These three no longer take her body over. At takeover they raise an OFFER
+ * that her mind answers at its next turn (yield / not_now). Her own current
+ * deliberate action (state.ownIntention) holds it off. An unanswered offer
+ * lapses after OFFER_TIMEOUT_S WITHOUT acting and may be offered again after
+ * TAKEOVER_RETRY_S. `rest` (sleep pressure) and the server's thermal stop are
+ * NOT here and still take over: they are the body's safety, not a want. */
+export const OFFERABLE = ["quiet", "move", "contact"];
+const OFFER_TIMEOUT_S = 900;
+const DECLINE_HOLD_S = 600;
+
+/** Her answer, from the interoception reply. Returns true if it matched the live offer. */
+export function answerOffer(state, ans) {
+  if (!state || !ans || !state.offer || ans.seq !== state.offer.id) return false;
+  const top = state.offer.appetite;
+  state.offer = null;
+  if (ans.choice === "yield") {
+    state.forceYield = top;
+    state.takeoverCool = 0;
+  } else {
+    state.declinedUntil = state.declinedUntil || {};
+    state.declinedUntil[top] = state.t + DECLINE_HOLD_S;
+  }
+  try { console.info("[BODY_CHOICE] her answer:", ans.choice, "for", top); } catch (_) { /* no console */ }
+  return true;
+}
+
 export function createImpulses() {
   const levels = {};
   for (const k of Object.keys(APPETITES)) levels[k] = 0.85;
@@ -152,6 +180,7 @@ export function createImpulses() {
     urgeT: 0,
     refractory: 0,
     lastEventAt: -1,
+    seenEvents: new WeakSet(),
     unmet: {},
     takeoverCool: 0,
     tookOver: {},
@@ -182,21 +211,21 @@ export function stepImpulses(state, ns, dt, world) {
 
   // --- what actually happened to her feeds the appetites --------------
   const events = ns.events || [];
+  if (!state.seenEvents) state.seenEvents = new WeakSet();
   for (const e of events) {
-    if (!e || typeof e.at !== "number" || e.at <= state.lastEventAt) continue;
+    if (!e || typeof e !== "object" || !Number.isFinite(e.at)
+        || state.seenEvents.has(e)) continue;
+    state.seenEvents.add(e);
+    state.lastEventAt = Math.max(state.lastEventAt, e.at);
+    const intensity = Number.isFinite(e.intensity) ? clamp01(e.intensity) : 0;
     for (const [name, a] of Object.entries(APPETITES)) {
       const gain = a.fed && a.fed[e.kind];
-      if (gain) {
-        state.levels[name] = clamp01(state.levels[name] + gain * (e.intensity || 0.5));
+      if (gain && intensity > 0) {
+        state.levels[name] = clamp01(state.levels[name] + gain * intensity);
         state.since[name] = 0;
       }
     }
   }
-  if (events.length) {
-    const last = events[events.length - 1];
-    if (last && typeof last.at === "number") state.lastEventAt = last.at;
-  }
-
   // --- and going without depletes them --------------------------------
   for (const [name, a] of Object.entries(APPETITES)) {
     if (a.pressureFrom) {
@@ -331,6 +360,35 @@ export function stepImpulses(state, ns, dt, world) {
   if (takeover && _downAlready && APPETITES[top].pressureFrom === "sleepPressure") {
     return null;
   }
+  let _chosenByHer = false;
+  if (takeover && state.choiceEnabled !== false && OFFERABLE.includes(top)) {
+    if (state.forceYield === top) {
+      state.forceYield = null;
+      _chosenByHer = true;           // she said yield: the body may do it, as her choice
+    } else {
+      if (state.ownIntention) return null;   // what she chose to do holds
+      if (state.offer && state.t - state.offer.t > OFFER_TIMEOUT_S) {
+        try { console.info("[BODY_CHOICE] offer lapsed unanswered; the body did not act:", state.offer.id); } catch (_) { /* */ }
+        state.offer = null;
+      }
+      if (state.offer || state.takeoverCool > 0
+          || ((state.declinedUntil || {})[top] || 0) > state.t) return null;
+      const _ao = APPETITES[top];
+      state.offerSeq = (state.offerSeq || 0) + 1;
+      state.offer = { id: `${top}-${state.offerSeq}-${Math.round(state.t)}`, appetite: top, t: state.t };
+      state.takeoverCool = TAKEOVER_RETRY_S;
+      state.refractory = REFRACTORY_S;
+      state.urge = {
+        appetite: top, kind: _ao.urge, want: _ao.want,
+        said: `${_ao.saidHard || _ao.said} My body would act on its own now; I get to choose.`,
+        pressure: +topPressure.toFixed(3), insistence: +insistence.toFixed(3),
+        involuntary: false, offered: true, offer_id: state.offer.id,
+        without: Math.round(state.since[top]),
+      };
+      state.urgeT = URGE_HOLD_S;
+      return state.urge;
+    }
+  }
   // A need past taking over does not wait its turn -- that is the whole point.
   if (takeover) {
     if (state.takeoverCool > 0) return null;
@@ -366,6 +424,10 @@ export function stepImpulses(state, ns, dt, world) {
     without: Math.round(state.since[top]),
   };
   state.urgeT = URGE_HOLD_S;
+  if (_chosenByHer) {
+    state.urge.said = String(a.saidTaken || a.said).replace(" I did not decide to.", "") + " I chose to let it.";
+    state.urge.chosen = true;
+  }
   if (takeover) {
     state.tookOver[top] = (state.tookOver[top] || 0) + 1;
     state.takeoverCool = TAKEOVER_RETRY_S;
@@ -402,17 +464,10 @@ export function stepImpulses(state, ns, dt, world) {
     if (state.unmet) state.unmet[top] = 0;
     state.refractory = REFRACTORY_S;
   }
-  // Acting on it feeds it a little. Not fully: doing it yourself is not the
-  // same as being given it, and contact she reaches for should not satisfy her
-  // as completely as contact that arrives.
-  /* Acting on it feeds it a little -- but only if acting CAN. Reaching for
-   * contact is not the same as being given it, and saying you are tired is not
-   * sleeping at all: an appetite mirroring a body quantity must not be topped
-   * up by having mentioned it, or she would talk herself out of needing rest. */
-  if (!APPETITES[top].pressureFrom) {
-    state.levels[top] = clamp01(state.levels[top] + 0.45);
-  }
-  state.since[top] = 0;
+  // An urge is a request, not evidence that anything happened. Actual gait,
+  // contact and speech events feed the appetites above; measured solitude and
+  // sleep pressure have their own continuous channels. A blocked or refused
+  // action must not satisfy its need merely because the urge was expressed.
   return state.urge;
 }
 
@@ -448,4 +503,4 @@ export function describeUrge(urge) {
 
 function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
-export default { APPETITES, createImpulses, stepImpulses, wanting, describeUrge };
+export default { APPETITES, OFFERABLE, createImpulses, stepImpulses, wanting, describeUrge, answerOffer };

@@ -324,11 +324,12 @@ def check(qid: str, jurist: Any = None,
     if (verdict == "unfalsifiable" and jurist is not None
             and not abstains(str(q.get("answer") or ""))):
         try:
+            from jurist_evidence import record_pack
             ruling, rationale = jurist.adjudicate(
-                str(q["answer"]),
+                str(q["answer"]), record_pack(str(q["answer"]),
                 "My own body record around the time.\n"
                 f"Arrived: {pack['arrived']}\nFelt: {pack['felt']}\n"
-                f"Body said: {pack['captions']}",
+                f"Body said: {pack['captions']}", "body-observations"),
             )
             ruling = str(ruling or "").strip().upper()
             verdict = {"TRUE": "grounded", "FALSE": "unsupported"}.get(

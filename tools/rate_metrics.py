@@ -28,8 +28,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 _TOOLS = Path(__file__).resolve().parent
 PROJECT = _TOOLS.parent
-LOG_PATH = _TOOLS / "rate_metrics.jsonl"
-STATE_PATH = _TOOLS / "rate_metrics_state.json"
+# ASTRA_RATE_METRICS_DIR: a run that must not touch her measurements (the test suite: conftest.py sets it for the whole session, and
+# test_golden_path's self_checkpoint.py subprocesses inherit it, which a module-attribute swap cannot reach) points these at another folder.
+_STATE_DIR = Path(os.environ.get("ASTRA_RATE_METRICS_DIR", "").strip() or _TOOLS)
+LOG_PATH = _STATE_DIR / "rate_metrics.jsonl"
+STATE_PATH = _STATE_DIR / "rate_metrics_state.json"
 
 # Plan: ≥50 arcs before cap_accel gates anything (we only report until then)
 MIN_WINDOW_ARCS = int(os.environ.get("ASTRA_RATE_MIN_ARCS", "50"))
@@ -167,7 +170,7 @@ def _capability_series(events: List[Dict[str, Any]]) -> List[Tuple[float, float]
             continue
     # also seed from capability_score.json if no samples
     if not series:
-        p = _TOOLS / "capability_score.json"
+        p = Path(os.environ.get("ASTRA_CAPABILITY_SCORE_DIR", "").strip() or _TOOLS) / "capability_score.json"      # where the overlay is written
         if p.is_file():
             try:
                 data = json.loads(p.read_text(encoding="utf-8"))

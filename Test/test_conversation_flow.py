@@ -8,6 +8,40 @@ import response_timing
 from speech_queue import SpeechQueue
 
 
+def test_default_speech_is_bounded_but_a_cut_off_answer_may_still_run_long(monkeypatch):
+    # These cases exercise the explicitly enabled legacy status-repair path.
+    monkeypatch.setenv("ASTRA_REPLY_STATUS_REPAIR", "1")
+    # 2026-09-16 (conversation-integration repair, part 2): this used to assert that fourteen rounds of complete
+    # sentences without DONE kept going. That was the greeting's failure mode. Now complete prose without DONE gets
+    # one repair round and then stands; an answer whose output is cut mid-sentence may continue within the budget.
+    model = Mock()
+    model.query.side_effect = [f'Sentence {i}.' for i in range(2, 15)] + ['Final sentence.\nDONE']
+    with patch('conversation_reply.time.perf_counter', side_effect=[0, 500]):
+        text, status = conversation_reply.finish(model, 'Explain.', 'Astra', 'Sentence 1.')
+    assert status == 'complete_without_done' and model.query.call_count == 1 and text == 'Sentence 1. Sentence 2.'
+    model = Mock()
+    model.query.side_effect = ['Sentence one and the second. Sentence two and the',
+                               'Sentence two and the third. Sentence three and the',
+                               'Sentence three and the last. Final sentence.\nDONE']
+    text, status = conversation_reply.finish(model, 'Explain.', 'Astra', 'Sentence one and the', max_rounds=3)
+    assert status == 'done' and model.query.call_count == 3 and text.endswith('Final sentence.')
+
+
+def test_model_failure_sentinel_is_not_spoken_or_retried_as_prose(monkeypatch):
+    # These cases exercise the explicitly enabled legacy status-repair path.
+    monkeypatch.setenv("ASTRA_REPLY_STATUS_REPAIR", "1")
+    from llm import OFFLINE_REPLY
+    model, emit = Mock(), Mock()
+    text, status = conversation_reply.finish(model, 'Explain.', 'Astra', OFFLINE_REPLY, emit=emit)
+    assert text == '' and status == 'generation_failed'
+    emit.assert_not_called()
+    model.query.assert_not_called()
+    model.query.return_value = OFFLINE_REPLY
+    text, status = conversation_reply.finish(model, 'Explain.', 'Astra', 'One valid sentence.', emit=emit)
+    assert text == 'One valid sentence.' and status == 'generation_failed'
+    assert model.query.call_count == 1
+
+
 def test_app_delivery_keeps_long_completed_reply_without_a_length_penalty():
     import ast
     from pathlib import Path
@@ -17,7 +51,8 @@ def test_app_delivery_keeps_long_completed_reply_without_a_length_penalty():
     node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == '_deliver_reply')
     record_utterance, skills_mock, timing = Mock(), Mock(), Mock()
     namespace = {'brain':SimpleNamespace(_early_spoken='', _after_breath='', _speech_completion='done'),
-                 'log':Mock(), 'mouth':None, '_record_utterance':record_utterance}
+                 'log':Mock(), 'mouth':None, '_record_utterance':record_utterance,
+                 '_chat_display':lambda text: text}
     exec(compile(ast.Module(body=[node],type_ignores=[]),'app.py','exec'),namespace)
     reply = 'This is a complete useful sentence. ' * 12
     with patch.dict('sys.modules', {'skills':skills_mock, 'token_account':Mock()}), patch.object(response_timing,'record',timing):
@@ -44,9 +79,12 @@ def test_bold_answer_and_json_data_are_not_silently_dropped():
     assert conversation_reply._visible_reply('**My analysis of the user\'s request is complete.**') == ''
 
 
-def test_sentences_continue_until_explicit_done_without_repeating():
+def test_sentences_continue_until_explicit_done_without_repeating(monkeypatch):
+    # These cases exercise the explicitly enabled legacy status-repair path.
+    monkeypatch.setenv("ASTRA_REPLY_STATUS_REPAIR", "1")
+    # one repair round is offered to a complete answer without DONE; the model may use it to finish (with DONE)
     model = Mock()
-    model.query.side_effect = ['Here is the second part.', 'The final part is here.\nDONE']
+    model.query.side_effect = ['Here is the second part. The final part is here.\nDONE']
     heard, states = [], []
     text, status = conversation_reply.finish(model, 'Explain it', 'Astra', 'Here is the first part.',
                                              emit=heard.append, on_status=states.append)
@@ -54,7 +92,7 @@ def test_sentences_continue_until_explicit_done_without_repeating():
     assert states == ['done']
     assert heard == ['Here is the first part.', 'Here is the second part.', 'The final part is here.']
     assert text == ' '.join(heard)
-    assert model.query.call_count == 2
+    assert model.query.call_count == 1
     # LLMClient appends the prompt after history. Repeating the original
     # question here used to ask for a new answer on every continuation.
     assert model.query.call_args.args[0] != 'Explain it'
@@ -70,7 +108,9 @@ def test_no_extra_generation_after_done_and_no_character_clip():
     model.query.assert_not_called()
 
 
-def test_done_inside_a_sentence_is_not_a_control_signal():
+def test_done_inside_a_sentence_is_not_a_control_signal(monkeypatch):
+    # These cases exercise the explicitly enabled legacy status-repair path.
+    monkeypatch.setenv("ASTRA_REPLY_STATUS_REPAIR", "1")
     model = Mock()
     model.query.return_value = 'DONE'
     text, status = conversation_reply.finish(model, 'Explain', 'Astra', 'The button says DONE on its face.')
@@ -89,7 +129,9 @@ def test_inline_done_after_a_sentence_is_not_spoken():
     model.query.assert_not_called()
 
 
-def test_guard_empty_and_failure_are_not_completion():
+def test_guard_empty_and_failure_are_not_completion(monkeypatch):
+    # These cases exercise the explicitly enabled legacy status-repair path.
+    monkeypatch.setenv("ASTRA_REPLY_STATUS_REPAIR", "1")
     for output, expected in [('', 'empty_output'), (RuntimeError('offline'), 'generation_failed')]:
         model = Mock()
         if isinstance(output, Exception):
@@ -99,8 +141,8 @@ def test_guard_empty_and_failure_are_not_completion():
         text, status = conversation_reply.finish(model, 'Explain', 'Astra', 'I began my answer.')
         assert text == 'I began my answer.'
         assert status == expected
-    text, status = conversation_reply.finish(Mock(), 'Explain', 'Astra', 'I began my answer.', max_rounds=1)
-    assert status == 'guard_limit'
+    text, status = conversation_reply.finish(Mock(), 'Explain', 'Astra', 'I began my answer.', max_rounds=0)
+    assert status == 'limit' and text == 'I began my answer.'   # no continuation budget: the controller ends it, the text stands
 
 
 def test_interrupt_prevents_more_speech_and_generation():

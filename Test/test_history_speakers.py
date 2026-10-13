@@ -85,7 +85,7 @@ def test_a_system_ask_with_no_account_of_a_speaker_gets_no_line(on):
     b = _bare("", "")
     assert b._speaker_line() == ""
     b._record_turn("do you want to sleep?", "Not yet.")
-    assert b.conversation_history[0] == {"role": "user", "content": "do you want to sleep?"}
+    assert b.conversation_history[0] == {"role": "user", "content": "do you want to sleep?", "speaker": ""}
 
 
 def test_a_named_speaker_is_named(on):
@@ -103,13 +103,13 @@ def test_the_history_cap_still_holds(on):
     assert b.conversation_history[0]["content"] == "Zed said: m3"
 
 
-def test_with_the_flag_off_nothing_changes(off):
+def test_labels_can_be_hidden_without_losing_identity(off):
     b = _bare("Zed", "said so")
     b._record_turn("hello there", "Hello.")
-    assert b.conversation_history[0] == {"role": "user", "content": "hello there"}
+    assert b.conversation_history[0] == {"role": "user", "content": "hello there", "speaker": "Zed"}
     assert b._history_snapshot()[0] == {"role": "user", "content": "hello there"}
-    assert b._growth_row("hello there", "Hello.") == "User said: hello there | I replied: Hello."
-    assert b._interlocutor_id() == "jasper"
+    assert b._growth_row("hello there", "Hello.") == "Zed said: hello there | I replied: Hello."
+    assert b._interlocutor_id() == "zed"
     b._speaker, b._speaker_how = "", "could not tell"
     assert b._speaker_line() == ""
     # rewind on the typed text is the old behaviour, and it still drops the
@@ -124,3 +124,18 @@ def test_think_takes_its_line_from_speaker_line():
     src = inspect.getsource(brain_mod.Brain.think)
     assert "self._speaker_line()" in src
     assert "Talking to me: " not in src
+
+
+@pytest.mark.parametrize("labels", ["0", "1"])
+def test_identical_words_keep_separate_people_and_unknown_identity(monkeypatch, labels):
+    monkeypatch.setenv("ASTRA_HISTORY_SPEAKERS", labels)
+    b = _bare()
+    rows, identities = [], []
+    for speaker in ("Zed", "Jasper", ""):
+        b._speaker, b._speaker_how = speaker, "said so" if speaker else "could not tell"
+        b._record_turn("I like blue", "Understood.")
+        rows.append(b._growth_row("I like blue", "Understood."))
+        identities.append(b._interlocutor_id())
+    assert identities == ["zed", "jasper", "someone"]
+    assert [entry["speaker"] for entry in b.conversation_history if entry["role"] == "user"] == ["Zed", "Jasper", ""]
+    assert rows == [f"{who} said: I like blue | I replied: Understood." for who in ("Zed", "Jasper", "Someone")]

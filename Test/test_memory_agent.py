@@ -168,10 +168,17 @@ class MemoryAgentTests(unittest.TestCase):
                 self.evidence=json.loads(kwargs['system'].split('\nEvidence: ',1)[1])
                 return 'Generated answer'
         model=Model()
-        answer,_=memory_agent.run(model,'Who am I?','Rowan',how_known='assumed, by sight',
-            recent=[{'role':'user','content':'My name is Other','speaker':'Other'}])
+        # 2026-09-16: the conversation evidence is the journal's recent dialogue (each exchange labelled by who spoke),
+        # not the speaker's own statements; another speaker's words can never be attributed to this speaker. An empty
+        # temp journal here: no exchange at all, and the old key is gone.
+        import tempfile, turn_journal
+        from unittest.mock import patch
+        with patch.object(turn_journal, 'PATH', Path(tempfile.mkdtemp()) / 'turns.sqlite3'):
+            answer,_=memory_agent.run(model,'Who am I?','Rowan',how_known='assumed, by sight',
+                recent=[{'role':'user','content':'My name is Other','speaker':'Other'}])
         self.assertEqual(answer,'Generated answer')
         self.assertEqual(model.evidence['current_speaker']['name'],'Rowan')
         self.assertEqual(model.evidence['current_speaker']['how_known'],'assumed, by sight')
-        self.assertEqual(model.evidence['recent_user_statements'],[])
+        self.assertNotIn('recent_user_statements', model.evidence)
+        self.assertEqual(model.evidence['recent_dialogue']['exchanges'],[])
         self.assertFalse(model.evidence['personal_fact_saved'])

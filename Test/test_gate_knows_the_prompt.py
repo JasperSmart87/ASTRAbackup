@@ -49,6 +49,21 @@ body = pytest.importorskip("astra_tools.body")
 SRC = io.open(os.path.join(ROOT, "dream.py"), encoding="utf-8").read()
 
 
+@pytest.fixture(autouse=True)
+def _recorded_body_vocabulary(monkeypatch):
+    """Observed fixture data, independent of her rolling personal export.
+
+    Counted events need not survive the bounded arrived-instance sample.
+    The joint name is known because this fixture actually records its tag.
+    """
+    import body_log
+    recorded = [{"ts": 1000.0, "vagalTone": 0.5, "muscle": 0.25,
+                 "arrived": [{"kind": "proprio_strain", "tag": "leftHipAbd"}],
+                 "eventCounts": {"weight_shift": 12, "reach_limit": 1}}]
+    monkeypatch.setattr(body, 'rows', lambda path=None: recorded)
+    monkeypatch.setattr(body_log, 'window', lambda hours=48.0: recorded)
+
+
 def _split(text):
     """The bracket, split the way dream.py splits it now."""
     out = []
@@ -69,13 +84,10 @@ def _vocabularies():
     for grp in (dream.Subconscious._URGE_MOVES or {}).values():
         els.update(str(n).lower() for n in (grp or ()))
     els.update(str(n).lower() for n in (motor_memory.by_move() or {}))
-    for r in body.rows()[-400:]:
-        for a in (r.get("arrived") or []):
-            if isinstance(a, dict):
-                if a.get("kind"):
-                    els.add(str(a["kind"]).lower())
-                if a.get("tag"):
-                    els.add(str(a["tag"]).lower())
+    import body_log
+    observed = body_log.event_vocabulary(hours=48.0)
+    for values in observed.values():
+        els.update(str(name).lower() for name in values)
     els.update(("grounded", "unsupported", "unfalsifiable", "unchecked",
                 "abstained", "depth"))
     els.update(str(n).lower() for n in (people.known_names() or ()))

@@ -5,6 +5,8 @@ Each successful mutation and its event commit in one SQLite transaction.
 """
 from contextlib import contextmanager
 import json
+import math
+import os
 from pathlib import Path
 import sqlite3
 import time
@@ -50,9 +52,31 @@ def _store(db, item, action, actor):
                (item['id'], json.dumps(item)))
 
 
-def create(title, purpose, participant='', actor='Astra'):
+def _review_at(minutes, now):
+    if minutes is None:
+        return None
+    if (isinstance(minutes, bool) or not isinstance(minutes, (int, float))
+            or not math.isfinite(minutes) or not 0 <= minutes <= 43200):
+        raise ValueError('Review delay must be 0 to 43200 minutes; 0 clears it.')
+    return now + minutes * 60 if minutes else None
+
+
+def ready_for_review(item, now):
+    """An invitation to reconsider, never an automatic resume."""
+    due = item.get('review_at')
+    if item.get('participants') or not item.get('next_step'):
+        return False
+    if due is not None and (isinstance(due, bool) or not isinstance(due, (int, float))
+                            or not math.isfinite(due) or due > now):
+        return False
+    return item.get('state') == 'active' or (item.get('state') == 'paused' and due is not None)
+
+
+def create(title, purpose, participant='', actor='Astra', notebook='', next_step='', review_after_minutes=None):
     title = _text(title, 'Title', 120)
     purpose = _text(purpose, 'Purpose', 1000)
+    notebook = _text(notebook, 'Notebook', 50000, required=False)
+    next_step = _text(next_step, 'Next step', 1000, required=False)
     participants = []
     if participant:
         import person_memory
@@ -62,8 +86,9 @@ def create(title, purpose, participant='', actor='Astra'):
         participants = [{'id': person['person_id'], 'name': person['canonical_name']}]
     now = time.time()
     item = {'id': str(uuid.uuid4()), 'title': title, 'purpose': purpose, 'participants': participants,
-            'state': 'active', 'notebook': '', 'next_step': '', 'outcome': '', 'revision': 1,
+            'state': 'active', 'notebook': notebook, 'next_step': next_step, 'outcome': '', 'revision': 1,
             'created_at': now, 'updated_at': now}
+    item['review_at'] = _review_at(review_after_minutes, now)
     with database() as db:
         _store(db, item, 'created', actor)
     return item
@@ -87,11 +112,15 @@ def listing(participant=''):
     return sorted(items, key=lambda i: i['updated_at'], reverse=True)
 
 
-def change(identity, revision, action, notebook=None, next_step=None, outcome='', actor='Astra'):
+def change(identity, revision, action, notebook=None, next_step=None, outcome='', actor='Astra', review_after_minutes=None):
     if isinstance(revision, bool) or not isinstance(revision, int):
         raise ValueError('Read the activity first and use its integer revision.')
     if action not in ('save', 'pause', 'resume', 'finish'):
         raise ValueError('Choose save, pause, resume, or finish.')
+    if review_after_minutes is not None:
+        _review_at(review_after_minutes, time.time())
+        if action == 'finish' and review_after_minutes:
+            raise ValueError('A completed activity cannot schedule a review.')
     if notebook is not None:
         notebook = _text(notebook, 'Notebook', 50000, required=False)
     if next_step is not None:
@@ -100,14 +129,21 @@ def change(identity, revision, action, notebook=None, next_step=None, outcome=''
         db.execute('BEGIN IMMEDIATE')
         item = _read(db, identity)
         if item['revision'] != revision:
+            if os.environ.get('ASTRA_ACTIVITY_REVISION_HINT', '1') != '0':
+                raise ValueError(_conflict_hint(item, revision))
             raise ValueError('The activity changed. Read the current version before saving; your edit was not applied. '
                              'For read_activity, supply identity only and omit revision to avoid reading an old snapshot.')
         if item['state'] == 'completed':
             raise ValueError('This activity is completed. Start a new activity for further work.')
         if action == 'resume' and item['state'] != 'paused':
             raise ValueError('Only a paused activity can resume.')
-        if action == 'pause' and item['state'] != 'active':
-            raise ValueError('Only an active activity can pause.')
+        if action == 'pause' and item['state'] not in ('active', 'paused'):
+            raise ValueError('Only an active or paused activity can pause.')
+        if (action == 'pause' and item['state'] == 'paused'
+                and notebook in (None, item['notebook'])
+                and next_step in (None, item['next_step'])
+                and review_after_minutes in (None, 0) and item.get('review_at') is None):
+            return dict(item, unchanged=True)
         if notebook is not None:
             item['notebook'] = notebook
         if next_step is not None:
@@ -124,8 +160,25 @@ def change(identity, revision, action, notebook=None, next_step=None, outcome=''
             item['state'] = 'active'
         item['revision'] += 1
         item['updated_at'] = time.time()
+        if action in ('finish', 'pause', 'resume'):
+            item['review_at'] = None
+        if review_after_minutes is not None:
+            item['review_at'] = _review_at(review_after_minutes, item['updated_at'])
         _store(db, item, action, actor)
     return item
+
+
+def _conflict_hint(item, revision):
+    """2026-10-07 tools audit (ASTRA_ACTIVITY_REVISION_HINT, default on): 53 stale-revision saves in 30
+    days each cost a read round. Give the current revision and a short excerpt so one retry can work.
+    No rebase: nothing is merged or saved here."""
+    notebook = str(item.get('notebook') or '')
+    excerpt = notebook if len(notebook) <= 400 else notebook[:120] + ' ... ' + notebook[-260:]
+    return (f"The activity changed: revision {revision} is stale; current_revision is {item['revision']}. "
+            f'Your edit was not applied. Current notebook ({len(notebook)} characters): "{excerpt}". '
+            f"Current next_step: \"{str(item.get('next_step') or '')[:160]}\". "
+            f"To save, call update_activity again with revision {item['revision']} and the full notebook text "
+            'to keep (a save replaces the whole notebook).')
 
 
 def history(identity):
@@ -141,12 +194,27 @@ def context(participant=''):
                      + '). Next saved step: ' + (i['next_step'] or 'not chosen')[:160] for i in items)
 
 
+def review_context(now=None):
+    """Only due personal intentions belong in an unprompted waking beat."""
+    now = time.time() if now is None else now
+    items = [i for i in listing() if ready_for_review(i, now)]
+    items.sort(key=lambda i: (i.get('review_at') or i['updated_at'], i['id']))
+    return '\n'.join(i['title'] + ': ' + i['next_step'][:160] for i in items[:2])
+
+
 def tool(action='list', identity='', revision=0, title='', purpose='', participant='',
-         notebook=None, next_step=None, outcome=''):
+         notebook=None, next_step=None, outcome='', review_after_minutes=None):
     if action == 'list':
         return json.dumps([{k:v for k,v in i.items() if k != 'notebook'} for i in listing(participant)])
     if action == 'read':
         return json.dumps(get(identity))
+    if action == 'evidence':
+        import activity_evidence
+        return json.dumps(activity_evidence.trace(identity))
     if action == 'create':
-        return json.dumps(create(title, purpose, participant))
-    return json.dumps(change(identity, revision, action, notebook, next_step, outcome))
+        return json.dumps(create(title, purpose, participant,
+                                 notebook=notebook if notebook is not None else '',
+                                 next_step=next_step if next_step is not None else '',
+                                 review_after_minutes=review_after_minutes))
+    return json.dumps(change(identity, revision, action, notebook, next_step, outcome,
+                             review_after_minutes=review_after_minutes))

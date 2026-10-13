@@ -132,9 +132,15 @@ class AffectManager:
         with self._lock:
             self._settle()
             s = self.cfg.nudge_scale
-            self._state["valence"] = _clamp(self._state["valence"] + s * valence)
-            self._state["arousal"] = _clamp(self._state["arousal"] + s * arousal)
-            self._state["curiosity"] = _clamp(self._state["curiosity"] + s * curiosity)
+            # Soft ceiling (ASTRA_AFFECT_SOFT_CEILING, default on): a push away from
+            # neutral shrinks with the room left on its axis, so repeated beats approach
+            # the edge instead of sitting on the clamp; a push back keeps full strength.
+            soft = os.environ.get("ASTRA_AFFECT_SOFT_CEILING", "1") == "1"
+            for axis, push in (("valence", valence), ("arousal", arousal), ("curiosity", curiosity)):
+                step = s * push
+                if soft and step * self._state[axis] > 0:
+                    step *= 1.0 - min(1.0, abs(self._state[axis]))
+                self._state[axis] = _clamp(self._state[axis] + step)
             self._state["ts"] = time.time()
             self._persist()
 

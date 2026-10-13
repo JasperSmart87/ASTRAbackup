@@ -11,7 +11,9 @@ def calculate(expression):
     try:
         root = ast.parse(expression, mode='eval')
     except (SyntaxError, RecursionError) as error:
-        raise ValueError('Invalid arithmetic expression.') from error
+        raise ValueError('Invalid arithmetic expression. Supply one numeric expression, '
+                         'not an equation or assignment. Substitute known values for names '
+                         'and sequence terms, and close every parenthesis.') from error
     if sum(1 for _ in ast.walk(root)) > 128:
         raise ValueError('Expression is too complex.')
 
@@ -44,13 +46,18 @@ def calculate(expression):
                 if right.denominator != 1 or abs(right) > 32:
                     raise ValueError('Exponent must be an integer from -32 to 32.')
                 value = left ** int(right)
-            else: raise ValueError('Unsupported arithmetic operator.')
+            elif isinstance(node.op, ast.BitXor):
+                raise ValueError('The ^ operator is not supported. For exponentiation use ** '
+                                 '(for example, 12**2). Retry the complete expression with the intended operator.')
+            else: raise ValueError('Unsupported arithmetic operator. Use + - * / // % ** only.')
             return bounded(value)
-        raise ValueError('Use numbers, parentheses and + - * / // % ** only. No names or code.')
+        raise ValueError('Use numbers, parentheses and + - * / // % ** only. No names or code. '
+                         'pi, sqrt and other functions are unsupported. Do not retry them in another syntax. '
+                         'A finite decimal approximation changes the expression; its exact fraction is not the exact original irrational value.')
 
     try:
         result = visit(root.body)
     except (ZeroDivisionError, OverflowError) as error:
         raise ValueError('Undefined arithmetic result.') from error
     return {'expression': expression, 'exact': str(result), 'state_changed': False,
-            'meaning': 'Exact value of this expression. The model must check that the expression matches the task.'}
+            'meaning': 'Exact value of the supplied numeric literals only. If a decimal approximates pi or a square root, this fraction is not the exact value of the original expression. The model must check that the expression matches the task.'}

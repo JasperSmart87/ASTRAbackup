@@ -9,8 +9,8 @@ class YieldToText:
         self.interrupted = False
 
     def __call__(self, input_ids=None, scores=None, **kwargs):
-        from gpu_slot import waiting
-        self.interrupted = self.interrupted or waiting('architect')
+        from gpu_slot import foreground_requested
+        self.interrupted = self.interrupted or foreground_requested()
         return self.interrupted
 
     def result(self, text):
@@ -26,7 +26,7 @@ class CaptionStop:
 
     def __call__(self, input_ids, scores=None, **kwargs):
         text = self.tokenizer.decode(input_ids[0][self.input_length:], skip_special_tokens=True)
-        return len(re.findall(r'[.!?](?=\s|$)', text.strip())) >= self.sentences
+        return len(re.findall(r'(?<!\d)[.!?](?=\s|$)', text.strip())) >= self.sentences
 
 
 def _linear_patches(self, hidden_states):
@@ -51,3 +51,20 @@ def optimise_patch_embedding(model):
         return False
     patch.forward = types.MethodType(_linear_patches, patch)
     return True
+
+
+class GenerationDeadline:
+    """Cooperative token-boundary deadline, not a GPU-kernel interrupt."""
+    def __init__(self):
+        import os, time
+        try:
+            seconds = max(10.0, min(180.0, float(os.environ.get('ASTRA_VISION_TIMEOUT_S', '60'))))
+        except ValueError:
+            seconds = 60.0
+        self.deadline = time.monotonic() + seconds
+        self.expired = False
+
+    def __call__(self, input_ids=None, scores=None, **kwargs):
+        import time
+        self.expired = self.expired or time.monotonic() >= self.deadline
+        return self.expired

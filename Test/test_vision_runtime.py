@@ -28,3 +28,32 @@ def test_caption_stop_waits_for_complete_sentences():
     assert not stop([[0]+list(map(ord,'A person is seated. The camera moves'))])
     assert stop([[0]+list(map(ord,'A person is seated. The camera moves closer.'))])
     assert not stop([[0]+list(map(ord,'A label says 3.5 seconds.'))])
+
+
+def test_caption_numbered_list_does_not_end_at_empty_first_item():
+    tokenizer=SimpleNamespace(decode=lambda ids, **kw: ''.join(chr(n) for n in ids))
+    stop=CaptionStop(tokenizer,1,2)
+    assert not stop([[0]+list(map(ord,'This is a scene. The video shows: 1. '))])
+    assert stop([[0]+list(map(ord,'This is a scene. The video shows: 1. A person turns.'))])
+
+
+def test_vision_deadline_stays_expired(monkeypatch):
+    import time
+    from vision_runtime import GenerationDeadline
+    monkeypatch.setenv('ASTRA_VISION_TIMEOUT_S','10')
+    monkeypatch.setattr(time,'monotonic',lambda:100)
+    stop=GenerationDeadline()
+    assert not stop()
+    monkeypatch.setattr(time,'monotonic',lambda:111)
+    assert stop() and stop.expired
+
+
+def test_background_vision_yields_only_to_foreground_requests(monkeypatch):
+    import gpu_slot
+    from vision_runtime import YieldToText
+    monkeypatch.setattr(gpu_slot,'waiting',lambda who:True)
+    monkeypatch.setattr(gpu_slot,'foreground_requested',lambda:False)
+    stop=YieldToText()
+    assert not stop()
+    monkeypatch.setattr(gpu_slot,'foreground_requested',lambda:True)
+    assert stop()

@@ -165,9 +165,10 @@ function render(report) {
     box.appendChild(t);
     outEl.appendChild(box);
   }
-  verdictEl.className = report.ok ? "pass" : "fail";
-  verdictEl.textContent = report.ok
-    ? `PASS  ${report.totals.passed} checks`
+  verdictEl.className = report.complete === false ? "skip" : report.ok ? "pass" : "fail";
+  verdictEl.textContent = report.complete === false
+    ? `INCOMPLETE  ${report.totals.requiredChecksSkipped} required checks unavailable`
+    : report.ok ? `PASS  ${report.totals.passed} checks`
     : `FAIL  ${report.totals.failed} of ${report.totals.passed + report.totals.failed}`;
 }
 
@@ -211,9 +212,10 @@ document.getElementById("repeat").onclick = async () => {
         `${rep.totals.fail} stable fail, ${rep.totals.flaky} FLAKY`);
     for (const f of rep.failing) log("FAIL   " + f);
     for (const f of rep.flaky) log("FLAKY  " + f);
-    verdictEl.className = rep.ok ? "pass" : "fail";
-    verdictEl.textContent = rep.ok
-      ? `PASS  ${rep.totals.pass} stable`
+    verdictEl.className = rep.complete === false ? "skip" : rep.ok ? "pass" : "fail";
+    verdictEl.textContent = rep.complete === false
+      ? `INCOMPLETE  ${rep.incompleteRuns} runs · ${rep.totals.fail} fail · ${rep.totals.flaky} flaky`
+      : rep.ok ? `PASS  ${rep.totals.pass} stable`
       : `${rep.totals.fail} fail · ${rep.totals.flaky} flaky`;
     window.__animVetRepeat = rep;
   } catch (e) {

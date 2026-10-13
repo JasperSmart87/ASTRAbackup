@@ -72,7 +72,7 @@ assert.equal(legacy.serialize().previousCalibration.cost.wave.count, 10000);
 const versionTwo = {...model.serialize(), measurementVersion:2,
   previousCalibration:legacy.serialize().previousCalibration};
 const migrated = new BodySchema({model:versionTwo});
-assert.equal(migrated.snapshot().measurementVersion,4);
+assert.equal(migrated.snapshot().measurementVersion,6);
 assert.equal(migrated.snapshot().known.length,0);
 assert.equal(migrated.serialize().previousCalibration.measurementVersion,2);
 assert.equal(migrated.serialize().previousCalibration.earlier.cost.wave.count,10000);
@@ -80,6 +80,10 @@ const versionThree=new BodySchema({model:{...model.serialize(),measurementVersio
 assert.equal(versionThree.snapshot().known.length,0);
 assert.equal(versionThree.serialize().previousCalibration.measurementVersion,3);
 assert.deepEqual(versionThree.serialize().previousCalibration.cost,model.serialize().cost);
+const versionFour=new BodySchema({model:{...model.serialize(),measurementVersion:4}});
+assert.equal(versionFour.snapshot().known.length,0);
+assert.equal(versionFour.serialize().previousCalibration.measurementVersion,4);
+assert.deepEqual(versionFour.serialize().previousCalibration.cost,model.serialize().cost);
 const restored = new BodySchema({model: JSON.parse(JSON.stringify(model.serialize()))});
 assert.equal(restored.choose(options, p, {energy: .9}).id, choose());
 assert.deepEqual(restored.affords('point', p, {energy: .9}).prediction_error,
@@ -96,3 +100,8 @@ console.log(JSON.stringify({passed: true, initial_choice: before,
   first_error: errors[0], final_error: errors.at(-1),
   first_changed_error: changedErrors[0], final_changed_error: changedErrors.at(-1),
   kind: 'Controlled synthetic sensory inputs to the production learner, not a live-body or subjective-experience test.'}, null, 2));
+
+const versionFive=new BodySchema({model:{...model.serialize(),measurementVersion:5}});
+assert.equal(versionFive.snapshot().known.length,0);
+assert.equal(versionFive.serialize().previousCalibration.measurementVersion,5);
+assert.deepEqual(versionFive.serialize().previousCalibration.cost,model.serialize().cost);

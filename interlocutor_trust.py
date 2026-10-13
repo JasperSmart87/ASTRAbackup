@@ -40,6 +40,9 @@ import re
 import tempfile
 import threading
 import time
+import copy
+from functools import wraps
+from retained_state import read_json, write_json, path_lock, StateReadError, finite
 from typing import Any, Dict, List, Optional, Tuple
 from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
 
@@ -140,22 +143,45 @@ _PRESSURE_PATTERNS: List[re.Pattern] = [
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def _atomic_write(path: str, data: Any) -> None:
-    directory = os.path.dirname(os.path.abspath(path))
-    os.makedirs(directory, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=directory, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        _durable_replace(tmp, path)
-    except Exception:
-        if os.path.exists(tmp):
+    write_json(path, data, _validate_state)
+
+
+def _validate_state(state):
+    if not isinstance(state, dict):
+        raise ValueError("trust book must be an object")
+    for e in state.values():
+        if not isinstance(e, dict):
+            raise ValueError("invalid trust entry")
+        for field in ("alpha", "beta"):
+            n = finite(e.get(field))
+            if n is None or n <= 0:
+                raise ValueError("trust weights must be finite and positive")
+        if finite(e["alpha"] + e["beta"]) is None:
+            raise ValueError("trust weights overflow")
+        if type(e.get("vouched")) is not bool or not isinstance(e.get("hits"), list):
+            raise ValueError("invalid trust metadata")
+        if any(not isinstance(hit, dict) or finite(hit.get("ts")) is None
+               for hit in e["hits"]):
+            raise ValueError("invalid trust hits")
+        if finite(e.get("last_seen")) is None:
+            raise ValueError("invalid trust timestamp")
+
+
+def _mutation(fn):
+    @wraps(fn)
+    def mutate(self, *args, **kwargs):
+        with self._lock, path_lock(self.state_path):
+            # Refresh under the shared path lock so two instances cannot
+            # overwrite each other's successfully persisted observations.
+            state = self._load()
+            previous = copy.deepcopy(state)
+            self._state = state
             try:
-                os.remove(tmp)
-            except OSError:
-                pass
-        raise
+                return fn(self, *args, **kwargs)
+            except Exception:
+                self._state = previous
+                raise
+    return mutate
 
 
 # ── Core class ────────────────────────────────────────────────────────────────
@@ -177,22 +203,17 @@ class InterlocutorTrust:
             )
         self.state_path = state_path
         self._lock = threading.RLock()
-        self._state: Dict[str, Any] = self._load()
+        self._state: Dict[str, Any] = {}
+        try:
+            self._state = self._load()
+        except StateReadError as exc:
+            log.warn(f"Trust book unavailable; retaining existing bytes: {exc}")
 
     def _load(self) -> Dict[str, Any]:
-        if os.path.exists(self.state_path):
-            try:
-                with open(self.state_path, "r", encoding="utf-8") as f:
-                    return json.load(f)
-            except Exception as e:
-                log.warn(f"Could not load interlocutor trust state: {e}")
-        return {}
+        return read_json(self.state_path, {}, _validate_state)
 
     def _persist(self) -> None:
-        try:
-            _atomic_write(self.state_path, self._state)
-        except Exception as e:
-            log.warn(f"Could not persist interlocutor trust: {e}")
+        _atomic_write(self.state_path, self._state)
 
     def _ensure(self, iid: str) -> Dict[str, Any]:
         """Return (creating if absent) the state entry for interlocutor iid."""
@@ -225,7 +246,7 @@ class InterlocutorTrust:
                 "alpha": round(e["alpha"], 3),
                 "beta": round(e["beta"], 3),
                 "vouched": e["vouched"],
-                "hits": e["hits"][-10:],  # last 10 pattern hits
+                "hits": copy.deepcopy(e["hits"][-10:]),
                 "last_seen": e.get("last_seen"),
                 "gate_open_for_questions": t >= QUESTION_EXPLORATION_THRESHOLD,
                 "gate_open_for_claims": t >= CLAIM_TRUST_THRESHOLD,
@@ -250,6 +271,7 @@ class InterlocutorTrust:
         return sorted([self.snapshot(i) for i in ids],
                       key=lambda x: x["trust"], reverse=True)
 
+    @_mutation
     def observe_outcome(self, iid: str, verified: bool,
                         weight: float = 1.0) -> float:
         """
@@ -258,6 +280,8 @@ class InterlocutorTrust:
         verified=False → beta += weight  (claim was false)
         Returns new trust value.
         """
+        if type(verified) is not bool or finite(weight) is None or weight <= 0:
+            raise ValueError("outcome requires boolean adjudication and positive finite weight")
         with self._lock:
             e = self._ensure(iid)
             if verified:
@@ -270,6 +294,7 @@ class InterlocutorTrust:
             self._persist()
         return self.trust(iid)
 
+    @_mutation
     def scan_input(self, iid: str, text: str,
                    is_question: bool = False) -> Tuple[bool, str]:
         """
@@ -339,6 +364,7 @@ class InterlocutorTrust:
 
         return flagged, reason
 
+    @_mutation
     def vouch(self, iid: str, boost: float = 5.0) -> float:
         """
         Admin-only: give interlocutor a trust head-start.
@@ -346,6 +372,8 @@ class InterlocutorTrust:
         Trust still moves on evidence — vouch just sets a friendlier prior.
         Returns new trust value.
         """
+        if finite(boost) is None or boost <= 0:
+            raise ValueError("vouch boost must be positive and finite")
         with self._lock:
             e = self._ensure(iid)
             e["alpha"] += boost
@@ -355,6 +383,7 @@ class InterlocutorTrust:
             self._persist()
         return self.trust(iid)
 
+    @_mutation
     def reset(self, iid: str) -> None:
         """Admin-only: reset interlocutor to cold prior."""
         with self._lock:
@@ -363,6 +392,7 @@ class InterlocutorTrust:
                 self._persist()
                 log.info(f"[ITRUST] {iid}: reset to cold prior")
 
+    @_mutation
     def decay_toward_prior(self, iid: str) -> None:
         """
         Slow regression of alpha/beta toward their defaults.
@@ -375,6 +405,7 @@ class InterlocutorTrust:
             e["beta"] += DECAY_RATE * (DEFAULT_BETA - e["beta"])
             self._persist()
 
+    @_mutation
     def touch(self, iid: str) -> None:
         """Record that this interlocutor was seen now."""
         with self._lock:

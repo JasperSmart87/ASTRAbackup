@@ -48,8 +48,10 @@ from __future__ import annotations
 
 import os
 import re
+import math
 import tempfile
 import time
+import threading
 from typing import Any, Iterable, List, Optional, Tuple
 
 from config import CONFIG
@@ -57,10 +59,12 @@ from config import CONFIG
 _OFFLINE_REPLY = "Cognitive error: neural link severed."
 from log import get_logger
 from atomic_io import replace_with_retry as _durable_replace  # WinError 5 race: see atomic_io
+from loom import _jaccard, overlap_tokens as _overlap_tokens  # one token/overlap helper (2026-10-12)
 
 log = get_logger("CURATOR")
+_LESSONS_LOCK = threading.RLock()
+_POLICY_PREFIX = "[POLICY HEURISTIC; scientific claims unverified] "
 
-_TOKEN_RE = re.compile(r"\w+")
 _STOP = {
     "the", "a", "an", "and", "or", "of", "to", "in", "on", "is", "it", "i", "my",
     "this", "that", "with", "for", "as", "by", "be", "was", "are", "at", "you",
@@ -68,14 +72,7 @@ _STOP = {
 
 
 def _tokens(text: str) -> set:
-    return {t for t in _TOKEN_RE.findall((text or "").lower())
-            if t not in _STOP and len(t) > 2}
-
-
-def _jaccard(a: set, b: set) -> float:
-    if not a or not b:
-        return 0.0
-    return len(a & b) / len(a | b)
+    return _overlap_tokens(text, _STOP, _POLICY_PREFIX)
 
 
 def _atomic_write_lessons(path: str, lessons: List[str]) -> None:
@@ -155,23 +152,40 @@ class Curator:
         # coping gate correctly blocked ONE LINE LATER -- an ungated side
         # door into the same superstition vector Phase 3 closed. Same rule
         # as coping/Loom: surprise is the precondition of learning.
+        # Automatic lessons are policy changes, so an absent outcome signal
+        # cannot be treated as evidence that a recent history pattern worked.
         _prov = getattr(self, "advantage_provider", None)
-        if _prov is not None:
-            try:
-                _adv = _prov()
-            except Exception as _ape:  # noqa: BLE001
-                _adv = None
-                log.warn(f"[CURATOR] advantage provider raised ({_ape}) -- "
-                         "lesson gate inert this tick.")
-            try:
-                _thr = float(os.environ.get("ASTRA_LESSON_ADV_MIN", "0.15"))
-            except ValueError:
-                _thr = 0.15
-            if _adv is not None and abs(float(_adv)) < _thr:
-                log.info(f"[CURATOR] lesson GATED: |advantage|="
-                         f"{abs(float(_adv)):.2f} < {_thr:.2f} -- an expected "
-                         "outcome teaches nothing (Phase 3 gate).")
+        if not callable(_prov):
+            log.info("[CURATOR] lesson GATED: no outcome advantage provider.")
+            return None
+        try:
+            _raw_adv = _prov()
+            if _raw_adv is None:
+                # A cycle with no completed outcome is expected while the
+                # bridge is idle or cooling.  Treat it as unavailable and
+                # close the learning gate without turning normal operation
+                # into a warning storm.
+                log.info("[CURATOR] lesson GATED: outcome advantage unavailable (no outcome yet).")
                 return None
+            if isinstance(_raw_adv, bool):
+                return None
+            _adv = float(_raw_adv)
+        except Exception as _ape:  # noqa: BLE001
+            log.warn(f"[CURATOR] lesson GATED: outcome advantage unavailable ({_ape}).")
+            return None
+        if not math.isfinite(_adv):
+            log.info("[CURATOR] lesson GATED: outcome advantage is not finite.")
+            return None
+        try:
+            _thr = float(os.environ.get("ASTRA_LESSON_ADV_MIN", "0.15"))
+            if not math.isfinite(_thr) or _thr < 0:
+                _thr = 0.15
+        except ValueError:
+            _thr = 0.15
+        if abs(_adv) < _thr:
+            log.info(f"[CURATOR] lesson GATED: |advantage|={abs(_adv):.2f} < {_thr:.2f} -- "
+                     "an expected outcome teaches nothing (Phase 3 gate).")
+            return None
         try:
             candidate = self._pick_candidate()
             if not candidate:
@@ -179,6 +193,9 @@ class Curator:
             lesson = self._phrase_as_lesson(candidate)
             if not lesson:
                 return None
+            # This is proposed policy guidance. A generated sentence has not
+            # received the claim-level validation of the original measurements.
+            lesson = _POLICY_PREFIX + lesson.removeprefix(_POLICY_PREFIX)
             if self._is_duplicate(lesson):
                 log.debug(f"Lesson dup-skipped: {lesson[:60]}")
                 return None
@@ -270,7 +287,8 @@ class Curator:
             return None
         # last entry is SUCCESS; the two before contain ERROR
         last = recent[-1]
-        if "SUCCESS" not in last.upper():
+        from outcome import execution_completed
+        if not execution_completed(last):
             return None
         prev = recent[-3:-1]
         if not all(any(kw in p.upper() for kw in ("ERROR", "FAILED", "TRACEBACK"))
@@ -335,18 +353,23 @@ class Curator:
                     if arm in recent_arms:
                         continue  # already wrote about this arm recently
                     a, b = ab[0], ab[1]
+                    if (type(a) not in (int, float) or type(b) not in (int, float)
+                            or not math.isfinite(a) or not math.isfinite(b) or a <= 0 or b <= 0):
+                        continue
                     if a >= 20 and (a + b) >= 25 and a / (a + b) >= 0.80:
                         score = a / (a + b)
                         if best is None or score > best["score"]:
                             best = {"ctx": ctx, "arm": arm, "score": score,
-                                    "trials": a + b}
+                                    "a": a, "b": b}
             if best is None:
                 return None
             return {
                 "arm": best["arm"],
                 "text": (f"In situation [{best['ctx']}], the intervention "
-                         f"'{best['arm']}' has succeeded {round(best['score']*100)}% "
-                         f"of the time across {best['trials']:.0f} trials."),
+                         f"'{best['arm']}' has Beta reward weights alpha={best['a']:g}, "
+                         f"beta={best['b']:g}, posterior mean={best['score']:.3f}. "
+                         "These include shaped rewards and prior weights; they are not "
+                         "an observed success percentage or a count of trials."),
             }
         except Exception:  # noqa: BLE001
             return None
@@ -386,7 +409,11 @@ class Curator:
                 "works.'). No preamble, just the lesson."
             ),
         }
-        prompt = prompts[kind].format(evidence=evidence)
+        prompt = prompts[kind].format(evidence=evidence) + (
+            "\nThese records support a proposed execution policy only. Successful "
+            "execution does not establish a scientific claim, causality, or task "
+            "correctness. Preserve uncertainty; do not introduce numerical findings "
+            "or empirical success rates absent from the evidence.")
         try:
             raw = self.llm.query(
                 prompt,
@@ -412,13 +439,15 @@ class Curator:
         return None
 
     # =========================================================== persistence
-    def _read_lessons(self) -> List[str]:
+    def _read_lessons(self, *, for_update: bool = False) -> List[str]:
         if not os.path.exists(self.lessons_path):
             return []
         try:
             with open(self.lessons_path, "r", encoding="utf-8") as f:
                 return [ln.strip() for ln in f.readlines() if ln.strip()]
-        except Exception:  # noqa: BLE001
+        except (OSError, ValueError):
+            if for_update:
+                raise
             return []
 
     def _is_duplicate(self, lesson: str) -> bool:
@@ -433,15 +462,17 @@ class Curator:
         if not lesson or _OFFLINE_REPLY.lower() in lesson.lower() or "cognitive error" in lesson.lower():
             log.warn(f"_append_lesson: rejecting offline/error string: {lesson[:80]!r}")
             return
-        all_lessons = self._read_lessons()
-        all_lessons.append(lesson)
-        # Cap: drop the oldest lessons (the file is FIFO from the top).
-        if len(all_lessons) > self.cap:
-            all_lessons = all_lessons[-self.cap:]
-        try:
+        with _LESSONS_LOCK:
+            all_lessons = self._read_lessons(for_update=True)
+            if any(_jaccard(_tokens(lesson), _tokens(existing)) >= self._dup_threshold
+                   for existing in all_lessons):
+                raise ValueError("lesson became duplicate before persistence")
+            all_lessons.append(lesson)
+            # Preserve configured FIFO cap and propagate failed persistence.
+            if len(all_lessons) > self.cap:
+                all_lessons = all_lessons[-self.cap:]
             _atomic_write_lessons(self.lessons_path, all_lessons)
-        except Exception as e:  # noqa: BLE001
-            log.warn(f"Could not write lessons_learned.txt: {e}")
+
 
 
 __all__ = ["Curator"]

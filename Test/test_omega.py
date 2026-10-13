@@ -25,10 +25,27 @@ import random
 
 # Run persistence side-effects in a throwaway dir. Do NOT chdir at import time
 # under pytest — that permanently relocates cwd for later tests (astra_tools
-# lookup, relative paths) and pollutes the full suite.
-_TMP = tempfile.mkdtemp(prefix="omega_test_")
+# lookup, relative paths) and pollutes the full suite. Under pytest the chdir
+# is done per test by the fixture below: until 2026-10-03 it was skipped, so
+# every run wrote beliefs.json (her real belief book: 'earth_age' reached
+# trials=3882) and mirror_state.json in the repo root.
+_TMP = None
 if not os.environ.get("PYTEST_CURRENT_TEST") and "pytest" not in sys.modules:
+    _TMP = tempfile.mkdtemp(prefix="omega_test_")        # script mode only: pytest uses the per-test tmp_path below (this used to leave one empty dir behind per pytest process)
     os.chdir(_TMP)
+
+try:
+    import pytest as _pytest
+except ImportError:  # run as a script: python test_omega.py
+    _pytest = None
+if _pytest is not None:
+    @_pytest.fixture(autouse=True)
+    def _in_a_throwaway_dir(tmp_path, monkeypatch):
+        """Every state file these tests name (beliefs.json, oracle*.json, policy*.json,
+        f_*.json and Omega's own defaults: mirror_state.json, source_trust.json,
+        values.json, critic_state.json) is cwd-relative: put the cwd somewhere
+        that is not hers."""
+        monkeypatch.chdir(tmp_path)
 
 # Imports resolve from the script's own directory (sys.path[0]), not the cwd we changed.
 _HERE = _repo_root()
@@ -58,6 +75,11 @@ def check(name, cond):
     else:
         FAIL += 1
         print(f"  [FAIL] {name}")
+        # Under pytest a failed check must fail the test: until 2026-10-03 this only
+        # counted, FAIL was read only under __main__ (which nothing runs), so the four
+        # tests passed whatever the checks said.
+        if os.environ.get("PYTEST_CURRENT_TEST"):
+            raise AssertionError(name)
 
 
 # ------------------------------------------------------------------------------------

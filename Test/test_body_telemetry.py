@@ -16,7 +16,7 @@ def packet(identity='first',version=wire.MEASUREMENT_VERSION):
 
 def test_old_or_unknown_publishers_cannot_replace_the_current_body():
     writer=Mock(return_value={'recorded':True})
-    for p in [packet(version=2),packet(version=3),packet(version=None),packet(identity=''),{},packet(version=True)]:
+    for p in [packet(version=2),packet(version=3),packet(version=4),packet(version=None),packet(identity=''),{},packet(version=True)]:
         assert not wire.record(p,writer,now=100)[1]['accepted']
     writer.assert_not_called()
 

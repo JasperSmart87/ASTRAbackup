@@ -5,10 +5,10 @@ trust_gate.py — Combines interlocutor trust + self-trust into one gate value.
 
 This gate is a multiplier on identity drift:
     effective_boost = boost * trust_gate
-    effective_decay = decay * (2 - trust_gate)   # low trust → extra rigidity
+    effective_decay = decay * (0.5 + 0.5 * trust_gate)
 
 Self-trust is derived from Mirror's self-surprise history:
-    - Converging / low-variance surprise  → self_trust → 1.0 (allow drift)
+    - Low mean and low variance surprise → self_trust → 1.0 (allow drift)
     - Erratic / high-variance surprise    → self_trust → 0.0 (stay rigid)
 
 If Mirror is unavailable, self_trust falls back to SELF_TRUST_FALLBACK (0.7)
@@ -72,8 +72,9 @@ def _self_trust_from_mirror(mirror: Any) -> float:
     Derive self-trust from Mirror's self-surprise history.
 
     Mirror stores SelfSurpriseReport objects. We extract the magnitude
-    field from recent reports and compute variance. Low-variance convergence
-    = high self-trust. High-variance erratic = low self-trust.
+    field from recent reports. Stability is discounted by mean surprise:
+    consistently wrong predictions cannot earn full trust through low variance.
+    This is a bounded policy heuristic, not a held-out capability score.
 
     Returns float in [0, 1].
     """
@@ -93,6 +94,7 @@ def _self_trust_from_mirror(mirror: Any) -> float:
 
         # Extract magnitude values
         magnitudes = []
+        invalid = False
         for report in list(history)[-SELF_SURPRISE_WINDOW:]:
             for field in ("magnitude", "surprise", "value", "delta"):
                 val = getattr(report, field, None)
@@ -100,12 +102,18 @@ def _self_trust_from_mirror(mirror: Any) -> float:
                     val = report.get(field)
                 if val is not None:
                     try:
-                        magnitudes.append(float(val))
-                    except (TypeError, ValueError) as _e:
-                        print(f"[trust_gate.py] suppressed: {_e}", flush=True)
+                        number = float(val)
+                        if isinstance(val, bool) or not math.isfinite(number) or not 0 <= number <= 1:
+                            invalid = True
+                        else:
+                            magnitudes.append(number)
+                    except (TypeError, ValueError, OverflowError):
+                        invalid = True
                     break
 
         if len(magnitudes) < 3:
+            if invalid:
+                return 0.0
             log.debug(f"[TGATE] Only {len(magnitudes)} surprise samples — "
                       f"using self_trust fallback")
             return SELF_TRUST_FALLBACK
@@ -119,10 +127,12 @@ def _self_trust_from_mirror(mirror: Any) -> float:
         elif variance >= HIGH_VARIANCE_CEILING:
             self_trust = 0.0
         else:
-            # Linear interpolation in log space for smoother gradient
+            # Linear policy interpolation between the declared variance thresholds.
             span = HIGH_VARIANCE_CEILING - LOW_VARIANCE_FLOOR
             frac = (variance - LOW_VARIANCE_FLOOR) / span
             self_trust = 1.0 - frac
+
+        self_trust *= 1.0 - mean
 
         log.debug(f"[TGATE] self_trust={self_trust:.3f} "
                   f"(var={variance:.4f}, n={len(magnitudes)})")
@@ -134,6 +144,31 @@ def _self_trust_from_mirror(mirror: Any) -> float:
 
 
 # ── Gate ─────────────────────────────────────────────────────────────────────
+
+def _unit(value):
+    try:
+        number = float(value)
+        return number if not isinstance(value, bool) and math.isfinite(number) and 0 <= number <= 1 else 0.0
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+
+
+def _weights(external, internal):
+    values = []
+    for value in (external, internal):
+        try:
+            if isinstance(value, bool):
+                raise ValueError
+            number = float(value)
+            if not math.isfinite(number) or number < 0:
+                raise ValueError
+            values.append(number)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError('trust weights must be finite and nonnegative') from exc
+    total = sum(values)
+    if not math.isfinite(total) or total <= 0:
+        raise ValueError('trust weights must have a finite positive sum')
+    return values[0] / total, values[1] / total
 
 class TrustGate:
     """
@@ -153,16 +188,9 @@ class TrustGate:
         """
         self._itrust = interlocutor_trust
 
-    def compute(self, iid: str, mirror: Optional[Any] = None,
-                w_interlocutor: float = W_INTERLOCUTOR,
-                w_self: float = W_SELF) -> float:
-        """
-        Compute trust gate for interlocutor `iid`.
-
-        mirror: the SelfModel / Mirror instance (optional — degrades gracefully).
-        Returns float in [0, 1].
-        """
-        ext_trust = self._itrust.trust(iid)
+    def _components(self, iid, mirror):
+        ext_trust = _unit(self._itrust.trust(iid))
+        knowledge = None
 
         if mirror is not None:
             self_trust = _self_trust_from_mirror(mirror)
@@ -184,12 +212,22 @@ class TrustGate:
                     print(f"[trust_gate.py] suppressed: {_e}", flush=True)
                 if persona_traits:
                     _skg = _SKG(portrait, persona_traits)
-                    self_trust = round(self_trust * _skg.self_trust_modifier(), 4)
-                    log.debug(f"[TGATE] Phase C modifier={_skg.self_trust_modifier():.3f} "
+                    modifier = _unit(_skg.self_trust_modifier())
+                    self_trust = round(self_trust * modifier, 4)
+                    knowledge = _skg.snapshot()
+                    log.debug(f"[TGATE] Phase C modifier={modifier:.3f} "
                               f"→ adjusted self_trust={self_trust:.3f}")
             except Exception as _e:
                 log.debug(f"[TGATE] Phase C self_trust_modifier skipped: {_e}")
 
+        return ext_trust, _unit(self_trust), knowledge
+
+    def compute(self, iid: str, mirror: Optional[Any] = None,
+                w_interlocutor: float = W_INTERLOCUTOR,
+                w_self: float = W_SELF) -> float:
+        """Finite normalized policy weights combine the same components shown by snapshot."""
+        w_interlocutor, w_self = _weights(w_interlocutor, w_self)
+        ext_trust, self_trust, _ = self._components(iid, mirror)
         gate = w_interlocutor * ext_trust + w_self * self_trust
         gate = round(max(0.0, min(1.0, gate)), 4)
 
@@ -212,8 +250,7 @@ class TrustGate:
 
     def snapshot(self, iid: str, mirror: Optional[Any] = None) -> dict:
         """Dashboard-friendly snapshot of all gate components."""
-        ext_trust = self._itrust.trust(iid)
-        self_trust = _self_trust_from_mirror(mirror) if mirror else SELF_TRUST_FALLBACK
+        ext_trust, self_trust, knowledge = self._components(iid, mirror)
         gate = round(W_INTERLOCUTOR * ext_trust + W_SELF * self_trust, 4)
         snap = {
             "gate": gate,
@@ -222,18 +259,9 @@ class TrustGate:
             "w_interlocutor": W_INTERLOCUTOR,
             "w_self": W_SELF,
         }
-        # Phase C summary
-        if _SKG_AVAILABLE and mirror is not None:
-            try:
-                import json as _j, os as _o
-                _tp = _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), "traits.json")
-                _raw = open(_tp, "rb").read()
-                persona_traits, _ = _j.JSONDecoder().raw_decode(
-                    _raw.decode("utf-8", errors="replace").rstrip("\x00"))
-                _skg = _SKG(mirror.self_portrait(), persona_traits)
-                snap["self_knowledge"] = _skg.snapshot()
-            except Exception as _e:
-                print(f"[trust_gate.py] suppressed: {_e}", flush=True)
+        snap['basis'] = 'policy heuristic from prediction surprise and persona gap'
+        if knowledge is not None:
+            snap['self_knowledge'] = knowledge
         return snap
 
 

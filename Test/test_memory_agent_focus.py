@@ -12,7 +12,7 @@ import memory_agent
 ])
 def test_conversation_only_gets_detailed_game_rules_when_game_tools_are_loaded(monkeypatch,question,expects_game):
     import watch_memory
-    monkeypatch.setattr(watch_memory,'conversation_evidence',lambda:{'active':False})
+    monkeypatch.setattr(watch_memory,'context_for_question',lambda _question:{'active':False})
     model=Mock()
     model.query_tools.return_value=('I have answered.\nDONE',[])
     memory_agent.run(model,question,daily={'schema':daily_tools.SCHEMA,'interrupted':lambda:False},
@@ -24,6 +24,97 @@ def test_conversation_only_gets_detailed_game_rules_when_game_tools_are_loaded(m
 
 def call(name, **args):
     return '', [{'function': {'name': name, 'arguments': json.dumps(args)}}]
+
+
+def test_unchanged_read_uses_latest_actual_evidence_and_never_counts_a_write():
+    def row(revision, name='read_activity', success=True):
+        return {'arguments': {'action': name}, 'tool_arguments': {'identity': 'note'},
+                'success': success, 'result': {'id': 'note', 'revision': revision, 'notebook': 'Text'}}
+    old, current = row(1), row(2)
+    assert memory_agent._unchanged_read_step(old, [old]) == 1
+    assert memory_agent._unchanged_read_step(current, [old]) is None
+    assert memory_agent._unchanged_read_step(old, [old, current]) is None
+    assert memory_agent._unchanged_read_step(current, [old, current]) == 2
+    assert memory_agent._unchanged_read_step(row(1, success=False), [old]) is None
+    assert memory_agent._unchanged_read_step(row(1, name='update_activity'), [old]) is None
+
+
+def test_notebook_scope_keeps_room_tools_selectable_without_loading_them():
+    names = memory_agent.requested_tool_names('Read and correct my notebook.')
+    assert memory_agent.NOTEBOOK_TOOLS <= names
+    assert not {'world', 'inspect_workspace'} & names
+    assert 'read_activity_history' not in names
+    assert 'set_activity_review' in names
+    assert 'read_activity_history' in memory_agent.requested_tool_names('Read my notebook history.')
+    assert {'world', 'inspect_workspace'} <= memory_agent.TOOL_GROUPS['workspace']
+    assert 'world' in memory_agent.requested_tool_names('Read my notebook and colour the ball.')
+
+
+def test_summary_does_not_duplicate_visible_reasoning_or_notebook():
+    note = {'arguments': {'action': 'read_activity'}, 'success': True,
+            'result': {'id': 'note', 'revision': 3, 'notebook': 'Exact saved text.'}}
+    reason = {'arguments': {'action': 'reason'}, 'success': True,
+              'result': {'conclusion': 'Fallible interpretation.', 'verified': False}}
+    summary = memory_agent._action_summary([note, reason], [reason])
+    assert summary[0]['effect']['notebook_snapshot'] == note['result']
+    assert 'conclusion' not in summary[1]['effect']
+    assert reason['result']['conclusion'] == 'Fallible interpretation.'
+    both_visible = memory_agent._action_summary([note, reason], [note, reason])
+    assert 'notebook_snapshot' not in both_visible[0]['effect']
+    assert both_visible[0]['effect']['revision'] == 3
+
+
+def test_round_exhaustion_is_recorded_separately_from_saved_actions():
+    model = Mock()
+    model.query_tools.return_value = call('update_activity', identity='note', revision=1, action='save', notebook='Saved.')
+    execute = Mock(return_value={'id': 'note', 'title': 'Notes', 'state': 'active', 'revision': 2})
+    _, receipts = memory_agent.run(model, 'Save this note.', max_rounds=1,
+        daily={'schema': daily_tools.SCHEMA, 'execute': execute})
+    assert receipts[0]['success']
+    assert receipts[-1]['call']['name'] == 'decision_budget'
+    assert not receipts[-1]['result']['native_stop']
+    assert execute.call_count == 1
+
+
+def test_summary_keeps_current_notebook_after_body_read_and_calculation():
+    current = {'id': 'note', 'revision': 3, 'notebook': 'Observed facts.', 'snapshot_kind': 'current'}
+    historical = {**current, 'revision': 1, 'notebook': 'Old claim.', 'snapshot_kind': 'historical'}
+    receipts = [
+        {'arguments': {'action': 'read_activity'}, 'success': True, 'result': current},
+        {'arguments': {'action': 'read_body'}, 'success': True, 'result': {}},
+        {'arguments': {'action': 'calculate'}, 'success': True, 'result': {'value': 12}},
+        {'arguments': {'action': 'read_activity_history'}, 'success': True, 'result': historical}]
+    summary = memory_agent._action_summary(receipts)
+    assert summary[0]['effect']['notebook_snapshot'] == current
+    assert summary[3]['effect']['notebook_snapshot'] == historical
+    updated = {**current, 'revision': 4, 'notebook': 'Verified correction.'}
+    receipts.append({'arguments': {'action': 'update_activity'}, 'success': True, 'result': updated})
+    summary = memory_agent._action_summary(receipts)
+    assert 'notebook_snapshot' not in summary[0]['effect']
+    assert summary[-1]['effect']['notebook_snapshot'] == updated
+    assert summary[3]['effect']['notebook_snapshot'] == historical
+
+
+def test_body_evidence_does_not_bypass_notebook_completion_check(monkeypatch):
+    monkeypatch.setattr('cognition.draft', lambda *args, **kwargs: 'A draft is not a saved correction.')
+    model = Mock()
+    model.query_tools.side_effect = [
+        call('read_activity', identity='note'),
+        call('read_body', detail='recovery'),
+        call('reason', question='Which correction is supported?'),
+        ('I will correct the notebook.', []),
+        call('update_activity', identity='note', revision=1, action='save', notebook='Observed facts.'),
+        ('Saved.\nDONE', [])]
+    execute = Mock(return_value={'id': 'note', 'title': 'Notes', 'state': 'active', 'revision': 2})
+    _, receipts = memory_agent.run(model, 'Correct this notebook using the recorded body evidence.',
+        max_rounds=6, daily={'schema': daily_tools.SCHEMA, 'execute': execute})
+    assert [c.args[0] for c in execute.call_args_list] == ['read_activity', 'read_body', 'update_activity']
+    assert any(r.get('arguments', {}).get('action') == 'update_activity' and r['success'] for r in receipts)
+    history = model.query_tools.call_args_list[4].kwargs['history']
+    assert any('No saved state was changed' in str(m.get('content', '')) for m in history)
+    after_body = model.query_tools.call_args_list[2].kwargs['system']
+    assert 'recovery_history is past simulated-body evidence' in after_body
+    assert 'Do not describe a proposed edit instead of performing it.' in after_body
 
 
 @pytest.mark.parametrize('question,colour',[
@@ -132,6 +223,14 @@ def test_named_tools_are_visible_before_first_choice_and_remain_after_game_focus
     assert memory_agent.requested_tool_names('Hello there.') == {'read_body'}
 
 
+def test_action_result_followup_reads_fresh_body_feedback():
+    dialogue = {'exchanges': [{'actions': [{'tool': 'world', 'ok': True}]}]}
+    assert memory_agent._turn_needs_grounding(
+        'did that work?', {'active': False}, None, dialogue)
+    assert not memory_agent._turn_needs_grounding(
+        'hello there', {'active': False}, None, dialogue)
+
+
 def test_model_finish_stops_without_repeating_an_action_or_claiming_task_success():
     model = Mock()
     model.query_tools.side_effect = [call('game', action='status'), call('finish_task')]
@@ -147,7 +246,8 @@ def test_model_finish_stops_without_repeating_an_action_or_claiming_task_success
     assert 'unfinished' in model.query.call_args.kwargs['system']
 
 
-def test_native_rest_answer_continues_until_done_without_regenerating_the_start():
+def test_native_rest_answer_continues_until_done_without_regenerating_the_start(monkeypatch):
+    monkeypatch.setenv("ASTRA_REPLY_STATUS_REPAIR", "1")
     model=Mock()
     model.query_tools.side_effect=[call('rest',minutes=1),('The rest timer is saved.',[])]
     model.query.return_value='Lying posture is not confirmed yet.\nDONE'
@@ -201,3 +301,57 @@ def test_rest_model_view_preserves_timer_source_and_verification_without_mutatio
     assert result['verification']==original['result']['verification']
     assert result['recovery_record_id']=='episode'
     assert receipt==original
+
+def test_activity_projection_keeps_saved_text_without_duplicate_argument_text():
+    import copy
+    text = 'Prediction only. No observation yet. ' * 80
+    receipt = {'arguments': {'action': 'update_activity', 'identity': 'note', 'revision': 1, 'notebook': text},
+               'tool_arguments': {'action': 'save', 'identity': 'note', 'revision': 1, 'notebook': text},
+               'result': {'id': 'note', 'revision': 2, 'notebook': text, 'next_step': 'Read later'},
+               'success': True}
+    before = copy.deepcopy(receipt)
+    view = memory_agent._model_receipt(receipt)
+    assert view['result'] == receipt['result']
+    assert view['tool_arguments']['identity'] == 'note'
+    assert view['tool_arguments']['revision'] == 1
+    assert 'notebook' not in view['arguments']
+    assert 'notebook' not in view['tool_arguments']
+    assert receipt == before
+
+
+def test_learning_view_preserves_learning_and_source_time_without_unrelated_actions(monkeypatch):
+    import copy
+    import body_sense
+    monkeypatch.setattr(body_sense,'compact',lambda senses:{})
+    learning={'measurement_version':6,'retired_estimate_count':11,
+              'last_episode':{'updated':True,'observed':{'risk':.3}}}
+    receipt={'success':True,'arguments':{'action':'read_body'},
+             'tool_arguments':{'detail':'learning'},'result':{
+             'actions':[{'action':'take','outcome':'refused','source':'unknown'}],
+             'sensations':{'skeletal':{'learning':learning,'available':True,
+                 'sampled_at':100,'age_s':1,'publisher_id':'vessel'}}}}
+    original=copy.deepcopy(receipt)
+    result=memory_agent._model_receipt(receipt)['result']
+    assert result['learning']['last_episode']=={'updated':True,'observed':{'mean_balance_deficit':.3}}
+    assert result['learning']['retired_estimate_count']==11
+    assert result['observation']['sampled_at']==100
+    assert 'actions' not in result
+    assert 'detail command' in result['other_evidence']
+    assert receipt==original
+
+
+def test_learning_statistics_keep_mean_peak_and_prediction_times_distinct():
+    import copy
+    learning={'pooled_estimates':[{'action':'speak','effort':.431,'risk':.265}],
+        'last_episode':{'predicted':{'effort':.4241,'risk':.2365},
+                        'observed':{'effort':.452,'risk':.349,'peak_risk':1},
+                        'error':{'effort':.0279,'risk':.1125}}}
+    original=copy.deepcopy(learning)
+    view=memory_agent._learning_model_view(learning)
+    assert view['pooled_estimates'][0]['estimated_mean_balance_deficit']==.265
+    last=view['last_episode']
+    assert last['predicted']['mean_balance_deficit']==.2365
+    assert last['observed']['mean_balance_deficit']==.349
+    assert last['observed']['peak_balance_deficit']==1
+    assert last['error']['mean_balance_deficit']==.1125
+    assert learning==original

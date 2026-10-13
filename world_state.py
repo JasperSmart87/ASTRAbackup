@@ -269,18 +269,33 @@ def command(action, identity):
     if action == 'approach' and obj['distance_m'] <= .8:
         return {'queued': False, 'completed': False, 'already_in_reach': True, 'world': world,
                 'text': f'{identity} is already within reach at {obj["distance_m"]} m. No movement was requested.'}
-    op = {'op': action, 'id': identity, 'hold': 15 if action == 'attend' else 8,
-          'source': 'astra_choice', 'reason': 'Astra selected the native world tool'}
-    request = urllib.request.Request('http://127.0.0.1:5000/vessel/command',
-        data=json.dumps(op).encode(), headers={'Content-Type': 'application/json'})
+    # W05: the request is durable before it is sent, preconditions are checked
+    # at dispatch, and the send is bracketed so a crash on either side of it
+    # leaves an honest row (queued, or unconfirmed with candidates), never a
+    # blind re-send under a new id.
+    import action_outbox
+    import body_telemetry
     started = time.time()
-    with urllib.request.urlopen(request, timeout=5) as response:
-        delivery = json.load(response)
-    delivered = (delivery.get('intents') or [{}])[0]
+    req = action_outbox.request(action, identity, source='astra_choice', authorisation='native_choice',
+                                publisher_id=world.get('publisher_id'), ownership_epoch=body_telemetry.epoch(),
+                                expiry_s=30, reason='Astra selected the native world tool', now=started)
+    delivery = {}
+    def _send(op):
+        nonlocal delivery
+        payload = {**op, 'hold': 15 if action == 'attend' else 8}
+        req_http = urllib.request.Request('http://127.0.0.1:5000/vessel/command',
+            data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req_http, timeout=5) as response:
+            delivery = json.load(response)
+        return (delivery.get('intents') or [{}])[0]
+    row = action_outbox.dispatch(req['request_id'], _send, live=world, epoch=body_telemetry.epoch(), now=started)
+    if row['status'] != 'dispatched':
+        raise ValueError(f"No movement was requested: {row.get('reason_last') or row['status']}.")
+    delivered = {'id': row.get('command_id'), 'recipient_publisher': row.get('recipient_publisher')}
     command = {'command_id': delivered.get('id'), 'action': action, 'target': identity,
                'publisher_id':delivered.get('recipient_publisher'),
                'source': 'astra_choice', 'deliberate_model_choice': True,
-               'requested_at': started,
+               'requested_at': started, 'request_id': req['request_id'],
                'reason': 'Astra selected the native world tool in this turn.'}
     if command['command_id']:
         with LOCK, database() as db:
@@ -292,6 +307,10 @@ def command(action, identity):
         current = snapshot()
         result = command_outcome(command, current)
         if result['completion_status'] != 'pending':
+            try:
+                action_outbox.reconcile(req['request_id'])
+            except Exception:  # noqa: BLE001
+                pass
             return {'queued':True, 'completed':result['movement_completed'], 'command':command,
                     **result, 'world':current,
                     'text':f"The body reported {result['outcome']}; completion status: {result['completion_status']}."}

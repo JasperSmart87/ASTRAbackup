@@ -390,7 +390,7 @@ export class Efference {
     /** How much of what her body just did, she did. */
     this.agency = 1;
     /** How well she knows this body at all. Earned, and carried across sleep. */
-    this.ownership = opts.ownership != null ? clamp01(opts.ownership) : 0;
+    this.ownership = Number.isFinite(opts.ownership) ? clamp01(opts.ownership) : 0;
     /** Motion with no command behind it, this frame. */
     this.alien = 0;
     /** Commands that went out and were not answered. */
@@ -435,9 +435,11 @@ export class Efference {
    * more: see the quadrature note above.
    */
   issue(channel, magnitude = 1) {
-    if (!(channel in this.cmd)) return 0;
+    if (!Object.hasOwn(this.cmd, channel)) return 0;
     const raw = typeof magnitude === "number" && isFinite(magnitude) ? magnitude : 0;
-    const m = clamp(raw, -1, 1);
+    // The native face driver supplies gains up to three; body drives stay at one.
+    const bound = FACE_CMD.has(channel) ? 3 : 1;
+    const m = clamp(raw, -bound, bound);
     // Largest in magnitude rather than a sum: two systems both saying "the gait
     // is driving" is one gait, and adding them would inflate the trace and
     // over-predict, which reads as her body failing to do what she asked.
@@ -457,6 +459,7 @@ export class Efference {
    * @param {object} [ctx]    { yaw }
    */
   step(dt, proprio, ctx = {}) {
+    if (!Number.isFinite(dt) || dt <= 0) { this._decayCommands(); return this; }
     const d = clamp(dt, 1 / 240, 0.1);
     this.t += d;
     if (!proprio) { this._decayCommands(); return this; }
@@ -471,7 +474,7 @@ export class Efference {
     const actual = this._observe(proprio, ctx, d);
 
     /* --- predict, compare, learn ----------------------------------- */
-    let sumAct = 0, sumErr = 0, sumPred = 0;
+    let sumAct = 0, sumErr = 0, sumPred = 0, observedCount = 0;
     let alienSum = 0, alienWeight = 0;
     let unansweredSum = 0;
     /* DRIVE ENERGY, PER HALF -- and it has to be per half.
@@ -495,6 +498,9 @@ export class Efference {
 
     for (const o of OBSERVED) {
       const a = actual[o.key];
+      // An unavailable measurement cannot teach zero movement or a failed command.
+      if (a == null) continue;
+      observedCount++;
       // The energy of the commands that can actually reach THIS channel.
       const driveSq = FACE_OBS.has(o.key) ? driveSqFace : driveSqBody;
       let pred = 0;
@@ -610,6 +616,8 @@ export class Efference {
         if (shortfall > MOTION_FLOOR) unansweredSum += shortfall * conf;
       }
     }
+
+    if (!observedCount) { this._decayCommands(); return this; }
 
     /* --- agency ------------------------------------------------------
      *
@@ -749,9 +757,9 @@ export class Efference {
   _observe(proprio, ctx, d) {
     const out = {};
     for (const o of OBSERVED) {
-      let v = 0;
+      let v = null;
       if (o.from === "vel") {
-        v = proprio.vel ? (proprio.vel[o.key] || 0) : 0;
+        v = proprio.vel?.[o.key] ?? null;
       } else if (o.from === "com") {
         // Already in her own frame — see Proprioception.comLocal. Walking
         // forward has to be the same observation whichever way she happens to
@@ -768,26 +776,32 @@ export class Efference {
          * exactly the frame the comparator assumes. */
         const fx = ctx.face;
         if (fx) {
-          const cur = o.key === "faceMouth" ? (fx.smile || 0) - (fx.frown || 0)
-            : o.key === "faceBrow" ? (fx.browUp || 0) - (fx.browDown || 0)
-              : (fx.browInner || 0);
+          const cur = o.key === "faceMouth" ? (fx.smile ?? 0) - (fx.frown ?? 0)
+            : o.key === "faceBrow" ? (fx.browUp ?? 0) - (fx.browDown ?? 0)
+              : (fx.browInner ?? 0);
           if (!this._prevFace) this._prevFace = {};
           const was = this._prevFace[o.key];
-          v = was == null ? 0 : (cur - was) / d;
-          this._prevFace[o.key] = cur;
+          if (Number.isFinite(cur)) {
+            v = was == null ? null : (cur - was) / d;
+            this._prevFace[o.key] = cur;
+          } else delete this._prevFace[o.key];
+        } else if (this._prevFace) {
+          delete this._prevFace[o.key];
         }
       } else if (o.from === "root") {
-        const yaw = typeof ctx.yaw === "number" ? ctx.yaw : null;
+        const yaw = Number.isFinite(ctx.yaw) ? ctx.yaw : null;
         if (yaw != null) {
-          if (this._prevYaw == null) this._prevYaw = yaw;
-          let dy = yaw - this._prevYaw;
-          while (dy > Math.PI) dy -= Math.PI * 2;
-          while (dy < -Math.PI) dy += Math.PI * 2;
-          v = dy / d;
+          if (this._prevYaw != null) {
+            // Reduce each operand first: subtraction of opposite huge values can overflow.
+            let dy = (yaw % (Math.PI * 2)) - (this._prevYaw % (Math.PI * 2));
+            if (dy > Math.PI) dy -= Math.PI * 2;
+            if (dy < -Math.PI) dy += Math.PI * 2;
+            v = dy / d;
+          }
           this._prevYaw = yaw;
-        }
+        } else this._prevYaw = null;
       }
-      out[o.key] = isFinite(v) ? clamp(v / o.scale, -3, 3) : 0;
+      out[o.key] = Number.isFinite(v) ? clamp(v / o.scale, -3, 3) : null;
     }
     return out;
   }
@@ -957,16 +971,16 @@ export class Efference {
     const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
     const w = model.w || {};
     for (const c in w) {
-      if (!this.W[c]) continue;
+      if (!Object.hasOwn(this.W, c) || !w[c] || typeof w[c] !== "object") continue;
       for (const k in w[c]) {
-        if (!(k in this.W[c])) continue;
+        if (!Object.hasOwn(this.W[c], k) || !couples(c, k)) continue;
         const v = num(w[c][k]);
         if (v != null) this.W[c][k] = clamp(v, -4, 4);
       }
     }
     const ev = model.evidence || {};
     for (const k in ev) {
-      if (!(k in this.evidence)) continue;
+      if (!Object.hasOwn(this.evidence, k)) continue;
       const v = num(ev[k]);
       if (v != null) this.evidence[k] = clamp(v, 0, CONFIDENT_AT * 3);
     }

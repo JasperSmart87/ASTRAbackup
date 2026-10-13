@@ -557,27 +557,107 @@ def clip_with_remainder(text, budget_tokens):
     return kept, rest
 
 
-_SCAFFOLD = (
-    "character limit", "working context is", "this call: at most",
-    "review against constraints", "reviewing constraints",
-    "selecting and refining", "choosing attempt",
-    "do not mention this budget", "at most 640 characters",
-    "finish every sentence you start", "raw json", "format: raw",
-    "psychological shift", "my analysis of", "user's request",
-    "self-correction", "drafting strategy", "drafting my",
-    "the user wants me", "the user is asking", "previous turn ended",
-    "the prompt asks", "the answer needs", "my response needs",
-    "my previous response", "keep it brief", "keep the tone",
-    "during generation", "acknowledge the", "extend the concept",
-    "non-corporeal", "i must avoid sounding", "hypothetical day plan",
-    "my identity is astra", "elite british", "never servile",
-    "not servile", "plain words and short", "i must use plain",
-    "two short sentences", "ultra-short", "adhering to",
-    "all constraints", "executing the final", "state the core action",
-    "focusing on sensory", "focus on senses", "metacognitive",
-    "in disposition", "acknowledging tiredness", "tired but settled",
-    "plain words",
+# A leaked planning note is a SHAPE, not a word: the model writes the planning phrase at the START of a clause ("Reviewing constraints: ...", "* Character Limit: At most 640 characters.",
+# "Okay, the user wants me to ...", "Finish_task."). Her own speech uses the same words in the middle of a sentence ("my working context is quite small", "it's good to acknowledge them",
+# "the ordered list that satisfies all constraints is:"), so a bare substring ate real sentences (a rough-days reply, a 60-word answer, one live reply as a whole). Each old marker is now a pattern that
+# must match where a note puts it, optionally after a bullet, a number, asterisks, "Okay," or "I need to". Three rules keep it from deleting speech: (1) every head is a PART of one old marker, never wider,
+# so this filter deletes a subset of what the substring list deleted (the first version of it added "keep it short", "avoid sounding", "the user's question" and so on, and an adversarial reviewer showed those
+# deleted more speech than the list had); (2) a short clause cap keeps a long sentence that merely begins with the phrase ("Keep it brief, she said, so I only told her the ending.") as speech;
+# (3) a clause of more than seven words with a comma, "but", "because", "when", "while" or "so" in it is speech, for every head except the persona echo. The standing rule is that deleting a sentence she
+# meant to say is worse than letting a note through; the two real leaks in her logs ("My analysis of the user's request is complete.", "Finish_task.") are matched exactly. Streaming tests the clause up to its
+# first comma (speech_early._clause), where the guard cannot see the rest, so a head must also match on that prefix ("My identity is Astra,").
+_NOTE_LEAD = re.compile(r"^\W*(?:\d{1,2}[.)]\W*)*"                                           # quotes, asterisks, bullets, "3." numbering
+                        r"(?:(?:okay|ok|now|so|next|first|then|alright|right|also),?\s+)?")  # "Okay, the user wants me ..." (the lead-in is neither speech nor length)
+_NOTE_AUX = r"(?:(?:i|we) (?:must|need to|should|will|have to|am going to) |i'll |let me |let's )?"
+_NOTE_ING = r"(?:(?:i am|i'm) )?"
+# (what the clause must START with after the lead-in, the most words the clause may have or None, True when a long clause with a comma / "but" / "because" is speech instead)
+_NOTE_HEADS = (
+    # lines copied from the budget notice she is given (token_account.call_notice)
+    (r"(?:the )?character limit\s*(?::|\(?\d|(?:is|of)\s+(?:about |at most |only |around )?\d)", None, True),
+    (r"this call: at most\s*\d+\s*characters", None, True),
+    (r"(?:the |your )?working context is\s*(?:about |only |around |at most )?\d", None, True),
+    (r"my working context is \d[\d,]* tokens\s*\(prompt", None, False),
+    (r"at most 640 characters\b", 10, True),
+    (r"a brief answer is about \d+ characters:\s*two short sentences\b", 14, True),                  # calling.breath_manual
+    (r"do not mention this budget\b", 12, True),
+    (r"finish every sentence you start\b", 8, True),
+    (r"(?:format:\s*)?(?:(?:output|return|respond with|reply with|use)\s+)?(?:only\s+)?raw json\b", 8, True),
+    (r"format: raw\b", 6, True),
+    # the plan, the draft, the check
+    (r"review against constraints\b", 8, True),
+    (r"reviewing constraints\s*(?::|[.!]|$)", None, True),
+    (r"selecting and refining\b", 10, True),
+    (r"choosing attempt\s*\d", None, True),
+    (r"(?:checking|check|verifying|verify|confirming|confirm|ensuring|ensure)\b[^.!?]{0,25}\ball constraints\b", 9, True),
+    (r"all constraints (?:are |were |have been )?(?:met|satisfied|checked|followed)\b", 9, True),
+    (_NOTE_ING + r"adhering to (?:all |the )?(?:constraints|persona|character limit|limits|rules|instructions|format|guidelines)\b", 10, True),
+    (r"self-correction\b[^.!?:]{0,30}:", None, True),
+    (r"(?:check|note|adjustment|edit) during generation\s*\**\s*:", None, True),
+    (r"drafting strategy\s*\**\s*:", None, True),
+    (_NOTE_ING + r"drafting my (?:response|reply|answer)\b", 10, True),
+    (r"(?:the |my )?hypothetical day plan\s*:", None, True),
+    (_NOTE_AUX + r"acknowledge the user\b", None, True),
+    (_NOTE_AUX + r"extend the concept\b", 10, True),
+    (_NOTE_AUX + r"state the core action\b", 10, True),
+    (r"i must avoid sounding\b", 10, True),
+    (_NOTE_ING + r"(?:focusing on sensory|focus on senses)\b", 8, True),
+    (_NOTE_ING + r"acknowledging tiredness\b", 6, True),
+    (r"executing the final (?:response|answer|reply|sentences?|\w+ sentences?)\b", 8, True),
+    (r"(?:metacognitive|non-corporeal|psychological shift)\b[^.!?:]{0,25}:", 10, True),            # a labelled line: "Metacognitive note: ...", "Psychological shift: tired to settled"
+    # restating the request
+    (r"my analysis of the user(?:'s)? (?:request|question|message|query|prompt|input)\b", None, True),
+    (r"my analysis of the (?:request|prompt|query)\b", None, True),
+    (_NOTE_AUX + r"(?:(?:analy[sz]ing|understanding|addressing|parsing|processing|restating|answering|handling|reading|checking) )?the user's request\b", None, True),
+    (r"the user (?:wants me|is asking)\b", None, True),
+    (r"the prompt asks\b", 14, True),
+    (r"(?:the )?previous turn ended (?:mid|abruptly|incomplete|unfinished|on an incomplete)", None, True),
+    (r"(?:the answer|my response) needs to be\s+(?:short|brief|concise|plain|warm|under|within|at most|two|one|a (?:short|brief)|in\b)", None, True),
+    (r"my previous response (?:was|got|ended|had been) (?:cut off|truncated|incomplete|unfinished|cut short)\b", None, True),
+    # voice and style rules copied from her own prompt
+    (_NOTE_AUX + r"keep it brief\b", 10, True),
+    (_NOTE_AUX + r"keep the tone\b", 10, True),
+    (_NOTE_AUX + r"(?:use|using|keep to|keeping to|speak in|stick to|write in)\s+plain words\b", 10, True),
+    (r"plain words(?: and short sentences)?\s*(?:[.!,:;]|$)", 6, True),
+    (_NOTE_AUX + r"(?:(?:use|write|reply in|answer in|max|at most|only|exactly)\s+)?two short sentences\b", 6, True),
+    (_NOTE_AUX + r"(?:(?:keep it|be|stay|make it|use) )?ultra-short\b", 6, True),
+    # the persona restatement runs on with commas, so it is the one head the long-clause guard must not touch; "My identity is Astra," is the clause streaming sees
+    (r"my identity is astra\s*(?:,\s+(?:an? )?elite british\b|,\s*$|:)", None, False),
+    (r"(?:my )?(?:style|persona|voice|identity|role)\s*:\s*(?:an? )?elite british\b", None, False),
 )
+# the same words are ordinary in her speech, so they count only when the clause is short (a leaked fragment), wherever they sit in it
+_NOTE_ANYWHERE = (
+    (r"\b(?:never|not) servile\b", 6),
+    (r"\belite british (?:\w+ ){0,2}(?:voice|tone|style|register|persona|intellectual|companion|character|manner)\b", 8),
+    (r"\bmetacognitive\b|\bnon-corporeal\b|\bpsychological shift\b", 5),
+    (r"\btired but settled in disposition\b", 40),            # a stilted phrase of the persona note, never her own idiom
+    (r"\bin disposition\b", 6),
+)
+# exactly as before: only at the start of the reply or clause. "Acknowledge the tiredness." is a note; "it is good to acknowledge them" never starts a clause
+_NOTE_FIRST_RX = (re.compile(r"^\W*(?:\d+[.)]\s*)?acknowledge the\b"), re.compile(r"^\s*plan\s*:"))
+_NOTE_HEAD_RX = tuple((re.compile(p), cap, guarded) for p, cap, guarded in _NOTE_HEADS)
+_NOTE_ANYWHERE_RX = tuple((re.compile(p), cap) for p, cap in _NOTE_ANYWHERE)
+_NOTE_SPEECH = re.compile(r"[,;]|\b(?:but|because|when|while|though|although|so|since|unless|until)\b")
+_NOTE_SPEECH_WORDS = 7      # a longer clause that argues, explains or lists is her speech; her median sentence is 13 words (a scan of 5 to 12 on 981 natural sentences and 121 notes: 6 and 7 are the lowest false-drop rate, none lost a note)
+
+
+def _note_clause(clause: str, first: bool = True, context_words: int = 0) -> bool:
+    """One clause (no line break) that is shaped like a leaked planning note. `first` is False for a line after the first of a multi-line text; `context_words` is the length of the whole
+    text it sits in, which is what the short caps of the plain-word markers count (a short line inside a long passage is not a leaked fragment)."""
+    low = str(clause or "").strip().lower().replace("\u2019", "'").replace("\u2018", "'")
+    if not low:
+        return False
+    if re.fullmatch(r"(?:finish_task(?:\(\))?|finish your answer)[.!]?", low):          # exact leaked control clauses (her logs: "Finish_task.")
+        return True
+    body = low[_NOTE_LEAD.match(low).end():]
+    n = len(body.split())
+    speech = n > _NOTE_SPEECH_WORDS and _NOTE_SPEECH.search(body) is not None
+    if first and not speech and any(rx.match(low) for rx in _NOTE_FIRST_RX):
+        return True
+    for rx, cap, guarded in _NOTE_HEAD_RX:
+        if (cap is None or n <= cap) and not (guarded and speech) and rx.match(body):
+            return True
+    n_all = max(len(low.split()), context_words)
+    return any(n_all <= cap and rx.search(low) for rx, cap in _NOTE_ANYWHERE_RX)
 
 
 def is_scaffold_text(text: str, preserve_answers: bool = False) -> bool:
@@ -585,12 +665,12 @@ def is_scaffold_text(text: str, preserve_answers: bool = False) -> bool:
     s = str(text or "").strip()
     if not s:
         return False
-    low = s.lower()
-    if any(k in low for k in _SCAFFOLD):
+    # A clause that STARTS like a leaked note (see _NOTE_HEADS), or any line of a multi-line text that does. Quoted examples and sentences that merely mention these words are speech.
+    if any(_note_clause(line, first=(i == 0), context_words=len(s.split())) for i, line in enumerate(s.splitlines())):
         return True
     if not preserve_answers and re.match(r"^\s*\d+\.\s+", s):
         return True
-    if (not preserve_answers and re.match(r"^\s*\*\*", s)) or re.match(r"^\s*plan\s*:", low):
+    if not preserve_answers and re.match(r"^\s*\*\*", s):
         return True
     if not preserve_answers and re.fullmatch(r"\d+\.", s):
         return True
@@ -601,26 +681,73 @@ def strip_scaffold(text: str, preserve_answers: bool = False) -> str:
     """Drop leaked budget/planning lines. Those are not speech."""
     out = []
     for line in str(text or "").splitlines():
-        low = line.lower()
         if not preserve_answers and re.match(r"^\s*(\d+\.\s+)?\*\*", line):
             continue
         if re.match(r"^\s*\*\s+", line) and is_scaffold_text(line):
             continue
-        if re.match(r"^\s*\*\s+format:", low):
+        if re.match(r"^\s*\*\s+format:", line.lower()):
             continue
         out.append(line)
     t = "\n".join(out).strip()
     kept = []
+    pending, glued = "", False      # a bare "1." waits to see whether the note it numbers is dropped; if so it goes too (a leaked "1. Acknowledge the greeting." used to leave "1." to be spoken)
+
+    def release():
+        nonlocal pending, glued
+        if pending:
+            if glued and kept:
+                kept[-1] += "\n" + pending          # "Here are the steps\n1." as she wrote it
+            else:
+                kept.append(pending)
+        pending, glued = "", False
+
     pattern = (r'''(?s).+?(?:[.!?]["'\u201d\u2019\)\]]*(?=\s|$)|$)'''
                if preserve_answers else r"[^.!?]+[.!?]?")
     for part in re.findall(pattern, t):
         sent = part.strip()
         if not sent:
             continue
-        if is_scaffold_text(sent, preserve_answers=preserve_answers):
-            continue
-        kept.append(sent)
-    t = " ".join(kept).strip()
+        trailing, was_kept = "", False
+        if preserve_answers:
+            m = re.fullmatch(r"(?s)(.*\S)\s*\n\s*(\d{1,2}[.)])", sent)          # "... the light\n1.": the number belongs to the line that follows
+            if m:
+                sent, trailing = m.group(1), m.group(2)
+            elif re.fullmatch(r"\d{1,2}[.)]", sent):
+                sent, trailing = "", sent
+        if sent:
+            if preserve_answers and "\n" in sent:
+                # an unpunctuated line ahead of a note shares its "sentence" with it: take out the note lines only
+                lines = sent.split("\n")
+                notes = [_note_clause(ln, first=(i == 0), context_words=len(sent.split())) for i, ln in enumerate(lines)]
+                rest = "\n".join(ln for ln, is_note in zip(lines, notes) if not is_note).strip()
+                if notes[0]:
+                    pending, glued = "", False
+                if any(notes) and re.fullmatch(r"\W*\d{1,2}[.)]?\W*", rest):
+                    rest = ""
+                sent, drop = rest, not rest
+            else:
+                drop = is_scaffold_text(sent, preserve_answers=preserve_answers)
+            if drop:
+                pending, glued = "", False
+            else:
+                release()
+                kept.append(sent)
+                was_kept = True
+        if trailing:
+            release()
+            pending, glued = trailing, was_kept
+    release()
+    if preserve_answers and os.environ.get("ASTRA_KEEP_LIST_BREAKS", "1") != "0":
+        # a list item that follows a full stop starts its own line, as she wrote it
+        # ("...who I am.\n- Curiosity", "...forward.\n2. Asking"); speech splits sentences first
+        t = ""
+        for piece in kept:
+            if t:
+                t += "\n" if re.match(r"(?:[-*\u2022]\s|\d{1,2}[.)](?:\s|$))", piece) else " "
+            t += piece
+        t = t.strip()
+    else:
+        t = " ".join(kept).strip()
     if not preserve_answers:
         t = re.sub(r"\s+\d+\.\s*$", "", t).rstrip()
     if not t and str(text or "").strip():

@@ -48,6 +48,7 @@ import re
 import tempfile
 import time
 from typing import Any, Dict, List, Optional, Tuple
+from retained_state import read_json, write_json, path_lock, StateReadError, finite
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 STATE_PATH = os.path.join(BASE, "qualia.json")
@@ -133,7 +134,8 @@ def here(max_age_s: float = 5.0) -> str:
     """
     import time as _t  # noqa: PLC0415
     now = _t.time()
-    if now - _here[0] < float(max_age_s):
+    age_limit = finite(max_age_s)
+    if age_limit is not None and 0 <= now - _here[0] < age_limit:
         return _here[1]
     key = ""
     try:
@@ -145,39 +147,49 @@ def here(max_age_s: float = 5.0) -> str:
     return key
 
 
-def _load() -> Dict[str, Any]:
+def _validate(state) -> None:
+    if not isinstance(state, dict) or not isinstance(state.get("places"), dict):
+        raise ValueError("invalid qualia book")
+    for p in state["places"].values():
+        if not isinstance(p, dict) or not isinstance(p.get("words", {}), dict):
+            raise ValueError("invalid qualia place")
+        for field in ("visits", "occasions"):
+            v = p.get(field, 0)
+            if type(v) is not int or v < 0:
+                raise ValueError("invalid recurrence count")
+        for field in ("first", "last", "named_at"):
+            if field in p and finite(p[field]) is None:
+                raise ValueError("invalid occasion timestamp")
+        if p.get("name") is not None and not isinstance(p["name"], str):
+            raise ValueError("invalid place name")
+        if any(type(n) is not int or n < 0 for n in p.get("words", {}).values()):
+            raise ValueError("invalid word counts")
+
+
+def _load(*, strict=False) -> Dict[str, Any]:
     try:
-        with open(STATE_PATH, "r", encoding="utf-8") as fh:
-            d = json.load(fh)
-        return d if isinstance(d, dict) else {"places": {}}
-    except FileNotFoundError:
-        return {"places": {}}
-    except Exception as _e:  # noqa: BLE001
-        log.warning(f"[QUALIA] state unreadable, starting fresh: {_e}")
+        return read_json(STATE_PATH, {"places": {}}, _validate)
+    except StateReadError as exc:
+        if strict:
+            raise
+        log.warning(f"[QUALIA] state unavailable, existing book retained: {exc}")
         return {"places": {}}
 
 
 def _save(state: Dict[str, Any]) -> None:
-    try:
-        fd, tmp = tempfile.mkstemp(dir=BASE, suffix=".tmp")
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(state, fh, ensure_ascii=False, indent=1)
-        os.replace(tmp, STATE_PATH)
-    except Exception as _e:  # noqa: BLE001
-        log.warning(f"[QUALIA] state write suppressed: {_e}")
+    write_json(STATE_PATH, state, _validate)
 
 
 def note(snapshot: Dict[str, Any], said: str = "") -> Optional[str]:
     """Record that I am in a place. Returns its key. Never raises."""
     try:
         now = time.time()
-        if now - _last_note[0] < SAMPLE_EVERY_S:
+        if 0 <= now - _last_note[0] < SAMPLE_EVERY_S:
             return None
         key = region(snapshot)
         if not key:
             return None
-        _last_note[0] = now
-        state = _load()
+        state = _load(strict=True)
         places = state.setdefault("places", {})
         p = places.setdefault(key, {"visits": 0, "occasions": 0,
                                     "first": now, "last": 0.0,
@@ -191,6 +203,7 @@ def note(snapshot: Dict[str, Any], said: str = "") -> Optional[str]:
         if said:
             p["words"][str(said)] = int(p["words"].get(str(said)) or 0) + 1
         _save(state)
+        _last_note[0] = now
         return key
     except Exception as _e:  # noqa: BLE001
         log.warning(f"[QUALIA] note suppressed: {_e}")
@@ -246,9 +259,9 @@ def name_it(key: str, word: str) -> bool:
         w = " ".join(str(word or "").split())[:40]
         if not w:
             return False
-        state = _load()
+        state = _load(strict=True)
         p = (state.get("places") or {}).get(key)
-        if not p:
+        if not p or key not in {row["region"] for row in earned(state)}:
             return False
         p["name"] = w
         p["named_at"] = time.time()
@@ -260,6 +273,19 @@ def name_it(key: str, word: str) -> bool:
     except Exception as _e:  # noqa: BLE001
         log.warning(f"[QUALIA] name_it suppressed: {_e}")
         return False
+
+
+# Serialize the entire read/modify/write, including cadence and eligibility.
+# Both mutators keep their established non-raising public contracts.
+def _locked_mutator(fn):
+    def locked(*args, **kwargs):
+        with path_lock(STATE_PATH):
+            return fn(*args, **kwargs)
+    return locked
+
+
+note = _locked_mutator(note)
+name_it = _locked_mutator(name_it)
 
 
 def name_for(snapshot: Dict[str, Any]) -> Optional[str]:
@@ -509,10 +535,20 @@ def _rows_here(place: str, limit: int = 4):
                         r = _json.loads(line)
                     except ValueError:
                         continue
-                    if str(r.get("place") or (r.get("meta") or {}).get("place")) != place:
+                    if not isinstance(r, dict):
                         continue
-                    when = r.get(ts_key) if ts_key else (r.get("meta") or {}).get("timestamp")
-                    out.append((float(when or 0.0), say(r)))
+                    meta = r.get("meta", {})
+                    if not isinstance(meta, dict):
+                        continue
+                    if str(r.get("place") or meta.get("place")) != place:
+                        continue
+                    when = finite(r.get(ts_key) if ts_key else meta.get("timestamp"))
+                    if when is None:
+                        continue
+                    try:
+                        out.append((when, say(r)))
+                    except (ValueError, TypeError, KeyError, AttributeError):
+                        continue
         except OSError:
             continue
     out.sort(key=lambda t: -t[0])

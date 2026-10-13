@@ -24,12 +24,12 @@
     },
     {
       "file": "tools/self_eval.py",
-      "sha256": "3815b738a090916f849f6c9951b72250799eb58338760726a6518a9b08131740",
+      "sha256": "60e18dfab5a8c6e1887fada6bf49fee170d59fb983930fdd0907e93ccb265ead",
       "missing": false
     },
     {
       "file": "tools/self_checkpoint.py",
-      "sha256": "007a09141410b4ac05effe54620e4f4184ad768271ccc417b32a63ae8e48b662",
+      "sha256": "39c5b262b14c22610fa405f3de94d138171be732fce31a037921404d12abad03",
       "missing": false
     }
   ]

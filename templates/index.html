@@ -95,6 +95,19 @@
         .improvement-metrics{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0;}
         .improvement-metric{flex:1;min-width:180px;padding:14px;border:1px solid var(--border);border-radius:8px;line-height:1.7;}
         .improvement-metric small{display:block;color:var(--text-secondary);}
+        .strategy-panel{margin:20px 0 28px;padding:18px;border:1px solid var(--border);border-radius:10px;background:var(--bg-card);}
+        .strategy-panel h2{font-size:16px;font-weight:500;margin-bottom:8px;}
+        .strategy-panel h3{font-size:13px;margin:14px 0 7px;}
+        .strategy-panel p{font-size:12px;line-height:1.6;}
+        .strategy-controls{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;}
+        .strategy-controls button,.strategy-result button{background:var(--bg-input);border:1px solid var(--border);color:var(--text-primary);border-radius:7px;padding:8px 12px;cursor:pointer;font-family:var(--font-mono);}
+        .strategy-panel button:hover:not(:disabled){border-color:var(--accent);}
+        .strategy-panel button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+        .strategy-panel button:disabled{opacity:.45;cursor:default;}
+        .strategy-result{padding:12px 0;border-top:1px solid var(--border);}
+        .strategy-panel details{margin:8px 0;font-size:12px;}
+        .strategy-panel pre{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;margin:8px 0;}
+        #strategy-message{font-size:12px;line-height:1.6;color:var(--amber);min-height:1.6em;}
         .review-card{padding:18px;margin:12px 0;border:1px solid var(--border);border-radius:8px;line-height:1.65;background:var(--bg-panel);}
         .review-card h2{font-size:14px;margin:0 0 8px;color:var(--text-primary);}
         .review-card details{margin-top:12px;color:var(--text-secondary);}
@@ -618,7 +631,7 @@
 
         <!-- VESSEL 3D presence (iframe; lazy) -->
         <section class="page" id="page-vessel">
-            <iframe class="page-iframe" id="vessel-frame" data-src="/vessel" title="Astra Vessel"></iframe>
+            <iframe class="page-iframe" id="vessel-frame" src="/vessel" data-src="/vessel" title="Astra Vessel"></iframe>
         </section>
 
         <!-- GLASS MIND (iframe; lazy) -->
@@ -675,7 +688,7 @@
             <div class="dbg-grid">
                 <div class="dbg-card">
                     <div class="dbg-card-title">⚙ Dream Cycle</div>
-                    <button class="dbg-btn" id="dbg-pause-btn" onclick="dbgTogglePause()">⏸ Pause dream cycle</button>
+                    <button class="dbg-btn" id="dbg-pause-btn" onclick="dbgTogglePause()">⏸ Pause autonomous work</button>
                     <button class="dbg-btn" onclick="dbgForceLoom()">🌀 Force Loom consolidation</button>
                     <button class="dbg-btn" onclick="dbgRotateProject()">↻ Rotate project now</button>
                 </div>
@@ -742,6 +755,19 @@
 
     <script>
         let isThinking=false, sseConnected=false, currentPage='console', currentSub='notes', lastSeenWhisperCount=0, initialChatLoaded=false;
+
+        function syncVesselViews(){
+            [['astra-portrait-frame','console'],['vessel-frame','vessel']].forEach(([id,page])=>{
+                const frame=document.getElementById(id);
+                if(frame && frame.contentWindow) frame.contentWindow.postMessage(
+                    {type:'astra-view-activity',active:currentPage===page},window.location.origin);
+            });
+        }
+        ['astra-portrait-frame','vessel-frame'].forEach(id=>{
+            const frame=document.getElementById(id);
+            if(frame) frame.addEventListener('load',syncVesselViews);
+        });
+        syncVesselViews();
 
         function updateClock(){document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-GB',{hour12:false});}
         setInterval(updateClock,1000); updateClock();
@@ -992,6 +1018,8 @@
             if(name==='glass'){const f=document.getElementById('glass-frame'); if(!f.src && f.dataset.src) f.src=f.dataset.src;}
             if(name==='paper'){const f=document.getElementById('paper-frame'); if(!f.src && f.dataset.src) f.src=f.dataset.src;}
             if(name==='debug'){loadDebugStats(); loadDebugConfig(); syncPauseBtn();}
+            if(name==='improvement'){refreshStrategy(); refreshSelfMod();}
+            syncVesselViews();
         }
         // Ask her. Nothing stops yet -- her next reply decides, and the
         // console prints whether she used the word or declined.
@@ -1042,7 +1070,7 @@
                 if(event.type==='ping') return;
                 if(event.type==='message'){
                     hideThinking();
-                    appendMessage(event.data.sender, event.data.text);
+                    appendMessage(event.data.sender, event.data.text, event.data.speaker);
                     if(event.data.sender==='astra') setCognitiveStatus(null);
                     if(currentPage!=='console') document.getElementById('console-dot').classList.add('show');
                 }
@@ -1140,7 +1168,7 @@
         }
 
         // ── CHAT ──────────────────────────────────────────────────────────
-        function appendMessage(sender,text){
+        function appendMessage(sender,text,speaker=''){
             const _raw=String(text||'').trim().toLowerCase();
             if(sender==='astra' && (_raw.startsWith('[felt]') || _raw.startsWith('[touch]'))) return;
             const chatBox=document.getElementById('chat-box'), thinking=document.getElementById('thinking-indicator');
@@ -1165,6 +1193,8 @@
                 }catch(e){}
             }else{
                 div.innerHTML='<div class="'+innerClass+'">'+escapeHtml(text)+'</div><div class="msg-meta">'+now+'</div>';
+                const name=typeof speaker==='string'?speaker.trim():'';
+                if(sender==='user'&&name) div.querySelector('.msg-meta').textContent=name+' · '+now;
             }
             // The action row. Every one of these is attached to the button
             // object rather than interpolated into markup, so quotes and
@@ -1606,7 +1636,7 @@
                 if(!initialChatLoaded&&data.chat_history&&data.chat_history.length>0){
                     initialChatLoaded=true;
                     document.getElementById('chat-box').innerHTML='<div id="thinking-indicator" class="msg astra" style="display:none;"><div class="msg-inner"><span class="thinking-dots"><span>·</span><span>·</span><span>·</span></span></div></div>';
-                    data.chat_history.forEach(m=>appendMessage(m.sender,m.text));
+                    data.chat_history.forEach(m=>appendMessage(m.sender,m.text,m.speaker));
                 }
             }).catch(()=>{});
         }
@@ -1625,7 +1655,7 @@
             const dot=document.getElementById('nav-steer-dot');
             if(dot){ dot.className = enabled ? 'on' : ''; }
             sub.textContent = enabled
-                ? 'ON — Layer 1+2 steering active each cycle.'
+                ? 'ON — Prompt framing enabled; activation steering depends on mode and model availability.'
                 : 'OFF — Architect runs with zero steering (A/B baseline).';
         }
         function togglePause(){
@@ -1694,7 +1724,46 @@
         // she last visited. Polls only while open. The one button asks her
         // whether she wants to look now; she decides, and she decides what.
         let _discordTimer = null;
+        async function refreshDiscordVoice(){
+            const status=document.getElementById('discord-voice-status');
+            const stop=document.getElementById('discord-voice-stop');
+            if(!status || !stop) return;
+            try{
+                const response=await fetch('/api/discord/voice/status');
+                if(!response.ok) throw new Error('voice status '+response.status);
+                const voice=await response.json();
+                const phase=voice.running ? (voice.phase||'running') : 'offline';
+                const bits=['voice '+phase];
+                if(voice.channel) bits.push(String(voice.channel));
+                if(voice.connected) bits.push('connected');
+                if(voice.listening) bits.push('listening');
+                if(voice.speaking) bits.push('speaking');
+                if(voice.error) bits.push(String(voice.error).slice(0,200));
+                status.textContent=bits.join(' · ');
+                stop.disabled=!voice.running;
+            }catch(error){
+                status.textContent='voice status unavailable';
+                stop.disabled=true;
+            }
+        }
+        async function stopDiscordVoice(){
+            const stop=document.getElementById('discord-voice-stop');
+            const status=document.getElementById('discord-voice-status');
+            stop.disabled=true;
+            try{
+                const response=await fetch('/api/discord/voice/stop',{method:'POST',
+                    headers:{'Content-Type':'application/json'},body:'{}'});
+                const result=await response.json();
+                if(!response.ok) throw new Error(result.error||'stop request refused');
+                status.textContent='voice stop requested';
+                setTimeout(refreshDiscordVoice,1500);
+            }catch(error){
+                status.textContent='voice stop failed: '+error.message;
+                refreshDiscordVoice();
+            }
+        }
         async function refreshDiscord(){
+            refreshDiscordVoice();
             try{
                 const r = await fetch('/api/discord/state');
                 const s = await r.json();
@@ -2180,7 +2249,7 @@
             const url=state.paused?'/api/resume':'/api/pause';
             await fetch(url,{method:'POST'});
             const newState=await fetch('/api/pause/state').then(r=>r.json());
-            btn.textContent=newState.paused?'▶ Resume dream cycle':'⏸ Pause dream cycle';
+            btn.textContent=newState.paused?'▶ Resume autonomous work':'⏸ Pause autonomous work';
             btn.className='dbg-btn'+(newState.paused?' active-state':'');
         }
         function dbgForceLoom(){
@@ -2209,7 +2278,7 @@
             fetch('/api/pause/state').then(r=>r.json()).then(d=>{
                 const btn=document.getElementById('dbg-pause-btn');
                 if(!btn) return;
-                btn.textContent=d.paused?'▶ Resume dream cycle':'⏸ Pause dream cycle';
+                btn.textContent=d.paused?'▶ Resume autonomous work':'⏸ Pause autonomous work';
                 btn.className='dbg-btn'+(d.paused?' active-state':'');
             }).catch(()=>{});
         }
@@ -2320,13 +2389,145 @@
     <section class="page" id="page-improvement" aria-label="Self-improvement">
       <div class="improvement-wrap" id="selfmod-panel">
         <h1>Self-improvement</h1>
-        <p class="improvement-help">Review findings and file-edit requests here. Saved test scores describe earlier code checks, not Astra's intelligence.</p>
+        <p class="improvement-help">Compare strategies and review code changes here. Each result applies to the tasks and checks it actually measured.</p>
+        <article class="strategy-panel" aria-labelledby="strategy-title">
+          <h2 id="strategy-title">Strategy learning</h2>
+          <p class="improvement-help">Propose planning and tool-selection strategies, test them against the current version, and keep versions that pass independent checks. The first suite measures notebook and artifact workflows, arithmetic, and recovery from stale revisions. Accepted strategies apply only in focused rounds within the tested tool scope.</p>
+          <div id="strategy-body">Open this view to load strategy status.</div>
+          <p id="strategy-message" role="status" aria-live="polite"></p>
+        </article>
         <div id="selfmod-body">Loading review status…</div>
       </div>
     </section>
     <script>
     document.getElementById('pages').appendChild(document.getElementById('page-improvement'));
     const selfModEscape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let strategyState=null, strategyRequestBusy=false, strategyPollBusy=false;
+    const strategyRunning = job => !!(job && ['queued','running','cancelling'].includes(job.status));
+    function strategyLabel(spec){
+        if(!spec||typeof spec!=='object') return 'Strategy details unavailable';
+        const labels={baseline:'Native planning',goal_evidence:'Goal and evidence',stepwise:'Step-by-step planning'};
+        return [labels[spec.planning]||'Planning strategy',spec.tool_order==='reads_first'?'Read tools first':'',spec.evidence_check==='receipt_check'?'Receipt check':''].filter(Boolean).join(' · ');
+    }
+    function strategyWhen(value){
+        if(typeof value!=='number'||!Number.isFinite(value)) return value||'at an unrecorded time';
+        return new Date(value*1000).toLocaleString('en-GB');
+    }
+    function strategyReceiptDetails(label,value){
+        if(value==null) return '';
+        return `<details><summary>${selfModEscape(label)}</summary><pre>${selfModEscape(JSON.stringify(value,null,2))}</pre></details>`;
+    }
+    function renderStrategy(d){
+        const body=document.getElementById('strategy-body');
+        if(!body) return;
+        if(!d || d.available!==true || d.ok===false){
+            body.textContent=(d && (d.error||d.reason)) || 'Strategy learning is unavailable in this process.';
+            return;
+        }
+        const active=d.active||{}, archive=d.archive||{}, runtime=d.runtime||{}, job=d.job||{}, backend=d.backend||{};
+        const running=strategyRunning(job), blocked=strategyRequestBusy||running;
+        const incompatible=active.runtime_compatible===false;
+        const candidates=Array.isArray(archive.candidates)?archive.candidates:[];
+        const evaluations=Array.isArray(archive.evaluations)?archive.evaluations:[];
+        const versionOK=Number.isInteger(active.version)&&active.version>=0;
+        const digest=String(active.strategy_digest||'');
+        const observed=Number.isInteger(runtime.applied_turns)&&runtime.applied_turns>0;
+        const observedCurrent=observed&&runtime.strategy_digest===digest;
+        const activeName=active.source_candidate_id?strategyLabel(active.spec):'Built-in native strategy';
+        const observedText=!active.source_candidate_id ? 'Native workflow is the baseline. No learned strategy is active.' : observedCurrent
+            ? `${runtime.applied_turns} tool turns used this strategy. Last used ${strategyWhen(runtime.last_applied_at)}.`
+            : observed ? 'This process last used another strategy; the accepted version has not been observed in a tool turn yet.'
+            : 'No tool turn has used the accepted strategy in this process yet.';
+        let html=`<div class="improvement-metrics"><div class="improvement-metric">Accepted: ${selfModEscape(activeName)}<small>Version ${selfModEscape(active.version??'unknown')} · ${selfModEscape(digest.slice(0,12)||'digest unavailable')}</small></div><div class="improvement-metric">Observed in this process<small>${selfModEscape(observedText)}</small></div></div>`;
+        html+=`<p>${selfModEscape(backend.ready===true ? 'Proposal client configured: '+(backend.model||'local model')+'. '+(backend.reason||'A real generation is checked during testing.') : backend.reason||'Local proposal client is unavailable.')}</p>`;
+        html+=`<p class="improvement-help">${d.policy&&d.policy.auto_adopt===true ? 'Passing versions may be adopted automatically under the configured policy.' : 'A test does not change the accepted strategy. Adopt a passing version explicitly.'}</p>`;
+        if(incompatible) html+=`<p>${selfModEscape('Accepted strategy needs a new comparison: '+(active.compatibility_error||'its tested context changed')+'. Live turns use the native baseline. Restore the native baseline before proposing again.')}</p>`;
+        html+=`<div class="strategy-controls"><button type="button" data-strategy-action="search" ${blocked||incompatible||backend.ready!==true?'disabled':''}>Propose + test</button><button type="button" data-strategy-action="cancel" ${strategyRequestBusy||!running?'disabled':''}>Cancel test</button><button type="button" data-strategy-action="rollback" ${blocked||!versionOK||active.version<1?'disabled':''}>Roll back strategy</button>${active.source_candidate_id?`<button type="button" data-strategy-action="restore" ${blocked||!versionOK||active.version<1?'disabled':''}>Restore native baseline</button>`:''}</div>`;
+        if(job.id){
+            html+=`<p role="status">Test ${selfModEscape(job.status||'status unknown')}${job.phase?' · '+selfModEscape(job.phase):''}${job.error?' · '+selfModEscape(job.error):''}</p>`;
+            html+=strategyReceiptDetails('Latest test result',job.result);
+        }
+        if(runtime.last_error) html+=`<p>${selfModEscape('Runtime fallback: '+runtime.last_error)}</p>`;
+        if(d.error) html+=`<p>${selfModEscape(d.error)}</p>`;
+        html+=strategyReceiptDetails('Accepted strategy details',active);
+        html+=`<h3>Comparison archive</h3><p>${candidates.length} saved proposals · ${evaluations.length} saved comparisons</p>`;
+        if(!evaluations.length) html+='<p class="improvement-help">No comparison is recorded yet. The native strategy remains the baseline.</p>';
+        evaluations.slice(-5).reverse().forEach(e=>{
+            if(!e || typeof e!=='object') return;
+            const candidate=candidates.find(c=>c&&c.id===e.candidate_id);
+            const eligible=e.eligible===true&&e.baseline_version===active.version&&e.baseline_spec_hash===digest;
+            const stale=e.eligible===true&&!eligible;
+            const current=active.source_candidate_id===e.candidate_id;
+            const idsOK=typeof e.id==='string'&&e.id.length>0&&typeof e.candidate_id==='string'&&e.candidate_id.length>0&&!!candidate;
+            html+=`<div class="strategy-result"><p><strong>${selfModEscape(candidate?strategyLabel(candidate.spec):'Proposal details unavailable')}</strong> · ${current?'Currently accepted':eligible?'Passed adoption checks':stale?'Passed an earlier comparison; test against the current version':'Not eligible for adoption'}</p>`;
+            if(e.summary) html+=`<p>${selfModEscape(typeof e.summary==='string'?e.summary:JSON.stringify(e.summary))}</p>`;
+            html+=strategyReceiptDetails('Independent comparison and gate',e);
+            if(candidate) html+=strategyReceiptDetails('Proposed strategy',candidate.spec||candidate);
+            if(eligible&&idsOK&&!current) html+=`<button type="button" data-strategy-action="adopt" data-candidate-id="${selfModEscape(e.candidate_id)}" data-evaluation-id="${selfModEscape(e.id)}" ${blocked||!versionOK?'disabled':''}>Adopt this strategy</button>`;
+            html+='</div>';
+        });
+        const focused=document.activeElement;
+        const focusAction=body.contains(focused)?focused.dataset.strategyAction:null;
+        const focusEvaluation=focusAction&&focused.dataset.evaluationId;
+        body.innerHTML=html;
+        if(focusAction){
+            const replacement=Array.from(body.querySelectorAll('[data-strategy-action]')).find(b=>b.dataset.strategyAction===focusAction&&b.dataset.evaluationId===focusEvaluation);
+            if(replacement&&!replacement.disabled) replacement.focus({preventScroll:true});
+        }
+    }
+    async function refreshStrategy(force=false){
+        if(strategyPollBusy||(!force&&(currentPage!=='improvement'||document.hidden))) return;
+        strategyPollBusy=true;
+        try{
+            const response=await fetch('/api/strategy/state');
+            const d=await response.json();
+            if(!response.ok) throw new Error(d.error||'Strategy status is unavailable in this process.');
+            strategyState=d;
+            renderStrategy(d);
+        }catch(e){
+            strategyState=null;
+            renderStrategy({available:false,reason:e.message||'Strategy status unavailable.'});
+        }finally{strategyPollBusy=false;}
+    }
+    async function strategyAct(action,candidateId,evaluationId){
+        if(strategyRequestBusy||!strategyState||strategyState.available!==true) return;
+        const active=strategyState.active||{}, job=strategyState.job||{};
+        let payload={}, endpoint='';
+        if(action==='search'){
+            if(strategyRunning(job)||active.runtime_compatible===false||(strategyState.backend||{}).ready!==true) return;
+            endpoint='/api/strategy/search'; payload={max_candidates:2};
+        }else if(action==='cancel'){
+            if(!strategyRunning(job)) return;
+            endpoint='/api/strategy/cancel';
+        }else if(action==='rollback'){
+            if(strategyRunning(job)||!Number.isInteger(active.version)||active.version<1) return;
+            endpoint='/api/strategy/rollback'; payload={expected_version:active.version,reason:'dashboard rollback'};
+        }else if(action==='restore'){
+            if(strategyRunning(job)||!active.source_candidate_id||!Number.isInteger(active.version)||active.version<1) return;
+            endpoint='/api/strategy/rollback'; payload={target:'builtin',expected_version:active.version,reason:'dashboard restore native baseline'};
+        }else if(action==='adopt'){
+            const archive=strategyState.archive||{};
+            const e=(Array.isArray(archive.evaluations)?archive.evaluations:[]).find(row=>row&&row.id===evaluationId&&row.candidate_id===candidateId&&row.eligible===true&&row.baseline_version===active.version&&row.baseline_spec_hash===active.strategy_digest);
+            if(!e||strategyRunning(job)||!Number.isInteger(active.version)||active.version<0) return;
+            endpoint='/api/strategy/adopt'; payload={candidate_id:candidateId,evaluation_id:evaluationId,expected_version:active.version};
+        }else return;
+        strategyRequestBusy=true;
+        renderStrategy(strategyState);
+        const message=document.getElementById('strategy-message');
+        message.textContent=action==='search'?'Starting a bounded proposal and comparison…':'Applying request…';
+        try{
+            const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+            const d=await response.json();
+            if(!response.ok||d.ok===false||d.error) throw new Error(d.error||'The request was refused.');
+            message.textContent=action==='search'?'Test started. The accepted strategy changes only after adoption.':action==='cancel'?'Cancellation requested.':action==='rollback'?'Strategy rollback recorded.':action==='restore'?'Native baseline restored for subsequent tool turns.':'Strategy adopted. Its use will be reported when a tool turn applies it.';
+        }catch(e){message.textContent=e.message||'The request failed.';}
+        finally{strategyRequestBusy=false;await refreshStrategy(true);}
+    }
+    document.getElementById('strategy-body').addEventListener('click',event=>{
+        const button=event.target.closest('button[data-strategy-action]');
+        if(button&&!button.disabled) strategyAct(button.dataset.strategyAction,button.dataset.candidateId,button.dataset.evaluationId);
+    });
+    setInterval(()=>refreshStrategy(),5000);
     let selfModItems=[];
     async function refreshSelfMod(){
         try{
@@ -2421,6 +2622,10 @@
                 <div id="discord-answer" style="min-height:1.3em;font-style:italic;opacity:.9;margin-bottom:6px;"></div>
                 <div id="discord-status" style="font-size:11px;opacity:.65;margin-bottom:4px;">&mdash;</div>
                 <div id="discord-visit" style="font-size:11px;opacity:.65;margin-bottom:10px;">&mdash;</div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                    <span id="discord-voice-status" role="status" style="font-size:11px;">voice status unavailable</span>
+                    <button class="nav-ctrl-btn" id="discord-voice-stop" onclick="stopDiscordVoice()" disabled>Stop voice</button>
+                </div>
                 <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What is there</div>
                 <div class="discord-list" id="discord-recent">&mdash;</div>
                 <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.6;">What she did</div>

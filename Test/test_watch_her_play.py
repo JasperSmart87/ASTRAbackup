@@ -45,6 +45,7 @@ _table = pytest.importorskip("astra_tools.games._table")
 HTML = io.open(os.path.join(ROOT, "templates", "index.html"), encoding="utf-8").read()
 BAT_BYTES = io.open(os.path.join(ROOT, "run_astra.bat"), "rb").read()
 BAT = BAT_BYTES.decode("utf-8")
+BRIDGE_HELPER = io.open(os.path.join(ROOT, "tools", "start_discord_bridge.ps1"), encoding="utf-8").read()
 
 
 @pytest.fixture(autouse=True)
@@ -263,18 +264,22 @@ def test_the_last_finished_game_is_labelled_as_such():
 def test_the_bat_is_still_crlf_and_kept_its_section_sign():
     assert BAT_BYTES.count(b"\r\n") == BAT_BYTES.count(b"\n"), "every LF must be a CRLF"
     assert BAT_BYTES.endswith(b"\r\n")
-    assert "§" in BAT, "the UTF-8 section sign on the ADVICE line"
+    # This once asserted a section sign on an "ADVICE run5 (section sign) 6" comment. That comment was replaced when the allocator
+    # note was rewritten, so the file legitimately holds no non-ASCII now (checked against git history, 2026-09-30). What the
+    # assertion was for is that an edit never mangles the launcher's encoding: it must still decode as strict UTF-8.
+    BAT_BYTES.decode("utf-8")
 
 
 def test_the_bridge_starts_once_before_the_loop_after_check():
-    starts = [m.start() for m in re.finditer(r'^start "Astra Discord bridge" ', BAT, re.M)]
-    assert len(starts) == 1, "exactly one start, with its title (start eats the first quoted arg)"
+    starts = [m.start() for m in re.finditer(r'^powershell .*start_discord_bridge\.ps1', BAT, re.M)]
+    assert len(starts) == 1, "one helper invocation per launcher lifetime"
     loop = BAT.index("\r\n:loop\r\n")
     assert starts[0] < loop, "inside :loop every wake and crash restart would spawn another bridge"
-    check = BAT.index("-m astra_discord --check")
-    assert check < starts[0], "--check runs first and gates the start"
-    block = BAT[check:starts[0]]
-    assert "if errorlevel 1" in block and "goto :bridge_done" in block
+    check = BRIDGE_HELPER.index("-m astra_discord --check")
+    launch = BRIDGE_HELPER.index("Start-Process -FilePath")
+    assert check < launch
+    assert "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }" in BRIDGE_HELPER[check:launch]
+    assert "if ($CheckOnly) { exit 0 }" in BRIDGE_HELPER[check:launch]
     assert BAT.count("\r\n:bridge_done\r\n") == 1
 
 
@@ -287,10 +292,11 @@ def test_the_bridge_is_skipped_cleanly_when_discord_is_off():
     assert 'if not "%ASTRA_DISCORD%"=="1" goto :bridge_done' in BAT
 
 
-def test_the_bridge_keeps_its_window_so_a_traceback_stays_readable():
-    line = re.search(r'^start "Astra Discord bridge" .*$', BAT, re.M).group(0)
-    assert "cmd /k" in line and "-m astra_discord" in line
-    assert "/b" not in line.split("cmd")[0], "/b shares her console; Ctrl+C would kill the bridge"
+def test_the_hidden_bridge_retains_stdout_and_tracebacks():
+    launch = BRIDGE_HELPER[BRIDGE_HELPER.index("Start-Process -FilePath"):]
+    assert "-WindowStyle Hidden" in launch
+    assert "-RedirectStandardOutput" in launch and "bridge-console.log" in launch
+    assert "-RedirectStandardError" in launch and "bridge-errors.log" in launch
 
 
 def test_the_channels_default_is_her_actual_channel():
@@ -525,8 +531,10 @@ def test_the_discord_panel_says_whether_the_bridge_is_running():
 
 
 def test_the_bat_handles_already_running_and_a_tokenless_shell():
-    assert BAT.index("if errorlevel 3 (") < BAT.index("if errorlevel 1 (")
-    assert BAT.index("if not defined ASTRA_DISCORD_TOKEN (") < BAT.index("-m astra_discord --check")
+    assert BAT.index("if not defined ASTRA_DISCORD_TOKEN (") < BAT.index("start_discord_bridge.ps1")
+    assert "if ($LASTEXITCODE -eq 3) { exit 3 }" in BRIDGE_HELPER
+    assert "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }" in BRIDGE_HELPER
+    assert "if errorlevel 1 echo" in BAT
     assert "run this again" not in BAT, "she boots regardless; that line was false"
     assert "<" not in _between(BAT, "if not defined ASTRA_DISCORD_TOKEN (", ":bridge_done"), (
         "no redirection characters inside an echo")

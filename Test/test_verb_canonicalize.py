@@ -101,7 +101,12 @@ class WireSitesAgree(unittest.TestCase):
 
     def test_mirror_reconcile_matches_markdown_actual(self):
         """Predicted EXPERIMENT + actual `** EXPERIMENT` must verb_match."""
-        m = SelfModel()
+        import os
+        import tempfile
+        from mirror import SelfModelConfig
+        _td = tempfile.TemporaryDirectory()                  # SelfModel() alone persists to ./mirror_state.json: her real Mirror
+        self.addCleanup(_td.cleanup)
+        m = SelfModel(cfg=SelfModelConfig(state_path=os.path.join(_td.name, "mirror_state.json")))
         pred = m.predict_self("cycle-u4-1", situation={"is_stuck": False, "error_count": 0})
         from dataclasses import replace
         pred = replace(

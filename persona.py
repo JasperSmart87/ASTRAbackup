@@ -96,8 +96,9 @@ class Persona:
                     is_question=user_text.strip().endswith("?")
                 )
                 if flagged:
+                    self._current_gate = self._gate.compute(interlocutor_id, mirror=mirror)
                     log.info(f"[PERSONA] Pattern flag for '{interlocutor_id}': {reason} "
-                             f"(gate now {self._gate.compute(interlocutor_id, mirror=mirror):.3f})")
+                             f"(gate now {self._current_gate:.3f})")
             except Exception as e:  # noqa: BLE001
                 log.debug(f"[PERSONA] Trust gate skipped: {e}")
                 self._current_gate = 1.0

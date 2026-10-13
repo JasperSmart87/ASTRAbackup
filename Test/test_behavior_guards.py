@@ -206,13 +206,20 @@ def test_result_quality_meta_claim_and_no_claim():
 
 
 def test_harvest_and_format_tool_facts():
+    import hashlib
+    from experiment_receipts import build_execution_receipt, ExecutionReport
+    source = b"print(compute_betti())\n"
+    command = "EXPERIMENT: circle | print(compute_betti())"
+    receipt = build_execution_receipt(source_path="circle.py", source_bytes=source,
+        source_after_sha256=hashlib.sha256(source).hexdigest(), argv=["python", "circle.py"],
+        cwd="fixture", returncode=0, stdout="b0=1; b1=1", stderr="", started_at=1, completed_at=2)
     facts = bg.harvest_tool_facts(
-        [],
-        "SUCCESS: EXPERIMENT 'circle' ran. STDOUT:\nbetti={0: 1, 1: 1} via ripser\n",
+        [], ExecutionReport("SUCCESS: EXPERIMENT circle", receipt, command), command=command,
     )
-    assert any("ripser" in f.lower() for f in facts)
+    assert any("b0=1" in f for f in facts)
+    assert not any("ripser is available" in f for f in facts)
     block = bg.format_tool_facts_block(facts)
-    assert "CARRIED TOOL FACTS" in block
+    assert "CARRIED OBSERVATIONS" in block
 
 
 def test_roadmap_drift_cite_and_clear(tmp_path: Path):

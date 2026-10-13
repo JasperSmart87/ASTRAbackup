@@ -38,11 +38,65 @@ class MemoryCatalogTests(unittest.TestCase):
         memory.sync();first=memory.stats();memory.sync()
         self.assertEqual(first,memory.stats())
 
+    def test_publish_queries_do_not_scan_archived_source_versions(self):
+        memory.capture('body_carry.json','$/state',{'text':'current'})
+        with memory.database() as db:
+            db.execute('CREATE TEMP TABLE incoming (id TEXT PRIMARY KEY, active INTEGER)')
+            deactivate=[row[3] for row in db.execute(
+                'EXPLAIN QUERY PLAN UPDATE memories SET current=0 WHERE source=? AND current<>0 '
+                'AND id NOT IN (SELECT id FROM incoming WHERE active=1)',('body_carry.json',))]
+            activate=[row[3] for row in db.execute(
+                'EXPLAIN QUERY PLAN UPDATE memories SET current=1 WHERE current=0 '
+                'AND id IN (SELECT id FROM incoming WHERE active=1)')]
+        self.assertTrue(any('memory_current_source' in step for step in deactivate),deactivate)
+        self.assertTrue(any('sqlite_autoindex_memories_1' in step for step in activate),activate)
+
+    def test_verified_jsonl_append_only_prepares_new_lines(self):
+        path=self.root/'noted.jsonl'
+        path.write_text('{"text":"orchid one","at":1}\n{"text":"orchid two","at":2}\n',encoding='utf-8')
+        memory.sync()
+        with patch.object(memory,'_prepare',wraps=memory._prepare) as prepare:
+            with path.open('a',encoding='utf-8') as stream:
+                stream.write('{"text":"orchid three","at":3}\n')
+            report=memory.sync()
+        self.assertEqual(prepare.call_count,1)
+        self.assertEqual(report['indexed_sources'],[{'source':'noted.jsonl','records':1,'mode':'append'}])
+        self.assertEqual(len(memory.search('orchid',source='noted.jsonl')),3)
+
+    def test_jsonl_prefix_rewrite_falls_back_to_full_rebuild_and_preserves_history(self):
+        path=self.root/'noted.jsonl'
+        path.write_text('{"text":"old name","at":1}\n',encoding='utf-8')
+        memory.sync()
+        path.write_text('{"text":"new name","at":1}\n{"text":"second","at":2}\n',encoding='utf-8')
+        with patch.object(memory,'_prepare',wraps=memory._prepare) as prepare:
+            report=memory.sync()
+        self.assertEqual(prepare.call_count,2)
+        self.assertNotIn('mode',report['indexed_sources'][0])
+        self.assertEqual(memory.search('old',source='noted.jsonl'),[])
+        self.assertTrue(memory.search('old',source='noted.jsonl',history=True))
+        self.assertTrue(memory.search('new',source='noted.jsonl'))
+
+    def test_incomplete_jsonl_tail_is_rebuilt_when_the_line_is_finished(self):
+        path=self.root/'noted.jsonl'
+        path.write_text('{"text":"first"}\n',encoding='utf-8')
+        memory.sync()
+        with path.open('a',encoding='utf-8') as stream:stream.write('{"text":')
+        self.assertTrue(memory.sync()['errors'])
+        with path.open('a',encoding='utf-8') as stream:stream.write('"second"}\n')
+        self.assertEqual(memory.sync()['errors'],[])
+        self.assertTrue(memory.search('second',source='noted.jsonl'))
+
     def test_bad_line_is_reported_and_original_retained(self):
-        (self.root/'noted.jsonl').write_text('{"text":"painting"}\nBAD\n',encoding='utf-8')
+        path=self.root/'noted.jsonl'
+        path.write_text('{"text":"painting"}\nBAD\n',encoding='utf-8')
         report=memory.sync()
         self.assertTrue(report['errors']);self.assertTrue(memory.search('painting'))
         self.assertEqual(memory.stats()['source_snapshots'],1)
+        with path.open('a',encoding='utf-8') as stream:stream.write('{"text":"new tail"}\n')
+        self.assertTrue(memory.sync()['errors'])  # malformed middle line is not forgotten on append
+        path.write_text('{"text":"painting"}\n{"text":"repaired"}\n{"text":"new tail"}\n',encoding='utf-8')
+        self.assertEqual(memory.sync()['errors'],[])
+        self.assertTrue(memory.search('repaired'))
 
     def test_unknown_time_is_not_replaced_with_today(self):
         mid=memory.capture('notes','one',{'text':'Old undated memory'})

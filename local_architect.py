@@ -33,11 +33,70 @@ from log import get_logger
 log = get_logger("ARCHITECT_LOCAL")
 
 _MODEL_PATH_ENV = "ASTRA_ARCHITECT_MODEL_PATH"
+_call_state = threading.local()
+
+
+def last_call_status():
+    """Outcome of this thread's last generation, never another worker's."""
+    return getattr(_call_state, 'status', 'unknown')
 
 # prompt-types that should be served by the (adaptable) local architect when the
 # flag is on. Command emission is the architect's job; everything else (oracle,
 # jurist, persona, vision...) stays on LM Studio unless ARCHITECT_LOCAL_ALL=1.
 _LOCAL_PROMPT_TYPES = frozenset({"architect"})
+
+
+def plan_budget(input_len, requested_out, reasoning_tokens=0, marker_tokens=0,
+                working=None, margin=None, max_in=None):
+    """Exact headroom for one generation: prompt + answer + margin must fit WORKING.
+
+    input_len is the fully rendered chat template (system text, tool schemas,
+    history, evidence), already tokenized. The answer allowance is the requested
+    tokens plus any reasoning budget and its marker tokens, because those are
+    generated too. If the allowance left after the prompt and the safety margin is
+    below token_account.RESERVE_MIN the call is refused rather than run with a
+    reply that cannot finish a sentence."""
+    import token_account as _ta
+    working = int(_ta.WORKING if working is None else working)
+    margin = int(os.environ.get("ASTRA_LOCAL_BUDGET_MARGIN", "256") if margin is None else margin)
+    max_in = int(os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "8192") if max_in is None else max_in)
+    input_len = int(input_len)
+    requested = int(requested_out or 0)
+    reasoning = max(0, int(reasoning_tokens or 0))
+    markers = max(0, int(marker_tokens or 0))
+    overhead = reasoning + markers
+    asked = requested + overhead
+    room = working - input_len - margin
+    plan = {"working": working, "margin": margin, "max_in": max_in, "input": input_len,
+            "asked": asked, "room": room, "allowed_out": None, "answer_out": None,
+            "reasoning_tokens": reasoning, "marker_tokens": markers, "refused": None}
+    if input_len > max_in:
+        plan["refused"] = f"prompt {input_len} tokens exceeds the input cap {max_in}"
+    elif room < _ta.RESERVE_MIN:
+        plan["refused"] = (f"prompt {input_len} + margin {margin} leaves {room} tokens of a "
+                           f"{working} working context; at least {_ta.RESERVE_MIN} are needed for an answer")
+    else:
+        plan["allowed_out"] = min(asked, room) if asked else room
+        answer_room = plan["allowed_out"] - overhead
+        # Phase markers and reasoning are generated tokens, not free space.
+        # Keep a meaningful final-answer allowance; never round a deficit up
+        # to one token and then add the full thinking budget back on top.
+        minimum_answer = min(requested, _ta.RESERVE_MIN) if requested > 0 else _ta.RESERVE_MIN
+        if answer_room < minimum_answer:
+            plan["refused"] = (f"output allowance {plan['allowed_out']} minus reasoning {reasoning} "
+                               f"and markers {markers} leaves {answer_room} answer tokens; "
+                               f"at least {minimum_answer} are needed")
+        else:
+            plan["answer_out"] = answer_room
+    return plan
+
+
+_LAST_BUDGET = {}
+
+
+def last_budget():
+    """The exact plan of the most recent local generation (prompt count is the rendered template)."""
+    return dict(_LAST_BUDGET)
 
 
 def architect_local_enabled() -> bool:
@@ -192,6 +251,18 @@ class LocalArchitect:
                 import gpu_slot as _gpu_slot
                 min_gb = float(os.environ.get("ASTRA_ARCHITECT_MIN_FREE_GB", "5.5") or "5.5")
                 wait_s = float(os.environ.get("ASTRA_ARCHITECT_VRAM_WAIT_S", "90") or "90")
+                # Vision and text share the same checkpoint on 8GB cards. A
+                # completed SEE call may leave the vision wrapper resident,
+                # which used to make every later curiosity/tool call return
+                # offline instead of yielding the slot to the architect.
+                # We hold the process GPU slot here, so evicting an idle
+                # vision wrapper cannot race an active caption generation.
+                try:
+                    from local_vision import LocalVision
+                    if LocalVision._instance is not None:
+                        LocalVision._instance._free()
+                except Exception as _ve:
+                    log.debug(f"[ARCHITECT_LOCAL] idle vision eviction skipped: {_ve}")
                 if not _gpu_slot.wait_free_gb(min_gb, timeout_s=wait_s, tag="architect_load"):
                     log.warn(
                         f"[ARCHITECT_LOCAL] defer load — need {min_gb:.1f}G free VRAM "
@@ -378,6 +449,7 @@ class LocalArchitect:
                  reasoning_tokens=None, on_delta=None) -> Optional[str]:
         """Chat-template generate. Returns text, or None on ANY problem so the
         caller falls back to LM Studio. Never raises."""
+        _call_state.status = 'failed'
         try:
             import gpu_slot as _gpu_slot
         except Exception:
@@ -385,9 +457,32 @@ class LocalArchitect:
         if _gpu_slot is not None:
             with _gpu_slot.hold("architect") as _got:
                 if not _got:
+                    _call_state.status = 'busy'
                     return None
-                return self._generate_locked(messages, temp=temp, max_tokens=max_tokens, tools=tools,
-                                             cancelled=cancelled, reasoning_tokens=reasoning_tokens, on_delta=on_delta)
+                preempted = False
+                # Cooperative stop at a token boundary; discard timed-out output.
+                try:
+                    allowance = max(10.0, float(os.environ.get('ASTRA_GENERATION_TIMEOUT_S', '300')))
+                except ValueError:
+                    allowance = 300.0
+                deadline = time.monotonic() + allowance
+                def should_stop():
+                    nonlocal preempted
+                    if not _gpu_slot.is_foreground() and _gpu_slot.foreground_requested():
+                        preempted = True
+                    return preempted or time.monotonic() >= deadline or bool(cancelled and cancelled())
+                result = self._generate_locked(messages, temp=temp, max_tokens=max_tokens, tools=tools,
+                                               cancelled=should_stop, reasoning_tokens=reasoning_tokens, on_delta=on_delta)
+                if should_stop():
+                    _call_state.status = ('preempted' if preempted else
+                                          'timed_out' if time.monotonic() >= deadline else 'cancelled')
+                    if preempted:
+                        log.info("[ARCHITECT_LOCAL] background generation yielded to a conversation; partial output discarded.")
+                    elif _call_state.status == 'timed_out':
+                        log.warning(f"[ARCHITECT_LOCAL] generation timed out after {allowance:g}s; partial output discarded; model remains available.")
+                    return None
+                _call_state.status = 'ok' if result else 'failed'
+                return result
         return self._generate_locked(messages, temp=temp, max_tokens=max_tokens, tools=tools,
                                      cancelled=cancelled, reasoning_tokens=reasoning_tokens, on_delta=on_delta)
 
@@ -422,6 +517,7 @@ class LocalArchitect:
             # model's device, and feed generate() via **enc so input_ids AND
             # attention_mask both go through. Robust across transformers versions.
             tokenize_started = time.perf_counter()
+            messages = _plain_messages(messages)
             enc = self._tokenizer.apply_chat_template(
                 messages, add_generation_prompt=True,
                 return_tensors="pt", return_dict=True, **({"tools": tools} if tools else {}))
@@ -431,17 +527,33 @@ class LocalArchitect:
             # runaway context (memory dumps can push the architect prompt past 10k
             # tokens) tries to allocate >8GB and OOMs the 4060. Keep the TAIL, where
             # the operative HARD CONSTRAINT + FINAL COMMAND instructions live.
-            max_in = int(os.environ.get("ASTRA_ARCHITECT_MAX_INPUT_TOKENS", "2048"))
-            if ids.shape[1] > max_in:
+            reasoning_tokens = max(0, min(2048, int(os.environ.get('ASTRA_LOCAL_REASONING_TOKENS', '0')
+                                                   if reasoning_tokens is None else reasoning_tokens)))
+            marker_tokens = 0
+            reasoner = None
+            if reasoning_tokens:
+                from local_runtime import ReasoningBudget
+                reasoner = ReasoningBudget(self._tokenizer, int(ids.shape[1]), reasoning_tokens)
+                marker_tokens = int(reasoner.marker_tokens)
+            # Exact accounting on the rendered template: prompt + answer + margin
+            # must fit the working context, and the answer includes any reasoning
+            # budget. The input cap alone let a full prompt run past the context.
+            plan = plan_budget(int(ids.shape[1]), max_tokens, reasoning_tokens, marker_tokens)
+            _LAST_BUDGET.clear(); _LAST_BUDGET.update(plan)
+            if plan["refused"]:
                 # Do not slice away tool schemas or identity instructions.
-                log.warning(f"[ARCHITECT_LOCAL] prompt exceeds local input limit: {ids.shape[1]} > {max_in}")
+                log.warning(f"[ARCHITECT_LOCAL] refused: {plan['refused']}")
                 return None
+            if plan["allowed_out"] < plan["asked"]:
+                log.info(f"[ARCHITECT_LOCAL] answer allowance clipped {plan['asked']} -> {plan['allowed_out']} "
+                         f"(prompt {plan['input']} of {plan['working']}, margin {plan['margin']})")
+            allowed_new = plan["answer_out"]
             ids = ids.to(dev)
             input_len = ids.shape[1]
             record('model.tokenize', time.perf_counter() - tokenize_started, input_tokens=int(input_len))
             do_sample = temp is not None and temp > 0
             gen_kwargs = dict(
-                max_new_tokens=max_tokens, do_sample=do_sample,
+                max_new_tokens=allowed_new, do_sample=do_sample,
                 pad_token_id=(self._tokenizer.pad_token_id or self._tokenizer.eos_token_id))
             # Keep temporary prompt activations below the 8 GB card's headroom
             # while both text and vision models are resident. Transformers keeps
@@ -452,12 +564,8 @@ class LocalArchitect:
                 chunk_size = 1024
             if chunk_size and input_len > max(1024, chunk_size):
                 gen_kwargs['prefill_chunk_size'] = max(128, chunk_size)
-            reasoning_tokens = max(0, min(2048, int(os.environ.get('ASTRA_LOCAL_REASONING_TOKENS', '0')
-                                                   if reasoning_tokens is None else reasoning_tokens)))
             if reasoning_tokens:
                 from transformers import LogitsProcessorList
-                from local_runtime import ReasoningBudget
-                reasoner = ReasoningBudget(self._tokenizer, input_len, reasoning_tokens)
                 gen_kwargs['max_new_tokens'] += reasoning_tokens + reasoner.marker_tokens
                 gen_kwargs['logits_processor'] = LogitsProcessorList([reasoner])
             if do_sample:
@@ -613,6 +721,7 @@ def unload() -> None:
 def generate(messages: List[Dict[str, str]], *, temp: float = 0.7,
              max_tokens: int = 512, cancelled=None, reasoning_tokens=None, on_delta=None) -> Optional[str]:
     """Module-level convenience over the singleton. None => caller falls back."""
+    _call_state.status = 'failed'
     try:
         return LocalArchitect.instance().generate(messages, temp=temp, max_tokens=max_tokens,
                                                   **({'on_delta':on_delta} if on_delta is not None else {}),
@@ -621,6 +730,33 @@ def generate(messages: List[Dict[str, str]], *, temp: float = 0.7,
     except Exception as e:  # noqa: BLE001
         log.warn(f"[ARCHITECT_LOCAL] top-level generate suppressed: {e}")
         return None
+
+
+def _plain_messages(messages):
+    """What the ministral chat template will render (measured 2026-09-13
+    against the tokenizer on disk): an assistant turn must carry a non-empty
+    string, a list of text chunks, or tool_calls. None, a missing key AND
+    the empty string all raise "Assistant message must have a string or a
+    list of chunks...", which failed every generate for the verifier and
+    left her speaking the fallback lines. An empty assistant turn says
+    nothing, so it is dropped; any other odd content becomes its text."""
+    out = []
+    for m in messages or []:
+        if not isinstance(m, dict):
+            out.append(m); continue
+        c = m.get("content")
+        if m.get("role") == "assistant":
+            empty = c is None or (isinstance(c, str) and not c.strip()) or (isinstance(c, list) and not c)
+            if empty and not m.get("tool_calls"):
+                continue
+            if empty:
+                out.append({k: v for k, v in m.items() if k != "content"}); continue
+        if c is None:
+            out.append({**m, "content": " "}); continue
+        if not isinstance(c, (str, list)):
+            out.append({**m, "content": str(c)}); continue
+        out.append(m)
+    return out
 
 
 def generate_tools(messages, tools, *, temp=0.4, max_tokens=512, cancelled=None, reasoning_tokens=None, on_delta=None):

@@ -106,29 +106,52 @@ def _find_test_files(func_names: List[str], target_file: str) -> List[Path]:
     return test_files[:6]  # cap at 6 test files to keep it fast
 
 
-def _run_tests(test_files: List[Path]) -> Dict[str, int]:
-    """Run pytest on the given files; return {passed, failed, errors}."""
+def _run_tests(test_files: List[Path]) -> Dict:
+    """Report a complete pytest measurement, selection absence, or UNKNOWN.
+
+    Exit status is part of the measurement. Collection errors, interruptions,
+    timeout and missing summaries cannot masquerade as zero-failure passes.
+    """
     if not test_files:
-        return {"passed": 0, "failed": 0, "errors": 0}
+        return {"passed": 0, "failed": 0, "errors": 0, "skipped": 0,
+                "status": "NOT_SELECTED", "measured": False, "incomplete": False}
     cmd = [sys.executable, "-m", "pytest"] + [str(f) for f in test_files] + ["-q", "--tb=no"]
     env = dict(os.environ)
     # Nested SI must not re-enter golden/slow integration tests.
     env["ASTRA_IN_FAST_EVAL"] = "1"
-    r = subprocess.run(cmd, capture_output=True, text=True, cwd=str(PROJECT), env=env)
-    passed = failed = errors = 0
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True,
+                           cwd=str(PROJECT), env=env, timeout=120)
+    except (subprocess.TimeoutExpired, OSError) as error:
+        return {"passed": 0, "failed": 0, "errors": 0, "skipped": 0,
+                "status": "UNKNOWN", "measured": False, "incomplete": True,
+                "timed_out": isinstance(error, subprocess.TimeoutExpired),
+                "error": f"{type(error).__name__}: {error}"[:500]}
+    counts = {"passed": 0, "failed": 0, "errors": 0, "skipped": 0,
+              "xfailed": 0, "xpassed": 0}
+    summary_found = False
     for line in r.stdout.splitlines():
-        parts = line.split()
-        for i, part in enumerate(parts):
-            if part == "passed" and i > 0:
-                try: passed = int(parts[i - 1])
-                except ValueError: pass
-            elif part == "failed" and i > 0:
-                try: failed = int(parts[i - 1])
-                except ValueError: pass
-            elif part == "error" and i > 0:
-                try: errors = int(parts[i - 1])
-                except ValueError: pass
-    return {"passed": passed, "failed": failed, "errors": errors}
+        if not re.search(r"\bin\s+\d+(?:\.\d+)?s\b", line):
+            continue
+        matches = re.findall(r"\b(\d+)\s+(passed|failed|errors?|skipped|xfailed|xpassed)\b", line)
+        if matches:
+            counts = dict.fromkeys(counts, 0)
+            for number, kind in matches:
+                counts["errors" if kind == "error" else kind] = int(number)
+            summary_found = True
+    measured = counts["passed"] + counts["failed"] + counts["xpassed"]
+    if r.returncode == 0 and summary_found and counts["failed"] == counts["errors"] == 0:
+        status = "PASS" if measured else "NOT_SELECTED"
+    elif r.returncode == 1 and summary_found and counts["failed"] > 0 and counts["errors"] == 0:
+        status = "FAIL"
+    elif r.returncode == 5 and not summary_found and "no tests ran" in r.stdout.lower():
+        status = "NOT_SELECTED"
+    else:
+        status = "UNKNOWN"
+    return {**counts, "status": status, "measured": status in ("PASS", "FAIL"),
+            "incomplete": status == "UNKNOWN", "returncode": r.returncode,
+            "error": (r.stderr or "Targeted pytest did not complete a valid measurement")[:500]
+                     if status == "UNKNOWN" else None}
 
 
 def run_shadow_eval(target_file: str, description: str = "") -> Dict:
@@ -145,13 +168,17 @@ def run_shadow_eval(target_file: str, description: str = "") -> Dict:
             "passed": 0,
             "failed": 0,
             "ok": True,  # no targeted tests = vacuous pass
+            "status": "NOT_SELECTED",
+            "measured": False,
+            "incomplete": False,
             "test_files": [],
             "note": "No targeted test files found; relying on global eval only.",
         }
 
     counts = _run_tests(test_files)
-    total = counts["passed"] + counts["failed"] + counts["errors"]
-    ok = counts["failed"] == 0 and counts["errors"] == 0
+    total = sum(counts.get(kind, 0) for kind in
+                ("passed", "failed", "errors", "skipped", "xfailed", "xpassed"))
+    ok = counts["status"] in ("PASS", "NOT_SELECTED")
 
     return {
         "targeted_tests": total,
@@ -160,10 +187,17 @@ def run_shadow_eval(target_file: str, description: str = "") -> Dict:
         "ok":             ok,
         "test_files":     [str(f.relative_to(PROJECT)) for f in test_files],
         "functions_checked": func_names[:5],
+        "status": counts["status"],
+        "measured": counts["measured"],
+        "incomplete": counts["incomplete"],
+        "skipped": counts.get("skipped", 0),
+        "timed_out": counts.get("timed_out", False),
+        "error": counts.get("error"),
+        "returncode": counts.get("returncode"),
     }
 
 
-def main() -> None:
+def main() -> int:
     ap = argparse.ArgumentParser(description="ASTRA shadow A/B eval")
     ap.add_argument("--file", required=True, help="Target file that was patched")
     ap.add_argument("--desc", default="",    help="Description of the change")
@@ -175,10 +209,11 @@ def main() -> None:
     print("[shadow_eval] Functions:    {}".format(", ".join(result.get("functions_checked", [])) or "n/a"))
     print("[shadow_eval] Result:       {}/{} passed  {}".format(
         result["passed"], result["targeted_tests"],
-        "OK" if result["ok"] else "FAIL"))
+        result["status"]))
     if result.get("note"):
         print("[shadow_eval] Note: {}".format(result["note"]))
+    return 3 if result["status"] == "UNKNOWN" else (0 if result["ok"] else 1)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

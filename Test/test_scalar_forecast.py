@@ -151,18 +151,9 @@ class DreamIntegration(unittest.TestCase):
             "EXPERIMENT_RAN",
             success=True,
         )
-        # If dream root has no tools/scalar_forecast, method swallows errors.
-        # Ensure project import works when _root is project root.
-        sub._root = str(ROOT)
-        sub._log_prediction(
-            "READ: config.py",
-            "FILE_READ",
-            "FILE_READ",
-            success=True,
-        )
-        # State file should exist under project tools after this
-        state = ROOT / "tools" / "scalar_forecast_state.json"
-        # May or may not exist if path works — don't force fail on sandbox
+        # (Until 2026-10-03 this set sub._root to the REAL project root and logged a second
+        # prediction there: every run added a row to her tools/prediction_log.jsonl and moved
+        # tools/scalar_forecast_state.json, which her Architect's accuracy block reads.)
         self.assertTrue(hasattr(sub, "_get_prediction_accuracy_block"))
         block = sub._get_prediction_accuracy_block()
         self.assertIsInstance(block, str)

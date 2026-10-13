@@ -295,6 +295,7 @@ class CopingStrategies:
                                           "coping_strategies.json")
         self._lock = threading.RLock()
         self._strategies: Dict[str, CopingStrategy] = {}
+        self._store_available = True
         self._load_or_seed()
         # Cooldown for auto-learning so we don't spam recordings.
         self._last_learn_ts = 0.0
@@ -326,13 +327,21 @@ class CopingStrategies:
                     self._save()
                 return
             except Exception as e:  # noqa: BLE001
-                log.warn(f"coping file unreadable, reseeding: {e}")
+                # A damaged/unreadable history is not a new empty history.
+                # Keep the original bytes intact and suspend durable learning
+                # until that store can be inspected and loaded again.
+                self._store_available = False
+                log.warn(f"coping store unavailable ({type(e).__name__}); "
+                         "original retained, durable learning suspended")
+                return
         for s in _seed_core():
             self._strategies[s.id] = s
         self._save()
         log.info(f"Coping strategies seeded ({len(self._strategies)} core recipes).")
 
     def _save(self) -> None:
+        if not getattr(self, "_store_available", True):
+            return
         try:
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
@@ -395,6 +404,8 @@ class CopingStrategies:
         synthesise a coping strategy from the (failure pattern → successful
         action) shape. Returns the new strategy if recorded.
         """
+        if not getattr(self, "_store_available", True):
+            return None
         now = time.time()
         if now - self._last_learn_ts < self._learn_cooldown_s:
             return None
@@ -434,7 +445,9 @@ class CopingStrategies:
 
         # Find the trailing SUCCESS and the two preceding ERROR/FAILED entries.
         last = str(history[-1])
-        if "SUCCESS" not in last.upper():
+        receipts = re.findall(
+            r"(?m)^\s*\[OUTCOME\]:\s*[A-Z_]+\s*\((success|not-success);", last)
+        if not receipts or receipts[-1] != "success":
             return None
         # Run 59 (live 2026-07-20 21:37:35): legacy adjacency learning
         # recorded "After ERROR: this code is GUARANTEED to crash..., PATCH

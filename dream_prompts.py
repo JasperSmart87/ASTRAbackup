@@ -15,6 +15,7 @@ engineer roadmap block.
 
 from __future__ import annotations
 
+from silent_log import note as _astra_silent_note  # [SILENT] swallowed errors speak (ASTRA_SILENT_LOG)
 import os
 import re
 import time
@@ -305,15 +306,30 @@ def format_last_action_ground_truth(
             cmd = left.strip()
         out = right.strip()
     if not st:
-        up = (out or entry).upper()
-        if "KNOWN_RESULT" in up or "ALREADY MEASURED" in up or "ALREADY RAN" in up:
-            st = "clamped/known_result"
-        elif up.lstrip().startswith("ERROR") or "FAILED" in up or "TRACEBACK" in up:
+        result = out or entry
+        up = result.upper()
+        # The final executor receipt outranks echoed tool prose and earlier
+        # chain successes. Absence of a valid receipt is not a successful one.
+        receipts = re.findall(
+            r"(?m)^\s*\[OUTCOME\]:\s*[A-Z_]+\s*\((success|not-success);",
+            result,
+        )
+        chain_statuses = re.findall(
+            r"(?m)^\s*→\s*(SUCCESS|ERROR|CRITICAL|ABORTED|BLOCKED|FAILED)\b", up)
+        if "[OUTCOME]:" in result:
+            st = ("ok" if receipts[-1] == "success" else "failed") if receipts else "observed"
+        elif "[CHAIN HALTED" in up or re.search(r"\[CHAIN[^\]]*FAILURE\]", up):
             st = "failed"
-        elif "SUCCESS" in up or "EXPERIMENT_RAN" in up:
-            st = "ok"
+        elif chain_statuses:
+            st = "ok" if all(value == "SUCCESS" for value in chain_statuses) else "failed"
+        elif "KNOWN_RESULT" in up or "ALREADY MEASURED" in up or "ALREADY RAN" in up:
+            st = "clamped/known_result"
         elif "TIMEOUT" in up or "TIMED OUT" in up:
             st = "failed/timeout"
+        elif re.match(r"^(?:ERROR|CRITICAL|ABORTED|BLOCKED|FAILED)\b", up.lstrip()) or "TRACEBACK" in up:
+            st = "failed"
+        elif re.match(r"^(?:SUCCESS|PASS)\s*[:.]", up.lstrip()) or re.match(r"^EXPERIMENT_RAN\b", up.lstrip()):
+            st = "ok"
         else:
             st = "observed"
     if len(out) > max_out:
@@ -406,8 +422,10 @@ def format_claim_frontier_hint(claims, history=None, limit: int = 3) -> str:
             "import numpy as np; from astra_tools.betti_calculator import compute_betti; "
             "t=np.linspace(0,2*np.pi,200,endpoint=False); "
             "c=np.c_[np.cos(t),np.sin(t)]+0.08*np.random.default_rng(1).normal(size=(200,2)); "
-            "print(compute_betti(c)) — PREDICTION to risk: still {0:1,1:1}. "
-            "If Betti-1 vanishes or Betti-0 grows, the clean-circle claim fails under noise."
+            "print(compute_betti(c)) — this reports persistence diagrams and feature counts. "
+            "Before comparing Betti values, choose and report a filtration_scale justified "
+            "by the clean-circle experiment, then compare clean and noisy observations "
+            "at that same scale. State a falsifiable prediction for that comparison."
         )
     if not has_koch:
         falsifiable.append(
@@ -1001,6 +1019,7 @@ def build_architect_prompt(
                 else:
                     _rendered = _note_block + _rendered
     except Exception:
+        _astra_silent_note('dream_prompts.build_architect_prompt', 1021)
         pass  # a broken note must never break cognition
 
     return _rendered

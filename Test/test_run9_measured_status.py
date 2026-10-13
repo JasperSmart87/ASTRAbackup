@@ -73,15 +73,17 @@ def test_handoff_refuses_checkpoint_autonomy_hint():
     )
     assert out is None
 
-def test_measurement_destroy_patch_blocked():
+def test_measurement_destroy_patch_blocked(tmp_path):
     from types import SimpleNamespace
     from dream_exec import ChainExecutorMixin
 
     t = ChainExecutorMixin.__new__(ChainExecutorMixin)
     t.brain = SimpleNamespace(
-        artificer=SimpleNamespace(workspace=".", tools_dir="astra_tools"),
+        artificer=SimpleNamespace(workspace=str(tmp_path), tools_dir="astra_tools"),
     )
-    t._root = str(Path(".").resolve())
+    # The real executor checks apprentice autocompletion before PATCH guards.
+    # A fork-root fixture would consume the enclosing --post's live snapshot.
+    t._root = str(tmp_path)
     out = t._execute_architect_command(
         "PATCH: paper/experiments/exp_simpler_fractal.py | "
         "dim = box_count_dimension(pts) | dim = len(pts)"

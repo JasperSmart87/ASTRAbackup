@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import re
 from typing import Iterable, List, Optional, Sequence, Set, Tuple
+from experiment_receipts import checked_report_receipt
 
 # Near-zero: "a result I already possesses earns ~0"
 KNOWN_RESULT_REWARD = 0.05
@@ -118,15 +119,13 @@ def history_known_tags(history: Sequence[str], limit: int = 80) -> Set[str]:
 def history_experiment_signatures(history: Sequence[str], limit: int = 80) -> Set[str]:
     sigs: Set[str] = set()
     for item in list(history or [])[-limit:]:
-        s = str(item)
-        if "EXPERIMENT" not in s.upper():
+        if not isinstance(item, dict):
             continue
-        # only count successes so a failed attempt can be retried
-        if "SUCCESS" not in s.upper() and "EXPERIMENT_RAN" not in s.upper():
+        command = item.get("command")
+        if not isinstance(command, str) or not command.lstrip().upper().startswith("EXPERIMENT:"):
             continue
-        m = re.search(r"EXPERIMENT\s*:\s*(.+?)(?:\s+->|$)", s, re.I | re.DOTALL)
-        if m:
-            sigs.add(experiment_body_signature("EXPERIMENT: " + m.group(1)))
+        if checked_report_receipt(item, command) is not None:
+            sigs.add(experiment_body_signature(command))
     return sigs
 
 
@@ -278,8 +277,13 @@ def should_block_experiment(
         return None
     sig = experiment_body_signature(raw)
     prior = history_experiment_signatures(history)
-    # also accept session keys if caller stored signatures there
-    prior |= {str(k) for k in (ran_keys or []) if len(str(k)) == 16}
+    # Historical bare fingerprints support repetition policy only, never a
+    # statement that measured output was verified.
+    policy_prior = {str(k) for k in (ran_keys or []) if len(str(k)) == 16}
+    if sig in policy_prior and sig not in prior:
+        return (f"[REPEAT POLICY] this command repeats a stored tool/parameter "
+                f"fingerprint ({sig}). Change a parameter or review its saved artifact. "
+                f"The fingerprint alone does not verify a measurement.")
     if sig in prior:
         _prior_name = ""
         try:
@@ -334,15 +338,24 @@ def reward_clamp_for(command: str, result: str,
     if verb not in ("EXPERIMENT", "RESEARCH", "SEARCH"):
         return None
 
-    if verb == "EXPERIMENT" and ("SUCCESS" in up or "EXPERIMENT_RAN" in up):
-        if is_known_result(res, history):
+    if verb == "EXPERIMENT" and up.lstrip().startswith("[REPEAT POLICY]"):
+        return ("repeat_policy", KNOWN_RESULT_REWARD)
+
+    receipt = checked_report_receipt(result, command) if verb == "EXPERIMENT" else None
+    if receipt is not None:
+        prior_receipts = [checked_report_receipt(item, item.get("command"))
+                          for item in history if isinstance(item, dict) and isinstance(item.get("command"), str)]
+        if receipt["measurements"] and any(
+                old and old["source"]["sha256"] == receipt["source"]["sha256"]
+                and old["measurements"] == receipt["measurements"]
+                for old in prior_receipts):
             return ("known_result", KNOWN_RESULT_REWARD)
         # also: body signature already in history (succeeded earlier, re-ran)
         sig = experiment_body_signature(command)
         if sig in history_experiment_signatures(history):
             return ("repeat_experiment_signature", KNOWN_RESULT_REWARD)
 
-    if verb in ("RESEARCH", "SEARCH") and "SUCCESS" in up:
+    if verb in ("RESEARCH", "SEARCH") and re.match(r"^SUCCESS(?:\b|[.:])", res.lstrip(), re.I):
         # FIX B: result novelty first (rephrase-proof), query wording second
         if research_result_is_stale(res, history):
             return ("stale_research_result", STALE_RESEARCH_REWARD)

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ctypes
 import sys
+import threading
 import time
 from ctypes import wintypes
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -105,7 +106,7 @@ def _small_gray_rgb(rgb) -> Any:
     if not HAS_NP:
         return None
     arr = np.asarray(rgb)
-    if arr.ndim != 3:
+    if arr.ndim != 3 or not all(arr.shape) or arr.shape[2] != 3:
         return None
     g = arr.mean(axis=2).astype(np.uint8)
     # nearest 64x64 without cv2
@@ -420,6 +421,9 @@ class ScreenEyes:
         from watch_focus import MotionDetail
         self._motion_detail = MotionDetail()
         self._grabber = grabber
+        self._capture_lock = threading.RLock()
+        self._generation = 0
+        self._last_capture_at = None
         self.hwnd = 0
         self.title = ""
         self._last_small = None
@@ -434,12 +438,21 @@ class ScreenEyes:
         self._grab_logged = False
 
     def set_target(self, title: str = "", hwnd: int = 0,
-                   windows: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+                    windows: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+        with self._capture_lock:
+            return self._set_target(title, hwnd, windows)
+
+    def _set_target(self, title, hwnd, windows):
         hit = pick_window(title=title, hwnd=hwnd, windows=windows)
         if not hit:
             return {"ok": False, "why": "no window matched"}
         self.hwnd = int(hit.get("hwnd") or 0)
         self.title = str(hit.get("title") or "")
+        self._generation += 1
+        self._last_capture_at = None
+        self.last_diff, self.last_changed = None, False
+        self._fps_at, self._fps_n, self._fps = time.time(), 0, 0.0
+        self.last_follow = {"x": None, "y": None, "where": None, "fps": 0.0, "fresh": False}
         self._last_small = None
         self._grab_logged = False
         from watch_focus import MotionDetail
@@ -485,17 +498,39 @@ class ScreenEyes:
         return rgb
 
     def snap_view(self, still_mean_bar: float = 4.0,
-                  encode: bool = True) -> Dict[str, Any]:
-        rgb = self._grab_rgb()
+                   encode: bool = True, detail: bool = True) -> Dict[str, Any]:
+        with self._capture_lock:
+            return self._snap_view(still_mean_bar, encode, detail)
+
+    def _unavailable(self, why):
+        checked = time.time()
+        self._last_small = None
+        self.last_diff, self.last_changed = None, False
+        from watch_focus import MotionDetail
+        self._motion_detail = MotionDetail()
+        self.last_follow = {"x": None, "y": None, "where": None, "fps": 0.0, "fresh": False}
+        return {"ok": False, "why": why, "changed": False, "diff": None, "b64": None,
+                "follow": dict(self.last_follow), "title": self.title, "captured_at": None,
+                "checked_at": checked, "last_capture_at": self._last_capture_at,
+                "capture_age_s": max(0.0, checked - self._last_capture_at) if self._last_capture_at is not None else None,
+                "source": {"hwnd": self.hwnd, "title": self.title}}
+
+    def _snap_view(self, still_mean_bar, encode, detail):
+        generation, hwnd = self._generation, self.hwnd
+        try:
+            rgb = self._grab_rgb()
+        except Exception:
+            return self._unavailable("capture failed")
+        if generation != self._generation or hwnd != self.hwnd:
+            return self._unavailable("selected window changed during capture")
         captured_at = time.time()
-        fps = self._tick_fps()
         if rgb is None:
-            return {"ok": False, "changed": False, "diff": None, "b64": None,
-                    "follow": dict(self.last_follow)}
+            return self._unavailable("selected window unavailable")
         small = _small_gray_rgb(rgb)
         if small is None:
-            return {"ok": False, "changed": False, "diff": None, "b64": None,
-                    "follow": dict(self.last_follow)}
+            return self._unavailable("invalid captured frame")
+        fps = self._tick_fps()
+        self._last_capture_at = captured_at
         self._motion_detail.update(rgb)
         if self._last_small is None:
             changed, diff = True, None
@@ -510,12 +545,13 @@ class ScreenEyes:
         self.last_follow = {
             "x": round(nx, 3), "y": round(ny, 3),
             "where": where, "fps": round(float(fps), 1),
+            "fresh": True,
         }
         b64 = None
         detail_b64, detail_box = None, None
         if encode and changed:
-            b64 = encode_jpeg_rgb(rgb)
-            detail_box = self._motion_detail.box(rgb)
+            b64 = encode_jpeg_rgb(rgb, max_edge=512, quality=70)
+            detail_box = self._motion_detail.box(rgb) if detail else None
             if detail_box:
                 x1,y1,x2,y2 = detail_box
                 detail_b64 = encode_jpeg_rgb(rgb[y1:y2,x1:x2])
@@ -527,6 +563,7 @@ class ScreenEyes:
             "follow": dict(self.last_follow),
             "title": self.title,
             "captured_at": captured_at,
+            "source": {"hwnd": self.hwnd, "title": self.title},
             "detail_b64": detail_b64,
             "detail_box": detail_box,
         }

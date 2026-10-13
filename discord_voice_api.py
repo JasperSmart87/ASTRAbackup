@@ -1,0 +1,304 @@
+"""Discord speech enters the same Brain and memory as native conversation.
+
+Kept separate from the audio environment: the Flask app requires only stdlib
+and its existing dependencies. Only a live bridge call can submit a turn.
+"""
+from __future__ import annotations
+
+import hashlib
+import ipaddress
+import json
+import math
+import re
+import threading
+from collections import OrderedDict
+from urllib.parse import urlsplit
+
+from flask import Blueprint, jsonify, request
+
+import discord_voice_state as state
+import turn_journal as journal
+from discord_voice_text import cap_reply
+
+
+def _local_request():
+    try:
+        if not ipaddress.ip_address(request.remote_addr or "").is_loopback:
+            return False
+    except ValueError:
+        return False
+    origin = request.headers.get("Origin")
+    if origin:
+        parsed = urlsplit(origin)
+        if parsed.scheme not in ("http", "https") or parsed.netloc != request.host:
+            return False
+    return True
+
+
+def create_voice_blueprint(*, get_brain, ensure_ready, cognitive_lock, root, reply_allowed):
+    blueprint = Blueprint("discord_voice", __name__)
+    receipts = OrderedDict()
+    receipts_lock = threading.Lock()
+    deliveries = OrderedDict()
+
+    def voice_context():
+        runtime = state.read(root=root)
+        return {'kind':'discord', 'guild_id':str(runtime.get('guild_id') or ''),
+                'channel_id':str(runtime.get('channel_id') or ''), 'private':False, 'audience_ids':[]}
+
+    def authenticated_context(token,session,context):
+        return state.authenticated(token,session,root=root) and voice_context() == context
+
+    def saved_turn(binding, turn_id):
+        event = binding['event']
+        delivery = event['voice_delivery_v1']
+        status = delivery.get('status')
+        result = {'turn_id':turn_id, 'reply':'', 'spoken_reply':''}
+        if journal.verified_voice_response(event) is not None:
+            result['status'] = 'already_delivered'
+        elif status == 'approved':
+            result.update(status='answered', reply=str(event.get('response') or '').strip(),
+                          spoken_reply=delivery['approved_text'], verdict=delivery.get('verdict',''))
+        else:
+            result['status'] = 'processing' if status == 'pending' else str(status or 'failed')
+        return result
+
+    @blueprint.get("/api/discord/voice/status")
+    def voice_status():
+        return jsonify(state.status(root=root))
+
+    @blueprint.post("/api/discord/voice/stop")
+    def voice_stop():
+        if not _local_request():
+            return jsonify(error="local control required"), 403
+        queued = state.queue_stop(root=root)
+        return jsonify(queued=queued, status="stopping" if queued else "offline")
+
+    @blueprint.post("/api/discord/voice/turn")
+    def voice_turn():
+        if request.content_length is not None and request.content_length > 16384:
+            return jsonify(error="speech turn too large"), 413
+        body = request.get_json(silent=True)
+        if not _local_request() or not isinstance(body, dict):
+            return jsonify(error="local JSON request required"), 403
+        session = body.get("session_id")
+        if not isinstance(session,str) or not re.fullmatch(r'[A-Za-z0-9:_-]{1,96}',session):
+            return jsonify(error='invalid voice session'), 400
+        token = request.headers.get("X-Astra-Voice", "")
+        if not state.authenticated(token, session, root=root):
+            return jsonify(error="voice call expired or unauthorized"), 403
+        uid, guild, channel = (str(body.get(key) or "") for key in ("user_id", "guild_id", "channel_id"))
+        if not all(re.fullmatch(r"[1-9][0-9]{0,19}", value) for value in (uid, guild, channel)):
+            return jsonify(error="invalid platform identity"), 400
+        runtime = state.read(root=root)
+        if guild != str(runtime.get("guild_id")) or channel != str(runtime.get("channel_id")):
+            return jsonify(error="voice channel changed"), 409
+        turn_id, text = body.get("turn_id"), body.get("text")
+        name = body.get("name")
+        said = body.get("said_to")
+        if (not isinstance(turn_id, str) or not re.fullmatch(r"[A-Za-z0-9:_-]{1,96}", turn_id)
+                or not isinstance(text, str) or not text.strip() or len(text) > 4000
+                or not isinstance(name, str) or not name.strip() or len(name) > 80
+                or not isinstance(said, dict)):
+            return jsonify(error="invalid speech turn"), 400
+        try:
+            confidence = float(said.get("confidence", 0))
+        except (TypeError, ValueError):
+            confidence = float("nan")
+        if said.get("who") != "astra" or not math.isfinite(confidence) or not 0.5 <= confidence <= 0.9:
+            return jsonify(error="utterance is not addressed to Astra"), 400
+        try:
+            fingerprint = hashlib.sha256(json.dumps(body, sort_keys=True, allow_nan=False).encode()).hexdigest()
+        except (TypeError, ValueError):
+            return jsonify(error="invalid speech values"), 400
+        key = (session, turn_id)
+        context = {'kind':'discord', 'guild_id':guild, 'channel_id':channel,
+                   'private':False, 'audience_ids':[]}
+        with receipts_lock:
+            try:
+                bound = journal.voice_binding(session,turn_id,context=context)
+            except Exception as exc:
+                return jsonify(error=type(exc).__name__), 503
+            if not authenticated_context(token,session,context):
+                return jsonify(error='voice call expired or changed room'), 403
+            if bound:
+                if bound['fingerprint'] != fingerprint:
+                    return jsonify(error='turn id reused with changed content'), 409
+                saved = saved_turn(bound,turn_id)
+                return jsonify(saved), 202 if saved['status'] == 'processing' else 200
+            previous = receipts.get(key)
+            if previous:
+                if previous[0] != fingerprint:
+                    return jsonify(error="turn id reused with changed content"), 409
+                if previous[1] is None:
+                    return jsonify(status="processing"), 202
+                if previous[1].get('spoken_reply'):
+                    return jsonify(error='voice journal binding unavailable',status='failed',
+                                   reply='',spoken_reply='',turn_id=turn_id), 503
+                return jsonify(previous[1])
+            receipts[key] = (fingerprint, None)
+            while len(receipts) > 256:
+                old_key = next((k for k, v in receipts.items() if v[1] is not None), None)
+                if old_key is None:
+                    receipts.pop(key, None)
+                    return jsonify(status="busy"), 202
+                receipts.pop(old_key)
+        if not cognitive_lock.acquire(timeout=0.2):
+            with receipts_lock:
+                receipts.pop(key, None)
+            return jsonify(status="busy"), 202
+        result = {"status": "failed", "reply": "", "spoken_reply": "", "turn_id": turn_id}
+        capture = None
+        brain = None
+        try:
+            if not authenticated_context(token,session,context):
+                result["status"] = "expired"
+            else:
+                # A different blueprint/process may have completed admission
+                # while this request was waiting for the shared cognition lock.
+                bound = journal.voice_binding(session,turn_id,context=context)
+                if bound:
+                    if bound['fingerprint'] != fingerprint:
+                        return jsonify(error='turn id reused with changed content'), 409
+                    if not authenticated_context(token,session,context):
+                        result['status']='expired'
+                    else:
+                        result=saved_turn(bound,turn_id)
+                    return jsonify(result), 202 if result['status'] == 'processing' else 200
+                ensure_ready()
+                brain = get_brain()
+                if brain is None:
+                    raise RuntimeError("Brain unavailable")
+                import people
+                from astra_discord import defang_override
+                speaker = people.register_discord(uid, name)
+                if not speaker:
+                    raise RuntimeError("Platform identity could not be registered")
+                if not authenticated_context(token,session,context):
+                    result["status"] = "expired"
+                    return jsonify(result)
+                how = ("on Discord voice, account " + uid + ", channel " + channel
+                       + "; transcribed speech; addressed to me is a guess, confidence " + str(confidence))
+                admitted_text = defang_override(text)
+                with journal.voice_input(session_id=session, turn_id=turn_id, context=context,
+                        speaker=speaker, request=admitted_text, fingerprint=fingerprint) as capture:
+                    reply, verdict = brain.think(admitted_text, speaker=speaker, how_known=how, speak_early=False,
+                                                cancelled=lambda: not authenticated_context(token,session,context),
+                                                dialogue_context=context)
+                composed = str(reply or '')
+                reply = composed.strip()
+                result["status"] = "answered"
+                result["verdict"] = str(verdict or "")[:32]
+                if reply and reply_allowed(reply):
+                    result["reply"] = reply
+                    result["spoken_reply"] = cap_reply(reply)
+                    people.spoke(speaker)
+                approval = journal.approve_voice(capture, composed_response=composed,
+                    spoken_text=result['spoken_reply'], status='approved' if result['spoken_reply'] else 'not_spoken',
+                    verdict=verdict, authenticated=lambda: authenticated_context(token,session,context))
+                if approval['status'] == 'cancelled' or not authenticated_context(token,session,context):
+                    result.update(status="expired", reply="", spoken_reply="")
+        except Exception as exc:
+            # The bridge gets no private exception text and never retries an unknown thought.
+            result["error"] = type(exc).__name__
+            result.update(status='failed', reply='', spoken_reply='')
+            if capture and capture.get('journal_id'):
+                try:
+                    journal.approve_voice(capture, composed_response='', spoken_text='', status='failed',
+                        authenticated=lambda: authenticated_context(token,session,context))
+                except Exception:
+                    pass  # A durable pending row stays unplayed and cannot start another thought.
+        finally:
+            if (brain is not None and capture and capture.get('journal_id')
+                    and getattr(brain,'_active_turn_journal_id',None) == capture['journal_id']):
+                brain._active_turn_journal_id = None
+            cognitive_lock.release()
+            with receipts_lock:
+                receipts[key] = (fingerprint, result)
+        return jsonify(result)
+
+    @blueprint.post("/api/discord/voice/delivery")
+    def voice_delivery():
+        if request.content_length is not None and request.content_length > 16384:
+            return jsonify(error="playback receipt too large"), 413
+        body = request.get_json(silent=True)
+        if not _local_request() or not isinstance(body, dict):
+            return jsonify(error="local JSON request required"), 403
+        session = body.get("session_id")
+        token = request.headers.get('X-Astra-Voice','')
+        if not isinstance(session,str) or not re.fullmatch(r'[A-Za-z0-9:_-]{1,96}',session):
+            return jsonify(error='invalid voice session'), 400
+        if not state.authenticated(token, session, root=root):
+            return jsonify(error="voice call expired or unauthorized"), 403
+        turn_id = body.get("turn_id")
+        if not isinstance(turn_id, str) or not re.fullmatch(r"[A-Za-z0-9:_-]{1,96}", turn_id):
+            return jsonify(error="invalid playback turn"), 400
+        key = (session, turn_id)
+        delivery_context = voice_context()
+        text, frames, seconds = body.get("text"), body.get("audio_frames"), body.get("seconds")
+        valid = (body.get("finished") is True and body.get("delivery_status") == "finished"
+                 and isinstance(text, str) and bool(text.strip())
+                 and isinstance(frames, int) and not isinstance(frames, bool) and 0 < frames <= 1500
+                 and isinstance(seconds, (int, float)) and not isinstance(seconds, bool)
+                 and math.isfinite(seconds) and 0 < seconds <= 30)
+        if not valid:
+            return jsonify(error="unverified completed playback"), 400
+        # A completion may record only the exact speech approved for this turn.
+        # Frame reads prove local playback completion, not a listener hearing it.
+        with receipts_lock:
+            if not authenticated_context(token,session,delivery_context):
+                return jsonify(error='voice call expired or unauthorized'), 403
+            try:
+                bound = journal.voice_binding(session,turn_id,context=delivery_context)
+            except Exception as exc:
+                return jsonify(error=type(exc).__name__, accepted=False), 503
+            if (not bound or bound['event']['voice_delivery_v1'].get('status') not in ('approved','completed')
+                    or text != bound['event']['voice_delivery_v1'].get('approved_text')):
+                return jsonify(error="playback has no matching approved turn"), 409
+            fingerprint = (text, frames, float(seconds))
+            previous = deliveries.get(key)
+            if previous:
+                if previous[0] != fingerprint:
+                    return jsonify(error="playback receipt changed"), 409
+                return jsonify(previous[1])
+            # The source sends one 20 ms PCM frame per successful read. Keep
+            # recorded duration tied to those reads instead of accepting an
+            # unrelated duration as completed speech evidence.
+            if not math.isclose(float(seconds), frames * 0.02, rel_tol=0, abs_tol=1e-6):
+                return jsonify(error="playback duration does not match audio frames"), 400
+            receipt = {"delivery_id": "discord:" + session + ":" + turn_id,
+                       "delivery_status": "finished", "finished": True,
+                       "seconds": float(seconds), "text": text}
+            try:
+                completed = journal.complete_voice(session_id=session,turn_id=turn_id,context=delivery_context,
+                    text=text,frames=frames,seconds=seconds,
+                    authenticated=lambda: authenticated_context(token,session,delivery_context))
+                claim = journal.voice_learning(completed['journal_id'],context=delivery_context,claim=True)
+                if claim['claimed']:
+                    import skills
+                    brain = get_brain()
+                    learned = skills.observe_completed_speech(text, receipt, attempted=False,
+                                                             vessel=getattr(brain, "vessel", None))
+                    journal.voice_learning(completed['journal_id'],context=delivery_context,result=learned)
+                elif claim.get('status') == 'completed':
+                    learned = claim['result']
+                else:
+                    # Playback is recorded even if an interrupted process left
+                    # familiarity uncertain. Do not invent or repeat credit.
+                    learned = {'accepted':False,'status':'observation_uncertain','executed_attempt':False}
+            except PermissionError:
+                return jsonify(error='voice call expired or unauthorized', accepted=False), 403
+            except ValueError:
+                return jsonify(error='playback receipt changed', accepted=False), 409
+            except Exception as exc:
+                return jsonify(error=type(exc).__name__, accepted=False), 503
+            if not learned.get("accepted") and not learned.get("duplicate") and learned.get('status') != 'observation_uncertain':
+                return jsonify(learned), 503
+            result = {"accepted": True, "turn_id": turn_id,
+                      "learning": learned, "delivery_id": receipt["delivery_id"]}
+            deliveries[key] = (fingerprint, result)
+            while len(deliveries) > 256:
+                deliveries.popitem(last=False)
+        return jsonify(result)
+
+    return blueprint

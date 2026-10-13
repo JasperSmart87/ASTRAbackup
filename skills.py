@@ -7,7 +7,9 @@ Unused skills get cold. Asked or cued, they still run.
 from __future__ import annotations
 
 import json
+import math
 import os
+import re
 import tempfile
 import threading
 import time
@@ -60,12 +62,15 @@ def _load() -> Dict[str, Any]:
             d = json.load(fh)
         if isinstance(d, dict) and isinstance(d.get("skills"), dict):
             return d
-    except (OSError, ValueError):
-        pass
-    return {"skills": {}}
+        raise ValueError('existing skill book has an invalid shape')
+    except FileNotFoundError:
+        return {"skills": {}}
+    except (OSError, ValueError) as error:
+        log.warning('[SKILL] existing book unavailable; retained: ' + str(error))
+        raise
 
 
-def _save(d: Dict[str, Any]) -> None:
+def _save(d: Dict[str, Any], *, strict: bool = False) -> None:
     fd, tmp = tempfile.mkstemp(dir=_ROOT, suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -78,6 +83,8 @@ def _save(d: Dict[str, Any]) -> None:
             os.remove(tmp)
         except OSError:
             pass
+        if strict:
+            raise
 
 
 def _ensure() -> Dict[str, Any]:
@@ -131,30 +138,37 @@ def _stage_of(rec: Dict[str, Any]) -> str:
     return "cognitive"
 
 
+def _score_record(rec: Dict[str, Any], ok: bool, error: str, latency_s: float,
+                  *, independent_attempt: bool = False) -> str:
+    """Update one in-memory record; caller owns the persistence transaction."""
+    opened = 0.0 if independent_attempt else float(rec.pop("_open", 0) or 0)
+    if opened <= 0:
+        rec["n_try"] = int(rec.get("n_try") or 0) + 1
+    if latency_s <= 0 and opened > 0:
+        latency_s = max(0.0, time.time() - opened)
+    if ok:
+        rec["n_ok"] = int(rec.get("n_ok") or 0) + 1
+        rec["last_error"] = ""
+        rec["salience"] = min(3.0, float(rec.get("salience") or 1.0) + 0.25)
+    else:
+        rec["last_error"] = str(error or "miss")[:160]
+        rec["salience"] = max(FLOOR, float(rec.get("salience") or 1.0) - 0.05)
+    ema = float(rec.get("latency_ema") or 0.0)
+    rec["latency_ema"] = (0.7 * ema + 0.3 * latency_s) if ema else latency_s
+    old = str(rec.get("stage") or "cognitive")
+    rec["stage"] = _stage_of(rec)
+    rec["updated"] = time.time()
+    rec["residency"] = "ACTIVE"
+    return old
+
+
 def score(name: str, ok: bool, error: str = "", latency_s: float = 0.0,
-          vessel: Any = None) -> Dict[str, Any]:
+          vessel: Any = None, *, independent_attempt: bool = False) -> Dict[str, Any]:
     """Error (miss) or reward (hit). Fade-not-forget stays in the record."""
     with _LOCK:
         d = _ensure()
         rec = d["skills"].setdefault(name, _blank(name, name))
-        opened = float(rec.pop("_open", 0) or 0)
-        if opened <= 0:
-            rec["n_try"] = int(rec.get("n_try") or 0) + 1
-        if latency_s <= 0 and opened > 0:
-            latency_s = max(0.0, time.time() - opened)
-        if ok:
-            rec["n_ok"] = int(rec.get("n_ok") or 0) + 1
-            rec["last_error"] = ""
-            rec["salience"] = min(3.0, float(rec.get("salience") or 1.0) + 0.25)
-        else:
-            rec["last_error"] = str(error or "miss")[:160]
-            rec["salience"] = max(FLOOR, float(rec.get("salience") or 1.0) - 0.05)
-        ema = float(rec.get("latency_ema") or 0.0)
-        rec["latency_ema"] = (0.7 * ema + 0.3 * latency_s) if ema else latency_s
-        old = str(rec.get("stage") or "cognitive")
-        rec["stage"] = _stage_of(rec)
-        rec["updated"] = time.time()
-        rec["residency"] = "ACTIVE"
+        old = _score_record(rec, ok, error, latency_s, independent_attempt=independent_attempt)
         d["skills"][name] = rec
         _save(d)
     tag = "ok" if ok else "error: " + str(error or "miss")
@@ -299,6 +313,84 @@ def observe_method(name: str, content_id: str, ok: bool, error: str = "") -> Dic
     return score(name, ok=ok, error=error)
 
 
+def observe_familiarity(name: str, content_id: str) -> Dict[str, Any]:
+    """Keep a method seen in others without claiming my own successful use.
+
+    Executed attempts still use observe_method/try_skill/score. Familiarity
+    does not change their counters, transfer contents, stage or open attempt.
+    """
+    cid = str(content_id or "").strip()[:80]
+    with _LOCK:
+        d = _ensure()
+        rec = d["skills"].setdefault(name, _blank(name, name))
+        _familiarity_record(rec, cid)
+        _save(d)
+        return dict(rec)
+
+
+def _familiarity_record(rec: Dict[str, Any], cid: str) -> None:
+    rec["n_observed"] = int(rec.get("n_observed") or 0) + 1
+    contents = list(rec.get("observed_contents") or [])
+    if cid and cid not in contents:
+        contents.append(cid)
+    rec["observed_contents"] = contents[-24:]
+    rec["last_observed"] = time.time()
+    rec["salience"] = min(3.0, float(rec.get("salience") or 1.0) + 0.1)
+    rec["residency"] = "ACTIVE"
+
+
+def observe_completed_speech(text: str, receipt: Dict[str, Any], *,
+                             attempted: bool = False, vessel: Any = None) -> Dict[str, Any]:
+    """Record actual completed playback, with caller-admitted attempt ownership.
+
+    Ordinary short playback adds familiarity. Only an explicit per-delivery
+    speak_short attempt receives success/failure credit; it never consumes the
+    shared try_skill open attempt. Cancelled, stale or absent receipts do nothing.
+    The caller supplies a fresh unique delivery id and actual playback duration.
+    """
+    if not isinstance(receipt, dict):
+        return {'accepted': False, 'reason': 'missing playback receipt'}
+    delivery_id = receipt.get('delivery_id')
+    seconds = receipt.get('seconds')
+    valid = (isinstance(delivery_id, str) and 0 < len(delivery_id) <= 160
+             and receipt.get('delivery_status') == 'finished'
+             and receipt.get('finished') is True
+             and isinstance(seconds, (int, float)) and not isinstance(seconds, bool)
+             and math.isfinite(seconds) and seconds > 0
+             and isinstance(text, str)
+             and receipt.get('text') == text)
+    if not valid:
+        return {'accepted': False, 'reason': 'unverified completed playback'}
+    spoken = text.strip()
+    sentences = len([part for part in re.split(r'[.!?]+(?:\s|$)', spoken) if part.strip()])
+    short = bool(spoken) and len(spoken) <= 220 and sentences <= 2
+    with _LOCK:
+        try:
+            d = _ensure()
+        except (OSError, ValueError):
+            return {'accepted': False, 'reason': 'existing skill book is unavailable; retained'}
+        rec = d['skills'].setdefault('speak_short', _blank('speak_short', 'speak short'))
+        seen = list(rec.get('speech_receipt_ids') or [])
+        if delivery_id in seen:
+            return {'accepted': False, 'reason': 'playback receipt already recorded', 'duplicate': True}
+        rec['speech_receipt_ids'] = (seen + [delivery_id])[-128:]
+        old_stage = rec.get('stage')
+        if attempted is True:
+            _score_record(rec, short, '' if short else 'completed speech exceeds short criterion',
+                          float(seconds), independent_attempt=True)
+        elif short:
+            _familiarity_record(rec, delivery_id[:80])
+        try:
+            # Receipt dedup and credit are a single commit, or neither exists.
+            _save(d, strict=True)
+        except OSError:
+            return {'accepted': False, 'reason': 'playback skill record could not be persisted'}
+    if attempted is True and rec.get('stage') != old_stage and rec.get('stage') in ('associative', 'autonomous'):
+        _promote(rec, vessel)
+    return {'accepted': True, 'delivery_id': delivery_id, 'executed_attempt': attempted is True,
+            'short': short, 'stage': rec.get('stage')}
+
+
 def _slug(text: str) -> str:
     words = [w for w in "".join(ch.lower() if ch.isalnum() else " " for ch in text).split()
              if len(w) > 2][:3]
@@ -346,13 +438,13 @@ def birth_domain(name: str, how: str = "", missing: str = "",
 
 
 def observe_how(look: str, title: str = "", sitting_id: str = "") -> Dict[str, Any]:
-    """From a look: run-now method and/or a new domain. Any sitting."""
+    """From a look: method familiarity and/or a new domain. Any sitting."""
     blob = (str(look or "") + " " + str(title or "")).lower()
     how_name = ""
     for needles, method, _m in _HOW:
         if any(n in blob for n in needles):
             how_name = method
-            observe_method(method, sitting_id or title or method, ok=True)
+            observe_familiarity(method, sitting_id or title or method)
             break
     domain = ""
     missing = ""
@@ -365,4 +457,3 @@ def observe_how(look: str, title: str = "", sitting_id: str = "") -> Dict[str, A
         domain = _slug(title or look or "watched")
     rec = birth_domain(domain, how=how_name, missing=missing, title=title)
     return {"how": how_name, "domain": rec.get("name"), "missing": rec.get("missing")}
-

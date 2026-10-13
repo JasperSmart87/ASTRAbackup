@@ -77,3 +77,27 @@ class WorldStateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Supply the integer revision'):
             world_state.apply_colour('ball', 'blue', None)
         self.assertEqual(world_state.entities()[0]['revision'], 0)
+
+
+
+def test_world_body_report_on_the_body_packet_makes_the_world_live(monkeypatch, tmp_path):
+    """The world tool's liveness follows the body feed: a body packet carrying
+    world_body updates the world body report under the same publisher."""
+    import app as _app, body_telemetry, interoception, world_state
+    monkeypatch.setattr(world_state, 'PATH', tmp_path / 'world.sqlite3')
+    monkeypatch.setattr(body_telemetry, '_lease', (None, 0))
+    monkeypatch.setattr(interoception, 'record', lambda snapshot: {'recorded': True})
+    client = _app.app.test_client()
+    packet = {'publisher': {'id': 'page-1'}, 'bodySchema': {'measurementVersion': body_telemetry.MEASUREMENT_VERSION},
+              'world_body': {'publisher': {'id': 'page-1'}, 'position': [0.5, 0.2], 'visible': ['ball'],
+                             'gaze_error_degrees': {'ball': 4.0}, 'attention': 'ball', 'rendered': {}, 'action_sources': []}}
+    r = client.post('/vessel/interoception', json=packet)
+    assert r.status_code == 200 and r.get_json().get('ok') is not False
+    snap = world_state.snapshot()
+    assert snap['body_live'] is True and snap['publisher_id'] == 'page-1'
+    ball = next(o for o in snap['objects'] if o['id'] == 'ball')
+    assert ball['visible'] is True and ball['gaze_error_degrees'] == 4.0 and ball['focused'] is True
+    # a report under a different publisher than the admitted packet is ignored
+    other = dict(packet, world_body=dict(packet['world_body'], publisher={'id': 'page-2'}, position=[9.0, 9.0]))
+    client.post('/vessel/interoception', json=other)
+    assert world_state._BODY['position'] == [0.5, 0.2] and world_state._BODY['publisher_id'] == 'page-1'   # the foreign report did not take

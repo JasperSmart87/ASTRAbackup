@@ -75,7 +75,8 @@ def actions_in(text: str) -> List[str]:
 
 def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
                max_rounds: int = 40, on_move: Optional[Callable[[Dict[str, Any]], None]] = None,
-               think: bool = False) -> Dict[str, Any]:
+               think: bool = False, resume: bool = False,
+               cancelled: Optional[Callable[[], bool]] = None) -> Dict[str, Any]:
     """Play one game to its end. ask_fn(prompt) -> her reply. Returns what
     happened: outcome, moves, illegal, rounds, seconds, transcript.
 
@@ -84,7 +85,7 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
     at the end of each round.
     """
     t0 = time.time()
-    opened = _table.open_game(game, seed, force=True)
+    opened = _table.open_game(game, seed, force=not resume)
     st = _table.load() or {}
     transcript: List[Dict[str, Any]] = []
     illegal = 0
@@ -95,9 +96,15 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
     free_run = 0       # looks in a row, so circling still ends
     back = ""
     while spent < int(max_rounds):
+        if cancelled and cancelled():
+            outcome = "paused"
+            break
         rounds += 1
         prompt = _table.status_text() + back + (TAIL_THINK if think else TAIL)
         reply = str(ask_fn(prompt) or "")
+        if cancelled and cancelled():
+            outcome = "paused"
+            break
         acts = actions_in(reply)
         transcript.append({"round": rounds, "reply": reply[:600], "actions": acts})
         if not acts:
@@ -111,6 +118,9 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
         back = ""
         looked_only = True
         for a in acts:
+            if cancelled and cancelled():
+                outcome = "paused"
+                break
             is_look = a.split()[0].lower() in ("consider", "think", "help")
             if is_look:
                 considered += 1
@@ -144,6 +154,9 @@ def run_puzzle(game: str, seed: Optional[int], ask_fn: Callable[[str], str],
         else:
             free_run = 0
             spent += 1
+    if resume and not (_table.load() or {}).get("outcome"):
+        _table.pause("Human interruption or sitting ended; saved for later.")
+        outcome = "paused"
     st = _table.load() or st
     return {"game": st.get("game", game), "seed": st.get("seed", seed),
             "think": bool(think), "considered": considered,

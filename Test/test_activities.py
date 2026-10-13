@@ -14,6 +14,23 @@ from people_api import blueprint
 
 
 class ActivityTests(unittest.TestCase):
+    def test_paused_activity_can_receive_review_without_resuming(self):
+        item = activities.create('Quiet review', 'Check evidence', notebook='Keep this', next_step='Inspect later')
+        paused = activities.change(item['id'], 1, 'pause')
+        with patch('activities.time.time', return_value=1000):
+            scheduled = activities.change(item['id'], paused['revision'], 'pause', review_after_minutes=1)
+        self.assertEqual(scheduled['state'], 'paused')
+        self.assertEqual(scheduled['review_at'], 1060)
+        self.assertEqual(scheduled['notebook'], 'Keep this')
+        self.assertEqual(scheduled['next_step'], 'Inspect later')
+        cleared = activities.change(item['id'], scheduled['revision'], 'pause')
+        count = len(activities.history(item['id']))
+        again = activities.change(item['id'], cleared['revision'], 'pause')
+        self.assertTrue(again['unchanged'])
+        self.assertEqual(again['revision'], cleared['revision'])
+        self.assertEqual(len(activities.history(item['id'])), count)
+        self.assertNotIn('unchanged', activities.get(item['id']))
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
@@ -43,6 +60,51 @@ class ActivityTests(unittest.TestCase):
             activities.change(item['id'],1,'save',notebook='Stale work')
         self.assertEqual(activities.get(item['id'])['notebook'],'New work')
         self.assertEqual(len(activities.history(item['id'])),2)
+
+    def test_initial_notebook_and_step_commit_together(self):
+        item = activities.create('Body question', 'Compare readings',
+                                 notebook='Prediction only: reserve may change.',
+                                 next_step='Read the current reserve')
+        self.assertEqual(activities.get(item['id']), item)
+        self.assertEqual(activities.history(item['id'])[0]['snapshot'], item)
+        self.assertEqual(item['revision'], 1)
+        self.assertEqual(item['next_step'], 'Read the current reserve')
+        with self.assertRaises(ValueError):
+            activities.create('Invalid', 'Compare', next_step='x' * 1001)
+        self.assertEqual(len(activities.listing()), 1)
+
+    def test_scheduled_review_survives_restart_without_resuming(self):
+        with patch('activities.time.time', return_value=1000):
+            item = activities.create('Later', 'Reconsider', next_step='Check condition')
+            item = activities.change(item['id'], 1, 'pause', review_after_minutes=12)
+        code = ('import activities,json; from pathlib import Path; activities.PATH=Path('
+                + repr(str(activities.PATH)) + '); print(json.dumps(activities.get('
+                + repr(item['id']) + ')))')
+        restored = json.loads(subprocess.check_output([sys.executable, '-c', code], text=True))
+        self.assertEqual(restored['review_at'], 1720)
+        self.assertFalse(activities.ready_for_review(restored, 1719))
+        self.assertTrue(activities.ready_for_review(restored, 1720))
+        self.assertEqual(activities.get(item['id'])['state'], 'paused')
+        self.assertEqual(activities.history(item['id'])[-1]['snapshot']['review_at'], 1720)
+        cleared = activities.change(item['id'], 2, 'save', review_after_minutes=0)
+        self.assertFalse(activities.ready_for_review(cleared, 2000))
+
+    def test_invalid_review_delays_do_not_change_state(self):
+        item = activities.create('Later', 'Reconsider', next_step='Check condition')
+        for delay in (True, '12', -1, float('nan'), float('inf'), 43201):
+            with self.assertRaises(ValueError):
+                activities.change(item['id'], 1, 'pause', review_after_minutes=delay)
+        self.assertEqual(activities.get(item['id']), item)
+        self.assertEqual(len(activities.history(item['id'])), 1)
+
+    def test_ordinary_pause_cancels_an_earlier_review_invitation(self):
+        with patch('activities.time.time', return_value=1000):
+            item = activities.create('Later', 'Reconsider', next_step='Check condition', review_after_minutes=1)
+            saved = activities.change(item['id'], 1, 'save', notebook='Keep the plan')
+            self.assertEqual(saved['review_at'], 1060)
+            paused = activities.change(item['id'], 2, 'pause')
+        self.assertIsNone(paused['review_at'])
+        self.assertFalse(activities.ready_for_review(paused, 2000))
 
     def test_event_failure_rolls_back_state(self):
         item=activities.create('Notebook','Try an idea')

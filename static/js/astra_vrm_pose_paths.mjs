@@ -918,6 +918,8 @@ const STANDING = /* @__PURE__ */ new Set([
   "handsHips",
   "guard",
   "wave",
+  "highFive",
+  "fistBump",
   "bow",
   "think",
   "speak",

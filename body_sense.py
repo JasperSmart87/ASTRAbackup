@@ -60,7 +60,7 @@ def learning_view(schema):
     schema=_dict(schema)
     version=schema.get('measurementVersion')
     risk_meaning=('Risk is mean normalized balance-margin deficit; peak_risk is the worst sample, not injury probability.'
-                  if _number(version) and version in (2,3,4) else
+                  if _number(version) and version in (2,3,4,5,6) else
                   'Risk comes from older or unrecognized measurement rules. Do not compare it with the current mean balance-margin measure.')
     def rows(items):
         result=[]
@@ -122,12 +122,13 @@ def from_states(skeleton, internal, now):
         inside.update(levels=_numbers(internal.get('intero')),
                       regulation=_numbers(internal,('sleepPressure','alertness','worn','thermalComfort')))
         inside['recent_change']=_change(internal,now,('energy','muscle','vestibular','sleepPressure'))
-        inside['recent_contact']=[{**{key:item[key][:80] for key in ('kind','zone','by') if isinstance(item.get(key),str)},
-                                   **_numbers(item,('intensity','at'))}
-            for item in _list(internal.get('contacts'))[-4:] if isinstance(item,dict) and _number(item.get('at'))
-            and 0 <= now-item['at'] <= FRESH_SECONDS]
         if isinstance(internal.get('thermalFrom'),str):
             inside['thermal_source']=internal['thermalFrom'][:40]
+    # A server-recorded input has its own timestamp. It remains evidence of
+    # contact even when physiological renderer samples are unavailable.
+    import tactile_contact
+    inside['recent_contact']=[shown for item in _list(internal.get('contacts'))[-4:]
+                             if (shown:=tactile_contact.project(item,now)) is not None]
     return {'skeletal':motor,'internal':inside,
         'scales':{'effort_and_fatigue':'Normalized simulation values: 0 is the lower bound; 1 is the upper bound. Values near 1 are near the maximum, not moderate.',
                   'internal_levels':'energy is simulated reserve; muscle is activation, not joint fatigue; vestibular is motion/tilt, not alertness. Alertness is a separate regulation field.',
@@ -162,7 +163,7 @@ def compact(packet):
         result['internal_levels']={key:inside['levels'][key] for key in ('energy','muscle','vestibular') if key in inside['levels']}
         if 'energy' in inside['levels']:
             result['energy_reserve']=normalized_reading(inside['levels']['energy'],'available energy reserve')
-        if inside.get('recent_contact'): result['recent_contact']=inside['recent_contact'][-1:]
+    if inside.get('recent_contact'): result['recent_contact']=inside['recent_contact'][-1:]
     return result
 
 
@@ -174,7 +175,8 @@ def normalized_reading(value, quantity):
     return {'quantity':quantity,'value':value,'scale_position':position,
             'lower_bound':0,'upper_bound':1,
             'bound_band':.05,
-            'meaning':('Lower reserve means less energy available, not less energy demand.'
+            'meaning':('Lower reserve means less energy available, not less energy demand. '
+                       'A rise is more simulated reserve available, not expenditure, metabolic activity or stress.'
                        if quantity=='available energy reserve' else
                        'Current effort is separate from accumulated joint fatigue. Only values within the bound band are near a limit.'
                        if quantity=='current effort' else

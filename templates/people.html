@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>People Astra knows</title><style>
-:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101721;color:#e5eaf0}body{max-width:1080px;margin:40px auto;padding:0 24px}a{color:#9edccf}h1{font-size:36px;margin-bottom:6px}.muted{color:#a5b3c3}main{display:grid;grid-template-columns:260px 1fr;gap:24px;margin-top:28px}section,aside{background:#182330;border:1px solid #304051;border-radius:14px;padding:22px}button,input,select{font:inherit;padding:10px;border-radius:7px;border:1px solid #496174;background:#14202c;color:inherit}button{cursor:pointer;background:#264d50;margin:5px 0}input{max-width:100%;box-sizing:border-box}label{display:block;margin:12px 0}.person{display:block;width:100%;text-align:left}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.photo{width:150px;border-radius:10px}.fact{margin:12px 0;padding-bottom:10px;border-bottom:1px solid #304051}#status{min-height:25px;white-space:pre-wrap;color:#a6e4cc}hr{border:0;border-top:1px solid #304051;margin:24px 0}@media(max-width:740px){main{grid-template-columns:1fr}body{margin-top:20px}}</style></head>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101721;color:#e5eaf0}body{max-width:1080px;margin:40px auto;padding:0 24px}a{color:#9edccf}h1{font-size:36px;margin-bottom:6px}.muted{color:#a5b3c3}main,.agent-layout{display:grid;grid-template-columns:260px 1fr;gap:24px;margin-top:28px}section,aside{background:#182330;border:1px solid #304051;border-radius:14px;padding:22px}button,input,select,textarea{font:inherit;padding:10px;border-radius:7px;border:1px solid #496174;background:#14202c;color:inherit}button{cursor:pointer;background:#264d50;margin:5px 0}button:disabled{cursor:default;opacity:.6}input,textarea{max-width:100%;box-sizing:border-box}textarea{display:block;width:100%;min-height:120px;resize:vertical}label{display:block;margin:12px 0}.person{display:block;width:100%;text-align:left}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.photo{width:150px;border-radius:10px}.fact{margin:12px 0;padding-bottom:10px;border-bottom:1px solid #304051}#status,#agentStatus{min-height:25px;white-space:pre-wrap;color:#a6e4cc}.agent-area{margin-top:28px}.agent-area>h2{margin-top:0}.agent-layout{margin-top:20px}.agent-layout>aside,.agent-layout>section{background:#14202c}hr{border:0;border-top:1px solid #304051;margin:24px 0}@media(max-width:740px){main,.agent-layout{grid-template-columns:1fr}body{margin-top:20px}}</style></head>
 <body><a href="/">← Astra</a><h1>People Astra knows</h1><p class="muted">Shared history, interests, and references for recognizing each individual.</p>
 <div id="status" role="status" aria-live="polite"></div><main><aside><h2>People</h2><div id="list"></div><hr><h3>Meet someone new</h3><label>Name <input id="newName" autocomplete="off"></label><label>Full name, if shared <input id="fullName"></label><button id="create">Add person</button></aside>
 <section id="detail"><p>Select a person or add someone new.</p></section></main>
+<section class="agent-area" aria-labelledby="agentsHeading"><h2 id="agentsHeading">Agent representations</h2><p class="muted">Register an object that stands for an agent, such as a named figure or desk ornament. Camera sightings identify the symbolic object; they do not establish who authored a message or that the agent has a physical body.</p><div id="agentStatus" role="status" aria-live="polite"></div><div class="agent-layout"><aside><h3>Agents</h3><div id="agentList"></div><hr><form id="createAgentForm"><h3>Add an agent</h3><label>Agent name <input id="newAgentName" autocomplete="off" required></label><button id="createAgent" type="submit">Add agent</button></form></aside><section id="agentDetail"><p>Select an agent to view or register its object representation.</p></section></div></section>
 <script>
 let selected=null;const $=s=>document.querySelector(s);function say(s){$('#status').textContent=s}function el(tag,text){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x}
 async function api(path,options={}){const response=await fetch(path,options);const data=await response.json();if(!response.ok)throw Error(data.error||'Request failed');return data}
@@ -20,4 +21,97 @@ root.append(el('hr'),el('h3','What Astra remembers'));for(const [index,f] of (p.
 const text=el('input');text.placeholder='Something this person has shared';text.setAttribute('aria-label','New memory');const cat=el('select');for(const c of ['like','dislike','habit','relation','event','story']){const o=el('option',c);o.value=c;cat.append(o)}const save=el('button','Remember');save.onclick=async()=>{try{await post(route+'/fact',{text:text.value,category:cat.value});await show(selected);say('Memory saved.')}catch(e){say(e.message)}};const row=el('div');row.className='row';row.append(text,cat,save);root.append(row)}catch(e){say(e.message)}}
 async function recordVoice(route,button){let stream,context,processor;button.disabled=true;try{stream=await navigator.mediaDevices.getUserMedia({audio:true});context=new AudioContext();const source=context.createMediaStreamSource(stream);processor=context.createScriptProcessor(4096,1,1);const chunks=[];processor.onaudioprocess=e=>chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));source.connect(processor);processor.connect(context.destination);say('Recording for 6 seconds. One person speaking; avoid other audio.');await new Promise(r=>setTimeout(r,6000));processor.disconnect();source.disconnect();stream.getTracks().forEach(t=>t.stop());const count=chunks.reduce((n,x)=>n+x.length,0),buffer=new ArrayBuffer(44+count*2),view=new DataView(buffer);const str=(offset,s)=>{for(let i=0;i<s.length;i++)view.setUint8(offset+i,s.charCodeAt(i))};str(0,'RIFF');view.setUint32(4,36+count*2,true);str(8,'WAVE');str(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,context.sampleRate,true);view.setUint32(28,context.sampleRate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);str(36,'data');view.setUint32(40,count*2,true);let offset=44;for(const chunk of chunks)for(const value of chunk){view.setInt16(offset,Math.max(-1,Math.min(1,value))*32767,true);offset+=2}const form=new FormData();form.append('file',new Blob([buffer],{type:'audio/wav'}),'reference.wav');say('Encoding voice reference…');await api(route+'/voice',{method:'POST',body:form});say('Voice reference saved.');await show(selected)}catch(e){say(e.message)}finally{if(processor)processor.disconnect();if(stream)stream.getTracks().forEach(t=>t.stop());if(context)await context.close();button.disabled=false}}
 $('#create').onclick=async()=>{try{const p=await post('/api/people',{name:$('#newName').value,full_name:$('#fullName').value});await refresh();await show(p.person_id);say('Person added. Recordings remain off until permission is given.')}catch(e){say(e.message)}};refresh().catch(e=>say(e.message));
+
+let selectedAgent=null,agentRequest=0;
+function agentSay(message){$('#agentStatus').textContent=message}
+async function refreshAgents(){
+  const data=await api('/api/agents');
+  if(!Array.isArray(data.agents))throw Error('Agent list is unavailable.');
+  const list=$('#agentList');list.replaceChildren();
+  if(!data.agents.length)list.append(el('p','No agent profiles yet.'));
+  for(const agent of data.agents){
+    const button=el('button',agent.canonical_name+' · agent');button.className='person';
+    button.onclick=()=>showAgent(agent.person_id||agent.canonical_name);list.append(button);
+  }
+}
+function agentObservation(root,representation){
+  root.replaceChildren(el('h3','Camera observation'));
+  const observation=representation.observation||{},labels={
+    unregistered:'No object registered.',
+    not_observed:'Registered object has not been observed by the camera.',
+    fresh:'Fresh camera observation of the registered object.',
+    stale:'Last camera observation is stale. This does not mean the object is absent.',
+    invalid:'Camera observation is unavailable or invalid.'
+  };
+  root.append(el('p',labels[observation.status]||'Camera observation status is unavailable.'));
+  if(Number.isFinite(observation.last_at)){
+    const date=new Date(observation.last_at*1000);
+    if(Number.isFinite(date.getTime())){
+      const time=el('time',date.toLocaleString());time.dateTime=date.toISOString();
+      const line=el('p','Last observed: ');line.append(time);root.append(line);
+    }
+  }
+  if(Number.isFinite(observation.age_s)&&observation.age_s>=0)root.append(el('p','Observation age: '+Math.floor(observation.age_s)+' seconds.'));
+  if(Number.isInteger(observation.seen)&&observation.seen>=0)root.append(el('p','Recorded camera sightings: '+observation.seen));
+  if(observation.source==='camera_description')root.append(el('p','Source: camera description.'));
+  if(representation.meaning)root.append(el('p',representation.meaning));
+  for(const limit of representation.limits||[])root.append(el('p',limit));
+}
+async function showAgent(identity){
+  const request=++agentRequest;selectedAgent=identity;
+  try{
+    const route='/api/agents/'+encodeURIComponent(identity)+'/representation',representation=await api(route);
+    if(request!==agentRequest||selectedAgent!==identity)return false;
+    const root=$('#agentDetail');root.replaceChildren(el('h3',representation.canonical_name||identity),el('p','Kind: agent'));
+    const label=el('label','Object descriptions and aliases (one per line)'),phrases=el('textarea');
+    phrases.value=(representation.phrases||[]).join('\n');
+    phrases.placeholder='For example: a small blue astronaut figure\nblue astronaut on the desk';
+    phrases.setAttribute('aria-label','Object descriptions and aliases, one per line');
+    label.append(phrases);root.append(label,el('p','These descriptions identify the object. They do not change the agent’s identity aliases.'));
+    const controls=el('div');controls.className='row';
+    const save=el('button','Save representation'),clear=el('button','Remove representation');
+    clear.disabled=!(representation.phrases||[]).length;
+    async function update(values){
+      save.disabled=clear.disabled=true;
+      try{
+        const saved=await post(route,{phrases:values});
+        if(selectedAgent===identity&&await showAgent(identity))agentSay(values.length?'Representation saved for '+saved.canonical_name+'.':'Representation removed for '+saved.canonical_name+'.');
+        await refreshAgents();
+      }catch(e){
+        agentSay(e.message);
+        if(selectedAgent===identity){save.disabled=false;clear.disabled=!(representation.phrases||[]).length}
+      }
+    }
+    save.onclick=()=>{
+      const values=phrases.value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
+      if(!values.length){agentSay('Enter at least one object description, or use Remove representation.');return}
+      return update(values);
+    };
+    clear.onclick=()=>update([]);controls.append(save,clear);root.append(controls);
+    const observations=el('div');agentObservation(observations,representation);root.append(observations);
+    const refreshObservation=el('button','Refresh camera status');
+    refreshObservation.onclick=async()=>{
+      refreshObservation.disabled=true;
+      try{
+        const latest=await api(route);
+        if(selectedAgent===identity&&request===agentRequest){agentObservation(observations,latest);agentSay('Camera status refreshed. Your unsaved descriptions are unchanged.')}
+      }catch(e){agentSay(e.message)}finally{refreshObservation.disabled=false}
+    };
+    root.append(refreshObservation);return true;
+  }catch(e){
+    if(request===agentRequest){$('#agentDetail').replaceChildren(el('p','Agent representation could not be loaded.'));agentSay(e.message)}
+    return false;
+  }
+}
+$('#createAgentForm').onsubmit=async event=>{
+  event.preventDefault();const name=$('#newAgentName').value.trim();
+  if(!name){agentSay('Enter an agent name.');return}
+  const button=$('#createAgent');button.disabled=true;
+  try{
+    const agent=await post('/api/agents',{name});$('#newAgentName').value='';
+    await refreshAgents();
+    if(await showAgent(agent.person_id||agent.canonical_name))agentSay('Agent added. You can register an object representation below.');
+  }catch(e){agentSay(e.message)}finally{button.disabled=false}
+};
+refreshAgents().catch(e=>agentSay(e.message));
 </script></body></html>

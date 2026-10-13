@@ -12,12 +12,18 @@ from log import get_logger
 
 log = get_logger("SENTENCE")
 
+# A quote, bracket or emphasis mark that CLOSES a finished sentence ('...at all?*', '...it."', '...a fresh take.)') does not make it broken. 2026-10-03 14:25 a reply ending in '?*' was sent
+# for completion and a model-written tail ("...and let precision itself become the lens...") was shown and spoken that she had not said; 4 of 83 recently journaled human replies did this.
+_CLOSERS = "\"'\u201d\u2019)]*_"
+
+
 def is_broken(text: str) -> bool:
-    """No full stop, question mark, or exclamation: the sentence is not done."""
+    """No full stop, question mark, or exclamation: the sentence is not done (closing quotes, brackets and emphasis marks after one do not count)."""
     t = str(text or "").rstrip()
     if not t:
         return False
-    return t[-1] not in ".!?"
+    t = t.rstrip(_CLOSERS + " \t\r\n")
+    return bool(t) and t[-1] not in ".!?"
 
 
 def _strip_repeat(spoken: str, more: str) -> str:

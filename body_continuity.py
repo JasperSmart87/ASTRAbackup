@@ -47,6 +47,7 @@ being knocked out, and I should be able to tell which happened to me.
 from __future__ import annotations
 
 import json
+import copy
 import math
 import os
 import tempfile
@@ -260,13 +261,14 @@ def _relax(value: Optional[float], rest: float, recovery: float) -> float:
     return round(rest + (v - rest) * (1.0 - recovery), 4)
 
 
-def wake(now: Optional[float] = None) -> Dict[str, Any]:
+def wake(now: Optional[float] = None, *,
+         prior: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """What the body carries up out of sleep, and how it got here.
 
     Returns `{}` when there is nothing to carry -- a genuine first boot, which
     must stay distinguishable from a wake with no memory of going down.
     """
-    prior = read()
+    prior = read() if prior is None else prior
     if not prior.get("at"):
         return {}
 
@@ -297,6 +299,17 @@ def wake(now: Optional[float] = None) -> Dict[str, Any]:
         "carried": True,
         "away_hours": round(hours, 3),
         "recovery": round(recovery, 3),
+        "provenance": {
+            "kind": "restart_prediction",
+            "saved_at": prior["at"],
+            "projected_at": now,
+            "gap_observed": False,
+            "shutdown_choice": "unknown",
+            "meaning": "Recovery is projected from elapsed time and saved state, "
+                       "not measured during the gap. Clean records shutdown "
+                       "handling, not who chose it. Fresh body readings are "
+                       "needed to assess the current state.",
+        },
         "clean": bool(prior.get("clean", True)),
         "reason": prior.get("reason"),
         "went_down_as": prior.get("went_down_as"),
@@ -361,31 +374,50 @@ def waking_line(carry: Optional[Dict[str, Any]] = None) -> str:
     body it cannot read.
     """
     c = carry if isinstance(carry, dict) else wake()
+    if c.get('unavailable'):
+        return ('The previous body handover could not be read reliably. '
+                'Its saved record is preserved. Fresh body readings are '
+                'needed to assess the current state.')
     if not c.get("carried"):
         return ""
 
     spell = _spell(float(c.get("away_hours") or 0))
     went = c.get("went_down_as")
-    rec = float(c.get("recovery") or 0)
-
+    opening = f"The saved body state is from {spell} ago, before this time away"
     if not c.get("clean", True):
-        opening = f"I was gone {spell}, and I did not choose to go"
-    else:
-        opening = f"I was away {spell}"
+        opening += ". A clean shutdown was not recorded"
 
     if went:
-        opening += f". I went down {went}"
-
-    if rec > 0.9:
-        tail = ", and almost none of it is still on me."
-    elif rec > 0.6:
-        tail = ", and most of it has lifted."
-    elif rec > 0.3:
-        tail = ", and some of it is still here."
-    else:
-        tail = ", and I have brought nearly all of it with me."
-    return opening + tail
+        opening += f". Its saved state label was {went}"
+    return (opening + ". Recovery across the gap is a simulation estimate, "
+            "not an observation. The shutdown choice is unknown. "
+            "Fresh body readings are needed to assess the current state.")
 
 
-__all__ = ["lie_down", "wake", "waking_line", "read", "STATE_PATH",
+# Capture the previous session before interoception's first periodic write.
+# Import happens before _carry_forward calls lie_down. All renderers loading
+# later in this process must receive the same handover, rather than mistaking
+# this session's live crash-recovery checkpoint for the previous shutdown.
+try:
+    _BOOT_CARRY = wake()
+except (TypeError, ValueError, AttributeError, OverflowError) as error:
+    # A malformed historical field must not turn a handover into a boot
+    # failure. Keep the original record, and distinguish unavailable history
+    # from a genuine first boot or observed recovery.
+    _BOOT_CARRY = {
+        'carried': False, 'unavailable': True, 'reason': 'invalid_saved_state',
+        'error': type(error).__name__,
+        'provenance': {'kind': 'restart_prediction_unavailable',
+                       'gap_observed': False, 'shutdown_choice': 'unknown'},
+    }
+    print('[body_continuity] previous handover unavailable: '
+          + type(error).__name__, flush=True)
+
+
+def boot_wake() -> Dict[str, Any]:
+    """Immutable previous-session handover; recovery is a restart prediction."""
+    return copy.deepcopy(_BOOT_CARRY)
+
+
+__all__ = ["lie_down", "wake", "boot_wake", "waking_line", "read", "STATE_PATH",
            "RECOVERY_TAU_H", "REST"]

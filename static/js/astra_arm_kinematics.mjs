@@ -262,12 +262,24 @@ export const GESTURE_ARM_RECIPES = {
    */
   highFive: {
     left: LEFT_HANG,
+    /* A HIGH FIVE, NOT A SALUTE (2026-09-10, Jasper: "her hi five looks like a
+     * nazi salute"). The old arm was straight (swing 3.15, elbow 0.05, then
+     * straightened again by a post-pass): a stiff arm raised forward. A high
+     * five is a bent elbow: hand beside and above the head, palm to the
+     * partner. Authored as a hand target (elbow ~100 deg measured). On this
+     * rig the forearm's hinge is `forearmTwist` (local Y), not `elbow`,
+     * which is why an Euler version never bent -- the via uses it. */
     right: {
-      upper: { swing: 3.15, roll: -0.15, twist: -0.08, rollSigned: true },
-      elbow: 0.05,
-      elbowNoCorrection: true,
-      forearmTwist: 0,
-      wrist: { swing: 0.1, roll: 0.05 },
+      upper: { swing: 1.2, roll: -0.5, twist: -0.2, rollSigned: true },
+      elbow: 1.4,
+      aimHandOffset: { target: { x: -0.24, y: 0.60, z: -0.04 }, pole: { x: -0.45, y: -0.05, z: 0.15 } },
+      wrist: { swing: -0.5, roll: 0.2, twist: 0.3 },
+      via: {
+        upper: { swing: 1.0, roll: -0.5, twist: -0.5, rollSigned: true },
+        elbow: 0.3,
+        forearmTwist: 1.6,
+        wrist: { swing: -0.3, roll: 0.1 },
+      },
     },
   },
 };
@@ -417,35 +429,57 @@ GESTURE_ARM_RECIPES.handsHips = {
  * Inward: left roll negative, right positive → hands toward midline.
  * Target: shy sepX < 0.28; guard sepX < 0.40; both handY ~1.15–1.35.
  */
+/* SHY IS A PLACE, NOT AN ANGLE (2026-09-09). The Euler clasp above this
+ * line -- upper roll 1.42 across the chest, elbow 2.08 -- put both upper
+ * arms through the breasts: measured on the skinned mesh, 45-53 mm of arm
+ * inside the breast outline at the hold, and the separation solver pinned
+ * at its guard trying to fix it. A nine-variant sweep of that family read
+ * 30-142 mm of capsule excess every time; on this body a clasp at the
+ * sternum with the elbows at the ribs runs the forearms THROUGH the bust.
+ *
+ * So the hands are authored as where they go -- clasped just under the
+ * bust, left over right, elbows at the ribs (aimHandOffset: character-space
+ * metres, target from the hips, pole from the shoulder) -- and the seed
+ * below is only the shape the entry fades through. Measured from asserted
+ * idle: hand peak 3.0 m/s on entry (was 15), solver corrections 3-4 deg,
+ * no capsule excess above 4 mm, the forearms lifting the breast underside
+ * ~40 mm through the tissue pass, the breast tip swinging 28 mm at most and
+ * back within 1 mm 30 frames after release. Hands ~9 cm apart at world
+ * y ~1.16. Outlines are sovereign: this is the clasp this bust allows. */
 GESTURE_ARM_RECIPES.shy = {
-  // Gate: sepX < 0.22. Was 0.222 (bare FAIL) — nudge roll tighter.
   left: {
-    upper: { swing: 0.52, roll: -1.42, twist: 0.6, rollSigned: true },
-    elbow: 2.08,
-    forearmTwist: 0.55,
-    wrist: { swing: 0.28, roll: 0.25, twist: 0.3 },
+    upper: { swing: 0.25, roll: -0.3, twist: 0.4, rollSigned: true },
+    elbow: 1.9,
+    aimHandOffset: { target: { x: 0.02, y: 0.185, z: 0.16 }, pole: { x: 0.3, y: -0.5, z: -0.05 } },
+    wrist: { swing: 0.2, roll: 0.2, twist: 0.2 },
   },
   right: {
-    upper: { swing: 0.52, roll: 1.42, twist: -0.6, rollSigned: true },
-    elbow: 2.08,
-    forearmTwist: -0.55,
-    wrist: { swing: 0.28, roll: -0.25, twist: -0.3 },
+    upper: { swing: 0.25, roll: 0.3, twist: -0.4, rollSigned: true },
+    elbow: 1.9,
+    aimHandOffset: { target: { x: -0.02, y: 0.155, z: 0.16 }, pole: { x: -0.3, y: -0.5, z: -0.05 } },
+    wrist: { swing: 0.2, roll: -0.2, twist: -0.2 },
   },
 };
 
+/* GUARD IS A PLACE TOO (2026-09-10). The Euler guard (upper roll 1.4
+ * across the chest) put the upper arms through the breasts like shy did:
+ * 14.7 m/s on entry, the right arm pinned at the solver's guard with 17 mm
+ * of excess at the hold. Now: palms up and out in front of the collarbones,
+ * elbows down and forward -- a fend-off -- authored as hand targets. Hold
+ * measured clean: corrections 4-5 deg, no capsule excess, nothing inside
+ * the breast. */
 GESTURE_ARM_RECIPES.guard = {
-  // Gate: sepX < 0.30. Was 0.332 at |roll| 1.25 — match shy-class adduction.
   left: {
-    upper: { swing: 0.75, roll: -1.4, twist: 0.5, rollSigned: true },
-    elbow: 1.95,
-    forearmTwist: 0.65,
-    wrist: { swing: -0.05, roll: 0.4, twist: 0.4 },
+    upper: { swing: 0.6, roll: -0.2, twist: 0.3, rollSigned: true },
+    elbow: 2.0,
+    aimHandOffset: { target: { x: 0.09, y: 0.5, z: 0.24 }, pole: { x: 0.3, y: -0.45, z: 0.15 } },
+    wrist: { swing: -0.6, roll: 0.3, twist: 0.4 },
   },
   right: {
-    upper: { swing: 0.75, roll: 1.4, twist: -0.5, rollSigned: true },
-    elbow: 1.95,
-    forearmTwist: -0.65,
-    wrist: { swing: -0.05, roll: -0.4, twist: -0.4 },
+    upper: { swing: 0.6, roll: 0.2, twist: -0.3, rollSigned: true },
+    elbow: 2.0,
+    aimHandOffset: { target: { x: -0.09, y: 0.5, z: 0.24 }, pole: { x: -0.3, y: -0.45, z: 0.15 } },
+    wrist: { swing: -0.6, roll: -0.3, twist: -0.4 },
   },
 };
 
@@ -462,12 +496,18 @@ GESTURE_ARM_RECIPES.slump = {
 };
 
 // Curious — light right-hand inquire gesture + hang left.
+/* CURIOUS, NOT THINKING (2026-09-10, Jasper: "the chest one looks like
+ * thinking not curious"). The old arm brought the hand to the chin. A
+ * chest tap now gets an open hand turned up in front of the chest -- "hm?"
+ * -- elbow at the side, authored as a hand target. */
 GESTURE_ARM_RECIPES.curious = {
   left: LEFT_HANG,
   right: {
-    upper: { swing: 0.7, roll: -0.15, twist: -0.25, rollSigned: true },
-    elbow: 1.2,
-    wrist: { swing: 0.15, roll: 0.1 },
+    upper: { swing: 0.3, roll: -0.2, twist: 0.2, rollSigned: true },
+    elbow: 0.3,
+    forearmTwist: 1.2,
+    aimHandOffset: { target: { x: -0.12, y: 0.26, z: 0.14 }, pole: { x: -0.4, y: -0.45, z: 0.05 } },
+    wrist: { swing: -0.5, roll: 0.1, twist: -1.4 },
   },
 };
 
@@ -1104,9 +1144,10 @@ export function armLength(rig, side) {
  */
 export function reachToPoint(rig, side, worldPoint, opts = {}) {
   const out = { ok: false, reached: false, shortfall: 0, error: 0, reach: 0, distance: 0 };
-  if (!rig || !rig.bones || !worldPoint) return out;
+  if (!rig || !rig.bones || !worldPoint
+      || ![worldPoint.x, worldPoint.y, worldPoint.z].every(Number.isFinite)) return out;
   const weight = typeof opts.weight === "number" ? opts.weight : 1;
-  if (weight < 1e-3) return out;
+  if (!Number.isFinite(weight) || weight < 1e-3 || weight > 1) return out;
   const arm = rig.bones[side + "Arm"];
   const forearm = rig.bones[side + "ForeArm"];
   const hand = rig.bones[side + "Hand"];
@@ -1115,11 +1156,12 @@ export function reachToPoint(rig, side, worldPoint, opts = {}) {
   arm.updateWorldMatrix(true, false);
   arm.getWorldPosition(_vSh);
   const reach = armLength(rig, side);
-  if (reach <= 1e-4) return out;
+  if (!Number.isFinite(reach) || reach <= 1e-4) return out;
   // Never let the elbow lock straight. A fully extended arm is at the edge of
   // its range, reads as a lunge, and is where the soft-elbow rest correction
   // fights hardest.
   const margin = typeof opts.margin === "number" ? opts.margin : 0.97;
+  if (!Number.isFinite(margin) || margin <= 0 || margin > 1) return out;
   const envelope = reach * margin;
 
   _vReachTgt.copy(worldPoint);
@@ -1158,7 +1200,7 @@ export function reachToPoint(rig, side, worldPoint, opts = {}) {
     hand.updateWorldMatrix(true, false);
     hand.getWorldPosition(_vHa);
     out.error = +_vHa.distanceTo(_vReachTgt).toFixed(4);
-    out.reached = out.shortfall <= 1e-4;
+    out.reached = out.shortfall <= 1e-4 && Number.isFinite(out.error) && out.error < 0.04;
   }
   return out;
 }
@@ -1345,6 +1387,14 @@ export function applyArmRecipe(rig, side, recipe, weight = 1) {
     aimHandToChin(rig, side, w);
   } else if (recipe.aimHand === "forward") {
     aimHandForward(rig, side, w);
+  } else if (recipe.aimHandOffset) {
+    /* A hand told WHERE to be (2026-09-09): character-space metres, target
+     * from the hips, pole (where the elbow points) from the shoulder. This is
+     * how a pose whose whole meaning is where the hands rest -- shy, hands
+     * at the sternum -- gets authored as geometry instead of Euler guesswork
+     * that lands the forearms in the breasts. */
+    const a = recipe.aimHandOffset;
+    aimHandToCharOffset(rig, side, a.target || {}, a.pole || {}, w);
   }
   if (recipe.wrist && rig.bones[pre + "Hand"]) {
     const wr = recipe.wrist;

@@ -9,6 +9,25 @@ assert.equal(source.split('from "three"').length,2);
 const {Proprioception,jointPlaneAngle}=await import('data:text/javascript;base64,'+
   Buffer.from(source.replace('from "three"',`from ${JSON.stringify(threeURL.href)}`)).toString('base64'));
 const {Vector3,Quaternion}=await import(threeURL);
+function armLoad(elbowX, horizontal=false, yaw=0, offset=0) {
+  const p=new Proprioception();
+  const coords=horizontal ? [[0,0,0],[.3,0,0],[.6,0,0]] : [[0,0,0],[elbowX,-.3,0],[0,-.6,0]];
+  const q=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),yaw);
+  for(const [i,name] of ['rightArm','rightForeArm','rightHand'].entries()) {
+    p.have[name]=true;p.P[name].set(...coords[i]).applyQuaternion(q).addScalar(offset);
+  }
+  p.support.on='her feet';p._effort(.01);
+  return p.hold.rightShoulder;
+}
+assert.equal(armLoad(0),0,'a straight hanging arm has no horizontal gravity moment');
+assert.equal(armLoad(0,true),1,'a straight horizontal arm defines the reference load');
+const bentLoad=armLoad(.3);
+const length=Math.hypot(.3,.3),handExtension=.35*.09;
+const moment=.028*.436*.3 + .016*(1-.430)*.3 - .006*handExtension*.3/length;
+const maxMoment=.028*.436*length + .016*(length+.430*length) + .006*(2*length+handExtension);
+assert.equal(bentLoad,+((moment/maxMoment).toFixed(3)),'bent-arm load matches the independent mass moment');
+assert.ok(bentLoad>0,'hand position alone must not erase elbow load');
+assert.equal(armLoad(.3,false,1.7,4),bentLoad,'yaw and world translation preserve gravity load');
 const axis=new Vector3(0,0,1),ref=new Vector3(0,-1,.25);
 assert.ok(Math.abs(jointPlaneAngle(new Vector3(1e-8,-1,0),ref,axis))<1e-6);
 assert.ok(Math.abs(jointPlaneAngle(new Vector3(-1e-8,-1,0),ref,axis))<1e-6);
@@ -87,3 +106,22 @@ const unavailable=new Proprioception();
 unavailable._measureFloorGeometry({grounded:true});unavailable._describePosture({grounded:true});
 assert.equal(unavailable.posture.name,'unknown','a request cannot replace missing bone measurements');
 console.log('Posture geometry: command independence, floor translation, scale, contact and missing bones passed.');
+
+// Exercise the production driver-to-sensor call. A bed changes the support
+// plane, not the measured posture of the same translated skeleton.
+const driverSource=await readFile(new URL('../static/js/astra_vrm_driver.mjs',import.meta.url),'utf8');
+const sensorCall=driverSource.match(/this\.proprio\.measure\(clamped, \{[\s\S]*?\}\);/);
+assert.ok(sensorCall,'production sensor call must exist');
+const send=new Function('clamped',sensorCall[0]);
+for(const surfaceY of [0,.5,1.2,undefined,NaN]) {
+  let measured;
+  send.call({surfaceY,bodyMode:'pose',grounded:true,
+    proprio:{measure(dt,ctx){assert.equal(dt,.016);measured=ctx;}}},.016);
+  const expected=Number.isFinite(surfaceY)?surfaceY:0;
+  assert.equal(measured.floorY,expected);
+  const p=measuredShape(lying,true,1,expected);
+  assert.equal(p.posture.name,'lying');
+  // Reproduce the observed fault: bed-height geometry measured from room floor.
+  if(expected===.5){p._measureFloorGeometry({...measured,floorY:0});p._describePosture({...measured,floorY:0});assert.equal(p.posture.name,'crouching');}
+}
+console.log('Driver support-plane wiring preserves lying posture on furniture.');

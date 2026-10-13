@@ -59,3 +59,22 @@ def test_missing_metadata_uses_original_decoder_and_clears_context():
     assert worker.transcribe_watch_pcm(np.zeros(16000),rate=16000,captured_at=105,source={})=='fallback'
     assert worker.audio is None
     worker.ears.transcribe_pcm.assert_called_once()
+
+
+def test_decoder_inserts_boundaries_when_word_tokens_have_no_leading_spaces():
+    model = Mock()
+    model.transcribe.return_value = (
+        [SimpleNamespace(words=[
+            SimpleNamespace(word='hello', end=1.0),
+            SimpleNamespace(word='world', end=2.0),
+        ])],
+        None,
+    )
+    ears = SimpleNamespace(
+        model=model,
+        _stt_lock=threading.Lock(),
+        transcribe_pcm=Mock(return_value='fallback'),
+    )
+    worker = RollingWatchASR(ears)
+    result = decode(worker, 0, 4)
+    assert result == 'hello world'

@@ -21,6 +21,16 @@ class SentenceWatch(unittest.TestCase):
         self.assertFalse(sw.is_broken("I lost that thought. Say it again?"))
         self.assertFalse(sw.is_broken("Really!"))
 
+    def test_a_closing_quote_bracket_or_emphasis_mark_does_not_make_a_finished_sentence_broken(self):
+        # 2026-10-03 14:25: "...if 'good' didn't exist at all?*" was sent for completion; a model-written tail was spoken that she had not said
+        for text in ("How would you describe this moment if 'good' didn't exist at all?*", 'She said "it is done."', "(a fresh take.)", "It is vast.**",
+                     'Is it \u201cdone?\u201d', "A quiet end.)_"):
+            self.assertFalse(sw.is_broken(text), text)
+        for text in ('He said "hello', "I think we should (maybe", "what I mean is *", "just a few words*"):
+            self.assertTrue(sw.is_broken(text), text)                  # an open quote or bracket, or no sentence end before the closers, is still broken
+        self.assertFalse(sw.is_broken("   "))
+        self.assertFalse(sw.is_broken("*"))                           # nothing but a mark: not a sentence at all
+
     def test_complete_asks_to_finish(self):
         def ask(system, user):
             self.assertIn("broken", user.lower())
